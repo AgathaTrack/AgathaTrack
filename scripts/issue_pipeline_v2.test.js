@@ -325,13 +325,13 @@ test('In analysis: votes on an older hash and thumbs-down do not approve', () =>
 });
 
 test('WIP_LIMIT=off lifts the Ready queue cap; any other value keeps it', () => {
-  const ready = { stage: 'Ready', deliveryMethod: 'light-plan', wip: 5 };
+  const ready = { stage: 'Ready', deliveryMethod: 'light-plan', wip: config.limits.wip };
   const decideWith = (raw) => decide(facts(ready), applyWipOverride(config, raw));
   assert.equal(decideWith(undefined).reason, 'ready.queued');
   assert.equal(decideWith('on').reason, 'ready.queued');
   assert.equal(decideWith('').reason, 'ready.queued');
   assert.equal(decideWith(' OFF ').type, 'launch');
-  assert.equal(config.limits.wip, 2, 'the committed config is not mutated');
+  assert.equal(loadConfig().limits.wip, config.limits.wip, 'the committed config is not mutated');
 });
 
 test('Ready: risky-scope preflight failure sets sensitive blocked instead of backoff', () => {
@@ -361,7 +361,7 @@ test('Ready: owner-approved-delivery relaunches after risky-scope preflight fail
 
 test('Ready: queue, launch, ack window, backoff, blocked', () => {
   const ready = { stage: 'Ready', deliveryMethod: 'PR' };
-  assert.equal(rowOf({ ...ready, wip: 2 }).reason, 'ready.queued');
+  assert.equal(rowOf({ ...ready, wip: config.limits.wip }).reason, 'ready.queued');
   assert.equal(rowOf({ ...ready }).type, 'launch');
   assert.equal(rowOf({ ...ready, deliveryMethod: 'execute-plan' }).agent, 'pawpet-bot');
   assert.equal(
@@ -605,15 +605,17 @@ test('runner: off does nothing; dry-run decides over the board and never writes'
 test('runner: WIP_LIMIT=off reaches tick; a Ready issue over the cap launches only with it', async () => {
   const prior = { mode: process.env.ISSUE_PIPELINE_V2, wip: process.env.WIP_LIMIT };
   const field = (name) => [{ field_id: 1, single_select_option: { name } }];
+  // One more engine-started In progress issue than the committed cap, so the Ready issue is over it.
+  const inProgress = Array.from({ length: config.limits.wip + 1 }, (_, i) => 10 + i);
   const board = {
     1: { number: 1, body: '', labels: [], issue_field_values: field('Ready') },
-    10: { number: 10, body: '', labels: [], issue_field_values: field('In progress') },
-    11: { number: 11, body: '', labels: [], issue_field_values: field('In progress') },
-    12: { number: 12, body: '', labels: [], issue_field_values: field('In progress') },
+    ...Object.fromEntries(
+      inProgress.map((number) => [number, { number, body: '', labels: [], issue_field_values: field('In progress') }]),
+    ),
   };
   const io = boardIo({
     listProjectIssues: async () =>
-      [1, 10, 11, 12].map((number) => ({ issue: { number, state: 'OPEN', repository: { name: 'AgathaTrack', owner: { login: 'AgathaTrack' } } } })),
+      [1, ...inProgress].map((number) => ({ issue: { number, state: 'OPEN', repository: { name: 'AgathaTrack', owner: { login: 'AgathaTrack' } } } })),
     getIssue: async (n) => board[n],
     // WIP counts only In progress issues the engine started, so each carries an engine launch record.
     listIssueComments: async ({ issueNumber }) =>
@@ -627,7 +629,7 @@ test('runner: WIP_LIMIT=off reaches tick; a Ready issue over the cap launches on
     else process.env.WIP_LIMIT = raw;
     const result = await tick(args);
     // A planned launch counts itself, so the total can be 4 when the Ready issue launches.
-    assert.ok(result.wip >= 3, 'three In progress issues: over the committed cap of 2');
+    assert.ok(result.wip > config.limits.wip, 'In progress issues exceed the committed cap');
     return result.actions.find((entry) => entry.issue === 1).action;
   };
   try {

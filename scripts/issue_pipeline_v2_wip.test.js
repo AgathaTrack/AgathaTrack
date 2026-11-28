@@ -11,7 +11,9 @@ const { countEngineWip } = require('./issue_pipeline_v2_tick_facts');
 const { tick } = require('./issue_pipeline_v2');
 const { noopBlockedBy } = require('./issue_pipeline_v2_test_fixtures');
 
-const config = loadConfig();
+// These scenarios exercise the slot mechanism at a cap of 2, independent of the committed limit.
+const committed = loadConfig();
+const config = { ...committed, limits: { ...committed.limits, wip: 2 } };
 const ENGINE = config.engine.logins;
 const MIN = 60 * 1000;
 const NOW = Date.parse('2026-11-23T12:00:00Z');

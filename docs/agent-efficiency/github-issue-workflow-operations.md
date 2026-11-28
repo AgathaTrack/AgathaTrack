@@ -3,7 +3,7 @@ title: GitHub issue workflow — operations
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-26
+last_updated: 2026-11-28
 tags: [documentation, github-issues, automation, pipeline-v2]
 ---
 # Issue pipeline — operations
@@ -22,7 +22,8 @@ One table for every pipeline-related repo variable and JSON limit that used to b
 | `ISSUE_PIPELINE_V2` | repo variable | [`issue-pipeline-v2.yml`](../../.github/workflows/issue-pipeline-v2.yml) gate and tick; merge/UAT/prod handlers; `issue_pipeline_v2.js` | `off` (default), `dry-run`, `on` | `off`: no v2 jobs. `dry-run`: decide + log only. `on`: live writes when `ENGINE_PAT` matches `engine.logins`. Legacy label workflows skip when `on`. |
 | `ISSUE_PIPELINE_V2_LABEL` | repo variable | Same as `ISSUE_PIPELINE_V2` | e.g. `pipeline-beta`, `soak4`, or unset | With `on`: only labelled issues get live writes; others stay dry-run on the same tick. Unset/empty = whole board. GitHub's variable form rejects a blank value, so to clear the scope **delete** the variable (Settings → Secrets and variables → Actions → Variables, or `gh variable delete ISSUE_PIPELINE_V2_LABEL`); `vars.ISSUE_PIPELINE_V2_LABEL` then resolves to `''` in every workflow. |
 | `WIP_LIMIT` | repo variable | `issue_pipeline_v2.js` | `off` or unset | `off` lifts the Ready queue cap (`limits.wip`) for the run. Any other value keeps the JSON limit. |
-| `limits.wip` | `.github/pipeline-agents.json` | `issue_pipeline_v2.js` | positive integer (default 2) | Delivery slot count while `WIP_LIMIT` is not `off`. Not the Stage column. |
+| `limits.wip` | `.github/pipeline-agents.json` | `issue_pipeline_v2.js` | positive integer (committed **5**, PIPE-V2-D-RUNNER-003) | Delivery slot count while `WIP_LIMIT` is not `off`. Not the Stage column. |
+| `limits.runnerWip.claude` | `.github/pipeline-agents.json` | `scripts/pipeline_runners/claude.js` | positive integer (committed **5**; **3** when unset) | Concurrent Claude runner jobs (doorbell and delivery). Over the cap, the run is deferred with `queued` (PIPE-V2-D-RUNNER-001). Cursor has no repo-side cap. |
 | `STAGE_MIRROR` | repo variable (retired) | **Nothing** | was `on` / `off` | Org `Stage` ↔ board `Status` mirror cancelled ([#2345](https://github.com/AgathaTrack/AgathaTrack/issues/2345)). |
 | `WIP_MAX` | repo variable (retired) | **Nothing** | was `2` default on v1 | v1 dispatcher only. |
 | `PIPELINE_IMPLEMENT_LAUNCH` | repo variable (retired) | **Nothing** | was `true` / unset | v1 implement lane only. |

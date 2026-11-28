@@ -58,9 +58,9 @@
     "claude"
   ],
   "limits": {
-    "wip": 2,
+    "wip": 5,
     "runnerWip": {
-      "claude": 3
+      "claude": 5
     },
     "reviewTimeoutMin": 30,
     "ackWindowMin": 15,

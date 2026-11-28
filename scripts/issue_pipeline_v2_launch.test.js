@@ -318,6 +318,8 @@ test('apply launch: a started run is never recorded as a failure when the record
 
 test('runner: one failing issue does not stop the board, and two Ready issues respect the WIP limit', async () => {
   const { tick } = require('./issue_pipeline_v2');
+  // The scenario is written for a cap of 2, independent of the committed limit.
+  const config = { ...loadConfig(), limits: { ...loadConfig().limits, wip: 2 } };
   const prior = process.env.ISSUE_PIPELINE_V2;
   process.env.ISSUE_PIPELINE_V2 = 'dry-run';
   const origError = console.error;
