@@ -27,6 +27,12 @@ function makePool({ ownedPets, petRows }) {
       if (sql.includes('SELECT pet_id, contact_id FROM planned_absence_pets')) {
         return { rows: petRows };
       }
+      if (sql.includes('FROM pets WHERE id = ANY') && sql.includes('user_id = $2')) {
+        const [petIdArray, uid] = params;
+        if (uid !== INVITER) return { rows: [] };
+        const owned = (petIdArray || []).filter((p) => ownedPets.includes(p));
+        return { rows: owned.map((id) => ({ id })) };
+      }
       if (sql === 'SELECT 1 FROM pets WHERE id = $1 AND user_id = $2 LIMIT 1') {
         return { rows: ownedPets.includes(params[0]) && params[1] === INVITER ? [{ '?column?': 1 }] : [] };
       }
@@ -135,5 +141,31 @@ describe('withCanGrantGuestAccess (AP-18 eligibility hint)', () => {
   it('returns an empty list for no rows', async () => {
     const pool = makePool({ ownedPets: [], petRows: [] });
     await expect(withCanGrantGuestAccess(pool, [], INVITER)).resolves.toEqual([]);
+  });
+
+  it('issues a bounded number of grant lookups when rows repeat the same pets (AP-18)', async () => {
+    let queryCount = 0;
+    const ownedPets = [PET_A, PET_B];
+    const basePool = makePool({ ownedPets, petRows: [] });
+    const pool = {
+      ...basePool,
+      async query(sql, params) {
+        if (
+          sql.includes('FROM pets WHERE id = ANY')
+          || (sql.includes('FROM pet_access') && sql.includes('ANY'))
+          || (sql.includes('household_pets') && sql.includes('ANY'))
+        ) {
+          queryCount += 1;
+        }
+        return basePool.query(sql, params);
+      },
+    };
+    const repeatedRows = Array.from({ length: 12 }, (_, i) => ({
+      pet_id: i % 2 === 0 ? PET_A : PET_B,
+      contact_id: `contact-${i}`,
+    }));
+    await withCanGrantGuestAccess(pool, repeatedRows, INVITER);
+    expect(queryCount).toBe(3);
+    expect(queryCount).toBeLessThan(repeatedRows.length);
   });
 });

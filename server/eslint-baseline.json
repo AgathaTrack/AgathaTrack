@@ -1,6 +1,6 @@
 {
   "_comment": "ESLint ratchet for active server/lib, services and routes (J.2-1). Only shrinks: run --update-baseline after fixing a violation.",
-  "generated_at": "2026-11-26",
+  "generated_at": "2026-11-28",
   "violations": [
     {
       "file": "server/lib/care/awayPlan/presentation.js",
@@ -71,13 +71,6 @@
       "line": 4,
       "column": 10,
       "message": "'createNotification' is defined but never used."
-    },
-    {
-      "file": "server/lib/people/absenceGuestGrants.js",
-      "rule": "no-unused-vars",
-      "line": 134,
-      "column": 3,
-      "message": "'newStartsOn' is defined but never used. Allowed unused args must match /^_/u."
     },
     {
       "file": "server/lib/people/contactValidation.js",
