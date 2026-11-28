@@ -23,3 +23,22 @@ test('transitive local requires reach GitHub (execute_plan_project)', () => {
   const abs = path.join(REPO_ROOT, 'scripts/lib/execute_plan_project.js');
   assert.equal(moduleReachesGithub(abs), true);
 });
+
+test('every top-level CLI that reaches GitHub has a row in the cloud doc inventory', () => {
+  const fs = require('node:fs');
+  const { moduleReachesGithub } = require('./env_proxy_agent_clis');
+  const doc = fs.readFileSync(path.join(REPO_ROOT, 'docs/engineering/cursor-cloud-environment.md'), 'utf8');
+  const listed = new Set([...doc.matchAll(/^\|\s*`(scripts\/[^`]+\.js)`/gm)].map((m) => m[1]));
+  const scriptsDir = path.join(REPO_ROOT, 'scripts');
+  const missing = [];
+  for (const name of fs.readdirSync(scriptsDir).sort()) {
+    if (!name.endsWith('.js') || name.endsWith('.test.js')) continue;
+    const abs = path.join(scriptsDir, name);
+    const src = fs.readFileSync(abs, 'utf8');
+    // An entry point starts itself: a `require.main === module` guard or a top-level `main()` call.
+    const isEntry = /require\.main\s*===\s*module/.test(src) || /^main\(\)/m.test(src);
+    if (!isEntry || !moduleReachesGithub(abs)) continue;
+    if (!listed.has(`scripts/${name}`)) missing.push(`scripts/${name}`);
+  }
+  assert.deepEqual(missing, [], `CLIs missing from docs/engineering/cursor-cloud-environment.md: ${missing.join(', ')}`);
+});
