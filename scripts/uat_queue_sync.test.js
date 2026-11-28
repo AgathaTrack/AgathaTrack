@@ -313,6 +313,38 @@ test('a skipped mutation does not create a marker', async () => {
   assert.equal(saves, 0);
 });
 
+test('a plain mutation that releases a live active_watcher is written', async () => {
+  const live = createEmptyState();
+  live.active_watcher = { run_id: 'finished-run', claimed_at: '2026-01-01T00:00:00.000Z' };
+  let revision = 0;
+  let snapshot = structuredClone(live);
+  let saves = 0;
+  const store = {
+    async load() {
+      return { state: structuredClone(snapshot), commentId: 7, commentUpdatedAt: String(revision) };
+    },
+    async save(_issueNumber, state) {
+      saves += 1;
+      revision += 1;
+      snapshot = structuredClone(state);
+    },
+  };
+  const result = await commitStateMutation({
+    issueNumber: 2694,
+    loadState: () => store.load(),
+    saveState: (...args) => store.save(...args),
+    mutate(state) {
+      state.active_watcher = null;
+      return { state };
+    },
+  });
+  assert.equal(result.written, true);
+  assert.equal(result.skipped, undefined);
+  assert.equal(saves, 1);
+  assert.equal(snapshot.active_watcher, null);
+  assert.equal(ledgerHasLiveContent(snapshot), false);
+});
+
 test('a store that never converges throws', async () => {
   let saves = 0;
   const empty = createEmptyState();
