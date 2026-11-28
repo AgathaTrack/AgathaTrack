@@ -63,6 +63,14 @@ test('METHOD_PROMPTS.PR names babysit-plus driver routing', () => {
   assert.doesNotMatch(METHOD_PROMPTS.PR, /babysit-uat/);
 });
 
+test('METHOD_PROMPTS.PR requires in-session babysit through merge or explicit handoff', () => {
+  assert.match(METHOD_PROMPTS.PR, /After you open the PR, do not finish yet/);
+  assert.match(METHOD_PROMPTS.PR, /babysit_pr_reviews\.js wait/);
+  assert.match(METHOD_PROMPTS.PR, /cursor-subscriptions/);
+  assert.match(METHOD_PROMPTS.PR, /progress\.babysit-fallback/);
+  assert.match(METHOD_PROMPTS.PR, /do not set `Blocked`/);
+});
+
 test('parseLaunchComment accepts purpose=babysit', () => {
   const comment = note(
     '<!-- v2:launch run=r1 agent=claude-a purpose=babysit stage=babysit -->',

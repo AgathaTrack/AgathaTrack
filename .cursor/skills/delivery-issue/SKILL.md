@@ -36,9 +36,27 @@ Multi-phase body with **`Method: PR`** → engine sets **`Blocked=question`** (P
 
 ## Babysit
 
-Point to policy only. Before `finish-work`: every open PR the run opened must pass the babysit driver for its base (`babysit_pr_reviews.js gate` exit `0`, required CI green). **`AGENTS.md`** §Autonomy: `/delivery-issue` authorises babysit/merge for pipeline-authored or `prAuthors` PRs (PIPE-V2-D-DELIVER-005).
+**`AGENTS.md`** §Autonomy: `/delivery-issue` authorises babysit/merge for pipeline-authored or `prAuthors` PRs (PIPE-V2-D-DELIVER-005). Driver routing: [`autonomous-pr-policy.md`](../../../docs/agent-efficiency/autonomous-pr-policy.md) §Driver routing rows 10–11 (`/babysit-plus` on `main`).
 
-Driver timeout: comment next step on PR and issue; leave `busy`; `continue delivery #n`.
+### Method `PR` — in-session driver (mandatory)
+
+Opening the delivery PR does **not** end the run. Read [babysit-plus/SKILL.md](../babysit-plus/SKILL.md) from disk (not the Skill tool — `disable-model-invocation: true`) and follow it through squash merge.
+
+1. **Subscribe** to the linked PR with `cursor-subscriptions` (CI and review) for the whole babysit loop.
+2. **`wait` + triage + CI + merge** — `node scripts/babysit_pr_reviews.js wait --pr <url>` per babysit-plus §0b; complete §0–§7; `babysit_pr_reviews.js gate` exit `0` or allowed `3` before merge.
+3. **Finish** — squash merge, tick delivery DoD, `finish-work`; pre-UAT is async in Actions.
+
+Do not stop after the first green CI or right after `create_pr` while the PR is open with pending reviews, unresolved threads, or red required checks.
+
+### Timeout handoff (session cannot continue)
+
+When the run cannot complete babysit (e.g. workflow timeout), on **both** the PR and the issue:
+
+- comment the **next babysit step** (e.g. re-run `wait`, pending thread summary);
+- leave **`busy`** on the issue;
+- do **not** set `Blocked` — engine row `progress.babysit-fallback` or `continue delivery #n` resumes.
+
+`Blocked` is only for unrecoverable failure (§Stop), not for handing off an open PR.
 
 ## Post-finish-work monitor
 

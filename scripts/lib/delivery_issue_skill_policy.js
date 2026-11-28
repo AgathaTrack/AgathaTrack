@@ -19,6 +19,11 @@ const CURSOR_MARKERS = [
   'delivery-issue',
   'finish-work',
   'babysit_pr_reviews.js gate',
+  'babysit-plus/SKILL.md',
+  'babysit_pr_reviews.js wait',
+  'cursor-subscriptions',
+  'progress.babysit-fallback',
+  /does \*\*not\*\* end the run/,
 ];
 
 /** The skill must point at policy, not copy the base-branch driver table. */

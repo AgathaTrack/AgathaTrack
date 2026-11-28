@@ -119,6 +119,18 @@ A delivery agent, whatever the method, must:
 4. keep `busy` while the PR it opened is open and a babysit driver ([`autonomous-pr-policy.md`](./autonomous-pr-policy.md) §Driver routing rows 10–11) is working it. For `Method: PR` the end state is squash merge (`/babysit-plus`), then DoD ticks and `finish-work`; pre-UAT runs asynchronously in Actions (R7);
 5. remove `busy` when finished, or set `Blocked` with a reason when it gives up.
 
+**In-session babysit vs engine resume (`Method: PR`).** The delivery run is the primary babysit driver from PR open
+through squash merge and `finish-work`: read babysit-plus from disk, use `cursor-subscriptions` on the linked PR, and
+`babysit_pr_reviews.js wait` / `gate` per that skill. Ending the session immediately after opening the PR while it stays
+open is a contract violation (R3).
+
+| Situation | Who drives | Markers |
+|-----------|------------|---------|
+| Delivery run still active | Same run (`purpose=delivery`) | Issue `busy`; agent comments/commits on PR; `v2:launch` run live |
+| Timeout handoff | Engine after idle | PR + issue comment with next babysit step; `busy` stays; **`Blocked` unset** |
+| Fallback babysit | Engine `progress.babysit-fallback` | Open linked PR, `busy`, no live delivery `v2:launch`, idle ≥ `babysitFallbackHours` (default 4 h) → `purpose=babysit` launch |
+| Human resume | Owner or engine | `continue delivery #n` or babysit launch with same `METHOD_PROMPTS.PR` text |
+
 A PR is linked to an issue when its body says `Refs|Closes|Fixes|Resolves #n` and it appears in the issue's timeline. Only
 merges into `main` count; phase PRs merged into an integration branch are open or closed work, not delivery.
 

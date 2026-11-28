@@ -3,8 +3,8 @@ title: Issue pipeline delivery PRs — babysit gap and proposed fix
 owner: Documentation Team
 audience: both
 status: in-delivery
-status_note: Gap plan Phase 1 shipped 2026-11-26 (#2664/#2670). Reconciliation programme phases 1–4 also shipped; gap Phases 2–3 (live auto-babysit, Copilot fallback) remain — #2671, #2672.
-last_updated: 2026-11-26
+status_note: Gap Phase 1b in-session handoff shipped #2690 (delivery-issue skill, METHOD_PROMPTS.PR subscriptions/wait, behaviour doc). Phase 1a/1c/1e shipped 2026-11-26 (#2664/#2670). Phases 2–3 (live auto-babysit, Copilot-thread fallback) remain — #2671, #2672.
+last_updated: 2026-11-28
 tags: [agent-efficiency, github-issues, babysit, pipeline]
 ---
 
@@ -25,6 +25,22 @@ Nothing drove the PR after it opened:
 Another agent picked up #2651 by hand and it merged to `main` as `a838ef5`. That fixes one PR and not the cause. Every agent-opened PR without another driver has the same problem.
 
 > **Revision 2 (2026-11-26).** Applied review comments on PR #2658: decision-rule table moved into the policy (R4); R1 scope aligned to `prAuthors`; R7 added (light-plan end state for `Method: PR`); the claude-prepare line dropped (1d); the guard checks structured markers (1e); the Phase 2 design note made a prerequisite; open questions 2–4 tightened.
+
+## Reproducible failure mode (R3, 2026-11-27)
+
+Exemplar pipeline deliveries [#2678](https://github.com/AgathaTrack/AgathaTrack/pull/2678) (issue #1541) and
+[#2680](https://github.com/AgathaTrack/AgathaTrack/pull/2680) (issue #2418): the sanitized implementation prompt
+included Phase 1c babysit text, but the run ended right after `create_pr`. Issues stayed `busy`; Copilot threads and CI
+were unwatched until the owner babysat manually or idle reached `babysitFallbackHours` (~4 h).
+
+| Dominant cause | Evidence |
+|----------------|----------|
+| Agents treat implementation-only success as session end at PR open | Exemplar runs; base prompt lacks “implementation task complete” guard |
+| `babysit-plus` / `delivery-issue` not loaded via Skill tool | `disable-model-invocation: true` on both skills |
+| `delivery-issue` Babysit section pointed at policy only | No mandatory subscriptions, `wait`, or “do not end at PR open” before #2690 |
+| Fast engine relaunch | Only `progress.babysit-fallback` after 4 h idle; no PR-open trigger (#2671 optional) |
+
+Regression: `issue_pipeline_v2_launch.test.js` (METHOD_PROMPTS.PR) and `check_delivery_issue_skill.js` (delivery skill markers).
 
 ## Root causes
 
@@ -64,7 +80,7 @@ Phases are independent and each is one outcome, per `atomic-pr-policy.md`.
 
 **1a. `docs/agent-efficiency/autonomous-pr-policy.md`, §Babysit skill family.** **Delivered** (`cursor/babysit-routing-phase1-b077`) — family row plus §Driver routing (single canonical table). No separate issue-pipeline subsection table.
 
-**1b. `docs/agent-efficiency/github-issue-workflow-behaviour.md`, §Delivery contract.** **Delivered** (`cursor/babysit-pipeline-phase4-b077`) — obligation 4 uses §Driver routing rows 10–11 and R7 squash-merge end state; light-plan prose aligned.
+**1b. In-session handoff (R3).** Obligation 4 delivered (`cursor/babysit-pipeline-phase4-b077`). **#2690** closes the hole where delivery runs stopped at PR open: `delivery-issue` skill mandates post-PR babysit (subscriptions, `wait`, merge or timeout handoff without `Blocked`), `METHOD_PROMPTS.PR` carries the same inline steps, and `github-issue-workflow-behaviour.md` documents in-session vs `progress.babysit-fallback`.
 
 Replace the current obligation 4 (remove `busy`) with the two obligations below. The old obligation 4 becomes 5 and is kept as written:
 
