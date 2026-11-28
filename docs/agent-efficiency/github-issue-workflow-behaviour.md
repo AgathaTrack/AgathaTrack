@@ -120,9 +120,11 @@ A delivery agent, whatever the method, must:
 5. remove `busy` when finished, or set `Blocked` with a reason when it gives up.
 
 **In-session babysit vs engine resume (`Method: PR`).** The delivery run is the primary babysit driver from PR open
-through squash merge and `finish-work`: read babysit-plus from disk, use `cursor-subscriptions` on the linked PR, and
-`babysit_pr_reviews.js wait` / `gate` per that skill. Ending the session immediately after opening the PR while it stays
-open is a contract violation (R3).
+through squash merge and `finish-work`: read babysit-plus from disk, watch the linked PR until checks and reviews are
+terminal, and run `babysit_pr_reviews.js wait` / `gate` per that skill. **Wait mechanics by runner:** Cursor uses
+`cursor-subscriptions` (PR CI/review); Claude Code uses background watch, PR-activity subscription, or `ScheduleWakeup`
+(≥1200 s when idle) per `.claude/skills/delivery-issue/SKILL.md` — not `cursor-subscriptions`. Ending the session
+immediately after opening the PR while it stays open is a contract violation (R3).
 
 | Situation | Who drives | Markers |
 |-----------|------------|---------|

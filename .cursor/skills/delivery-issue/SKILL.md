@@ -42,7 +42,7 @@ Multi-phase body with **`Method: PR`** → engine sets **`Blocked=question`** (P
 
 Opening the delivery PR does **not** end the run. Read [babysit-plus/SKILL.md](../babysit-plus/SKILL.md) from disk (not the Skill tool — `disable-model-invocation: true`) and follow it through squash merge.
 
-1. **Subscribe** to the linked PR with `cursor-subscriptions` (CI and review) for the whole babysit loop.
+1. **Watch** the linked PR for the whole babysit loop (**Cursor:** `cursor-subscriptions` on CI and review; **Claude Code:** background watch, PR-activity subscription, or `ScheduleWakeup` — see the mirror skill).
 2. **`wait` + triage + CI + merge** — `node scripts/babysit_pr_reviews.js wait --pr <url>` per babysit-plus §0b; complete §0–§7; `babysit_pr_reviews.js gate` exit `0` or allowed `3` before merge.
 3. **Finish** — squash merge, tick delivery DoD, `finish-work`; pre-UAT is async in Actions.
 
