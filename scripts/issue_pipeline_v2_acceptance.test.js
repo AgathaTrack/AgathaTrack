@@ -132,45 +132,44 @@ test('each fail reason rewinds or stays, and does not bounce back to In Main', (
     assert.notEqual(held.type, 'resume', reason);
   }
   const quality = gate({ comments: [launch(), fail('quality')], uatContainsLatestMerge: true });
-  assert.equal(quality.type, 'aat-relaunch');
+  assert.equal(quality.type, 'none');
+  assert.equal(quality.reason, 'aat.quality-waiting');
   assert.equal(quality.acceptance, 'Failed');
   assert.equal(quality.acceptanceFailReason, 'quality');
   assert.notEqual(quality.to, 'In UAT');
 });
 
-test('quality relaunches delivery once, stays In Main, then stalls when quiet', () => {
+test('quality waits for a follow-up issue, stalls when none is filed, and never relaunches', () => {
   const relaunchQuality = (minutesAgo) =>
     comment(ENGINE, `<!-- v2:aat-relaunch merge=${SHA} reason=quality -->`, minutesAgo);
   const first = gate({ comments: [launch(SHA, 30), fail('quality', SHA, 20)] });
-  assert.equal(first.type, 'aat-relaunch');
-  assert.equal(first.reason, 'quality');
-  assert.equal(first.row, 'aat.quality-relaunch');
-  assert.equal(first.method, 'PR', 'a quality remediation is one PR, never a plan or integration method');
+  assert.equal(first.type, 'none');
+  assert.equal(first.reason, 'aat.quality-waiting');
   assert.equal(first.to, undefined, 'the issue stays In Main');
-  const waiting = gate({ comments: [launch(SHA, 30), fail('quality', SHA, 20), relaunchQuality(10)] });
-  assert.equal(waiting.type, 'none');
-  assert.equal(waiting.reason, 'aat.quality-waiting');
-  // A handoff that failed after its start marker did not start: it is retried on the backoff.
-  const failedHandoff = (minutesAgo) =>
-    comment(ENGINE, `<!-- v2:aat-relaunch merge=${SHA} reason=quality failed=1 -->`, minutesAgo);
-  const backingOff = gate({
-    comments: [launch(SHA, 30), fail('quality', SHA, 20), relaunchQuality(10), failedHandoff(2)],
+  assert.notEqual(first.type, 'aat-relaunch');
+  const withFollowUp = gate({
+    comments: [launch(SHA, 30), fail('quality', SHA, 20)],
+    openFollowUps: 1,
   });
-  assert.equal(backingOff.reason, 'aat.quality-backoff');
-  const retried = gate({
-    comments: [launch(SHA, 30), fail('quality', SHA, 20), relaunchQuality(10), failedHandoff(9)],
+  assert.equal(withFollowUp.type, 'none');
+  assert.equal(withFollowUp.reason, 'aat.quality-followup-open');
+  const legacy = gate({
+    comments: [launch(SHA, 30), fail('quality', SHA, 20), relaunchQuality(10)],
+    openFollowUps: 0,
   });
-  assert.equal(retried.type, 'aat-relaunch');
-  assert.equal(retried.method, 'PR');
+  assert.equal(legacy.type, 'none');
+  assert.notEqual(legacy.type, 'aat-relaunch', 'legacy quality relaunch markers do not start delivery');
+  assert.equal(legacy.reason, 'aat.quality-waiting');
   const quiet = gate({
-    comments: [launch(SHA, 25 * 60 + 30), fail('quality', SHA, 25 * 60 + 20), relaunchQuality(25 * 60 + 10)],
+    comments: [launch(SHA, 30 * 60), fail('quality', SHA, 29 * 60)],
+    openFollowUps: 0,
     delivery: { ...done, lastActivityAt: NOW - 25 * 60 * 60 * 1000 },
   });
   assert.equal(quiet.type, 'set-blocked');
   assert.equal(quiet.reason, 'stalled');
-  assert.equal(quiet.row, 'aat.quality-quiet');
+  assert.equal(quiet.row, 'aat.quality-no-followup');
   const scope = gate({ stage: 'In progress', comments: [launch(), fail('scope'), relaunchQuality(5)] });
-  assert.equal(scope.type, 'aat-relaunch', 'a quality relaunch does not use up the scope relaunch');
+  assert.equal(scope.type, 'aat-relaunch');
   assert.equal(scope.row, 'aat.scope-relaunch');
   assert.equal(
     buildAatRelaunch({ mergeSha: SHA, reason: 'quality' }).split('\n')[0],

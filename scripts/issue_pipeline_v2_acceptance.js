@@ -386,51 +386,29 @@ function relaunchState(relaunches) {
 }
 
 /**
- * A `quality` fail: the behaviour matches and only small fixes remain. Delivery is relaunched once to land
- * them as a `Refs` PR, and the issue stays In Main. After that one started relaunch, a quiet window
- * blocks the issue as stalled. Acceptance is never re-run for this sha until a newer merge changes it.
+ * A `quality` fail: the behaviour matches and only small fixes remain. The acceptance agent files
+ * follow-up task issues (same marker as implementation); the engine waits while one exists for this
+ * merge and stalls when none is filed after the quiet window. Legacy `v2:aat-relaunch reason=quality`
+ * markers are ignored for launch (supersedes PIPE-AAT-D-020 relaunch). The issue stays In Main until
+ * a newer merge into `main`.
  */
 function qualityFix(facts, config, sha, state) {
   const writes = { acceptance: 'Failed', acceptanceFailReason: 'quality' };
   const delivery = facts.delivery || {};
   if ((delivery.openLinkedPrs || 0) > 0) return none('aat.quality-waiting', writes);
-  const relaunches = state.relaunches.filter((item) => item.sha === sha && item.reason === 'quality').sort(byTime);
-  const { started, failedStreak, last } = relaunchState(relaunches);
-  if (started) {
-    const lastActivity = Number.isFinite(delivery.lastActivityAt) ? delivery.lastActivityAt : 0;
-    if (quietSince(facts, config, Math.max(last.createdAt, lastActivity))) {
-      return { type: 'set-blocked', reason: 'stalled', row: 'aat.quality-quiet', ...writes };
-    }
-    return none('aat.quality-waiting', writes);
+  if (facts.implementationSearchError) return none('aat.quality-search-error', writes);
+  if ((facts.openFollowUps || 0) > 0) return none('aat.quality-followup-open', writes);
+  const fail = newestActionable(state, sha);
+  if (quietSince(facts, config, fail?.createdAt)) {
+    return { type: 'set-blocked', reason: 'stalled', row: 'aat.quality-no-followup', ...writes };
   }
-  if (delivery.busy) return none('aat.quality-busy', writes);
-  // A relaunch that could not start is an infrastructure fault: retried on the launch backoff.
-  if (failedStreak > config.limits.launchBackoffMin.length) {
-    return { type: 'set-blocked', reason: 'launch-failed', row: 'aat.quality-relaunch-failed', ...writes };
-  }
-  if (failedStreak > 0 && facts.now - last.createdAt < launchBackoffMs(failedStreak, config)) {
-    return none('aat.quality-backoff', writes);
-  }
-  // Quality remediation is one small PR with Refs: never a plan or an integration method.
-  const method = 'PR';
-  const agent = pickAgent(launchableAgents(config, method), facts);
-  if (!agent) return { ...noAgent('aat.quality-no-agent'), ...writes };
-  return {
-    type: 'aat-relaunch',
-    agent,
-    method,
-    mergeSha: sha,
-    reason: 'quality',
-    row: 'aat.quality-relaunch',
-    ...writes,
-  };
+  return none('aat.quality-waiting', writes);
 }
 
 function scopeHold(facts, config, sha) {
   const state = stateOf(facts);
   const delivery = facts.delivery || {};
   if ((delivery.openLinkedPrs || 0) > 0) return none('aat.scope-waiting');
-  // Quality relaunches are counted by qualityFix, never by the scope hold.
   const relaunches = state.relaunches.filter((item) => item.sha === sha && item.reason !== 'quality').sort(byTime);
   const { started, failedStreak, last } = relaunchState(relaunches);
   const quiet = quietSince(facts, config, delivery.lastActivityAt);
@@ -485,6 +463,13 @@ function implementationFailActive(facts) {
   return Boolean(newest && newest.verdict === 'fail' && newest.reason === 'implementation');
 }
 
+function qualityFailActive(facts) {
+  const sha = facts.delivery?.lastMergeSha;
+  if (!sha) return false;
+  const newest = newestActionable(stateOf(facts), sha);
+  return Boolean(newest && newest.verdict === 'fail' && newest.reason === 'quality');
+}
+
 function buildAatLaunch({ mergeSha, runId, failed, reason, agent }) {
   const who = agent ? ` agent=${agent}` : '';
   const marker = failed
@@ -521,7 +506,7 @@ function buildAatRelaunch({ mergeSha, failed, reason = 'scope', agent = null }) 
   const text = failed
     ? `Relaunching delivery after the acceptance ${why} fail failed. It is retried on the launch backoff.`
     : why === 'quality'
-      ? 'Delivery was relaunched once after an acceptance quality fail, to land the remaining small fix as a PR with Refs. The issue stays In Main.'
+      ? 'Legacy marker: quality relaunch was superseded by follow-up issues (PIPE-AAT-D-020, #2717 D3).'
       : 'Delivery was relaunched once after an acceptance scope fail. It continues the existing programme.';
   return `${marker}\n${text}`;
 }
@@ -530,9 +515,15 @@ function buildAatRelaunch({ mergeSha, failed, reason = 'scope', agent = null }) 
  * Open issues whose trimmed body starts with this issue's follow-up marker.
  * Search text is the marker words, not the comment wrapper. Pages are followed.
  */
-async function loadImplementationFollowUps({ owner, repo, issueNumber, token, restFn, log = console.log }) {
+async function loadImplementationFollowUps({
+  owner, repo, issueNumber, token, restFn, sinceMs = null, includeClosed = false, log = console.log,
+}) {
   try {
-    return { openFollowUps: await countOpenFollowUps({ owner, repo, issueNumber, token, restFn }) };
+    return {
+      openFollowUps: await countOpenFollowUps({
+        owner, repo, issueNumber, token, restFn, sinceMs, includeClosed,
+      }),
+    };
   } catch (error) {
     log(JSON.stringify({
       event: 'aat.implementation-search-error',
@@ -543,9 +534,12 @@ async function loadImplementationFollowUps({ owner, repo, issueNumber, token, re
   }
 }
 
-async function countOpenFollowUps({ owner, repo, issueNumber, token, restFn }) {
+async function countOpenFollowUps({
+  owner, repo, issueNumber, token, restFn, sinceMs = null, includeClosed = false,
+}) {
   const marker = `<!-- v2:follow-up of=#${issueNumber} -->`;
-  const q = `repo:${owner}/${repo} is:issue is:open in:body "v2:follow-up of=#${issueNumber}"`;
+  const openPart = includeClosed ? '' : ' is:open';
+  const q = `repo:${owner}/${repo} is:issue${openPart} in:body "v2:follow-up of=#${issueNumber}"`;
   const seen = new Set();
   let count = 0;
   for (let page = 1; page <= 10; page += 1) {
@@ -559,11 +553,25 @@ async function countOpenFollowUps({ owner, repo, issueNumber, token, restFn }) {
         `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${item.number}`,
         token,
       );
-      if (String(issue?.body || '').trim().startsWith(marker)) count += 1;
+      if (!String(issue?.body || '').trim().startsWith(marker)) continue;
+      if (sinceMs != null) {
+        const created = Date.parse(issue?.created_at);
+        if (!Number.isFinite(created) || created < sinceMs) continue;
+      }
+      count += 1;
     }
     if (items.length < 100) break;
   }
   return count;
+}
+
+async function loadQualityFollowUps({ facts, owner, repo, issueNumber, token, restFn, log = console.log }) {
+  const sha = facts.delivery?.lastMergeSha;
+  const launch = latestOf(stateOf(facts).launches.filter((item) => !item.failed), sha);
+  const sinceMs = launch?.createdAt ?? 0;
+  return loadImplementationFollowUps({
+    owner, repo, issueNumber, token, restFn, log, sinceMs, includeClosed: true,
+  });
 }
 
 module.exports = {
@@ -576,8 +584,10 @@ module.exports = {
   acceptanceInMain,
   acceptanceInProgress,
   implementationFailActive,
+  qualityFailActive,
   countOpenFollowUps,
   loadImplementationFollowUps,
+  loadQualityFollowUps,
   buildAatLaunch,
   buildAatReset,
   buildAatWaive,

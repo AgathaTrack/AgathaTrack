@@ -194,7 +194,7 @@ Run **after** the verdict comment and CLI succeed.
 |--------|------------|
 | **`scope`** | No sub-issue. Say what is missing. The engine relaunches delivery on the existing programme. Every PR uses `Refs #<parent>`, never `Closes` / `Fixes` / `Resolves`. Do not open a second plan or a second integration branch. |
 | **`implementation`** | One or more **bug** issues whose body starts with `<!-- v2:follow-up of=#<parent> -->` and tells delivery that every PR includes `Refs #<parent>` and `Refs #<bug>` (never `Closes` / `Fixes` / `Resolves`). Leave `Stage` empty. Set org field `Priority` to `Urgent` when that field exists; if it does not, file the issue anyway. On the parent, say which issues were filed. |
-| **`quality`** | A small PR with `Refs #<parent>` (never `Closes` / `Fixes` / `Resolves`). Open a follow-up issue only when the fix should be tracked on its own. The parent stays In Main. Acceptance runs again only after `lastMergeSha` changes. |
+| **`quality`** | One or more **task** issues whose body starts with `<!-- v2:follow-up of=#<parent> -->` and tells delivery that every PR includes `Refs #<parent>` and `Refs #<follow-up>` (never `Closes` / `Fixes` / `Resolves`). Leave `Stage` empty. On the parent, say which issues were filed. The acceptance run does not open a PR. The parent stays In Main until a newer merge; the engine waits for those follow-ups (#2717 D3). |
 
 No code or PR work during Phases 0–6 except verdict posting.
 

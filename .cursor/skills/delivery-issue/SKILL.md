@@ -65,7 +65,7 @@ When the run cannot complete babysit (e.g. workflow timeout), on **both** the PR
 | In progress, delegate running | Keep **`delivery-issue`**; engine owns `progress.finished` |
 | AAT fail `scope` | Monitor; engine `v2:aat-relaunch` once |
 | AAT fail `implementation` | Monitor; parent **In progress**; run delivery on follow-up issues |
-| AAT fail `quality` | Monitor; small `Refs` parent PR via its own run |
+| AAT fail `quality` | Monitor; parent stays In Main; run delivery on follow-up task issues the acceptance agent filed |
 | In Main → In UAT → Done | Monitor only; remove label at **Done** |
 
 Do not wake `acceptance` or `release` missions. Subscribe to issue comments and PR activity while waiting.
