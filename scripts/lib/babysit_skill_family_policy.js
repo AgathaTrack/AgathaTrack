@@ -100,6 +100,7 @@ function validateDriverRoutingInvariants(repoRoot) {
       '| 12 |',
       '| 13 |',
       '| 14 |',
+      '| 14b |',
       '`/babysit-uat` is the driver for rows 2, 4, 8b and 12 only',
     ],
     `${POLICY_REL} §Driver routing`,

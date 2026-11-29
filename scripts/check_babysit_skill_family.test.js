@@ -91,3 +91,12 @@ test('validateBabysitSkillFamily fails when Driver routing heading is removed', 
     assert.throws(() => validateBabysitSkillFamily(tmp), /Driver routing/);
   });
 });
+
+test('validateBabysitSkillFamily fails when driver routing row 14b is removed', () => {
+  withCopiedRepo((tmp) => {
+    const policyPath = path.join(tmp, POLICY_REL);
+    const stripped = fs.readFileSync(policyPath, 'utf8').replace(/\| 14b \|[^\n]*\n/, '');
+    fs.writeFileSync(policyPath, stripped);
+    assert.throws(() => validateBabysitSkillFamily(tmp), /14b/);
+  });
+});
