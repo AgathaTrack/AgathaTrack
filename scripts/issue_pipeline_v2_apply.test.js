@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   applyAction,
+  buildWrites,
   doorbellAssignees,
   poolAssigneesOnly,
   unassignPoolAgents,
@@ -428,6 +429,67 @@ test('dry run records the same calls but sends none', async () => {
   const result = await applyAction({ action: { type: 'request-spec', agent: 'pawpet-bot' }, ctx: ctx({ restFn, dryRun: true }) });
   assert.deepEqual(sent, []);
   assert.ok(result.calls.length >= 2, 'dry run records comment, assign, and doorbell plan');
+});
+
+test('buildWrites drops acceptance fields that already match the issue', () => {
+  const failedQuality = { acceptance: 'Failed', acceptanceFailReason: 'quality' };
+  assert.deepEqual(
+    buildWrites({
+      action: { type: 'none', acceptance: 'Failed', acceptanceFailReason: 'quality' },
+      parsed: failedQuality,
+    }),
+    {},
+  );
+  assert.deepEqual(
+    buildWrites({
+      action: { type: 'none', acceptance: 'Failed', acceptanceFailReason: null },
+      parsed: { acceptance: 'Failed', acceptanceFailReason: '' },
+    }),
+    {},
+  );
+  assert.deepEqual(
+    buildWrites({
+      action: { type: 'none', acceptance: 'Pending', acceptanceFailReason: null },
+      parsed: { acceptance: 'Passed', acceptanceFailReason: 'scope' },
+    }),
+    { acceptance: 'Pending', acceptanceFailReason: null },
+  );
+});
+
+test('none with unchanged acceptance does not PATCH or comment', async () => {
+  const fields = {
+    stage: { id: 1, name: 'Stage', options: ['In Main'] },
+    blocked: { id: 2, name: 'Blocked', options: ['stalled'] },
+    attempts: { id: 3, name: 'Attempts', options: [] },
+    acceptance: { id: 4, name: 'Acceptance', options: ['Pending', 'Passed', 'Failed'] },
+    acceptanceFailReason: { id: 5, name: 'Acceptance fail reason', options: ['quality', 'scope'] },
+  };
+  const parsed = { stage: 'In Main', acceptance: 'Failed', acceptanceFailReason: 'quality', attempts: 0 };
+  const sent = [];
+  const issuePath = '/repos/o/r/issues/7';
+  const restFn = async (method, path, token, body) => {
+    sent.push({ method, path, token, body });
+    if (method === 'GET' && path === issuePath) {
+      return {
+        number: 7,
+        issue_field_values: [
+          { field_id: 1, single_select_option: { name: 'In Main' } },
+          { field_id: 4, single_select_option: { name: 'Failed' } },
+          { field_id: 5, single_select_option: { name: 'quality' } },
+          { field_id: 3, value: 0 },
+        ],
+      };
+    }
+    return { id: 1 };
+  };
+  for (let i = 0; i < 2; i += 1) {
+    await applyAction({
+      action: { type: 'none', row: 'aat.quality', acceptance: 'Failed', acceptanceFailReason: 'quality' },
+      ctx: ctx({ restFn, fields, parsed: { ...parsed } }),
+    });
+  }
+  assert.equal(sent.filter((c) => c.method === 'PATCH' && c.body?.issue_field_values).length, 0);
+  assert.equal(sent.filter((c) => /v2:aat-state/.test(c.body?.body || '')).length, 0);
 });
 
 test('none with no counters sends nothing; unknown types are unsupported', async () => {
