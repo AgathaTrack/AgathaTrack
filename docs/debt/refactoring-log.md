@@ -3,7 +3,7 @@ title: Refactoring log
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-09-29
+last_updated: 2026-11-29
 tags: [refactoring, sprint]
 ---
 # Refactoring log (by sprint)
@@ -11,6 +11,14 @@ tags: [refactoring, sprint]
 Tracks planned and completed refactor / quality work. See also `docs/debt/refactoring-debt.md` and `docs/architecture/modularity.md`.
 
 **Policy:** Multi-agent / sprint milestones use an **integration branch** → single PR to `main`. Single-agent domain PRs may go direct to `main`. Full E2E on UAT only. See `.cursor/rules/merge-policy.mdc` and `.cursor/rules/agent-coordination.mdc`.
+
+---
+
+## Pipeline v2 acceptance behaviour docs — #2717 S14 R1 (2026-11-29)
+
+| Outcome | PR | Tracking |
+|---------|-----|----------|
+| `docs/agent-efficiency/github-issue-workflow-behaviour.md` documents retired `in-prod` and `AAT-*` paths; acceptance state is org **Acceptance** plus `v2:aat` (PIPE-AAT-D-015…018), aligned with `github-labels.md` §Agent acceptance | [#2739](https://github.com/AgathaTrack/AgathaTrack/pull/2739) (shipped on `main`) | [#2743](https://github.com/AgathaTrack/AgathaTrack/issues/2743) · parent [#2717](https://github.com/AgathaTrack/AgathaTrack/issues/2717) S14 R1 |
 
 ---
 
