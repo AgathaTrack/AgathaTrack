@@ -85,6 +85,16 @@ test('definition of done: only <!-- soak-dod:defer --> defers; SOAK-REG id on th
   );
 });
 
+test('definition of done: <!-- dod:post-merge --> unticked rows do not block (PIPE-V2-D-CLOSE-002)', () => {
+  const deferred = [
+    '### Definition of Done',
+    '- [x] PR merged',
+    '- [ ] <!-- dod:post-merge --> Pre-UAT green on `main`',
+  ].join('\n');
+  assert.equal(dodComplete(deferred), true);
+  assert.equal(dodComplete('### Definition of Done\n- [x] ok\n- [ ] Pre-UAT green on `main`'), false);
+});
+
 test('delivery facts: merges into main, open PRs, activity ignores the engine, markers are engine-only', () => {
   const prs = [
     { number: 1, state: 'closed', merged: true, mergedAt: '2026-11-10T00:00:00Z', mergeSha: 'aaa', base: 'main', author: 'pawpet-bot', updatedAt: '2026-11-10T00:00:00Z' },
