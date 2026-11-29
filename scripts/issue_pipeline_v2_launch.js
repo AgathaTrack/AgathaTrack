@@ -39,7 +39,13 @@ function buildLaunchRecord({ runId, agent, agentUrl, purpose = 'delivery', stage
     attrs.push(`commit=${commitOf(nonce)}`);
   }
   const label =
-    purpose === 'doorbell' ? 'Doorbell' : purpose === 'babysit' ? 'Babysit' : 'Delivery';
+    purpose === 'doorbell'
+      ? 'Doorbell'
+      : purpose === 'babysit'
+        ? 'Babysit'
+        : purpose === 'closeout'
+          ? 'Close-out'
+          : 'Delivery';
   return [
     `<!-- v2:launch ${attrs.join(' ')} -->`,
     `Started a ${label.toLowerCase()} run for \`${agent}\`${agentUrl ? `: ${agentUrl}` : ''}` +
@@ -78,7 +84,7 @@ function buildLaunchAcked({ runId }) {
 
 const RECORD = new RegExp(
   '<!--\\s*v2:(launch|launch-pending|launch-failed|launch-acked)' +
-    '(?:\\s+run=([\\w.:-]+))?(?:\\s+agent=([\\w-]+))?(?:\\s+purpose=(delivery|doorbell|babysit))?' +
+    '(?:\\s+run=([\\w.:-]+))?(?:\\s+agent=([\\w-]+))?(?:\\s+purpose=(delivery|doorbell|babysit|closeout|resume))?' +
     '(?:\\s+stage=(To do|In analysis|In Main|In progress|Ready|In UAT|Backlog|Done|babysit))?' +
     '(?:\\s+nonce=([a-f0-9]+))?(?:\\s+commit=([a-f0-9]{64}))?\\s*-->',
   'i',
@@ -176,7 +182,7 @@ function deriveLaunchFacts({ comments, engineLogins, labels, attempts }) {
   const deliveryRecords = listLaunchRecords({ comments, engineLogins }).filter(
     (record) =>
       ['launch', 'launch-pending', 'launch-failed', 'launch-acked'].includes(record.kind) &&
-      (record.purpose === 'delivery' || record.purpose === 'babysit'),
+      (record.purpose === 'delivery' || record.purpose === 'babysit' || record.purpose === 'closeout'),
   );
   const latest = deliveryRecords.at(-1);
   const busy = (labels || []).includes('busy');
@@ -256,8 +262,15 @@ function deliveryMethodProgrammeMismatch(body) {
  * Start one Cursor run for the issue. Reuses the existing launcher and prompt builder, so the
  * run is the same as an old-engine launch. `deps` is for tests.
  */
+const CLOSEOUT_PROMPT =
+  'Close-out (delivery already merged into `main`, merge {{mergeSha}}, PR {{prNumbers}}). Do not open a new PR. ' +
+  'Check each unticked Definition of Done row against `main`; tick it with evidence when met; when a row cannot be met by delivery ' +
+  '(post-merge gate, another issue, live soak), prefix it with `<!-- dod:post-merge -->`; then run ' +
+  '`node scripts/github_issue_workflow.js finish-work --issue {{number}}`; if a row is genuinely unmet, set `Blocked=question` and list the rows.';
+
 const RESUME_DELIVERY_NOTE =
-  'This is a resumed delivery run. Before you end the turn, if you made no commit, PR or verdict, post one issue comment saying why ' +
+  'This is a resume of an existing delivery. Read the issue comments and linked PRs first. Continue the existing PR, light-plan integration branch or execute-plan programme; never open a second one. ' +
+  'Before you end the turn, if you made no commit, PR or verdict, post one issue comment saying why ' +
   '(for example already delivered — run `node scripts/github_issue_workflow.js finish-work --issue <n> --pr <merged PR>`). ' +
   'Then, as your last action, run `node scripts/pipeline_verdict.js done complete` if the issue is delivered, or `node scripts/pipeline_verdict.js done handoff` if it is not. ' +
   'A comment alone does not record completion on this login.';
@@ -322,10 +335,11 @@ const STAGE_PROMPTS = {
     'Do not set the `busy` label.',
 };
 
-function fillPrompt(template, { number, mergeSha } = {}) {
+function fillPrompt(template, { number, mergeSha, prNumbers } = {}) {
   return String(template || '')
     .replaceAll('{{number}}', String(number ?? ''))
-    .replaceAll('{{mergeSha}}', String(mergeSha ?? ''));
+    .replaceAll('{{mergeSha}}', String(mergeSha ?? ''))
+    .replaceAll('{{prNumbers}}', String(prNumbers ?? ''));
 }
 
 // Every agent votes with a signed verdict (PIPE-V2-D-REV4-001). Reactions are never votes, so there is one
@@ -357,6 +371,7 @@ async function launchIssue({
   nonce,
   config,
   mergeSha,
+  mergedPrNumbers,
   scopeRelaunchSha,
   relaunchReason,
   deps = {},
@@ -407,7 +422,10 @@ async function launchIssue({
       mergeSha,
       scopeRelaunchSha,
       relaunchReason,
-      deps,
+      deps: {
+        ...deps,
+        mergedPrNumbers,
+      },
     });
     return { runId: launched.runId, agentUrl: launched.agentUrl || null };
   } catch (error) {
@@ -419,6 +437,7 @@ async function launchIssue({
 module.exports = {
   parseLaunchComment,
   METHODS,
+  CLOSEOUT_PROMPT,
   RESUME_DELIVERY_NOTE,
   METHOD_PROMPTS,
   STAGE_PROMPTS,

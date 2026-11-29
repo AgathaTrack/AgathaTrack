@@ -466,6 +466,47 @@ test('In progress: working, resume once, stalled, finished', () => {
   }
 });
 
+
+test('merged-not-finished close-out before resume (#2744)', () => {
+  const stage = require('./issue_pipeline_v2_decide').STAGES[4];
+  const SHA = 'a'.repeat(40);
+  const base = {
+    stage,
+    deliveryMethod: 'PR',
+    launch: {},
+    now: NOW,
+    delivery: {
+      engineLaunched: true,
+      busy: false,
+      dodComplete: false,
+      openLinkedPrs: 0,
+      mergedIntoMain: 1,
+      mergedNotFinished: true,
+      lastMergeSha: SHA,
+      lastActivityAt: NOW - 30 * MIN,
+      closeoutMarkerForMerge: false,
+      closeoutOkForMerge: false,
+    },
+  };
+  assert.equal(rowOf(base).reason, 'progress.closeout-wait');
+  const quiet = {
+    ...base,
+    delivery: { ...base.delivery, lastActivityAt: NOW - 3 * 60 * MIN },
+  };
+  const closeout = rowOf(quiet);
+  assert.deepEqual([closeout.type, closeout.purpose, closeout.row], ['launch', 'closeout', 'progress.closeout']);
+  const afterCloseout = rowOf({
+    ...quiet,
+    delivery: {
+      ...quiet.delivery,
+      closeoutOkForMerge: true,
+      closeoutMarkerForMerge: true,
+      lastActivityAt: NOW - 25 * 60 * 60 * MIN,
+    },
+  });
+  assert.deepEqual([afterCloseout.type, afterCloseout.reason], ['set-blocked', 'stalled']);
+});
+
 test('buildReleaseFacts: reads review debt only for busy In progress PR delivery with open pipeline PRs (#2672)', async () => {
   const linked = [
     { number: 99, state: 'open', author: 'pawpet-bot', updatedAt: '2026-11-16T11:00:00Z', base: 'main' },

@@ -13,7 +13,7 @@ const { buildIssueFieldPatch, parseIssueFields } = require('./issue_pipeline_v2_
 const { buildSpecRequest, buildWake } = require('./issue_pipeline_v2_comments');
 const { buildReviewRequest } = require('./issue_pipeline_v2_review');
 const { buildIntentReviewRequest } = require('./issue_pipeline_v2_intent');
-const { buildReopened, buildResume } = require('./issue_pipeline_v2_release');
+const { buildCloseout, buildReopened, buildResume } = require('./issue_pipeline_v2_release');
 const {
   buildLaunchAcked,
   buildLaunchFailed,
@@ -444,6 +444,8 @@ async function applyAction({ action: decided, ctx }) {
                 purpose: launchPurpose,
                 stage: launchStage,
                 config: ctx.config,
+                mergeSha: action.mergeSha,
+                mergedPrNumbers: ctx.facts.delivery?.mergedPrNumbers,
               });
           calls.push({ method: 'POST', path: 'cursor:/v1/agents', body: { agent: action.agent, method: action.method } });
         } catch (error) {
@@ -468,6 +470,13 @@ async function applyAction({ action: decided, ctx }) {
           );
           applied.unshift(`launch:${action.agent}`);
           await assign(action.agent);
+        }
+        if (launchPurpose === 'closeout') {
+          const mergeSha = action.mergeSha || ctx.facts.delivery?.lastMergeSha;
+          await comment(
+            buildCloseout({ mergeSha, agent: action.agent, ok: !failure }),
+            'comment:closeout',
+          );
         }
         // The launch is one of the failed runs until the agent reports busy, so record the count now.
         action = { ...action, attempts };

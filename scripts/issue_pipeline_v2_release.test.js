@@ -108,8 +108,22 @@ test('delivery facts: merges into main, open PRs, activity ignores the engine, m
   ];
   const facts = deriveDeliveryFacts({ issue: { body: '- [ ] x', labels: [{ name: 'busy' }] }, prs, comments, engineLogins: engine });
   assert.deepEqual(facts.delivery, {
-    busy: true, dodComplete: true, openLinkedPrs: 1, mergedIntoMain: 2, mergedPrNumbers: [1, 2], lastMergeSha: 'bbb',
-    lastActivityAt: Date.parse('2026-11-14T00:00:00Z'), resumed: true, failedResumes: 0, lastResumeFailureAt: null, engineLaunched: false,
+    busy: true,
+    dodComplete: true,
+    openLinkedPrs: 1,
+    mergedIntoMain: 2,
+    mergedPrNumbers: [1, 2],
+    lastMergeSha: 'bbb',
+    mergedNotFinished: false,
+    lastActivityAt: Date.parse('2026-11-14T00:00:00Z'),
+    resumed: true,
+    failedResumes: 0,
+    lastResumeFailureAt: null,
+    closeoutOkForMerge: false,
+    closeoutMarkerForMerge: false,
+    failedCloseouts: 0,
+    lastCloseoutFailureAt: null,
+    engineLaunched: false,
   });
   assert.equal(facts.intentReview.requested, false, 'a non-engine marker does not count');
   assert.deepEqual(facts.prAuthors, ['pawpet-bot', 'pawpet-claude']);
@@ -182,6 +196,39 @@ test('resume: one agent restart is recorded even when it fails; a failed restart
   await applyAction({ action, ctx: ctx(async () => { throw new Error('down'); }) });
   assert.match(sent.find((body) => body?.body?.includes('ok=0'))?.body, /ok=0/);
   assert.match(buildResume({ agent: 'a', ok: true }), /ok=1/);
+});
+
+test('close-out: facts, marker, and stall missing', () => {
+  const SHA = 'c'.repeat(40);
+  const engine = ['pawpet-engine'];
+  const merged = deriveDeliveryFacts({
+    issue: { body: '### Definition of done\n- [ ] tick me', labels: [] },
+    prs: [
+      {
+        number: 9,
+        state: 'closed',
+        merged: true,
+        base: 'main',
+        mergeSha: SHA,
+        mergedAt: '2026-11-20T00:00:00Z',
+        updatedAt: '2026-11-20T00:00:00Z',
+      },
+    ],
+    comments: [],
+    engineLogins: engine,
+  }).delivery;
+  assert.equal(merged.mergedNotFinished, true);
+  assert.equal(merged.closeoutOkForMerge, false);
+  const { buildCloseout, progressStallMissing } = require('./issue_pipeline_v2_release');
+  assert.match(buildCloseout({ mergeSha: SHA, agent: 'a', ok: true }), new RegExp(`v2:closeout merge=${SHA} ok=1`));
+  assert.equal(progressStallMissing(merged), 'dod-incomplete');
+  const { buildHold } = require('./issue_pipeline_v2_holds');
+  const hold = buildHold({
+    reason: 'stalled',
+    row: 'progress.stalled',
+    detail: { delivery: merged, linkedPrs: [], missing: 'dod-incomplete' },
+  });
+  assert.match(hold, /missing=dod-incomplete/);
 });
 
 test('runner: release stages read PRs and deploys; In Main waits for UAT, In UAT for prod', async () => {
