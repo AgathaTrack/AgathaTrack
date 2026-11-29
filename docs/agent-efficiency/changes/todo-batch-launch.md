@@ -5,7 +5,7 @@ audience: agent
 status: proposed
 status_since: 2026-11-29
 last_updated: 2026-11-29
-folds_into: docs/agent-efficiency/github-issue-workflow-operations.md
+folds_into: docs/domains/cross-domain/features/github-issue-workflow.md
 tags: [agent, pipeline, skill, ship-issue, analyse-issue, delivery-issue, batch]
 ---
 
@@ -32,7 +32,7 @@ are approved by name, and nothing is launched outside the approved plan.
 | F1 | 12 open issues are in **To do**. Eleven are slices S4–S14 of umbrella #2717 (pipeline close-out audit). #2742 is S1–S3 | Org field `Stage` = To do; #2717 body |
 | F2 | #2742 (S1–S3) was already delivered in #2726. It needs a DoD tick and `finish-work`, not analysis | #2742 body: "Delivered in #2726" |
 | F3 | A wake dispatches **one** issue. `mission=analyse` requires `issue_number` | `scripts/issue_pipeline_wake.js` (`resolveDispatchTarget`); PIPE-V2-D-ANALYSE-002 |
-| F4 | Ready delivery is capped at **8** (`limits.wip`). Claude runner jobs are capped at **5** (`limits.runnerWip.claude`) | `.github/pipeline-agents.json` |
+| F4 | Ready delivery is capped at **8** by default (`limits.wip`). The repo variable `WIP_LIMIT=off` lifts that cap for a run, so the cap is a default, not a hard bound. Claude runner jobs are capped at **5** (`limits.runnerWip.claude`) | `.github/pipeline-agents.json`; `github-issue-workflow-operations.md` (switches table, `WIP_LIMIT`); `applyWipOverride` in `scripts/issue_pipeline_v2_config.js` |
 | F5 | A Ready issue above the cap gets `ready.queued` and waits. The count is engine-started In progress plus Ready issues holding a launch reservation. In Main, In UAT and Done do not count | `scripts/issue_pipeline_v2_decide.js` (`ready.queued`, `facts.wip >= limits.wip`); `scripts/issue_pipeline_v2_tick_facts.js` (`countEngineWip`) |
 | F6 | Queued issues have **no ranking**. The tick works through the board in read order. Queue ranking is out of scope for pipeline v2 (#2426) | No sort in `scripts/issue_pipeline_v2.js`; `pipeline-v2-concurrency-queue.md` |
 | F7 | All dispatches share one `concurrency` group. Pending runs can be displaced. The fix is an open owner decision (PIPE-V2-CQ-R-001, D-QUEUE-001) | `pipeline-v2-concurrency-queue.md` |
@@ -62,7 +62,8 @@ until its decisions are recorded.
 
 | Command | Effect |
 |---------|--------|
-| `/ship-issue --todo` (or `/ship-issue <n> <n> …`) | Plan, then run the batch for the members the owner approves |
+| `/ship-issue --todo` | Plan for the **org To do column** only (`Stage` = To do, open). Backlog is never included by `--todo` |
+| `/ship-issue <n> <n> …` | Plan for the named issues only. Named issues may be in To do or Backlog and must pass §4.2 |
 | `/ship-issue --todo-status` | Read-only table: every member, its stage, holds, queue position and what it waits for |
 | `/ship-issue --todo --stop` | Adds a batch `paused` hold to the lease. No member gets new wakes. In-flight runs finish their current action |
 
@@ -74,9 +75,12 @@ serialisation, and escalation members with their approval state. The owner appro
 
 A To do member joins the batch when all of these hold:
 
-- `Stage` is **To do** or **Backlog**, and the issue is open
+- `Stage` is **To do** (or **Backlog** when named explicitly), and the issue is open
 - no `Blocked` value is set and the issue is not `manual-only`
-- it is not already merged into `main` by a linked PR (route to close-out instead; the #2742 case)
+- it is not a **close-out** case. The close-out test is: the issue body has a line `Delivered in #<pr>` and that PR is
+  merged into `main`. Such an issue goes to the close-out list (DoD tick and `finish-work`), not to analysis. The
+  #2742 case is the fixture for this rule. `issue_pipeline_batch.test.js` must cover it
+  (proposal; the exact test is part of PR 3)
 
 Eligibility is **not** blocked by open owner decisions. Analysis is what surfaces them. Delivery is held by §4.4, not
 by §4.2.
@@ -86,7 +90,8 @@ by §4.2.
 - **Label pass first.** Before any wake, add `ship-issue` to every member and `analyse-only` to every member that has
   an open decision in its body (§4.4). This closes F8 for the whole set before any tick can reach Ready.
 - **Paced wakes.** Dispatch `issue_pipeline_wake.js --issue <n> --mission analyse --live` one at a time, and wait for
-  that run's `tick` to start before the next (F7 workaround). At most **K** members are in analysis at once. Default
+  that run's `tick` to start before the next (F7 workaround). Those waits are pacing, not a single serial queue.
+  Once started, runs proceed in parallel, and **K** bounds how many members are in analysis at the same time. Default
   **K = 3**, which leaves headroom under the Claude runner cap (F4) for review legs.
 - **Analysis is done when** the member reaches Ready (the engine logs `mission.analyse.complete`) or holds.
 
@@ -108,7 +113,9 @@ itself. It controls only *which* members are allowed to reach Ready.
 - **Queue order.** The engine's queue has no ranking today (F6). The batch writes a sequence marker on each member,
   `<!-- v2:batch seq=<n> -->`, and the engine orders its `ready.queued` candidates by `seq` (§4.6, change E1). Members
   without a marker keep today's behaviour.
-- **WIP limit.** The batch never raises `WIP_LIMIT` or `limits.wip`. Delivery stays capped at 8 by the engine (F4, F5).
+- **WIP limit.** The batch never sets `WIP_LIMIT=off` and never edits `limits.wip`. Under the default configuration,
+  delivery is capped at 8 by the engine (F4, F5). A repo owner can still lift that cap with `WIP_LIMIT=off`, outside
+  this batch. The batch's `plan` mode reports the effective cap so the owner sees it before approving.
 
 ### 4.5 Park, monitor and finish
 
@@ -167,7 +174,9 @@ itself. It controls only *which* members are allowed to reach Ready.
 | #2751 | S12 (lifecycle tests) | `blocked by` the rows it tests (#2744, #2741, #2745, #2746, #2747) |
 | #2752 | S13 (duplication and hygiene) | Last. `blocked by` #2751 |
 
-The links are a proposal. The planner computes the real overlaps from `agent-paths` when `--todo` runs. Members whose
+The links are a proposal. The planner computes the real overlaps from `agent-paths` when `--todo` runs. The overlap
+check must catch the #2744 / #2745 pair on `scripts/issue_pipeline_v2_decide.js`, and the #2747 / #2748 pair on
+`.github/pipeline-agents.json`, or it is not fit for purpose. Members whose
 decisions are open stay at `analyse-only` (§4.4) and show `waiting decision`.
 
 ## 5. Delivery suggestion
