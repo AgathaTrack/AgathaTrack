@@ -318,6 +318,11 @@ display strings exactly.
 | `test-suite / E2E package audit` | `_reusable-test.yml` | e2e `npm_audit_gate.js` and blocking helper unit tests (`e2e npm run test:unit`) |
 | `Analyze JavaScript` | `codeql.yml` | CodeQL static analysis |
 
+**Script test files (#2784):** the governance job step `Script test files without another gate (#2784)` runs 19
+`scripts/**/*.test.js` files that no other gate reached. `pre-push-changed.sh` (governance scope) runs the same
+files, and `pre-push.sh` runs the 16 that were not already listed there. Keep the three lists in step when a file is
+added, moved or removed.
+
 Required database tests remain strict: the PostgreSQL integration job runs
 `server/test/db` against real PostgreSQL, and local full pre-push still runs
 `npm test` with those suites included. Do not turn a missing database into a
