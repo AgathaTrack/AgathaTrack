@@ -399,7 +399,9 @@ function qualityFix(facts, config, sha, state) {
   if (facts.implementationSearchError) return none('aat.quality-search-error', writes);
   if ((facts.openFollowUps || 0) > 0) return none('aat.quality-followup-open', writes);
   const fail = newestActionable(state, sha);
-  if (quietSince(facts, config, fail?.createdAt)) {
+  const lastActivity = Number.isFinite(delivery.lastActivityAt) ? delivery.lastActivityAt : 0;
+  const quietAnchor = Math.max(fail?.createdAt ?? 0, lastActivity);
+  if (quietSince(facts, config, quietAnchor)) {
     return { type: 'set-blocked', reason: 'stalled', row: 'aat.quality-no-followup', ...writes };
   }
   return none('aat.quality-waiting', writes);

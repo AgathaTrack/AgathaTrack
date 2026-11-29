@@ -332,6 +332,7 @@ const STAGE_PROMPTS = {
     'Stage task: AGENT ACCEPTANCE (non-interactive; do not ask questions and do not implement). Follow ' +
     '`.cursor/skills/agent-acceptance/SKILL.md` for issue #{{number}} and merge {{mergeSha}}. Record the verdict with ' +
     '`node scripts/github_issue_workflow.js` (`aat-pass`, `aat-fail --reason scope|implementation|quality`, or `aat-inconclusive`). ' +
+    'On FAIL `quality`, file the required task follow-up issues in Phase 7 of that skill (do not open a remediation PR yourself). ' +
     'Do not set the `busy` label.',
 };
 

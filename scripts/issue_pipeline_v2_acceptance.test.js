@@ -7,7 +7,7 @@ const { decide } = require('./issue_pipeline_v2_decide');
 const { applyAction, buildWrites } = require('./issue_pipeline_v2_apply');
 const { buildIssueFieldPatch, withCurrentValues } = require('./issue_pipeline_v2_fields');
 const { launchIssue } = require('./issue_pipeline_v2_launch');
-const { deriveAatState, buildAatRelaunch } = require('./issue_pipeline_v2_acceptance');
+const { deriveAatState, buildAatRelaunch, countOpenFollowUps } = require('./issue_pipeline_v2_acceptance');
 const { tick } = require('./issue_pipeline_v2');
 
 const loaded = loadConfig();
@@ -598,6 +598,8 @@ test('acceptance launch prompt names the skill, the issue and the sha', async ()
   assert.match(launches[0], /#2448/);
   assert.match(launches[0], new RegExp(SHA));
   assert.match(launches[0], /--reason/);
+  assert.match(launches[0], /FAIL `quality`/);
+  assert.match(launches[0], /follow-up/);
   assert.doesNotMatch(launches[0], /INTENT REVIEW/);
   launches.length = 0;
   const labels = [];
@@ -838,4 +840,29 @@ test('a relaunch marker records its agent, so the derived holder can name the ru
   assert.equal(state.relaunches[0].agentId, 'claude-a');
   const failed = buildAatRelaunch({ mergeSha: SHA, reason: 'scope', agent: 'claude-a', failed: true });
   assert.equal(failed.split('\n')[0], `<!-- v2:aat-relaunch merge=${SHA} reason=scope agent=claude-a failed=1 -->`);
+});
+
+test('countOpenFollowUps filters by marker, sinceMs, and closed issues', async () => {
+  const issueNumber = 100;
+  const sinceMs = Date.parse('2026-11-10T12:00:00Z');
+  const marker = `<!-- v2:follow-up of=#${issueNumber} -->`;
+  const restFn = async (method, path) => {
+    if (path.includes('/search/issues')) {
+      return { items: [{ number: 1 }, { number: 2 }, { number: 3 }] };
+    }
+    if (path.endsWith('/issues/1')) {
+      return { body: marker, created_at: '2026-11-09T12:00:00Z', state: 'open' };
+    }
+    if (path.endsWith('/issues/2')) {
+      return { body: marker, created_at: '2026-11-11T12:00:00Z', state: 'closed' };
+    }
+    if (path.endsWith('/issues/3')) {
+      return { body: 'other', created_at: '2026-11-11T12:00:00Z', state: 'open' };
+    }
+    return {};
+  };
+  const count = await countOpenFollowUps({
+    owner: 'o', repo: 'r', issueNumber, token: 't', restFn, sinceMs, includeClosed: true,
+  });
+  assert.equal(count, 1, 'only the post-launch follow-up with the marker counts');
 });
