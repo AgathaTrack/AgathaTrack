@@ -8,7 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { finishWork } = require('./github_issue_workflow');
-const { parseFlags, readBody } = require('./lib/github_issue_workflow_lib');
+const { parseFlags, readBody, repeatedFlag } = require('./lib/github_issue_workflow_lib');
 const {
   buildAatMarker,
   appendAatMarker,
@@ -168,6 +168,41 @@ test('editIssueLabels uses REST add and remove', async () => {
   assert.deepEqual(result.removed, ['queued']);
   assert.equal(fake.calls.filter((c) => c.method === 'POST').length, 1);
   assert.equal(fake.calls.filter((c) => c.method === 'DELETE').length, 1);
+});
+
+test('repeatedFlag collects every --label value in order', () => {
+  const argv = ['--issue', '7', '--label', 'analyse-only', '--label', 'busy', '--label'];
+  assert.deepEqual(repeatedFlag(argv, 'label'), ['analyse-only', 'busy']);
+  assert.deepEqual(repeatedFlag(['--issue', '7'], 'label'), []);
+  assert.deepEqual(repeatedFlag(['--label', '--issue', '7'], 'label'), []);
+});
+
+test('add-label sends labels only: POST with a labels array and no issue body', async () => {
+  const R = '/repos/o/r';
+  const fake = createFakeFetch({
+    [`POST ${R}/issues/7/labels`]: { body: [] },
+  });
+  const client = createGitHubClient({ repo: 'o/r', token: 't', fetchImpl: fake });
+  const result = await editIssueLabels(client, 7, { add: ['analyse-only'] });
+  assert.deepEqual(result.added, ['analyse-only']);
+  const post = fake.calls.find((c) => c.method === 'POST');
+  assert.match(post.url, /\/repos\/o\/r\/issues\/7\/labels$/);
+  const sent = typeof post.body === 'string' ? JSON.parse(post.body) : post.body;
+  assert.deepEqual(sent, { labels: ['analyse-only'] });
+  assert.equal('body' in sent, false);
+});
+
+test('remove-label sends one DELETE per label and no PATCH', async () => {
+  const R = '/repos/o/r';
+  const fake = createFakeFetch({
+    [`DELETE ${R}/issues/7/labels/analyse-only`]: { status: 204, body: null },
+    [`DELETE ${R}/issues/7/labels/busy`]: { status: 204, body: null },
+  });
+  const client = createGitHubClient({ repo: 'o/r', token: 't', fetchImpl: fake });
+  const result = await editIssueLabels(client, 7, { remove: ['analyse-only', 'busy'] });
+  assert.deepEqual(result.removed, ['analyse-only', 'busy']);
+  assert.equal(fake.calls.filter((c) => c.method === 'DELETE').length, 2);
+  assert.equal(fake.calls.some((c) => c.method === 'PATCH'), false);
 });
 
 test('start-work logic clears pool assignees then adds caller', async () => {

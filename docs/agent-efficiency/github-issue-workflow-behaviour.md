@@ -210,6 +210,16 @@ Grammar and helpers: `scripts/issue_pipeline_v2_ship_lease.js`. The orchestrator
 | `needs-owner` | only on execute-plan control issues, where the runtime reads it; not an issue-pipeline state |
 | `bug` / `feature` / `task` | issue form type; the Definition of Ready is checked per form |
 
+**Label CLI (REST only, label-only; no issue body is sent):**
+
+| Command | Effect |
+|---------|--------|
+| `node scripts/github_issue_workflow.js add-label --issue <n> --label <name> [--label <name> ...]` | adds each label |
+| `node scripts/github_issue_workflow.js remove-label --issue <n> --label <name> [--label <name> ...]` | removes each label |
+| `node scripts/github_issue_workflow.js clear-queued --issue <n>` | removes `queued` only |
+
+Agents use these instead of `gh issue edit --add-label` / `--remove-label`, which can rewrite the issue body.
+
 **Retired labels (may still appear on old issues):** **`in-prod`** — PIPE-AAT-D-016: not added on the v2 Done path. **`AAT-progress` / `AAT-passed` / `AAT-failed`** — PIPE-AAT-D-015: not written by the pipeline CLI. Acceptance state is the org **`Acceptance`** field; the verdict record is the `<!-- v2:aat … -->` marker on the agent comment ([github-labels.md](./github-labels.md) §Agent acceptance).
 
 ### Umbrella issues (PIPE-UMB-D-001)
