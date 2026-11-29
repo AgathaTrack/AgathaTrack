@@ -3,6 +3,8 @@ title: Stalled acceptance hold: optional follow-ups
 owner: Agent efficiency
 audience: owner
 status: proposed
+status_since: 2026-11-29
+folds_into: docs/domains/cross-domain/features/github-issue-workflow.md
 last_updated: 2026-11-29
 tags: [agent, pipeline, acceptance, aat, holds]
 ---
@@ -43,10 +45,10 @@ Why #2720 did not release the hold is not yet known. See Open questions.
 
 ### Engine
 
-4. Add `merge=<sha>` to `v2:hold` markers. Today a marker carries only `reason` and `row`, so nobody can tell which merge a hold applies to. Launch and reset markers already carry `merge=`.
+4. Add `merge=<sha>` to `v2:hold` markers. Today `buildHold` writes `reason` and `row`, plus an optional `missing=` attribute on some stalled holds, so nobody can tell which merge a hold applies to. Launch, reset, waive and relaunch markers already carry `merge=`.
 5. Add a test for the stale-SHA case: a second linked merge found after a hold is set must release the hold on the next tick. The engine already re-runs holds every tick (PIPE-V2-D-HOLD-001), so the gap is in linking, not in re-evaluation.
 6. Confirm how #2720 was discovered. The search fallback in `scripts/lib/list_linked_prs.js` runs only while no merge into `main` has been found, and #2682 had already merged. Check the timeline, comment and `v2:delivered` sources in engine logs for 00:13 to 01:35 UTC.
-7. Schedule `scripts/issue_busy_watchdog.js`, which no workflow runs today. Give engine-held issues a shorter threshold than the 24-hour default.
+7. `scripts/issue_busy_watchdog.js` queries open issues labelled `busy`, and `set-blocked` removes that label. Engine holds therefore fall outside its query, so scheduling it or shortening its threshold would not reach them. Any change must widen the query to cover `Blocked` issues. No workflow runs the watchdog today.
 8. Consider a separate quiet limit for acceptance holds, not a shorter shared timer. A shorter shared timer could stall slow follow-up fixes. Soak it before changing the limit.
 9. Consider resetting a stale Acceptance fail field when `lastMergeSha` changes, instead of relying on a human to clear it.
 
