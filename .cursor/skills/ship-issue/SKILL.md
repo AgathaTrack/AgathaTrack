@@ -40,7 +40,7 @@ The router depends on each leg's **[`## Exit contract`](../analyse-issue/SKILL.m
 
 Do not end a turn without an armed wake and a parking line on the issue.
 
-1. **Lease** — When Phase 3 of #2697 lands, refresh the `v2:ship` lease marker on one issue comment (see `github-issue-workflow-behaviour.md`). Until then, record on the issue what the run waits for.
+1. **Lease** — Refresh the `v2:ship` lease marker on one issue comment (grammar: `scripts/issue_pipeline_v2_ship_lease.js`; behaviour: `github-issue-workflow-behaviour.md` §Ship lease).
 2. **Wakes** — Arm event wakes (issue comments; PR activity for every PR this run opened) and a durable timer that re-delivers `/ship-issue <n>` (heartbeat 30–60 min while Ready or In progress; ~6 h from In Main onward — D4).
 3. **Parking line** — `Parked on <what> for #<n>; resuming on event or at <time>.`
 

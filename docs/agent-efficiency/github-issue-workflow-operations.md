@@ -89,7 +89,7 @@ Owner-invoked router only. Skill: [`.cursor/skills/ship-issue/SKILL.md`](../../.
 | Start | Owner invokes `/ship-issue <n>`. Add **`ship-issue`** on the issue (create once with `gh label create ship-issue` if missing). Do not set it on engine launches. |
 | Route | Follow the router table in the skill; read the leg skill for the current state. |
 | Ready handoff | At Ready, delegate to `delivery-issue` §Intake (same as invoking `/delivery-issue`; removes `analyse-only` when present). |
-| Park | Before ending a turn, arm issue/PR subscriptions and a timer wake; post a parking line. Lease marker `v2:ship` (fresh vs stale) ships with #2697 Phase 3. |
+| Park | Before ending a turn, arm issue/PR subscriptions and a timer wake; post a parking line. Edit-in-place the `v2:ship` lease marker (`scripts/issue_pipeline_v2_ship_lease.js`; behaviour doc §Ship lease). |
 | Done | Remove **`ship-issue`**, cancel orchestrator wakes, post a final summary. |
 
 Merge authority for pipeline PRs opened in the chain matches **`/delivery-issue`** (PIPE-V2-D-SHIP-003). Engine **`ready.launch`** when both **`ship-issue`** and **`analyse-only`** are present (D2 option B) ships in #2697 Phase 4 — not yet wired.

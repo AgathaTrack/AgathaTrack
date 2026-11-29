@@ -496,6 +496,20 @@ test('buildReleaseFacts: reads review debt only for busy In progress PR delivery
   assert.equal(launched.reviewDebtSince, undefined);
 });
 
+test('In progress: fresh ship lease blocks babysit fallback and review-debt rows (#2697)', () => {
+  const stage = 'In progress';
+  const staleIdle = {
+    stage,
+    deliveryMethod: 'PR',
+    delivery: { busy: true, openLinkedPrs: 1, lastActivityAt: NOW - 5 * 60 * MIN },
+    pipelineOpenPrs: 1,
+    launch: {},
+    shipLeaseFresh: true,
+    reviewDebtSince: NOW - 5 * 60 * MIN,
+  };
+  assert.equal(rowOfBoth(staleIdle).reason, 'progress.working');
+});
+
 test('In progress: review debt past the babysit threshold rings babysit even when not idle (#2672)', () => {
   const stage = 'In progress';
   const debt = {
