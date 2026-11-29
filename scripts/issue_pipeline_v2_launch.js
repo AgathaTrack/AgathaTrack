@@ -256,7 +256,9 @@ function deliveryMethodProgrammeMismatch(body) {
  */
 const RESUME_DELIVERY_NOTE =
   'This is a resumed delivery run. Before you end the turn, if you made no commit, PR or verdict, post one issue comment saying why ' +
-  '(for example already delivered — run `node scripts/github_issue_workflow.js finish-work --issue <n> --pr <merged PR>`).';
+  '(for example already delivered — run `node scripts/github_issue_workflow.js finish-work --issue <n> --pr <merged PR>`). ' +
+  'Then, as your last action, run `node scripts/pipeline_verdict.js done complete` if the issue is delivered, or `node scripts/pipeline_verdict.js done handoff` if it is not. ' +
+  'A comment alone does not record completion on this login.';
 
 const METHOD_PROMPTS = {
   PR:
@@ -265,9 +267,12 @@ const METHOD_PROMPTS = {
     'Watch the PR until CI and reviews are terminal (Cursor: cursor-subscriptions; Claude Code: background watch or ScheduleWakeup per `.claude/skills/delivery-issue/SKILL.md`). ' +
     'Run `node scripts/babysit_pr_reviews.js wait --pr <url>` and complete babysit-plus through squash merge (`gate` then merge). ' +
     'If the run cannot continue, comment the next babysit step on the PR and issue, leave `busy` set, and do not set `Blocked` — engine `progress.babysit-fallback` resumes when idle. ' +
-    'After squash merge, tick the DoD and run `node scripts/github_issue_workflow.js finish-work --issue <n> --pr <merged PR>`. Pre-UAT runs async in Actions.',
+    'After squash merge, tick the DoD and run `node scripts/github_issue_workflow.js finish-work --issue <n> --pr <merged PR>`. Pre-UAT runs async in Actions. ' +
+    'As your last action, record the completion verdict: `node scripts/pipeline_verdict.js done complete` after the squash merge and finish-work, or `node scripts/pipeline_verdict.js done handoff` if you left `busy` set for a babysit fallback. ' +
+    'The CLI reveals your run nonce from `PIPELINE_RUN_NONCE`; never type or print it. A comment or a reaction does not record completion.',
   'light-plan':
-    'Delivery method: light-plan. Deliver this issue with the procedure in `.cursor/skills/light-plan/SKILL.md` (integration branch, phase PRs, one release PR that `Refs` this issue).',
+    'Delivery method: light-plan. Deliver this issue with the procedure in `.cursor/skills/light-plan/SKILL.md` (integration branch, phase PRs, one release PR that `Refs` this issue). ' +
+    'As your last action, record `node scripts/pipeline_verdict.js done complete`, or `done handoff` if the release is left for a later run. The CLI reveals your run nonce from `PIPELINE_RUN_NONCE`; never type or print it.',
   'execute-plan':
     'Delivery method: execute-plan. Deliver this issue with the procedure in `.cursor/skills/execute-plan/SKILL.md` (a frozen v2 plan driven by `tick`).',
 };
@@ -302,8 +307,9 @@ const STAGE_PROMPTS = {
     'Stage task: INTENT REVIEW (the engine assigned you this issue; do not implement or edit it). Follow ' +
     '`.cursor/skills/intent-review-agent/SKILL.md`: review what shipped (the merged PRs named in the engine\'s latest ' +
     '`v2:intent-review` comment) against the issue\'s original intent, file each real finding as a follow-up issue that ' +
-    'starts with `<!-- v2:follow-up of=#<this issue> -->`, post one summary comment last. Reactions are not read: intent review is non-gating (PIPE-V2-D-2428-004). ' +
-    'When finished, remove the `busy` label (`node scripts/github_issue_workflow.js finish-work --issue <n>`).',
+    'starts with `<!-- v2:follow-up of=#<this issue> -->`, post one summary comment. Reactions are not read: intent review is non-gating (PIPE-V2-D-2428-004). ' +
+    'When finished, remove the `busy` label (`node scripts/github_issue_workflow.js finish-work --issue <n>`). ' +
+    'As your last action, record `node scripts/pipeline_verdict.js done complete`; it reveals your run nonce from `PIPELINE_RUN_NONCE`, never type or print it.',
   acceptance:
     'Stage task: AGENT ACCEPTANCE (non-interactive; do not ask questions and do not implement). Follow ' +
     '`.cursor/skills/agent-acceptance/SKILL.md` for issue #{{number}} and merge {{mergeSha}}. Record the verdict with ' +

@@ -9,8 +9,12 @@
  *   edit --from <h> --file <p>    replace the body, then post a claim with the run's commit
  *   spec up --hash <h>            post the spec verdict: reveals the nonce (do this last)
  *   review up|down --hash <h>     post the review verdict: reveals the nonce (do this last)
+ *   done complete|handoff         post the completion verdict of a delivery, babysit or intent-review run:
+ *                                 `complete` = the run finished its stage; `handoff` = it leaves `busy`
+ *                                 set for a babysit fallback. Reveals the nonce (do this last).
  *
- * One verdict per run: the nonce is revealed once, and only the first reveal counts.
+ * One verdict per run: the nonce is revealed once, and only the first reveal counts. A comment or a
+ * reaction is not completion evidence on a shared login (PIPE-V2-D-REV3-011, -004; PIPE-V2-D-DONE-001).
  */
 
 // CLI only — before any GitHub fetch: sandbox egress needs NODE_USE_ENV_PROXY at process start.
@@ -38,6 +42,15 @@ function buildVerdictComment({ agentId, nonce, kind, hash, value }) {
     `<!-- v2:verdict agent=${agentId} nonce=${nonce} kind=${kind} hash=${hash} value=${value} -->`,
     `\`${kind}\` \`${value}\` for hash \`${hash}\`.`,
   ].join('\n');
+}
+
+/**
+ * The completion verdict. It names the run the same way a vote does (`agent=… nonce=…`), so the verify
+ * step accepts it on a shared login. It has no `hash=`: it closes the run, it does not vote on a body.
+ * The engine's verdict parser reads only `kind=spec|review`, so this line is never counted as a vote.
+ */
+function buildDoneComment({ agentId, nonce, value }) {
+  return [`<!-- v2:verdict agent=${agentId} nonce=${nonce} kind=done value=${value} -->`, `\`done\` \`${value}\`.`].join('\n');
 }
 
 function issueApi(repo, number) {
@@ -85,8 +98,12 @@ async function main() {
     return;
   }
 
-  const kinds = { spec: ['up'], review: ['up', 'down'] };
+  const kinds = { spec: ['up'], review: ['up', 'down'], done: ['complete', 'handoff'] };
   if (!kinds[cmd]?.includes(sub)) throw new Error(`unknown command: ${cmd} ${sub || ''}`.trim());
+  if (cmd === 'done') {
+    await api.comment(token, buildDoneComment({ agentId, nonce, value: sub }));
+    return;
+  }
   const hash = flag('hash');
   if (!hash) throw new Error('--hash is required');
   if (bodySha(await api.body(token)) !== hash) throw new Error('body changed since you read it; run read again');
@@ -100,4 +117,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { buildVerdictComment, buildClaimComment };
+module.exports = { buildVerdictComment, buildClaimComment, buildDoneComment };

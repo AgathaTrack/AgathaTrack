@@ -106,9 +106,10 @@ jobs:
           prompt: ${{ steps.prep.outputs.prompt }}
           claude_args: ${{ steps.prep.outputs.claude_args }}
 
-      # A run that ends `success` with no vote, question or comment would otherwise read as
-      # `finished` and hold the pickup behind `busy`. Failing here makes the runner status
-      # `failed`, so the next live tick reassigns at once.
+      # A run that ends `success` with no signed verdict naming its nonce (PIPE-V2-D-DONE-001) would
+      # otherwise read as `finished` and hold the pickup behind `busy`. Failing here makes the runner
+      # status `failed`. The engine reassigns on that status only for spec and review (doorbellRingFailed,
+      # PIPE-V2-D-2428-007); a delivery, babysit or In Main failure waits on the babysit or stalled rows.
       - name: Verify the run left a result on the issue
         env:
           GH_TOKEN: ${{ secrets.PAWPET_CLAUDE_TOKEN }}
