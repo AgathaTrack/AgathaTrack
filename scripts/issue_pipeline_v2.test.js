@@ -506,10 +506,11 @@ test('merged-not-finished close-out before resume (#2744)', () => {
       ...quiet.delivery,
       closeoutOkForMerge: true,
       closeoutMarkerForMerge: true,
-      lastActivityAt: NOW - 25 * 60 * 60 * MIN,
+      lastActivityAt: NOW - 3 * 60 * MIN,
     },
   });
   assert.deepEqual([afterCloseout.type, afterCloseout.reason], ['set-blocked', 'stalled']);
+  assert.equal(afterCloseout.detail?.missing, 'dod-incomplete', '#2744 AC4 stall hold fact');
 });
 
 test('merged close-out honours busy and quiet window like resume (#2770)', () => {
