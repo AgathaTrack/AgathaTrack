@@ -463,6 +463,30 @@ function decideInProgress(facts, config) {
   const babysitHours = config.limits.babysitFallbackHours ?? 4;
   const babysitStale =
     delivery.lastActivityAt != null && facts.now - delivery.lastActivityAt >= babysitHours * HOUR;
+  const unlinkedOpen = (facts.unlinkedPipelineOpenPrs || 0) > 0;
+  if (
+    (facts.deliveryMethod || 'PR') === 'PR' &&
+    delivery.busy &&
+    (delivery.openLinkedPrs || 0) === 0 &&
+    unlinkedOpen &&
+    !launch.runId &&
+    babysitStale
+  ) {
+    const capable = launchableAgents(config, 'PR').filter(
+      (id) => resolveAgent(config, id)?.runner === 'claude',
+    );
+    if (capable.length === 0) {
+      return noAgent('progress.babysit-no-agent');
+    }
+    return {
+      type: 'launch',
+      agent: pickAgent(capable, facts),
+      method: 'PR',
+      purpose: 'babysit',
+      stage: 'babysit',
+      row: 'progress.babysit-unlinked',
+    };
+  }
   if (
     (facts.deliveryMethod || 'PR') === 'PR' &&
     delivery.busy &&
