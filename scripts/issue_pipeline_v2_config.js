@@ -164,6 +164,9 @@ function validateConfig(config) {
       problems.push('limits.runnerWip.claude must be a positive number when claude is in launchRunners');
     }
   }
+  if (limits.ownerAssignee != null && (typeof limits.ownerAssignee !== 'string' || !limits.ownerAssignee.trim())) {
+    problems.push('limits.ownerAssignee must be a non-empty string when set');
+  }
   if (problems.length > 0) {
     throw new Error(`Invalid pipeline-agents.json:\n- ${problems.join('\n- ')}`);
   }
@@ -317,6 +320,15 @@ function applyWipOverride(config, raw) {
   return { ...config, limits: { ...config.limits, wip: Infinity } };
 }
 
+/** Repo variable `AGENT_ASSIGNEE` overrides `limits.ownerAssignee` for owner holds and display. */
+function applyOwnerAssigneeOverride(config, raw) {
+  const login = String(raw || '').trim();
+  if (!login) {
+    return config;
+  }
+  return { ...config, limits: { ...config.limits, ownerAssignee: login } };
+}
+
 module.exports = {
   DEFAULT_CONFIG_PATH,
   ID_PATTERN,
@@ -325,6 +337,7 @@ module.exports = {
   validateConfig,
   loadConfig,
   applyWipOverride,
+  applyOwnerAssigneeOverride,
   entryId,
   entryActsAs,
   resolveAgent,

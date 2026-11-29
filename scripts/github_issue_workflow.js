@@ -27,6 +27,8 @@ const { parseFlags, readBody } = require('./lib/github_issue_workflow_lib');
 const { appendAatMarker, normalizeAatFailReason } = require('./lib/github_issue_workflow_aat');
 const { resolveAatMergeSha } = require('./lib/github_issue_workflow_aat_merge');
 const { editIssueLabels } = require('./lib/github_issue_workflow_labels');
+const { loadConfig } = require('./issue_pipeline_v2_config');
+const { unassignPoolAgents } = require('./issue_pipeline_v2_apply');
 
 function usage() {
   console.error(`Usage:
@@ -93,16 +95,33 @@ async function main() {
     case 'start-work': {
       const body = readBody(flags) || 'Work started.';
       const client = makeWorkflowClient();
+      const config = loadConfig();
+      const me = await client.getAuthenticatedUser();
+      const issue = await client.getIssue(issueNumber);
+      const current = (issue.assignees || []).map((user) => user.login);
+      const assignees = unassignPoolAgents(current, config);
+      if (!assignees.includes(me.login)) {
+        assignees.push(me.login);
+      }
       const commentResult = await postIssueComment(issueNumber, body);
       const labelResult = await editIssueLabels(client, issueNumber, { add: ['busy'] });
-      printJson({ comment: commentResult, labels: labelResult });
+      const assignResult = await client.updateIssue(issueNumber, { assignees });
+      printJson({ comment: commentResult, labels: labelResult, assignees: assignResult });
       break;
     }
 
     case 'finish-work': {
       const client = makeWorkflowClient();
+      const me = await client.getAuthenticatedUser();
+      const issue = await client.getIssue(issueNumber);
+      const current = (issue.assignees || []).map((user) => user.login);
+      const assignees = current.filter((login) => login !== me.login);
       const labelResult = await editIssueLabels(client, issueNumber, { remove: ['busy', 'queued'] });
-      printJson({ labels: labelResult });
+      const assignResult =
+        assignees.length !== current.length
+          ? await client.updateIssue(issueNumber, { assignees })
+          : { skipped: true };
+      printJson({ labels: labelResult, assignees: assignResult });
       break;
     }
 

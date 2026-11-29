@@ -138,6 +138,22 @@ test('guards: a Blocked issue only wakes on a human comment and is never cleared
   assert.equal(rowOf({ blocked: 'question', humanCommentSinceBlock: true, humanCommentId: 8, wokenFor: [7] }).type, 'wake-stage-agent');
 });
 
+test('blocked wake: queued retry uses spec marker not stale GitHub assignee', () => {
+  const queued = decide(
+    facts({
+      blocked: 'question',
+      labels: ['queued'],
+      humanCommentSinceBlock: true,
+      humanCommentId: 7,
+      humanCommentAt: NOW - 5 * MIN,
+      assignees: ['pawpet-bot'],
+      spec: { assignedTo: 'claude-a' },
+    }),
+    config,
+  );
+  assert.deepEqual([queued.type, queued.agent, queued.row], ['ring-doorbell', 'claude-a', 'blocked.runner-queued']);
+});
+
 test('blocked wake: queued retries ring-doorbell before wake marker', () => {
   const queued = decide(
     facts({

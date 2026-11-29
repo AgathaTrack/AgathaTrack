@@ -70,20 +70,6 @@ function wakePoolForStage(stage, config) {
   return stage === 'To do' || stage === 'In analysis' ? reviewPoolIds(config) : startableIds(config);
 }
 
-/** Resolve a GitHub assignee login to a pipeline agent id in the given pool. */
-function assigneeAgentId(assignees, config, pool) {
-  const allowed = new Set(pool);
-  for (const login of assignees || []) {
-    const entry = (config.agents || []).find(
-      (agent) => agent.actsAs === login || agent.id === login || agent.login === login,
-    );
-    if (entry && allowed.has(entry.id)) {
-      return entry.id;
-    }
-  }
-  return null;
-}
-
 function wakeAgent(facts, stage, config) {
   const holder =
     stage === 'To do' ? facts.spec?.assignedTo : stage === 'In analysis' ? facts.review?.assignedTo : null;
@@ -602,14 +588,18 @@ function decide(facts, config) {
       return none(answered ? 'blocked.already-woken' : 'blocked');
     }
     const wakePool = wakePoolForStage(stage, config);
-    const heldId = assigneeAgentId(facts.assignees, config, wakePool);
     const humanCommentAt = facts.humanCommentAt;
     const labels = facts.labels || [];
     if (labels.includes('queued') && labels.includes('busy')) {
       return none('blocked.waiting-busy');
     }
-    const agentForComment = wakeAgent(facts, stage, config);
-    const heldForQueued = heldId && agentForComment && heldId === agentForComment ? heldId : null;
+    const markerAssignedTo =
+      stage === 'To do'
+        ? facts.spec?.assignedTo
+        : stage === 'In analysis'
+          ? facts.review?.assignedTo
+          : wakeAgent(facts, stage, config);
+    const heldForQueued = markerAssignedTo || null;
     const queuedRetry = runnerQueuedRetry({
       facts,
       config,

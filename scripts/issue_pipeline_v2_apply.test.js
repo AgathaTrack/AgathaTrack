@@ -2,7 +2,13 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { applyAction, doorbellAssignees } = require('./issue_pipeline_v2_apply');
+const {
+  applyAction,
+  doorbellAssignees,
+  poolAssigneesOnly,
+  unassignPoolAgents,
+  ownerHoldAssignees,
+} = require('./issue_pipeline_v2_apply');
 const { launchIssue } = require('./issue_pipeline_v2_launch');
 const claudeRunner = require('./pipeline_runners/claude');
 const { checkEngineIdentity, writesAllowed } = require('./issue_pipeline_v2_identity');
@@ -68,7 +74,7 @@ test('doorbell keeps humans and replaces agents', () => {
   assert.deepEqual(doorbellAssignees(undefined, 'pawpet-bot', config), ['pawpet-bot']);
 });
 
-test('request-spec posts the marker comment then rings the agent', async () => {
+test('request-spec posts the marker comment; non-startable runners are not assigned', async () => {
   const { sent, restFn } = recorder();
   const result = await applyAction({
     action: { type: 'request-spec', agent: 'pawpet-claude' },
@@ -76,9 +82,7 @@ test('request-spec posts the marker comment then rings the agent', async () => {
   });
   assert.equal(sent[0].method, 'POST');
   assert.match(sent[0].body.body, /v2:spec-request/);
-  assert.equal(sent[1].method, 'PATCH');
-  assert.deepEqual(sent[1].body.assignees, ['human', 'pawpet-claude']);
-  assert.equal(sent[2], undefined, 'non-startable runners are assigned only');
+  assert.ok(!sent.some((call) => call.method === 'PATCH' && call.body?.assignees));
   assert.ok(!result.applied.some((entry) => entry.startsWith('doorbell')));
 });
 
@@ -92,8 +96,9 @@ test('request-spec also starts a Cursor run for an agent whose runner the engine
   assert.equal(launches[0].purpose, 'doorbell');
   assert.ok(bot.applied.includes('doorbell:pawpet-bot'));
   const claude = await applyAction({ action: { type: 'request-spec', agent: 'pawpet-claude' }, ctx: ctx({ restFn, launchFn, config: withRunners }) });
-  assert.equal(launches.length, 1, 'a runner the engine cannot start is only assigned');
+  assert.equal(launches.length, 1, 'a runner the engine cannot start is not rung');
   assert.ok(!claude.applied.some((entry) => entry.startsWith('doorbell')));
+  assert.ok(!claude.applied.some((entry) => entry.startsWith('assign:')));
   const dry = await applyAction({ action: { type: 'request-review', agent: 'pawpet-bot', hash: 'h' }, ctx: ctx({ restFn, launchFn, config: withRunners, dryRun: true }) });
   assert.equal(launches.length, 1, 'a dry run sends nothing');
   assert.ok(dry.calls.some((call) => call.path === 'cursor:/v1/agents' && call.body.stage === 'In analysis'));
@@ -136,12 +141,29 @@ test('a failed doorbell launch never fails the tick', async () => {
 });
 
 test('a request that fails after others went out carries what was applied', async () => {
-  let calls = 0;
-  const restFn = async () => { calls += 1; if (calls === 2) throw new Error('assign failed'); return { id: 1 }; };
+  let assignAttempts = 0;
+  const restFn = async (method, path, token, body) => {
+    if (method === 'PATCH' && path === '/repos/o/r/issues/7' && body?.assignees) {
+      assignAttempts += 1;
+      throw new Error('assign failed');
+    }
+    if (method === 'GET' && path === '/repos/o/r/issues/7') {
+      return issueFromParsed();
+    }
+    return { id: 1 };
+  };
+  const withRunners = { ...config, launchRunners: ['cursor'], agents: [{ login: 'pawpet-bot', runner: 'cursor', methods: ['PR'] }] };
   await assert.rejects(
-    applyAction({ action: { type: 'request-spec', agent: 'pawpet-bot' }, ctx: ctx({ restFn }) }),
-    (error) => error.message === 'assign failed' && JSON.stringify(error.applied) === JSON.stringify(['comment:spec-request']),
+    applyAction({
+      action: { type: 'request-spec', agent: 'pawpet-bot' },
+      ctx: ctx({ restFn, config: withRunners, assignees: ['human'], launchFn: async () => ({ runId: 'r1' }) }),
+    }),
+    (error) =>
+      error.message === 'assign failed' &&
+      error.applied.includes('comment:spec-request') &&
+      error.applied.includes('doorbell:pawpet-bot'),
   );
+  assert.equal(assignAttempts, 1);
 });
 
 test('runner WIP cap queues the issue instead of doorbell-failed', async () => {
@@ -292,12 +314,20 @@ test('wake posts the marker once after a confirmed doorbell', async () => {
   };
   await applyAction({
     action: { type: 'wake-stage-agent', agent: 'pawpet-bot', commentId: 99 },
-    ctx: ctx({ restFn, config: withRunners, launchFn: async () => ({ runId: 'r1' }), facts: { stage: 'To do' } }),
+    ctx: ctx({
+      restFn,
+      config: withRunners,
+      assignees: ['human'],
+      launchFn: async () => ({ runId: 'r1' }),
+      facts: { stage: 'To do' },
+    }),
   });
   const wake = sent.find((call) => call.method === 'POST' && call.path.endsWith('/comments') && /v2:wake comment=99/.test(call.body?.body || ''));
   assert.ok(wake, 'wake marker after doorbell');
-  const assignIdx = sent.findIndex((c) => c.method === 'PATCH' && c.path.includes('/issues/'));
-  assert.ok(assignIdx >= 0 && assignIdx < sent.indexOf(wake), 'assign before wake');
+  const assign = sent.find((c) => c.method === 'PATCH' && c.path === '/repos/o/r/issues/7' && c.body?.assignees);
+  assert.ok(assign, 'assign after successful doorbell');
+  const wakeIdx = sent.indexOf(wake);
+  assert.ok(sent.indexOf(assign) < wakeIdx, 'assign before wake marker');
 });
 
 test('blocked runner-queued ring-doorbell does not write round markers', async () => {
@@ -347,16 +377,21 @@ test('wake at runner cap queues without marking the human reply handled (#2556 P
 
 test('set-stage Done removes busy and closes as completed', async () => {
   const { sent, restFn } = recorder();
-  await applyAction({ action: { type: 'set-stage', to: 'Done', close: true }, ctx: ctx({ restFn }) });
-  assert.ok(!sent.some((c) => c.method === 'POST' && c.path.endsWith('/labels')));
-  assert.equal(sent[0].method, 'DELETE');
+  const result = await applyAction({
+    action: { type: 'set-stage', to: 'Done', close: true },
+    ctx: ctx({ restFn, assignees: ['human', 'pawpet-bot'] }),
+  });
+  assert.ok(result.applied.includes('unassign:pool'));
+  const clearAssign = sent.find((c) => c.method === 'PATCH' && c.body?.assignees?.join() === 'human');
+  assert.ok(clearAssign, 'pool assignees cleared before stage write');
+  assert.equal(sent.filter((c) => c.method === 'DELETE' && c.path.endsWith('/labels/busy'))[0].method, 'DELETE');
   const patch = sent.find((c) => c.method === 'PATCH' && c.body?.state === 'closed');
   assert.equal(patch.body.state_reason, 'completed');
 });
 
 const pipelineFields = {
   stage: { id: 1, name: 'Stage', options: ['To do', 'In analysis', 'Ready', 'In progress', 'Done'] },
-  blocked: { id: 2, name: 'Blocked', options: ['stalled', 'question'] },
+  blocked: { id: 2, name: 'Blocked', options: ['stalled', 'question', 'paused', 'sensitive'] },
   attempts: { id: 3, name: 'Attempts', options: [] },
 };
 
@@ -526,6 +561,124 @@ test('launch: a failed record POST after a started run is never retried as a sec
   );
   assert.equal(launches, 1, 'the run is started once; the pending record and busy label remain');
   assert.ok(sent.some((c) => String(c.body?.body).includes('v2:launch-pending')), 'pending record was written first');
+});
+
+test('pool assignee helpers split humans and agents', () => {
+  assert.deepEqual(poolAssigneesOnly(['human', 'pawpet-bot'], config), ['pawpet-bot']);
+  assert.deepEqual(unassignPoolAgents(['human', 'pawpet-bot'], config), ['human']);
+  assert.deepEqual(ownerHoldAssignees(['human', 'pawpet-bot'], config), ['human', 'KanopeeKa']);
+});
+
+test('delivery launch assigns the agent only after a successful handoff', async () => {
+  const { sent, restFn } = recorder(() => ({ stage: 'Ready', blocked: '', attempts: 0 }));
+  const result = await applyAction({
+    action: { type: 'launch', agent: 'pawpet-bot', method: 'PR', attempts: 0 },
+    ctx: ctx({
+      restFn,
+      assignees: ['human'],
+      launchFn: async () => ({ runId: 'r9', agentUrl: '' }),
+    }),
+  });
+  assert.ok(result.applied.includes('launch:pawpet-bot'));
+  assert.ok(result.applied.includes('assign:pawpet-bot'));
+  const assign = sent.find((call) => call.method === 'PATCH' && call.body?.assignees?.includes('pawpet-bot'));
+  const launchRecord = sent.findIndex((call) => String(call.body?.body).includes('v2:launch run=r9'));
+  assert.ok(assign && sent.indexOf(assign) > launchRecord);
+});
+
+test('failed delivery launch clears pool assignees', async () => {
+  const { sent, restFn } = recorder(() => ({ stage: 'Ready', blocked: '', attempts: 0 }));
+  const result = await applyAction({
+    action: { type: 'launch', agent: 'pawpet-bot', method: 'PR', attempts: 0 },
+    ctx: ctx({
+      restFn,
+      assignees: ['human', 'pawpet-bot'],
+      launchFn: async () => {
+        throw new Error('launch down');
+      },
+    }),
+  });
+  assert.ok(result.applied.includes('unassign:pool'));
+  assert.deepEqual(
+    sent.find((call) => call.method === 'PATCH' && call.body?.assignees)?.body.assignees,
+    ['human'],
+  );
+});
+
+test('set-blocked cleared clears pool assignees', async () => {
+  const { sent, restFn } = recorder();
+  const result = await applyAction({
+    action: { type: 'set-blocked', reason: 'question' },
+    ctx: ctx({ restFn, fields: pipelineFields, assignees: ['human', 'pawpet-bot'] }),
+  });
+  assert.ok(result.applied.includes('unassign:pool'));
+  assert.deepEqual(
+    sent.find((call) => call.method === 'PATCH' && call.body?.assignees)?.body.assignees,
+    ['human'],
+  );
+});
+
+test('set-blocked paused sets owner assignee', async () => {
+  const { sent, restFn } = recorder();
+  const result = await applyAction({
+    action: { type: 'set-blocked', reason: 'paused' },
+    ctx: ctx({ restFn, fields: pipelineFields, assignees: ['pawpet-bot'] }),
+  });
+  assert.ok(result.applied.includes('assign:owner-hold'));
+  assert.deepEqual(
+    sent.find((call) => call.method === 'PATCH' && call.body?.assignees)?.body.assignees,
+    ['KanopeeKa'],
+  );
+});
+
+test('runner-queued ring leaves no pool assignee', async () => {
+  const { sent, restFn } = recorder();
+  const withRunners = {
+    ...config,
+    launchRunners: ['claude'],
+    agents: [{ id: 'claude-a', actsAs: 'pawpet-claude', runner: 'claude', methods: ['PR'] }],
+  };
+  const queued = Object.assign(new Error('cap'), { code: 'RUNNER_QUEUED' });
+  const result = await applyAction({
+    action: { type: 'request-spec', agent: 'claude-a' },
+    ctx: ctx({
+      restFn,
+      config: withRunners,
+      assignees: ['human', 'pawpet-claude'],
+      launchFn: async () => {
+        throw queued;
+      },
+    }),
+  });
+  assert.ok(result.applied.includes('runner-queued:claude-a'));
+  assert.ok(result.applied.includes('unassign:pool'));
+  assert.deepEqual(
+    sent.find((call) => call.method === 'PATCH' && call.body?.assignees)?.body.assignees,
+    ['human'],
+  );
+});
+
+test('ring-doorbell success assigns the agent', async () => {
+  const { sent, restFn } = recorder();
+  const withRunners = {
+    ...config,
+    launchRunners: ['cursor'],
+    agents: [{ id: '[REDACTED]', actsAs: 'pawpet-bot', runner: 'cursor', methods: ['PR'] }],
+  };
+  const result = await applyAction({
+    action: { type: 'ring-doorbell', agent: '[REDACTED]', stage: 'In analysis' },
+    ctx: ctx({
+      restFn,
+      config: withRunners,
+      assignees: ['human'],
+      launchFn: async () => ({ runId: 'r1' }),
+    }),
+  });
+  assert.ok(result.applied.includes('assign:[REDACTED]'));
+  assert.deepEqual(
+    sent.find((call) => call.method === 'PATCH' && call.body?.assignees)?.body.assignees,
+    ['human', 'pawpet-bot'],
+  );
 });
 
 test('an edit closes its round on the issue: the superseded round is marked edit-self-vote when its new hash got an ignored self-vote', async () => {

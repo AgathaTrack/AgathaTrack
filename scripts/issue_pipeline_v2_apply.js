@@ -58,17 +58,45 @@ function buildWrites({ action, parsed }) {
 }
 
 /**
- * The doorbell: ring one agent by assigning it. Humans on the issue stay assigned, other agents
- * do not, so exactly one agent holds the turn. The assignee is a notification; no decision reads it.
+ * GitHub assignee is the **current holder** (display): one pool `actsAs`, the repo owner on owner
+ * holds, or unassigned. Launch markers (`assignedTo`, `v2:launch`, `busy`) stay authoritative for
+ * decisions; assignee is aligned after a successful handoff. See PIPE-V2-D-2696-001.
  */
-function doorbellAssignees(current, agentId, config) {
+function poolLogins(config) {
   const poolActsAs = new Set(agentLogins(config));
   const poolIds = new Set((config.agents || []).map((entry) => entry.id || entry.login).filter(Boolean));
-  const humans = (current || []).filter(
-    (login) => !poolActsAs.has(login) && !poolIds.has(login),
-  );
+  return { poolActsAs, poolIds };
+}
+
+function isPoolLogin(login, config) {
+  const { poolActsAs, poolIds } = poolLogins(config);
+  return poolActsAs.has(login) || poolIds.has(login);
+}
+
+/** Non-pool assignees on the issue (humans and other intentional logins). */
+function unassignPoolAgents(current, config) {
+  const { poolActsAs, poolIds } = poolLogins(config);
+  return (current || []).filter((login) => !poolActsAs.has(login) && !poolIds.has(login));
+}
+
+/** Pool assignees currently on the issue. */
+function poolAssigneesOnly(current, config) {
+  return (current || []).filter((login) => isPoolLogin(login, config));
+}
+
+function doorbellAssignees(current, agentId, config) {
+  const humans = unassignPoolAgents(current, config);
   const actsAs = resolveAgent(config, agentId)?.actsAs || agentId;
   return [...humans, actsAs];
+}
+
+function ownerHoldAssignees(current, config) {
+  const owner = config.limits?.ownerAssignee || 'KanopeeKa';
+  const humans = unassignPoolAgents(current, config);
+  if (!humans.includes(owner)) {
+    humans.push(owner);
+  }
+  return humans;
 }
 
 function issuePath({ owner, repo, issueNumber }) {
@@ -135,9 +163,32 @@ async function applyAction({ action: decided, ctx }) {
   };
   try {
 
-    const assign = async (agent) => {
-      await request('PATCH', base, { assignees: doorbellAssignees(ctx.assignees, agent, ctx.config) });
-      applied.push(`assign:${agent}`);
+    const setAssignees = async (assignees, label) => {
+      const next = assignees || [];
+      const prev = ctx.assignees || [];
+      if (next.length !== prev.length || next.some((login, index) => login !== prev[index])) {
+        await request('PATCH', base, { assignees: next });
+        ctx.assignees = next;
+        applied.push(label);
+      }
+    };
+    const assign = async (agent) => setAssignees(doorbellAssignees(ctx.assignees, agent, ctx.config), `assign:${agent}`);
+    const unassignPoolAgentsOnIssue = async () => {
+      const next = unassignPoolAgents(ctx.assignees, ctx.config);
+      if (poolAssigneesOnly(ctx.assignees, ctx.config).length > 0) {
+        await setAssignees(next, 'unassign:pool');
+      }
+    };
+    const afterDoorbell = async (agent) => {
+      if (applied.some((line) => line === `doorbell:${agent}`)) {
+        await assign(agent);
+      } else if (
+        applied.some(
+          (line) => line.startsWith('runner-queued:') || line.startsWith('doorbell-failed:'),
+        )
+      ) {
+        await unassignPoolAgentsOnIssue();
+      }
     };
     const comment = async (body, label) => {
       await request('POST', `${base}/comments`, { body });
@@ -215,8 +266,8 @@ async function applyAction({ action: decided, ctx }) {
     switch (action.type) {
       case 'request-spec':
         await comment(buildSpecRequest({ assigned: action.agent, config: ctx.config }), 'comment:spec-request');
-        await assign(action.agent);
         await ring(action.agent, 'To do', { round: 'R1', tier: 'a', attempt: 1, hash: ctx.facts.bodyHash, author: 'none' });
+        await afterDoorbell(action.agent);
         break;
       case 'request-review': {
         // An edit closes the round it was made in (PIPE-V2-D-REV4-002). Mark that round closed by the edit, and
@@ -239,8 +290,8 @@ async function applyAction({ action: decided, ctx }) {
           buildReviewRequest({ hash: action.hash, assigned: action.agent, config: ctx.config }),
           'comment:review-request',
         );
-        await assign(action.agent);
         await ring(action.agent, 'In analysis', roundCtx(reviewsSoFar === null ? null : reviewsSoFar + 1, 1, action.hash, authorLabel(action.hash)));
+        await afterDoorbell(action.agent);
         break;
       }
       case 'reassign': {
@@ -271,7 +322,6 @@ async function applyAction({ action: decided, ctx }) {
           });
         }
         await editComment(held.commentId, body, `edit:${inReview ? 'review' : 'spec'}-request`);
-        await assign(action.agent);
         const retryHash = inReview ? ctx.facts.review?.requestedHash : ctx.facts.bodyHash;
         const retryRound = inReview ? currentRound(reviewsSoFar) : { round: 'R1', tier: 'a' };
         await ring(action.agent, action.stage, {
@@ -281,12 +331,13 @@ async function applyAction({ action: decided, ctx }) {
           hash: retryHash,
           author: inReview ? authorLabel(retryHash) : 'none',
         });
+        await afterDoorbell(action.agent);
         break;
       }
       case 'wake-stage-agent':
         // Hand off before the wake marker: a runner cap must not mark the human reply handled (#2556 P1).
-        await assign(action.agent);
         await ring(action.agent, ctx.facts.stage);
+        await afterDoorbell(action.agent);
         if (applied.some((line) => line.startsWith('doorbell:'))) {
           await comment(
             buildWake({ commentId: action.commentId, agent: action.agent, config: ctx.config }),
@@ -311,6 +362,7 @@ async function applyAction({ action: decided, ctx }) {
                 author: inReview ? authorLabel(ctx.facts.review?.requestedHash) : 'none',
               },
         );
+        await afterDoorbell(action.agent);
         break;
       }
       case 'launch': {
@@ -342,6 +394,7 @@ async function applyAction({ action: decided, ctx }) {
           attempts = (action.attempts || 0) + 1;
           await comment(buildLaunchFailed({ agent: action.agent, reason: failure.message }), 'comment:launch-failed');
           applied.unshift(`launch-failed:${action.agent}`);
+          await unassignPoolAgentsOnIssue();
         } else {
           await comment(
             buildLaunchRecord({
@@ -354,6 +407,7 @@ async function applyAction({ action: decided, ctx }) {
             'comment:launch',
           );
           applied.unshift(`launch:${action.agent}`);
+          await assign(action.agent);
         }
         // The launch is one of the failed runs until the agent reports busy, so record the count now.
         action = { ...action, attempts };
@@ -386,6 +440,7 @@ async function applyAction({ action: decided, ctx }) {
             'comment:aat-launch-failed',
           );
           applied.unshift(`aat-launch-failed:${action.agent}`);
+          await unassignPoolAgentsOnIssue();
           const { acceptance, acceptanceFailReason, ...rest } = action;
           action = rest;
         } else {
@@ -394,6 +449,7 @@ async function applyAction({ action: decided, ctx }) {
             'comment:aat-launch',
           );
           applied.unshift(`aat-launch:${action.agent}`);
+          await assign(action.agent);
         }
         break;
       }
@@ -412,6 +468,11 @@ async function applyAction({ action: decided, ctx }) {
           failure ? 'comment:aat-relaunch-failed' : 'comment:aat-relaunch',
         );
         applied.unshift(`${failure ? 'aat-relaunch-failed' : 'aat-relaunch'}:${action.agent}`);
+        if (failure) {
+          await unassignPoolAgentsOnIssue();
+        } else {
+          await assign(action.agent);
+        }
         break;
       }
       case 'aat-waive': {
@@ -436,8 +497,8 @@ async function applyAction({ action: decided, ctx }) {
           }),
           'comment:intent-review',
         );
-        await assign(action.agent);
         await ring(action.agent, 'In Main');
+        await afterDoorbell(action.agent);
         break;
       case 'reopen':
         await request('PATCH', base, { state: 'open' });
@@ -457,9 +518,15 @@ async function applyAction({ action: decided, ctx }) {
         // The resume is recorded even when it failed (`ok=0`): the next tick retries it on the launch backoff.
         await comment(buildResume({ agent: action.agent, ok }), 'comment:resume');
         applied.unshift(`${ok ? 'resume' : 'resume-failed'}:${action.agent}`);
+        if (ok) {
+          await assign(action.agent);
+        } else {
+          await unassignPoolAgentsOnIssue();
+        }
         break;
       }
       case 'set-stage':
+        await unassignPoolAgentsOnIssue();
         if (action.to === 'Done') {
           await deleteBusyLabel();
         } else if (action.to !== 'In progress') {
@@ -501,6 +568,12 @@ async function applyAction({ action: decided, ctx }) {
       case 'set-blocked': {
         await deleteBusyLabel();
         applied.push('labels:busy-removed');
+        const hold = String(action.reason || '').trim().toLowerCase();
+        if (hold === 'paused' || hold === 'sensitive') {
+          await setAssignees(ownerHoldAssignees(ctx.assignees, ctx.config), 'assign:owner-hold');
+        } else {
+          await unassignPoolAgentsOnIssue();
+        }
         if (isEngineHold(action.reason)) {
           await comment(buildHold({ reason: action.reason, row: action.row }), 'comment:hold');
         }
@@ -559,4 +632,11 @@ async function applyAction({ action: decided, ctx }) {
   }
 }
 
-module.exports = { buildWrites, doorbellAssignees, applyAction };
+module.exports = {
+  buildWrites,
+  doorbellAssignees,
+  poolAssigneesOnly,
+  unassignPoolAgents,
+  ownerHoldAssignees,
+  applyAction,
+};

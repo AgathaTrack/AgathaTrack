@@ -3,7 +3,7 @@ title: GitHub issue workflow — behaviour
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-26
+last_updated: 2026-11-28
 tags: [documentation, github-issues, automation, pipeline-v2]
 ---
 # Issue pipeline — behaviour
@@ -20,10 +20,10 @@ Stages, ownership, transitions, delivery contract, and acceptance gates for **pi
 | `Attempts` | number | engine retry counter (reassignments, failed launches); reset on every `Stage` change |
 | `busy` | label | an agent is actively working (delivery or a doorbell stage task) |
 | `manual-only` | label | hand-driven: the engine never touches the issue (it takes no WIP slot) |
+| GitHub **assignee** | issue field | **current holder** for display: the pool `actsAs` of the doorbell or delivery run in flight, the repo owner on `paused` / `sensitive` holds (`limits.ownerAssignee`, default `KanopeeKa`), or unassigned when nobody holds the issue. Engine decisions use launch markers (`assignedTo`, `v2:launch`, `busy`), not assignees (PIPE-V2-D-2696-001) |
 | body | issue body | the spec, then the agreed Delivery plan and Definition of Done |
 
-The assignee is only a **doorbell** that starts an agent; no decision reads it. Agents are interchangeable and new ones
-join by configuration.
+Assignees are cleared on every `Stage` transition and when a ring or launch fails or is queued; they are set only after a successful doorbell, delivery launch, resume, acceptance launch, or scope relaunch. Agents use `start-work` / `finish-work` to self-assign and unassign. Stale pool assignees on the board can be cleared with `scripts/issue_pipeline_v2_reconcile_assignees.js`.
 
 ### Who writes what
 
