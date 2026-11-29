@@ -36,7 +36,7 @@ Minimum before final message: `wait` → triage comment if threads → resolve a
 
 ## Spin-off PRs (same session)
 
-Do not end the run while any PR you opened in this session is still open. Snags and micro-PRs are **row 14b** in autonomous-pr-policy §Driver routing — babysit each through squash merge (§0–§7 above) before your final message. Put **`Refs #<n>`** on the spin-off for the parent tracked issue.
+Do not end the run while any PR you opened in this session is still open. Snags and micro-PRs are **row 14b** in autonomous-pr-policy §Driver routing — babysit each through squash merge (§0–§7 above) before your final message. Parent issue linkage: autonomous-pr-policy §Spin-off session scope (not every snag needs `Refs`).
 
 ---
 

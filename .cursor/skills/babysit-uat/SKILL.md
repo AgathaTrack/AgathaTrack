@@ -19,7 +19,7 @@ Agent merge on the PR under babysit-uat is permitted when [`AGENTS.md`](../../..
 
 ## Spin-off PRs (same session)
 
-Same rule as babysit-plus: do not end the run while any PR you opened is still open (autonomous-pr-policy §Driver routing row **14b**). On each spin-off, use **`/babysit-plus`** through merge when targeting `main` unless the spin-off matches policy rows 2, 4, 8b, or 12; include **`Refs #<n>`** for the parent issue.
+Same rule as babysit-plus: do not end the run while any PR you opened is still open (autonomous-pr-policy §Driver routing row **14b**). On each spin-off, use **`/babysit-plus`** through merge when targeting `main` unless the spin-off matches policy rows 2, 4, 8b, or 12. Parent issue linkage: autonomous-pr-policy §Spin-off session scope.
 
 ---
 
