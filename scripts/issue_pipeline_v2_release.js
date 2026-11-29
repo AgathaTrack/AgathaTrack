@@ -14,6 +14,7 @@ const { rest } = require('../.github/scripts/github-project-lib');
 const { PullFilesOverflow } = require('./lib/execute_plan_github');
 const { fetchAllPages } = require('./issue_pipeline_v2_comments');
 const { parseLaunchComment } = require('./issue_pipeline_v2_launch');
+const { findVerifiedDoneVerdicts } = require('./issue_pipeline_v2_verdict');
 const {
   linksIssue,
   listLinkedPrs,
@@ -71,7 +72,12 @@ function dodComplete(body) {
 }
 
 /** An intent review counts only for the merge it was requested for (a later merge needs a new one). */
-function deriveIntentReviewFacts(comments, engineLogins, mergeSha) {
+/**
+ * The intent request for `mergeSha` (the newest one) and, when `config` is given, the time of its
+ * verified done verdict (`doneAt`): a done verdict by the requested agent, posted at or after the
+ * request (PIPE-V2-D-2696-002). Without `config` nothing can be verified, so `doneAt` stays null.
+ */
+function deriveIntentReviewFacts(comments, engineLogins, mergeSha, config) {
   if (!mergeSha) {
     return { requested: false };
   }
@@ -95,7 +101,18 @@ function deriveIntentReviewFacts(comments, engineLogins, mergeSha) {
       latest = { requested: true, agent: agentMatch?.[1] || null, requestedAt: at };
     }
   }
-  return latest || { requested: false };
+  if (!latest) {
+    return { requested: false };
+  }
+  return { ...latest, doneAt: config ? intentDoneAt(comments, engineLogins, latest, config) : null };
+}
+
+/** Post time of the newest verified done verdict of the requested agent, at or after the request. */
+function intentDoneAt(comments, engineLogins, request, config) {
+  if (!request.agent) return null;
+  const done = findVerifiedDoneVerdicts({ comments, config, engineLogins, limits: config.limits });
+  const mine = done.filter((v) => v.agentId === request.agent && v.at >= request.requestedAt);
+  return mine.length ? mine.at(-1).at : null;
 }
 
 function intentReviewRequested(comments, engine, mergeSha) {
@@ -130,7 +147,7 @@ function engineStartedRun(comment, engine) {
  * `lastActivityAt` is the newest linked-PR update or non-engine comment: the engine's own
  * comments must not keep a stalled issue looking alive.
  */
-function deriveDeliveryFacts({ issue, prs, comments, engineLogins }) {
+function deriveDeliveryFacts({ issue, prs, comments, engineLogins, config }) {
   const engine = new Set(engineLogins || []);
   const merges = prs
     .filter((pr) => pr.merged && pr.base === 'main')
@@ -168,7 +185,7 @@ function deriveDeliveryFacts({ issue, prs, comments, engineLogins }) {
       // Only a run the engine started is the engine's to resume; a hand-driven issue has no record.
       engineLaunched: (comments || []).some((c) => engineStartedRun(c, engine)),
     },
-    intentReview: deriveIntentReviewFacts(comments, engineLogins, merges.at(-1)?.mergeSha),
+    intentReview: deriveIntentReviewFacts(comments, engineLogins, merges.at(-1)?.mergeSha, config),
     prAuthors: [...new Set(prs.filter((pr) => pr.merged).map((pr) => pr.author).filter(Boolean))],
   };
 }

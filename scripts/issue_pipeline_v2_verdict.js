@@ -7,6 +7,10 @@
  *   launch record (engine, at start)   <!-- v2:launch run=<id> agent=<id> purpose=doorbell stage=<s> commit=<sha256(nonce)> -->
  *   claim (run, any time)              <!-- v2:claim agent=<id> kind=edit hash=<h> commit=<sha256(nonce)> -->
  *   verdict (run, last)                <!-- v2:verdict agent=<id> nonce=<nonce> kind=spec|review hash=<h> value=up|down -->
+ *   done (intent run, last)            <!-- v2:verdict agent=<id> nonce=<nonce> kind=done value=complete|handoff -->
+ *
+ * A done verdict closes an intent-review run. It has no hash, is never a spec or review vote, and is
+ * not bound by the launch window: an intent review can outlast it (PIPE-V2-D-2696-002).
  *
  * The nonce is published only in the run's verdict, so nothing can be copied before the run has
  * voted. Each nonce is revealed once: a second verdict with the same nonce never counts. A claim
@@ -19,14 +23,18 @@ const { commitOf } = require('./issue_pipeline_v2_secrets');
 
 const VERDICT =
   /<!--\s*v2:verdict\s+agent=([\w-]+)\s+nonce=([a-f0-9]+)\s+kind=(spec|review)\s+hash=(\S+)\s+value=(up|down)(?:\s+sig=[a-f0-9]+)?\s*-->/i;
+const DONE = /<!--\s*v2:verdict\s+agent=([\w-]+)\s+nonce=([a-f0-9]+)\s+kind=(done)\s+value=(complete|handoff)\s*-->/i;
 const CLAIM = /<!--\s*v2:claim\s+agent=([\w-]+)\s+kind=(edit)\s+hash=(\S+)\s+commit=([a-f0-9]{64})\s*-->/i;
 
 /** The stage a run must have been launched for to post each kind. */
-const KIND_STAGE = { spec: 'To do', review: 'In analysis', edit: 'In analysis' };
+const KIND_STAGE = { spec: 'To do', review: 'In analysis', edit: 'In analysis', done: 'In Main' };
 
 function parseVerdict(body) {
-  const m = VERDICT.exec(String(body || ''));
-  return m ? { agentId: m[1], nonce: m[2].toLowerCase(), kind: m[3], hash: m[4], value: m[5] } : null;
+  const text = String(body || '');
+  const m = VERDICT.exec(text);
+  if (m) return { agentId: m[1], nonce: m[2].toLowerCase(), kind: m[3], hash: m[4], value: m[5] };
+  const d = DONE.exec(text);
+  return d ? { agentId: d[1], nonce: d[2].toLowerCase(), kind: d[3], hash: null, value: d[4] } : null;
 }
 
 function parseClaim(body) {
@@ -74,12 +82,22 @@ function verifiedReveals({ comments, config, engineLogins, limits }) {
     if (!parsed) continue;
     const at = Date.parse(comment.created_at);
     const commit = commitOf(parsed.nonce);
-    const fit = launchFor({ launches, commit, agentId: parsed.agentId, kind: parsed.kind, author: comment.user?.login, at, config, timeoutMs });
+    // A done verdict is not bound by the launch window (see the header).
+    const window = parsed.kind === 'done' ? Infinity : timeoutMs;
+    const fit = launchFor({ launches, commit, agentId: parsed.agentId, kind: parsed.kind, author: comment.user?.login, at, config, timeoutMs: window });
     if (!fit || seen.has(commit)) continue;
     seen.add(commit);
     out.push({ ...parsed, agentId: fit.agent.id, actsAs: fit.agent.actsAs, commit, at, commentId: comment.id });
   }
   return { reveals: out, launches, timeoutMs };
+}
+
+/**
+ * Verified done verdicts of intent-review runs, oldest first. Never a vote: `findVerifiedVerdicts`
+ * matches on a body hash, which a done verdict does not carry.
+ */
+function findVerifiedDoneVerdicts({ comments, config, engineLogins, limits }) {
+  return verifiedReveals({ comments, config, engineLogins, limits }).reveals.filter((v) => v.kind === 'done');
 }
 
 /** Verified verdicts on `bodyHash`, oldest first. Optional `kinds` and `sinceMs` narrow the result. */
@@ -136,7 +154,9 @@ module.exports = {
   commitOf,
   parseVerdict,
   parseClaim,
+  DONE,
   findVerifiedVerdicts,
+  findVerifiedDoneVerdicts,
   findConfirmedClaims,
   findLaunchVerifiedClaims,
 };
