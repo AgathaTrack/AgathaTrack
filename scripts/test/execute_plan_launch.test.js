@@ -24,9 +24,19 @@ function fakeFetch(handlers) {
       return handler(path, options);
     }
     if (path.startsWith('/v1/agents/') && options.method !== 'POST') {
+      if (path.includes('/runs/')) {
+        return {
+          ok: true,
+          text: async () => JSON.stringify({ status: 'RUNNING' }),
+        };
+      }
       return {
         ok: true,
-        text: async () => JSON.stringify({ model: { id: 'composer-2.5' } }),
+        text: async () =>
+          JSON.stringify({
+            model: { id: 'composer-2.5' },
+            originalModelName: 'composer-2.5',
+          }),
       };
     }
     throw new Error(`Unexpected fetch: ${url}`);

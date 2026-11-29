@@ -8,9 +8,29 @@ const path = require('path');
 const {
   scanRepoForForbiddenFastModelId,
   modelHintsIndicateFastSku,
+  authoritativeLaunchModelMetadataPresent,
   assertLaunchModelAllowed,
   assertCursorLaunchServedNotFast,
+  launchAuditRetryConfig,
 } = require('./lib/cursor_fast_model_ban_lib');
+
+test('authoritativeLaunchModelMetadataPresent ignores bare model id hints', () => {
+  assert.equal(authoritativeLaunchModelMetadataPresent({ model: 'composer-2.5' }), false);
+  assert.equal(authoritativeLaunchModelMetadataPresent({ 'agent.model': 'composer-2.5' }), false);
+  assert.equal(authoritativeLaunchModelMetadataPresent({ originalModelName: 'composer-2.5' }), true);
+  assert.equal(authoritativeLaunchModelMetadataPresent({ 'run.modelName': 'Composer 2.5' }), true);
+});
+
+test('launchAuditRetryConfig requires integer attempt count', () => {
+  const prev = process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS;
+  process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS = '1.5';
+  try {
+    assert.equal(launchAuditRetryConfig().attempts, 12);
+  } finally {
+    if (prev === undefined) delete process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS;
+    else process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS = prev;
+  }
+});
 
 test('modelHintsIndicateFastSku detects fast id and display name', () => {
   assert.equal(modelHintsIndicateFastSku({ model: 'composer-2.5-fast' }), true);
