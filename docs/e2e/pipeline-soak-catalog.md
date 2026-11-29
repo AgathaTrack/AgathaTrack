@@ -10,6 +10,8 @@ related_prs: [2655]
 
 # Pipeline live soak catalog
 
+Soak runs are not a merge gate. Wanted runs are listed in the [Soak box issue](https://github.com/AgathaTrack/AgathaTrack/issues/2789) (no `Stage`, non-blocking). Scenarios below are run when that list is scheduled.
+
 Authoritative **steps and pass criteria** for live pipeline v2 board soaks. Policy (DoD exclusion, soak box, deferral): [soak-testing.md](../agent-efficiency/soak-testing.md).
 
 **Column legend**
