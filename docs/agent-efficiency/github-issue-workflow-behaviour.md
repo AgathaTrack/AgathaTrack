@@ -162,7 +162,7 @@ Grammar and helpers: `scripts/issue_pipeline_v2_ship_lease.js`. The orchestrator
 
 `<!-- v2:ship lease=<session-id> at=<ISO-8601> next=<short-token> -->`
 
-**Fresh** means `now − at` is strictly less than two heartbeats: 60 minutes each while `Stage` is before **In Main** (default), 6 hours each from **In Main** onward (D4 monitor cadence). A fresh lease counts as live work in `issue_busy_watchdog.js` and sets `shipLeaseFresh` on engine facts so `progress.babysit-fallback` and `progress.babysit-review-debt` do not fire. A **stale** lease (or no marker) does not block those rows. A second orchestrator that wakes and sees a fresh lease held by another id should exit without driving the issue.
+**Fresh** means `now − at` is strictly less than two heartbeats: 60 minutes each while `Stage` is before **In Main** (default), 6 hours each from **In Main** onward (D4 monitor cadence). When the watchdog has no `Stage` (for example on org fields that are not loaded) and the issue still carries the **`ship-issue`** label, treat the lease as on the **6 h** monitor heartbeat. A fresh lease counts as live work in `issue_busy_watchdog.js` and sets `shipLeaseFresh` on engine facts so `progress.babysit-fallback` and `progress.babysit-review-debt` do not fire. A **stale** lease (or no marker) does not block those rows. A second orchestrator that wakes and sees a fresh lease held by another id should exit without driving the issue.
 
 ### Launch and intent review
 
