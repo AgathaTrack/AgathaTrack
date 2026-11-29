@@ -22,7 +22,7 @@ const NOW = Date.parse('2026-11-16T12:00:00Z');
 const legacyConfig = validateConfig({
   agents: [
     { login: 'pawpet-bot', runner: 'cursor', methods: ['PR', 'light-plan', 'execute-plan'] },
-    { login: 'pawpet-claude', runner: 'claude', methods: ['PR', 'light-plan'] },
+    { login: 'pawpet-claude', runner: 'claude', methods: ['PR'] },
   ],
   engine: { logins: ['pawpet-engine'] },
   launchRunners: ['cursor'],
@@ -61,6 +61,11 @@ test('config: the committed file is valid; bad edits are reported together', () 
   assert.equal(config.agents[0].id, 'cursor-a');
   assert.equal(config.agents[0].actsAs, 'pawpet-bot');
   assert.equal(config.agents[1].model, 'grok-4.7-medium');
+  const byId = Object.fromEntries(config.agents.map((a) => [a.id, a]));
+  assert.deepEqual(byId['claude-a'].methods, ['PR']);
+  assert.deepEqual(byId['claude-b'].methods, ['PR']);
+  assert.ok(byId[config.agents[0].id].methods.includes('light-plan'));
+  assert.ok(byId['cursor-b'].methods.includes('light-plan'));
   assert.throws(
     () => validateConfig({ agents: [{ login: 'a', methods: ['nope'] }], limits: {} }),
     /at least two listed agents[\s\S]*unknown method nope[\s\S]*limits\.wip/,

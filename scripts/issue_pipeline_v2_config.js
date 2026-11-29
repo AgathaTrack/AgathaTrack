@@ -9,6 +9,8 @@ const KNOWN_METHODS = new Set(['PR', 'light-plan', 'execute-plan']);
 const ID_PATTERN = /^[A-Za-z0-9-]+$/;
 const TIERS = new Set(['a', 'b']);
 const EFFORTS = new Set(['low', 'medium', 'high']);
+/** Wall-clock job caps (minutes) for runners that enforce a fixed timeout in Actions. */
+const RUNNER_WALL_CLOCK_MIN = { claude: 45 };
 // Model names reach the Claude CLI as an argv token: keep them to a safe character set.
 const MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const LIMIT_KEYS = [
@@ -168,6 +170,42 @@ function validateConfig(config) {
   }
   if (limits.ownerAssignee != null && (typeof limits.ownerAssignee !== 'string' || !limits.ownerAssignee.trim())) {
     problems.push('limits.ownerAssignee must be a non-empty string when set');
+  }
+  const methodMinRuntimeMin = limits.methodMinRuntimeMin;
+  if (methodMinRuntimeMin !== undefined) {
+    if (!methodMinRuntimeMin || typeof methodMinRuntimeMin !== 'object' || Array.isArray(methodMinRuntimeMin)) {
+      problems.push('limits.methodMinRuntimeMin must be an object when set');
+    } else {
+      for (const [method, min] of Object.entries(methodMinRuntimeMin)) {
+        if (!KNOWN_METHODS.has(method)) {
+          problems.push(`limits.methodMinRuntimeMin: unknown method ${method}`);
+        }
+        if (!Number.isFinite(min) || min <= 0) {
+          problems.push(`limits.methodMinRuntimeMin.${method} must be a positive number`);
+        }
+      }
+    }
+  }
+  for (const agent of normalized) {
+    if (!methodMinRuntimeMin || typeof methodMinRuntimeMin !== 'object') {
+      continue;
+    }
+    for (const method of agent.methods || []) {
+      const min = methodMinRuntimeMin[method];
+      if (min === undefined) {
+        continue;
+      }
+      const cap = RUNNER_WALL_CLOCK_MIN[agent.runner];
+      if (cap === undefined) {
+        continue;
+      }
+      if (cap < min) {
+        problems.push(
+          `${agent.id}: method ${method} needs limits.methodMinRuntimeMin.${method} (${min}); ` +
+            `claude runner cap is ${cap} minutes`,
+        );
+      }
+    }
   }
   if (problems.length > 0) {
     throw new Error(`Invalid pipeline-agents.json:\n- ${problems.join('\n- ')}`);
@@ -335,6 +373,7 @@ module.exports = {
   DEFAULT_CONFIG_PATH,
   ID_PATTERN,
   KNOWN_METHODS,
+  RUNNER_WALL_CLOCK_MIN,
   normalizeAgentEntry,
   validateConfig,
   loadConfig,
