@@ -5,7 +5,7 @@ const path = require('node:path');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { buildRunTask, STAGE_PROMPTS, stagePromptsForConfig } = require('./issue_pipeline_v2_launch');
-const { buildClaudePipelineExtra } = require('./pipeline_claude_prepare');
+const { buildClaudePipelineExtra, buildClaudePipelineExtraFromDispatchEnv } = require('./pipeline_claude_prepare');
 const { launch: cursorLaunch } = require('./pipeline_runners/cursor');
 const { loadConfig } = require('./issue_pipeline_v2_config');
 
@@ -100,14 +100,33 @@ async function cursorRunnerExtra(extra) {
   return promptText.slice('PAYLOAD\n\n'.length);
 }
 
+function claudePrepareExtra(rowArgs) {
+  const args = runTaskArgs(rowArgs);
+  const env = {
+    INPUT_STAGE: rowArgs.stage,
+    INPUT_METHOD: rowArgs.method,
+    INPUT_ISSUE: String(NUMBER),
+    INPUT_MERGE_SHA: rowArgs.mergeSha || '',
+    INPUT_PURPOSE: rowArgs.purpose || 'delivery',
+    INPUT_SCOPE_RELAUNCH_SHA: rowArgs.scopeRelaunchSha || '',
+    INPUT_RELAUNCH_REASON: rowArgs.relaunchReason || '',
+    MERGE_UNDER_TEST_DIR: rowArgs.mergeDir || '',
+  };
+  return buildClaudePipelineExtraFromDispatchEnv(env, {
+    prompts,
+    mergedPrNumbers: rowArgs.mergedPrNumbers,
+  });
+}
+
 for (const row of MATRIX) {
   test(`run-task parity: ${row.label}`, async () => {
     const args = runTaskArgs(row.args);
     const expected = buildRunTask(args);
-    const claudeExtra = buildClaudePipelineExtra(args);
+    const claudeExtra = claudePrepareExtra(row.args);
     const cursorExtra = await cursorRunnerExtra(row.args);
     assert.equal(cursorExtra, expected, 'cursor runner extra');
     assert.equal(claudeExtra, expected, 'claude prepare extra');
+    assert.equal(buildClaudePipelineExtra(args), expected, 'claude prepare direct');
   });
 }
 
@@ -121,6 +140,7 @@ test('buildRunTask refuses malformed scope_relaunch_sha or relaunch_reason', () 
     () => buildRunTask({ ...base, scopeRelaunchSha: SHA, relaunchReason: 'typo' }),
     /relaunch_reason/,
   );
+  assert.throws(() => buildRunTask({ ...base, relaunchReason: 'quality' }), /scope_relaunch_sha/);
 });
 
 test('scope relaunch scope reason names the programme', () => {

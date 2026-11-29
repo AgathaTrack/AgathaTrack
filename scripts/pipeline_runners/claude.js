@@ -2,6 +2,7 @@
 
 const { randomBytes } = require('node:crypto');
 const { rest } = require('../../.github/scripts/github-project-lib');
+const { validateScopeRelaunchInputs } = require('../issue_pipeline_v2_run_task');
 
 const WORKFLOW_FILE = 'pipeline-claude-run.yml';
 
@@ -43,6 +44,7 @@ async function launch({
   if (!nonce) {
     throw new Error('claude launch requires nonce');
   }
+  validateScopeRelaunchInputs({ scopeRelaunchSha, relaunchReason });
   const token = deps.dispatchToken || process.env.GH_PROJECTS_PAT;
   const restFn = deps.restFn || rest;
   const runRef = (deps.randomRef || (() => randomBytes(8).toString('hex')))();

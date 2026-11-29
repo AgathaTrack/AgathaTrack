@@ -172,6 +172,35 @@ test('claude launch without a nonce is refused before any dispatch', async () =>
   assert.equal(calls.length, 0);
 });
 
+test('scope relaunch with invalid sha is refused before dispatch', async () => {
+  const calls = [];
+  await assert.rejects(
+    () =>
+      launch({
+        agent: { id: 'claude-a' },
+        issue: { number: 42 },
+        owner: 'o',
+        repo: 'r',
+        method: 'PR',
+        nonce: 'n',
+        purpose: 'delivery',
+        scopeRelaunchSha: 'bad',
+        relaunchReason: 'quality',
+        config: { limits: { runnerWip: { claude: 3 } } },
+        deps: {
+          restFn: async (method, path) => {
+            if (path.includes('/runs?')) return { workflow_runs: [] };
+            calls.push(method);
+            return {};
+          },
+          dispatchToken: 'pat',
+        },
+      }),
+    /scope_relaunch_sha/,
+  );
+  assert.equal(calls.length, 0);
+});
+
 test('aat scope relaunch dispatches scope_relaunch_sha and relaunch_reason', async () => {
   const calls = [];
   const SHA = 'd'.repeat(40);

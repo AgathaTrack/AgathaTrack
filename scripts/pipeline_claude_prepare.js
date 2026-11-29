@@ -157,7 +157,22 @@ async function main() {
   setOutput('claude_args', buildClaudeArgs(agent));
 }
 
-module.exports = { buildClaudePipelineExtra };
+function buildClaudePipelineExtraFromDispatchEnv(env, { prompts, mergedPrNumbers }) {
+  return buildClaudePipelineExtra({
+    stage: env.INPUT_STAGE,
+    method: env.INPUT_METHOD || 'PR',
+    prompts,
+    number: Number(env.INPUT_ISSUE),
+    mergeSha: env.INPUT_MERGE_SHA || '',
+    mergeDir: env.MERGE_UNDER_TEST_DIR || '',
+    purpose: env.INPUT_PURPOSE || 'delivery',
+    mergedPrNumbers,
+    scopeRelaunchSha: env.INPUT_SCOPE_RELAUNCH_SHA || '',
+    relaunchReason: env.INPUT_RELAUNCH_REASON || '',
+  });
+}
+
+module.exports = { buildClaudePipelineExtra, buildClaudePipelineExtraFromDispatchEnv };
 
 if (require.main === module) {
   main().catch((error) => {

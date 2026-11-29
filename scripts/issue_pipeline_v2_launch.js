@@ -351,82 +351,6 @@ function stagePromptsForConfig() {
   return STAGE_PROMPTS;
 }
 
-/** Stages with a doorbell task prompt; delivery uses {@link METHOD_PROMPTS} instead. */
-const DOORBELL_STAGES = new Set(['To do', 'In analysis', 'In Main', 'acceptance']);
-
-/** A full commit sha — the only form {@link buildRunTask} accepts for merge or scope-relaunch facts. */
-const MERGE_SHA = /^[0-9a-f]{40}$/;
-
-const RESUME_SECOND_PROGRAMME_SENTENCE = 'Do not open a second PR, plan or integration branch.';
-
-const SCOPE_RELAUNCH_QUALITY =
-  'This run follows an acceptance quality fail for merge {{sha}}. Land the remaining small fix as one PR that says Refs (never Closes) for this issue. It must not open a second plan or a second integration branch.';
-
-const SCOPE_RELAUNCH_SCOPE =
-  'This run continues the existing programme after an acceptance scope fail for merge {{sha}}. It must not open a second plan or a second integration branch.';
-
-/**
- * Extra task text (after the agent payload) for a pipeline v2 launch. Shared by Cursor and Claude runners (#2749).
- */
-function buildRunTask({
-  prompts,
-  stage,
-  method,
-  purpose,
-  number,
-  mergeSha,
-  mergeDir,
-  mergedPrNumbers,
-  scopeRelaunchSha,
-  relaunchReason,
-}) {
-  if (scopeRelaunchSha) {
-    const sha = String(scopeRelaunchSha);
-    if (!MERGE_SHA.test(sha)) {
-      throw new Error('scope relaunch has no valid scope_relaunch_sha; refusing to start');
-    }
-    if (relaunchReason !== 'quality' && relaunchReason !== 'scope') {
-      throw new Error(`scope relaunch relaunch_reason must be quality or scope; refusing: ${relaunchReason}`);
-    }
-  }
-
-  const prNumbers = Array.isArray(mergedPrNumbers) ? mergedPrNumbers.join(', ') : mergedPrNumbers;
-  let task;
-
-  if (stage === 'babysit') {
-    task = METHOD_PROMPTS.PR;
-  } else if (stage && DOORBELL_STAGES.has(stage)) {
-    if (stage === 'acceptance') {
-      if (!MERGE_SHA.test(String(mergeSha || ''))) {
-        throw new Error('acceptance run has no valid merge_sha; refusing to start without the merge it judges');
-      }
-      if (!mergeDir) {
-        throw new Error('acceptance run has no checkout of the merge under test; refusing to start');
-      }
-      task = fillPrompt(prompts[stage], { number, mergeSha });
-      task = `${task}\n\nThe merge under test is checked out at ${mergeDir}. Read the behaviour there and do not edit it.`;
-    } else {
-      task = fillPrompt(prompts[stage], { number, mergeSha });
-    }
-  } else if (purpose === 'closeout') {
-    task = fillPrompt(CLOSEOUT_PROMPT, { number, mergeSha, prNumbers });
-  } else {
-    task = METHOD_PROMPTS[method] || METHOD_PROMPTS.PR;
-    if (purpose === 'resume') {
-      const resumeNote = `${RESUME_DELIVERY_NOTE}\n\n${RESUME_SECOND_PROGRAMME_SENTENCE}`;
-      task = [task, resumeNote].join('\n\n');
-    }
-  }
-
-  if (scopeRelaunchSha) {
-    const template = relaunchReason === 'quality' ? SCOPE_RELAUNCH_QUALITY : SCOPE_RELAUNCH_SCOPE;
-    const scopeNote = template.replaceAll('{{sha}}', String(scopeRelaunchSha));
-    task = [task, scopeNote].filter(Boolean).join('\n\n');
-  }
-
-  return task;
-}
-
 /**
  * Under pipeline v2 the approval the legacy preflight looks for is the engine's own: an issue is
  * only launched from Ready, after a converged review. The legacy labels are retired, so the
@@ -521,9 +445,6 @@ module.exports = {
   STAGE_PROMPTS_SIGNED,
   stagePromptsForConfig,
   fillPrompt,
-  buildRunTask,
-  DOORBELL_STAGES,
-  MERGE_SHA,
   V2_APPROVAL_LABELS,
   buildLaunchRecord,
   buildLaunchFailed,
@@ -542,3 +463,5 @@ module.exports = {
   buildMethodOwnerOnlyComment,
   launchIssue,
 };
+
+Object.assign(module.exports, require('./issue_pipeline_v2_run_task'));

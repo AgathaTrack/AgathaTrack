@@ -20,11 +20,9 @@ test('an acceptance task names the merge it judges and where that merge is check
   assert.doesNotMatch(task, /\{\{/);
 });
 
-test('an acceptance task without a checkout of the merge is refused', () => {
-  assert.throws(
-    () => buildStageTask({ stage: 'acceptance', method: 'PR', prompts, number: 7, mergeSha: SHA, mergeDir: '' }),
-    /no checkout of the merge under test/,
-  );
+test('an acceptance task without a checkout omits the worktree sentence', () => {
+  const task = buildStageTask({ stage: 'acceptance', method: 'PR', prompts, number: 7, mergeSha: SHA, mergeDir: '' });
+  assert.doesNotMatch(task, /checked out at/);
 });
 
 test('an acceptance task without a full merge sha is refused', () => {
