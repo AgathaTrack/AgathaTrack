@@ -64,6 +64,7 @@ The list lives in `scripts/lib/env_proxy_agent_clis.js` (also referenced by that
 | `scripts/execute_plan_runtime.js` | `execute_plan_github` / `fetch` | agents (execute-plan `tick`) | **pass** (`reexecWithEnvProxy`) |
 | `scripts/pipeline_verdict.js` | `github-project-lib` / `fetch` | agents (spec/review verdict CLI) | **pass** (`reexecWithEnvProxy`) |
 | `scripts/issue_pipeline_wake.js` | none (`gh` subprocess only) | agents (analyse/delivery wake) | **pass** (no `fetch`; proxy not required) |
+| `scripts/babysit_pr_reviews.js` | `gh` subprocess only (imports `execute_plan_project` for `resolveRepository`; no `fetch` at runtime) | agents (babysit-plus / babysit-uat / light-plan review gate) | **pass** (no `fetch`; proxy not required) |
 | `scripts/issue_busy_watchdog.js` | direct `fetch` | Actions / manual ops (not agent skills) | **actions-only** (no sandbox re-exec) |
 | `scripts/issue_pipeline_v2.js` | `github-project-lib` | GitHub Actions (`issue-pipeline-v2.yml`) | **actions-only** |
 | `scripts/issue_pipeline_v2_migrate.js` | `github-project-lib` | GitHub Actions / manual migrate | **actions-only** |
@@ -71,6 +72,7 @@ The list lives in `scripts/lib/env_proxy_agent_clis.js` (also referenced by that
 | `scripts/pr_review_request.js` | `github-project-lib` | GitHub Actions | **actions-only** |
 | `scripts/uat_coordinator_bootstrap.js` | `github-project-lib` | agents / ops ([uat-coordinator-bootstrap.md](../agent-efficiency/uat-coordinator-bootstrap.md)) | **pass** (`reexecWithEnvProxy`) |
 | `scripts/uat_queue_runtime.js` | `uat_queue_sync` → `github-project-lib` | agents ([uat-coordinator-plan.md](../agent-efficiency/uat-coordinator-plan.md), work-agent runbook) | **pass** (`reexecWithEnvProxy`) |
+| `scripts/pipeline_claude_prepare.js` | `issue_pipeline_v2_comments` → `github-project-lib` / `fetch` | GitHub Actions (`pipeline-claude-run.yml`) | **actions-only** |
 | `scripts/pipeline_claude_verify.js` | `github-project-lib` | GitHub Actions | **actions-only** |
 
 `scripts/ci/*` and `.github/scripts/*` are **actions-only** as well: they run in GitHub Actions, which has no egress proxy, so they need no `reexecWithEnvProxy`.
