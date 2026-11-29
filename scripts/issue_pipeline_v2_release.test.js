@@ -56,6 +56,39 @@ test('linked PRs come from timeline cross-references, filtered by the body link'
   assert.equal(calls.filter((path) => path.includes('/pulls/')).length, 3, 'other repo and plain issues are not fetched');
 });
 
+test('linked PRs also come from a repo search of PR bodies, so a merge with no timeline cross-reference is found', async () => {
+  // #2720 said `Refs #5` but GitHub recorded no cross-reference on the issue, so the timeline was empty.
+  const pulls = {
+    20: { state: 'closed', merged: true, merged_at: '2026-11-29T00:13:39Z', merge_commit_sha: 'f3bce6d', base: { ref: 'main' }, user: { login: 'pawpet-claude' }, body: 'Outcome\n\nRefs #5', updated_at: '2026-11-29T00:13:39Z' },
+    21: { state: 'closed', merged: false, base: { ref: 'main' }, user: { login: 'pawpet-claude' }, body: 'mentions #5 only in passing', updated_at: '2026-11-29T00:00:00Z' },
+  };
+  const calls = [];
+  const restFn = async (method, path) => {
+    calls.push(path);
+    if (path.includes('/timeline')) return [];
+    if (path.startsWith('/search/issues')) {
+      assert.match(decodeURIComponent(path), /repo:o\/r is:pr in:body "#5"/);
+      return { items: [{ number: 20 }, { number: 21 }] };
+    }
+    return pulls[Number(path.split('/').pop())];
+  };
+  const prs = await listLinkedPrs({ owner: 'o', repo: 'r', issueNumber: 5, token: 't', restFn });
+  assert.deepEqual(prs.map((pr) => [pr.number, pr.merged, pr.mergeSha]), [[20, true, 'f3bce6d']]);
+});
+
+test('a failed repo search leaves the timeline candidates in place', async () => {
+  const pull = { state: 'open', merged: false, base: { ref: 'main' }, user: { login: 'pawpet-claude' }, body: 'Refs #5', updated_at: '2026-11-29T00:00:00Z' };
+  const restFn = async (method, path) => {
+    if (path.includes('/timeline')) {
+      return [{ event: 'cross-referenced', source: { issue: { number: 30, pull_request: {}, repository: { name: 'r', owner: { login: 'o' } } } } }];
+    }
+    if (path.startsWith('/search/issues')) throw new Error('403 rate limit');
+    return pull;
+  };
+  const prs = await listLinkedPrs({ owner: 'o', repo: 'r', issueNumber: 5, token: 't', restFn });
+  assert.deepEqual(prs.map((pr) => pr.number), [30]);
+});
+
 test('definition of done: only the checklist sections count, no boxes means complete', () => {
   assert.equal(dodComplete('### Definition of done\n- [x] a\n- [x] b'), true);
   assert.equal(dodComplete('### Definition of done\n- [x] a\n- [ ] b'), false);

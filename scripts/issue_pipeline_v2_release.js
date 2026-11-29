@@ -5,9 +5,11 @@
  * read, nothing is written: linked pull requests, the definition-of-done checklist, the engine's
  * own resume / intent-review markers, and what UAT and production have deployed.
  *
- * A pull request is "linked" to an issue when its body says `Refs|Closes|Fixes|Resolves #<n>` and
- * it shows up in the issue's timeline (a cross-reference). The merge that counts is a merge into
- * `main`; a phase PR merged into an integration branch is only open or closed work.
+ * A pull request is "linked" to an issue when its body says `Refs|Closes|Fixes|Resolves #<n>`.
+ * Candidates come from two places: the issue's timeline (cross-references) and a repo search of PR
+ * bodies. GitHub does not always record a cross-reference, so the timeline alone can miss a merged
+ * PR; the search closes that gap. Every candidate is still checked against its body. The merge that
+ * counts is a merge into `main`; a phase PR merged into an integration branch is only open or closed work.
  */
 
 const { rest } = require('../.github/scripts/github-project-lib');
@@ -27,6 +29,27 @@ function linksIssue(body, issueNumber) {
   return pattern.test(String(body || ''));
 }
 
+const SEARCH_RESULTS_LIMIT = 50;
+
+/**
+ * Numbers of PRs in the repo whose body mentions `#<issueNumber>`. The caller checks each body with
+ * `linksIssue`, so this only has to be a superset. A failed or rate-limited search returns nothing,
+ * and the timeline candidates still stand: an unknown search must not block the issue.
+ */
+async function searchPrNumbersMentioning({ owner, repo, issueNumber, token, restFn }) {
+  const query = `repo:${owner}/${repo} is:pr in:body "#${issueNumber}"`;
+  try {
+    const result = await restFn(
+      'GET',
+      `/search/issues?q=${encodeURIComponent(query)}&per_page=${SEARCH_RESULTS_LIMIT}`,
+      token,
+    );
+    return (result?.items || []).map((item) => item.number).filter(Number.isInteger);
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Open pull requests that link the issue, and the merges into `main`. `restFn` is injected for tests.
  * @returns {Promise<Array<{number, state, merged, mergedAt, mergeSha, base, author, updatedAt}>>}
@@ -44,6 +67,9 @@ async function listLinkedPrs({ owner, repo, issueNumber, token, restFn = rest })
     ) {
       numbers.add(source.number);
     }
+  }
+  for (const number of await searchPrNumbersMentioning({ owner, repo, issueNumber, token, restFn })) {
+    numbers.add(number);
   }
   const prs = [];
   for (const number of [...numbers].sort((a, b) => a - b)) {

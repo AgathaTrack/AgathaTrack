@@ -135,7 +135,7 @@ immediately after opening the PR while it stays open is a contract violation (R3
 | Review-debt babysit | Engine `progress.babysit-review-debt` | Open linked PR, `busy`, no live delivery `v2:launch`, an unresolved thread or pending Copilot review (not superseded by the Cursor fallback) older than `babysitFallbackHours` (default 4 h) → `purpose=babysit` launch |
 | Human resume | Owner or engine | `continue delivery #n` or babysit launch with same `METHOD_PROMPTS.PR` text |
 
-A PR is linked to an issue when its body says `Refs|Closes|Fixes|Resolves #n` and it appears in the issue's timeline. Only
+A PR is linked to an issue when its body says `Refs|Closes|Fixes|Resolves #n`. The engine finds candidates from the issue's timeline (cross-references) and from a repo search of PR bodies that mention `#n`; GitHub does not always record a cross-reference, so the search keeps a merged PR from being missed. Each candidate must still pass the body check. Only
 merges into `main` count; phase PRs merged into an integration branch are open or closed work, not delivery.
 
 **Light-plan programmes** (body `Method: light-plan`, skill: `.cursor/skills/light-plan/SKILL.md`): the delivery agent ends
