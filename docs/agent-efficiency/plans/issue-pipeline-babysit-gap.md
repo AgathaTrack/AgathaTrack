@@ -3,7 +3,7 @@ title: Issue pipeline delivery PRs — babysit gap and proposed fix
 owner: Documentation Team
 audience: both
 status: in-delivery
-status_note: Gap Phase 1b in-session handoff shipped #2690 (delivery-issue skill, METHOD_PROMPTS.PR subscriptions/wait, behaviour doc). Phase 1a/1c/1e shipped 2026-11-26 (#2664/#2670). Phase 3b review-debt fallback delivered by #2672 (`progress.babysit-review-debt`). Spin-off row 14b shipped #2734 (normative in autonomous-pr-policy; this doc keeps history). Phase 2 (live auto-babysit) remains — #2671.
+status_note: Gap Phase 1b in-session handoff shipped #2690. Phase 1a/1c/1e shipped 2026-11-26 (#2664/#2670). Phase 3b review-debt (#2672). Spin-off row 14b (#2734). Phase 2 live auto-babysit + dry-run visibility (#2671) and engine `progress.babysit-unlinked` shipped 2026-11-29 (repo var `AUTO_BABYSIT_LIVE=on` to enable live dispatch).
 last_updated: 2026-11-29
 tags: [agent-efficiency, github-issues, babysit, pipeline]
 ---
@@ -44,7 +44,7 @@ Regression: `issue_pipeline_v2_launch.test.js` (METHOD_PROMPTS.PR) and `check_de
 
 ## Spin-off PRs (non-delivery)
 
-Exemplar [#2728](https://github.com/AgathaTrack/AgathaTrack/pull/2728): opened during `/babysit-plus` on [#2726](https://github.com/AgathaTrack/AgathaTrack/pull/2726) as a docs inventory snag, with no `Refs #…`, then the session ended. Row 15 applied; engine `progress.babysit-*` never saw the PR because it was not linked to busy [#2717](https://github.com/AgathaTrack/AgathaTrack/issues/2717). **Policy fix (2026-11-29):** [autonomous-pr-policy.md](../autonomous-pr-policy.md) §Driver routing row **14b**, [atomic-pr-policy.md](../atomic-pr-policy.md) §Micro-PR conventions, and babysit skill spin-off sections. Engine unlinked-PR coverage remains a separate decision (R1 scope); `Refs` improves visibility but fallback still waits `babysitFallbackHours` when in-session babysit is skipped.
+Exemplar [#2728](https://github.com/AgathaTrack/AgathaTrack/pull/2728): opened during `/babysit-plus` on [#2726](https://github.com/AgathaTrack/AgathaTrack/pull/2726) as a docs inventory snag, with no `Refs #…`, then the session ended. Row 15 applied; engine `progress.babysit-*` never saw the PR because it was not linked to busy [#2717](https://github.com/AgathaTrack/AgathaTrack/issues/2717). **Policy fix (2026-11-29):** row **14b** and babysit spin-off sections. **Engine (2026-11-29):** `progress.babysit-unlinked` when a pipeline PR is mentioned on the issue without `Refs` on the PR; in-session babysit (14b) remains primary.
 
 ## Root causes
 
@@ -130,11 +130,7 @@ Add a test next to `check_babysit_skill_family.test.js` that removing any of the
 
 `.github/workflows/auto-babysit.yml` is a CI workflow change. `AGENTS.md` lists CI gate changes as requiring the owner's approval.
 
-**Design note (delivered #2670).** `github-issue-workflow-behaviour.md` §Launch documents `purpose=babysit` launch records, `stage=babysit` on `pipeline-claude-run.yml`, and `METHOD_PROMPTS.PR` as the prompt. Record grammar and readers accept `purpose=babysit` and `stage=babysit`. **Remaining:** wire `auto-babysit.yml` to dispatch live babysit runs (not dry-run) for R1-scope PRs; owner approval required. Tracked: #2671.
-
-- For PRs in the R1 scope, dispatch `pipeline-claude-run.yml` with the babysit purpose in place of the dry-run. The dispatch uses the base-branch rule.
-- Other PRs keep the current dry-run.
-- Skip fork PRs, since the pipeline token cannot act on them.
+**Design note (delivered #2670; live dispatch #2671 2026-11-29).** `github-issue-workflow-behaviour.md` §Launch documents `purpose=babysit`, `stage=babysit`, and `METHOD_PROMPTS.PR`. **`auto-babysit.yml`:** when `AUTO_BABYSIT_LIVE=on`, R1-scope PRs with exactly one `Refs #n` dispatch `pipeline-claude-run.yml` via `.github/scripts/auto_babysit_run.js`; otherwise dry-run plus `<!-- auto-babysit:dry-run -->` PR comment. Fork PRs skip live dispatch. Engine `progress.babysit-unlinked` covers busy issues with mentioned but un-`Refs` pipeline spin-offs.
 
 ### Phase 3: engine fallback (needs owner approval, separate PR)
 
