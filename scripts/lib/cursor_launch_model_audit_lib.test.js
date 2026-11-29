@@ -81,6 +81,47 @@ test('auditCursorLaunchModel flags fast via originalModelName on agent GET', asy
   );
 });
 
+test('assertCursorLaunchServedNotFast keeps polling when only run modelName is present', async () => {
+  let agentGets = 0;
+  const prevAttempts = process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS;
+  const prevDelay = process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS;
+  process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS = '3';
+  process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS = '0';
+  const fetchFn = async (url, options = {}) => {
+    if (url.includes('/cancel') || options.method === 'DELETE') {
+      return { ok: true, text: async () => '{}' };
+    }
+    return {
+      ok: true,
+      text: async () => {
+        if (url.includes('/runs/')) {
+          return JSON.stringify({ status: 'RUNNING', run: { modelName: 'Composer 2.5' } });
+        }
+        agentGets += 1;
+        return JSON.stringify({ id: 'bc-a', model: { id: 'composer-2.5' } });
+      },
+    };
+  };
+  try {
+    await assert.rejects(
+      () =>
+        assertCursorLaunchServedNotFast({
+          apiKey: 'k',
+          launched: { agent: { id: 'bc-a' }, run: { id: 'run-b' } },
+          fetchFn,
+          launcher: 'test',
+        }),
+      /could not verify non-fast served model/,
+    );
+    assert.equal(agentGets, 3);
+  } finally {
+    if (prevAttempts === undefined) delete process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS;
+    else process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS = prevAttempts;
+    if (prevDelay === undefined) delete process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS;
+    else process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS = prevDelay;
+  }
+});
+
 test('assertCursorLaunchServedNotFast keeps polling when only non-authoritative model id is present', async () => {
   let agentGets = 0;
   const prevAttempts = process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS;
@@ -88,19 +129,24 @@ test('assertCursorLaunchServedNotFast keeps polling when only non-authoritative 
   process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS = '5';
   process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS = '0';
   try {
-    const fetchFn = async (url) => ({
-      ok: true,
-      text: async () => {
-        if (url.includes('/runs/')) {
-          return JSON.stringify({ status: 'RUNNING' });
-        }
-        agentGets += 1;
-        if (agentGets < 2) {
-          return JSON.stringify({ id: 'bc-a', model: { id: 'composer-2.5' } });
-        }
-        return JSON.stringify({ id: 'bc-a', model: { id: 'composer-2.5' }, originalModelName: 'composer-2.5-fast' });
-      },
-    });
+    const fetchFn = async (url, options = {}) => {
+      if (url.includes('/cancel') || options.method === 'DELETE') {
+        return { ok: true, text: async () => '{}' };
+      }
+      return {
+        ok: true,
+        text: async () => {
+          if (url.includes('/runs/')) {
+            return JSON.stringify({ status: 'RUNNING' });
+          }
+          agentGets += 1;
+          if (agentGets < 2) {
+            return JSON.stringify({ id: 'bc-a', model: { id: 'composer-2.5' } });
+          }
+          return JSON.stringify({ id: 'bc-a', model: { id: 'composer-2.5' }, originalModelName: 'composer-2.5-fast' });
+        },
+      };
+    };
     await assert.rejects(
       () =>
         assertCursorLaunchServedNotFast({
@@ -127,19 +173,24 @@ test('assertCursorLaunchServedNotFast polls until originalModelName appears', as
   process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS = '5';
   process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS = '0';
   try {
-    const fetchFn = async (url) => ({
-      ok: true,
-      text: async () => {
-        if (url.includes('/runs/')) {
-          return JSON.stringify({ status: 'RUNNING' });
-        }
-        agentGets += 1;
-        if (agentGets < 3) {
-          return JSON.stringify({ id: 'bc-a', status: 'CREATING' });
-        }
-        return JSON.stringify({ id: 'bc-a', originalModelName: 'composer-2.5-fast' });
-      },
-    });
+    const fetchFn = async (url, options = {}) => {
+      if (url.includes('/cancel') || options.method === 'DELETE') {
+        return { ok: true, text: async () => '{}' };
+      }
+      return {
+        ok: true,
+        text: async () => {
+          if (url.includes('/runs/')) {
+            return JSON.stringify({ status: 'RUNNING' });
+          }
+          agentGets += 1;
+          if (agentGets < 3) {
+            return JSON.stringify({ id: 'bc-a', status: 'CREATING' });
+          }
+          return JSON.stringify({ id: 'bc-a', originalModelName: 'composer-2.5-fast' });
+        },
+      };
+    };
     await assert.rejects(
       () =>
         assertCursorLaunchServedNotFast({

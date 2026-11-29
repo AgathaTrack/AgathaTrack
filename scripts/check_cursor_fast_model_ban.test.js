@@ -14,18 +14,38 @@ const {
   launchAuditRetryConfig,
 } = require('./lib/cursor_fast_model_ban_lib');
 
-test('authoritativeLaunchModelMetadataPresent ignores bare model id hints', () => {
+test('authoritativeLaunchModelMetadataPresent requires originalModelName only', () => {
   assert.equal(authoritativeLaunchModelMetadataPresent({ model: 'composer-2.5' }), false);
   assert.equal(authoritativeLaunchModelMetadataPresent({ 'agent.model': 'composer-2.5' }), false);
+  assert.equal(authoritativeLaunchModelMetadataPresent({ 'run.modelName': 'Composer 2.5' }), false);
   assert.equal(authoritativeLaunchModelMetadataPresent({ originalModelName: 'composer-2.5' }), true);
-  assert.equal(authoritativeLaunchModelMetadataPresent({ 'run.modelName': 'Composer 2.5' }), true);
+});
+
+test('abortLaunchedCursorAgent cancels run and deletes agent', async () => {
+  const calls = [];
+  const fetchFn = async (url, options = {}) => {
+    calls.push({ url, method: options.method || 'GET' });
+    return { ok: true, text: async () => '{}' };
+  };
+  const { abortLaunchedCursorAgent } = require('./lib/cursor_fast_model_ban_lib');
+  await abortLaunchedCursorAgent({
+    apiKey: 'k',
+    agentId: 'bc-x',
+    runId: 'run-y',
+    fetchFn,
+    reason: 'test',
+  });
+  assert.deepEqual(
+    calls.map((c) => c.method + ' ' + c.url.replace('https://api.cursor.com', '')),
+    ['POST /v1/agents/bc-x/runs/run-y/cancel', 'DELETE /v1/agents/bc-x'],
+  );
 });
 
 test('launchAuditRetryConfig requires integer attempt count', () => {
   const prev = process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS;
   process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS = '1.5';
   try {
-    assert.equal(launchAuditRetryConfig().attempts, 12);
+    assert.equal(launchAuditRetryConfig().attempts, 20);
   } finally {
     if (prev === undefined) delete process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS;
     else process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS = prev;
