@@ -73,6 +73,15 @@ function findRequestComment({ comments, stage, engineLogins }) {
   );
 }
 
+/**
+ * Whether the prompt gets the reaction hint. Only for a doorbell stage on the standard prompts, and only
+ * for a login with one pool id: a shared login's reactions are not read at all (PIPE-V2-D-REV4-001,
+ * PIPE-V2-D-P2-001), so telling it to react would send it toward a step the engine ignores.
+ */
+function reactionHintApplies({ stage, usesStagePrompts, shared }) {
+  return Boolean(stage && DOORBELL_STAGES.has(stage) && usesStagePrompts && !shared);
+}
+
 /** Prompt lines naming the request comment and the exact command to vote on it. */
 function reactionHint({ owner, repo, stage, commentId }) {
   if (!commentId) {
@@ -225,6 +234,7 @@ module.exports = {
   bodyHasRequestMarker,
   findRequestComment,
   reactionHint,
+  reactionHintApplies,
   runEvidence,
   acceptanceEvidence,
   buildStageTask,
