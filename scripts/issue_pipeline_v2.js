@@ -47,6 +47,7 @@ const {
   listIssueComments,
 } = require('./issue_pipeline_v2_comments');
 const { deriveReviewFacts } = require('./issue_pipeline_v2_review');
+const { readReviewDebtSince } = require('./issue_pipeline_v2_review_debt');
 const { fetchBodyEdits, fetchCommentEditor, fetchIssueBlockedBy } = require('./issue_pipeline_v2_graphql');
 const { memoComments, countEngineWip, lastAssignedAgent } = require('./issue_pipeline_v2_tick_facts');
 const { noopBlockedBy } = require('./issue_pipeline_v2_test_fixtures');
@@ -118,6 +119,15 @@ async function buildReleaseFacts({ owner, repo, entry, canonical, comments, conf
     }),
     pipelineOpenPrs: openPipelinePrs.length,
   };
+  // #2672: review debt is read only where `progress.babysit-review-debt` can fire.
+  if (canonical === 'In progress' && facts.delivery?.busy && openPipelinePrs.length > 0 && !facts.launch.runId) {
+    facts.reviewDebtSince = await (io.reviewDebtSince || readReviewDebtSince)({
+      owner,
+      repo,
+      prNumbers: openPipelinePrs.map((pr) => pr.number),
+      token,
+    });
+  }
   if (canonical === 'In progress' || canonical === 'In Main') {
     // PIPE-UMB-D-001: an umbrella moves only when every sub-issue is at In Main, In UAT or Done.
     facts.umbrella = await (io.umbrellaRollup || umbrellaRollup)({
@@ -718,4 +728,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { tick, buildBaseFacts, buildCommentFacts, buildWrites };
+module.exports = { tick, buildBaseFacts, buildCommentFacts, buildReleaseFacts, buildWrites };

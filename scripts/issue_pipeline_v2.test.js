@@ -12,7 +12,7 @@ const {
   buildFieldWrites,
   writeIssueFields,
 } = require('./issue_pipeline_v2_fields');
-const { tick } = require('./issue_pipeline_v2');
+const { tick, buildReleaseFacts } = require('./issue_pipeline_v2');
 const { buildWrites } = require('./issue_pipeline_v2_apply');
 
 const config = loadConfig();
@@ -434,6 +434,93 @@ test('In progress: working, resume once, stalled, finished', () => {
   for (const missing of [{ dodComplete: false }, { openLinkedPrs: 1 }, { mergedIntoMain: 0 }, { busy: true }]) {
     assert.notEqual(rowOf({ stage, delivery: { ...done, ...missing, lastActivityAt: NOW } }).to, 'In Main');
   }
+});
+
+test('buildReleaseFacts: reads review debt only for busy In progress PR delivery with open pipeline PRs (#2672)', async () => {
+  const linked = [
+    { number: 99, state: 'open', author: 'pawpet-bot', updatedAt: '2026-11-16T11:00:00Z', base: 'main' },
+    { number: 101, state: 'open', author: 'human', updatedAt: '2026-11-16T11:00:00Z', base: 'main' },
+  ];
+  const entry = {
+    number: 42,
+    labels: ['busy'],
+    issue: { body: 'task', labels: [{ name: 'busy' }] },
+    parsed: { stage: 'In progress', blocked: '', attempts: 0 },
+  };
+  const debtAt = Date.parse('2026-11-16T08:00:00Z');
+  const calls = [];
+  const io = {
+    listLinkedPrs: async () => linked,
+    umbrellaRollup: async () => ({ complete: true, open: 0 }),
+    reviewDebtSince: async ({ prNumbers }) => {
+      calls.push(prNumbers);
+      return debtAt;
+    },
+  };
+  const facts = await buildReleaseFacts({
+    owner: 'AgathaTrack',
+    repo: 'AgathaTrack',
+    entry,
+    canonical: 'In progress',
+    comments: [],
+    config: legacyConfig,
+    token: 't',
+    io,
+  });
+  assert.deepEqual(calls, [[99]]);
+  assert.equal(facts.reviewDebtSince, debtAt);
+  assert.equal(facts.pipelineOpenPrs, 1);
+
+  calls.length = 0;
+  const launched = await buildReleaseFacts({
+    owner: 'AgathaTrack',
+    repo: 'AgathaTrack',
+    entry,
+    canonical: 'In progress',
+    comments: [
+      {
+        user: { login: 'pawpet-engine' },
+        created_at: '2026-11-16T10:00:00Z',
+        body: '<!-- v2:launch run=r1 agent=cursor-a purpose=delivery -->',
+      },
+    ],
+    config: legacyConfig,
+    token: 't',
+    io: {
+      listLinkedPrs: async () => linked,
+      umbrellaRollup: async () => ({ complete: true, open: 0 }),
+      reviewDebtSince: async (opts) => calls.push(opts.prNumbers),
+    },
+  });
+  assert.deepEqual(calls, []);
+  assert.equal(launched.reviewDebtSince, undefined);
+});
+
+test('In progress: review debt past the babysit threshold rings babysit even when not idle (#2672)', () => {
+  const stage = 'In progress';
+  const debt = {
+    stage,
+    deliveryMethod: 'PR',
+    delivery: { busy: true, lastActivityAt: NOW - MIN, openLinkedPrs: 1 },
+    pipelineOpenPrs: 1,
+    launch: {},
+  };
+  const aged = rowOfBoth({ ...debt, reviewDebtSince: NOW - 5 * 60 * MIN });
+  assert.deepEqual([aged.type, aged.purpose, aged.stage], ['launch', 'babysit', 'babysit']);
+  assert.equal(aged.row, 'progress.babysit-review-debt');
+  // under the threshold (4 h) it waits
+  assert.equal(rowOfBoth({ ...debt, reviewDebtSince: NOW - 3 * 60 * MIN }).reason, 'progress.working');
+  // no debt at all
+  assert.equal(rowOfBoth({ ...debt, reviewDebtSince: null }).reason, 'progress.working');
+  // a delivery or babysit run in flight on the PR blocks it
+  assert.equal(rowOfBoth({ ...debt, launch: { runId: 'r1', startedAt: NOW - MIN }, reviewDebtSince: NOW - 5 * 60 * MIN }).reason, 'progress.working');
+  // only the PR method, and only with an open linked PR authored by a pipeline login
+  assert.equal(rowOfBoth({ ...debt, deliveryMethod: 'light-plan', reviewDebtSince: NOW - 5 * 60 * MIN }).reason, 'progress.working');
+  assert.equal(rowOfBoth({ ...debt, pipelineOpenPrs: 0, reviewDebtSince: NOW - 5 * 60 * MIN }).reason, 'progress.working');
+  assert.equal(rowOfBoth({ ...debt, delivery: { busy: true, lastActivityAt: NOW - MIN, openLinkedPrs: 0 }, reviewDebtSince: NOW - 5 * 60 * MIN }).reason, 'progress.working');
+  // an idle PR keeps the existing idle row
+  const idle = rowOfBoth({ ...debt, delivery: { busy: true, lastActivityAt: NOW - 5 * 60 * MIN, openLinkedPrs: 1 }, reviewDebtSince: NOW - 5 * 60 * MIN });
+  assert.equal(idle.row, 'progress.babysit-fallback');
 });
 
 test('In Main without a merge into main waits instead of repeating an unsatisfiable review request', () => {

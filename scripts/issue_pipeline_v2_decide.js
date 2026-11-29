@@ -26,6 +26,7 @@
  *   deliveryMethod  'PR' | 'light-plan' | 'execute-plan'
  *   launch          { runId, startedAt, busy, failures, lastFailureAt }
  *   delivery        { busy, dodComplete, openLinkedPrs, mergedIntoMain, lastActivityAt, resumed }
+ *   reviewDebtSince epoch ms of the oldest unresolved review thread or pending Copilot request on an open pipeline PR (#2672)
  *   intentReview    { requested }
  *   prAuthors       logins that authored the issue's linked PRs
  *   uatContainsLatestMerge, prodContainsLatestMerge   booleans
@@ -465,6 +466,33 @@ function decideInProgress(facts, config) {
       purpose: 'babysit',
       stage: 'babysit',
       row: 'progress.babysit-fallback',
+    };
+  }
+  // #2672: review debt (unresolved thread or pending Copilot review) that has aged past the same
+  // threshold rings babysit even when the PR is not idle. Same guards as the idle row.
+  const reviewDebtStale =
+    facts.reviewDebtSince != null && facts.now - facts.reviewDebtSince >= babysitHours * HOUR;
+  if (
+    (facts.deliveryMethod || 'PR') === 'PR' &&
+    delivery.busy &&
+    (delivery.openLinkedPrs || 0) > 0 &&
+    (facts.pipelineOpenPrs || 0) > 0 &&
+    !launch.runId &&
+    reviewDebtStale
+  ) {
+    const capable = launchableAgents(config, 'PR').filter(
+      (id) => resolveAgent(config, id)?.runner === 'claude',
+    );
+    if (capable.length === 0) {
+      return noAgent('progress.babysit-no-agent');
+    }
+    return {
+      type: 'launch',
+      agent: pickAgent(capable, facts),
+      method: 'PR',
+      purpose: 'babysit',
+      stage: 'babysit',
+      row: 'progress.babysit-review-debt',
     };
   }
   return none('progress.working');
