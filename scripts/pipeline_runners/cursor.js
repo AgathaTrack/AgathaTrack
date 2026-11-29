@@ -88,7 +88,7 @@ async function launch({
       stage: stage || 'In progress',
       nonce,
     }),
-    autoCreatePR: purpose !== 'doorbell',
+    autoCreatePR: purpose !== 'doorbell' && purpose !== 'closeout',
   });
 
   const runId = launched.run?.id;

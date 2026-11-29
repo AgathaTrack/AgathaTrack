@@ -420,6 +420,61 @@ function stalledDetail(facts) {
   };
 }
 
+function decideMergedCloseout(facts, config) {
+  const delivery = facts.delivery || {};
+  if (!delivery.mergedNotFinished || !delivery.engineLaunched) {
+    return null;
+  }
+  const closeoutHours = config.limits.closeoutHours ?? 2;
+  const closeoutQuiet =
+    delivery.lastActivityAt != null && facts.now - delivery.lastActivityAt >= closeoutHours * HOUR;
+  const launch = facts.launch || {};
+  const runInFlight = Boolean(
+    launch.runId && facts.now - launch.startedAt < config.limits.ackWindowMin * MIN,
+  );
+  const inactive =
+    delivery.lastActivityAt != null &&
+    facts.now - delivery.lastActivityAt >= config.limits.stalledInactivityHours * HOUR;
+  if (delivery.closeoutOkForMerge) {
+    if (delivery.resumed || inactive) {
+      return setBlocked('stalled', 'progress.stalled', stalledDetail(facts));
+    }
+    return none('progress.closeout-done-wait');
+  }
+  if (!delivery.closeoutMarkerForMerge && !closeoutQuiet) {
+    return none('progress.closeout-wait');
+  }
+  if (runInFlight) {
+    return none('progress.working');
+  }
+  const failedCloseouts = delivery.failedCloseouts || 0;
+  if (failedCloseouts > config.limits.launchBackoffMin.length) {
+    return setBlocked('launch-failed', 'progress.closeout-failed');
+  }
+  if (
+    failedCloseouts > 0 &&
+    facts.now - delivery.lastCloseoutFailureAt < backoffDelayMs(failedCloseouts, config)
+  ) {
+    return none('progress.backoff');
+  }
+  if (closeoutQuiet || failedCloseouts > 0) {
+    const method = facts.deliveryMethod || 'PR';
+    const capable = launchableAgents(config, method);
+    if (capable.length === 0) {
+      return noAgent('progress.no-launchable-agent');
+    }
+    return {
+      type: 'launch',
+      agent: pickAgent(capable, facts),
+      method,
+      purpose: 'closeout',
+      mergeSha: delivery.lastMergeSha,
+      row: 'progress.closeout',
+    };
+  }
+  return none('progress.closeout-wait');
+}
+
 function decideInProgress(facts, config) {
   const held = acceptanceInProgress(facts, config);
   if (held) return held;
@@ -449,58 +504,18 @@ function decideInProgress(facts, config) {
   ) {
     return none('progress.busy-grace');
   }
+  const closeout = decideMergedCloseout(facts, config);
+  if (closeout) {
+    return closeout;
+  }
   const inactive =
     delivery.lastActivityAt != null &&
     facts.now - delivery.lastActivityAt >= config.limits.stalledInactivityHours * HOUR;
-  const closeoutHours = config.limits.closeoutHours ?? 2;
-  const closeoutQuiet =
-    delivery.lastActivityAt != null && facts.now - delivery.lastActivityAt >= closeoutHours * HOUR;
-  const launch = facts.launch || {};
-  const runInFlight = Boolean(
-    launch.runId && facts.now - launch.startedAt < config.limits.ackWindowMin * MIN,
-  );
   if (!delivery.busy || inactive) {
     if (!delivery.engineLaunched) {
       return none('progress.hand-driven'); // not started by the engine, so not the engine's to restart
     }
     if (delivery.mergedNotFinished) {
-      if (delivery.closeoutOkForMerge) {
-        if (delivery.resumed || inactive) {
-          return setBlocked('stalled', 'progress.stalled', stalledDetail(facts));
-        }
-        return none('progress.closeout-done-wait');
-      }
-      if (!delivery.closeoutMarkerForMerge && !closeoutQuiet) {
-        return none('progress.closeout-wait');
-      }
-      if (runInFlight) {
-        return none('progress.working');
-      }
-      const failedCloseouts = delivery.failedCloseouts || 0;
-      if (failedCloseouts > config.limits.launchBackoffMin.length) {
-        return setBlocked('launch-failed', 'progress.closeout-failed');
-      }
-      if (
-        failedCloseouts > 0 &&
-        facts.now - delivery.lastCloseoutFailureAt < backoffDelayMs(failedCloseouts, config)
-      ) {
-        return none('progress.backoff');
-      }
-      if (closeoutQuiet || failedCloseouts > 0) {
-        const method = facts.deliveryMethod || 'PR';
-        const capable = launchableAgents(config, method);
-        if (capable.length === 0) {
-          return noAgent('progress.no-launchable-agent');
-        }
-        return {
-          type: 'launch',
-          agent: pickAgent(capable, facts),
-          method,
-          purpose: 'closeout',
-          mergeSha: delivery.lastMergeSha,
-          row: 'progress.closeout',
-        };
-      }
       return none('progress.closeout-wait');
     }
     if (delivery.resumed) {
@@ -520,6 +535,7 @@ function decideInProgress(facts, config) {
       ? noAgent('progress.no-launchable-agent')
       : { type: 'resume', agent: pickAgent(capable, facts), method, row: 'progress.resume' };
   }
+  const launch = facts.launch || {};
   const babysitHours = config.limits.babysitFallbackHours ?? 4;
   const babysitStale =
     delivery.lastActivityAt != null && facts.now - delivery.lastActivityAt >= babysitHours * HOUR;

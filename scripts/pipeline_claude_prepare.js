@@ -10,6 +10,7 @@ const { parseRepo } = require('../.github/scripts/github-project-lib');
 const { loadConfig, resolveAgent, isSharedActsAs } = require('./issue_pipeline_v2_config');
 const { STAGE_PROMPTS, stagePromptsForConfig } = require('./issue_pipeline_v2_launch');
 const { listIssueComments } = require('./issue_pipeline_v2_comments');
+const { listLinkedPrs } = require('./issue_pipeline_v2_release');
 const {
   buildStageTask,
   findRequestComment,
@@ -75,7 +76,24 @@ async function main() {
   const prompts = stagePromptsForConfig(config, agent);
   const mergeDir = process.env.MERGE_UNDER_TEST_DIR || '';
   const purpose = process.env.INPUT_PURPOSE || 'delivery';
-  const extra = buildStageTask({ stage, method, prompts, number: issueNumber, mergeSha, mergeDir, purpose });
+  let mergedPrNumbers;
+  if (purpose === 'closeout') {
+    const comments = await listIssueComments({ owner, repo, issueNumber, token });
+    const linked = await listLinkedPrs({ owner, repo, issueNumber, token, comments });
+    mergedPrNumbers = (linked.prs || linked)
+      .filter((pr) => pr.merged && pr.base === 'main')
+      .map((pr) => pr.number);
+  }
+  const extra = buildStageTask({
+    stage,
+    method,
+    prompts,
+    number: issueNumber,
+    mergeSha,
+    mergeDir,
+    purpose,
+    mergedPrNumbers,
+  });
   if (stage === 'acceptance') {
     appendEnv('PIPELINE_MERGE_SHA', mergeSha);
   }
