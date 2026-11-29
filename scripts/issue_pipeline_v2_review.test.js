@@ -21,7 +21,7 @@ const limits = loadConfig().limits;
 const config = validateConfig({
   agents: [
     { login: 'pawpet-bot', runner: 'cursor', methods: ['PR', 'light-plan', 'execute-plan'] },
-    { login: 'pawpet-claude', runner: 'claude', methods: ['PR', 'light-plan'] },
+    { login: 'pawpet-claude', runner: 'claude', methods: ['PR'] },
   ],
   engine: { logins: ['engine'] },
   launchRunners: ['cursor'],

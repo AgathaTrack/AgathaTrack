@@ -27,8 +27,7 @@
       "actsAs": "pawpet-claude",
       "runner": "claude",
       "methods": [
-        "PR",
-        "light-plan"
+        "PR"
       ],
       "tier": "a",
       "model": "claude-haiku-5-5",
@@ -39,8 +38,7 @@
       "actsAs": "pawpet-claude",
       "runner": "claude",
       "methods": [
-        "PR",
-        "light-plan"
+        "PR"
       ],
       "tier": "b",
       "model": "claude-opus-5-5",
@@ -74,7 +72,10 @@
     "busyReleaseGraceMin": 30,
     "noConvergenceVotes": 6,
     "followUpMaxDepth": 2,
-    "ownerAssignee": "KanopeeKa"
+    "ownerAssignee": "KanopeeKa",
+    "methodMinRuntimeMin": {
+      "light-plan": 240
+    }
   },
   "aat": {
     "enabled": true,
