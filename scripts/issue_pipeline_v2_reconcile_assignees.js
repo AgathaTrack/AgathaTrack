@@ -2,37 +2,45 @@
 'use strict';
 
 /**
- * Reconcile stale pool assignees on open Pawpet-board pipeline issues (#2696).
- * Default is dry-run (stdout JSON lines). Pass `--live` to PATCH assignees on stale rows.
+ * Reconcile stale pool assignees on open Pawpet-board pipeline issues (#2696, #2727).
+ * A row is stale when its pool assignee is not the holder `expectedHolder` derives from the issue's
+ * facts (the same predicate the tick's apply uses). Default is dry-run (stdout JSON lines). Pass
+ * `--live` to set the assignees to that holder on stale rows.
+ *
+ * Doorbell stages (To do, In analysis, In Main) are skipped: the spec, review and intent holders need
+ * the tick's facts, and the tick syncs those issues on every run.
  */
 
 const { listProjectIssues, rest, parseRepo } = require('../.github/scripts/github-project-lib');
 const { loadConfig, applyOwnerAssigneeOverride } = require('./issue_pipeline_v2_config');
 const { loadOrgFields, parseIssueFields } = require('./issue_pipeline_v2_fields');
-const { poolAssigneesOnly, unassignPoolAgents } = require('./issue_pipeline_v2_apply');
-const { listLaunchRecords } = require('./issue_pipeline_v2_launch');
+const { poolAssigneesOnly, targetAssignees } = require('./issue_pipeline_v2_apply');
+const { deriveLaunchFacts } = require('./issue_pipeline_v2_launch');
+const { deriveAatState } = require('./issue_pipeline_v2_acceptance');
 const { listIssueComments } = require('./issue_pipeline_v2_comments');
+const { expectedHolder } = require('./issue_pipeline_v2_holder');
+const { canonicalStage } = require('./issue_pipeline_v2_decide');
+const { agentLogins } = require('./issue_pipeline_v2_config');
 
-const MIN = 60 * 1000;
+const DOORBELL_STAGES = new Set(['To do', 'In analysis', 'In Main']);
 
-function launchInFlight({ comments, engineLogins, labels, now, ackWindowMs }) {
-  if ((labels || []).includes('busy')) {
-    return true;
-  }
-  const records = listLaunchRecords({ comments, engineLogins }).filter((record) => now - record.at < ackWindowMs);
-  const latest = records.at(-1);
-  if (!latest) {
-    return false;
-  }
-  if (latest.kind === 'launch-failed' || latest.kind === 'launch-acked') {
-    return false;
-  }
-  return latest.kind === 'launch' || latest.kind === 'launch-pending';
+/** The holder from the facts reconcile can read: the delivery run and the AAT. */
+function holderFromComments({ comments, labels, stage, blocked, config, now }) {
+  return expectedHolder(
+    {
+      now,
+      labels,
+      stage,
+      blocked,
+      launch: deriveLaunchFacts({ comments, engineLogins: config.engine.logins, labels, attempts: 0 }),
+      aat: deriveAatState({ comments, engineLogins: config.engine.logins, agentLogins: agentLogins(config) }),
+    },
+    config,
+  );
 }
 
 async function run({ owner, repo, projectsPat, projectId, statusFieldId, live, io = {} }) {
   const config = applyOwnerAssigneeOverride(io.config || loadConfig(), process.env.AGENT_ASSIGNEE);
-  const ackWindowMs = config.limits.ackWindowMin * MIN;
   const fields = io.fields || (await loadOrgFields({ org: owner, token: projectsPat }));
   const rows = await (io.listProjectIssues || listProjectIssues)({
     projectId,
@@ -60,15 +68,14 @@ async function run({ owner, repo, projectsPat, projectId, statusFieldId, live, i
     if (pool.length === 0) {
       continue;
     }
+    const stage = canonicalStage(parsed.stage);
+    if (DOORBELL_STAGES.has(stage)) {
+      continue;
+    }
     const comments = await listComments(ref.number);
-    const inFlight = launchInFlight({
-      comments,
-      engineLogins: config.engine.logins,
-      labels,
-      now,
-      ackWindowMs,
-    });
-    if (inFlight) {
+    const expected = holderFromComments({ comments, labels, stage: parsed.stage, blocked: parsed.blocked, config, now });
+    // `undefined`: busy with no known agent, so the run is in flight and nothing is stale.
+    if (expected === undefined || pool.every((login) => login === expected)) {
       continue;
     }
     const entry = {
@@ -78,9 +85,10 @@ async function run({ owner, repo, projectsPat, projectId, statusFieldId, live, i
       busy: labels.includes('busy'),
       reason: 'stale-pool-assignee',
       pool,
+      expected,
     };
     if (live) {
-      const next = unassignPoolAgents(assignees, config);
+      const next = targetAssignees(assignees, expected, config);
       await (io.patchAssignees || ((n, body) => rest('PATCH', `/repos/${owner}/${repo}/issues/${n}`, projectsPat, body)))(
         ref.number,
         { assignees: next },
@@ -124,4 +132,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { launchInFlight, run };
+module.exports = { holderFromComments, run };

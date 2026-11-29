@@ -20,10 +20,10 @@ Stages, ownership, transitions, delivery contract, and acceptance gates for **pi
 | `Attempts` | number | engine retry counter (reassignments, failed launches); reset on every `Stage` change |
 | `busy` | label | an agent is actively working (delivery or a doorbell stage task) |
 | `manual-only` | label | hand-driven: the engine never touches the issue (it takes no WIP slot) |
-| GitHub **assignee** | issue field | **current holder** for display: the pool `actsAs` of the doorbell or delivery run in flight, the repo owner on `paused` / `sensitive` holds (`limits.ownerAssignee`, default `KanopeeKa`), or unassigned when nobody holds the issue. Engine decisions use launch markers (`assignedTo`, `v2:launch`, `busy`), not assignees (PIPE-V2-D-2696-001) |
+| GitHub **assignee** | issue field | **current holder** for display: the pool `actsAs` of the doorbell or delivery run in flight, the repo owner on `paused` / `sensitive` holds (`limits.ownerAssignee`, default `KanopeeKa`), or unassigned when nobody holds the issue. Derived each tick from facts (`expectedHolder`, PIPE-V2-D-2696-002): an in-flight run, a doorbell awaiting its verdict, a pending AAT, or the owner hold. Engine decisions use launch markers (`assignedTo`, `v2:launch`, `busy`), not assignees |
 | body | issue body | the spec, then the agreed Delivery plan and Definition of Done |
 
-Assignees are cleared on every `Stage` transition and when a ring or launch fails or is queued; they are set only after a successful doorbell, delivery launch, resume, acceptance launch, or scope relaunch. Agents use `start-work` / `finish-work` to self-assign and unassign. Stale pool assignees on the board can be cleared with `scripts/issue_pipeline_v2_reconcile_assignees.js`.
+Assignees are derived, not stored: after every apply the engine works out the holder from the facts (`expectedHolder`) and sets the pool login to match, so a finished run, a released hold or a new action cannot leave a stale assignee (PIPE-V2-D-2696-002, #2727). Humans are never removed. `issue_pipeline_v2_reconcile_assignees.js` applies the same predicate to delivery and AAT rows; it skips doorbell stages, which the tick covers.
 
 ### Who writes what
 

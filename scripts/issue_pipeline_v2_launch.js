@@ -176,13 +176,17 @@ function deriveLaunchFacts({ comments, engineLogins, labels, attempts }) {
   const latest = deliveryRecords.at(-1);
   const busy = (labels || []).includes('busy');
   const failures = Number.isFinite(attempts) ? attempts : 0;
+  // #2727: the agent that holds a busy run, for the derived assignee (`expectedHolder`).
+  const holder = currentHolderAgent({ comments, engineLogins, records: deliveryRecords });
   if (!latest || latest.kind === 'launch-acked') {
-    return { failures, busy };
+    return { failures, busy, ...(holder ? { deliveryAgentId: holder } : {}) };
   }
   if (latest.kind === 'launch-pending') {
     // `busy` is set right after the pending record. Without it the handoff never happened, so the
     // attempt is one failed start; with it, the run is in flight and `busy` holds the issue.
-    return busy ? { failures, busy } : { failures: failures + 1, busy, lastFailureAt: latest.at };
+    return busy
+      ? { failures, busy, ...(holder ? { deliveryAgentId: holder } : {}) }
+      : { failures: failures + 1, busy, lastFailureAt: latest.at };
   }
   if (latest.kind === 'launch-failed') {
     return {
@@ -193,6 +197,25 @@ function deriveLaunchFacts({ comments, engineLogins, labels, attempts }) {
     };
   }
   return { runId: latest.runId, startedAt: latest.at, failures, busy, deliveryAgentId: latest.agent };
+}
+
+/**
+ * The agent that holds the delivery run now: the newest engine launch, or the newest successful resume
+ * (`v2:resume ok=1`) when that came after it. A resume restarts the run with the agent it names.
+ */
+function currentHolderAgent({ comments, engineLogins, records }) {
+  const started = records.filter((record) => record.kind === 'launch' || record.kind === 'launch-pending').at(-1);
+  const engine = new Set(engineLogins || []);
+  let resume = null;
+  for (const comment of comments || []) {
+    const match = /<!--\s*v2:resume\s+agent=([\w-]+)\s+ok=1\s*-->/.exec(comment.body || '');
+    const at = Date.parse(comment.created_at);
+    if (match && engine.has(comment.user?.login) && Number.isFinite(at) && (!resume || at > resume.at)) {
+      resume = { agent: match[1], at };
+    }
+  }
+  if (resume && (!started || resume.at > started.at)) return resume.agent;
+  return started?.agent || null;
 }
 
 /** `Method:` line of the Delivery plan section; a task with none is delivered by plain PR. */

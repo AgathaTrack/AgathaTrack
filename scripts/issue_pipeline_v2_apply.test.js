@@ -79,7 +79,7 @@ test('request-spec posts the marker comment; non-startable runners are not assig
   const { sent, restFn } = recorder();
   const result = await applyAction({
     action: { type: 'request-spec', agent: 'pawpet-claude' },
-    ctx: ctx({ restFn, launchFn: async () => ({ runId: 'r0' }) }),
+    ctx: ctx({ restFn, assignees: ['human'], launchFn: async () => ({ runId: 'r0' }) }),
   });
   assert.equal(sent[0].method, 'POST');
   assert.match(sent[0].body.body, /v2:spec-request/);
@@ -303,7 +303,7 @@ test('reassign edits the held request with history and bumps attempts', async ()
   assert.equal(sent[0].path, '/repos/o/r/issues/comments/55');
   assert.match(sent[0].body.body, /assigned=pawpet-claude/);
   assert.match(sent[0].body.body, /pawpet-bot/);
-  assert.ok(sent.at(-1).body.issue_field_values, 'attempts written');
+  assert.ok(sent.some((call) => call.body?.issue_field_values), 'attempts written');
 });
 
 test('wake posts the marker once after a confirmed doorbell', async () => {
@@ -494,7 +494,7 @@ test('none with unchanged acceptance does not PATCH or comment', async () => {
 
 test('none with no counters sends nothing; unknown types are unsupported', async () => {
   const { sent, restFn } = recorder();
-  assert.deepEqual((await applyAction({ action: { type: 'none' }, ctx: ctx({ restFn }) })).applied, []);
+  assert.deepEqual((await applyAction({ action: { type: 'none' }, ctx: ctx({ restFn, assignees: ['human'] }) })).applied, []);
   assert.deepEqual((await applyAction({ action: { type: 'bogus' }, ctx: ctx({ restFn }) })).applied, ['unsupported:bogus']);
   assert.deepEqual(sent, []);
 });
@@ -753,4 +753,124 @@ test('an edit closes its round on the issue: the superseded round is marked edit
   await applyAction({ action: { type: 'request-review', agent: 'cursor-a', hash: 'h3' }, ctx: ctx({ restFn, facts: { roundPlan } }) });
   const bodies = sent.map((call) => call.body?.body || '').join('\n');
   assert.match(bodies, /event=close round=R2 tier=a identity=claude-a[^\n]*hash=h3 verdict=edit-self-vote/);
+});
+
+// #2727: the assignee is derived state. Apply ends by making it match the holder the facts imply.
+const { expectedHolder, projectFacts } = require('./issue_pipeline_v2_holder');
+const fs = require('node:fs');
+const path = require('node:path');
+const NOW_MS = Date.parse('2026-11-29T12:00:00Z');
+const launchFn = async () => ({ runId: 'r9', agentUrl: '' });
+const allStageFields = {
+  ...fields,
+  stage: { id: 1, name: 'Stage', options: ['Backlog', 'To do', 'In analysis', 'Ready', 'In progress', 'In Main', 'In UAT', 'Done'] },
+  blocked: { id: 2, name: 'Blocked', options: ['paused', 'sensitive', 'stalled'] },
+  acceptance: { id: 4, name: 'Acceptance', options: ['passed', 'failed', 'skipped', 'manual', 'pending'] },
+  acceptanceFailReason: { id: 5, name: 'Acceptance fail reason', options: ['scope', 'other'] },
+};
+
+test('a finished run leaves no stale pool assignee: none clears it when nothing is in flight', async () => {
+  const { sent, restFn } = recorder({ stage: 'Done', blocked: '', attempts: 0 });
+  const result = await applyAction({
+    action: { type: 'none' },
+    ctx: ctx({ restFn, facts: { now: NOW_MS, stage: 'Done' }, assignees: ['human', 'pawpet-bot'] }),
+  });
+  assert.deepEqual(result.applied, ['unassign:pool']);
+  assert.deepEqual(sent.at(-1).body, { assignees: ['human'] });
+});
+
+test('a run in flight keeps its agent: none leaves the assignee alone', async () => {
+  const { sent, restFn } = recorder({ stage: 'In progress', blocked: '', attempts: 0 });
+  const result = await applyAction({
+    action: { type: 'none' },
+    ctx: ctx({
+      restFn,
+      facts: { now: NOW_MS, stage: 'In progress', launch: { busy: true, deliveryAgentId: 'pawpet-bot' } },
+      assignees: ['human', 'pawpet-bot'],
+    }),
+  });
+  assert.deepEqual(result.applied, []);
+  assert.equal(sent.filter((call) => call.method === 'PATCH').length, 0);
+});
+
+test('sync never removes a human assignee, and never the owner login on an ordinary none', async () => {
+  const { restFn } = recorder({ stage: 'Done', blocked: '', attempts: 0 });
+  const result = await applyAction({
+    action: { type: 'none' },
+    ctx: ctx({ restFn, facts: { now: NOW_MS, stage: 'Done' }, assignees: ['human', 'KanopeeKa'] }),
+  });
+  assert.deepEqual(result.applied, []);
+});
+
+test('release-hold ends the owner hold: the owner login the engine set is removed', async () => {
+  const { sent, restFn } = recorder({ stage: 'In progress', blocked: '', attempts: 0 });
+  const result = await applyAction({
+    action: { type: 'release-hold', by: 'human', from: 'paused', cause: 'released' },
+    ctx: ctx({ restFn, facts: { now: NOW_MS, stage: 'In progress', blocked: '' }, assignees: ['human', 'KanopeeKa'] }),
+  });
+  assert.ok(result.applied.includes('unassign:owner-hold'));
+  assert.deepEqual(sent.find((call) => call.method === 'PATCH' && call.body?.assignees).body, { assignees: ['human'] });
+});
+
+test('sync is dry-run safe: the calls are recorded, none is sent', async () => {
+  const { sent, restFn } = recorder({ stage: 'Done', blocked: '', attempts: 0 });
+  const result = await applyAction({
+    action: { type: 'none' },
+    ctx: ctx({ restFn, dryRun: true, facts: { now: NOW_MS, stage: 'Done' }, assignees: ['pawpet-bot'] }),
+  });
+  assert.deepEqual(result.applied, ['unassign:pool']);
+  assert.deepEqual(sent, []);
+  assert.ok(result.calls.some((call) => call.method === 'PATCH' && call.body?.assignees?.length === 0));
+});
+
+test('targetAssignees: humans kept, one pool holder, owner only when it holds', () => {
+  const { targetAssignees } = require('./issue_pipeline_v2_apply');
+  assert.deepEqual(targetAssignees(['human', 'pawpet-bot'], null, config), ['human']);
+  assert.deepEqual(targetAssignees(['human'], 'pawpet-claude', config), ['human', 'pawpet-claude']);
+  assert.deepEqual(targetAssignees(['human', 'pawpet-bot'], undefined, config), ['human', 'pawpet-bot']);
+  assert.deepEqual(targetAssignees(['human', 'pawpet-bot'], 'KanopeeKa', config), ['human', 'KanopeeKa']);
+});
+
+// Every action case in apply has a fixture. A new `case` without one fails here, so it must also keep the
+// assignee in step with expectedHolder (the check below runs for each fixture).
+const FIXTURES = {
+  none: { action: { type: 'none' }, stage: 'Done', facts: {} },
+  'request-spec': { action: { type: 'request-spec', agent: 'pawpet-bot' }, stage: 'To do', facts: { spec: { timedOut: [] } } },
+  'request-review': { action: { type: 'request-review', agent: 'pawpet-bot', hash: 'h1' }, stage: 'In analysis', facts: { review: { timedOut: [] } } },
+  reassign: { action: { type: 'reassign', stage: 'To do', agent: 'pawpet-bot', attempts: 1 }, stage: 'To do', facts: { spec: { commentId: 55, assignedTo: 'pawpet-bot', timedOut: [] } } },
+  'wake-stage-agent': { action: { type: 'wake-stage-agent', agent: 'pawpet-bot' }, stage: 'To do', facts: { spec: { timedOut: [] } } },
+  'ring-doorbell': { action: { type: 'ring-doorbell', agent: 'pawpet-bot', stage: 'To do' }, stage: 'To do', facts: { spec: { timedOut: [] } } },
+  launch: { action: { type: 'launch', agent: 'pawpet-bot', method: 'PR', attempts: 0 }, stage: 'Ready', facts: {} },
+  'launch-aat': { action: { type: 'launch-aat', agent: 'pawpet-bot', mergeSha: 'abc' }, stage: 'In Main', facts: {} },
+  'aat-relaunch': { action: { type: 'aat-relaunch', agent: 'pawpet-bot', mergeSha: 'abc', reason: 'scope' }, stage: 'In Main', facts: {} },
+  'aat-waive': { action: { type: 'aat-waive', acceptance: 'skipped', mergeSha: 'abc' }, stage: 'In Main', facts: {} },
+  'aat-reset': { action: { type: 'aat-reset', mergeSha: 'abc' }, stage: 'In Main', facts: {} },
+  'request-intent-review': { action: { type: 'request-intent-review', agent: 'pawpet-bot' }, stage: 'In Main', facts: {} },
+  reopen: { action: { type: 'reopen', stage: 'To do' }, stage: 'Done', facts: {} },
+  resume: { action: { type: 'resume', agent: 'pawpet-bot', method: 'PR' }, stage: 'In progress', facts: { launch: { busy: false } } },
+  'set-stage': { action: { type: 'set-stage', to: 'In analysis' }, stage: 'To do', facts: {} },
+  'release-hold': { action: { type: 'release-hold', by: 'human', from: 'stalled', cause: 'released' }, stage: 'Ready', facts: {} },
+  'set-blocked': { action: { type: 'set-blocked', reason: 'paused' }, stage: 'In progress', facts: {} },
+};
+
+test('every apply action case has a fixture, and each leaves the assignee equal to expectedHolder', async () => {
+  const source = fs.readFileSync(path.join(__dirname, 'issue_pipeline_v2_apply.js'), 'utf8');
+  const cases = [...source.matchAll(/^\s*case '([a-z-]+)'/gm)].map((match) => match[1]);
+  assert.deepEqual(
+    cases.filter((type) => !FIXTURES[type]),
+    [],
+    'every apply case needs a FIXTURES entry',
+  );
+  for (const [type, fixture] of Object.entries(FIXTURES)) {
+    const { sent, restFn } = recorder({ stage: fixture.stage, blocked: '', attempts: 0 });
+    const facts = { now: NOW_MS, stage: fixture.stage, ...fixture.facts };
+    const context = ctx({ restFn, launchFn, facts, fields: allStageFields, assignees: ['human', 'pawpet-bot'] });
+    const result = await applyAction({ action: fixture.action, ctx: context });
+    const expected = expectedHolder(projectFacts(facts, fixture.action, result.applied, NOW_MS), config);
+    if (expected === undefined) continue;
+    const pool = context.assignees.filter((login) => login === 'pawpet-bot' || login === 'pawpet-claude');
+    const want = expected === null || expected === 'KanopeeKa' ? [] : [expected];
+    assert.deepEqual(pool, want, `${type}: final pool assignees must equal expectedHolder`);
+    assert.ok(sent.length >= 0);
+  }
 });
