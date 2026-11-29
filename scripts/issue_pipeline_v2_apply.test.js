@@ -13,6 +13,9 @@ const {
 const { launchIssue } = require('./issue_pipeline_v2_launch');
 const claudeRunner = require('./pipeline_runners/claude');
 const { checkEngineIdentity, writesAllowed } = require('./issue_pipeline_v2_identity');
+const { STAGES } = require('./issue_pipeline_v2_decide');
+
+const IN_PROGRESS_STAGE = STAGES[4];
 
 const { validateConfig, loadConfig } = require('./issue_pipeline_v2_config');
 const config = validateConfig({
@@ -430,6 +433,69 @@ test('set-stage to In progress keeps busy for delivery ack', async () => {
     ctx: ctx({ restFn, fields: pipelineFields, facts: { launch: { runId: 'r1' } } }),
   });
   assert.ok(!sent.some((c) => c.method === 'DELETE' && c.path.endsWith('/labels/busy')));
+});
+
+test('set-stage ready.launched keeps the delivery agent assigned while the run is busy', async () => {
+  const NOW_MS = Date.parse('2026-11-29T12:00:00Z');
+  const deliveryFields = {
+    stage: { id: 1, name: 'Stage', options: ['Ready', IN_PROGRESS_STAGE, 'Done'] },
+    blocked: { id: 2, name: 'Blocked', options: [] },
+    attempts: { id: 3, name: 'Attempts', options: [] },
+  };
+  const { sent, restFn } = recorder({ stage: 'Ready', blocked: '', attempts: 0 });
+  const result = await applyAction({
+    action: { type: 'set-stage', to: IN_PROGRESS_STAGE, row: 'ready.launched' },
+    ctx: ctx({
+      restFn,
+      fields: deliveryFields,
+      assignees: ['human', 'pawpet-bot'],
+      facts: {
+        now: NOW_MS,
+        stage: 'Ready',
+        launch: { busy: true, runId: 'r9', deliveryAgentId: 'pawpet-bot' },
+      },
+    }),
+  });
+  assert.ok(!result.applied.includes('unassign:pool'), 'must not clear the in-flight delivery holder');
+  const clearPool = sent.find((call) => call.method === 'PATCH' && call.body?.assignees?.join() === 'human');
+  assert.ok(!clearPool, 'must not strip the delivery pool login mid-run');
+  assert.ok(
+    !sent.some(
+      (call) =>
+        call.method === 'PATCH' &&
+        call.body?.assignees &&
+        !call.body.assignees.includes('pawpet-bot'),
+    ),
+    'delivery agent stays assigned',
+  );
+});
+
+test('set-stage ready.launched re-syncs the delivery agent when the pool login was cleared', async () => {
+  const NOW_MS = Date.parse('2026-11-29T12:00:00Z');
+  const deliveryFields = {
+    stage: { id: 1, name: 'Stage', options: ['Ready', IN_PROGRESS_STAGE, 'Done'] },
+    blocked: { id: 2, name: 'Blocked', options: [] },
+    attempts: { id: 3, name: 'Attempts', options: [] },
+  };
+  const { sent, restFn } = recorder({ stage: 'Ready', blocked: '', attempts: 0 });
+  const result = await applyAction({
+    action: { type: 'set-stage', to: IN_PROGRESS_STAGE, row: 'ready.launched' },
+    ctx: ctx({
+      restFn,
+      fields: deliveryFields,
+      assignees: ['human'],
+      facts: {
+        now: NOW_MS,
+        stage: 'Ready',
+        launch: { busy: true, runId: 'r9', deliveryAgentId: 'pawpet-bot' },
+      },
+    }),
+  });
+  assert.ok(result.applied.includes('assign:pawpet-bot'));
+  assert.deepEqual(sent.findLast((call) => call.method === 'PATCH' && call.body?.assignees)?.body.assignees, [
+    'human',
+    'pawpet-bot',
+  ]);
 });
 
 test('set-blocked removes busy when the agent escalates or asks a question', async () => {
