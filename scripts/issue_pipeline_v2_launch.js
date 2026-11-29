@@ -463,3 +463,5 @@ module.exports = {
   buildMethodOwnerOnlyComment,
   launchIssue,
 };
+
+Object.assign(module.exports, require('./issue_pipeline_v2_run_task'));
