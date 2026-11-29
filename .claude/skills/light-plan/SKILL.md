@@ -13,7 +13,7 @@ Read and follow `.cursor/skills/light-plan/SKILL.md`. That file is the procedure
 | In the Cursor source | In Claude Code |
 |----------------------|----------------|
 | §Run to completion: do not end the turn at step boundaries | Same intent. When a turn must end while CI or Pre-UAT is still running, park with `Parked on CI for <PR>; resuming on event.` and resume on the subscription event or completion notice. Wait with `run_in_background`, never `sleep`. |
-| §Recovery: the engine does not launch `light-plan` on Claude agents (`.github/pipeline-agents.json`; the Claude runner has a 45-minute cap). If a run stops, the owner resumes in an interactive session with `continue light-plan #<issue>`. The engine's relaunch is Cursor-only. | Same: owner-driven resume only; no engine relaunch on Claude. |
+| §Recovery: engine relaunch (`v2:launch` comment, pipeline monitor) | Cursor-only for pipeline delivery. The engine does not launch `light-plan` on Claude agents (45-minute runner cap). If a run stops here, the owner resumes with `continue light-plan #<issue>`; no engine relaunch on Claude. |
 | §Branches: `cursor/<slug>-integration-<xxxx>`, `cursor/<slug>-dev` | Keep the `cursor/` prefix for programme branches. The integration ruleset and scripts match `cursor/*-integration-*`, so a `claude/` name would not match. This session's own `claude/…` branch is not a programme branch. |
 | §Release: read and follow `/babysit-plus` (policy row 6) | Read `.cursor/skills/babysit-plus/SKILL.md` and follow it; invoke via Skill tool when enabled. |
 | §Stop and ask: start the final message with `Need owner decision:` | Same wording. The relaunch monitor that reads it is Cursor-only; the owner still sees what is needed. |
