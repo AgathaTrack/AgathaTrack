@@ -65,7 +65,7 @@ Delivery agents **must not** perform step 1; escalation applies.
    ```bash
    node scripts/github_issue_workflow.js aat-fail --issue <F> --merge <mergeSha> --reason quality --body-file <verdict.md>
    ```
-3. **Pass:** `Stage` stays **In Main**; `Acceptance fail reason=quality`; no move to In UAT until a newer `Refs #F` merge lands on `main`.
+3. **Pass:** `Stage` stays **In Main**; `Acceptance fail reason=quality`; the engine relaunches delivery once for that merge (`v2:aat-relaunch reason=quality`) and files no follow-up issue; no move to In UAT until a newer `Refs #F` merge lands on `main`.
 
 ### Scenario C — `scope` fail
 
@@ -75,9 +75,9 @@ Delivery agents **must not** perform step 1; escalation applies.
 
 ### Scenario D — `implementation` fail
 
-1. File follow-up **#B** whose body starts with `<!-- v2:follow-up of=#F -->`; open fix PR with `Refs #F` and `Refs #B`.
+1. Reach **In Main** as in A.1–A.2. No follow-up issue is filed.
 2. On parent **#F** at In Main, post `aat-fail --reason implementation`.
-3. **Pass:** parent rewinds to **In progress**; while follow-up **#B** is open (`aat.implementation-waiting`), the engine does not set `Blocked=stalled` (`aat.implementation-quiet` applies only when no follow-up and no linked PR remain); a parent-linked merge to `main` ends suppression.
+3. **Pass:** parent rewinds to **In progress**; the engine relaunches delivery once for that merge (`v2:aat-relaunch reason=implementation`) and files no follow-up issue. While the fix PR (`Refs #F`) is open the engine does not set `Blocked=stalled` (`aat.implementation-waiting`). Its merge into `main` ends the hold, and acceptance runs again on that merge.
 
 ### Regression trigger
 

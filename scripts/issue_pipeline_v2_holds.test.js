@@ -277,15 +277,16 @@ test('#2554 replay: a hold set by two failed starts is released without a newer 
   assert.deepEqual([action.type, action.by, action.cause], ['release-hold', 'engine', 'aat.relaunch']);
 });
 
-test('a human retry restarts the quiet clock: an implementation fail does not re-stall at once', () => {
+test('a relaunched implementation fail stalls once quiet; a human release is a retry and relaunches once more', () => {
   const fail = comment(AGENT, `<!-- v2:aat verdict=fail reason=implementation merge=${SHA} -->`, 30 * 60);
-  const comments = [launch(SHA, 31 * 60), fail];
+  const relaunch = comment(ENGINE, `<!-- v2:aat-relaunch merge=${SHA} reason=implementation -->`, 25 * 60);
+  const comments = [launch(SHA, 31 * 60), fail, relaunch];
   const base = {
     stage: 'In progress',
     delivery: { lastMergeSha: SHA, lastActivityAt: NOW - 30 * 60 * 60 * 1000, busy: false, openLinkedPrs: 0, dodComplete: true, mergedIntoMain: 1 },
-    openFollowUps: 0,
   };
   assert.equal(inMain(comments, base).row, 'aat.implementation-quiet');
   const retried = inMain([...comments, release('human', 10)], base);
-  assert.equal(retried.reason, 'aat.implementation-waiting');
+  assert.equal(retried.type, 'aat-relaunch');
+  assert.equal(retried.row, 'aat.implementation-relaunch');
 });

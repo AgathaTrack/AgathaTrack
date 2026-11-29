@@ -50,7 +50,7 @@ Double wakes are safe: each entry re-runs this router. A wake that sees a **fres
 
 ## Follow-ups (D5)
 
-When monitor rows report AAT fail `implementation` or `quality`, start `/ship-issue` on each follow-up marked `v2:follow-up of=#<parent>` (depth 1). Deeper chains: report to the owner; do not nest further.
+AAT `implementation` and `quality` fails file no follow-up issues: the engine relaunches delivery for the blocking fix (PIPE-AAT-D-021), so there is nothing for `/ship-issue` to start from them. For intent-review follow-ups (`v2:follow-up of=#<parent>`), start `/ship-issue` on each one at depth 1. Deeper chains: report to the owner; do not nest further.
 
 ## Rules
 

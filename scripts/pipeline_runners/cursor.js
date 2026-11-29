@@ -72,8 +72,8 @@ async function launch({
   }
   const scopeNote = !scopeRelaunchSha
     ? ''
-    : relaunchReason === 'quality'
-      ? `This run follows an acceptance quality fail for merge ${scopeRelaunchSha}. Land the remaining small fix as one PR that says Refs (never Closes) for this issue. It must not open a second plan or a second integration branch.`
+    : relaunchReason === 'quality' || relaunchReason === 'implementation'
+      ? `This run follows an acceptance ${relaunchReason} fail for merge ${scopeRelaunchSha}. Land the blocking fix as one PR that says Refs (never Closes) for this issue, then babysit that PR with /babysit-plus until it merges. It must not open a second plan or a second integration branch, and must not file follow-up issues for the blocking fix: the merge of that PR re-runs acceptance.`
       : `This run continues the existing programme after an acceptance scope fail for merge ${scopeRelaunchSha}. It must not open a second plan or a second integration branch.`;
   const promptText = [payloadLib.buildAgentPrompt(payload), extra || '', scopeNote].filter(Boolean).join('\n\n');
 
