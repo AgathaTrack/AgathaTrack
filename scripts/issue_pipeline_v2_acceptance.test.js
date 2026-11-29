@@ -165,6 +165,27 @@ test('quality relaunches delivery once, waits while its fix PR is open, and stal
   assert.equal(quiet.row, 'aat.quality-quiet');
 });
 
+test('a newer merge into main clears a quality hold instead of waiting on the old fail', () => {
+  const relaunched = (minutesAgo) => comment(ENGINE, `<!-- v2:aat-relaunch merge=${SHA} reason=quality -->`, minutesAgo);
+  const held = gate({
+    acceptance: 'Failed',
+    acceptanceFailReason: 'quality',
+    comments: [launch(SHA, 30), fail('quality', SHA, 20), relaunched(10)],
+  });
+  assert.equal(held.reason, 'aat.quality-waiting', 'the hold applies to the merge it was filed for');
+  const newer = gate({
+    acceptance: 'Failed',
+    acceptanceFailReason: 'quality',
+    delivery: { ...done, lastMergeSha: SHA2 },
+    comments: [launch(SHA, 30), fail('quality', SHA, 20), relaunched(10)],
+  });
+  assert.equal(newer.type, 'aat-reset');
+  assert.equal(newer.row, 'aat.reset');
+  assert.equal(newer.acceptance, 'Pending');
+  assert.equal(newer.acceptanceFailReason, null);
+  assert.notEqual(newer.type, 'set-blocked', 'the old quality fail does not stall the new merge');
+});
+
 test('a repeated acceptance verdict is not written to the issue again', () => {
   const parsed = { acceptance: 'Failed', acceptanceFailReason: 'quality' };
   assert.deepEqual(buildWrites({ action: { type: 'none', acceptance: 'Failed', acceptanceFailReason: 'quality' }, parsed }), {});
@@ -180,6 +201,32 @@ test('a repeated acceptance verdict is not written to the issue again', () => {
     }),
     { acceptance: 'Failed', acceptanceFailReason: 'quality' },
   );
+});
+
+test('apply: a repeated quality hold sends no field patch and no v2:aat-state comment', async () => {
+  const fields = {
+    stage: { id: 1, name: 'Stage', options: ['In Main', 'In progress', 'In UAT'] },
+    blocked: { id: 2, name: 'Blocked', options: ['stalled'] },
+    attempts: { id: 3, name: 'Attempts', options: [] },
+    acceptance: { id: 4, name: 'Acceptance', options: ['Pending', 'Passed', 'Failed', 'Manual', 'Skipped'] },
+    acceptanceFailReason: { id: 5, name: 'Acceptance fail reason', options: ['scope', 'implementation', 'quality'] },
+  };
+  const apply = (acceptanceFailReason, parsedReason) => applyAction({
+    action: { type: 'none', acceptance: 'Failed', acceptanceFailReason, row: 'aat.quality-waiting' },
+    ctx: {
+      owner: 'o', repo: 'r', issueNumber: 7, token: 'pat', config, fields,
+      parsed: { stage: 'In Main', attempts: 0, acceptance: 'Failed', acceptanceFailReason: parsedReason, assignees: [] },
+      assignees: [], facts: { delivery: { lastMergeSha: SHA } }, dryRun: true,
+    },
+  });
+  const sentFieldPatch = (calls) => calls.some((call) => call.method === 'PATCH' && call.body?.issue_field_values);
+  const sentStateComment = (calls) => calls.some((call) => /v2:aat-state/.test(call.body?.body || ''));
+  const repeat = await apply('quality', 'quality');
+  assert.equal(sentFieldPatch(repeat.calls), false, 'an unchanged verdict sends no field PATCH');
+  assert.equal(sentStateComment(repeat.calls), false, 'an unchanged verdict posts no v2:aat-state comment');
+  const changed = await apply('quality', 'scope');
+  assert.equal(sentFieldPatch(changed.calls), true, 'a changed reason still sends the field PATCH (control)');
+  assert.equal(sentStateComment(changed.calls), true, 'a changed reason still posts the v2:aat-state comment (control)');
 });
 
 test('scope and implementation each relaunch delivery once; neither waits on a follow-up issue', () => {
