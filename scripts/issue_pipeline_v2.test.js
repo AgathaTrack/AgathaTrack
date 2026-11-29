@@ -471,6 +471,7 @@ test('buildReleaseFacts: reads review debt only for busy In progress PR delivery
   const calls = [];
   const io = {
     listLinkedPrs: async () => linked,
+    listUnlinkedOpenPipelinePrs: async () => [],
     umbrellaRollup: async () => ({ complete: true, open: 0 }),
     reviewDebtSince: async ({ prNumbers }) => {
       calls.push(prNumbers);
@@ -508,6 +509,7 @@ test('buildReleaseFacts: reads review debt only for busy In progress PR delivery
     token: 't',
     io: {
       listLinkedPrs: async () => linked,
+      listUnlinkedOpenPipelinePrs: async () => [],
       umbrellaRollup: async () => ({ complete: true, open: 0 }),
       reviewDebtSince: async (opts) => calls.push(opts.prNumbers),
     },
