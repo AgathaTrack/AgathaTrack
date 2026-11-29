@@ -28,6 +28,28 @@ const { buildRoundMarker, roundFor } = require('./issue_pipeline_v2_round_marker
 const { authorOf } = require('./issue_pipeline_v2_rounds');
 const { buildHold, buildRelease, isEngineHold } = require('./issue_pipeline_v2_holds');
 
+function normalizeAcceptanceFailReason(value) {
+  if (value === null || value === undefined || value === '') {
+    return '';
+  }
+  return String(value);
+}
+
+function acceptanceFieldUnchanged(action, parsed, key) {
+  if (!Object.prototype.hasOwnProperty.call(action, key)) {
+    return true;
+  }
+  if (key === 'acceptance') {
+    const current = String(parsed?.acceptance ?? '').toLowerCase();
+    const next = String(action.acceptance ?? '').toLowerCase();
+    return current === next;
+  }
+  return (
+    normalizeAcceptanceFailReason(action.acceptanceFailReason) ===
+    normalizeAcceptanceFailReason(parsed?.acceptanceFailReason)
+  );
+}
+
 /**
  * Field writes for one decision: the stage or blocked change, the attempt count on a reassign,
  * and nothing else.
@@ -50,20 +72,24 @@ function buildWrites({ action, parsed }) {
   ) {
     writes.attempts = action.attempts;
   }
-  if (Object.prototype.hasOwnProperty.call(action, 'acceptance')) writes.acceptance = action.acceptance;
-  if (Object.prototype.hasOwnProperty.call(action, 'acceptanceFailReason')) {
-    writes.acceptanceFailReason = action.acceptanceFailReason;
-  }
-  // A repeated verdict on the issue is not written again: no PATCH and no aat-state comment. Both the
-  // value and the fail reason must match, so a changed reason is never dropped.
-  if (parsed && Object.prototype.hasOwnProperty.call(writes, 'acceptance')) {
-    const same = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
-    const reasonUnchanged =
-      !Object.prototype.hasOwnProperty.call(writes, 'acceptanceFailReason') ||
-      same(writes.acceptanceFailReason, parsed.acceptanceFailReason);
-    if (same(writes.acceptance, parsed.acceptance) && reasonUnchanged) {
-      delete writes.acceptance;
-      delete writes.acceptanceFailReason;
+  const hasAcceptance = Object.prototype.hasOwnProperty.call(action, 'acceptance');
+  const hasReason = Object.prototype.hasOwnProperty.call(action, 'acceptanceFailReason');
+  const acceptanceSame = !hasAcceptance || acceptanceFieldUnchanged(action, parsed, 'acceptance');
+  const reasonSame = !hasReason || acceptanceFieldUnchanged(action, parsed, 'acceptanceFailReason');
+
+  if (!(hasAcceptance && hasReason && acceptanceSame && reasonSame)) {
+    if (hasAcceptance && !acceptanceSame) {
+      writes.acceptance = action.acceptance;
+    }
+    if (hasReason && !reasonSame) {
+      writes.acceptanceFailReason = action.acceptanceFailReason;
+    }
+    // Org issue-field PATCH replaces the whole set; carry the sibling value when only one changes.
+    if (hasReason && !reasonSame && hasAcceptance && acceptanceSame) {
+      writes.acceptance = action.acceptance;
+    }
+    if (hasAcceptance && !acceptanceSame && hasReason && reasonSame) {
+      writes.acceptanceFailReason = action.acceptanceFailReason;
     }
   }
   return writes;
@@ -618,26 +644,39 @@ async function applyAction({ action: decided, ctx }) {
         return { applied: [`unsupported:${action.type}`], calls };
     }
 
-    const writes = buildWrites({ action, parsed: ctx.parsed });
+    let writes = buildWrites({ action, parsed: ctx.parsed });
+  let parsedForPatch = ctx.parsed;
     const patch = {};
-    if (Object.keys(writes).length > 0) {
-      let parsedForPatch = ctx.parsed;
+    if (Object.keys(writes).length > 0 || Object.prototype.hasOwnProperty.call(action, 'acceptance')) {
       if (!ctx.dryRun) {
         const issue = await request('GET', base);
         parsedForPatch = parseIssueFields(issue, ctx.fields);
       }
-      patch.issue_field_values = buildIssueFieldPatch(ctx.fields, writes, parsedForPatch);
+      writes = buildWrites({ action, parsed: parsedForPatch });
+      if (Object.keys(writes).length > 0) {
+        patch.issue_field_values = buildIssueFieldPatch(ctx.fields, writes, parsedForPatch);
+      }
     }
     if (action.type === 'set-stage' && action.close) {
       patch.state = 'closed';
       patch.state_reason = 'completed';
     }
     if (Object.keys(patch).length > 0) {
-      if (Object.prototype.hasOwnProperty.call(writes, 'acceptance')) {
+      const acceptanceChanged =
+        Object.prototype.hasOwnProperty.call(action, 'acceptance') &&
+        !acceptanceFieldUnchanged(action, parsedForPatch, 'acceptance');
+      const reasonChanged =
+        Object.prototype.hasOwnProperty.call(action, 'acceptanceFailReason') &&
+        !acceptanceFieldUnchanged(action, parsedForPatch, 'acceptanceFailReason');
+      if (acceptanceChanged || reasonChanged) {
         await comment(
           buildAatStateMarker({
-            acceptance: writes.acceptance,
-            acceptanceFailReason: writes.acceptanceFailReason,
+            acceptance: Object.prototype.hasOwnProperty.call(writes, 'acceptance')
+              ? writes.acceptance
+              : parsedForPatch.acceptance,
+            acceptanceFailReason: Object.prototype.hasOwnProperty.call(writes, 'acceptanceFailReason')
+              ? writes.acceptanceFailReason
+              : parsedForPatch.acceptanceFailReason,
           }),
           'comment:aat-state',
         );

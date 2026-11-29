@@ -83,6 +83,7 @@ jobs:
             scripts/issue_pipeline_v2_verdict.js
             scripts/pipeline_runners/claude.js
             scripts/pipeline_runners/cursor.js
+            scripts/lib/cursor_implementation_model.js
             .github/pipeline-agents.json
             .github/scripts/agent-payload-lib.js
             .github/scripts/agent-safety-lib.js
