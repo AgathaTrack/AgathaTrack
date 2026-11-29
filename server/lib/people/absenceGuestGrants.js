@@ -1,8 +1,7 @@
 import { v4 as uuidv4 } from 'uuid';
 
 import { HOUSEHOLD_TIER_FULL } from '../households/constants.js';
-import { getHouseholdGrantForUser } from '../households/petAccessGrants.js';
-import { userIsOwnerOrCoParent } from '../petAccess.js';
+import { CO_PARENT_ROLE } from '../petAccess.js';
 
 const PLANNED_ABSENCE_STATUS_ACTIVE = 'active';
 
@@ -55,6 +54,48 @@ export async function userHasActiveAbsenceGuestAccess(pool, petId, userId) {
 }
 
 /**
+ * Batch: record owner, `pet_access` co-parent, or household `full_access` per pet (D19).
+ * `can_log_care` alone does not grant. At most three pool queries (deduped pet ids).
+ *
+ * @param {import('pg').Pool|import('pg').PoolClient} pool
+ * @param {string[]} petIds
+ * @param {string} userId
+ * @returns {Promise<Map<string, boolean>>}
+ */
+export async function usersCanGrantAbsenceGuestForPets(pool, petIds, userId) {
+  const map = new Map();
+  const unique = [...new Set((petIds || []).filter(Boolean))];
+  for (const id of unique) map.set(id, false);
+  if (!userId || unique.length === 0) return map;
+
+  const [owned, coParents, householdFull] = await Promise.all([
+    pool.query(
+      `SELECT id FROM pets WHERE id = ANY($1::uuid[]) AND user_id = $2`,
+      [unique, userId],
+    ),
+    pool.query(
+      `SELECT pet_id FROM pet_access
+       WHERE pet_id = ANY($1::uuid[]) AND user_id = $2
+         AND role = $3
+         AND COALESCE(hidden, false) = false`,
+      [unique, userId, CO_PARENT_ROLE],
+    ),
+    pool.query(
+      `SELECT hp.pet_id
+       FROM household_pets hp
+       INNER JOIN household_members hm ON hm.household_id = hp.household_id
+       WHERE hp.pet_id = ANY($1::uuid[]) AND hm.user_id = $2 AND hm.access_tier = $3`,
+      [unique, userId, HOUSEHOLD_TIER_FULL],
+    ),
+  ]);
+
+  for (const row of owned.rows) map.set(row.id, true);
+  for (const row of coParents.rows) map.set(row.pet_id, true);
+  for (const row of householdFull.rows) map.set(row.pet_id, true);
+  return map;
+}
+
+/**
  * Record owner or household Full access on the pet (D19).
  *
  * @param {import('pg').Pool|import('pg').PoolClient} pool
@@ -63,9 +104,8 @@ export async function userHasActiveAbsenceGuestAccess(pool, petId, userId) {
  */
 export async function userCanGrantAbsenceGuestForPet(pool, petId, userId) {
   if (!petId || !userId) return false;
-  if (await userIsOwnerOrCoParent(pool, petId, userId)) return true;
-  const tier = await getHouseholdGrantForUser(pool, petId, userId);
-  return tier === HOUSEHOLD_TIER_FULL;
+  const grants = await usersCanGrantAbsenceGuestForPets(pool, [petId], userId);
+  return grants.get(petId) === true;
 }
 
 /**
@@ -131,7 +171,7 @@ export async function extendGuestGrantsToPets(pool, absenceId, newPetIds, actorU
  */
 export function detectGuestAccessWiden({
   existing,
-  newStartsOn,
+  newStartsOn: _newStartsOn,
   newEndsOn,
   oldPetIds,
   newPetIds,

@@ -3,7 +3,7 @@
  * POST …/carer-invites stays authoritative (403 when the viewer cannot grant).
  */
 
-import { userCanGrantAbsenceGuestForPet } from '../../people/absenceGuestGrants.js';
+import { usersCanGrantAbsenceGuestForPets } from '../../people/absenceGuestGrants.js';
 
 /**
  * @param {import('pg').Pool} pool
@@ -12,10 +12,12 @@ import { userCanGrantAbsenceGuestForPet } from '../../people/absenceGuestGrants.
  * @returns {Promise<object[]>} rows with `can_grant_guest_access` boolean
  */
 export async function withCanGrantGuestAccess(pool, petCarers, viewerUserId) {
-  const out = [];
-  for (const row of petCarers || []) {
-    const canGrant = await userCanGrantAbsenceGuestForPet(pool, row.pet_id, viewerUserId);
-    out.push({ ...row, can_grant_guest_access: canGrant === true });
-  }
-  return out;
+  const rows = petCarers || [];
+  if (rows.length === 0) return [];
+  const petIds = [...new Set(rows.map((row) => row.pet_id).filter(Boolean))];
+  const grants = await usersCanGrantAbsenceGuestForPets(pool, petIds, viewerUserId);
+  return rows.map((row) => ({
+    ...row,
+    can_grant_guest_access: grants.get(row.pet_id) === true,
+  }));
 }
