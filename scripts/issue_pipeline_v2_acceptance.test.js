@@ -218,12 +218,14 @@ test('apply: a repeated quality hold sends no field patch and no v2:aat-state co
       assignees: [], facts: { delivery: { lastMergeSha: SHA } }, dryRun: true,
     },
   });
-  const sentState = (calls) => calls.some((call) => call.method === 'PATCH' && call.body?.issue_field_values)
-    || calls.some((call) => /v2:aat-state/.test(call.body?.body || ''));
+  const sentFieldPatch = (calls) => calls.some((call) => call.method === 'PATCH' && call.body?.issue_field_values);
+  const sentStateComment = (calls) => calls.some((call) => /v2:aat-state/.test(call.body?.body || ''));
   const repeat = await apply('quality', 'quality');
-  assert.equal(sentState(repeat.calls), false, 'an unchanged verdict writes nothing');
+  assert.equal(sentFieldPatch(repeat.calls), false, 'an unchanged verdict sends no field PATCH');
+  assert.equal(sentStateComment(repeat.calls), false, 'an unchanged verdict posts no v2:aat-state comment');
   const changed = await apply('quality', 'scope');
-  assert.equal(sentState(changed.calls), true, 'a changed reason is still written (control)');
+  assert.equal(sentFieldPatch(changed.calls), true, 'a changed reason still sends the field PATCH (control)');
+  assert.equal(sentStateComment(changed.calls), true, 'a changed reason still posts the v2:aat-state comment (control)');
 });
 
 test('scope and implementation each relaunch delivery once; neither waits on a follow-up issue', () => {
