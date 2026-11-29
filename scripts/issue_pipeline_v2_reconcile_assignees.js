@@ -11,6 +11,7 @@ const { loadConfig, applyOwnerAssigneeOverride } = require('./issue_pipeline_v2_
 const { loadOrgFields, parseIssueFields } = require('./issue_pipeline_v2_fields');
 const { poolAssigneesOnly, unassignPoolAgents } = require('./issue_pipeline_v2_apply');
 const { listLaunchRecords } = require('./issue_pipeline_v2_launch');
+const { listIssueComments } = require('./issue_pipeline_v2_comments');
 
 const MIN = 60 * 1000;
 
@@ -43,7 +44,7 @@ async function run({ owner, repo, projectsPat, projectId, statusFieldId, live, i
   const getIssue = io.getIssue || ((n) => rest('GET', `/repos/${owner}/${repo}/issues/${n}`, projectsPat));
   const listComments =
     io.listComments ||
-    ((n) => rest('GET', `/repos/${owner}/${repo}/issues/${n}/comments?per_page=100`, projectsPat));
+    ((n) => listIssueComments({ owner, repo, issueNumber: n, token: projectsPat, restFn: rest }));
   const now = io.now ?? Date.now();
   const report = [];
   for (const row of rows) {
@@ -59,8 +60,7 @@ async function run({ owner, repo, projectsPat, projectId, statusFieldId, live, i
     if (pool.length === 0) {
       continue;
     }
-    const rawComments = await listComments(ref.number);
-    const comments = Array.isArray(rawComments) ? rawComments : [];
+    const comments = await listComments(ref.number);
     const inFlight = launchInFlight({
       comments,
       engineLogins: config.engine.logins,
