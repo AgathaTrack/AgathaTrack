@@ -83,6 +83,7 @@ async function collectCandidates({ owner, repo, promotedSha, token, projectId, s
   const numbers = rows.map((row) => row.issue).filter(Boolean).map((issue) => issue.number);
 
   const candidates = [];
+  const searchMemo = new Map();
   for (const number of numbers) {
     const issue = await restFn('GET', `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${number}`, token);
     const labels = labelNames(issue);
@@ -98,10 +99,23 @@ async function collectCandidates({ owner, repo, promotedSha, token, projectId, s
     if (stage !== 'In progress' && !GATED_STAGES.has(stage)) {
       continue;
     }
+    const comments = await pages({
+      path: `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${number}/comments`,
+      token,
+      restFn,
+    });
     const { prs } = normalizeListLinkedPrsResult(
-      await linkedPrs({ owner, repo, issueNumber: number, token }),
+      await linkedPrs({
+        owner,
+        repo,
+        issueNumber: number,
+        token,
+        comments,
+        stage: parsed.stage || stage,
+        searchMemo,
+      }),
     );
-    const mergeSha = deriveDeliveryFacts({ issue, prs, comments: [], engineLogins }).delivery?.lastMergeSha || null;
+    const mergeSha = deriveDeliveryFacts({ issue, prs, comments, engineLogins }).delivery?.lastMergeSha || null;
     if (!mergeSha) {
       continue;
     }
@@ -109,11 +123,6 @@ async function collectCandidates({ owner, repo, promotedSha, token, projectId, s
     if (!inScope) {
       continue;
     }
-    const comments = await pages({
-      path: `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${number}/comments`,
-      token,
-      restFn,
-    });
     const state = deriveAatState({ comments, engineLogins, agentLogins: listedAgents });
     const acceptance = parsed.acceptance || '';
     const facts = { aat: state, acceptance };
