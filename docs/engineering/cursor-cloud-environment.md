@@ -34,6 +34,10 @@ Configure under **Cursor → Cloud Agents → Secrets** (runtime secrets apply t
 Agents launched by the execute-plan driver or by issue/dispatch workflows receive `OWNER_GH_TOKEN` and
 `BOT_GH_TOKEN` blanked through launch `envVars`; owner mode (`/runasme`) is for interactive sessions only.
 
+## Default Cloud Agent model (cost)
+
+In **Cursor → Cloud Agents** (team or personal defaults for this repo), set the default agent model to **`composer-2.5`**, not **Composer 2.5 fast**. Fast burns credits disproportionately; repo policy forbids `composer-2.5-fast` for all work — `AGENTS.md` §Cursor model (cost) and [`pr-review-cost-efficiency.md`](../agent-efficiency/pr-review-cost-efficiency.md) §Cloud Agent model policy. Automated launches always send an explicit `composer-2.5` id via `scripts/lib/cursor_implementation_model.js`.
+
 **Exception — dependabot batch:** `.github/workflows/dependabot-batch-dispatch.yml` launches agents with
 `dependabotBatchLaunchEnvVars()` (bot PAT only; does not blank owner). The dispatch prompt opts into `/run-as-me`;
 `OWNER_GH_TOKEN` must remain configured in the Cursor dashboard for merge and cleanup steps.
