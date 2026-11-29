@@ -4,10 +4,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadConfig } = require('./issue_pipeline_v2_config');
 const { decide } = require('./issue_pipeline_v2_decide');
-const { applyAction } = require('./issue_pipeline_v2_apply');
+const { applyAction, buildWrites } = require('./issue_pipeline_v2_apply');
 const { buildIssueFieldPatch, withCurrentValues } = require('./issue_pipeline_v2_fields');
 const { launchIssue } = require('./issue_pipeline_v2_launch');
-const { deriveAatState } = require('./issue_pipeline_v2_acceptance');
+const { deriveAatState, buildAatRelaunch } = require('./issue_pipeline_v2_acceptance');
 const { tick } = require('./issue_pipeline_v2');
 
 const loaded = loadConfig();
@@ -132,10 +132,54 @@ test('each fail reason rewinds or stays, and does not bounce back to In Main', (
     assert.notEqual(held.type, 'resume', reason);
   }
   const quality = gate({ comments: [launch(), fail('quality')], uatContainsLatestMerge: true });
-  assert.equal(quality.reason, 'aat.quality');
+  assert.equal(quality.type, 'aat-relaunch');
   assert.equal(quality.acceptance, 'Failed');
   assert.equal(quality.acceptanceFailReason, 'quality');
   assert.notEqual(quality.to, 'In UAT');
+});
+
+test('quality relaunches delivery once, stays In Main, then stalls when quiet', () => {
+  const relaunchQuality = (minutesAgo) =>
+    comment(ENGINE, `<!-- v2:aat-relaunch merge=${SHA} reason=quality -->`, minutesAgo);
+  const first = gate({ comments: [launch(SHA, 30), fail('quality', SHA, 20)] });
+  assert.equal(first.type, 'aat-relaunch');
+  assert.equal(first.reason, 'quality');
+  assert.equal(first.row, 'aat.quality-relaunch');
+  assert.equal(first.to, undefined, 'the issue stays In Main');
+  const waiting = gate({ comments: [launch(SHA, 30), fail('quality', SHA, 20), relaunchQuality(10)] });
+  assert.equal(waiting.type, 'none');
+  assert.equal(waiting.reason, 'aat.quality-waiting');
+  const quiet = gate({
+    comments: [launch(SHA, 25 * 60 + 30), fail('quality', SHA, 25 * 60 + 20), relaunchQuality(25 * 60 + 10)],
+    delivery: { ...done, lastActivityAt: NOW - 25 * 60 * 60 * 1000 },
+  });
+  assert.equal(quiet.type, 'set-blocked');
+  assert.equal(quiet.reason, 'stalled');
+  assert.equal(quiet.row, 'aat.quality-quiet');
+  const scope = gate({ stage: 'In progress', comments: [launch(), fail('scope'), relaunchQuality(5)] });
+  assert.equal(scope.type, 'aat-relaunch', 'a quality relaunch does not use up the scope relaunch');
+  assert.equal(scope.row, 'aat.scope-relaunch');
+  assert.equal(
+    buildAatRelaunch({ mergeSha: SHA, reason: 'quality' }).split('\n')[0],
+    `<!-- v2:aat-relaunch merge=${SHA} reason=quality -->`,
+  );
+});
+
+test('a repeated acceptance verdict is not written to the issue again', () => {
+  const parsed = { acceptance: 'Failed', acceptanceFailReason: 'quality' };
+  assert.deepEqual(buildWrites({ action: { type: 'none', acceptance: 'Failed', acceptanceFailReason: 'quality' }, parsed }), {});
+  assert.deepEqual(
+    buildWrites({ action: { type: 'none', acceptance: 'Failed', acceptanceFailReason: 'scope' }, parsed }),
+    { acceptance: 'Failed', acceptanceFailReason: 'scope' },
+    'a changed reason is still written',
+  );
+  assert.deepEqual(
+    buildWrites({
+      action: { type: 'none', acceptance: 'Failed', acceptanceFailReason: 'quality' },
+      parsed: { acceptance: '', acceptanceFailReason: '' },
+    }),
+    { acceptance: 'Failed', acceptanceFailReason: 'quality' },
+  );
 });
 
 test('scope relaunches once; implementation does not relaunch the parent', () => {

@@ -40,6 +40,7 @@ async function launch({
   config,
   mergeSha,
   scopeRelaunchSha,
+  relaunchReason,
   deps = {},
 }) {
   const launcher = deps.launcher || require('../../.github/scripts/launch-cursor-agent').launchAgent;
@@ -60,9 +61,11 @@ async function launch({
         ? prompts[stage]
         : METHOD_PROMPTS[method];
   const extra = fillPrompt(template, { number: issue.number, mergeSha });
-  const scopeNote = scopeRelaunchSha
-    ? `This run continues the existing programme after an acceptance scope fail for merge ${scopeRelaunchSha}. It must not open a second plan or a second integration branch.`
-    : '';
+  const scopeNote = !scopeRelaunchSha
+    ? ''
+    : relaunchReason === 'quality'
+      ? `This run follows an acceptance quality fail for merge ${scopeRelaunchSha}. Land the remaining small fix as one PR that says Refs (never Closes) for this issue. It must not open a second plan or a second integration branch.`
+      : `This run continues the existing programme after an acceptance scope fail for merge ${scopeRelaunchSha}. It must not open a second plan or a second integration branch.`;
   const promptText = [payloadLib.buildAgentPrompt(payload), extra || '', scopeNote].filter(Boolean).join('\n\n');
 
   const launched = await launcher({

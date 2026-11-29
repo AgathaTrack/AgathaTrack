@@ -541,7 +541,7 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
           restFn: io.restFn,
           launchFn:
             io.launchFn ||
-            (({ agent, method, stage, purpose = 'delivery', nonce, mergeSha, scopeRelaunchSha }) => {
+            (({ agent, method, stage, purpose = 'delivery', nonce, mergeSha, scopeRelaunchSha, relaunchReason }) => {
               // Every launch gets a nonce: the Claude runner refuses to dispatch without one (AAT launches had none).
               const launchNonce = nonce || randomNonceHex();
               return launchIssue({
@@ -553,6 +553,7 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
                 config,
                 mergeSha,
                 scopeRelaunchSha,
+                relaunchReason,
                 owner,
                 repo,
                 issue: entry.issue,
