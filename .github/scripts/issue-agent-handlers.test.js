@@ -13,6 +13,7 @@ const {
   parseTrustedMergeCommitFromComments,
   lightPlanHasOpenChecklistItems,
   isLightPlanTrackingIssue,
+  mayEnterInMain,
 } = require('./issue-agent-handlers');
 
 test('parseLinkedIssues accepts refs fixes closes resolves', () => {
@@ -683,57 +684,24 @@ test('the In Main Stage write needs the project configuration', async (t) => {
   assert.equal(configured.calls.includes('stage'), true);
 });
 
-test('mayEnterInMain passes In progress into listLinkedPrs for the search fallback', () => {
-  const fs = require('fs');
-  const path = require('path');
-  const src = fs.readFileSync(path.join(__dirname, 'issue-agent-handlers.js'), 'utf8');
-  assert.match(src, /listLinkedPrs\(\{[\s\S]*stage:\s*'In progress'/);
-});
-
-test('mayEnterInMain returns true when a linked PR merged into main', async () => {
-  const release = require('../../scripts/issue_pipeline_v2_release');
-  const { listLinkedPrs: realList } = release;
-  const pulls = {
-    88: {
-      state: 'closed',
-      merged: true,
-      merged_at: '2026-11-10T00:00:00Z',
-      merge_commit_sha: 's88',
-      base: { ref: 'main' },
-      user: { login: 'pawpet-bot' },
-      body: 'Refs #2721',
-      title: 't',
-      updated_at: '2026-11-10T00:00:00Z',
+test('mayEnterInMain returns true when search finds a merged PR into main', async () => {
+  let listOpts;
+  const ok = await mayEnterInMain({
+    owner: 'o',
+    repo: 'r',
+    issueNumber: 2721,
+    issue: { body: '- [x] L1 done\n' },
+    token: 't',
+    deps: {
+      fetchAllIssueComments: async () => [],
+      listLinkedPrs: async (opts) => {
+        listOpts = opts;
+        return {
+          prs: [{ state: 'closed', merged: true, base: 'main', via: 'search' }],
+        };
+      },
     },
-  };
-  const restFn = async (method, path) => {
-    if (path.includes('/timeline')) return [];
-    if (path.includes('/comments')) return [];
-    if (path.includes('/search/')) return { items: [{ number: 88 }] };
-    if (path.includes('/pulls/')) return pulls[Number(path.split('/').pop())];
-    throw new Error(path);
-  };
-  const projectLib = require('./github-project-lib');
-  const origComments = projectLib.fetchAllIssueComments;
-  projectLib.fetchAllIssueComments = async () => [];
-  try {
-    const { prs } = await realList({
-      owner: 'o',
-      repo: 'r',
-      issueNumber: 2721,
-      token: 't',
-      restFn,
-      comments: [],
-      stage: 'In progress',
-    });
-    assert.equal(prs.filter((pr) => pr.merged && pr.base === 'main').length, 1);
-    assert.equal(prs[0].via, 'search');
-    const dodBody = '- [x] done\n';
-    const ok = prs.some((pr) => pr.merged && pr.base === 'main')
-      && !prs.some((pr) => pr.state === 'open')
-      && /\[x\]/i.test(dodBody);
-    assert.equal(ok, true);
-  } finally {
-    projectLib.fetchAllIssueComments = origComments;
-  }
+  });
+  assert.equal(listOpts.stage, 'In progress');
+  assert.equal(ok, true);
 });

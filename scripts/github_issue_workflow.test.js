@@ -7,6 +7,7 @@ const { spawnSync } = require('node:child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { finishWork } = require('./github_issue_workflow');
 const { parseFlags, readBody } = require('./lib/github_issue_workflow_lib');
 const {
   buildAatMarker,
@@ -182,24 +183,25 @@ test('start-work logic clears pool assignees then adds caller', async () => {
 test('finish-work --issue 5 --pr 9 posts v2:delivered and removes busy', async () => {
   const R = '/repos/AgathaTrack/AgathaTrack';
   let commentBody = '';
+  const flags = parseFlags(['--issue', '5', '--pr', '9']);
+  const prNumber = flags.pr != null ? Number(flags.pr) : null;
   const fake = createFakeFetch({
     'GET /user': { body: { login: 'KanopeeKa' } },
     [`GET ${R}/issues/5`]: { body: { assignees: [{ login: 'KanopeeKa' }, { login: 'human' }] } },
-    [`POST ${R}/issues/5/comments`]: (req) => {
-      commentBody = req.body?.body || '';
-      return { status: 201, body: { id: 99 } };
-    },
     [`DELETE ${R}/issues/5/labels/busy`]: { status: 204, body: null },
     [`DELETE ${R}/issues/5/labels/queued`]: { status: 204, body: null },
     [`PATCH ${R}/issues/5`]: { body: {} },
   });
   const client = createGitHubClient({ repo: 'AgathaTrack/AgathaTrack', token: 't', fetchImpl: fake });
-  const me = await client.getAuthenticatedUser();
-  const issue = await client.getIssue(5);
-  const assignees = issue.assignees.map((user) => user.login).filter((login) => login !== me.login);
-  const body = '<!-- v2:delivered pr=9 -->\nDelivery recorded for PR #9.';
-  await client.createComment(5, body);
-  await client.updateIssue(5, { assignees });
+  await finishWork({
+    issueNumber: 5,
+    prNumber,
+    client,
+    postComment: async (_n, body) => {
+      commentBody = body;
+      return { ok: true, issueNumber: 5 };
+    },
+  });
   assert.match(commentBody, /^<!-- v2:delivered pr=9 -->/);
   assert.equal((commentBody.match(/v2:delivered/g) || []).length, 1);
   assert.deepEqual(
