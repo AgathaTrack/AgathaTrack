@@ -2,9 +2,9 @@
 title: Pipeline v2 P4 acceptance dry-run results
 owner: Agent efficiency
 audience: owner
-status: proposed
+status: archived
 status_since: 2026-11-22
-folds_into: docs/agent-efficiency/github-issue-workflow.md
+folds_into: docs/agent-efficiency/github-issue-workflow-wire.md
 last_updated: 2026-11-22
 tags: [agent, pipeline, review, p4]
 ---

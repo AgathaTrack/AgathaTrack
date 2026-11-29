@@ -2,8 +2,8 @@
 title: delivery-issue skill — reviewed spec and implementation plan
 owner: Agent efficiency
 audience: agent
-status: in-delivery
-status_since: 2026-11-26
+status: shipped
+status_since: 2026-11-29
 plan: delivery-issue-v1
 last_updated: 2026-11-26
 folds_into: docs/domains/cross-domain/features/program-contract.md
@@ -12,7 +12,7 @@ tags: [agent, pipeline, skill, delivery-issue]
 
 # delivery-issue skill — reviewed spec and implementation plan
 
-> **In delivery.** Steps 1–5 shipped in PR #2662 (babysit-gap Phase 1, `mission=deliver`, skills, decision rows). Step 6 soaks are best-effort per owner D6.
+> **Shipped (core).** Steps 1–5 landed in #2662 and follow-ups; router and engine rows are live. Step 6 soaks remain best-effort (D6). Runtime procedure: `.cursor/skills/delivery-issue/SKILL.md`; policy: `autonomous-pr-policy.md` §Driver routing.
 
 ## 1. Outcome of this doc
 
@@ -256,7 +256,7 @@ Closed in review:
 
 - **V18 (closed):** `timeout-minutes: 45` is set at `.github/workflows/pipeline-claude-run.yml` line 49.
 - **`finish-work` (closed):** the command is `node scripts/github_issue_workflow.js finish-work --issue <n>`, per `.cursor/skills/light-plan/SKILL.md` §Pre-UAT green.
-- **Mirror text (closed, changes §5 step 5):** `.claude/skills/analyse-issue/SKILL.md` is not identical to its Cursor counterpart (its description is Claude-specific), so mirrors are separately authored.
+- **Mirror text (closed, changes §5 step 5):** Cursor and Claude mirrors are separately authored where mechanics differ (`CLAUDE.md`, `disable-model-invocation`, wait primitives). `.claude/skills/delivery-issue/SKILL.md` is a pointer to the Cursor skill, not a full duplicate (contrast `analyse-issue`, which duplicates procedure text).
 
 Closed in review (additional):
 

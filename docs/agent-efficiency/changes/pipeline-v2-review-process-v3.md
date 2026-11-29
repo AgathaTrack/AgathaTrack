@@ -2,16 +2,16 @@
 title: Pipeline v2 review process v3
 owner: Agent efficiency
 audience: owner
-status: proposed
-status_since: 2026-11-21
-folds_into: docs/agent-efficiency/github-issue-workflow.md
-last_updated: 2026-11-22
+status: in-delivery
+status_since: 2026-11-29
+folds_into: docs/agent-efficiency/github-issue-workflow-wire.md
+last_updated: 2026-11-29
 tags: [agent, pipeline, review]
 ---
 
 # Pipeline v2: review process v3 (spec, revision 3)
 
-**Proposal** (`status: proposed` per [`docs/domains/documentation/standards.md`](../../domains/documentation/standards.md)) — not active in the engine until delivery phases **P1–P6** land and owner accepts. When accepted, this replaces the review lanes in [#2428](https://github.com/AgathaTrack/AgathaTrack/issues/2428) and the convergence rule in [#2385](https://github.com/AgathaTrack/AgathaTrack/issues/2385). It does **not** change `Stage` values or `Blocked` reasons.
+**In delivery** — **P4 live** (PIPE-V2-D-REV3-012 round model). Phases **P5–P6** remain open; see wire decision log and this change doc until folded. When accepted, this replaces the review lanes in [#2428](https://github.com/AgathaTrack/AgathaTrack/issues/2428) and the convergence rule in [#2385](https://github.com/AgathaTrack/AgathaTrack/issues/2385). It does **not** change `Stage` values or `Blocked` reasons.
 
 Canonical pointer while proposed: [`github-issue-workflow.md`](../github-issue-workflow.md) §Pipeline v2 (shipped behaviour).
 
