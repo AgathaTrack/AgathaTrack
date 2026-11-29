@@ -229,9 +229,10 @@ test('apply launch: a dry run never starts a run', async () => {
 });
 
 test('apply set-stage In progress leaves the acked record', async () => {
-  const { sent, ctx: c } = ctx({ facts: { launch: { runId: 'r9' } } });
-  await applyAction({ action: { type: 'set-stage', to: 'In progress', row: 'ready.launched' }, ctx: c });
+  const { sent, ctx: c } = ctx({ assignees: ['pawpet-bot'], facts: { launch: { busy: true, runId: 'r9' } } });
+  const result = await applyAction({ action: { type: 'set-stage', to: 'In progress', row: 'ready.launched' }, ctx: c });
   assert.match(sent[0].body.body, /v2:launch-acked run=r9/);
+  assert.ok(!result.applied.includes('unassign:pool'), 'ready.launched must not clear the delivery holder (#2764)');
 });
 
 test('launchIssue: busy label, run, and cleanup when the API fails', async () => {
