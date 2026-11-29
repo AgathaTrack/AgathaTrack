@@ -424,6 +424,23 @@ test('set-blocked removes busy when the agent escalates or asks a question', asy
   assert.ok(sent.some((c) => c.method === 'DELETE' && c.path.endsWith('/labels/busy')));
 });
 
+test('set-blocked duplicate-delivery posts the v2 marker and lists PR numbers', async () => {
+  const { sent, restFn } = recorder();
+  await applyAction({
+    action: {
+      type: 'set-blocked',
+      reason: 'question',
+      row: 'progress.duplicate-delivery',
+      detail: { duplicates: [{ base: 'main', numbers: [101, 102] }] },
+    },
+    ctx: ctx({ restFn, fields: pipelineFields }),
+  });
+  const comment = sent.find((c) => c.method === 'POST' && c.path.endsWith('/comments'));
+  assert.ok(comment, 'duplicate-delivery should post a comment');
+  assert.match(comment.body.body, /<!-- v2:duplicate-delivery row=progress.duplicate-delivery -->/);
+  assert.match(comment.body.body, /base `main`: #101, #102/);
+});
+
 test('dry run records the same calls but sends none', async () => {
   const { sent, restFn } = recorder();
   const result = await applyAction({ action: { type: 'request-spec', agent: 'pawpet-bot' }, ctx: ctx({ restFn, dryRun: true }) });

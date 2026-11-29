@@ -523,8 +523,11 @@ function decideInProgress(facts, config) {
   ) {
     return none('progress.busy-grace');
   }
-  // D6: the engine-launched run is the one driver. Two open pipeline PRs on one base is a human call.
-  const duplicates = delivery.engineLaunched ? duplicateDeliveryGroups(facts) : [];
+  // D6: the engine-launched run is the one driver (Method: PR only). Two open pipeline PRs on one base is a human call.
+  const duplicates =
+    (facts.deliveryMethod || 'PR') === 'PR' && delivery.engineLaunched
+      ? duplicateDeliveryGroups(facts)
+      : [];
   if (duplicates.length > 0) {
     return setBlocked('question', 'progress.duplicate-delivery', { duplicates });
   }

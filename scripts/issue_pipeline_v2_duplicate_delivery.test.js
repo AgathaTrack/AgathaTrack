@@ -73,6 +73,14 @@ test('a closed or non-pipeline PR does not count as a duplicate', () => {
   );
 });
 
+test('light-plan with two open PRs on the same base does not set duplicate-delivery', () => {
+  const action = decide(
+    inProgress([pr(501, 'main'), pr(502, 'main')], { deliveryMethod: 'light-plan' }),
+    config,
+  );
+  assert.notEqual(action.row, 'progress.duplicate-delivery');
+});
+
 test('the duplicate hold does not apply to a hand-driven issue', () => {
   const action = decide(
     inProgress([pr(401, 'main'), pr(402, 'main')], {
