@@ -3,7 +3,7 @@ title: GitHub issue workflow — behaviour
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-28
+last_updated: 2026-11-29
 tags: [documentation, github-issues, automation, pipeline-v2]
 ---
 # Issue pipeline — behaviour
@@ -77,7 +77,7 @@ rule (PIPE-V2-D-TICK-001). The planned tick changes are in
 | In Main | umbrella: a sub-issue is not In Main, In UAT or Done | stays, `main.umbrella-waiting`. Checked before intent review, acceptance and the UAT check, so none of them runs for it |
 | In Main | that same flag-off path, and the newest successful `deploy-uat.yml` run's commit contains the latest merge into `main` | → In UAT |
 | In Main | `aat.enabled` is on, both fields exist, and the issue is not a follow-up | acceptance must pass for the latest merge into `main` (`aatSatisfied`) and that merge must be in the newest successful UAT deploy. No intent-review doorbell |
-| In UAT | the newest successful `deploy-prod.yml` run's commit contains it | → Done, issue closed, `in-prod` added |
+| In UAT | the newest successful `deploy-prod.yml` run's commit contains it | → Done, issue closed (`busy` removed). **PIPE-AAT-D-016:** the engine does not add `in-prod`; Done plus close is the signal for v2-tracked issues. Legacy handlers may still close non-v2 issues without the label |
 | none | a follow-up (see below) of depth 1 or 2 | → To do; deeper → Backlog |
 | In progress / In Main / In UAT | the issue was closed (as completed) before Done, for example by a merge | reopened once (`v2:reopened` comment); a second close, a `not_planned` close and a `manual-only` issue are left alone |
 | any | an AGENTS.md escalation item is hit | stays, `Blocked=decision` |
@@ -188,9 +188,9 @@ issue (`ownedByV2Engine` in `issue-agent-handlers.js`).
 | `queued` | the engine could not start the assigned runner (Claude WIP cap); retry on the next tick; spec/review agents clear it via `clear-queued` at session start (keeps `busy`); `finish-work` clears both when ending work |
 | `manual-only` | hand-driven; the engine and autonomous implementation never touch it |
 | `needs-owner` | only on execute-plan control issues, where the runtime reads it; not an issue-pipeline state |
-| `in-prod` | added by the engine when an issue reaches Done |
 | `bug` / `feature` / `task` | issue form type; the Definition of Ready is checked per form |
-| `AAT-progress` / `AAT-passed` / `AAT-failed` | Agent Acceptance (`/AgentAcceptance`); see [github-labels.md](./github-labels.md) |
+
+**Retired labels (may still appear on old issues):** **`in-prod`** — PIPE-AAT-D-016: not added on the v2 Done path. **`AAT-progress` / `AAT-passed` / `AAT-failed`** — PIPE-AAT-D-015: not written by the pipeline CLI. Acceptance state is the org **`Acceptance`** field; the verdict record is the `<!-- v2:aat … -->` marker on the agent comment ([github-labels.md](./github-labels.md) §Agent acceptance).
 
 ### Umbrella issues (PIPE-UMB-D-001)
 
@@ -207,8 +207,8 @@ An **umbrella** is an issue that has GitHub sub-issues. Its own delivery is stil
 
 Holistic acceptance on a **parent** issue. With `aat.enabled` false it stays human- or agent-invoked and does not gate In UAT. With `aat.enabled` true (the repo config since #2448 P4) and both org fields present, it is the engine's blocking gate from **In Main** to **In UAT** for issues that are not follow-ups: `aatSatisfied` for `delivery.lastMergeSha` and `uatContainsLatestMerge` are both required. Follow-ups keep intent review. The production-deploy guard stays on #2424.
 
-1. **Eligibility:** Parent issues only — not bodies with `<!-- v2:follow-up of=#n -->`.
-2. **Labels:** human-facing; `aat-start` ensures labels and sets `AAT-progress`; `aat-pass` / `aat-fail` update labels after the comment (REST via `github_issue_workflow.js`, not `gh issue edit`). The engine does not read the labels. **Token:** `GH_TOKEN` or `PAWPET_CLAUDE_TOKEN` in agent sessions. Agents never write `Stage`, `Acceptance`, or `Acceptance fail reason`.
+1. **Eligibility:** Parent issues only — not bodies with `<!-- v2:follow-up of=#n -->`. **Auto-skip (PIPE-AAT-D-017, PIPE-AAT-D-018):** when `aat.autoSkip.enabled` is true and every changed path across **all merged PRs linked to the issue** matches `aat.autoSkip.globs` with no sensitive paths, the engine skips the blocking acceptance launch for that merge and uses the non-gating intent-review doorbell instead (amends PIPE-AAT-D-005 for that case).
+2. **Verdict CLI:** `aat-pass`, `aat-fail`, and `aat-inconclusive` post the verdict comment and append the `v2:aat` marker (REST via `github_issue_workflow.js`, not `gh issue edit`); they do not add or remove labels. The engine reads the marker and writes org `Acceptance` / `Acceptance fail reason` when the verdict counts; legacy `AAT-*` labels are not used. **Token:** `GH_TOKEN` or `PAWPET_CLAUDE_TOKEN` in agent sessions. Agents never write `Stage`, `Acceptance`, or `Acceptance fail reason` by hand.
 3. **Verdict record:** last line of the verdict comment, `<!-- v2:aat verdict=pass|fail|inconclusive merge=<sha> -->`. A fail includes `reason=scope|implementation|quality`. Pass and inconclusive omit `reason`. `inconclusive` is a verdict, not a reason. A fail without a known reason is ignored. Only a listed agent's comment newer than the engine's latest `v2:aat-launch` for that merge counts.
 4. **INCONCLUSIVE and timeout** share `aat.maxInconclusive` per merge, then `Blocked=stalled` while the issue stays In Main. A launch still inside `aat.timeoutMin` is not relaunched. A timeout is not a fail. A launch that failed to start (`v2:aat-launch … failed=1`) is not an attempt: it is retried on the launch backoff, then `Blocked=launch-failed`. A newer merge releases either hold (§Holds). Verdicts are compared to the latest launch that started.
 5. **Fail paths:** `quality` stays In Main until a newer linked merge into `main`. `quality` relaunches delivery once (`v2:aat-relaunch reason=quality`) to land the small fix as a `Refs` PR; once that relaunch has started, a quiet window sets `Blocked=stalled` (PIPE-AAT-D-020). `scope` and `implementation` return to In progress and stay there until a newer linked merge into `main`. `scope` relaunches delivery once on the existing programme. `implementation` is a `bug` follow-up (`<!-- v2:follow-up of=#parent -->`, `Priority=Urgent` when that field exists) whose PRs also `Refs` the parent. Neither sets `Blocked` while a linked PR is open or, for implementation, while such a follow-up is open.
