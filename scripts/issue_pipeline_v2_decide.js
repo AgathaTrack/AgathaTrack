@@ -583,9 +583,6 @@ function decideInProgress(facts, config) {
     if (!delivery.engineLaunched) {
       return none('progress.hand-driven'); // not started by the engine, so not the engine's to restart
     }
-    if (delivery.mergedNotFinished) {
-      return none('progress.closeout-wait');
-    }
     if (delivery.resumed) {
       return setBlocked('stalled', 'progress.stalled', stalledDetail(facts));
     }
