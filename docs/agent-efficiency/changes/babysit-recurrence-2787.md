@@ -36,7 +36,7 @@ The PR body said the branch was synced at `b9c8c18`. At check time the base was 
 | G1 | The driver was named in a comment only, and no driver run started after it. | R1 and Phase 1c (`METHOD_PROMPTS.PR` tells the run to follow `babysit-plus`). | Shipped, but nothing enforces that a driver actually starts. The run ended after the PR opened. The end-state rule (R3, Phase 1b) is prose only. |
 | G2 | The event trigger did nothing. The dry-run comment shows live dispatch off. | Phase 2 live dispatch; the status note says `AUTO_BABYSIT_LIVE=on` enables it. | Code shipped, flag not on. The status note hides this, so it reads as delivered. |
 | G3 | The fallback is slow. Idle and review-debt both wait `babysitFallbackHours`, which is 4 (`.github/pipeline-agents.json:71`). The two Copilot threads would not trigger a driver until about 22:34 UTC. | Phase 3. | Shipped. The 4-hour threshold is not argued anywhere. |
-| G4 | A sync failure retries at once with no backoff, no abort, and a cap of 10. | Not covered. | **New.** `scripts/universal_babysit.sh:576-578` `continue`s on a sync failure with no limit on repeats. |
+| G4 | A sync failure retries at once with no backoff, no abort, and a cap of 10. | Not covered. | **New.** `scripts/universal_babysit.sh:576-578` `continue`s on a sync failure. Repeats stop only at `MAX_ITERATIONS` (10, line 30). Each retry fails the same way, because the tree is never cleaned. |
 | G5 | A conflicting rebase is left in progress. Every later attempt then fails with "working tree not clean". | Not covered. | **New.** `scripts/babysit_sync_base.sh:166-167` runs `git rebase` and exits with "resolve manually", and nothing aborts it. |
 | G6 | Base drift is not detected or reported by the engine. | Not covered. The PR template asks the author to sync, and nothing checks it. | **New.** |
 | G7 | A manual handoff to another agent leaves no record. The fallback cannot tell a driver is already working the PR, so it could start a second one. | R6 covers PRs nobody is watching. Nothing covers PRs a person has claimed. | **New, and a risk for Phase 3.** |
@@ -50,6 +50,7 @@ Each item is one outcome and should be its own PR, per `atomic-pr-policy.md`.
 
 - In `scripts/universal_babysit.sh`, if `sync_base` fails, run `git rebase --abort` when a rebase is in progress, and put the checkout back on the branch it started from.
 - Count consecutive sync failures. After two, stop the loop. Post one PR comment with the error text and the exact fix (for example "rebase conflict on `<sha>`, resolve and push"). Set `Blocked` on the issue with reason `sync-conflict`.
+- `Blocked` is used here because a person has to resolve the conflict, which the agent cannot do. This follows open question 4 in the parent plan: `Blocked` is for failures an agent cannot recover from. A timeout or an unfinished babysit still hands off to the Phase 3 fallback without `Blocked`. R3 in the parent plan says a handoff records a `Blocked` reason, which conflicts with open question 4. Open question 5 below asks which one applies.
 - Test in `scripts/babysit_sync_base.test.js`: a conflicting sync leaves no rebase in progress and exits after two attempts.
 - No CI gate change. Owner review is still needed.
 
@@ -99,6 +100,7 @@ Pre-PR self-review missed two of the PR's own negative cases, which Copilot then
 2. **P3 marker.** Is a comment marker acceptable, or should claims be a label so they show in the board?
 3. **P5 flag.** Should `AUTO_BABYSIT_LIVE` be turned on once P1 and P2 land, or after a dry-run review of a week?
 4. **Handoffs by people.** Should a person's handoff require the marker, or should the engine detect a human comment on the PR and treat it as a claim?
+5. **R3 vs open question 4 in the parent plan.** R3 says a handoff records a `Blocked` reason. Open question 4 says a timeout hands off without `Blocked`, and `Blocked` is for unrecoverable failure only. Settle which applies before P1 ships. This document assumes open question 4.
 
 ## Immediate action for #2787 (not part of this PR)
 
