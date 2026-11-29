@@ -373,6 +373,18 @@ function acceptanceInMain(facts, config) {
 }
 
 /**
+ * Relaunch markers for one sha, oldest first. The start marker is written before the handoff, and a
+ * handoff that fails adds a failure marker after it. A relaunch started only when the newest marker is
+ * not a failure, so a failed handoff is retried on the backoff, and a started one is never repeated.
+ */
+function relaunchState(relaunches) {
+  const last = relaunches.at(-1) || null;
+  let failedStreak = 0;
+  for (let i = relaunches.length - 1; i >= 0 && relaunches[i].failed; i -= 1) failedStreak += 1;
+  return { started: Boolean(last && !last.failed), failedStreak, last };
+}
+
+/**
  * A `quality` fail: the behaviour matches and only small fixes remain. Delivery is relaunched once to land
  * them as a `Refs` PR, and the issue stays In Main. After that one started relaunch, a quiet window
  * blocks the issue as stalled. Acceptance is never re-run for this sha until a newer merge changes it.
@@ -382,24 +394,24 @@ function qualityFix(facts, config, sha, state) {
   const delivery = facts.delivery || {};
   if ((delivery.openLinkedPrs || 0) > 0) return none('aat.quality-waiting', writes);
   const relaunches = state.relaunches.filter((item) => item.sha === sha && item.reason === 'quality').sort(byTime);
-  const started = relaunches.filter((item) => !item.failed).at(-1) || null;
+  const { started, failedStreak, last } = relaunchState(relaunches);
   if (started) {
     const lastActivity = Number.isFinite(delivery.lastActivityAt) ? delivery.lastActivityAt : 0;
-    if (quietSince(facts, config, Math.max(started.createdAt, lastActivity))) {
+    if (quietSince(facts, config, Math.max(last.createdAt, lastActivity))) {
       return { type: 'set-blocked', reason: 'stalled', row: 'aat.quality-quiet', ...writes };
     }
     return none('aat.quality-waiting', writes);
   }
   if (delivery.busy) return none('aat.quality-busy', writes);
   // A relaunch that could not start is an infrastructure fault: retried on the launch backoff.
-  const failed = relaunches.length;
-  if (failed > config.limits.launchBackoffMin.length) {
+  if (failedStreak > config.limits.launchBackoffMin.length) {
     return { type: 'set-blocked', reason: 'launch-failed', row: 'aat.quality-relaunch-failed', ...writes };
   }
-  if (failed > 0 && facts.now - relaunches.at(-1).createdAt < launchBackoffMs(failed, config)) {
+  if (failedStreak > 0 && facts.now - last.createdAt < launchBackoffMs(failedStreak, config)) {
     return none('aat.quality-backoff', writes);
   }
-  const method = facts.deliveryMethod || 'PR';
+  // Quality remediation is one small PR with Refs: never a plan or an integration method.
+  const method = 'PR';
   const agent = pickAgent(launchableAgents(config, method), facts);
   if (!agent) return { ...noAgent('aat.quality-no-agent'), ...writes };
   return {
@@ -419,17 +431,16 @@ function scopeHold(facts, config, sha) {
   if ((delivery.openLinkedPrs || 0) > 0) return none('aat.scope-waiting');
   // Quality relaunches are counted by qualityFix, never by the scope hold.
   const relaunches = state.relaunches.filter((item) => item.sha === sha && item.reason !== 'quality').sort(byTime);
-  const started = relaunches.some((item) => !item.failed);
+  const { started, failedStreak, last } = relaunchState(relaunches);
   const quiet = quietSince(facts, config, delivery.lastActivityAt);
   if (delivery.busy && quiet) return { type: 'set-blocked', reason: 'stalled', row: 'aat.scope-quiet' };
   if (delivery.busy) return none('aat.scope-busy');
   if (!started) {
     // A relaunch that could not start is an infrastructure fault: retried on the launch backoff.
-    const failed = relaunches.length;
-    if (failed > config.limits.launchBackoffMin.length) {
+    if (failedStreak > config.limits.launchBackoffMin.length) {
       return { type: 'set-blocked', reason: 'launch-failed', row: 'aat.scope-relaunch-failed' };
     }
-    if (failed > 0 && facts.now - relaunches.at(-1).createdAt < launchBackoffMs(failed, config)) {
+    if (failedStreak > 0 && facts.now - last.createdAt < launchBackoffMs(failedStreak, config)) {
       return none('aat.scope-backoff');
     }
     const method = facts.deliveryMethod || 'PR';

@@ -410,6 +410,10 @@ async function applyAction({ action: decided, ctx }) {
         break;
       }
       case 'aat-relaunch': {
+        const reason = action.reason || 'scope';
+        // The start marker is written before the handoff. If this write fails, nothing is launched, so no run
+        // can start without a record of it. A handoff that then fails adds a failure marker after the start.
+        await comment(buildAatRelaunch({ mergeSha: action.mergeSha, failed: false, reason }), 'comment:aat-relaunch');
         let failure = null;
         try {
           if (!ctx.dryRun) {
@@ -417,17 +421,19 @@ async function applyAction({ action: decided, ctx }) {
               agent: action.agent,
               method: action.method,
               scopeRelaunchSha: action.mergeSha,
-              relaunchReason: action.reason || 'scope',
+              relaunchReason: reason,
             });
           }
           calls.push({ method: 'POST', path: 'cursor:/v1/agents', body: { agent: action.agent, method: action.method } });
         } catch (error) {
           failure = error;
         }
-        await comment(
-          buildAatRelaunch({ mergeSha: action.mergeSha, failed: Boolean(failure), reason: action.reason || 'scope' }),
-          failure ? 'comment:aat-relaunch-failed' : 'comment:aat-relaunch',
-        );
+        if (failure) {
+          await comment(
+            buildAatRelaunch({ mergeSha: action.mergeSha, failed: true, reason }),
+            'comment:aat-relaunch-failed',
+          );
+        }
         applied.unshift(`${failure ? 'aat-relaunch-failed' : 'aat-relaunch'}:${action.agent}`);
         break;
       }
