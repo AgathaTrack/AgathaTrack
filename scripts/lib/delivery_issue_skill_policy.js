@@ -24,6 +24,7 @@ const CURSOR_MARKERS = [
   'cursor-subscriptions',
   'progress.babysit-fallback',
   /does \*\*not\*\* end the run/,
+  '## Exit contract',
 ];
 
 /** The skill must point at policy, not copy the base-branch driver table. */

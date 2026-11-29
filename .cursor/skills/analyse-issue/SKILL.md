@@ -67,3 +67,12 @@ The `analyse-only` label is what stops the issue at Ready (PIPE-V2-D-ANALYSE-004
 | Deliver / implement | `deliver` — see [delivery-issue](../delivery-issue/SKILL.md) and `github-issue-workflow-operations.md` §Deliver mission |
 
 Same `issue-pipeline-v2.yml` inputs.
+
+## Exit contract
+
+Terminal states this leg hands back to its caller (`ship-issue` router, or the owner). The router depends on these headings only; the procedure above may change freely while they hold.
+
+| Terminal | Condition | Caller action |
+|----------|-----------|---------------|
+| **Ready** | `Stage` = Ready (engine logs `mission.analyse.complete`) | Hand off to delivery (`delivery-issue` §Intake) |
+| **Blocked** | `Blocked` set with a reason on the issue (human hold `question`, `decision`, `sensitive`, `paused`; or engine hold `no-convergence`, `stalled`) | Stop; human answers, then re-invoke |
