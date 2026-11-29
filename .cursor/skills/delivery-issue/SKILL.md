@@ -15,7 +15,7 @@ disable-model-invocation: true
 - Org **`Stage`** is **Ready** (or **In progress** for `continue delivery #n`).
 - Pawpet board; `ISSUE_PIPELINE_V2` on; not `manual-only`.
 - **`Method:`** from **`## Delivery plan`** when present (`PR`, `light-plan`, `execute-plan`); absent section or line defaults to **`PR`** (same as `deliveryMethod()`).
-- Umbrella (sub-issues): report blockers; do not delegate on the parent (PIPE-UMB-D-001).
+- Umbrella (sub-issues): report blockers; do not delegate on the parent (PIPE-UMB-D-001). Child slices deliver on **sub-issues** only; the parent's last direct delivery is its own consolidation PR (e.g. S14 on #2717). The orchestrator **supervises** open child PRs (`Refs #parent` + `Refs #child`); do **not** resume engine delivery on the parent while child sub-issues have in-flight pipeline PRs, and do **not** open another `Refs #parent` delivery PR — that retriggers `progress.duplicate-delivery` before the rollup guard (D1, D6).
 
 ## Intake (label order)
 

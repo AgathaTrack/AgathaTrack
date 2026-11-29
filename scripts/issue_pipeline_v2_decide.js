@@ -534,7 +534,10 @@ function decideInProgress(facts, config) {
     (facts.deliveryMethod || 'PR') === 'PR' && delivery.engineLaunched
       ? duplicateDeliveryGroups(facts)
       : [];
-  if (duplicates.length > 0) {
+  // PIPE-UMB-D-001: child slices deliver on sub-issues; their `Refs #parent` PRs are rollup links,
+  // not a second driver on the umbrella itself (D1). Duplicate-delivery still applies on sub-issues.
+  const umbrellaParent = (facts.umbrella?.children?.length ?? 0) > 0;
+  if (duplicates.length > 0 && !umbrellaParent) {
     return setBlocked('question', 'progress.duplicate-delivery', { duplicates });
   }
   const closeout = decideMergedCloseout(facts, config);

@@ -91,6 +91,16 @@ test('the duplicate hold does not apply to a hand-driven issue', () => {
   assert.notEqual(action.row, 'progress.duplicate-delivery');
 });
 
+test('two child delivery PRs linked to an umbrella parent do not set duplicate-delivery on the parent', () => {
+  const action = decide(
+    inProgress([pr(501, 'main'), pr(502, 'main')], {
+      umbrella: { children: [{ number: 2749, stage: 'In progress' }, { number: 2752, stage: 'In progress' }], blockers: [] },
+    }),
+    config,
+  );
+  assert.notEqual(action.row, 'progress.duplicate-delivery');
+});
+
 test('buildDuplicateDelivery lists the PR numbers and base', () => {
   const text = buildDuplicateDelivery({ duplicates: [{ base: 'main', numbers: [101, 102] }] });
   assert.match(text, /<!-- v2:duplicate-delivery row=progress.duplicate-delivery -->/);
