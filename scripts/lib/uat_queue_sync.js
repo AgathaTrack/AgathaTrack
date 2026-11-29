@@ -157,7 +157,13 @@ async function commitStateMutation({
     if (revisionOf(preSave) !== baseline) {
       continue;
     }
-    if (!ledgerHasLiveContent(nextState) && ledgerHasLiveContent(preSave.state)) {
+    // Only the bootstrap empty-init outcome may be dropped here. Any other
+    // mutation that clears live content (e.g. releasing a stale watcher) must save.
+    if (
+      outcome.initialized === true
+      && !ledgerHasLiveContent(nextState)
+      && ledgerHasLiveContent(preSave.state)
+    ) {
       return finishCommit(
         { ...outcome, skipped: true, reason: 'marker_already_live', initialized: false },
         preSave,
