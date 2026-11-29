@@ -42,6 +42,10 @@ were unwatched until the owner babysat manually or idle reached `babysitFallback
 
 Regression: `issue_pipeline_v2_launch.test.js` (METHOD_PROMPTS.PR) and `check_delivery_issue_skill.js` (delivery skill markers).
 
+## Spin-off PRs (non-delivery)
+
+Exemplar [#2728](https://github.com/AgathaTrack/AgathaTrack/pull/2728): opened during `/babysit-plus` on [#2726](https://github.com/AgathaTrack/AgathaTrack/pull/2726) as a docs inventory snag, with no `Refs #…`, then the session ended. Row 15 applied; engine `progress.babysit-*` never saw the PR because it was not linked to busy [#2717](https://github.com/AgathaTrack/AgathaTrack/issues/2717). **Policy fix (2026-11-29):** [autonomous-pr-policy.md](../autonomous-pr-policy.md) §Driver routing row **14b**, [atomic-pr-policy.md](../atomic-pr-policy.md) §Micro-PR conventions, and babysit skill spin-off sections. Engine unlinked-PR coverage remains a separate decision (R1 scope); `Refs` improves visibility but fallback still waits `babysitFallbackHours` when in-session babysit is skipped.
+
 ## Root causes
 
 Each row cites the file that causes the gap. All seven were read on `main` at the time of writing.

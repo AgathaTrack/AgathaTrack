@@ -3,7 +3,7 @@ title: Autonomous PR Policy
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-28
+last_updated: 2026-11-29
 tags: [agent-efficiency, policy]
 ---
 # Autonomous PR policy (canonical)
@@ -107,10 +107,13 @@ The **babysit skill family** is every agent entry that opens, updates, or merges
 | 12 | User invokes `/babysit-uat` on a PR | `/babysit-uat` | Pre-UAT green on the merge SHA |
 | 13 | User invokes `/babysit-plus` on a PR | `/babysit-plus` | Squash merge |
 | 14 | User invokes `/babysit`, or asks for merge-ready only | `/babysit` | Gate exit `0`, no merge |
+| 14b | Snag, micro-PR, or spin-off PR opened during a session that already has a babysit-family or pipeline-delivery driver on another PR | The **opening run** — on the spin-off use `/babysit-plus` when targeting `main` unless the spin-off itself matches row 2, 4, 8b, or 12 | Squash merge (per spin-off base). **`Refs #<n>`** in the spin-off body for the parent delivery, control, or programme issue |
 | 15 | Agent PR, no invocation, no programme | **None. The user merges** ([`AGENTS.md`](../../AGENTS.md) §Autonomy and merging) | — |
 | — | Any base not listed above, for a programme or pipeline PR | `/babysit-plus`; comment the unexpected base on the issue | Squash merge |
 
-`/babysit-uat` is the driver for rows 2, 4, 8b and 12 only. Plan remedials are owned by row 1 (`tick`), not row 2. Row 2 covers standalone `/e2e-debug` remedials.
+`/babysit-uat` is the driver for rows 2, 4, 8b and 12 only. Plan remedials are owned by row 1 (`tick`), not row 2. Row 2 covers standalone `/e2e-debug` remedials. **Row 14b** applies to PRs the opening run created in that session (snags and spin-offs) and wins over row 15. Do not end the run while any such PR is still open without a driver.
+
+**Spin-off session scope.** A snag or micro-PR is not a handoff to row 15. The same session babysits each PR it opened through that PR’s “Ends at” column before the run’s final message. `Refs` on the spin-off links it to the parent issue for engine idle and review-debt babysit ([issue-pipeline-babysit-gap.md](./plans/issue-pipeline-babysit-gap.md) §Spin-off PRs); it does not replace in-session babysit (fallback waits `babysitFallbackHours`).
 
 **Execute-plan v1 (historical).** Not in the table above: intermediate phase PRs → `/babysit-plus`; final programme PR to `main` → `/babysit-uat`. Skills mark these "v1 only". v2 supersedes them with row 1.
 
