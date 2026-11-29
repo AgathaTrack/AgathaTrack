@@ -3,7 +3,7 @@ title: Atomic Pr Policy
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-08-22
+last_updated: 2026-11-29
 tags: [agent-efficiency, policy]
 ---
 # Atomic PR policy (canonical)
@@ -92,6 +92,7 @@ Parallel agents use an integration branch → one PR to `main`. Atomicity applie
 - Branch: `cursor/snag-<short-description>-94a2` (or your agent suffix)
 - Title: `snag: <what>` — one-line outcome
 - Target: `main` directly when CI green
+- **Driver:** the merge-authorized run that opened the micro-PR babysits it through merge ([autonomous-pr-policy.md](./autonomous-pr-policy.md) §Driver routing row **14b**). Parent issue linkage: policy §Spin-off session scope (`Refs` only when appropriate). Do not open a micro-PR and end the session — row 15 applies only when no driver matched.
 - Optional label: `snag` (see [github-labels.md](./github-labels.md))
 
 ### Never

@@ -17,6 +17,7 @@ const LIMIT_KEYS = [
   'ackWindowMin',
   'stalledInactivityHours',
   'babysitFallbackHours',
+  'busyReleaseGraceMin',
   'noConvergenceVotes',
   'followUpMaxDepth',
 ];

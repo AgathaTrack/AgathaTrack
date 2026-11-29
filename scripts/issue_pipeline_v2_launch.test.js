@@ -10,6 +10,7 @@ const {
   deliveryMethod,
   deliveryMethodProgrammeMismatch,
   METHOD_PROMPTS,
+  RESUME_DELIVERY_NOTE,
   doorbellRingFailed,
   launchIssue,
   STAGE_PROMPTS,
@@ -63,6 +64,15 @@ test('METHOD_PROMPTS.PR names babysit-plus driver routing', () => {
   assert.doesNotMatch(METHOD_PROMPTS.PR, /babysit-uat/);
 });
 
+test('METHOD_PROMPTS.PR names finish-work with delivery PR', () => {
+  assert.match(METHOD_PROMPTS.PR, /finish-work --issue <n> --pr/);
+});
+
+test('resume delivery note requires an exit comment and finish-work --pr', () => {
+  assert.match(RESUME_DELIVERY_NOTE, /finish-work --issue/);
+  assert.match(RESUME_DELIVERY_NOTE, /Before you end the turn/);
+});
+
 test('METHOD_PROMPTS.PR requires in-session babysit through merge or explicit handoff', () => {
   assert.match(METHOD_PROMPTS.PR, /After you open the PR, do not finish yet/);
   assert.match(METHOD_PROMPTS.PR, /babysit_pr_reviews\.js wait/);
@@ -104,7 +114,11 @@ test('launch facts: newest engine record decides, acked clears, others are ignor
   assert.equal(deriveLaunchFacts({ ...base, comments: [started, failed] }).lastFailureAt, Date.parse(at(2)));
   assert.equal(deriveLaunchFacts({ ...base, comments: [started, failed] }).runId, undefined);
   const acked = note(buildLaunchAcked({ runId: 'r1' }), 3);
-  assert.deepEqual(deriveLaunchFacts({ ...base, labels: ['busy'], comments: [started, failed, acked] }), { failures: 1, busy: true });
+  assert.deepEqual(deriveLaunchFacts({ ...base, labels: ['busy'], comments: [started, failed, acked] }), {
+    failures: 1,
+    busy: true,
+    deliveryAgentId: 'cursor-a',
+  });
   const forged = note(buildLaunchRecord({ runId: 'evil', agent: 'cursor-a', purpose: 'delivery' }), 9, 'someone');
   assert.equal(deriveLaunchFacts({ ...base, comments: [started, forged] }).runId, 'r1', 'only engine comments count');
 });

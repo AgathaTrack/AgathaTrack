@@ -1,6 +1,8 @@
 'use strict';
 
-const { listLinkedPrs } = require('../issue_pipeline_v2_release');
+const { rest } = require('../../.github/scripts/github-project-lib');
+const { listLinkedPrs, normalizeListLinkedPrsResult } = require('../issue_pipeline_v2_release');
+const { fetchAllPages } = require('../issue_pipeline_v2_comments');
 const { lastMainMergeShaFromLinkedPrs, validateMergeSha } = require('./github_issue_workflow_aat');
 const { resolveToken } = require('./execute_plan_github');
 
@@ -24,12 +26,26 @@ async function resolveAatMergeSha(opts) {
     );
   }
   const listFn = opts.listLinkedPrs || listLinkedPrs;
-  const prs = await listFn({
+  const restFn = opts.restFn || rest;
+  const base = `/repos/${encodeURIComponent(opts.owner)}/${encodeURIComponent(opts.repo)}`;
+  const comments =
+    opts.comments ||
+    (await fetchAllPages({
+      path: `${base}/issues/${opts.issueNumber}/comments`,
+      token,
+      restFn,
+    }));
+  const linked = await listFn({
     owner: opts.owner,
     repo: opts.repo,
     issueNumber: opts.issueNumber,
     token,
+    restFn,
+    comments,
+    stage: opts.stage || 'In Main',
+    searchMemo: opts.searchMemo,
   });
+  const { prs } = normalizeListLinkedPrsResult(linked);
   return lastMainMergeShaFromLinkedPrs(prs);
 }
 

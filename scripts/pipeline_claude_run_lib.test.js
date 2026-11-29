@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { buildStageTask, acceptanceEvidence } = require('./pipeline_claude_run_lib');
-const { METHOD_PROMPTS, STAGE_PROMPTS } = require('./issue_pipeline_v2_launch');
+const { METHOD_PROMPTS, RESUME_DELIVERY_NOTE, STAGE_PROMPTS } = require('./issue_pipeline_v2_launch');
 const { verify } = require('./pipeline_claude_verify');
 const { loadConfig } = require('./issue_pipeline_v2_config');
 
@@ -40,6 +40,12 @@ test('an acceptance task without a full merge sha is refused', () => {
 test('delivery keeps the method prompt and needs no merge sha', () => {
   assert.equal(buildStageTask({ stage: undefined, method: 'PR', prompts: STAGE_PROMPTS, number: 7 }), METHOD_PROMPTS.PR);
   assert.equal(buildStageTask({ stage: 'babysit', method: 'PR', prompts: STAGE_PROMPTS, number: 7 }), METHOD_PROMPTS.PR);
+});
+
+test('resume delivery appends the exit-comment note', () => {
+  const task = buildStageTask({ stage: 'In progress', method: 'PR', prompts: STAGE_PROMPTS, number: 7, purpose: 'resume' });
+  assert.match(task, /finish-work --issue/);
+  assert.ok(task.includes(RESUME_DELIVERY_NOTE));
 });
 
 test('a real stage prompt is filled, never sent with a placeholder', () => {

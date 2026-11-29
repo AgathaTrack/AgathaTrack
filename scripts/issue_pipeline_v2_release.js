@@ -5,65 +5,28 @@
  * read, nothing is written: linked pull requests, the definition-of-done checklist, the engine's
  * own resume / intent-review markers, and what UAT and production have deployed.
  *
- * A pull request is "linked" to an issue when its body says `Refs|Closes|Fixes|Resolves #<n>` and
- * it shows up in the issue's timeline (a cross-reference). The merge that counts is a merge into
- * `main`; a phase PR merged into an integration branch is only open or closed work.
+ * A pull request is "linked" when its body or title says `Refs|Closes|Fixes|Resolves #<n>` after
+ * discovery from the timeline, issue comments, `v2:delivered` markers, or a bounded search (PIPE-V2-D-LINK-001).
+ * The merge that counts is a merge into `main`; a phase PR merged into an integration branch is only open or closed work.
  */
 
 const { rest } = require('../.github/scripts/github-project-lib');
 const { PullFilesOverflow } = require('./lib/execute_plan_github');
 const { fetchAllPages } = require('./issue_pipeline_v2_comments');
 const { parseLaunchComment } = require('./issue_pipeline_v2_launch');
+const {
+  linksIssue,
+  listLinkedPrs,
+  deriveResumedExitSilent,
+  buildProgressFinishChecklist,
+  normalizeListLinkedPrsResult,
+} = require('./lib/list_linked_prs');
 
 const PULL_FILES_LIMIT = 3000;
 
 const RESUME = 'v2:resume';
 const REOPENED = 'v2:reopened';
 const INTENT_REVIEW = 'v2:intent-review';
-
-/** Does `body` link to the issue with a closing or `Refs` keyword? */
-function linksIssue(body, issueNumber) {
-  const pattern = new RegExp(`\\b(?:fixes|closes|resolves|refs)\\s+#${issueNumber}\\b`, 'i');
-  return pattern.test(String(body || ''));
-}
-
-/**
- * Open pull requests that link the issue, and the merges into `main`. `restFn` is injected for tests.
- * @returns {Promise<Array<{number, state, merged, mergedAt, mergeSha, base, author, updatedAt}>>}
- */
-async function listLinkedPrs({ owner, repo, issueNumber, token, restFn = rest }) {
-  const base = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
-  const timeline = await fetchAllPages({ path: `${base}/issues/${issueNumber}/timeline`, token, restFn });
-  const numbers = new Set();
-  for (const event of timeline) {
-    const source = event.event === 'cross-referenced' ? event.source?.issue : null;
-    if (
-      source?.pull_request &&
-      source.repository?.name === repo &&
-      (source.repository?.owner?.login || owner) === owner
-    ) {
-      numbers.add(source.number);
-    }
-  }
-  const prs = [];
-  for (const number of [...numbers].sort((a, b) => a - b)) {
-    const pr = await restFn('GET', `${base}/pulls/${number}`, token);
-    if (!linksIssue(pr.body, issueNumber)) {
-      continue;
-    }
-    prs.push({
-      number,
-      state: pr.state,
-      merged: Boolean(pr.merged),
-      mergedAt: pr.merged_at || null,
-      mergeSha: pr.merge_commit_sha || null,
-      base: pr.base?.ref,
-      author: pr.user?.login,
-      updatedAt: pr.updated_at,
-    });
-  }
-  return prs;
-}
 
 /**
  * Deferred live soaks may stay unticked in delivery DoD without blocking In Main (PIPE-V2-D-SOAK-010).
@@ -303,6 +266,9 @@ module.exports = {
   INTENT_REVIEW,
   linksIssue,
   listLinkedPrs,
+  normalizeListLinkedPrsResult,
+  deriveResumedExitSilent,
+  buildProgressFinishChecklist,
   loadMergedPrChangedPaths,
   dodComplete,
   isDeferredSoakDoDLine,

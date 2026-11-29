@@ -44,7 +44,7 @@ Opening the delivery PR does **not** end the run. Read [babysit-plus/SKILL.md](.
 
 1. **Watch** the linked PR for the whole babysit loop (**Cursor:** `cursor-subscriptions` on CI and review; **Claude Code:** background watch, PR-activity subscription, or `ScheduleWakeup` — see the mirror skill).
 2. **`wait` + triage + CI + merge** — `node scripts/babysit_pr_reviews.js wait --pr <url>` per babysit-plus §0b; complete §0–§7; `babysit_pr_reviews.js gate` exit `0` or allowed `3` before merge.
-3. **Finish** — squash merge, tick delivery DoD, `finish-work`; pre-UAT is async in Actions.
+3. **Finish** — squash merge, tick delivery DoD, `node scripts/github_issue_workflow.js finish-work --issue <n> --pr <merged PR>`; pre-UAT is async in Actions.
 
 Do not stop after the first green CI or right after `create_pr` while the PR is open with pending reviews, unresolved threads, or red required checks.
 
@@ -72,7 +72,7 @@ Do not wake `acceptance` or `release` missions. Subscribe to issue comments and 
 
 ## DoD before `finish-work`
 
-Tick delivery DoD, no open linked `Refs` PRs, merge to `main` when code required, `## Docs` on behaviour PRs, self-review on issue or release PR.
+Tick delivery DoD, no open linked `Refs` PRs, merge to `main` when code required, `## Docs` on behaviour PRs, self-review on issue or release PR. Use `finish-work --pr <n>` so the engine records the delivery PR (`v2:delivered`).
 
 ## Stop
 

@@ -422,6 +422,26 @@ test('In progress: working, resume once, stalled, finished', () => {
   assert.equal(babysitAction.row, 'progress.babysit-fallback');
   const mine = { engineLaunched: true };
   assert.equal(rowOf({ stage, delivery: { ...mine, busy: false } }).type, 'resume');
+  const grace = rowOf({
+    stage,
+    now: NOW,
+    delivery: {
+      ...mine,
+      busy: false,
+      busyReleasedAt: NOW - 5 * MIN,
+      dodComplete: false,
+      openLinkedPrs: 1,
+    },
+  });
+  assert.equal(grace.reason, 'progress.busy-grace');
+  assert.equal(
+    rowOf({
+      stage,
+      now: NOW,
+      delivery: { ...mine, busy: false, busyReleasedAt: NOW - 31 * MIN, dodComplete: false },
+    }).type,
+    'resume',
+  );
   assert.equal(rowOf({ stage, delivery: { ...mine, busy: false, resumed: true } }).reason, 'stalled');
   assert.equal(rowOf({ stage, delivery: { ...mine, busy: true, lastActivityAt: NOW - 25 * 60 * MIN } }).type, 'resume');
   // a hand-driven issue (no engine launch record) is never restarted or blocked by the engine
