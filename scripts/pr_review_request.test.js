@@ -14,6 +14,8 @@ const ENV = {
   CURSOR_API_KEY: 'cursor-key',
   PR_REVIEW_WAIT_MIN: '0.001',
   PR_REVIEW_POLL_SEC: '0.01',
+  CURSOR_LAUNCH_AUDIT_ATTEMPTS: '2',
+  CURSOR_LAUNCH_AUDIT_DELAY_MS: '0',
 };
 
 function pullFixture(overrides = {}) {
@@ -46,7 +48,16 @@ function installFetch({ pull = pullFixture(), copilotStartsAfter = Infinity, clo
     const json = (data, status = 200) => ({ ok: true, status, json: async () => data, text: async () => JSON.stringify(data) });
 
     if (hostname === 'api.cursor.com') {
-      return json({ agent: { id: 'a1', url: 'https://cursor.com/agents/a1' }, run: { id: 'r1' } });
+      if (method === 'POST') {
+        return json({ agent: { id: 'a1', url: 'https://cursor.com/agents/a1' }, run: { id: 'r1' } });
+      }
+      if (method === 'GET' && /\/v1\/agents\/a1\/runs\/r1$/.test(path)) {
+        return json({ id: 'r1', status: 'RUNNING' });
+      }
+      if (method === 'GET' && /\/v1\/agents\/a1$/.test(path)) {
+        return json({ id: 'a1', originalModelName: 'composer-2.5' });
+      }
+      return json({});
     }
     if (method === 'GET' && path === '/repos/o/r/pulls/7') {
       pullPolls += 1;
