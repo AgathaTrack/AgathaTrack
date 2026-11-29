@@ -4,10 +4,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadConfig } = require('./issue_pipeline_v2_config');
 const { decide } = require('./issue_pipeline_v2_decide');
-const { applyAction } = require('./issue_pipeline_v2_apply');
+const { applyAction, buildWrites } = require('./issue_pipeline_v2_apply');
 const { buildIssueFieldPatch, withCurrentValues } = require('./issue_pipeline_v2_fields');
 const { launchIssue } = require('./issue_pipeline_v2_launch');
-const { deriveAatState } = require('./issue_pipeline_v2_acceptance');
+const { deriveAatState, buildAatRelaunch } = require('./issue_pipeline_v2_acceptance');
 const { tick } = require('./issue_pipeline_v2');
 
 const loaded = loadConfig();
@@ -132,10 +132,67 @@ test('each fail reason rewinds or stays, and does not bounce back to In Main', (
     assert.notEqual(held.type, 'resume', reason);
   }
   const quality = gate({ comments: [launch(), fail('quality')], uatContainsLatestMerge: true });
-  assert.equal(quality.reason, 'aat.quality');
+  assert.equal(quality.type, 'aat-relaunch');
   assert.equal(quality.acceptance, 'Failed');
   assert.equal(quality.acceptanceFailReason, 'quality');
   assert.notEqual(quality.to, 'In UAT');
+});
+
+test('quality relaunches delivery once, stays In Main, then stalls when quiet', () => {
+  const relaunchQuality = (minutesAgo) =>
+    comment(ENGINE, `<!-- v2:aat-relaunch merge=${SHA} reason=quality -->`, minutesAgo);
+  const first = gate({ comments: [launch(SHA, 30), fail('quality', SHA, 20)] });
+  assert.equal(first.type, 'aat-relaunch');
+  assert.equal(first.reason, 'quality');
+  assert.equal(first.row, 'aat.quality-relaunch');
+  assert.equal(first.method, 'PR', 'a quality remediation is one PR, never a plan or integration method');
+  assert.equal(first.to, undefined, 'the issue stays In Main');
+  const waiting = gate({ comments: [launch(SHA, 30), fail('quality', SHA, 20), relaunchQuality(10)] });
+  assert.equal(waiting.type, 'none');
+  assert.equal(waiting.reason, 'aat.quality-waiting');
+  // A handoff that failed after its start marker did not start: it is retried on the backoff.
+  const failedHandoff = (minutesAgo) =>
+    comment(ENGINE, `<!-- v2:aat-relaunch merge=${SHA} reason=quality failed=1 -->`, minutesAgo);
+  const backingOff = gate({
+    comments: [launch(SHA, 30), fail('quality', SHA, 20), relaunchQuality(10), failedHandoff(2)],
+  });
+  assert.equal(backingOff.reason, 'aat.quality-backoff');
+  const retried = gate({
+    comments: [launch(SHA, 30), fail('quality', SHA, 20), relaunchQuality(10), failedHandoff(9)],
+  });
+  assert.equal(retried.type, 'aat-relaunch');
+  assert.equal(retried.method, 'PR');
+  const quiet = gate({
+    comments: [launch(SHA, 25 * 60 + 30), fail('quality', SHA, 25 * 60 + 20), relaunchQuality(25 * 60 + 10)],
+    delivery: { ...done, lastActivityAt: NOW - 25 * 60 * 60 * 1000 },
+  });
+  assert.equal(quiet.type, 'set-blocked');
+  assert.equal(quiet.reason, 'stalled');
+  assert.equal(quiet.row, 'aat.quality-quiet');
+  const scope = gate({ stage: 'In progress', comments: [launch(), fail('scope'), relaunchQuality(5)] });
+  assert.equal(scope.type, 'aat-relaunch', 'a quality relaunch does not use up the scope relaunch');
+  assert.equal(scope.row, 'aat.scope-relaunch');
+  assert.equal(
+    buildAatRelaunch({ mergeSha: SHA, reason: 'quality' }).split('\n')[0],
+    `<!-- v2:aat-relaunch merge=${SHA} reason=quality -->`,
+  );
+});
+
+test('a repeated acceptance verdict is not written to the issue again', () => {
+  const parsed = { acceptance: 'Failed', acceptanceFailReason: 'quality' };
+  assert.deepEqual(buildWrites({ action: { type: 'none', acceptance: 'Failed', acceptanceFailReason: 'quality' }, parsed }), {});
+  assert.deepEqual(
+    buildWrites({ action: { type: 'none', acceptance: 'Failed', acceptanceFailReason: 'scope' }, parsed }),
+    { acceptance: 'Failed', acceptanceFailReason: 'scope' },
+    'a changed reason is still written',
+  );
+  assert.deepEqual(
+    buildWrites({
+      action: { type: 'none', acceptance: 'Failed', acceptanceFailReason: 'quality' },
+      parsed: { acceptance: '', acceptanceFailReason: '' },
+    }),
+    { acceptance: 'Failed', acceptanceFailReason: 'quality' },
+  );
 });
 
 test('scope relaunches once; implementation does not relaunch the parent', () => {
@@ -464,6 +521,65 @@ test('apply: thrown acceptance launch posts failed=1 and a rewind does not ack',
   const stateMarker = sent.find((call) => /v2:aat-state/.test(call.body?.body || ''));
   assert.ok(stateMarker, 'acceptance field write posts v2:aat-state');
   assert.ok(sent.indexOf(stateMarker) < sent.indexOf(patch), 'v2:aat-state is posted before the field PATCH');
+});
+
+test('apply: a relaunch records its start before the handoff, and a failed handoff after it', async () => {
+  const fields = {
+    stage: { id: 1, name: 'Stage', options: ['In Main', 'In progress', 'In UAT'] },
+    blocked: { id: 2, name: 'Blocked', options: ['stalled'] },
+    attempts: { id: 3, name: 'Attempts', options: [] },
+    acceptance: { id: 4, name: 'Acceptance', options: ['Pending', 'Passed', 'Failed', 'Manual', 'Skipped'] },
+    acceptanceFailReason: { id: 5, name: 'Acceptance fail reason', options: ['scope', 'implementation', 'quality'] },
+  };
+  const order = [];
+  const restFn = async (method, path, token, body) => {
+    const text = body?.body || '';
+    if (/v2:aat-relaunch/.test(text)) order.push(text.includes('failed=1') ? 'failed-marker' : 'start-marker');
+    return { id: 1, issue_field_values: [] };
+  };
+  const ctx = {
+    owner: 'o', repo: 'r', issueNumber: 7, token: 'pat', config, fields,
+    parsed: { stage: 'In Main', attempts: 0, acceptance: 'Failed', acceptanceFailReason: 'quality' },
+    assignees: [], facts: { delivery: { lastMergeSha: SHA } }, dryRun: false, restFn,
+  };
+  const action = {
+    type: 'aat-relaunch', agent: AGENT, method: 'PR', mergeSha: SHA, reason: 'quality',
+    row: 'aat.quality-relaunch', acceptance: 'Failed', acceptanceFailReason: 'quality',
+  };
+  const ok = await applyAction({
+    action,
+    ctx: {
+      ...ctx,
+      launchFn: async (args) => {
+        order.push('launch');
+        assert.equal(args.relaunchReason, 'quality');
+        assert.equal(args.method, 'PR');
+        return { runId: 'run-q' };
+      },
+    },
+  });
+  assert.deepEqual(order, ['start-marker', 'launch']);
+  assert.equal(ok.applied[0], `aat-relaunch:${AGENT}`);
+  order.length = 0;
+  const failed = await applyAction({
+    action,
+    ctx: { ...ctx, launchFn: async () => { order.push('launch'); throw new Error('down'); } },
+  });
+  assert.deepEqual(order, ['start-marker', 'launch', 'failed-marker']);
+  assert.equal(failed.applied[0], `aat-relaunch-failed:${AGENT}`);
+  order.length = 0;
+  const unwritable = async (method, path, token, body) => {
+    if (/v2:aat-relaunch/.test(body?.body || '')) throw new Error('write down');
+    return { id: 1, issue_field_values: [] };
+  };
+  await assert.rejects(
+    applyAction({
+      action,
+      ctx: { ...ctx, restFn: unwritable, launchFn: async () => { order.push('launch'); return {}; } },
+    }),
+    /write down/,
+  );
+  assert.deepEqual(order, [], 'no run starts when its start marker cannot be written');
 });
 
 test('acceptance launch prompt names the skill, the issue and the sha', async () => {

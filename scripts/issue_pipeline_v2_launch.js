@@ -343,6 +343,7 @@ async function launchIssue({
   config,
   mergeSha,
   scopeRelaunchSha,
+  relaunchReason,
   deps = {},
 }) {
   const { preflightIssue } = deps.safety || require('../.github/scripts/agent-safety-lib');
@@ -390,6 +391,7 @@ async function launchIssue({
       config,
       mergeSha,
       scopeRelaunchSha,
+      relaunchReason,
       deps,
     });
     return { runId: launched.runId, agentUrl: launched.agentUrl || null };

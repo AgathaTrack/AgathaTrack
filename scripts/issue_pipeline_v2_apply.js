@@ -54,6 +54,18 @@ function buildWrites({ action, parsed }) {
   if (Object.prototype.hasOwnProperty.call(action, 'acceptanceFailReason')) {
     writes.acceptanceFailReason = action.acceptanceFailReason;
   }
+  // A repeated verdict on the issue is not written again: no PATCH and no aat-state comment. Both the
+  // value and the fail reason must match, so a changed reason is never dropped.
+  if (parsed && Object.prototype.hasOwnProperty.call(writes, 'acceptance')) {
+    const same = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
+    const reasonUnchanged =
+      !Object.prototype.hasOwnProperty.call(writes, 'acceptanceFailReason') ||
+      same(writes.acceptanceFailReason, parsed.acceptanceFailReason);
+    if (same(writes.acceptance, parsed.acceptance) && reasonUnchanged) {
+      delete writes.acceptance;
+      delete writes.acceptanceFailReason;
+    }
+  }
   return writes;
 }
 
@@ -454,19 +466,30 @@ async function applyAction({ action: decided, ctx }) {
         break;
       }
       case 'aat-relaunch': {
+        const reason = action.reason || 'scope';
+        // The start marker is written before the handoff. If this write fails, nothing is launched, so no run
+        // can start without a record of it. A handoff that then fails adds a failure marker after the start.
+        await comment(buildAatRelaunch({ mergeSha: action.mergeSha, failed: false, reason }), 'comment:aat-relaunch');
         let failure = null;
         try {
           if (!ctx.dryRun) {
-            await ctx.launchFn({ agent: action.agent, method: action.method, scopeRelaunchSha: action.mergeSha });
+            await ctx.launchFn({
+              agent: action.agent,
+              method: action.method,
+              scopeRelaunchSha: action.mergeSha,
+              relaunchReason: reason,
+            });
           }
           calls.push({ method: 'POST', path: 'cursor:/v1/agents', body: { agent: action.agent, method: action.method } });
         } catch (error) {
           failure = error;
         }
-        await comment(
-          buildAatRelaunch({ mergeSha: action.mergeSha, failed: Boolean(failure) }),
-          failure ? 'comment:aat-relaunch-failed' : 'comment:aat-relaunch',
-        );
+        if (failure) {
+          await comment(
+            buildAatRelaunch({ mergeSha: action.mergeSha, failed: true, reason }),
+            'comment:aat-relaunch-failed',
+          );
+        }
         applied.unshift(`${failure ? 'aat-relaunch-failed' : 'aat-relaunch'}:${action.agent}`);
         if (failure) {
           await unassignPoolAgentsOnIssue();

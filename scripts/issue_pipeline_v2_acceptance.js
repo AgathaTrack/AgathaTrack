@@ -69,7 +69,11 @@ function deriveAatState({ comments, engineLogins, agentLogins }) {
       const source = attr.source === 'paths' ? 'paths' : null;
       if (acceptance === 'manual' || acceptance === 'skipped') state.waives.push({ ...item, acceptance, source });
     } else if (kind === 'v2:aat-relaunch') {
-      state.relaunches.push({ ...item, failed: attr.failed === '1' });
+      state.relaunches.push({
+        ...item,
+        failed: attr.failed === '1',
+        reason: String(attr.reason || '').toLowerCase(),
+      });
     }
   }
   return state;
@@ -336,7 +340,7 @@ function acceptanceInMain(facts, config) {
 
   const newest = newestActionable(state, sha);
   if (newest && newest.verdict === 'fail' && newest.reason === 'quality') {
-    return none('aat.quality', { acceptance: 'Failed', acceptanceFailReason: 'quality' });
+    return qualityFix(facts, config, sha, state);
   }
   if (newest && newest.verdict === 'fail' && (newest.reason === 'scope' || newest.reason === 'implementation')) {
     return {
@@ -368,22 +372,75 @@ function acceptanceInMain(facts, config) {
   return none('aat.waiting-verdict');
 }
 
+/**
+ * Relaunch markers for one sha, oldest first. The start marker is written before the handoff, and a
+ * handoff that fails adds a failure marker after it. A relaunch started only when the newest marker is
+ * not a failure, so a failed handoff is retried on the backoff, and a started one is never repeated.
+ */
+function relaunchState(relaunches) {
+  const last = relaunches.at(-1) || null;
+  let failedStreak = 0;
+  for (let i = relaunches.length - 1; i >= 0 && relaunches[i].failed; i -= 1) failedStreak += 1;
+  return { started: Boolean(last && !last.failed), failedStreak, last };
+}
+
+/**
+ * A `quality` fail: the behaviour matches and only small fixes remain. Delivery is relaunched once to land
+ * them as a `Refs` PR, and the issue stays In Main. After that one started relaunch, a quiet window
+ * blocks the issue as stalled. Acceptance is never re-run for this sha until a newer merge changes it.
+ */
+function qualityFix(facts, config, sha, state) {
+  const writes = { acceptance: 'Failed', acceptanceFailReason: 'quality' };
+  const delivery = facts.delivery || {};
+  if ((delivery.openLinkedPrs || 0) > 0) return none('aat.quality-waiting', writes);
+  const relaunches = state.relaunches.filter((item) => item.sha === sha && item.reason === 'quality').sort(byTime);
+  const { started, failedStreak, last } = relaunchState(relaunches);
+  if (started) {
+    const lastActivity = Number.isFinite(delivery.lastActivityAt) ? delivery.lastActivityAt : 0;
+    if (quietSince(facts, config, Math.max(last.createdAt, lastActivity))) {
+      return { type: 'set-blocked', reason: 'stalled', row: 'aat.quality-quiet', ...writes };
+    }
+    return none('aat.quality-waiting', writes);
+  }
+  if (delivery.busy) return none('aat.quality-busy', writes);
+  // A relaunch that could not start is an infrastructure fault: retried on the launch backoff.
+  if (failedStreak > config.limits.launchBackoffMin.length) {
+    return { type: 'set-blocked', reason: 'launch-failed', row: 'aat.quality-relaunch-failed', ...writes };
+  }
+  if (failedStreak > 0 && facts.now - last.createdAt < launchBackoffMs(failedStreak, config)) {
+    return none('aat.quality-backoff', writes);
+  }
+  // Quality remediation is one small PR with Refs: never a plan or an integration method.
+  const method = 'PR';
+  const agent = pickAgent(launchableAgents(config, method), facts);
+  if (!agent) return { ...noAgent('aat.quality-no-agent'), ...writes };
+  return {
+    type: 'aat-relaunch',
+    agent,
+    method,
+    mergeSha: sha,
+    reason: 'quality',
+    row: 'aat.quality-relaunch',
+    ...writes,
+  };
+}
+
 function scopeHold(facts, config, sha) {
   const state = stateOf(facts);
   const delivery = facts.delivery || {};
   if ((delivery.openLinkedPrs || 0) > 0) return none('aat.scope-waiting');
-  const relaunches = state.relaunches.filter((item) => item.sha === sha).sort(byTime);
-  const started = relaunches.some((item) => !item.failed);
+  // Quality relaunches are counted by qualityFix, never by the scope hold.
+  const relaunches = state.relaunches.filter((item) => item.sha === sha && item.reason !== 'quality').sort(byTime);
+  const { started, failedStreak, last } = relaunchState(relaunches);
   const quiet = quietSince(facts, config, delivery.lastActivityAt);
   if (delivery.busy && quiet) return { type: 'set-blocked', reason: 'stalled', row: 'aat.scope-quiet' };
   if (delivery.busy) return none('aat.scope-busy');
   if (!started) {
     // A relaunch that could not start is an infrastructure fault: retried on the launch backoff.
-    const failed = relaunches.length;
-    if (failed > config.limits.launchBackoffMin.length) {
+    if (failedStreak > config.limits.launchBackoffMin.length) {
       return { type: 'set-blocked', reason: 'launch-failed', row: 'aat.scope-relaunch-failed' };
     }
-    if (failed > 0 && facts.now - relaunches.at(-1).createdAt < launchBackoffMs(failed, config)) {
+    if (failedStreak > 0 && facts.now - last.createdAt < launchBackoffMs(failedStreak, config)) {
       return none('aat.scope-backoff');
     }
     const method = facts.deliveryMethod || 'PR';
@@ -453,13 +510,16 @@ function buildAatStateMarker({ acceptance, acceptanceFailReason }) {
   return `<!-- v2:aat-state acceptance=${String(acceptance).toLowerCase()}${reason} -->\nAcceptance field set to **${acceptance}**.`;
 }
 
-function buildAatRelaunch({ mergeSha, failed }) {
+function buildAatRelaunch({ mergeSha, failed, reason = 'scope' }) {
+  const why = reason === 'quality' ? 'quality' : 'scope';
   const marker = failed
-    ? `<!-- v2:aat-relaunch merge=${mergeSha} reason=scope failed=1 -->`
-    : `<!-- v2:aat-relaunch merge=${mergeSha} reason=scope -->`;
+    ? `<!-- v2:aat-relaunch merge=${mergeSha} reason=${why} failed=1 -->`
+    : `<!-- v2:aat-relaunch merge=${mergeSha} reason=${why} -->`;
   const text = failed
-    ? 'Relaunching delivery after the acceptance scope fail failed. It is retried on the launch backoff.'
-    : 'Delivery was relaunched once after an acceptance scope fail. It continues the existing programme.';
+    ? `Relaunching delivery after the acceptance ${why} fail failed. It is retried on the launch backoff.`
+    : why === 'quality'
+      ? 'Delivery was relaunched once after an acceptance quality fail, to land the remaining small fix as a PR with Refs. The issue stays In Main.'
+      : 'Delivery was relaunched once after an acceptance scope fail. It continues the existing programme.';
   return `${marker}\n${text}`;
 }
 
