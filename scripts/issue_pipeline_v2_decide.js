@@ -436,8 +436,11 @@ function decideMergedCloseout(facts, config) {
     delivery.lastActivityAt != null &&
     facts.now - delivery.lastActivityAt >= config.limits.stalledInactivityHours * HOUR;
   if (delivery.closeoutOkForMerge) {
-    if (delivery.busy) {
+    if (delivery.busy && !inactive) {
       return none('progress.working');
+    }
+    if (delivery.busy && inactive) {
+      return setBlocked('stalled', 'progress.stalled', stalledDetail(facts));
     }
     if (!closeoutQuiet) {
       return none('progress.closeout-done-wait');

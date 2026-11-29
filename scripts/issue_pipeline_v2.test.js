@@ -566,7 +566,7 @@ test('merged close-out honours busy and quiet window like resume (#2770)', () =>
     },
   });
   assert.equal(launchWhileBusy.reason, 'progress.working');
-  const stallNeverWhileBusy = rowOf({
+  const stallStaleBusyAfterCloseout = rowOf({
     stage,
     deliveryMethod: 'PR',
     launch: {},
@@ -578,7 +578,49 @@ test('merged close-out honours busy and quiet window like resume (#2770)', () =>
       lastActivityAt: NOW - 25 * 60 * MIN,
     },
   });
-  assert.equal(stallNeverWhileBusy.reason, 'progress.working');
+  assert.deepEqual([stallStaleBusyAfterCloseout.type, stallStaleBusyAfterCloseout.reason], [
+    'set-blocked',
+    'stalled',
+  ]);
+  assert.equal(stallStaleBusyAfterCloseout.detail?.missing, 'busy', '#2783 stale busy after close-out ok');
+  const closeoutHours = legacyConfig.limits.closeoutHours ?? 2;
+  const atQuietBoundary = rowOf({
+    stage,
+    deliveryMethod: 'PR',
+    launch: {},
+    now: NOW,
+    delivery: {
+      ...merged,
+      busy: false,
+      lastActivityAt: NOW - closeoutHours * 60 * MIN,
+    },
+  });
+  assert.deepEqual([atQuietBoundary.type, atQuietBoundary.reason], ['set-blocked', 'stalled']);
+  const underQuietBoundary = rowOf({
+    stage,
+    deliveryMethod: 'PR',
+    launch: {},
+    now: NOW,
+    delivery: {
+      ...merged,
+      busy: false,
+      lastActivityAt: NOW - closeoutHours * 60 * MIN + MIN,
+    },
+  });
+  assert.equal(underQuietBoundary.reason, 'progress.closeout-done-wait');
+  const resumedPastQuiet = rowOf({
+    stage,
+    deliveryMethod: 'PR',
+    launch: {},
+    now: NOW,
+    delivery: {
+      ...merged,
+      busy: false,
+      resumed: true,
+      lastActivityAt: NOW - closeoutHours * 60 * MIN - MIN,
+    },
+  });
+  assert.deepEqual([resumedPastQuiet.type, resumedPastQuiet.reason], ['set-blocked', 'stalled']);
   const inactiveOverride = rowOf({
     stage,
     deliveryMethod: 'PR',
