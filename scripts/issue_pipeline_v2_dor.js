@@ -39,6 +39,42 @@ const CHECKBOX = /^\s*[-*]\s+\[[ xX]\]\s*\S/m;
 const EMPTY = /^(?:_?no response_?|n\/a|tbd|todo|\.\.\.)?$/i;
 const DOC_PATH = /\b(docs\/[A-Za-z0-9_./-]+\.md)\b/g;
 
+/** DoD rows that name post-merge gates (PIPE-V2-D-CLOSE-002 / #2717 S5). Exported for tests. */
+const POST_MERGE_DOD_MARKER = /^\s*[-*]\s+\[[ xX]\]\s*<!--\s*dod:post-merge\s*-->/i;
+const POST_MERGE_DOD_PATTERNS = [
+  /\bpre-?uat\b/i,
+  /\buat\b/i,
+  /\bprod(?:uction)?\b/i,
+  /\bdeploy[-_]/i,
+  /\baat\b/i,
+  /\bacceptance\b/i,
+  /\bin\s+uat\b/i,
+  /\breach(?:es)?\s+(?:in\s+)?uat\b/i,
+  /\bissue\s*#\d+\s+(?:delivered|merged|closed)\b/i,
+];
+
+function isPostMergeDoDMarkerLine(line) {
+  return POST_MERGE_DOD_MARKER.test(String(line || ''));
+}
+
+/** @returns {string[]} offending DoD checkbox lines */
+function findPostMergeDoDRows(dodSectionText) {
+  const bad = [];
+  for (const line of String(dodSectionText || '').split(/\r?\n/)) {
+    if (!/^\s*[-*]\s+\[[ xX]\]\s/.test(line)) {
+      continue;
+    }
+    if (isPostMergeDoDMarkerLine(line)) {
+      continue;
+    }
+    const text = line.replace(/^\s*[-*]\s+\[[ xX]\]\s*/, '');
+    if (POST_MERGE_DOD_PATTERNS.some((re) => re.test(text))) {
+      bad.push(line.trim());
+    }
+  }
+  return bad;
+}
+
 function resolveDocsMarkdown(root, rel) {
   const normalized = String(rel).replace(/\\/g, '/');
   if (!/^docs\/[^/].*\.md$/.test(normalized) || normalized.split('/').includes('..')) {
@@ -110,6 +146,9 @@ function checkDor(body, labels = []) {
     } else if (rule.checkbox && !CHECKBOX.test(text)) {
       missing.push({ section: rule.section, reason: 'no-checkbox' });
     } else if (rule.section === 'Definition of Done') {
+      for (const row of findPostMergeDoDRows(text)) {
+        missing.push({ section: rule.section, reason: 'dod-post-merge-row', detail: row });
+      }
       const root = path.join(__dirname, '..');
       const seen = new Set();
       for (const match of text.matchAll(DOC_PATH)) {
@@ -156,4 +195,13 @@ if (require.main === module) {
   main();
 }
 
-module.exports = { TEMPLATES, parseSections, detectTemplate, checkDor, resolveDocsMarkdown };
+module.exports = {
+  TEMPLATES,
+  parseSections,
+  detectTemplate,
+  checkDor,
+  resolveDocsMarkdown,
+  POST_MERGE_DOD_PATTERNS,
+  findPostMergeDoDRows,
+  isPostMergeDoDMarkerLine,
+};
