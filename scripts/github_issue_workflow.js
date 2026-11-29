@@ -8,6 +8,8 @@
  *   node scripts/github_issue_workflow.js start-work --issue <n> --body "..."
  *   node scripts/github_issue_workflow.js finish-work --issue <n> [--pr <m>]
  *   node scripts/github_issue_workflow.js clear-queued --issue <n>
+ *   node scripts/github_issue_workflow.js add-label --issue <n> --label <name> [--label <name> ...]
+ *   node scripts/github_issue_workflow.js remove-label --issue <n> --label <name> [--label <name> ...]
  *   node scripts/github_issue_workflow.js aat-pass --issue <n> --body-file <path> [--merge <sha>]
  *   node scripts/github_issue_workflow.js aat-fail --issue <n> --body-file <path> --reason scope|implementation|quality [--merge <sha>]
  *   node scripts/github_issue_workflow.js aat-inconclusive --issue <n> --body-file <path> [--merge <sha>]
@@ -23,7 +25,7 @@ const {
   resolveRepository,
 } = require('./lib/execute_plan_project');
 const { createGitHubClient, resolveToken, MissingToken } = require('./lib/execute_plan_github');
-const { parseFlags, readBody } = require('./lib/github_issue_workflow_lib');
+const { parseFlags, readBody, repeatedFlag } = require('./lib/github_issue_workflow_lib');
 const { appendAatMarker, normalizeAatFailReason } = require('./lib/github_issue_workflow_aat');
 const { resolveAatMergeSha } = require('./lib/github_issue_workflow_aat_merge');
 const { editIssueLabels } = require('./lib/github_issue_workflow_labels');
@@ -36,6 +38,8 @@ function usage() {
   node scripts/github_issue_workflow.js start-work --issue <n> [--body text | --body-file path]
   node scripts/github_issue_workflow.js finish-work --issue <n>
   node scripts/github_issue_workflow.js clear-queued --issue <n>
+  node scripts/github_issue_workflow.js add-label --issue <n> --label <name> [--label <name> ...]
+  node scripts/github_issue_workflow.js remove-label --issue <n> --label <name> [--label <name> ...]
 
   aat-pass | aat-inconclusive --issue <n> (--body | --body-file) [--merge <40-char-sha>]
   aat-fail --issue <n> (--body | --body-file) --reason scope|implementation|quality [--merge <40-char-sha>]
@@ -139,6 +143,17 @@ async function main() {
       const client = makeWorkflowClient();
       const labelResult = await editIssueLabels(client, issueNumber, { remove: ['queued'] });
       printJson({ labels: labelResult });
+      break;
+    }
+
+    // Label-only REST edits: editIssueLabels never sends an issue body, so a label change cannot blank it.
+    case 'add-label':
+    case 'remove-label': {
+      const labels = repeatedFlag(rest, 'label');
+      if (labels.length === 0) usage();
+      const client = makeWorkflowClient();
+      const change = cmd === 'add-label' ? { add: labels } : { remove: labels };
+      printJson(await editIssueLabels(client, issueNumber, change));
       break;
     }
 
