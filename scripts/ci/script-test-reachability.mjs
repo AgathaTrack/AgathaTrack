@@ -15,6 +15,20 @@
 export const CI_REACHED = Object.freeze([
   {
     workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/babysit_sync_base.test.js',
+    covers: Object.freeze([
+      'scripts/babysit_sync_base.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/check_analyse_issue_skill.test.js',
+    covers: Object.freeze([
+      'scripts/check_analyse_issue_skill.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
     needle: 'scripts/check_babysit_skill_family.test.js',
     covers: Object.freeze([
       'scripts/check_babysit_skill_family.test.js',
@@ -32,6 +46,20 @@ export const CI_REACHED = Object.freeze([
     needle: 'scripts/check_cpanel_startup_entry.test.js',
     covers: Object.freeze([
       'scripts/check_cpanel_startup_entry.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/check_docs_canonical.test.js',
+    covers: Object.freeze([
+      'scripts/check_docs_canonical.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/check_docs_canonical_instructions.test.js',
+    covers: Object.freeze([
+      'scripts/check_docs_canonical_instructions.test.js',
     ]),
   },
   {
@@ -57,6 +85,13 @@ export const CI_REACHED = Object.freeze([
   },
   {
     workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/check_ship_issue_skill.test.js',
+    covers: Object.freeze([
+      'scripts/check_ship_issue_skill.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
     needle: 'scripts/ci/assert-ci-gate.test.js',
     covers: Object.freeze([
       'scripts/ci/assert-ci-gate.test.js',
@@ -71,9 +106,86 @@ export const CI_REACHED = Object.freeze([
   },
   {
     workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/ci/classify-uat-smoke-failure.test.js',
+    covers: Object.freeze([
+      'scripts/ci/classify-uat-smoke-failure.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/ci/evaluate-uat-queue-recovery.test.js',
+    covers: Object.freeze([
+      'scripts/ci/evaluate-uat-queue-recovery.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/ci/uat-post-deploy-smoke.test.js',
+    covers: Object.freeze([
+      'scripts/ci/uat-post-deploy-smoke.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/ci/uat-promote-tag-job-skipped.test.js',
+    covers: Object.freeze([
+      'scripts/ci/uat-promote-tag-job-skipped.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/cursor_launch_model_audit.test.js',
+    covers: Object.freeze([
+      'scripts/cursor_launch_model_audit.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
     needle: 'scripts/execute_plan_runtime.test.js',
     covers: Object.freeze([
       'scripts/execute_plan_runtime.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/lib/aat_autoskip_eligibility.test.js',
+    covers: Object.freeze([
+      'scripts/lib/aat_autoskip_eligibility.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/lib/aat_prod_gate.test.js',
+    covers: Object.freeze([
+      'scripts/lib/aat_prod_gate.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/lib/auto_babysit_scope.test.js',
+    covers: Object.freeze([
+      'scripts/lib/auto_babysit_scope.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/lib/cursor_implementation_model.test.js',
+    covers: Object.freeze([
+      'scripts/lib/cursor_implementation_model.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/lib/cursor_launch_model_audit_lib.test.js',
+    covers: Object.freeze([
+      'scripts/lib/cursor_launch_model_audit_lib.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/lib/dependabot_batch_payload.test.js',
+    covers: Object.freeze([
+      'scripts/lib/dependabot_batch_payload.test.js',
     ]),
   },
   {
@@ -128,6 +240,27 @@ export const CI_REACHED = Object.freeze([
   },
   {
     workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/uat_coordinator_bootstrap.test.js',
+    covers: Object.freeze([
+      'scripts/uat_coordinator_bootstrap.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/uat_deploy_run_resolve.test.js',
+    covers: Object.freeze([
+      'scripts/uat_deploy_run_resolve.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/uat_queue_apply.test.js',
+    covers: Object.freeze([
+      'scripts/uat_queue_apply.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
     needle: 'scripts/validate_eslint.test.js',
     covers: Object.freeze([
       'scripts/validate_eslint.test.js',
@@ -142,40 +275,21 @@ const PREPUSH_ONLY =
 export const ALLOWLIST = Object.freeze([
   { path: 'scripts/babysit_merge_preflight.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/babysit_pr_reviews.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/babysit_sync_base.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/ccr_gh_shim.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/check_analyse_issue_skill.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/check_cursor_fast_model_ban.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/check_docs_canonical.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/check_docs_canonical_instructions.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/check_ship_issue_skill.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/ci/classify-uat-smoke-failure.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/ci/detect-deploy-package-changed.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/ci/evaluate-uat-promote-hold.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/ci/evaluate-uat-queue-recovery.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/ci/prod-post-deploy-smoke.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/ci/public-access-smoke-lib.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/ci/resolve-promote-commit-sha.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/ci/uat-post-deploy-smoke.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/ci/uat-promote-tag-job-skipped.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/cursor_launch_model_audit.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/db/migration-governance-lib.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/db/normalize-schema-dump.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/db/regenerate-canonical.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/lib/aat_autoskip_eligibility.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/lib/aat_prod_gate.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/lib/auto_babysit_scope.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/lib/cursor_implementation_model.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/lib/cursor_launch_model_audit_lib.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/lib/dependabot_batch_payload.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/lib/env_proxy_agent_clis.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/lib/env_proxy_reexec.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/lib/pr_review_request_lib.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/pr_review_request.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/uat_coordinator_bootstrap.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/uat_coordinator_payload.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/uat_deploy_run_resolve.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/uat_queue_apply.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/uat_queue_runtime.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/uat_queue_sync.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/validate_openapi.test.js', reason: PREPUSH_ONLY, issue: 2750 },
