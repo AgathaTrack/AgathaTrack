@@ -38,18 +38,16 @@ function scanRepoForForbiddenFastModelId(repoRoot = path.join(__dirname, '..', '
   function walk(relDir) {
     const abs = path.join(repoRoot, relDir);
     if (!fs.existsSync(abs)) return;
-    for (const name of fs.readdirSync(abs)) {
+    for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
+      const name = entry.name;
       if (name === 'node_modules' || name === '.git') continue;
       const rel = path.posix.join(relDir.split(path.sep).join('/'), name);
       const full = path.join(repoRoot, rel);
-      let stat;
-      try {
-        stat = fs.lstatSync(full);
-      } catch {
+      if (entry.isDirectory()) {
+        walk(rel);
         continue;
       }
-      if (stat.isDirectory()) {
-        walk(rel);
+      if (!entry.isFile()) {
         continue;
       }
       const ext = path.extname(name);
