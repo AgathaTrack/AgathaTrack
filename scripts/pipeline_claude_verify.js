@@ -2,10 +2,12 @@
 'use strict';
 
 /**
- * Last step of pipeline-claude-run.yml: fail the job when the Claude run left no comment and no
- * reaction on the issue since it started. A failed job is `status() === 'failed'` in
- * `scripts/pipeline_runners/claude.js`, so the next live tick reassigns the pickup instead of
- * waiting out the timeout behind `busy` (soak-6, #2485). Reads only; prints no secret.
+ * Last step of pipeline-claude-run.yml: fail the job when the Claude run left no trace the engine
+ * accepts since it started. On a shared login that is a signed verdict naming the run's agent and
+ * nonce (PIPE-V2-D-DONE-001); a comment or a reaction is not enough. A failed job is
+ * `status() === 'failed'` in `scripts/pipeline_runners/claude.js`. The engine reassigns on that status
+ * only for spec and review (`doorbellRingFailed`, soak-6, #2485); other stages wait on `busy`.
+ * Reads only; prints no secret.
  */
 
 const { parseRepo } = require('../.github/scripts/github-project-lib');

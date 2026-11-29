@@ -7,14 +7,14 @@
 
 const fs = require('fs');
 const { parseRepo } = require('../.github/scripts/github-project-lib');
-const { loadConfig, resolveAgent } = require('./issue_pipeline_v2_config');
+const { loadConfig, resolveAgent, isSharedActsAs } = require('./issue_pipeline_v2_config');
 const { STAGE_PROMPTS, stagePromptsForConfig } = require('./issue_pipeline_v2_launch');
 const { listIssueComments } = require('./issue_pipeline_v2_comments');
 const {
-  DOORBELL_STAGES,
   buildStageTask,
   findRequestComment,
   reactionHint,
+  reactionHintApplies,
   buildClaudeArgs,
 } = require('./pipeline_claude_run_lib');
 
@@ -83,9 +83,11 @@ async function main() {
   appendEnv('PIPELINE_RUN_STARTED_AT', new Date().toISOString());
 
   // Reaction path only (a login with one pool id): name the comment and the exact command, so the
-  // vote does not depend on the run finding the comment id itself (soak-6, #2485).
+  // vote does not depend on the run finding the comment id itself (soak-6, #2485). A shared login
+  // gets no hint: its reactions are not read, and it votes by signed verdict only.
   let hint = '';
-  if (stage && DOORBELL_STAGES.has(stage) && prompts === STAGE_PROMPTS) {
+  const shared = isSharedActsAs(config, agent.actsAs);
+  if (reactionHintApplies({ stage, usesStagePrompts: prompts === STAGE_PROMPTS, shared })) {
     try {
       const comments = await listIssueComments({ owner, repo, issueNumber, token });
       const request = findRequestComment({ comments, stage, engineLogins: config.engine.logins });
