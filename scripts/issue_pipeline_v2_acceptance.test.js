@@ -166,17 +166,18 @@ test('quality relaunches delivery once, waits while its fix PR is open, and stal
 });
 
 test('a newer merge into main clears a quality hold instead of waiting on the old fail', () => {
+  const relaunched = (minutesAgo) => comment(ENGINE, `<!-- v2:aat-relaunch merge=${SHA} reason=quality -->`, minutesAgo);
   const held = gate({
     acceptance: 'Failed',
     acceptanceFailReason: 'quality',
-    comments: [launch(SHA, 30), fail('quality', SHA, 20)],
+    comments: [launch(SHA, 30), fail('quality', SHA, 20), relaunched(10)],
   });
   assert.equal(held.reason, 'aat.quality-waiting', 'the hold applies to the merge it was filed for');
   const newer = gate({
     acceptance: 'Failed',
     acceptanceFailReason: 'quality',
     delivery: { ...done, lastMergeSha: SHA2 },
-    comments: [launch(SHA, 30), fail('quality', SHA, 20)],
+    comments: [launch(SHA, 30), fail('quality', SHA, 20), relaunched(10)],
   });
   assert.equal(newer.type, 'aat-reset');
   assert.equal(newer.row, 'aat.reset');
