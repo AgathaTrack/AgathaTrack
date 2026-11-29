@@ -81,6 +81,112 @@ test('auditCursorLaunchModel flags fast via originalModelName on agent GET', asy
   );
 });
 
+test('assertCursorLaunchServedNotFast keeps polling when only non-authoritative model id is present', async () => {
+  let agentGets = 0;
+  const prevAttempts = process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS;
+  const prevDelay = process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS;
+  process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS = '5';
+  process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS = '0';
+  try {
+    const fetchFn = async (url) => ({
+      ok: true,
+      text: async () => {
+        if (url.includes('/runs/')) {
+          return JSON.stringify({ status: 'RUNNING' });
+        }
+        agentGets += 1;
+        if (agentGets < 2) {
+          return JSON.stringify({ id: 'bc-a', model: { id: 'composer-2.5' } });
+        }
+        return JSON.stringify({ id: 'bc-a', model: { id: 'composer-2.5' }, originalModelName: 'composer-2.5-fast' });
+      },
+    });
+    await assert.rejects(
+      () =>
+        assertCursorLaunchServedNotFast({
+          apiKey: 'k',
+          launched: { agent: { id: 'bc-a' }, run: { id: 'run-b' } },
+          fetchFn,
+          launcher: 'test',
+        }),
+      /composer-2\.5-fast/,
+    );
+    assert.equal(agentGets, 2);
+  } finally {
+    if (prevAttempts === undefined) delete process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS;
+    else process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS = prevAttempts;
+    if (prevDelay === undefined) delete process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS;
+    else process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS = prevDelay;
+  }
+});
+
+test('assertCursorLaunchServedNotFast polls until originalModelName appears', async () => {
+  let agentGets = 0;
+  const prevAttempts = process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS;
+  const prevDelay = process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS;
+  process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS = '5';
+  process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS = '0';
+  try {
+    const fetchFn = async (url) => ({
+      ok: true,
+      text: async () => {
+        if (url.includes('/runs/')) {
+          return JSON.stringify({ status: 'RUNNING' });
+        }
+        agentGets += 1;
+        if (agentGets < 3) {
+          return JSON.stringify({ id: 'bc-a', status: 'CREATING' });
+        }
+        return JSON.stringify({ id: 'bc-a', originalModelName: 'composer-2.5-fast' });
+      },
+    });
+    await assert.rejects(
+      () =>
+        assertCursorLaunchServedNotFast({
+          apiKey: 'k',
+          launched: { agent: { id: 'bc-a' }, run: { id: 'run-b' } },
+          fetchFn,
+          launcher: 'test',
+        }),
+      /composer-2\.5-fast/,
+    );
+    assert.equal(agentGets, 3);
+  } finally {
+    if (prevAttempts === undefined) delete process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS;
+    else process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS = prevAttempts;
+    if (prevDelay === undefined) delete process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS;
+    else process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS = prevDelay;
+  }
+});
+
+test('assertCursorLaunchServedNotFast fails closed when GET never exposes model metadata', async () => {
+  const prevAttempts = process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS;
+  const prevDelay = process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS;
+  process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS = '3';
+  process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS = '0';
+  try {
+    const fetchFn = async () => ({
+      ok: true,
+      text: async () => JSON.stringify({ status: 'RUNNING' }),
+    });
+    await assert.rejects(
+      () =>
+        assertCursorLaunchServedNotFast({
+          apiKey: 'k',
+          launched: { agent: { id: 'bc-a' }, run: { id: 'run-b' } },
+          fetchFn,
+          launcher: 'test',
+        }),
+      /could not verify non-fast served model/,
+    );
+  } finally {
+    if (prevAttempts === undefined) delete process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS;
+    else process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS = prevAttempts;
+    if (prevDelay === undefined) delete process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS;
+    else process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS = prevDelay;
+  }
+});
+
 test('auditCursorLaunchModel exit path when no model fields', async () => {
   const fetchFn = async () => ({
     ok: true,

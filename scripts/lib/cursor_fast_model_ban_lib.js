@@ -92,6 +92,18 @@ function modelHintsIndicateFastSku(modelHints) {
   return false;
 }
 
+/** GET fields that identify the billed SKU; a bare `model` id alone is not enough (AEC-D-009). */
+const AUTHORITATIVE_MODEL_HINT_KEY =
+  /(?:^|\.)(?:originalModelName|original_model_name|modelName|model_name)$/i;
+
+/**
+ * @param {Record<string, unknown>} modelHints
+ */
+function authoritativeLaunchModelMetadataPresent(modelHints) {
+  if (!modelHints || typeof modelHints !== 'object') return false;
+  return Object.keys(modelHints).some((key) => AUTHORITATIVE_MODEL_HINT_KEY.test(key));
+}
+
 /**
  * @param {string} modelId
  * @returns {string}
@@ -99,6 +111,23 @@ function modelHintsIndicateFastSku(modelHints) {
 function assertLaunchModelAllowed(modelId) {
   assertImplementationModelNotFast(modelId);
   return modelId;
+}
+
+const DEFAULT_LAUNCH_AUDIT_ATTEMPTS = 12;
+const DEFAULT_LAUNCH_AUDIT_DELAY_MS = 2000;
+
+function launchAuditRetryConfig() {
+  const attempts = Number(process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS);
+  const delayMs = Number(process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS);
+  return {
+    attempts:
+      Number.isInteger(attempts) && attempts > 0 ? attempts : DEFAULT_LAUNCH_AUDIT_ATTEMPTS,
+    delayMs: Number.isFinite(delayMs) && delayMs >= 0 ? delayMs : DEFAULT_LAUNCH_AUDIT_DELAY_MS,
+  };
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /**
@@ -121,18 +150,44 @@ async function assertCursorLaunchServedNotFast({ apiKey, launched, fetchFn, laun
   if (!apiKey || !agentId || !runId) {
     return;
   }
-  const report = await auditCursorLaunchModel({ apiKey, agentId, runId, fetchFn });
-  if (modelHintsIndicateFastSku(report.modelHints)) {
-    throw new Error(
-      `refusing Cursor launch (${launcher}): served model is composer-2.5-fast for agent ${agentId} — pipeline launch aborted`,
-    );
+  const { attempts, delayMs } = launchAuditRetryConfig();
+  let lastReport = null;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    const report = await auditCursorLaunchModel({ apiKey, agentId, runId, fetchFn });
+    lastReport = report;
+    if (modelHintsIndicateFastSku(report.modelHints)) {
+      throw new Error(
+        `refusing Cursor launch (${launcher}): served model is composer-2.5-fast for agent ${agentId} — pipeline launch aborted`,
+      );
+    }
+    if (authoritativeLaunchModelMetadataPresent(report.modelHints)) {
+      console.log(
+        JSON.stringify({
+          event: 'cursor_launch_model_verified',
+          launcher,
+          agent: agentId,
+          run: runId,
+          attempt,
+          modelHints: report.modelHints,
+        }),
+      );
+      return;
+    }
+    if (attempt < attempts) {
+      await sleep(delayMs);
+    }
   }
+  throw new Error(
+    `refusing Cursor launch (${launcher}): could not verify non-fast served model for agent ${agentId} after ${attempts} GET attempt(s) (last keys: ${JSON.stringify(lastReport?.requests || {})}) — fail closed; originalModelName may be delayed on the API — see pr-review-cost-efficiency.md`,
+  );
 }
 
 module.exports = {
   FAST_ID_MENTION_ALLOWLIST,
   scanRepoForForbiddenFastModelId,
   modelHintsIndicateFastSku,
+  authoritativeLaunchModelMetadataPresent,
   assertLaunchModelAllowed,
   assertCursorLaunchServedNotFast,
+  launchAuditRetryConfig,
 };

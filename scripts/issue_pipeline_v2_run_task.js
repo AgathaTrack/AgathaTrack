@@ -1,0 +1,102 @@
+'use strict';
+
+function launchPrompts() {
+  const { CLOSEOUT_PROMPT, RESUME_DELIVERY_NOTE, METHOD_PROMPTS, fillPrompt } =
+    require('./issue_pipeline_v2_launch');
+  return { CLOSEOUT_PROMPT, RESUME_DELIVERY_NOTE, METHOD_PROMPTS, fillPrompt };
+}
+
+/** Stages with a doorbell task prompt; delivery uses {@link METHOD_PROMPTS} instead. */
+const DOORBELL_STAGES = new Set(['To do', 'In analysis', 'In Main', 'acceptance']);
+
+/** A full commit sha — the only form {@link buildRunTask} accepts for merge or scope-relaunch facts. */
+const MERGE_SHA = /^[0-9a-f]{40}$/;
+
+const RESUME_SECOND_PROGRAMME_SENTENCE = 'Do not open a second PR, plan or integration branch.';
+
+// A blocking acceptance fix (quality, or implementation) is one PR, babysat to merge; no follow-up issues (PIPE-AAT-D-021).
+const SCOPE_RELAUNCH_BLOCKING =
+  'This run follows an acceptance {{reason}} fail for merge {{sha}}. Land the blocking fix as one PR that says Refs (never Closes) for this issue, then babysit that PR with /babysit-plus until it merges. It must not open a second plan or a second integration branch, and must not file follow-up issues for the blocking fix: the merge of that PR re-runs acceptance.';
+
+const SCOPE_RELAUNCH_SCOPE =
+  'This run continues the existing programme after an acceptance scope fail for merge {{sha}}. It must not open a second plan or a second integration branch.';
+
+function validateScopeRelaunchInputs({ scopeRelaunchSha, relaunchReason }) {
+  if (relaunchReason && !['quality', 'implementation', 'scope'].includes(relaunchReason)) {
+    throw new Error(`scope relaunch relaunch_reason must be quality, implementation or scope; refusing: ${relaunchReason}`);
+  }
+  if (relaunchReason && !scopeRelaunchSha) {
+    throw new Error('scope relaunch has relaunch_reason but no scope_relaunch_sha; refusing to start');
+  }
+  if (scopeRelaunchSha) {
+    const sha = String(scopeRelaunchSha);
+    if (!MERGE_SHA.test(sha)) {
+      throw new Error('scope relaunch has no valid scope_relaunch_sha; refusing to start');
+    }
+    if (!relaunchReason) {
+      throw new Error('scope relaunch has scope_relaunch_sha but no relaunch_reason; refusing to start');
+    }
+  }
+}
+
+/**
+ * Extra task text (after the agent payload) for a pipeline v2 launch. Shared by Cursor and Claude runners (#2749).
+ */
+function buildRunTask({
+  prompts,
+  stage,
+  method,
+  purpose,
+  number,
+  mergeSha,
+  mergeDir,
+  mergedPrNumbers,
+  scopeRelaunchSha,
+  relaunchReason,
+}) {
+  validateScopeRelaunchInputs({ scopeRelaunchSha, relaunchReason });
+  const { CLOSEOUT_PROMPT, RESUME_DELIVERY_NOTE, METHOD_PROMPTS, fillPrompt } = launchPrompts();
+
+  const prNumbers = Array.isArray(mergedPrNumbers) ? mergedPrNumbers.join(', ') : mergedPrNumbers;
+  let task;
+
+  if (stage === 'babysit') {
+    task = METHOD_PROMPTS.PR;
+  } else if (stage && DOORBELL_STAGES.has(stage)) {
+    if (stage === 'acceptance') {
+      if (!MERGE_SHA.test(String(mergeSha || ''))) {
+        throw new Error('acceptance run has no valid merge_sha; refusing to start without the merge it judges');
+      }
+      task = fillPrompt(prompts[stage], { number, mergeSha });
+      if (mergeDir) {
+        task = `${task}\n\nThe merge under test is checked out at ${mergeDir}. Read the behaviour there and do not edit it.`;
+      }
+    } else {
+      task = fillPrompt(prompts[stage], { number, mergeSha });
+    }
+  } else if (purpose === 'closeout') {
+    task = fillPrompt(CLOSEOUT_PROMPT, { number, mergeSha, prNumbers });
+  } else {
+    task = METHOD_PROMPTS[method] || METHOD_PROMPTS.PR;
+    if (purpose === 'resume') {
+      const resumeNote = `${RESUME_DELIVERY_NOTE}\n\n${RESUME_SECOND_PROGRAMME_SENTENCE}`;
+      task = [task, resumeNote].join('\n\n');
+    }
+  }
+
+  if (scopeRelaunchSha) {
+    const scopeNote = relaunchReason === 'scope'
+      ? SCOPE_RELAUNCH_SCOPE.replaceAll('{{sha}}', String(scopeRelaunchSha))
+      : SCOPE_RELAUNCH_BLOCKING.replaceAll('{{reason}}', relaunchReason).replaceAll('{{sha}}', String(scopeRelaunchSha));
+    task = [task, scopeNote].filter(Boolean).join('\n\n');
+  }
+
+  return task;
+}
+
+module.exports = {
+  buildRunTask,
+  validateScopeRelaunchInputs,
+  DOORBELL_STAGES,
+  MERGE_SHA,
+};

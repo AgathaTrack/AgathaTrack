@@ -20,11 +20,9 @@ test('an acceptance task names the merge it judges and where that merge is check
   assert.doesNotMatch(task, /\{\{/);
 });
 
-test('an acceptance task without a checkout of the merge is refused', () => {
-  assert.throws(
-    () => buildStageTask({ stage: 'acceptance', method: 'PR', prompts, number: 7, mergeSha: SHA, mergeDir: '' }),
-    /no checkout of the merge under test/,
-  );
+test('an acceptance task without a checkout omits the worktree sentence', () => {
+  const task = buildStageTask({ stage: 'acceptance', method: 'PR', prompts, number: 7, mergeSha: SHA, mergeDir: '' });
+  assert.doesNotMatch(task, /checked out at/);
 });
 
 test('an acceptance task without a full merge sha is refused', () => {
@@ -46,6 +44,7 @@ test('resume delivery appends the exit-comment note', () => {
   const task = buildStageTask({ stage: 'In progress', method: 'PR', prompts: STAGE_PROMPTS, number: 7, purpose: 'resume' });
   assert.match(task, /finish-work --issue/);
   assert.ok(task.includes(RESUME_DELIVERY_NOTE));
+  assert.match(task, /Do not open a second PR, plan or integration branch\./);
 });
 
 test('close-out task names merge sha and forbids a new PR (#2770)', () => {
