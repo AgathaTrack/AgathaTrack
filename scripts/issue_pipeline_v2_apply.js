@@ -511,7 +511,10 @@ async function applyAction({ action: decided, ctx }) {
         const reason = action.reason || 'scope';
         // The start marker is written before the handoff. If this write fails, nothing is launched, so no run
         // can start without a record of it. A handoff that then fails adds a failure marker after the start.
-        await comment(buildAatRelaunch({ mergeSha: action.mergeSha, failed: false, reason }), 'comment:aat-relaunch');
+        await comment(
+          buildAatRelaunch({ mergeSha: action.mergeSha, failed: false, reason, agent: action.agent }),
+          'comment:aat-relaunch',
+        );
         let failure = null;
         try {
           if (!ctx.dryRun) {
@@ -528,7 +531,7 @@ async function applyAction({ action: decided, ctx }) {
         }
         if (failure) {
           await comment(
-            buildAatRelaunch({ mergeSha: action.mergeSha, failed: true, reason }),
+            buildAatRelaunch({ mergeSha: action.mergeSha, failed: true, reason, agent: action.agent }),
             'comment:aat-relaunch-failed',
           );
         }
@@ -594,6 +597,8 @@ async function applyAction({ action: decided, ctx }) {
         await unassignPoolAgentsOnIssue();
         if (action.to === 'Done') {
           await deleteBusyLabel();
+          // Recorded so the holder projection sees the run has ended (#2727).
+          applied.push('labels:busy-removed');
         } else if (action.to !== 'In progress') {
           // Doorbell work (spec, review) ends on stage advance; delivery keeps `busy` until In progress ack.
           await deleteBusyLabel();

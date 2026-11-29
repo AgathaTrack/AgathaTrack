@@ -73,6 +73,7 @@ function deriveAatState({ comments, engineLogins, agentLogins }) {
         ...item,
         failed: attr.failed === '1',
         reason: String(attr.reason || '').toLowerCase(),
+        agentId: attr.agent || null,
       });
     }
   }
@@ -510,11 +511,13 @@ function buildAatStateMarker({ acceptance, acceptanceFailReason }) {
   return `<!-- v2:aat-state acceptance=${String(acceptance).toLowerCase()}${reason} -->\nAcceptance field set to **${acceptance}**.`;
 }
 
-function buildAatRelaunch({ mergeSha, failed, reason = 'scope' }) {
+function buildAatRelaunch({ mergeSha, failed, reason = 'scope', agent = null }) {
   const why = reason === 'quality' ? 'quality' : 'scope';
+  // The agent is recorded so the derived holder (#2727) can name the run in flight.
+  const who = agent ? ` agent=${agent}` : '';
   const marker = failed
-    ? `<!-- v2:aat-relaunch merge=${mergeSha} reason=${why} failed=1 -->`
-    : `<!-- v2:aat-relaunch merge=${mergeSha} reason=${why} -->`;
+    ? `<!-- v2:aat-relaunch merge=${mergeSha} reason=${why}${who} failed=1 -->`
+    : `<!-- v2:aat-relaunch merge=${mergeSha} reason=${why}${who} -->`;
   const text = failed
     ? `Relaunching delivery after the acceptance ${why} fail failed. It is retried on the launch backoff.`
     : why === 'quality'

@@ -46,7 +46,9 @@ function startable(config, agentId) {
  * A doorbell holder while it awaits its verdict: requested, inside the timeout, not timed out, not
  * queued, and not yet answered by that agent.
  */
-function awaitingDoorbell({ holder, requestedAt, timedOut, now, timeoutMs, config, verdicted }) {
+function awaitingDoorbell({ holder, requestedAt, timedOut, ringFailed, now, timeoutMs, config, verdicted }) {
+  // A ring the engine could not start has no run behind it, so it holds nothing (#2727).
+  if (ringFailed) return null;
   if (!holder || !requestedAt || now - requestedAt >= timeoutMs) return null;
   if ((timedOut || []).includes(holder) || !startable(config, holder)) return null;
   const login = actsAsOf(config, holder);
@@ -60,6 +62,7 @@ function doorbellHolder(facts, stage, config, now, timeoutMs) {
       holder: spec.assignedTo,
       requestedAt: spec.requestedAt,
       timedOut: spec.timedOut,
+      ringFailed: spec.ringFailed,
       now,
       timeoutMs,
       config,
@@ -72,6 +75,7 @@ function doorbellHolder(facts, stage, config, now, timeoutMs) {
       holder: review.assignedTo,
       requestedAt: review.requestedAt,
       timedOut: review.timedOut,
+      ringFailed: review.ringFailed,
       now,
       timeoutMs,
       config,
@@ -149,6 +153,13 @@ function projectFacts(facts = {}, action = {}, applied = [], now = Date.now()) {
     launch.busy = false;
   }
   next.launch = launch;
+  if (action.type === 'aat-reset') {
+    // A reset settles the newest AAT for its merge, so the post-action holder must see it (#2727).
+    next.aat = {
+      ...(facts.aat || { launches: [], verdicts: [], resets: [], relaunches: [] }),
+      resets: [...(facts.aat?.resets || []), { sha: action.mergeSha, createdAt: now }],
+    };
+  }
   if (has(/^aat-(launch|relaunch)(-failed)?:/)) {
     const row = {
       sha: action.mergeSha || facts.delivery?.lastMergeSha,
@@ -156,7 +167,7 @@ function projectFacts(facts = {}, action = {}, applied = [], now = Date.now()) {
       failed: has(/^aat-(launch|relaunch)-failed:/),
       agentId: action.agent || null,
     };
-    next.aat = { ...(facts.aat || {}), launches: [...(facts.aat?.launches || []), row] };
+    next.aat = { ...(next.aat || {}), launches: [...(next.aat?.launches || []), row] };
   }
   if (has(DOORBELL_LINE)) {
     const rung = applied.find((line) => line.startsWith('doorbell:'));

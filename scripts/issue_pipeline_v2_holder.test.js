@@ -140,3 +140,26 @@ test('projectFacts: a hold sets or releases the owner login', () => {
   const released = projectFacts(paused, { type: 'release-hold' }, [], NOW);
   assert.equal(expectedHolder(released, config), null);
 });
+
+test('a doorbell whose ring the engine could not start holds nothing, even inside the timeout', () => {
+  const facts = {
+    now: NOW,
+    stage: 'To do',
+    spec: { assignedTo: agentId, requestedAt: NOW - MIN, timedOut: [], ringFailed: true },
+  };
+  assert.equal(expectedHolder(facts, config), null);
+});
+
+test('projectFacts: a reset after a pending launch settles it for the final sync', () => {
+  const launch = { sha: 'abc', createdAt: NOW - MIN, failed: false, agentId };
+  const pending = { now: NOW, stage: 'In Main', aat: { launches: [launch], verdicts: [], resets: [], relaunches: [] } };
+  assert.equal(expectedHolder(pending, config), actsAs);
+  const reset = projectFacts(pending, { type: 'aat-reset', mergeSha: 'abc' }, ['comment:aat-reset'], NOW);
+  assert.equal(expectedHolder(reset, config), null);
+});
+
+test('projectFacts: a finished delivery run that reaches Done releases the holder', () => {
+  const facts = { now: NOW, stage: 'In progress', launch: { busy: true, deliveryAgentId: agentId } };
+  const done = projectFacts(facts, { type: 'set-stage', to: 'Done' }, ['labels:busy-removed'], NOW);
+  assert.equal(expectedHolder(done, config), null);
+});
