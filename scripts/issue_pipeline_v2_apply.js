@@ -649,9 +649,9 @@ async function applyAction({ action: decided, ctx }) {
     }
 
     let writes = buildWrites({ action, parsed: ctx.parsed });
+  let parsedForPatch = ctx.parsed;
     const patch = {};
     if (Object.keys(writes).length > 0 || Object.prototype.hasOwnProperty.call(action, 'acceptance')) {
-      let parsedForPatch = ctx.parsed;
       if (!ctx.dryRun) {
         const issue = await request('GET', base);
         parsedForPatch = parseIssueFields(issue, ctx.fields);
@@ -666,11 +666,18 @@ async function applyAction({ action: decided, ctx }) {
       patch.state_reason = 'completed';
     }
     if (Object.keys(patch).length > 0) {
-      if (Object.prototype.hasOwnProperty.call(writes, 'acceptance')) {
+      if (
+        Object.prototype.hasOwnProperty.call(writes, 'acceptance') ||
+        Object.prototype.hasOwnProperty.call(writes, 'acceptanceFailReason')
+      ) {
         await comment(
           buildAatStateMarker({
-            acceptance: writes.acceptance,
-            acceptanceFailReason: writes.acceptanceFailReason,
+            acceptance: Object.prototype.hasOwnProperty.call(writes, 'acceptance')
+              ? writes.acceptance
+              : parsedForPatch.acceptance,
+            acceptanceFailReason: Object.prototype.hasOwnProperty.call(writes, 'acceptanceFailReason')
+              ? writes.acceptanceFailReason
+              : parsedForPatch.acceptanceFailReason,
           }),
           'comment:aat-state',
         );
