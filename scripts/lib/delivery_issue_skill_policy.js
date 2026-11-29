@@ -25,6 +25,10 @@ const CURSOR_MARKERS = [
   'progress.babysit-fallback',
   /does \*\*not\*\* end the run/,
   '## Exit contract',
+  // PIPE-V2-D-CLOSE-003 (D6): one driver per issue for Method PR.
+  'engine-launched run implements',
+  'must not** open a delivery PR',
+  'progress.duplicate-delivery',
 ];
 
 /** The skill must point at policy, not copy the base-branch driver table. */

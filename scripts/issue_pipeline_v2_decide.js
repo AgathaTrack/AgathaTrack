@@ -475,6 +475,25 @@ function decideMergedCloseout(facts, config) {
   return none('progress.closeout-wait');
 }
 
+/** Logins that author pipeline PRs (same set as `buildReleaseFacts` in issue_pipeline_v2.js). */
+const PIPELINE_AUTHORS = new Set(['pawpet-claude', 'pawpet-bot']);
+
+/**
+ * PIPE-V2-D-CLOSE-003 (D6): two or more open pipeline-authored linked PRs into the same base mean two
+ * drivers for one issue. Returns `[{ base, numbers }]` for each such base, empty when there is none.
+ * Different bases (a light-plan phase into integration plus a release into main) do not count.
+ */
+function duplicateDeliveryGroups(facts) {
+  const byBase = new Map();
+  for (const pr of facts.linkedPrs || []) {
+    if (pr.state !== 'open' || !PIPELINE_AUTHORS.has(pr.author) || !pr.base) continue;
+    byBase.set(pr.base, [...(byBase.get(pr.base) || []), pr.number]);
+  }
+  return [...byBase]
+    .filter(([, numbers]) => numbers.length >= 2)
+    .map(([base, numbers]) => ({ base, numbers }));
+}
+
 function decideInProgress(facts, config) {
   const held = acceptanceInProgress(facts, config);
   if (held) return held;
@@ -503,6 +522,11 @@ function decideInProgress(facts, config) {
     facts.now - releasedAt < graceMin * MIN
   ) {
     return none('progress.busy-grace');
+  }
+  // D6: the engine-launched run is the one driver. Two open pipeline PRs on one base is a human call.
+  const duplicates = delivery.engineLaunched ? duplicateDeliveryGroups(facts) : [];
+  if (duplicates.length > 0) {
+    return setBlocked('question', 'progress.duplicate-delivery', { duplicates });
   }
   const closeout = decideMergedCloseout(facts, config);
   if (closeout) {
@@ -833,4 +857,4 @@ function decideStage(facts, config) {
   }
 }
 
-module.exports = { STAGES, canonicalStage, decide, pickAgent };
+module.exports = { STAGES, canonicalStage, decide, pickAgent, PIPELINE_AUTHORS, duplicateDeliveryGroups };

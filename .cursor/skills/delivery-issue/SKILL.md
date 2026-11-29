@@ -28,11 +28,13 @@ disable-model-invocation: true
 
 | `Method:` | Delegate |
 |-----------|----------|
-| `PR` | Engine prompt + [`autonomous-pr-policy.md`](../../../docs/agent-efficiency/autonomous-pr-policy.md) §Issue-pipeline delivery PRs |
+| `PR` | The engine-launched run implements (branch, code, one `Refs` PR). Engine prompt + [`autonomous-pr-policy.md`](../../../docs/agent-efficiency/autonomous-pr-policy.md) §Issue-pipeline delivery PRs |
 | `light-plan` | [light-plan/SKILL.md](../light-plan/SKILL.md); resume `continue light-plan #n` |
 | `execute-plan` | [execute-plan/SKILL.md](../execute-plan/SKILL.md); one `tick` per turn; no `/babysit-plus` on plan PRs |
 
 Multi-phase body with **`Method: PR`** → engine sets **`Blocked=question`** (PIPE-V2-D-DELIVER-006); skill stops.
+
+**One driver per issue (PIPE-V2-D-CLOSE-003, D6).** For `Method: PR`, the engine-launched delivery run implements the sole delivery PR and babysits it in-session (§Babysit). This orchestrator (`/delivery-issue` or the `/ship-issue` monitor) **must not** open a delivery PR or a second pipeline PR for the issue. It supervises only: the post-finish monitor, babysit authority, and close-out. Two open pipeline PRs into the same base set `Blocked=question` (`progress.duplicate-delivery`), so a human closes one.
 
 ## Babysit
 

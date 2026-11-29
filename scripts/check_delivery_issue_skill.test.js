@@ -68,3 +68,11 @@ test('validateDeliveryIssueSkill fails when Claude delegation link is broken', (
     assert.throws(() => validateDeliveryIssueSkill(tmp), /must link-delegate/);
   });
 });
+test('validateDeliveryIssueSkill fails when the one-driver rule (D6) is removed', () => {
+  withCopiedSkills((tmp) => {
+    const skillPath = path.join(tmp, CURSOR_SKILL);
+    const stripped = fs.readFileSync(skillPath, 'utf8').replaceAll('engine-launched run implements', '');
+    fs.writeFileSync(skillPath, stripped);
+    assert.throws(() => validateDeliveryIssueSkill(tmp), /engine-launched run implements/);
+  });
+});
