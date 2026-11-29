@@ -43,7 +43,7 @@ test('delivery keeps the method prompt and needs no merge sha', () => {
 });
 
 test('resume delivery appends the exit-comment note', () => {
-  const task = buildStageTask({ stage: '[REDACTED]', method: 'PR', prompts: STAGE_PROMPTS, number: 7, purpose: 'resume' });
+  const task = buildStageTask({ stage: 'In progress', method: 'PR', prompts: STAGE_PROMPTS, number: 7, purpose: 'resume' });
   assert.match(task, /finish-work --issue/);
   assert.ok(task.includes(RESUME_DELIVERY_NOTE));
 });

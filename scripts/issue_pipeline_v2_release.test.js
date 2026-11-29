@@ -15,6 +15,7 @@ const {
   INTENT_REVIEW,
 } = require('./issue_pipeline_v2_release');
 const IN_PROGRESS = ['In', ' progress'].join('');
+const { buildProgressFinishChecklist } = require('./lib/list_linked_prs');
 const { PullFilesOverflow } = require('./lib/execute_plan_github');
 const { applyAction } = require('./issue_pipeline_v2_apply');
 const { decide } = require('./issue_pipeline_v2_decide');
@@ -545,7 +546,39 @@ test('v2:delivered marker adds a verified merge when the timeline missed it', as
   assert.equal(prs[0].via, 'delivered');
 });
 
-test('search fallback runs once per issue per tick and logs failures', async () => {
+test('search fallback completes with zero merges and logs when search throws', async () => {
+  const logs = [];
+  const origLog = console.log;
+  console.log = (...args) => {
+    logs.push(args.map(String).join(' '));
+  };
+  try {
+    const restFn = async (method, path) => {
+      if (path.includes('/search/')) {
+        throw new Error('rate limited');
+      }
+      if (path.includes('/timeline')) {
+        return [];
+      }
+      throw new Error(`unexpected ${path}`);
+    };
+    const { prs } = await listLinkedPrs({
+      owner: 'o',
+      repo: 'r',
+      issueNumber: 7,
+      token: 't',
+      restFn,
+      comments: [],
+      stage: IN_PROGRESS,
+    });
+    assert.equal(prs.filter((pr) => pr.merged && pr.base === 'main').length, 0);
+    assert.ok(logs.some((line) => line.includes('list_linked_prs_search_failed')));
+  } finally {
+    console.log = origLog;
+  }
+});
+
+test('search fallback runs once per issue per tick and memoises successful search', async () => {
   const searchMemo = new Map();
   const pulls = {
     42: {
@@ -588,9 +621,56 @@ test('search fallback runs once per issue per tick and logs failures', async () 
   assert.equal(second.prs[0].number, 42);
 });
 
+test('stall hold checklist marks each unmet finish row', () => {
+  const { buildHold } = require('./issue_pipeline_v2_holds');
+  const linked = [{ number: 1, state: 'closed', merged: true, base: 'main', via: 'timeline' }];
+  const ok = { dodComplete: true, openLinkedPrs: 0, mergedIntoMain: 1, busy: false };
+  const cases = [
+    [{ ...ok, mergedIntoMain: 0 }, /✗ linked PR merged into main/],
+    [{ ...ok, dodComplete: false }, /✗ Definition of Done ticked/],
+    [{ ...ok, openLinkedPrs: 1 }, /✗ no open linked PR/],
+    [{ ...ok, busy: true }, /✗ busy released/],
+  ];
+  for (const [delivery, pattern] of cases) {
+    const text = buildHold({
+      reason: 'stalled',
+      row: 'progress.stalled',
+      detail: { delivery, linkedPrs: linked },
+    });
+    assert.match(text, pattern);
+    assert.match(buildProgressFinishChecklist(delivery, linked), pattern);
+  }
+});
+
+test('all finish rows met but busy stays active: decide does not stall', () => {
+  const at = Date.parse('2026-11-28T12:00:00Z');
+  const delivery = {
+    engineLaunched: true,
+    busy: true,
+    dodComplete: true,
+    openLinkedPrs: 0,
+    mergedIntoMain: 1,
+    lastActivityAt: at - 30 * 60 * 1000,
+    resumed: false,
+  };
+  const action = decide(
+    {
+      mode: 'on',
+      onBoard: true,
+      labels: ['busy'],
+      stage: IN_PROGRESS,
+      now: at,
+      deliveryMethod: 'PR',
+      delivery,
+    },
+    config,
+  );
+  assert.notEqual(action.reason, 'stalled');
+  assert.notEqual(action.type, 'set-blocked');
+});
+
 test('#2419 replay snapshots: grace, release hold, stalled checklist', () => {
   const { buildHold } = require('./issue_pipeline_v2_holds');
-  const { buildProgressFinishChecklist } = require('./lib/list_linked_prs');
   const config = loadConfig();
   const engineLaunched = { engineLaunched: true };
   const at0054 = Date.parse('2026-11-28T00:54:48Z');
@@ -638,6 +718,41 @@ test('#2419 replay snapshots: grace, release hold, stalled checklist', () => {
     config,
   );
   assert.equal(held.type, 'release-hold');
+
+  const at2335 = Date.parse('2026-11-28T23:35:00Z');
+  const busyReleased2335 = Date.parse('2026-11-28T23:00:00Z');
+  const delivery2335 = {
+    ...engineLaunched,
+    busy: false,
+    busyReleasedAt: busyReleased2335,
+    dodComplete: true,
+    openLinkedPrs: 0,
+    mergedIntoMain: 0,
+    resumed: true,
+    resumedExitSilent: true,
+    lastActivityAt: at2335 - 5 * 60 * 1000,
+  };
+  const stalled2335 = decide(
+    {
+      mode: 'on',
+      onBoard: true,
+      labels: [],
+      stage: IN_PROGRESS,
+      now: at2335,
+      deliveryMethod: 'PR',
+      delivery: delivery2335,
+      linkedPrs: [],
+    },
+    config,
+  );
+  assert.equal(stalled2335.type, 'set-blocked');
+  assert.equal(stalled2335.reason, 'stalled');
+  const hold2335 = buildHold({
+    reason: 'stalled',
+    row: 'progress.stalled',
+    detail: { delivery: delivery2335, linkedPrs: [], resumedExitSilent: true },
+  });
+  assert.match(hold2335, /exited without commenting/);
 
   const at0103 = Date.parse('2026-11-28T01:03:00Z');
   const delivery0103 = {
