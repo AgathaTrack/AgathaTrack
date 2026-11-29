@@ -871,5 +871,10 @@ test('intent review: a done verdict by the requested agent after its request set
   assert.equal(derive([request(0), launch(0, 'claude-a', 'In analysis'), done(5)]).doneAt, null, 'wrong stage');
   assert.equal(derive([request(0), launch(0, 'claude-a'), done(5, 'someone-else')]).doneAt, null, 'wrong author');
   assert.equal(derive([request(0), launch(0, 'claude-a'), done(5), request(10)]).doneAt, null, 'an older done does not answer a newer request');
+  assert.equal(
+    derive([request(0), launch(0, 'claude-a'), request(10), done(15)]).doneAt,
+    null,
+    'a late done from a launch before the current request does not release the new holder',
+  );
   assert.equal(derive([request(0), launch(0, 'claude-a'), done(5, 'pawpet-claude', 'handoff')]).doneAt, Date.parse(at(5)), 'handoff also closes the run');
 });

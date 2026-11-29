@@ -63,6 +63,7 @@ function launchFor({ launches, commit, agentId, kind, author, at, config, timeou
   if (!launch || !agent || launch.agent !== agent.id) return null;
   if (String(author || '').toLowerCase() !== String(agent.actsAs || '').toLowerCase()) return null;
   if ((launch.stage || 'To do') !== KIND_STAGE[kind]) return null;
+  if (kind === 'done' && launch.purpose !== 'doorbell') return null;
   // Judged at the time the post was made, not when a later tick reads it.
   if (!Number.isFinite(at) || at < launch.at || at - launch.at > timeoutMs) return null;
   return { launch, agent };
@@ -87,7 +88,15 @@ function verifiedReveals({ comments, config, engineLogins, limits }) {
     const fit = launchFor({ launches, commit, agentId: parsed.agentId, kind: parsed.kind, author: comment.user?.login, at, config, timeoutMs: window });
     if (!fit || seen.has(commit)) continue;
     seen.add(commit);
-    out.push({ ...parsed, agentId: fit.agent.id, actsAs: fit.agent.actsAs, commit, at, commentId: comment.id });
+    out.push({
+      ...parsed,
+      agentId: fit.agent.id,
+      actsAs: fit.agent.actsAs,
+      commit,
+      at,
+      launchAt: fit.launch.at,
+      commentId: comment.id,
+    });
   }
   return { reveals: out, launches, timeoutMs };
 }

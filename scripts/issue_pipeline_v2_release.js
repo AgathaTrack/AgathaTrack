@@ -111,7 +111,13 @@ function deriveIntentReviewFacts(comments, engineLogins, mergeSha, config) {
 function intentDoneAt(comments, engineLogins, request, config) {
   if (!request.agent) return null;
   const done = findVerifiedDoneVerdicts({ comments, config, engineLogins, limits: config.limits });
-  const mine = done.filter((v) => v.agentId === request.agent && v.at >= request.requestedAt);
+  const mine = done.filter(
+    (v) =>
+      v.agentId === request.agent &&
+      v.at >= request.requestedAt &&
+      Number.isFinite(v.launchAt) &&
+      v.launchAt >= request.requestedAt,
+  );
   return mine.length ? mine.at(-1).at : null;
 }
 

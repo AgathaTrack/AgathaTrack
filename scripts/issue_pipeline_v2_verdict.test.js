@@ -204,3 +204,16 @@ test('a done verdict on the wrong stage, from the wrong author, or before its la
 test('a done verdict is counted once per nonce', () => {
   assert.equal(findDone([done({ at: 100 }), done({ at: 120, value: 'handoff' })]).length, 1);
 });
+
+test('a done verdict counts only for a doorbell launch', () => {
+  const delivery = {
+    id: 1,
+    user: { login: 'pawpet-engine' },
+    created_at: iso(0),
+    body: buildLaunchRecord({ runId: 'r', agent: 'cursor-b', purpose: 'delivery', stage: 'In Main', nonce: NONCE }),
+  };
+  assert.equal(
+    findVerifiedDoneVerdicts({ comments: [delivery, done()], config, engineLogins: ENGINE, limits: config.limits }).length,
+    0,
+  );
+});
