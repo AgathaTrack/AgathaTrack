@@ -125,6 +125,7 @@ Copilot credits and Actions minutes are separate meters. Levers: batch pushes, i
 | AEC-D-005 | Claude Code cloud sessions (GraphQL blocked by the session proxy) run the babysit scripts unchanged through `scripts/ccr-bin/gh`. It answers the review-thread query from the CCR `review_threads` route joined to REST review comments; `gh pr view` base/head (sync-base); and merge-preflight snapshot reads (`gh repo view` nameWithOwner, snapshot `gh pr view`, `gh pr list`) from REST. It fails closed when any comment is unaccounted for. Chosen over porting the scripts so the review-gate logic stays single-path (owner, 2026-11-22) | Live |
 | AEC-D-006 | Automated Cursor launches always send an explicit implementation model id via `cursor_implementation_model.js`; fast-variant ids from env or config are refused. Proof-run evidence showed the dashboard could label `composer-2.5` requests as “Composer 2.5 fast”, so enforcement is on the request id and logging — post-launch SKU verification uses `cursor_launch_model_audit.js` | Live |
 | AEC-D-007 | All agents (interactive and automated) must not use `composer-2.5-fast`; `AGENTS.md` §Cursor model (cost), `check_cursor_fast_model_ban.js`, and `cursor_launch_model_audit.js --fail-on-fast` | Live |
+| AEC-D-008 | Post-launch guard must read Cursor `originalModelName` on GET `/v1/agents/{id}` (not only `model` / `modelName`); without it, API launches requesting `composer-2.5` still served fast while audits looked clean (2026-11-29) | Live |
 
 ---
 

@@ -1,6 +1,7 @@
 'use strict';
 
-const MODEL_KEY = /(^model$|modelId$|model_id$|modelName$|model_name$)/i;
+const MODEL_KEY =
+  /(^model$|modelId$|model_id$|modelName$|model_name$|originalModelName$|original_model_name$)/i;
 
 /**
  * Collect model-related fields from a JSON tree (shallow object walk).

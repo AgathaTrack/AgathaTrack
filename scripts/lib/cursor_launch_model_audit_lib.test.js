@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { collectModelHints, auditCursorLaunchModel } = require('./cursor_launch_model_audit_lib');
+const { modelHintsIndicateFastSku, assertCursorLaunchServedNotFast } = require('./cursor_fast_model_ban_lib');
 
 test('collectModelHints finds nested model ids', () => {
   const hints = collectModelHints({
@@ -12,6 +13,14 @@ test('collectModelHints finds nested model ids', () => {
   });
   assert.equal(hints['agent.model'], 'composer-2.5');
   assert.equal(hints['config.modelId'], 'composer-2.5-fast');
+});
+
+test('collectModelHints includes originalModelName from Cursor agent metadata', () => {
+  const hints = collectModelHints({
+    id: 'bc-a',
+    originalModelName: 'composer-2.5-fast',
+  });
+  assert.equal(hints.originalModelName, 'composer-2.5-fast');
 });
 
 test('auditCursorLaunchModel merges agent and run hints', async () => {
@@ -40,6 +49,36 @@ test('auditCursorLaunchModel merges agent and run hints', async () => {
   assert.equal(report.servedModelAvailable, true);
   assert.equal(report.modelHints.model, 'composer-2.5');
   assert.equal(report.modelHints['run.modelName'], 'Composer 2.5 fast');
+});
+
+test('auditCursorLaunchModel flags fast via originalModelName on agent GET', async () => {
+  const fetchFn = async (url) => ({
+    ok: true,
+    text: async () =>
+      JSON.stringify(
+        url.includes('/runs/')
+          ? { status: 'RUNNING' }
+          : { id: 'bc-a', originalModelName: 'composer-2.5-fast' },
+      ),
+  });
+  const report = await auditCursorLaunchModel({
+    apiKey: 'k',
+    agentId: 'bc-a',
+    runId: 'run-b',
+    base: 'https://api.cursor.com',
+    fetchFn,
+  });
+  assert.equal(modelHintsIndicateFastSku(report.modelHints), true);
+  await assert.rejects(
+    () =>
+      assertCursorLaunchServedNotFast({
+        apiKey: 'k',
+        launched: { agent: { id: 'bc-a' }, run: { id: 'run-b' } },
+        fetchFn,
+        launcher: 'test',
+      }),
+    /composer-2.5-fast/,
+  );
 });
 
 test('auditCursorLaunchModel exit path when no model fields', async () => {
