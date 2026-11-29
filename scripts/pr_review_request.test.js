@@ -14,8 +14,6 @@ const ENV = {
   CURSOR_API_KEY: 'cursor-key',
   PR_REVIEW_WAIT_MIN: '0.001',
   PR_REVIEW_POLL_SEC: '0.01',
-  CURSOR_LAUNCH_AUDIT_ATTEMPTS: '2',
-  CURSOR_LAUNCH_AUDIT_DELAY_MS: '0',
 };
 
 function pullFixture(overrides = {}) {
@@ -37,6 +35,10 @@ function installFetch({ pull = pullFixture(), copilotStartsAfter = Infinity, clo
   const calls = [];
   let eventPolls = 0;
   let pullPolls = 0;
+  const prevAuditAttempts = process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS;
+  const prevAuditDelay = process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS;
+  process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS = '2';
+  process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS = '0';
   const original = global.fetch;
   global.fetch = async (url, init = {}) => {
     const method = init.method || 'GET';
@@ -73,7 +75,16 @@ function installFetch({ pull = pullFixture(), copilotStartsAfter = Infinity, clo
     if (method === 'POST' && path === '/repos/o/r/issues/7/comments') return json({ id: 99 }, 201);
     return json({}, 200);
   };
-  return { calls, restore: () => { global.fetch = original; } };
+  return {
+    calls,
+    restore: () => {
+      global.fetch = original;
+      if (prevAuditAttempts === undefined) delete process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS;
+      else process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS = prevAuditAttempts;
+      if (prevAuditDelay === undefined) delete process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS;
+      else process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS = prevAuditDelay;
+    },
+  };
 }
 
 function stateBodies(calls) {
