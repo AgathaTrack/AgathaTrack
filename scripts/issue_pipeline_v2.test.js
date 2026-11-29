@@ -471,6 +471,7 @@ test('buildReleaseFacts: reads review debt only for busy In progress PR delivery
   const calls = [];
   const io = {
     listLinkedPrs: async () => linked,
+    listUnlinkedOpenPipelinePrs: async () => [],
     umbrellaRollup: async () => ({ complete: true, open: 0 }),
     reviewDebtSince: async ({ prNumbers }) => {
       calls.push(prNumbers);
@@ -508,6 +509,7 @@ test('buildReleaseFacts: reads review debt only for busy In progress PR delivery
     token: 't',
     io: {
       listLinkedPrs: async () => linked,
+      listUnlinkedOpenPipelinePrs: async () => [],
       umbrellaRollup: async () => ({ complete: true, open: 0 }),
       reviewDebtSince: async (opts) => calls.push(opts.prNumbers),
     },
@@ -555,6 +557,30 @@ test('In progress: review debt past the babysit threshold rings babysit even whe
   // an idle PR keeps the existing idle row
   const idle = rowOfBoth({ ...debt, delivery: { busy: true, lastActivityAt: NOW - 5 * 60 * MIN, openLinkedPrs: 1 }, reviewDebtSince: NOW - 5 * 60 * MIN });
   assert.equal(idle.row, 'progress.babysit-fallback');
+});
+
+test('In progress: unlinked pipeline PR mention rings babysit when no open linked PR (#2734 follow-up)', () => {
+  const stage = 'In progress';
+  const facts = {
+    stage,
+    deliveryMethod: 'PR',
+    delivery: { busy: true, lastActivityAt: NOW - 5 * 60 * MIN, openLinkedPrs: 0 },
+    pipelineOpenPrs: 0,
+    unlinkedPipelineOpenPrs: 1,
+    launch: {},
+  };
+  const action = rowOfBoth(facts);
+  assert.equal(action.row, 'progress.babysit-unlinked');
+  assert.equal(action.purpose, 'babysit');
+  assert.equal(
+    rowOfBoth({
+      ...facts,
+      delivery: { ...facts.delivery, openLinkedPrs: 1 },
+      pipelineOpenPrs: 1,
+      unlinkedPipelineOpenPrs: 1,
+    }).row,
+    'progress.babysit-fallback',
+  );
 });
 
 test('In Main without a merge into main waits instead of repeating an unsatisfiable review request', () => {
