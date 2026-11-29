@@ -168,3 +168,4 @@ Comment markers, body hashes, verdict nonces, attempt budgets, and the decision 
 | PIPE-V2-D-SHIP-003 | **`/ship-issue`** invocation grants the same babysit/merge scope as **`/delivery-issue`** (PIPE-V2-D-DELIVER-005) for PRs the run opened | Accepted (owner, 2026-11-28); `AGENTS.md` §Autonomy |
 | PIPE-V2-D-SHIP-004 | After **In Main**, the ship orchestrator may use a low-frequency timer until **Done**, acting only on `delivery-issue` monitor rows (D4) | Accepted (owner, 2026-11-28); skill §Park rule |
 | PIPE-V2-D-SHIP-005 | AAT fail follow-ups: `/ship-issue` on `v2:follow-up of=#parent` at depth 1 only; deeper chains → owner report (D5) | Accepted (owner, 2026-11-28); skill §Follow-ups |
+| PIPE-V2-D-SHIP-006 | At **Ready**, **`ship-issue`** plus **`analyse-only`** still runs **`ready.launch`** (D2 option B); without **`ship-issue`**, **`analyse-only`** alone stays on **`mission.analyse.complete`** | Accepted (owner, 2026-11-28); `issue_pipeline_v2_decide.js` |

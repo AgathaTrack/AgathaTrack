@@ -63,6 +63,8 @@ rule (PIPE-V2-D-TICK-001). The planned tick changes are in
 | In analysis | 6 signed verdicts and agent body edits without convergence | stays, `Blocked=no-convergence` |
 | In analysis | no vote after every eligible reviewer timed out | stays, `Blocked=stalled` |
 | Ready | a WIP slot is free (WIP is a slot count, not the Stage column: each issue counts once, as an In progress issue the engine launched, or as a Ready issue with a delivery launch in flight (`busy`, or started inside the ack window); hand-driven and `manual-only` work takes no slot, and an unreadable issue holds one): the engine starts a run for the agreed method | → In progress once the issue is `busy` |
+| Ready | `analyse-only` without `ship-issue` | stays (`mission.analyse.complete`); general pipeline does not launch delivery (PIPE-V2-D-ANALYSE-004) |
+| Ready | `analyse-only` and `ship-issue` (owner end-to-end orchestrator) | WIP rules apply; engine may `ready.launch` despite `analyse-only` (PIPE-V2-D-SHIP-006, D2) |
 | Ready | WIP at the limit | stays (Ready is the queue) |
 | Ready | a `risky scope detected` launch failure (the v2 launch no longer produces it, PIPE-V2-D-REV4-004) | stays, `Blocked=sensitive` on the next tick until the owner clears it; no launch backoff |
 | Ready | start failed after 3 retries on the backoff, or a run without `busy` after the acknowledge window counts as a failed start | stays, `Blocked=launch-failed` |

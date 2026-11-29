@@ -92,7 +92,7 @@ Owner-invoked router only. Skill: [`.cursor/skills/ship-issue/SKILL.md`](../../.
 | Park | Before ending a turn, arm issue/PR subscriptions and a timer wake; post a parking line. Edit-in-place the `v2:ship` lease marker (`scripts/issue_pipeline_v2_ship_lease.js`; behaviour doc §Ship lease). |
 | Done | Remove **`ship-issue`**, cancel orchestrator wakes, post a final summary. |
 
-Merge authority for pipeline PRs opened in the chain matches **`/delivery-issue`** (PIPE-V2-D-SHIP-003). Engine **`ready.launch`** when both **`ship-issue`** and **`analyse-only`** are present (D2 option B) ships in #2697 Phase 4 — not yet wired.
+Merge authority for pipeline PRs opened in the chain matches **`/delivery-issue`** (PIPE-V2-D-SHIP-003). Engine **`ready.launch`** when both **`ship-issue`** and **`analyse-only`** are present (PIPE-V2-D-SHIP-006, D2 option B).
 
 ### Operating it
 
