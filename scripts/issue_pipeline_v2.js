@@ -10,7 +10,13 @@ const { listProjectIssues, rest, parseRepo } = require('../.github/scripts/githu
 const { resolvePipelineMode } = require('./issue_pipeline_v2_mode');
 const { bodySha } = require('./issue_pipeline_v2_hash');
 const { randomNonceHex } = require('./issue_pipeline_v2_secrets');
-const { agentLogins, applyWipOverride, loadConfig, startableIds } = require('./issue_pipeline_v2_config');
+const {
+  agentLogins,
+  applyOwnerAssigneeOverride,
+  applyWipOverride,
+  loadConfig,
+  startableIds,
+} = require('./issue_pipeline_v2_config');
 const { validatePipelineDispatch, resolveRunMode } = require('./issue_pipeline_v2_dispatch');
 const { decide, canonicalStage } = require('./issue_pipeline_v2_decide');
 const { loadOrgFields, parseIssueFields } = require('./issue_pipeline_v2_fields');
@@ -333,7 +339,10 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
   const readFailures = [];
   deploys.reset();
   // WIP_LIMIT=off (repo variable) lifts the Ready queue cap for this run; see applyWipOverride.
-  const config = applyWipOverride(io.config || loadConfig(), process.env.WIP_LIMIT);
+  const config = applyOwnerAssigneeOverride(
+    applyWipOverride(io.config || loadConfig(), process.env.WIP_LIMIT),
+    process.env.AGENT_ASSIGNEE,
+  );
   const list = io.listProjectIssues || listProjectIssues;
   const getIssue =
     io.getIssue ||

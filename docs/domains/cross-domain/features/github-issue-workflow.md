@@ -27,6 +27,8 @@ Proposals and in-flight delivery: `docs/agent-efficiency/changes/`. This file is
 
 ## Decision log
 
+Assignee display semantics (current holder, assign-after-success): **PIPE-V2-D-2696-001** in [github-issue-workflow-wire.md](../../../agent-efficiency/github-issue-workflow-wire.md).
+
 | ID | Decision | Rationale | Status | Date | PR |
 |----|----------|-----------|--------|------|-----|
 | GITHUB-ISSUE-WORKFLOW-D-001 | Canonical product spec for this capability remains in `docs/agent-efficiency/github-issue-workflow-behaviour.md` and `github-issue-workflow-wire.md` until `/canonical-docs consolidate` | Split wire vs behaviour predates domain feature docs | Live | 2026-11-26 | 2665 |

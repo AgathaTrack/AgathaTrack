@@ -18,6 +18,7 @@ const {
 const { resolveAatMergeSha, resolveGhToken } = require('./lib/github_issue_workflow_aat_merge');
 const { editIssueLabels, ensureRepoLabels } = require('./lib/github_issue_workflow_labels');
 const { createGitHubClient } = require('./lib/execute_plan_github');
+const { loadConfig } = require('./issue_pipeline_v2_config');
 const { createFakeFetch } = require('./test/helpers/execute_plan_fake_fetch');
 
 const SAMPLE_SHA = 'a'.repeat(40);
@@ -166,6 +167,36 @@ test('editIssueLabels uses REST add and remove', async () => {
   assert.deepEqual(result.removed, ['queued']);
   assert.equal(fake.calls.filter((c) => c.method === 'POST').length, 1);
   assert.equal(fake.calls.filter((c) => c.method === 'DELETE').length, 1);
+});
+
+test('start-work logic clears pool assignees then adds caller', async () => {
+  const config = loadConfig();
+  const pool = config.agents[0].actsAs || config.agents[0].login;
+  const { unassignPoolAgents } = require('./issue_pipeline_v2_apply');
+  const current = ['human', pool];
+  const assignees = unassignPoolAgents(current, config);
+  assignees.push('KanopeeKa');
+  assert.deepEqual(assignees, ['human', 'KanopeeKa']);
+});
+
+test('finish-work unassigns the caller', async () => {
+  const R = '/repos/AgathaTrack/AgathaTrack';
+  const fake = createFakeFetch({
+    'GET /user': { body: { login: 'KanopeeKa' } },
+    [`GET ${R}/issues/56`]: { body: { assignees: [{ login: 'KanopeeKa' }, { login: 'human' }] } },
+    [`DELETE ${R}/issues/56/labels/busy`]: { status: 204, body: null },
+    [`DELETE ${R}/issues/56/labels/queued`]: { status: 204, body: null },
+    [`PATCH ${R}/issues/56`]: { body: {} },
+  });
+  const client = createGitHubClient({ repo: 'AgathaTrack/AgathaTrack', token: 't', fetchImpl: fake });
+  const me = await client.getAuthenticatedUser();
+  const issue = await client.getIssue(56);
+  const next = issue.assignees.map((user) => user.login).filter((login) => login !== me.login);
+  await client.updateIssue(56, { assignees: next });
+  assert.deepEqual(
+    fake.calls.find((call) => call.method === 'PATCH')?.body?.assignees,
+    ['human'],
+  );
 });
 
 test('ensureRepoLabels calls ensureLabel per spec', async () => {

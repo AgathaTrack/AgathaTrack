@@ -163,9 +163,12 @@ test('resume: one agent restart is recorded even when it fails; a failed restart
     launchFn, restFn: async (method, path, token, body) => { sent.push(body); return {}; },
   });
   await applyAction({ action, ctx: ctx(async () => ({})) });
-  assert.match(sent[0].body, /v2:resume agent=cursor-a ok=1/);
+  assert.match(
+    sent.find((body) => body?.body?.includes('v2:resume'))?.body,
+    new RegExp(`v2:resume agent=${action.agent} ok=1`),
+  );
   await applyAction({ action, ctx: ctx(async () => { throw new Error('down'); }) });
-  assert.match(sent[1].body, /ok=0/);
+  assert.match(sent.find((body) => body?.body?.includes('ok=0'))?.body, /ok=0/);
   assert.match(buildResume({ agent: 'a', ok: true }), /ok=1/);
 });
 
@@ -232,7 +235,10 @@ test('intent review: apply posts the request and rings the agent', async () => {
     },
   });
   assert.match(sent[0].body.body, /v2:intent-review agent=claude-a/);
-  assert.deepEqual(sent[1].body.assignees, ['human', 'pawpet-claude']);
+  assert.deepEqual(
+    sent.find((entry) => entry.body?.assignees)?.body.assignees,
+    ['human', 'pawpet-claude'],
+  );
 });
 
 test('follow-up depth is counted from the parents, bounded, and cycle safe', async () => {
