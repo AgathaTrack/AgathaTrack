@@ -247,6 +247,27 @@ run_governance() {
   node scripts/check_pg_pool_bootstrap.js
   node scripts/check_cpanel_startup_entry.js
   node --test scripts/check_cpanel_startup_entry.test.js
+  # Script test files without another gate (#2784); mirrors the CI step in _reusable-test.yml.
+  node --test \
+    scripts/babysit_sync_base.test.js \
+    scripts/check_analyse_issue_skill.test.js \
+    scripts/check_docs_canonical.test.js \
+    scripts/check_docs_canonical_instructions.test.js \
+    scripts/check_ship_issue_skill.test.js \
+    scripts/ci/classify-uat-smoke-failure.test.js \
+    scripts/ci/evaluate-uat-queue-recovery.test.js \
+    scripts/ci/uat-post-deploy-smoke.test.js \
+    scripts/ci/uat-promote-tag-job-skipped.test.js \
+    scripts/cursor_launch_model_audit.test.js \
+    scripts/lib/aat_autoskip_eligibility.test.js \
+    scripts/lib/aat_prod_gate.test.js \
+    scripts/lib/auto_babysit_scope.test.js \
+    scripts/lib/cursor_implementation_model.test.js \
+    scripts/lib/cursor_launch_model_audit_lib.test.js \
+    scripts/lib/dependabot_batch_payload.test.js \
+    scripts/uat_coordinator_bootstrap.test.js \
+    scripts/uat_deploy_run_resolve.test.js \
+    scripts/uat_queue_apply.test.js
   run_prepush_gate bdd-coverage
   node e2e/scripts/check_test_quality.js --report-only
   node e2e/scripts/validate-shard-manifest.mjs --report-only
