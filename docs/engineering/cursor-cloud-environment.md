@@ -68,6 +68,7 @@ The list lives in `scripts/lib/env_proxy_agent_clis.js` (also referenced by that
 | `scripts/issue_busy_watchdog.js` | direct `fetch` | Actions / manual ops (not agent skills) | **actions-only** (no sandbox re-exec) |
 | `scripts/issue_pipeline_v2.js` | `github-project-lib` | GitHub Actions (`issue-pipeline-v2.yml`) | **actions-only** |
 | `scripts/issue_pipeline_v2_migrate.js` | `github-project-lib` | GitHub Actions / manual migrate | **actions-only** |
+| `scripts/issue_pipeline_v2_reconcile_assignees.js` | `github-project-lib` | GitHub Actions / ops (dry-run by default; `--live` PATCHes assignees, #2696) | **actions-only** |
 | `scripts/issue_pipeline_v2_event_wake.js` | none (sparse checkout gate) | GitHub Actions | **actions-only** |
 | `scripts/pr_review_request.js` | `github-project-lib` | GitHub Actions | **actions-only** |
 | `scripts/uat_coordinator_bootstrap.js` | `github-project-lib` | agents / ops ([uat-coordinator-bootstrap.md](../agent-efficiency/uat-coordinator-bootstrap.md)) | **pass** (`reexecWithEnvProxy`) |
