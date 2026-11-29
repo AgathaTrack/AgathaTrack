@@ -18,7 +18,7 @@ const {
   startableIds,
 } = require('./issue_pipeline_v2_config');
 const { validatePipelineDispatch, resolveRunMode } = require('./issue_pipeline_v2_dispatch');
-const { decide, canonicalStage } = require('./issue_pipeline_v2_decide');
+const { decide, canonicalStage, PIPELINE_AUTHORS } = require('./issue_pipeline_v2_decide');
 const { loadOrgFields, parseIssueFields } = require('./issue_pipeline_v2_fields');
 const {
   deliveryMethod,
@@ -120,8 +120,7 @@ async function buildReleaseFacts({ owner, repo, entry, canonical, comments, conf
   });
   const { prs, busyReleasedAt } = normalizeListLinkedPrsResult(linked);
   const labels = (entry.issue.labels || []).map((label) => (typeof label === 'string' ? label : label.name));
-  const pipelineAuthors = new Set(['pawpet-claude', 'pawpet-bot']);
-  const openPipelinePrs = prs.filter((pr) => pr.state === 'open' && pipelineAuthors.has(pr.author));
+  const openPipelinePrs = prs.filter((pr) => pr.state === 'open' && PIPELINE_AUTHORS.has(pr.author));
   const deliveryBundle = deriveDeliveryFacts({ issue: entry.issue, prs, comments, engineLogins: config.engine.logins });
   const facts = {
     deliveryMethod: deliveryMethod(entry.issue.body),

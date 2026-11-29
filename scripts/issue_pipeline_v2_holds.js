@@ -123,6 +123,23 @@ function buildHold({ reason, row, detail }) {
   return lines.join('\n');
 }
 
+/**
+ * Posted with `Blocked=question` (`progress.duplicate-delivery`, PIPE-V2-D-CLOSE-003). A human closes
+ * one of the PRs, or clears the hold once only one driver is left. Not an engine hold: no release.
+ */
+function buildDuplicateDelivery({ duplicates = [] }) {
+  const marker = '<!-- v2:duplicate-delivery row=progress.duplicate-delivery -->';
+  const lines = duplicates.map(
+    (group) => `- base \`${group.base}\`: ${group.numbers.map((n) => `#${n}`).join(', ')}`,
+  );
+  return [
+    marker,
+    'The engine set `Blocked: question` (progress.duplicate-delivery). This issue has two or more open pipeline PRs into the same base, so two drivers would work it:',
+    ...lines,
+    'Close one of them, then clear `Blocked` to retry. The engine does not pick between them.',
+  ].join('\n');
+}
+
 function buildRelease({ by, from, cause }) {
   const marker = `<!-- ${RELEASE} by=${by} from=${from}${cause ? ` cause=${cause}` : ''} -->`;
   const text = by === 'engine'
@@ -141,5 +158,6 @@ module.exports = {
   sinceRelease,
   decideEngineHold,
   buildHold,
+  buildDuplicateDelivery,
   buildRelease,
 };

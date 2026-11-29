@@ -33,7 +33,7 @@ const { expectedHolder, projectFacts, ownerLoginOf } = require('./issue_pipeline
 const { isRunnerQueuedError } = require('./pipeline_runners/claude');
 const { buildRoundMarker, roundFor } = require('./issue_pipeline_v2_round_markers');
 const { authorOf } = require('./issue_pipeline_v2_rounds');
-const { buildHold, buildRelease, isEngineHold } = require('./issue_pipeline_v2_holds');
+const { buildDuplicateDelivery, buildHold, buildRelease, isEngineHold } = require('./issue_pipeline_v2_holds');
 
 function normalizeAcceptanceFailReason(value) {
   if (value === null || value === undefined || value === '') {
@@ -671,6 +671,8 @@ async function applyAction({ action: decided, ctx }) {
           );
         } else if (action.row === 'ready.method-owner-only') {
           await comment(buildMethodOwnerOnlyComment(), 'comment:method-owner-only');
+        } else if (action.row === 'progress.duplicate-delivery') {
+          await comment(buildDuplicateDelivery(action.detail || {}), 'comment:duplicate-delivery');
         }
         if (ctx.facts.stage === 'In analysis' && ctx.facts.review?.requestedHash) {
           const current = currentRound(reviewsSoFar);
