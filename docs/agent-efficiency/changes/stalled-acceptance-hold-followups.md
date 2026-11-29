@@ -1,3 +1,12 @@
+---
+title: Stalled acceptance hold: optional follow-ups
+owner: Agent efficiency
+audience: owner
+status: proposed
+last_updated: 2026-11-29
+tags: [agent, pipeline, acceptance, aat, holds]
+---
+
 # Stalled acceptance hold: optional follow-ups
 
 **Status:** Proposal. Nothing in this document is implemented.
