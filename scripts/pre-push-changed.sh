@@ -211,26 +211,15 @@ run_governance() {
   node --test scripts/check_cursor_fast_model_ban.test.js
   node scripts/check_skill_frontmatter.js
   node scripts/check_delivery_issue_skill.js
-  node --test scripts/check_delivery_issue_skill.test.js
   node --test scripts/check_babysit_skill_family.test.js
   node --test scripts/babysit_pr_reviews.test.js scripts/ccr_gh_shim.test.js scripts/pr_review_request.test.js scripts/lib/pr_review_request_lib.test.js
   node scripts/validate_openapi.js
   node --test scripts/validate_openapi.test.js
   run_prepush_gate eslint
   node --test scripts/validate_eslint.test.js
-  node --test scripts/github_issue_workflow.test.js
   node --test scripts/lib/env_proxy_reexec.test.js
   node --test scripts/lib/env_proxy_agent_clis.test.js
-  node --test scripts/lib/pipeline_path_gate.test.js
-  node --test scripts/lib/execute_plan_trusted_state.test.js
   run_prepush_gate issue-pipeline-v2-tests
-  node --test scripts/issue_busy_watchdog.test.js scripts/lib/pipeline_busy_activity.test.js
-  node --test scripts/test/deploy_prod_sparse_checkout.test.js
-  node --test scripts/pipeline_runners/claude.test.js
-  node --test scripts/pipeline_claude_run_lib.test.js
-  node --test .github/scripts/pipeline-v2-owner.test.js
-  node --test .github/scripts/issue-agent-handlers.test.js
-  node --test .github/scripts/github-project-lib.test.js
   node --test scripts/db/normalize-schema-dump.test.js
   node --test scripts/db/regenerate-canonical.test.js
   bash scripts/test/require-non-prod-wrappers.test.sh

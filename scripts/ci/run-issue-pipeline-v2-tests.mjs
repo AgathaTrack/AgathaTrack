@@ -1,34 +1,28 @@
 #!/usr/bin/env node
 /**
- * Issue pipeline v2 offline test suite, discovered by filename convention.
+ * Issue pipeline test suite. Files come from the shared manifest
+ * (`scripts/ci/pipeline-test-manifest.mjs`), not a list kept here.
  *
  *   node scripts/ci/run-issue-pipeline-v2-tests.mjs          # run the suite
  *   node scripts/ci/run-issue-pipeline-v2-tests.mjs --list   # print discovered files
  *
- * Every `scripts/issue_pipeline_v2*.test.js` file runs, with no list to edit.
  * Prints one summary line (suite, files, tests, pass/fail, exit) and exits non-zero
  * when the suite fails, when no test file exists, or when no tests ran.
  */
 import { spawnSync } from 'node:child_process';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-export const REPO_ROOT = path.resolve(__dirname, '..', '..');
+import { PIPELINE_TEST_GLOBS, REPO_ROOT, discoverPipelineTests } from './pipeline-test-manifest.mjs';
+
+export { REPO_ROOT };
 export const SUITE_NAME = 'issue-pipeline-v2';
-export const TEST_FILE_PATTERN = /^issue_pipeline_v2.*\.test\.js$/;
 
 /**
- * @param {string} [dir] directory to scan (default: repo scripts/)
- * @returns {string[]} absolute paths, sorted by file name
+ * @param {{ root?: string, globs?: readonly string[] }} [options]
+ * @returns {string[]} repo-relative POSIX paths from the manifest
  */
-export function discoverIssuePipelineV2Tests(dir = path.join(REPO_ROOT, 'scripts')) {
-  return fs
-    .readdirSync(dir)
-    .filter((name) => TEST_FILE_PATTERN.test(name))
-    .sort()
-    .map((name) => path.join(dir, name));
+export function discoverIssuePipelineV2Tests(options = {}) {
+  return discoverPipelineTests(options);
 }
 
 /**
@@ -53,11 +47,11 @@ export function parseTapTotals(tap) {
 
 /**
  * Run the suite and return the exit status plus parsed totals.
- * @param {{ files?: string[] }} [options]
+ * @param {{ files?: string[] }} [options] repo-relative paths; default is the manifest
  */
 export function runIssuePipelineV2Suite({ files = discoverIssuePipelineV2Tests() } = {}) {
   if (files.length === 0) {
-    console.error(`${SUITE_NAME}: no test files matched ${TEST_FILE_PATTERN}`);
+    console.error(`${SUITE_NAME}: no test files matched the manifest (${PIPELINE_TEST_GLOBS.join(', ')})`);
     return { status: 1, files: 0, totals: null };
   }
   const run = spawnSync(
@@ -89,9 +83,7 @@ export function runIssuePipelineV2Suite({ files = discoverIssuePipelineV2Tests()
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) {
   if (process.argv.includes('--list')) {
-    for (const file of discoverIssuePipelineV2Tests()) {
-      console.log(path.relative(REPO_ROOT, file));
-    }
+    for (const file of discoverIssuePipelineV2Tests()) console.log(file);
   } else {
     process.exit(runIssuePipelineV2Suite().status);
   }
