@@ -58,7 +58,7 @@
     "claude"
   ],
   "limits": {
-    "wip": 5,
+    "wip": 8,
     "runnerWip": {
       "claude": 5
     },
