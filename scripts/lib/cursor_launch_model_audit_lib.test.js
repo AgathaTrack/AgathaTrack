@@ -23,6 +23,17 @@ test('collectModelHints includes originalModelName from Cursor agent metadata', 
   assert.equal(hints.originalModelName, 'composer-2.5-fast');
 });
 
+test('evaluateLaunchSkuFromAgentAndRunHints does not let run hint mask agent fast SKU', async () => {
+  const { evaluateLaunchSkuFromAgentAndRunHints } = require('./cursor_fast_model_ban_lib');
+  assert.equal(
+    evaluateLaunchSkuFromAgentAndRunHints(
+      { originalModelName: 'composer-2.5' },
+      { originalModelName: 'composer-2.5-fast' },
+    ).state,
+    'fast',
+  );
+});
+
 test('auditCursorLaunchModel merges agent and run hints', async () => {
   const fetchFn = async (url) => {
     if (url.endsWith('/v1/agents/bc-a')) {
