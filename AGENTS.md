@@ -63,6 +63,15 @@ v2 plans: `env -u OWNER_GH_TOKEN -u BOT_GH_TOKEN node scripts/execute_plan_runti
 one agent action per launch and end the turn when the decision `actor` is `driver` or `stop` is set.
 `gate` is an alias of `tick`. Spec: `docs/agent-efficiency/plans/execute-plan-v2.md` (shipped 2026-11-01).
 
+### Cursor model (cost)
+
+**Never use `composer-2.5-fast` or any Composer 2.5 “fast” SKU** on this repo — implementation, babysit, execute-plan, pipeline, or manual Cloud Agent sessions. Use **`composer-2.5`** only unless the user explicitly requests a different non-fast model for a one-off task.
+
+- Do not pick “Composer 2.5 fast” in the Cursor UI when starting agents.
+- Do not pass `composer-2.5-fast` on Task subagents or API launches.
+- Automated launches enforce this via `scripts/lib/cursor_implementation_model.js` and post-launch `assertCursorLaunchServedNotFast` in `launch-cursor-agent.js` / `execute-plan-launch.js` (pipeline/engine dispatches fail closed when Cursor serves fast). Repo config is gated by `scripts/check_cursor_fast_model_ban.js`.
+- Full policy: [`docs/agent-efficiency/pr-review-cost-efficiency.md`](docs/agent-efficiency/pr-review-cost-efficiency.md) §Cloud Agent model policy.
+
 ## Toolchain
 
 - Flutter 3.44.0 (`/opt/flutter/bin` on Cursor Cloud), Node 22, PostgreSQL 16 (`psql`)

@@ -20,10 +20,16 @@ function fakeFetch(handlers) {
   return async (url, options = {}) => {
     const path = url.replace(CURSOR_API_BASE, '');
     const handler = handlers[path];
-    if (!handler) {
-      throw new Error(`Unexpected fetch: ${url}`);
+    if (handler) {
+      return handler(path, options);
     }
-    return handler(path, options);
+    if (path.startsWith('/v1/agents/') && options.method !== 'POST') {
+      return {
+        ok: true,
+        text: async () => JSON.stringify({ model: { id: 'composer-2.5' } }),
+      };
+    }
+    throw new Error(`Unexpected fetch: ${url}`);
   };
 }
 

@@ -10,23 +10,28 @@
  */
 
 const { auditCursorLaunchModel } = require('./lib/cursor_launch_model_audit_lib');
+const { modelHintsIndicateFastSku } = require('./lib/cursor_fast_model_ban_lib');
 
 function parseFlags(argv) {
-  const out = { agent: null, run: null };
+  const out = { agent: null, run: null, failOnFast: false };
   for (let i = 2; i < argv.length; i += 1) {
     if (argv[i] === '--agent' && argv[i + 1]) {
       out.agent = argv[++i];
     } else if (argv[i] === '--run' && argv[i + 1]) {
       out.run = argv[++i];
+    } else if (argv[i] === '--fail-on-fast') {
+      out.failOnFast = true;
     }
   }
   return out;
 }
 
 async function main() {
-  const { agent, run } = parseFlags(process.argv);
+  const { agent, run, failOnFast } = parseFlags(process.argv);
   if (!agent || !run) {
-    console.error('Usage: node scripts/cursor_launch_model_audit.js --agent <id> --run <runId>');
+    console.error(
+      'Usage: node scripts/cursor_launch_model_audit.js --agent <id> --run <runId> [--fail-on-fast]',
+    );
     process.exit(1);
   }
   const apiKey = process.env.cursor_api_key || process.env.CURSOR_API_KEY;
@@ -41,6 +46,10 @@ async function main() {
     process.exit(1);
   }
   console.log(JSON.stringify(report, null, 2));
+  if (failOnFast && modelHintsIndicateFastSku(report.modelHints)) {
+    console.error('cursor_launch_model_audit: fast Composer SKU detected in API metadata');
+    process.exit(3);
+  }
   if (!report.servedModelAvailable) {
     process.exit(2);
   }
