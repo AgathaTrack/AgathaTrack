@@ -374,6 +374,9 @@ function decideReady(facts, config) {
   if (launch.riskyScopePreflight && !ownerApprovedDelivery) {
     return setBlocked('sensitive', 'ready.risky-scope');
   }
+  if (facts.deliveryMethod === 'execute-plan') {
+    return setBlocked('decision', 'ready.method-owner-only');
+  }
   if (launch.runId && facts.now - launch.startedAt < config.limits.ackWindowMin * MIN) {
     return none('ready.waiting-ack');
   }

@@ -379,10 +379,11 @@ test('Ready: queue, launch, ack window, backoff, blocked', () => {
   const ready = { stage: 'Ready', deliveryMethod: 'PR' };
   assert.equal(rowOf({ ...ready, wip: config.limits.wip }).reason, 'ready.queued');
   assert.equal(rowOf({ ...ready }).type, 'launch');
-  assert.equal(rowOf({ ...ready, deliveryMethod: 'execute-plan' }).agent, 'pawpet-bot');
-  assert.equal(
-    rowOf({ ...ready, deliveryMethod: 'execute-plan', agentLastUsed: { 'pawpet-bot': NOW } }).agent,
-    'pawpet-bot',
+  const ownerOnly = rowOf({ ...ready, deliveryMethod: 'execute-plan' });
+  assert.deepEqual(
+    [ownerOnly.type, ownerOnly.reason, ownerOnly.row],
+    ['set-blocked', 'decision', 'ready.method-owner-only'],
+    'execute-plan is owner-run until PIPE-V2-D-CLOSE-005 phase 2',
   );
   assert.equal(rowOf({ ...ready, launch: { runId: 'r1', startedAt: NOW - 5 * MIN } }).reason, 'ready.waiting-ack');
   assert.equal(rowOf({ ...ready, launch: { runId: 'r1', startedAt: NOW - 5 * MIN, busy: true } }).to, 'In progress');

@@ -146,7 +146,7 @@ test('In analysis: a release after the last request gives the stalled round one 
 
 const FIELDS = {
   stage: { id: 1, name: 'Stage', options: ['In Main'] },
-  blocked: { id: 2, name: 'Blocked', options: ['stalled', 'sensitive'] },
+  blocked: { id: 2, name: 'Blocked', options: ['stalled', 'sensitive', 'decision'] },
   attempts: { id: 3, name: 'Attempts', options: [] },
 };
 
@@ -160,6 +160,17 @@ test('apply: an engine hold posts v2:hold; a human hold does not', async () => {
   assert.ok(sent.some((call) => /v2:hold reason=stalled row=aat.inconclusive-cap/.test(call.body?.body || '')));
   sent.length = 0;
   await applyAction({ action: { type: 'set-blocked', reason: 'sensitive', row: 'ready.risky-scope' }, ctx });
+  assert.ok(!sent.some((call) => /v2:hold/.test(call.body?.body || '')));
+});
+
+test('apply: ready.method-owner-only posts an engine comment', async () => {
+  const sent = [];
+  const ctx = {
+    owner: 'o', repo: 'r', issueNumber: 7, token: 'p', config, fields: FIELDS, parsed: {}, assignees: [], facts: {}, dryRun: false,
+    restFn: async (method, path, token, body) => { sent.push({ method, path, body }); return method === 'GET' ? { issue_field_values: [] } : {}; },
+  };
+  await applyAction({ action: { type: 'set-blocked', reason: 'decision', row: 'ready.method-owner-only' }, ctx });
+  assert.ok(sent.some((call) => /v2:method-owner-only/.test(call.body?.body || '')));
   assert.ok(!sent.some((call) => /v2:hold/.test(call.body?.body || '')));
 });
 

@@ -34,6 +34,10 @@ const TEMPLATES = {
 
 const path = require('path');
 const fs = require('fs');
+const {
+  deliveryMethod,
+  EXECUTE_PLAN_METHOD_OWNER_ONLY_MESSAGE,
+} = require('./issue_pipeline_v2_delivery_plan');
 
 const CHECKBOX = /^\s*[-*]\s+\[[ xX]\]\s*\S/m;
 const EMPTY = /^(?:_?no response_?|n\/a|tbd|todo|\.\.\.)?$/i;
@@ -169,6 +173,13 @@ function checkDor(body, labels = []) {
         }
       }
     }
+  }
+  if (deliveryMethod(body) === 'execute-plan') {
+    missing.push({
+      section: 'Delivery plan',
+      reason: 'method-owner-only',
+      detail: EXECUTE_PLAN_METHOD_OWNER_ONLY_MESSAGE,
+    });
   }
   return { ok: missing.length === 0, template, missing };
 }

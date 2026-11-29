@@ -218,6 +218,20 @@ test('decide: mission deliver at Ready launches; at To do is premature', () => {
   assert.equal(premature.row, 'mission.deliver.premature');
 });
 
+test('decide: execute-plan at Ready blocks owner-only (PIPE-V2-D-CLOSE-005 phase 1)', () => {
+  const config = loadConfig();
+  const action = decide(
+    {
+      ...readyFactsBase(),
+      deliveryMethod: 'execute-plan',
+    },
+    config,
+  );
+  assert.equal(action.type, 'set-blocked');
+  assert.equal(action.reason, 'decision');
+  assert.equal(action.row, 'ready.method-owner-only');
+});
+
 test('decide: programme mismatch at Ready blocks with question (PIPE-V2-D-DELIVER-006)', () => {
   const config = loadConfig();
   const action = decide(
