@@ -311,6 +311,9 @@ const STAGE_PROMPTS = {
     'and, as your last action, record `node scripts/pipeline_verdict.js spec up --hash <hash>` when the Definition of Ready passes. ' +
     'Post one verdict only: it reveals your run nonce, which the CLI reads from `PIPELINE_RUN_NONCE`; never type or print it. ' +
     'Reactions are not votes. The engine moves the issue to In analysis for the first adversarial review. ' +
+    'Each Definition of Done row must be satisfiable before `finish-work` (mergeable work and automated checks only). ' +
+    'Do not put post-merge gates (Pre-UAT, AAT, UAT, prod, or another issue delivered/merged/closed) in DoD — use ' +
+    '`<!-- dod:post-merge -->` only for legacy rows, `blocked-by` links, or a dependency note. ' +
     'Follow `docs/agent-efficiency/github-issue-workflow.md` §Pipeline v2.',
   'In analysis':
     'Stage task: ADVERSARIAL REVIEW (the engine assigned you this issue; do not implement it). Review the issue body as a spec: ' +
