@@ -14,7 +14,13 @@ const { buildSpecRequest, buildWake } = require('./issue_pipeline_v2_comments');
 const { buildReviewRequest } = require('./issue_pipeline_v2_review');
 const { buildIntentReviewRequest } = require('./issue_pipeline_v2_intent');
 const { buildReopened, buildResume } = require('./issue_pipeline_v2_release');
-const { buildLaunchAcked, buildLaunchFailed, buildLaunchPending, buildLaunchRecord } = require('./issue_pipeline_v2_launch');
+const {
+  buildLaunchAcked,
+  buildLaunchFailed,
+  buildLaunchPending,
+  buildLaunchRecord,
+  buildMethodOwnerOnlyComment,
+} = require('./issue_pipeline_v2_launch');
 const {
   buildAatLaunch,
   buildAatRelaunch,
@@ -654,6 +660,8 @@ async function applyAction({ action: decided, ctx }) {
             buildHold({ reason: action.reason, row: action.row, detail: action.detail }),
             'comment:hold',
           );
+        } else if (action.row === 'ready.method-owner-only') {
+          await comment(buildMethodOwnerOnlyComment(), 'comment:method-owner-only');
         }
         if (ctx.facts.stage === 'In analysis' && ctx.facts.review?.requestedHash) {
           const current = currentRound(reviewsSoFar);

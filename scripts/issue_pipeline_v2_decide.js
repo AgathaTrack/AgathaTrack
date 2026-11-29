@@ -374,6 +374,9 @@ function decideReady(facts, config) {
   if (launch.riskyScopePreflight && !ownerApprovedDelivery) {
     return setBlocked('sensitive', 'ready.risky-scope');
   }
+  if (facts.deliveryMethod === 'execute-plan') {
+    return setBlocked('decision', 'ready.method-owner-only');
+  }
   if (launch.runId && facts.now - launch.startedAt < config.limits.ackWindowMin * MIN) {
     return none('ready.waiting-ack');
   }
@@ -652,6 +655,13 @@ function decide(facts, config) {
     }
     if (blockedHold === 'sensitive') {
       return none('blocked.sensitive');
+    }
+    if (
+      blockedHold === 'decision' &&
+      stage === 'Ready' &&
+      facts.deliveryMethod === 'execute-plan'
+    ) {
+      return none('blocked.method-owner-only');
     }
     // An engine hold (`stalled`, `launch-failed`) is re-evaluated on full facts and released when its cause is gone.
     const held = decideEngineHold(facts, config, decideStage);

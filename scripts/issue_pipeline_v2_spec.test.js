@@ -108,6 +108,16 @@ test('DoR: a real light-plan style issue body passes (the shape of #2385)', () =
   assert.equal(checkDor(body, ['task']).ok, true);
 });
 
+test('DoR: Method execute-plan fails method-owner-only (PIPE-V2-D-CLOSE-005 phase 1)', () => {
+  const body = `${TASK}\n### Delivery plan\n\nMethod: execute-plan\n`;
+  const result = checkDor(body, ['task']);
+  assert.equal(result.ok, false);
+  assert.deepEqual(result.missing, [
+    { section: 'Delivery plan', reason: 'method-owner-only', detail: result.missing[0].detail },
+  ]);
+  assert.match(result.missing[0].detail, /PIPE-V2-D-CLOSE-005/);
+});
+
 test('DoR: Definition of Done doc paths must exist under docs/ and cannot escape', () => {
   const withDoc = `${TASK.replace(
     '- [ ] tests pass',

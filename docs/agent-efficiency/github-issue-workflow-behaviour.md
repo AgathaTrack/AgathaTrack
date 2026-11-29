@@ -63,6 +63,7 @@ rule (PIPE-V2-D-TICK-001). The planned tick changes are in
 | In analysis | 6 signed verdicts and agent body edits without convergence | stays, `Blocked=no-convergence` |
 | In analysis | no vote after every eligible reviewer timed out | stays, `Blocked=stalled` |
 | Ready | a WIP slot is free (WIP is a slot count, not the Stage column: each issue counts once, as an In progress issue the engine launched, or as a Ready issue with a delivery launch in flight (`busy`, or started inside the ack window); hand-driven and `manual-only` work takes no slot, and an unreadable issue holds one): the engine starts a run for the agreed method | → In progress once the issue is `busy` |
+| Ready | `Method: execute-plan` on the delivery plan | stays, `Blocked=decision` (`ready.method-owner-only`); engine posts the owner-only message (PIPE-V2-D-CLOSE-005 phase 1). Owner runs `/execute-plan` on a control issue or removes the method until phase 2 |
 | Ready | `analyse-only` without `ship-issue` | stays (`mission.analyse.complete`); general pipeline does not launch delivery (PIPE-V2-D-ANALYSE-004) |
 | Ready | `analyse-only` and `ship-issue` (owner end-to-end orchestrator) | WIP rules apply; engine may `ready.launch` despite `analyse-only` (PIPE-V2-D-SHIP-006, D2) |
 | Ready | WIP at the limit | stays (Ready is the queue) |

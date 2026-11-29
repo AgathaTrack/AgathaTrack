@@ -73,6 +73,7 @@ jobs:
             scripts/issue_pipeline_v2_comments.js
             scripts/issue_pipeline_v2_config.js
             scripts/issue_pipeline_v2_decide.js
+            scripts/issue_pipeline_v2_delivery_plan.js
             scripts/issue_pipeline_v2_rounds.js
             scripts/issue_pipeline_v2_fields.js
             scripts/issue_pipeline_v2_holds.js

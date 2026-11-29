@@ -137,7 +137,11 @@ test('launch facts: risky-scope preflight failure is flagged for pause', () => {
 test('delivery launch pool is tier-a only and may use cursor or claude runners', () => {
   assert.deepEqual(launchableAgents(config, 'PR'), ['cursor-a', 'claude-a']);
   assert.deepEqual(launchableAgents(config, 'light-plan'), ['cursor-a', 'claude-a']);
-  assert.deepEqual(launchableAgents(config, 'execute-plan'), ['cursor-a']);
+  assert.deepEqual(
+    launchableAgents(config, 'execute-plan'),
+    [],
+    'execute-plan is not engine-launched (PIPE-V2-D-CLOSE-005 phase 1)',
+  );
   const ready = { mode: 'on', onBoard: true, stage: 'Ready', now: 1e12, wip: 0, deliveryMethod: 'light-plan' };
   assert.equal(decide(ready, config).agent, 'cursor-a');
   assert.deepEqual(

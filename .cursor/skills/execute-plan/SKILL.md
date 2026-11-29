@@ -18,7 +18,9 @@ Run `node scripts/execute_plan_runtime.js init <plan_id>`, end the session with 
 
 ## Issue-pipeline delivery
 
-When the pipeline launched the work for an issue, follow its delivery contract
+When a product issue still has **`Method: execute-plan`**, the engine does **not** launch delivery (PIPE-V2-D-CLOSE-005 phase 1). The owner runs `/execute-plan` on a control issue instead. Phase 2 will wire pipeline launch, `Refs #n` on the release PR, Definition of Done ticks, and `finish-work`.
+
+Owner-initiated programmes and control issues are unchanged. When pipeline delivery is active again, follow the delivery contract
 ([`github-issue-workflow-behaviour.md` §Delivery contract](../../../docs/agent-efficiency/github-issue-workflow-behaviour.md#delivery-contract)):
 `Refs #n` in every PR, Definition of Done ticks, `busy` released at the end.
 

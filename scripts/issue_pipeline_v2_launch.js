@@ -12,7 +12,12 @@
  * The newest of the three decides: an `acked` record means no launch is pending.
  */
 
-const METHODS = ['PR', 'light-plan', 'execute-plan'];
+const {
+  METHODS,
+  deliveryMethod,
+  buildMethodOwnerOnlyComment,
+  EXECUTE_PLAN_METHOD_OWNER_ONLY_MESSAGE,
+} = require('./issue_pipeline_v2_delivery_plan');
 const { resolveAgent } = require('./issue_pipeline_v2_config');
 const { commitOf } = require('./issue_pipeline_v2_secrets');
 
@@ -216,32 +221,6 @@ function currentHolderAgent({ comments, engineLogins, records }) {
   }
   if (resume && (!started || resume.at > started.at)) return resume.agent;
   return started?.agent || null;
-}
-
-/** `Method:` line of the Delivery plan section; a task with none is delivered by plain PR. */
-function deliveryMethod(body) {
-  const lines = String(body || '').split(/\r?\n/);
-  const start = lines.findIndex((line) => /^#{1,4}\s*Delivery plan\s*$/i.test(line));
-  if (start < 0) {
-    return 'PR';
-  }
-  const rest = lines.slice(start + 1);
-  const end = rest.findIndex((line) => /^#{1,4}\s/.test(line));
-  const section = end < 0 ? rest : rest.slice(0, end);
-  // The label must start the line (after an optional list marker, quote or table pipe) and be
-  // followed by a colon or table pipe, so prose such as "the method: light-plan" is never read as
-  // an instruction. Bold, backticks and table cells around the label and value are allowed:
-  // `Method: PR`, `**Method:** \`light-plan\``, `| **Mechanism** | \`PR\` — ... |`.
-  // The value must be a whole token: `execute-plan-beta` is not `execute-plan`.
-  const field =
-    /^\s*(?:[-*+]\s+|\d+[.)]\s+|>\s*)?\|?\s*[*_]*(?:method|mechanism)[*_]*\s*[:|][*_\s`|]*(light-plan|execute-plan|PR)(?![\w-])/i;
-  for (const line of section) {
-    const match = field.exec(line);
-    if (match) {
-      return METHODS.find((method) => method.toLowerCase() === match[1].toLowerCase());
-    }
-  }
-  return 'PR';
 }
 
 /** True when `Method:` is `PR` but the Delivery plan section looks like a multi-phase programme (PIPE-V2-D-DELIVER-006). */
@@ -460,5 +439,7 @@ module.exports = {
   deriveLaunchFacts,
   deliveryMethod,
   deliveryMethodProgrammeMismatch,
+  EXECUTE_PLAN_METHOD_OWNER_ONLY_MESSAGE,
+  buildMethodOwnerOnlyComment,
   launchIssue,
 };
