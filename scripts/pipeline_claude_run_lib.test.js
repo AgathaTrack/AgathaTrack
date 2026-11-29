@@ -48,6 +48,21 @@ test('resume delivery appends the exit-comment note', () => {
   assert.ok(task.includes(RESUME_DELIVERY_NOTE));
 });
 
+test('close-out task names merge sha and forbids a new PR (#2770)', () => {
+  const task = buildStageTask({
+    stage: '[REDACTED]',
+    method: 'PR',
+    prompts: STAGE_PROMPTS,
+    number: 2770,
+    mergeSha: SHA,
+    mergedPrNumbers: '2767',
+    purpose: 'closeout',
+  });
+  assert.match(task, new RegExp(SHA));
+  assert.match(task, /Do not open a new PR/);
+  assert.doesNotMatch(task, /\{\{mergeSha\}\}/);
+});
+
 test('a real stage prompt is filled, never sent with a placeholder', () => {
   const task = buildStageTask({ stage: 'acceptance', method: 'PR', prompts: STAGE_PROMPTS, number: 7, mergeSha: SHA, mergeDir: DIR });
   assert.match(task, new RegExp(SHA));

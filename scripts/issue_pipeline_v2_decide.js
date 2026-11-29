@@ -436,10 +436,13 @@ function decideMergedCloseout(facts, config) {
     delivery.lastActivityAt != null &&
     facts.now - delivery.lastActivityAt >= config.limits.stalledInactivityHours * HOUR;
   if (delivery.closeoutOkForMerge) {
-    if (delivery.resumed || inactive) {
-      return setBlocked('stalled', 'progress.stalled', stalledDetail(facts));
+    if (delivery.busy) {
+      return none('progress.working');
     }
-    return none('progress.closeout-done-wait');
+    if (!closeoutQuiet) {
+      return none('progress.closeout-done-wait');
+    }
+    return setBlocked('stalled', 'progress.stalled', stalledDetail(facts));
   }
   if (!delivery.closeoutMarkerForMerge && !closeoutQuiet) {
     return none('progress.closeout-wait');
@@ -458,6 +461,9 @@ function decideMergedCloseout(facts, config) {
     return none('progress.backoff');
   }
   if (closeoutQuiet || failedCloseouts > 0) {
+    if (delivery.busy && !inactive) {
+      return none('progress.working');
+    }
     const method = facts.deliveryMethod || 'PR';
     const capable = launchableAgents(config, method);
     if (capable.length === 0) {

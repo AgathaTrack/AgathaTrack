@@ -73,6 +73,17 @@ test('validateConfig: without methodMinRuntimeMin, claude may still list light-p
   assert.doesNotThrow(() => validateConfig(cfg));
 });
 
+test('validateConfig: limits.closeoutHours must be a positive number (#2770)', () => {
+  const { closeoutHours, ...limitsWithoutCloseout } = COMMITTED_LIMITS;
+  assert.throws(
+    () => validateConfig(fixture({ limits: limitsWithoutCloseout })),
+    (error) => {
+      assert.match(String(error.message), /limits\.closeoutHours/);
+      return true;
+    },
+  );
+});
+
 test('committed config: passes validation and routes light-plan to tier-a cursor only', () => {
   const config = loadConfig();
   const byId = Object.fromEntries(config.agents.map((a) => [a.id, a]));

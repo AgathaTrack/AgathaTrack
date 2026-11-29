@@ -86,6 +86,8 @@ jobs:
             scripts/pipeline_runners/claude.js
             scripts/pipeline_runners/cursor.js
             scripts/lib/cursor_implementation_model.js
+            scripts/lib/cursor_fast_model_ban_lib.js
+            scripts/lib/cursor_launch_model_audit_lib.js
             .github/pipeline-agents.json
             .github/scripts/agent-payload-lib.js
             .github/scripts/agent-safety-lib.js

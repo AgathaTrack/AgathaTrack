@@ -512,6 +512,128 @@ test('merged-not-finished close-out before resume (#2744)', () => {
   assert.deepEqual([afterCloseout.type, afterCloseout.reason], ['set-blocked', 'stalled']);
 });
 
+test('merged close-out honours busy and quiet window like resume (#2770)', () => {
+  const stage = require('./issue_pipeline_v2_decide').STAGES[4];
+  const SHA = 'c'.repeat(40);
+  const merged = {
+    engineLaunched: true,
+    dodComplete: false,
+    openLinkedPrs: 0,
+    mergedIntoMain: 1,
+    mergedNotFinished: true,
+    lastMergeSha: SHA,
+    closeoutOkForMerge: true,
+    closeoutMarkerForMerge: true,
+  };
+  const resumedBusy = rowOf({
+    stage,
+    deliveryMethod: 'PR',
+    launch: {},
+    now: NOW,
+    delivery: {
+      ...merged,
+      busy: true,
+      resumed: true,
+      lastActivityAt: NOW - 30 * MIN,
+    },
+  });
+  assert.equal(resumedBusy.reason, 'progress.working');
+  const postCloseoutQuiet = rowOf({
+    stage,
+    deliveryMethod: 'PR',
+    launch: {},
+    now: NOW,
+    delivery: {
+      ...merged,
+      busy: false,
+      resumed: true,
+      lastActivityAt: NOW - 5 * MIN,
+    },
+  });
+  assert.equal(postCloseoutQuiet.reason, 'progress.closeout-done-wait');
+  const launchWhileBusy = rowOf({
+    stage,
+    deliveryMethod: 'PR',
+    launch: {},
+    now: NOW,
+    delivery: {
+      ...merged,
+      busy: true,
+      closeoutOkForMerge: false,
+      closeoutMarkerForMerge: false,
+      lastActivityAt: NOW - 3 * 60 * MIN,
+    },
+  });
+  assert.equal(launchWhileBusy.reason, 'progress.working');
+  const stallNeverWhileBusy = rowOf({
+    stage,
+    deliveryMethod: 'PR',
+    launch: {},
+    now: NOW,
+    delivery: {
+      ...merged,
+      busy: true,
+      resumed: true,
+      lastActivityAt: NOW - 25 * 60 * MIN,
+    },
+  });
+  assert.equal(stallNeverWhileBusy.reason, 'progress.working');
+  const inactiveOverride = rowOf({
+    stage,
+    deliveryMethod: 'PR',
+    launch: {},
+    now: NOW,
+    delivery: {
+      ...merged,
+      busy: true,
+      closeoutOkForMerge: false,
+      closeoutMarkerForMerge: false,
+      lastActivityAt: NOW - 25 * 60 * MIN,
+    },
+  });
+  assert.deepEqual([inactiveOverride.type, inactiveOverride.purpose], ['launch', 'closeout']);
+});
+
+test('merged close-out failed-start backoff (#2770 AC5)', () => {
+  const stage = require('./issue_pipeline_v2_decide').STAGES[4];
+  const SHA = 'd'.repeat(40);
+  const base = {
+    stage,
+    deliveryMethod: 'PR',
+    launch: {},
+    now: NOW,
+    delivery: {
+      engineLaunched: true,
+      busy: false,
+      dodComplete: false,
+      openLinkedPrs: 0,
+      mergedIntoMain: 1,
+      mergedNotFinished: true,
+      lastMergeSha: SHA,
+      closeoutMarkerForMerge: true,
+      closeoutOkForMerge: false,
+      lastActivityAt: NOW - 3 * 60 * MIN,
+      failedCloseouts: 1,
+      lastCloseoutFailureAt: NOW - 2 * MIN,
+    },
+  };
+  assert.equal(rowOf(base).reason, 'progress.backoff');
+  const retry = rowOf({
+    ...base,
+    delivery: { ...base.delivery, lastCloseoutFailureAt: NOW - 6 * MIN },
+  });
+  assert.deepEqual([retry.type, retry.purpose], ['launch', 'closeout']);
+  const exhausted = rowOf({
+    ...base,
+    delivery: {
+      ...base.delivery,
+      failedCloseouts: legacyConfig.limits.launchBackoffMin.length + 1,
+      lastCloseoutFailureAt: NOW - 60 * MIN,
+    },
+  });
+  assert.deepEqual([exhausted.type, exhausted.reason], ['set-blocked', 'launch-failed']);
+});
+
 test('buildReleaseFacts: reads review debt only for busy In progress PR delivery with open pipeline PRs (#2672)', async () => {
   const linked = [
     { number: 99, state: 'open', author: 'pawpet-bot', updatedAt: '2026-11-16T11:00:00Z', base: 'main' },

@@ -11,6 +11,8 @@ const {
   deliveryMethodProgrammeMismatch,
   METHOD_PROMPTS,
   RESUME_DELIVERY_NOTE,
+  CLOSEOUT_PROMPT,
+  fillPrompt,
   doorbellRingFailed,
   launchIssue,
   STAGE_PROMPTS,
@@ -72,6 +74,14 @@ test('resume delivery note requires an exit comment and finish-work --pr', () =>
   assert.match(RESUME_DELIVERY_NOTE, /never open a second one/);
   assert.match(RESUME_DELIVERY_NOTE, /finish-work --issue/);
   assert.match(RESUME_DELIVERY_NOTE, /Before you end the turn/);
+});
+
+test('CLOSEOUT_PROMPT names merge sha and forbids a new PR (#2770)', () => {
+  const SHA = 'e'.repeat(40);
+  const task = fillPrompt(CLOSEOUT_PROMPT, { number: 2770, mergeSha: SHA, prNumbers: '2767' });
+  assert.match(task, new RegExp(SHA));
+  assert.match(task, /Do not open a new PR/);
+  assert.doesNotMatch(task, /\{\{mergeSha\}\}/);
 });
 
 test('METHOD_PROMPTS.PR requires in-session babysit through merge or explicit handoff', () => {
