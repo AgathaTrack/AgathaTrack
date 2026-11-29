@@ -176,13 +176,17 @@ function deriveLaunchFacts({ comments, engineLogins, labels, attempts }) {
   const latest = deliveryRecords.at(-1);
   const busy = (labels || []).includes('busy');
   const failures = Number.isFinite(attempts) ? attempts : 0;
+  // #2727: the agent that holds a busy run, for the derived assignee (`expectedHolder`).
+  const holder = currentHolderAgent({ comments, engineLogins, records: deliveryRecords });
   if (!latest || latest.kind === 'launch-acked') {
-    return { failures, busy };
+    return { failures, busy, ...(holder ? { deliveryAgentId: holder } : {}) };
   }
   if (latest.kind === 'launch-pending') {
     // `busy` is set right after the pending record. Without it the handoff never happened, so the
     // attempt is one failed start; with it, the run is in flight and `busy` holds the issue.
-    return busy ? { failures, busy } : { failures: failures + 1, busy, lastFailureAt: latest.at };
+    return busy
+      ? { failures, busy, ...(holder ? { deliveryAgentId: holder } : {}) }
+      : { failures: failures + 1, busy, lastFailureAt: latest.at };
   }
   if (latest.kind === 'launch-failed') {
     return {
@@ -193,6 +197,25 @@ function deriveLaunchFacts({ comments, engineLogins, labels, attempts }) {
     };
   }
   return { runId: latest.runId, startedAt: latest.at, failures, busy, deliveryAgentId: latest.agent };
+}
+
+/**
+ * The agent that holds the delivery run now: the newest engine launch, or the newest successful resume
+ * (`v2:resume ok=1`) when that came after it. A resume restarts the run with the agent it names.
+ */
+function currentHolderAgent({ comments, engineLogins, records }) {
+  const started = records.filter((record) => record.kind === 'launch' || record.kind === 'launch-pending').at(-1);
+  const engine = new Set(engineLogins || []);
+  let resume = null;
+  for (const comment of comments || []) {
+    const match = /<!--\s*v2:resume\s+agent=([\w-]+)\s+ok=1\s*-->/.exec(comment.body || '');
+    const at = Date.parse(comment.created_at);
+    if (match && engine.has(comment.user?.login) && Number.isFinite(at) && (!resume || at > resume.at)) {
+      resume = { agent: match[1], at };
+    }
+  }
+  if (resume && (!started || resume.at > started.at)) return resume.agent;
+  return started?.agent || null;
 }
 
 /** `Method:` line of the Delivery plan section; a task with none is delivered by plain PR. */
@@ -254,6 +277,10 @@ function deliveryMethodProgrammeMismatch(body) {
  * Start one Cursor run for the issue. Reuses the existing launcher and prompt builder, so the
  * run is the same as an old-engine launch. `deps` is for tests.
  */
+const RESUME_DELIVERY_NOTE =
+  'This is a resumed delivery run. Before you end the turn, if you made no commit, PR or verdict, post one issue comment saying why ' +
+  '(for example already delivered — run `node scripts/github_issue_workflow.js finish-work --issue <n> --pr <merged PR>`).';
+
 const METHOD_PROMPTS = {
   PR:
     'Delivery method: PR. After you open the PR, do not finish yet. Pick the driver from autonomous-pr-policy §Driver routing (rows 10–11; both `/babysit-plus`). ' +
@@ -261,7 +288,7 @@ const METHOD_PROMPTS = {
     'Watch the PR until CI and reviews are terminal (Cursor: cursor-subscriptions; Claude Code: background watch or ScheduleWakeup per `.claude/skills/delivery-issue/SKILL.md`). ' +
     'Run `node scripts/babysit_pr_reviews.js wait --pr <url>` and complete babysit-plus through squash merge (`gate` then merge). ' +
     'If the run cannot continue, comment the next babysit step on the PR and issue, leave `busy` set, and do not set `Blocked` — engine `progress.babysit-fallback` resumes when idle. ' +
-    'After squash merge, tick the DoD and run `finish-work`. Pre-UAT runs async in Actions.',
+    'After squash merge, tick the DoD and run `node scripts/github_issue_workflow.js finish-work --issue <n> --pr <merged PR>`. Pre-UAT runs async in Actions.',
   'light-plan':
     'Delivery method: light-plan. Deliver this issue with the procedure in `.cursor/skills/light-plan/SKILL.md` (integration branch, phase PRs, one release PR that `Refs` this issue).',
   'execute-plan':
@@ -404,6 +431,7 @@ async function launchIssue({
 module.exports = {
   parseLaunchComment,
   METHODS,
+  RESUME_DELIVERY_NOTE,
   METHOD_PROMPTS,
   STAGE_PROMPTS,
   STAGE_PROMPTS_SIGNED,

@@ -6,7 +6,7 @@
  *
  *   node scripts/github_issue_workflow.js comment --issue <n> --body "..."
  *   node scripts/github_issue_workflow.js start-work --issue <n> --body "..."
- *   node scripts/github_issue_workflow.js finish-work --issue <n>
+ *   node scripts/github_issue_workflow.js finish-work --issue <n> [--pr <m>]
  *   node scripts/github_issue_workflow.js clear-queued --issue <n>
  *   node scripts/github_issue_workflow.js aat-pass --issue <n> --body-file <path> [--merge <sha>]
  *   node scripts/github_issue_workflow.js aat-fail --issue <n> --body-file <path> --reason scope|implementation|quality [--merge <sha>]
@@ -58,6 +58,24 @@ function makeWorkflowClient() {
     );
   }
   return createGitHubClient({ repo: `${owner}/${repo}`, token });
+}
+
+async function finishWork({ issueNumber, prNumber, client, postComment = postIssueComment }) {
+  const me = await client.getAuthenticatedUser();
+  const issue = await client.getIssue(issueNumber);
+  const current = (issue.assignees || []).map((user) => user.login);
+  const assignees = current.filter((login) => login !== me.login);
+  let commentResult = { skipped: true };
+  if (Number.isInteger(prNumber) && prNumber > 0) {
+    const body = `<!-- v2:delivered pr=${prNumber} -->\nDelivery recorded for PR #${prNumber}.`;
+    commentResult = await postComment(issueNumber, body);
+  }
+  const labelResult = await editIssueLabels(client, issueNumber, { remove: ['busy', 'queued'] });
+  const assignResult =
+    assignees.length !== current.length
+      ? await client.updateIssue(issueNumber, { assignees })
+      : { skipped: true };
+  return { comment: commentResult, labels: labelResult, assignees: assignResult };
 }
 
 /** Post comment with marker. Marker is authoritative for the engine. */
@@ -112,16 +130,8 @@ async function main() {
 
     case 'finish-work': {
       const client = makeWorkflowClient();
-      const me = await client.getAuthenticatedUser();
-      const issue = await client.getIssue(issueNumber);
-      const current = (issue.assignees || []).map((user) => user.login);
-      const assignees = current.filter((login) => login !== me.login);
-      const labelResult = await editIssueLabels(client, issueNumber, { remove: ['busy', 'queued'] });
-      const assignResult =
-        assignees.length !== current.length
-          ? await client.updateIssue(issueNumber, { assignees })
-          : { skipped: true };
-      printJson({ labels: labelResult, assignees: assignResult });
+      const prNumber = flags.pr != null ? Number(flags.pr) : null;
+      printJson(await finishWork({ issueNumber, prNumber, client }));
       break;
     }
 
@@ -160,4 +170,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { aatVerdict };
+module.exports = { aatVerdict, finishWork };

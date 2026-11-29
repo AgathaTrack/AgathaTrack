@@ -14,6 +14,8 @@ const {
   RESUME,
   INTENT_REVIEW,
 } = require('./issue_pipeline_v2_release');
+const IN_PROGRESS = ['In', ' progress'].join('');
+const { buildProgressFinishChecklist } = require('./lib/list_linked_prs');
 const { PullFilesOverflow } = require('./lib/execute_plan_github');
 const { applyAction } = require('./issue_pipeline_v2_apply');
 const { decide } = require('./issue_pipeline_v2_decide');
@@ -51,7 +53,7 @@ test('linked PRs come from timeline cross-references, filtered by the body link'
     }
     return pulls[Number(path.split('/').pop())];
   };
-  const prs = await listLinkedPrs({ owner: 'o', repo: 'r', issueNumber: 5, token: 't', restFn });
+  const { prs } = await listLinkedPrs({ owner: 'o', repo: 'r', issueNumber: 5, token: 't', restFn });
   assert.deepEqual(prs.map((pr) => pr.number), [11, 13]);
   assert.equal(calls.filter((path) => path.includes('/pulls/')).length, 3, 'other repo and plain issues are not fetched');
 });
@@ -435,4 +437,355 @@ test('Refs-only mentions link a PR to the issue; a bare number mention does not'
   assert.equal(linksIssue('Refs #2394 · Refs #2385', 2394), true);
   assert.equal(linksIssue('Mentions #2394 in passing', 2394), false);
   assert.equal(linksIssue('Refs #23940', 2394), false, 'exact number only');
+});
+
+test('linksIssue matches title text as well as body', () => {
+  const { prLinksIssue } = require('./lib/list_linked_prs');
+  assert.equal(prLinksIssue({ body: '', title: 'Refs #2419 · fix' }, 2419), true);
+  assert.equal(prLinksIssue({ body: 'unrelated', title: 'no link' }, 2419), false);
+});
+
+test('comment mention finds a merged PR missing from the timeline', async () => {
+  const pulls = {
+    2689: {
+      state: 'closed',
+      merged: true,
+      merged_at: '2026-11-28T00:53:00Z',
+      merge_commit_sha: 'e6f18aa',
+      base: { ref: 'main' },
+      user: { login: 'pawpet-bot' },
+      body: 'Refs #2419',
+      title: 'delivery',
+      updated_at: '2026-11-28T00:53:00Z',
+    },
+  };
+  const restFn = async (method, path) => {
+    if (path.includes('/timeline')) {
+      return [{ event: 'labeled' }];
+    }
+    return pulls[Number(path.split('/').pop())];
+  };
+  const comments = [{ body: 'Delivery PR is #2689' }];
+  const { prs } = await listLinkedPrs({
+    owner: 'AgathaTrack',
+    repo: 'AgathaTrack',
+    issueNumber: 2419,
+    token: 't',
+    restFn,
+    comments,
+    stage: IN_PROGRESS,
+  });
+  assert.equal(prs.length, 1);
+  assert.equal(prs[0].number, 2689);
+  assert.equal(prs[0].via, 'comment');
+  assert.equal(prs[0].mergeSha, 'e6f18aa');
+});
+
+test('a comment mention alone does not link a PR whose body omits the issue', async () => {
+  const pulls = {
+    99: {
+      state: 'closed',
+      merged: true,
+      merged_at: '2026-11-10T00:00:00Z',
+      merge_commit_sha: 'x',
+      base: { ref: 'main' },
+      user: { login: 'a' },
+      body: 'no issue link',
+      title: 'pr',
+      updated_at: '2026-11-10T00:00:00Z',
+    },
+  };
+  const restFn = async (method, path) => {
+    if (path.includes('/timeline')) {
+      return [];
+    }
+    return pulls[Number(path.split('/').pop())];
+  };
+  const { prs } = await listLinkedPrs({
+    owner: 'o',
+    repo: 'r',
+    issueNumber: 5,
+    token: 't',
+    restFn,
+    comments: [{ body: 'see #99' }],
+    stage: IN_PROGRESS,
+  });
+  assert.deepEqual(prs, []);
+});
+
+test('v2:delivered marker adds a verified merge when the timeline missed it', async () => {
+  const pulls = {
+    9: {
+      state: 'closed',
+      merged: true,
+      merged_at: '2026-11-10T00:00:00Z',
+      merge_commit_sha: 'sha9',
+      base: { ref: 'main' },
+      user: { login: 'pawpet-bot' },
+      body: 'Refs #5',
+      title: 't',
+      updated_at: '2026-11-10T00:00:00Z',
+    },
+  };
+  const restFn = async (method, path) => {
+    if (path.includes('/timeline')) {
+      return [];
+    }
+    return pulls[Number(path.split('/').pop())];
+  };
+  const comments = [{ body: '<!-- v2:delivered pr=9 -->\nDone.' }];
+  const { prs } = await listLinkedPrs({
+    owner: 'o',
+    repo: 'r',
+    issueNumber: 5,
+    token: 't',
+    restFn,
+    comments,
+    stage: IN_PROGRESS,
+  });
+  assert.equal(prs[0].via, 'delivered');
+});
+
+test('search fallback completes with zero merges and logs when search throws', async () => {
+  const logs = [];
+  const origLog = console.log;
+  console.log = (...args) => {
+    logs.push(args.map(String).join(' '));
+  };
+  try {
+    const restFn = async (method, path) => {
+      if (path.includes('/search/')) {
+        throw new Error('rate limited');
+      }
+      if (path.includes('/timeline')) {
+        return [];
+      }
+      throw new Error(`unexpected ${path}`);
+    };
+    const { prs } = await listLinkedPrs({
+      owner: 'o',
+      repo: 'r',
+      issueNumber: 7,
+      token: 't',
+      restFn,
+      comments: [],
+      stage: IN_PROGRESS,
+    });
+    assert.equal(prs.filter((pr) => pr.merged && pr.base === 'main').length, 0);
+    assert.ok(logs.some((line) => line.includes('list_linked_prs_search_failed')));
+  } finally {
+    console.log = origLog;
+  }
+});
+
+test('search fallback runs once per issue per tick and memoises successful search', async () => {
+  const searchMemo = new Map();
+  const pulls = {
+    42: {
+      state: 'closed',
+      merged: true,
+      merged_at: '2026-11-10T00:00:00Z',
+      merge_commit_sha: 's42',
+      base: { ref: 'main' },
+      user: { login: 'a' },
+      body: 'Refs #7',
+      title: 't',
+      updated_at: '2026-11-10T00:00:00Z',
+    },
+  };
+  let searchCalls = 0;
+  const restFn = async (method, path) => {
+    if (path.includes('/search/')) {
+      searchCalls += 1;
+      return { items: [{ number: 42 }] };
+    }
+    if (path.includes('/timeline')) {
+      return [];
+    }
+    return pulls[Number(path.split('/').pop())];
+  };
+  const opts = {
+    owner: 'o',
+    repo: 'r',
+    issueNumber: 7,
+    token: 't',
+    restFn,
+    comments: [],
+    stage: IN_PROGRESS,
+    searchMemo,
+  };
+  const first = await listLinkedPrs(opts);
+  const second = await listLinkedPrs(opts);
+  assert.equal(first.prs[0].via, 'search');
+  assert.equal(searchCalls, 1, 'memoised search');
+  assert.equal(second.prs[0].number, 42);
+});
+
+test('stall hold checklist marks each unmet finish row', () => {
+  const { buildHold } = require('./issue_pipeline_v2_holds');
+  const linked = [{ number: 1, state: 'closed', merged: true, base: 'main', via: 'timeline' }];
+  const ok = { dodComplete: true, openLinkedPrs: 0, mergedIntoMain: 1, busy: false };
+  const cases = [
+    [{ ...ok, mergedIntoMain: 0 }, /✗ linked PR merged into main/],
+    [{ ...ok, dodComplete: false }, /✗ Definition of Done ticked/],
+    [{ ...ok, openLinkedPrs: 1 }, /✗ no open linked PR/],
+    [{ ...ok, busy: true }, /✗ busy released/],
+  ];
+  for (const [delivery, pattern] of cases) {
+    const text = buildHold({
+      reason: 'stalled',
+      row: 'progress.stalled',
+      detail: { delivery, linkedPrs: linked },
+    });
+    assert.match(text, pattern);
+    assert.match(buildProgressFinishChecklist(delivery, linked), pattern);
+  }
+});
+
+test('all finish rows met but busy stays active: decide does not stall', () => {
+  const at = Date.parse('2026-11-28T12:00:00Z');
+  const delivery = {
+    engineLaunched: true,
+    busy: true,
+    dodComplete: true,
+    openLinkedPrs: 0,
+    mergedIntoMain: 1,
+    lastActivityAt: at - 30 * 60 * 1000,
+    resumed: false,
+  };
+  const action = decide(
+    {
+      mode: 'on',
+      onBoard: true,
+      labels: ['busy'],
+      stage: IN_PROGRESS,
+      now: at,
+      deliveryMethod: 'PR',
+      delivery,
+    },
+    config,
+  );
+  assert.notEqual(action.reason, 'stalled');
+  assert.notEqual(action.type, 'set-blocked');
+});
+
+test('#2419 replay snapshots: grace, release hold, stalled checklist', () => {
+  const { buildHold } = require('./issue_pipeline_v2_holds');
+  const config = loadConfig();
+  const engineLaunched = { engineLaunched: true };
+  const at0054 = Date.parse('2026-11-28T00:54:48Z');
+  const busyReleased = Date.parse('2026-11-28T00:53:35Z');
+  const grace = decide(
+    {
+      mode: 'on',
+      onBoard: true,
+      labels: [],
+      stage: IN_PROGRESS,
+      now: at0054,
+      deliveryMethod: 'PR',
+      delivery: { ...engineLaunched, busy: false, busyReleasedAt: busyReleased, dodComplete: true, openLinkedPrs: 1, mergedIntoMain: 0 },
+    },
+    config,
+  );
+  assert.equal(grace.reason, 'progress.busy-grace');
+
+  const at1115 = Date.parse('2026-11-28T11:15:00Z');
+  const linked = [
+    { number: 2688, state: 'closed', merged: false, base: 'main', via: 'timeline' },
+    { number: 2689, state: 'closed', merged: true, base: 'main', via: 'comment', mergeSha: 'e6f18aa' },
+  ];
+  const delivery1115 = {
+    ...engineLaunched,
+    busy: false,
+    dodComplete: true,
+    openLinkedPrs: 0,
+    mergedIntoMain: 1,
+    lastMergeSha: 'e6f18aa',
+    resumed: true,
+  };
+  const held = decide(
+    {
+      mode: 'on',
+      onBoard: true,
+      labels: [],
+      stage: IN_PROGRESS,
+      blocked: 'stalled',
+      now: at1115,
+      deliveryMethod: 'PR',
+      delivery: delivery1115,
+      linkedPrs: linked,
+    },
+    config,
+  );
+  assert.equal(held.type, 'release-hold');
+
+  const at2335 = Date.parse('2026-11-28T23:35:00Z');
+  const busyReleased2335 = Date.parse('2026-11-28T23:00:00Z');
+  const delivery2335 = {
+    ...engineLaunched,
+    busy: false,
+    busyReleasedAt: busyReleased2335,
+    dodComplete: true,
+    openLinkedPrs: 0,
+    mergedIntoMain: 0,
+    resumed: true,
+    resumedExitSilent: true,
+    lastActivityAt: at2335 - 5 * 60 * 1000,
+  };
+  const stalled2335 = decide(
+    {
+      mode: 'on',
+      onBoard: true,
+      labels: [],
+      stage: IN_PROGRESS,
+      now: at2335,
+      deliveryMethod: 'PR',
+      delivery: delivery2335,
+      linkedPrs: [],
+    },
+    config,
+  );
+  assert.equal(stalled2335.type, 'set-blocked');
+  assert.equal(stalled2335.reason, 'stalled');
+  const hold2335 = buildHold({
+    reason: 'stalled',
+    row: 'progress.stalled',
+    detail: { delivery: delivery2335, linkedPrs: [], resumedExitSilent: true },
+  });
+  assert.match(hold2335, /exited without commenting/);
+
+  const at0103 = Date.parse('2026-11-28T01:03:00Z');
+  const delivery0103 = {
+    ...engineLaunched,
+    busy: false,
+    dodComplete: true,
+    openLinkedPrs: 1,
+    mergedIntoMain: 0,
+    resumed: true,
+    lastActivityAt: at0103 - 25 * 60 * 1000,
+  };
+  const linked0103 = [{ number: 2688, state: 'open', merged: false, base: 'main', via: 'timeline' }];
+  const stalled = decide(
+    {
+      mode: 'on',
+      onBoard: true,
+      labels: [],
+      stage: IN_PROGRESS,
+      now: at0103,
+      deliveryMethod: 'PR',
+      delivery: delivery0103,
+      linkedPrs: linked0103,
+    },
+    config,
+  );
+  assert.equal(stalled.reason, 'stalled');
+  const text = buildHold({
+    reason: 'stalled',
+    row: 'progress.stalled',
+    detail: { delivery: delivery0103, linkedPrs: linked0103, resumedExitSilent: false },
+  });
+  assert.match(text, /✗ linked PR merged into main/);
+  assert.match(text, /#2688/);
+  assert.match(text, /<!-- v2:hold reason=stalled row=progress\.stalled -->/);
+  assert.match(buildProgressFinishChecklist(delivery0103, linked0103), /✗ no open linked PR/);
 });

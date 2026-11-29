@@ -20,10 +20,10 @@ Stages, ownership, transitions, delivery contract, and acceptance gates for **pi
 | `Attempts` | number | engine retry counter (reassignments, failed launches); reset on every `Stage` change |
 | `busy` | label | an agent is actively working (delivery or a doorbell stage task) |
 | `manual-only` | label | hand-driven: the engine never touches the issue (it takes no WIP slot) |
-| GitHub **assignee** | issue field | **current holder** for display: the pool `actsAs` of the doorbell or delivery run in flight, the repo owner on `paused` / `sensitive` holds (`limits.ownerAssignee`, default `KanopeeKa`), or unassigned when nobody holds the issue. Engine decisions use launch markers (`assignedTo`, `v2:launch`, `busy`), not assignees (PIPE-V2-D-2696-001) |
+| GitHub **assignee** | issue field | **current holder** for display: the pool `actsAs` of the doorbell or delivery run in flight, the repo owner on `paused` / `sensitive` holds (`limits.ownerAssignee`, default `KanopeeKa`), or unassigned when nobody holds the issue. Derived each tick from facts (`expectedHolder`, PIPE-V2-D-2696-002): an in-flight run, a doorbell awaiting its verdict, a pending AAT, or the owner hold. Engine decisions use launch markers (`assignedTo`, `v2:launch`, `busy`), not assignees |
 | body | issue body | the spec, then the agreed Delivery plan and Definition of Done |
 
-Assignees are cleared on every `Stage` transition and when a ring or launch fails or is queued; they are set only after a successful doorbell, delivery launch, resume, acceptance launch, or scope relaunch. Agents use `start-work` / `finish-work` to self-assign and unassign. Stale pool assignees on the board can be cleared with `scripts/issue_pipeline_v2_reconcile_assignees.js`.
+Assignees are derived, not stored: after every apply the engine works out the holder from the facts (`expectedHolder`) and sets the pool login to match, so a finished run, a released hold or a new action cannot leave a stale assignee (PIPE-V2-D-2696-002, #2727). Humans are never removed. `issue_pipeline_v2_reconcile_assignees.js` applies the same predicate to delivery and AAT rows; it skips doorbell stages, which the tick covers.
 
 ### Who writes what
 
@@ -71,7 +71,8 @@ rule (PIPE-V2-D-TICK-001). The planned tick changes are in
 | In progress | Definition of Done ticked, no open linked PR, at least one linked PR merged into `main`, `busy` released | → In Main. Intent review is requested unless `aat.enabled` is on, both acceptance fields exist, and the issue is not a follow-up |
 | In progress | the newest actionable acceptance verdict for the latest merge into `main` is `fail` with `reason=scope` or `reason=implementation` (`aat.enabled`, both fields, not a follow-up) | stays. `scope` relaunches delivery once; `implementation` waits for a follow-up whose body starts with this issue's marker, or for a linked PR. Neither sets `Blocked` while that work is still open. A newer merge into `main` ends the hold |
 | In progress | umbrella (an issue with GitHub sub-issues, PIPE-UMB-D-001): a sub-issue is not In Main, In UAT or Done (one closed as not planned is ignored) | stays, `progress.umbrella-waiting`, and the blockers are logged. Checked before the In Main move |
-| In progress | `busy` gone early or 24 h without activity | one resume (relaunch), then `Blocked=stalled`; issues the engine did not launch are never resumed. A resume that fails to start does not use the one resume: it is retried on the launch backoff, then `Blocked=launch-failed`. Not taken while a scope or implementation acceptance fail still holds |
+| In progress | `busy` released less than `limits.busyReleaseGraceMin` ago (default 30 min) and `progress.finished` is not met | stays (`progress.busy-grace`): no resume and no hold |
+| In progress | `busy` gone early or 24 h without activity | one resume (relaunch), then `Blocked=stalled`; issues the engine did not launch are never resumed. A resume that fails to start does not use the one resume: it is retried on the launch backoff, then `Blocked=launch-failed`. Not taken while a scope or implementation acceptance fail still holds. Engine `stalled` holds list which finish rows failed and which linked PRs were considered |
 | In progress | `Method: PR`, `busy`, an open linked PR authored by a pipeline login, no delivery run in flight, idle ≥ `babysitFallbackHours` (default 4 h) | babysit launch (`purpose=babysit`, row `progress.babysit-fallback`) |
 | In progress | `Method: PR`, `busy`, an open linked PR authored by a pipeline login, no delivery run in flight, not idle, and review debt on that PR for ≥ `babysitFallbackHours` (default 4 h): an unresolved review thread (any reviewer), or a Copilot review still requested and not superseded by the Cursor fallback (age from the thread's first comment or the `review_requested` event) | babysit launch (`purpose=babysit`, row `progress.babysit-review-debt`). Driver routing rows 10–11 ([`autonomous-pr-policy.md`](./autonomous-pr-policy.md) §Driver routing) |
 | In progress | a **fresh** `v2:ship` lease marker (§Ship lease) on the issue | stays (`progress.working`); `progress.babysit-fallback` and `progress.babysit-review-debt` do not fire |
@@ -120,8 +121,8 @@ A delivery agent, whatever the method, must:
 2. reference the issue as `Refs #n` in **every** PR it opens, never `Closes` / `Fixes` / `Resolves` (those auto-close the
    issue on merge; an issue must stay open through UAT and prod), including the release PR of a light-plan;
 3. tick the **delivery** Definition of Done as items land (mergeable work and automated verification only — **not** live board soaks; see [soak-testing.md](./soak-testing.md). Unticked rows that **start** with `<!-- soak-dod:defer -->` do not block `progress.finished` — `dodComplete` in `issue_pipeline_v2_release.js`);
-4. keep `busy` while the PR it opened is open and a babysit driver ([`autonomous-pr-policy.md`](./autonomous-pr-policy.md) §Driver routing rows 10–11) is working it. For `Method: PR` the end state is squash merge (`/babysit-plus`), then DoD ticks and `finish-work`; pre-UAT runs asynchronously in Actions (R7);
-5. remove `busy` when finished, or set `Blocked` with a reason when it gives up.
+4. keep `busy` while the PR it opened is open and a babysit driver ([`autonomous-pr-policy.md`](./autonomous-pr-policy.md) §Driver routing rows 10–11) is working it. For `Method: PR` the end state is squash merge (`/babysit-plus`), then DoD ticks and `node scripts/github_issue_workflow.js finish-work --issue <n> --pr <merged PR>` (posts `v2:delivered`); pre-UAT runs asynchronously in Actions (R7);
+5. remove `busy` when finished, or set `Blocked` with a reason when it gives up. A resumed run that made no change must comment why, or use `finish-work --pr` when already merged.
 
 **In-session babysit vs engine resume (`Method: PR`).** The delivery run is the primary babysit driver from PR open
 through squash merge and `finish-work`: read babysit-plus from disk, watch the linked PR until checks and reviews are
@@ -139,8 +140,7 @@ immediately after opening the PR while it stays open is a contract violation (R3
 | `/ship-issue` park | Orchestrator (owner-invoked) | Hidden `<!-- v2:ship lease=… at=… next=… -->` on one comment, refreshed before each turn ends; fresh lease suppresses idle watchdog and babysit fallback |
 | Human resume | Owner or engine | `continue delivery #n` or babysit launch with same `METHOD_PROMPTS.PR` text |
 
-A PR is linked to an issue when its body says `Refs|Closes|Fixes|Resolves #n` and it appears in the issue's timeline. Only
-merges into `main` count; phase PRs merged into an integration branch are open or closed work, not delivery.
+A PR is linked to an issue when its **body or title** says `Refs|Closes|Fixes|Resolves #n`, after discovery from (a) the issue timeline (`cross-referenced`), (b) `#n` or `…/pull/n` mentions in issue comments, (c) `<!-- v2:delivered pr=n -->` markers (verified against the PR body/title), and (d) when no merged-into-`main` link exists yet and the stage is the delivery stage or In Main or In UAT — at most one GitHub search per issue per tick (`repo:… is:pr is:merged "#n"`). A comment mention alone never links a PR that does not itself link the issue. Only merges into `main` count; phase PRs merged into an integration branch are open or closed work, not delivery.
 
 **Light-plan programmes** (body `Method: light-plan`, skill: `.cursor/skills/light-plan/SKILL.md`): the delivery agent ends
 at squash merge of the release PR (`/babysit-plus`, policy row 6) — every **delivery** Definition of Done item ticked (live soaks excluded per [soak-testing.md](./soak-testing.md)), then `finish-work`; pre-UAT is async in Actions. It does **not** close

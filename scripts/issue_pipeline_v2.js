@@ -30,9 +30,11 @@ const {
 const {
   deployContains,
   deriveDeliveryFacts,
+  deriveResumedExitSilent,
   latestDeploySha,
   listLinkedPrs,
   loadMergedPrChangedPaths,
+  normalizeListLinkedPrsResult,
   reopenedByEngine,
 } = require('./issue_pipeline_v2_release');
 const { followUpDepth, parseFollowUp } = require('./issue_pipeline_v2_intent');
@@ -100,13 +102,29 @@ async function resolveEditors({ comments, config, token, io }) {
  * stage needs it) what UAT or production has deployed. Deploy lookups are memoised per tick.
  */
 async function buildReleaseFacts({ owner, repo, entry, canonical, comments, config, token, io, now = Date.now() }) {
-  const prs = await (io.listLinkedPrs || listLinkedPrs)({ owner, repo, issueNumber: entry.number, token });
+  const linked = await (io.listLinkedPrs || listLinkedPrs)({
+    owner,
+    repo,
+    issueNumber: entry.number,
+    token,
+    comments,
+    stage: canonical,
+    searchMemo: io.searchMemo,
+  });
+  const { prs, busyReleasedAt } = normalizeListLinkedPrsResult(linked);
   const labels = (entry.issue.labels || []).map((label) => (typeof label === 'string' ? label : label.name));
   const pipelineAuthors = new Set(['pawpet-claude', 'pawpet-bot']);
   const openPipelinePrs = prs.filter((pr) => pr.state === 'open' && pipelineAuthors.has(pr.author));
+  const deliveryBundle = deriveDeliveryFacts({ issue: entry.issue, prs, comments, engineLogins: config.engine.logins });
   const facts = {
     deliveryMethod: deliveryMethod(entry.issue.body),
-    ...deriveDeliveryFacts({ issue: entry.issue, prs, comments, engineLogins: config.engine.logins }),
+    linkedPrs: prs,
+    ...deliveryBundle,
+    delivery: {
+      ...deliveryBundle.delivery,
+      busyReleasedAt,
+      resumedExitSilent: deriveResumedExitSilent(comments, config.engine.logins),
+    },
     deliveryLaunchAgentId: require('./issue_pipeline_v2_launch').newestDeliveryLaunchAgentId({
       comments,
       engineLogins: config.engine.logins,
@@ -439,7 +457,8 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
   // One comment read per issue per tick, shared by the board pass below and the per-issue facts.
   const listComments = memoComments(io.listIssueComments || listIssueComments);
   // The org fields are already loaded for this tick; the umbrella stage reads reuse them.
-  const tickIo = { ...io, listIssueComments: listComments, fields };
+  const searchMemo = io.searchMemo || new Map();
+  const tickIo = { ...io, listIssueComments: listComments, fields, searchMemo };
   const commentsOf = (entry) => listComments({ owner, repo, issueNumber: entry.number, token: projectsPat });
   // WIP: In progress issues the engine started, plus Ready issues with a delivery launch in flight,
   // each issue once. Hand-driven work takes no pipeline slot; an unreadable issue holds one.

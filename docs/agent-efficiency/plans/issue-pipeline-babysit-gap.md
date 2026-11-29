@@ -3,14 +3,14 @@ title: Issue pipeline delivery PRs — babysit gap and proposed fix
 owner: Documentation Team
 audience: both
 status: in-delivery
-status_note: Gap Phase 1b in-session handoff shipped #2690 (delivery-issue skill, METHOD_PROMPTS.PR subscriptions/wait, behaviour doc). Phase 1a/1c/1e shipped 2026-11-26 (#2664/#2670). Phase 3b review-debt fallback delivered by #2672 (`progress.babysit-review-debt`). Phase 2 (live auto-babysit) remains — #2671.
+status_note: Gap Phase 1b in-session handoff shipped #2690 (delivery-issue skill, METHOD_PROMPTS.PR subscriptions/wait, behaviour doc). Phase 1a/1c/1e shipped 2026-11-26 (#2664/#2670). Phase 3b review-debt fallback delivered by #2672 (`progress.babysit-review-debt`). Spin-off row 14b shipped #2734 (normative in autonomous-pr-policy; this doc keeps history). Phase 2 (live auto-babysit) remains — #2671.
 last_updated: 2026-11-29
 tags: [agent-efficiency, github-issues, babysit, pipeline]
 ---
 
 # Issue pipeline delivery PRs — babysit gap and proposed fix
 
-> **Proposal (2026-11-26), draft for review.** This document changes no behaviour. The suggested changes in §Proposed changes are text for review and are not applied. Each one lands in its own PR after review.
+> **Proposal (2026-11-26), draft for review.** §Proposed changes below are text for review and land in their own PRs unless marked **Delivered** in a section. **Normative spin-off babysit** (row 14b) is in [autonomous-pr-policy.md](../autonomous-pr-policy.md), not in §Proposed changes.
 
 ## Problem
 
@@ -41,6 +41,10 @@ were unwatched until the owner babysat manually or idle reached `babysitFallback
 | Fast engine relaunch | Only `progress.babysit-fallback` after 4 h idle; no PR-open trigger (#2671 optional) |
 
 Regression: `issue_pipeline_v2_launch.test.js` (METHOD_PROMPTS.PR) and `check_delivery_issue_skill.js` (delivery skill markers).
+
+## Spin-off PRs (non-delivery)
+
+Exemplar [#2728](https://github.com/AgathaTrack/AgathaTrack/pull/2728): opened during `/babysit-plus` on [#2726](https://github.com/AgathaTrack/AgathaTrack/pull/2726) as a docs inventory snag, with no `Refs #…`, then the session ended. Row 15 applied; engine `progress.babysit-*` never saw the PR because it was not linked to busy [#2717](https://github.com/AgathaTrack/AgathaTrack/issues/2717). **Policy fix (2026-11-29):** [autonomous-pr-policy.md](../autonomous-pr-policy.md) §Driver routing row **14b**, [atomic-pr-policy.md](../atomic-pr-policy.md) §Micro-PR conventions, and babysit skill spin-off sections. Engine unlinked-PR coverage remains a separate decision (R1 scope); `Refs` improves visibility but fallback still waits `babysitFallbackHours` when in-session babysit is skipped.
 
 ## Root causes
 

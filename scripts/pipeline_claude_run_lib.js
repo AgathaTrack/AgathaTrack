@@ -10,7 +10,7 @@
  * `status()` return `failed`, and the next live tick reassigns at once (`ringFailed`).
  */
 
-const { METHOD_PROMPTS, fillPrompt } = require('./issue_pipeline_v2_launch');
+const { METHOD_PROMPTS, RESUME_DELIVERY_NOTE, fillPrompt } = require('./issue_pipeline_v2_launch');
 
 /** Stages with a doorbell task prompt; delivery uses METHOD_PROMPTS instead. */
 const DOORBELL_STAGES = new Set(['To do', 'In analysis', 'In Main', 'acceptance']);
@@ -159,7 +159,7 @@ function buildClaudeArgs(agent) {
  * The task text for the run. An acceptance task names the merge it judges. A run with no valid merge
  * is refused before it starts, so it never verifies a placeholder or a merge it was not given.
  */
-function buildStageTask({ stage, method, prompts, number, mergeSha, mergeDir }) {
+function buildStageTask({ stage, method, prompts, number, mergeSha, mergeDir, purpose }) {
   if (stage === 'babysit') {
     return METHOD_PROMPTS.PR;
   }
@@ -176,7 +176,11 @@ function buildStageTask({ stage, method, prompts, number, mergeSha, mergeDir }) 
     }
     return fillPrompt(prompts[stage], { number, mergeSha });
   }
-  return METHOD_PROMPTS[method];
+  const base = METHOD_PROMPTS[method] || METHOD_PROMPTS.PR;
+  if (purpose === 'resume') {
+    return [base, RESUME_DELIVERY_NOTE].join('\n\n');
+  }
+  return base;
 }
 
 const AAT_VERDICT = /<!--\s*v2:aat\s+verdict=(?:pass|fail|inconclusive)\b([^>]*)-->/;

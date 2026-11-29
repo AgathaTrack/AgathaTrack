@@ -13,6 +13,7 @@ const {
   parseTrustedMergeCommitFromComments,
   lightPlanHasOpenChecklistItems,
   isLightPlanTrackingIssue,
+  mayEnterInMain,
 } = require('./issue-agent-handlers');
 
 test('parseLinkedIssues accepts refs fixes closes resolves', () => {
@@ -681,4 +682,26 @@ test('the In Main Stage write needs the project configuration', async (t) => {
   const configured = recordingIo({ title: 'Remove orphaned helpers', state: 'CLOSED' }, 'Refs #2335');
   await handleMergedPr({ ...mergedArgs, io: configured.io });
   assert.equal(configured.calls.includes('stage'), true);
+});
+
+test('mayEnterInMain returns true when search finds a merged PR into main', async () => {
+  let listOpts;
+  const ok = await mayEnterInMain({
+    owner: 'o',
+    repo: 'r',
+    issueNumber: 2721,
+    issue: { body: '- [x] L1 done\n' },
+    token: 't',
+    deps: {
+      fetchAllIssueComments: async () => [],
+      listLinkedPrs: async (opts) => {
+        listOpts = opts;
+        return {
+          prs: [{ state: 'closed', merged: true, base: 'main', via: 'search' }],
+        };
+      },
+    },
+  });
+  assert.equal(listOpts.stage, 'In progress');
+  assert.equal(ok, true);
 });
