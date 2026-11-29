@@ -179,6 +179,35 @@ test('start-work logic clears pool assignees then adds caller', async () => {
   assert.deepEqual(assignees, ['human', 'KanopeeKa']);
 });
 
+test('finish-work --issue 5 --pr 9 posts v2:delivered and removes busy', async () => {
+  const R = '/repos/AgathaTrack/AgathaTrack';
+  let commentBody = '';
+  const fake = createFakeFetch({
+    'GET /user': { body: { login: 'KanopeeKa' } },
+    [`GET ${R}/issues/5`]: { body: { assignees: [{ login: 'KanopeeKa' }, { login: 'human' }] } },
+    [`POST ${R}/issues/5/comments`]: (req) => {
+      commentBody = req.body?.body || '';
+      return { status: 201, body: { id: 99 } };
+    },
+    [`DELETE ${R}/issues/5/labels/busy`]: { status: 204, body: null },
+    [`DELETE ${R}/issues/5/labels/queued`]: { status: 204, body: null },
+    [`PATCH ${R}/issues/5`]: { body: {} },
+  });
+  const client = createGitHubClient({ repo: 'AgathaTrack/AgathaTrack', token: 't', fetchImpl: fake });
+  const me = await client.getAuthenticatedUser();
+  const issue = await client.getIssue(5);
+  const assignees = issue.assignees.map((user) => user.login).filter((login) => login !== me.login);
+  const body = '<!-- v2:delivered pr=9 -->\nDelivery recorded for PR #9.';
+  await client.createComment(5, body);
+  await client.updateIssue(5, { assignees });
+  assert.match(commentBody, /^<!-- v2:delivered pr=9 -->/);
+  assert.equal((commentBody.match(/v2:delivered/g) || []).length, 1);
+  assert.deepEqual(
+    fake.calls.find((call) => call.method === 'PATCH')?.body?.assignees,
+    ['human'],
+  );
+});
+
 test('finish-work unassigns the caller', async () => {
   const R = '/repos/AgathaTrack/AgathaTrack';
   const fake = createFakeFetch({

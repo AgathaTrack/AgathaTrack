@@ -153,7 +153,7 @@ async function readIssueOrgStage({ owner, repo, issueNumber, projectsPat, fields
  */
 async function mayEnterInMain({ owner, repo, issueNumber, issue, token }) {
   const comments = await fetchAllIssueComments(owner, repo, issueNumber, token);
-  const { prs } = await listLinkedPrs({ owner, repo, issueNumber, token, comments, stage: '[REDACTED]' });
+  const { prs } = await listLinkedPrs({ owner, repo, issueNumber, token, comments, stage: 'In progress' });
   const someMergedToMain = prs.some((pr) => pr.merged && pr.base === 'main');
   const someOpen = prs.some((pr) => pr.state === 'open');
   return someMergedToMain && !someOpen && dodComplete(issue?.body);
@@ -926,6 +926,7 @@ module.exports = {
   deployContainsMergeCommit,
   uatTagName,
   parseUatTag,
+  mayEnterInMain,
   handleMergedPr,
   handleUatWorkflowResult,
   syncUatQueueDeployResult,

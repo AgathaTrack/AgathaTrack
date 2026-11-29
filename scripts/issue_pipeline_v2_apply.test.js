@@ -725,10 +725,10 @@ test('ring-doorbell success assigns the agent', async () => {
   const withRunners = {
     ...config,
     launchRunners: ['cursor'],
-    agents: [{ id: '[REDACTED]', actsAs: 'pawpet-bot', runner: 'cursor', methods: ['PR'] }],
+    agents: [{ id: 'cursor-a', actsAs: 'pawpet-bot', runner: 'cursor', methods: ['PR'] }],
   };
   const result = await applyAction({
-    action: { type: 'ring-doorbell', agent: '[REDACTED]', stage: 'In analysis' },
+    action: { type: 'ring-doorbell', agent: 'cursor-a', stage: 'In analysis' },
     ctx: ctx({
       restFn,
       config: withRunners,
@@ -736,7 +736,7 @@ test('ring-doorbell success assigns the agent', async () => {
       launchFn: async () => ({ runId: 'r1' }),
     }),
   });
-  assert.ok(result.applied.includes('assign:[REDACTED]'));
+  assert.ok(result.applied.includes('assign:cursor-a'));
   assert.deepEqual(
     sent.find((call) => call.method === 'PATCH' && call.body?.assignees)?.body.assignees,
     ['human', 'pawpet-bot'],
