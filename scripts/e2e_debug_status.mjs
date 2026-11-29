@@ -59,6 +59,19 @@ function ghTry(args) {
   };
 }
 
+function labelCliTry(args) {
+  const result = spawnSync('node', ['scripts/github_issue_workflow.js', ...args], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+  });
+  return {
+    ok: result.status === 0,
+    stdout: result.stdout || '',
+    stderr: result.stderr || '',
+    status: result.status ?? 1,
+  };
+}
+
 function resolveRepo() {
   const data = ghJson(['repo', 'view', '--json', 'nameWithOwner']);
   const [owner, repo] = String(data.nameWithOwner).split('/');
@@ -455,13 +468,13 @@ function postIssueComment(issueNumber, body) {
 }
 
 function rollbackClaim(issueNumber) {
-  ghTry([
-    'issue',
-    'edit',
+  labelCliTry([
+    'remove-label',
+    '--issue',
     String(issueNumber),
-    '--remove-label',
+    '--label',
     'busy',
-    '--remove-label',
+    '--label',
     'e2e-debug',
   ]);
 }
@@ -528,13 +541,13 @@ function claimWork(issueNumber, mergeSha, { force = false } = {}) {
 
   ensureE2eDebugLabel();
 
-  const labelResult = ghTry([
-    'issue',
-    'edit',
+  const labelResult = labelCliTry([
+    'add-label',
+    '--issue',
     String(issueNumber),
-    '--add-label',
+    '--label',
     'e2e-debug',
-    '--add-label',
+    '--label',
     'busy',
   ]);
   if (!labelResult.ok) {
@@ -577,13 +590,13 @@ function releaseWork(issueNumber) {
 
   postIssueComment(issueNumber, body);
 
-  ghRun([
-    'issue',
-    'edit',
+  labelCliTry([
+    'remove-label',
+    '--issue',
     String(issueNumber),
-    '--remove-label',
+    '--label',
     'busy',
-    '--remove-label',
+    '--label',
     'e2e-debug',
   ]);
   return { ok: true, issue: issueNumber };

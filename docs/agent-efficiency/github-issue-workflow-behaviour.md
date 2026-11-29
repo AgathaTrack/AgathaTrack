@@ -219,7 +219,7 @@ Grammar and helpers: `scripts/issue_pipeline_v2_ship_lease.js`. The orchestrator
 | `node scripts/github_issue_workflow.js remove-label --issue <n> --label <name> [--label <name> ...]` | removes each label |
 | `node scripts/github_issue_workflow.js clear-queued --issue <n>` | removes `queued` only |
 
-Agents use these instead of `gh issue edit --add-label` / `--remove-label`, which can rewrite the issue body.
+Pipeline agent skills and remedial scripts (including `scripts/e2e_debug_status.mjs` claim/release) use these instead of `gh issue edit --add-label` / `--remove-label`, which can rewrite the issue body.
 
 **Retired labels (may still appear on old issues):** **`in-prod`** — PIPE-AAT-D-016: not added on the v2 Done path. **`AAT-progress` / `AAT-passed` / `AAT-failed`** — PIPE-AAT-D-015: not written by the pipeline CLI. Acceptance state is the org **`Acceptance`** field; the verdict record is the `<!-- v2:aat … -->` marker on the agent comment ([github-labels.md](./github-labels.md) §Agent acceptance).
 
