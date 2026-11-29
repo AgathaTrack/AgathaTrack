@@ -82,6 +82,8 @@ async function auditCursorLaunchModel({ apiKey, agentId, runId, base, fetchFn = 
     event: 'cursor_launch_model_audit',
     agent: agentId,
     run: runId,
+    agentHints,
+    runHints,
     requests: {
       agent: { ok: agentRes.ok, status: agentRes.status, topLevelKeys: Object.keys(agentRes.payload || {}).sort() },
       run: { ok: runRes.ok, status: runRes.status, topLevelKeys: Object.keys(runRes.payload || {}).sort() },

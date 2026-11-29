@@ -79,13 +79,13 @@ jobs:
             scripts/issue_pipeline_v2_holds.js
             scripts/issue_pipeline_v2_intent.js
             scripts/issue_pipeline_v2_launch.js
-            scripts/issue_pipeline_v2_run_task.js
             scripts/issue_pipeline_v2_release.js
             scripts/lib/list_linked_prs.js
             scripts/issue_pipeline_v2_secrets.js
             scripts/issue_pipeline_v2_verdict.js
             scripts/pipeline_runners/claude.js
             scripts/pipeline_runners/cursor.js
+            scripts/issue_pipeline_v2_run_task.js
             scripts/lib/cursor_implementation_model.js
             scripts/lib/cursor_fast_model_ban_lib.js
             scripts/lib/cursor_launch_model_audit_lib.js
