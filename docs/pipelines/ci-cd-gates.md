@@ -193,8 +193,7 @@ Governance job step `Issue pipeline v2 offline tests` runs `node scripts/ci/run-
 
 #### Unreached script tests (#2784)
 
-`scripts/pre-push.sh` section `Script test files unreached by other gates (#2784)` runs `node --test` on 19 `scripts/**/*.test.js` files that no CI step reached before. Three of them (`check_analyse_issue_skill`, `check_ship_issue_skill`, `cursor_implementation_model`) already ran in `pre-push.sh` only. This is the full pre-merge gate, not CI. CI wiring (a named step in the `_reusable-test.yml` governance job, after `npm ci` in `server/`) is the preferred home but was not possible from the pipeline token, which lacks the `workflow` scope. Move the step to CI when a token with that scope is available. The S11 ownership registry (#2750) is not on `main` yet; when it lands, move these files into its manifest.
-
+`scripts/pre-push.sh` section `Script test files unreached by other gates (#2784)` runs `node --test` on 16 `scripts/**/*.test.js` files that no CI step reached before (19 unreached files total; three — `check_analyse_issue_skill`, `check_ship_issue_skill`, `cursor_implementation_model` — already run earlier in the same `pre-push.sh` and are omitted from this batch to avoid double execution). This is the full pre-merge gate, not CI. CI wiring (a named step in the `_reusable-test.yml` governance job, after `npm ci` in `server/`) is the preferred home but was not possible from the pipeline token, which lacks the `workflow` scope. Move the step to CI when a token with that scope is available. The S11 ownership registry (#2750) is not on `main` yet; when it lands, move these files into its manifest.
 #### Accepted trade-off: no CI re-run on merge to `main`
 
 Auto-promotion (`promote-uat.yml`) does **not** re-run CI on the merge commit.
