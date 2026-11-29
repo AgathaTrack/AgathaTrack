@@ -14,7 +14,7 @@
 
 const { graphql, rest } = require('../.github/scripts/github-project-lib');
 const { fetchAllPages } = require('./issue_pipeline_v2_comments');
-const { isCopilotLogin, loginOf } = require('./lib/pr_review_request_lib');
+const { assessCursorReviewStatus, isCopilotLogin, loginOf } = require('./lib/pr_review_request_lib');
 
 const THREAD_PAGE_CAP = 20;
 
@@ -62,6 +62,13 @@ async function copilotRequestSince({ owner, repo, prNumber, token, restFn = rest
   const base = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
   const pull = await restFn('GET', `${base}/pulls/${prNumber}`, token);
   if (!(pull?.requested_reviewers || []).some((r) => isCopilotLogin(loginOf(r)))) return null;
+  const [issueComments, reviews, reviewComments] = await Promise.all([
+    fetchAllPages({ path: `${base}/issues/${prNumber}/comments`, token, restFn }),
+    fetchAllPages({ path: `${base}/pulls/${prNumber}/reviews`, token, restFn }),
+    fetchAllPages({ path: `${base}/pulls/${prNumber}/comments`, token, restFn }),
+  ]);
+  const cursor = assessCursorReviewStatus({ issueComments, reviews, reviewComments });
+  if (cursor.supersedesCopilot) return null;
   const timeline = await fetchAllPages({ path: `${base}/issues/${prNumber}/timeline`, token, restFn });
   const requests = timeline
     .filter((e) => e.event === 'review_requested' && isCopilotLogin(loginOf(e.requested_reviewer)))

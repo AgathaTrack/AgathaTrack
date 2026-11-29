@@ -8,10 +8,24 @@ const {
   prReviewDebtSince,
   readReviewDebtSince,
 } = require('./issue_pipeline_v2_review_debt');
+const { STATES, buildStateCommentBody } = require('./lib/pr_review_request_lib');
 
 const T1 = '2026-11-20T10:00:00Z';
 const T2 = '2026-11-21T10:00:00Z';
 const T3 = '2026-11-22T10:00:00Z';
+
+function markerComment(state, id = 1) {
+  return { id, user: { login: 'github-actions[bot]' }, body: buildStateCommentBody(state) };
+}
+
+/** Empty lists for review-status reads; timeline or pull payload for the main path. */
+function restWithTimeline(timeline, pull) {
+  return async (_m, path) => {
+    if (path.includes('/timeline')) return timeline;
+    if (path.includes('/comments') || path.includes('/reviews')) return [];
+    return pull;
+  };
+}
 
 const thread = (createdAt, isResolved = false) => ({ isResolved, comments: { nodes: [{ createdAt }] } });
 // `graphql()` resolves to the response `data`, so the fixture is the data object itself.
@@ -52,8 +66,7 @@ test('copilot request: the time of the latest Copilot review_requested event', a
     { event: 'review_requested', requested_reviewer: { login: 'alice' }, created_at: T2 },
     { event: 'review_requested', requested_reviewer: { login: 'Copilot' }, created_at: T3 },
   ];
-  const restFn = async (_m, path) =>
-    path.includes('/timeline') ? timeline : { requested_reviewers: [{ login: 'Copilot' }], updated_at: T1 };
+  const restFn = restWithTimeline(timeline, { requested_reviewers: [{ login: 'Copilot' }], updated_at: T1 });
   // the timeline list is paged through fetchAllPages: a short first batch ends the loop
   assert.equal(await copilotRequestSince({ owner: 'o', repo: 'r', prNumber: 7, token: 't', restFn }), Date.parse(T3));
 });
@@ -64,17 +77,34 @@ test('copilot request: not pending means no debt from Copilot', async () => {
 });
 
 test('copilot request: falls back to the PR updated_at when the request event is missing', async () => {
-  const restFn = async (_m, path) =>
-    path.includes('/timeline') ? [] : { requested_reviewers: [{ login: 'copilot' }], updated_at: T2 };
+  const restFn = restWithTimeline([], { requested_reviewers: [{ login: 'copilot' }], updated_at: T2 });
   assert.equal(await copilotRequestSince({ owner: 'o', repo: 'r', prNumber: 7, token: 't', restFn }), Date.parse(T2));
+});
+
+test('copilot request: superseded Cursor fallback is not pending Copilot debt', async () => {
+  const timeline = [
+    { event: 'review_requested', requested_reviewer: { login: 'Copilot' }, created_at: T1 },
+  ];
+  let commentsCall = false;
+  const restFn = async (_m, path) => {
+    if (path.includes('/issues/7/comments') && !path.includes('/timeline')) {
+      commentsCall = true;
+      return [markerComment({ state: STATES.CURSOR_LAUNCHED, launched_at: T2 })];
+    }
+    if (path.includes('/timeline')) return timeline;
+    if (path.includes('/comments') || path.includes('/reviews')) return [];
+    return { requested_reviewers: [{ login: 'Copilot' }], updated_at: T1 };
+  };
+  assert.equal(await copilotRequestSince({ owner: 'o', repo: 'r', prNumber: 7, token: 't', restFn }), null);
+  assert.equal(commentsCall, true);
 });
 
 test('PR debt: the earlier of an unresolved thread and a pending Copilot request', async () => {
   const graphqlFn = async () => page([thread(T3)]);
-  const restFn = async (_m, path) =>
-    path.includes('/timeline')
-      ? [{ event: 'review_requested', requested_reviewer: { login: 'Copilot' }, created_at: T1 }]
-      : { requested_reviewers: [{ login: 'Copilot' }], updated_at: T1 };
+  const restFn = restWithTimeline(
+    [{ event: 'review_requested', requested_reviewer: { login: 'Copilot' }, created_at: T1 }],
+    { requested_reviewers: [{ login: 'Copilot' }], updated_at: T1 },
+  );
   assert.equal(await prReviewDebtSince({ owner: 'o', repo: 'r', prNumber: 7, token: 't', graphqlFn, restFn }), Date.parse(T1));
 });
 

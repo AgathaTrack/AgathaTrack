@@ -728,4 +728,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { tick, buildBaseFacts, buildCommentFacts, buildWrites };
+module.exports = { tick, buildBaseFacts, buildCommentFacts, buildReleaseFacts, buildWrites };

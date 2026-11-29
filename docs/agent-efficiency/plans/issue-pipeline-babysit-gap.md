@@ -136,7 +136,7 @@ Add a test next to `check_babysit_skill_family.test.js` that removing any of the
 
 **Delivered** (`#2670` idle fallback; `#2672` review-debt trigger): `progress.babysit-fallback` launches `purpose=babysit` when a pipeline-authored open PR is idle for `babysitFallbackHours` (default 4). `progress.babysit-review-debt` (#2672) does the same when an unresolved review thread or a pending Copilot review on that PR is older than the same threshold, even when the PR is not idle.
 
-When a linked PR is open, has no active run and has an unresolved thread or a pending Copilot review for more than N hours, the engine rings the babysit doorbell (the same mechanism as the existing review and acceptance doorbells). This belongs in `github-issue-workflow-behaviour.md` §Transitions as a new row, and in the `issue_pipeline_v2_decide` code. N is a proposal for review. A starting point is 4 hours, which is less than the 24-hour stall rule.
+When a linked PR is open, has no active run and has an unresolved thread or a pending Copilot review for more than `limits.babysitFallbackHours` (currently 4), the engine rings the babysit doorbell (the same mechanism as the existing review and acceptance doorbells). The transition row is in `github-issue-workflow-behaviour.md` §Transitions (`progress.babysit-review-debt`); the reader is `issue_pipeline_v2_review_debt.js` and the decide row is in `issue_pipeline_v2_decide.js`. Leftover Copilot requests superseded by the Cursor fallback are not counted as debt.
 
 ## Acceptance criteria
 
