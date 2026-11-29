@@ -436,6 +436,33 @@ test('In progress: working, resume once, stalled, finished', () => {
   }
 });
 
+test('In progress: review debt past the babysit threshold rings babysit even when not idle (#2672)', () => {
+  const stage = 'In progress';
+  const debt = {
+    stage,
+    deliveryMethod: 'PR',
+    delivery: { busy: true, lastActivityAt: NOW - MIN, openLinkedPrs: 1 },
+    pipelineOpenPrs: 1,
+    launch: {},
+  };
+  const aged = rowOfBoth({ ...debt, reviewDebtSince: NOW - 5 * 60 * MIN });
+  assert.deepEqual([aged.type, aged.purpose, aged.stage], ['launch', 'babysit', 'babysit']);
+  assert.equal(aged.row, 'progress.babysit-review-debt');
+  // under the threshold (4 h) it waits
+  assert.equal(rowOfBoth({ ...debt, reviewDebtSince: NOW - 3 * 60 * MIN }).reason, 'progress.working');
+  // no debt at all
+  assert.equal(rowOfBoth({ ...debt, reviewDebtSince: null }).reason, 'progress.working');
+  // a delivery or babysit run in flight on the PR blocks it
+  assert.equal(rowOfBoth({ ...debt, launch: { runId: 'r1', startedAt: NOW - MIN }, reviewDebtSince: NOW - 5 * 60 * MIN }).reason, 'progress.working');
+  // only the PR method, and only with an open linked PR authored by a pipeline login
+  assert.equal(rowOfBoth({ ...debt, deliveryMethod: 'light-plan', reviewDebtSince: NOW - 5 * 60 * MIN }).reason, 'progress.working');
+  assert.equal(rowOfBoth({ ...debt, pipelineOpenPrs: 0, reviewDebtSince: NOW - 5 * 60 * MIN }).reason, 'progress.working');
+  assert.equal(rowOfBoth({ ...debt, delivery: { busy: true, lastActivityAt: NOW - MIN, openLinkedPrs: 0 }, reviewDebtSince: NOW - 5 * 60 * MIN }).reason, 'progress.working');
+  // an idle PR keeps the existing idle row
+  const idle = rowOfBoth({ ...debt, delivery: { busy: true, lastActivityAt: NOW - 5 * 60 * MIN, openLinkedPrs: 1 }, reviewDebtSince: NOW - 5 * 60 * MIN });
+  assert.equal(idle.row, 'progress.babysit-fallback');
+});
+
 test('In Main without a merge into main waits instead of repeating an unsatisfiable review request', () => {
   assert.equal(rowOf({ stage: 'In Main' }).reason, 'main.no-merge');
   assert.equal(rowOf({ stage: 'In Main', delivery: {} }).reason, 'main.no-merge');

@@ -1,0 +1,107 @@
+'use strict';
+
+/**
+ * Pipeline v2 review-debt reader (#2672, gap Phase 3b). Reads how long a pipeline-authored PR has
+ * carried review debt: an unresolved review thread (any reviewer) or a Copilot review request that
+ * is still pending. Read-only. The decide row `progress.babysit-review-debt` compares the age with
+ * `limits.babysitFallbackHours`.
+ *
+ * Age is measured from the oldest item of debt:
+ *   - an unresolved thread: the creation time of its first comment;
+ *   - a pending Copilot request: the `review_requested` timeline event for the Copilot reviewer,
+ *     or the PR's `updated_at` when that event is missing (a conservative stand-in).
+ */
+
+const { graphql, rest } = require('../.github/scripts/github-project-lib');
+const { fetchAllPages } = require('./issue_pipeline_v2_comments');
+const { isCopilotLogin, loginOf } = require('./lib/pr_review_request_lib');
+
+const THREAD_PAGE_CAP = 20;
+
+const REVIEW_THREAD_AGES_QUERY = `
+query($owner: String!, $repo: String!, $number: Int!, $after: String) {
+  repository(owner: $owner, name: $repo) {
+    pullRequest(number: $number) {
+      reviewThreads(first: 100, after: $after) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          isResolved
+          comments(first: 1) { nodes { createdAt } }
+        }
+      }
+    }
+  }
+}`;
+
+/** Oldest unresolved review thread (epoch ms), or null. Every page is read, up to the cap. */
+async function oldestUnresolvedThreadAt({ owner, repo, prNumber, token, graphqlFn = graphql }) {
+  let oldest = null;
+  let after = null;
+  for (let page = 0; page < THREAD_PAGE_CAP; page += 1) {
+    const data = await graphqlFn(token, REVIEW_THREAD_AGES_QUERY, { owner, repo, number: Number(prNumber), after });
+    const connection = data?.repository?.pullRequest?.reviewThreads;
+    if (!connection || !Array.isArray(connection.nodes)) {
+      throw new Error(`review threads query returned no reviewThreads for PR #${prNumber}`);
+    }
+    for (const thread of connection.nodes) {
+      if (thread.isResolved) continue;
+      const createdAt = Date.parse(thread.comments?.nodes?.[0]?.createdAt || '');
+      if (Number.isFinite(createdAt) && (oldest === null || createdAt < oldest)) oldest = createdAt;
+    }
+    if (!connection.pageInfo?.hasNextPage) return oldest;
+    if (!connection.pageInfo.endCursor) {
+      throw new Error(`review threads page for PR #${prNumber} has a next page but no cursor`);
+    }
+    after = connection.pageInfo.endCursor;
+  }
+  throw new Error(`PR #${prNumber} has more than ${THREAD_PAGE_CAP * 100} review threads`);
+}
+
+/** When the Copilot review that is still requested was asked for (epoch ms), or null when no Copilot request is pending. */
+async function copilotRequestSince({ owner, repo, prNumber, token, restFn = rest }) {
+  const base = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+  const pull = await restFn('GET', `${base}/pulls/${prNumber}`, token);
+  if (!(pull?.requested_reviewers || []).some((r) => isCopilotLogin(loginOf(r)))) return null;
+  const timeline = await fetchAllPages({ path: `${base}/issues/${prNumber}/timeline`, token, restFn });
+  const requests = timeline
+    .filter((e) => e.event === 'review_requested' && isCopilotLogin(loginOf(e.requested_reviewer)))
+    .map((e) => Date.parse(e.created_at))
+    .filter(Number.isFinite);
+  if (requests.length > 0) return Math.max(...requests);
+  return Date.parse(pull.updated_at) || null;
+}
+
+/**
+ * Epoch ms of the oldest review debt on one PR, or null when the PR carries none.
+ * @returns {Promise<number|null>}
+ */
+async function prReviewDebtSince({ owner, repo, prNumber, token, graphqlFn = graphql, restFn = rest }) {
+  const threadAt = await oldestUnresolvedThreadAt({ owner, repo, prNumber, token, graphqlFn });
+  const copilotAt = await copilotRequestSince({ owner, repo, prNumber, token, restFn });
+  const times = [threadAt, copilotAt].filter((t) => t != null);
+  return times.length > 0 ? Math.min(...times) : null;
+}
+
+/**
+ * Oldest review debt across the open pipeline-authored PRs (epoch ms), or null when none has debt.
+ * A PR whose read fails is logged and skipped: an unknown age never launches a babysit.
+ */
+async function readReviewDebtSince({ owner, repo, prNumbers, token, log = console.log, ...io }) {
+  let oldest = null;
+  for (const prNumber of prNumbers) {
+    try {
+      const at = await prReviewDebtSince({ owner, repo, prNumber, token, ...io });
+      if (at != null && (oldest === null || at < oldest)) oldest = at;
+    } catch (error) {
+      log(`review-debt read failed for PR #${prNumber}: ${error.message}`);
+    }
+  }
+  return oldest;
+}
+
+module.exports = {
+  oldestUnresolvedThreadAt,
+  copilotRequestSince,
+  prReviewDebtSince,
+  readReviewDebtSince,
+};

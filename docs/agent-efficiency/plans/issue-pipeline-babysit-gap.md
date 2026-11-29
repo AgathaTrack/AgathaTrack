@@ -3,8 +3,8 @@ title: Issue pipeline delivery PRs — babysit gap and proposed fix
 owner: Documentation Team
 audience: both
 status: in-delivery
-status_note: Gap Phase 1b in-session handoff shipped #2690 (delivery-issue skill, METHOD_PROMPTS.PR subscriptions/wait, behaviour doc). Phase 1a/1c/1e shipped 2026-11-26 (#2664/#2670). Phases 2–3 (live auto-babysit, Copilot-thread fallback) remain — #2671, #2672.
-last_updated: 2026-11-28
+status_note: Gap Phase 1b in-session handoff shipped #2690 (delivery-issue skill, METHOD_PROMPTS.PR subscriptions/wait, behaviour doc). Phase 1a/1c/1e shipped 2026-11-26 (#2664/#2670). Phase 3b review-debt fallback delivered by #2672 (`progress.babysit-review-debt`). Phase 2 (live auto-babysit) remains — #2671.
+last_updated: 2026-11-29
 tags: [agent-efficiency, github-issues, babysit, pipeline]
 ---
 
@@ -134,7 +134,7 @@ Add a test next to `check_babysit_skill_family.test.js` that removing any of the
 
 ### Phase 3: engine fallback (needs owner approval, separate PR)
 
-**Partially delivered** (`#2670`): `progress.babysit-fallback` launches `purpose=babysit` when a pipeline-authored open PR is idle for `babysitFallbackHours` (default 4). Copilot-thread-specific gating: #2672.
+**Delivered** (`#2670` idle fallback; `#2672` review-debt trigger): `progress.babysit-fallback` launches `purpose=babysit` when a pipeline-authored open PR is idle for `babysitFallbackHours` (default 4). `progress.babysit-review-debt` (#2672) does the same when an unresolved review thread or a pending Copilot review on that PR is older than the same threshold, even when the PR is not idle.
 
 When a linked PR is open, has no active run and has an unresolved thread or a pending Copilot review for more than N hours, the engine rings the babysit doorbell (the same mechanism as the existing review and acceptance doorbells). This belongs in `github-issue-workflow-behaviour.md` §Transitions as a new row, and in the `issue_pipeline_v2_decide` code. N is a proposal for review. A starting point is 4 hours, which is less than the 24-hour stall rule.
 
