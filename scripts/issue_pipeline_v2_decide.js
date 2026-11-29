@@ -656,6 +656,13 @@ function decide(facts, config) {
     if (blockedHold === 'sensitive') {
       return none('blocked.sensitive');
     }
+    if (
+      blockedHold === 'decision' &&
+      stage === 'Ready' &&
+      facts.deliveryMethod === 'execute-plan'
+    ) {
+      return none('blocked.method-owner-only');
+    }
     // An engine hold (`stalled`, `launch-failed`) is re-evaluated on full facts and released when its cause is gone.
     const held = decideEngineHold(facts, config, decideStage);
     if (held) {
