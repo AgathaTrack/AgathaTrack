@@ -24,21 +24,29 @@ test('transitive local requires reach GitHub (execute_plan_project)', () => {
   assert.equal(moduleReachesGithub(abs), true);
 });
 
-test('every top-level CLI that reaches GitHub has a row in the cloud doc inventory', () => {
+test('every CLI under scripts/ that reaches GitHub has a row in the cloud doc inventory', () => {
   const fs = require('node:fs');
   const { moduleReachesGithub } = require('./env_proxy_agent_clis');
   const doc = fs.readFileSync(path.join(REPO_ROOT, 'docs/engineering/cursor-cloud-environment.md'), 'utf8');
   const listed = new Set([...doc.matchAll(/^\|\s*`(scripts\/[^`]+\.js)`/gm)].map((m) => m[1]));
-  const scriptsDir = path.join(REPO_ROOT, 'scripts');
+  // scripts/ci is Actions-only by policy and needs no row (docs §Node scripts that call GitHub).
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))
+    .flatMap((entry) => {
+      const abs = path.join(dir, entry.name);
+      if (entry.isDirectory()) return entry.name === 'ci' || entry.name === 'node_modules' ? [] : walk(abs);
+      return [abs];
+    });
   const missing = [];
-  for (const name of fs.readdirSync(scriptsDir).sort()) {
-    if (!name.endsWith('.js') || name.endsWith('.test.js')) continue;
-    const abs = path.join(scriptsDir, name);
+  for (const abs of walk(path.join(REPO_ROOT, 'scripts'))) {
+    if (!abs.endsWith('.js') || abs.endsWith('.test.js')) continue;
+    const rel = path.relative(REPO_ROOT, abs).split(path.sep).join('/');
     const src = fs.readFileSync(abs, 'utf8');
     // An entry point starts itself: a `require.main === module` guard or a top-level `main()` call.
     const isEntry = /require\.main\s*===\s*module/.test(src) || /^main\(\)/m.test(src);
-    if (!isEntry || !moduleReachesGithub(abs)) continue;
-    if (!listed.has(`scripts/${name}`)) missing.push(`scripts/${name}`);
+    // Direct GitHub calls (fetch / api.github.com) are not seen by moduleReachesGithub, so match them here too.
+    const directGithub = /api\.github\.com|\bfetch\s*\(/.test(src);
+    if (!isEntry || !(directGithub || moduleReachesGithub(abs))) continue;
+    if (!listed.has(rel)) missing.push(rel);
   }
   assert.deepEqual(missing, [], `CLIs missing from docs/engineering/cursor-cloud-environment.md: ${missing.join(', ')}`);
 });
