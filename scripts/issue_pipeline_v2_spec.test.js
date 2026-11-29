@@ -5,7 +5,12 @@ const { buildLaunchRecord } = require('./issue_pipeline_v2_launch');
 const assert = require('node:assert/strict');
 const { loadConfig, validateConfig } = require('./issue_pipeline_v2_config');
 const path = require('path');
-const { checkDor, parseSections, resolveDocsMarkdown } = require('./issue_pipeline_v2_dor');
+const {
+  checkDor,
+  parseSections,
+  resolveDocsMarkdown,
+  findPostMergeDoDRows,
+} = require('./issue_pipeline_v2_dor');
 const {
   buildSpecRequest,
   parseSpecRequest,
@@ -81,6 +86,21 @@ test('DoR: headings inside code fences are not sections; checkbox text must be n
   const sections = parseSections('### Summary\nreal\n```\n### Objective\nfake\n```\n');
   assert.deepEqual([...sections.keys()], ['summary']);
   assert.equal(checkDor(TASK.replace('- [ ] tests pass', '- [ ]'), ['task']).missing[0].reason, 'no-checkbox');
+});
+
+test('DoR: post-merge DoD rows fail with dod-post-merge-row; marker and merge rows pass', () => {
+  const withPostMerge = `${TASK.replace('- [ ] tests pass', '- [ ] Pre-UAT green on `main`')}`;
+  const bad = checkDor(withPostMerge, ['task']);
+  assert.equal(bad.ok, false);
+  assert.equal(bad.missing.some((row) => row.reason === 'dod-post-merge-row'), true);
+  const marked = `${TASK.replace(
+    '- [ ] tests pass',
+    '- [ ] <!-- dod:post-merge --> Pre-UAT green on `main`',
+  )}`;
+  assert.equal(checkDor(marked, ['task']).ok, true);
+  const mergeRow = TASK.replace('- [ ] tests pass', '- [ ] PR merged to `main` with `Refs #n`');
+  assert.equal(checkDor(mergeRow, ['task']).ok, true);
+  assert.equal(findPostMergeDoDRows('- [ ] AAT passed on parent').length, 1);
 });
 
 test('DoR: a real light-plan style issue body passes (the shape of #2385)', () => {

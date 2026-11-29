@@ -31,6 +31,7 @@ Delivery **Definition of Done** covers **mergeable work only**: code on `main`, 
 Do **not** put these in delivery DoD:
 
 - Live `pipeline-beta` (or other board) soaks
+- Post-merge gates the engine runs after merge (Pre-UAT, AAT, UAT, prod, sibling issue delivered) — see [github-issue-workflow-behaviour.md](./github-issue-workflow-behaviour.md) §Delivery contract item 3 and `<!-- dod:post-merge -->` in that doc (PIPE-V2-D-CLOSE-002)
 - “Run fixture #n To do → Done” checklists
 - Owner manual board operations
 

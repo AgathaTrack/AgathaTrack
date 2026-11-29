@@ -34,9 +34,15 @@ const INTENT_REVIEW = 'v2:intent-review';
  */
 const DEFERRED_SOAK_DOOD_UNTICKED =
   /^\s*[-*]\s+\[ \]\s*<!--\s*soak-dod:defer\s*-->/i;
+const DEFERRED_POST_MERGE_DOD_UNTICKED =
+  /^\s*[-*]\s+\[ \]\s*<!--\s*dod:post-merge\s*-->/i;
 
 function isDeferredSoakDoDLine(line) {
   return DEFERRED_SOAK_DOOD_UNTICKED.test(String(line || ''));
+}
+
+function isDeferredPostMergeDoDLine(line) {
+  return DEFERRED_POST_MERGE_DOD_UNTICKED.test(String(line || ''));
 }
 
 /** True when the checklist sections have no unticked box; no boxes at all counts as complete. */
@@ -51,6 +57,9 @@ function dodComplete(body) {
     }
     if (inSection && /^\s*[-*]\s+\[ \]/.test(line)) {
       if (isDeferredSoakDoDLine(line)) {
+        continue;
+      }
+      if (isDeferredPostMergeDoDLine(line)) {
         continue;
       }
       return false;
