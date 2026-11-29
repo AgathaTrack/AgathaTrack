@@ -35,9 +35,19 @@ on:
         default: ''
         type: string
       purpose:
-        description: delivery (default), resume, or babysit (auto-babysit / engine fallback)
+        description: delivery (default), resume, closeout, or babysit (auto-babysit / engine fallback)
         required: false
         default: delivery
+        type: string
+      scope_relaunch_sha:
+        description: Merge commit after an acceptance scope or quality relaunch (40-char sha); empty when not a relaunch
+        required: false
+        default: ''
+        type: string
+      relaunch_reason:
+        description: scope or quality when scope_relaunch_sha is set
+        required: false
+        default: ''
         type: string
 
 run-name: pipeline-claude-${{ inputs.run_ref }}
@@ -84,6 +94,8 @@ jobs:
           INPUT_METHOD: ${{ inputs.method }}
           INPUT_MERGE_SHA: ${{ inputs.merge_sha }}
           INPUT_PURPOSE: ${{ inputs.purpose }}
+          INPUT_SCOPE_RELAUNCH_SHA: ${{ inputs.scope_relaunch_sha }}
+          INPUT_RELAUNCH_REASON: ${{ inputs.relaunch_reason }}
           MERGE_UNDER_TEST_DIR: ${{ inputs.merge_sha != '' && format('{0}/merge-under-test', runner.temp) || '' }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GH_TOKEN: ${{ secrets.PAWPET_CLAUDE_TOKEN }}

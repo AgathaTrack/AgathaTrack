@@ -172,6 +172,63 @@ test('claude launch without a nonce is refused before any dispatch', async () =>
   assert.equal(calls.length, 0);
 });
 
+test('aat scope relaunch dispatches scope_relaunch_sha and relaunch_reason', async () => {
+  const calls = [];
+  const SHA = 'd'.repeat(40);
+  await launch({
+    agent: { id: 'claude-a' },
+    issue: { number: 42 },
+    owner: 'o',
+    repo: 'r',
+    stage: '[REDACTED]',
+    method: 'PR',
+    nonce: 'n',
+    purpose: 'delivery',
+    scopeRelaunchSha: SHA,
+    relaunchReason: 'quality',
+    config: { limits: { runnerWip: { claude: 3 } } },
+    deps: {
+      restFn: async (method, path, token, body) => {
+        if (path.includes('/runs?')) return { workflow_runs: [] };
+        calls.push(body);
+        return {};
+      },
+      dispatchToken: 'pat',
+      randomRef: () => 'rel1',
+    },
+  });
+  assert.equal(calls[0].inputs.scope_relaunch_sha, SHA);
+  assert.equal(calls[0].inputs.relaunch_reason, 'quality');
+});
+
+test('closeout launch passes purpose=closeout', async () => {
+  const calls = [];
+  const SHA = 'e'.repeat(40);
+  await launch({
+    agent: { id: 'claude-a' },
+    issue: { number: 42 },
+    owner: 'o',
+    repo: 'r',
+    stage: '[REDACTED]',
+    method: 'PR',
+    nonce: 'n',
+    purpose: 'closeout',
+    mergeSha: SHA,
+    config: { limits: { runnerWip: { claude: 3 } } },
+    deps: {
+      restFn: async (method, path, token, body) => {
+        if (path.includes('/runs?')) return { workflow_runs: [] };
+        calls.push(body);
+        return {};
+      },
+      dispatchToken: 'pat',
+      randomRef: () => 'co1',
+    },
+  });
+  assert.equal(calls[0].inputs.purpose, 'closeout');
+  assert.equal(calls[0].inputs.merge_sha, SHA);
+});
+
 test('an acceptance launch dispatches the merge it judges as merge_sha', async () => {
   const calls = [];
   const SHA = 'c'.repeat(40);

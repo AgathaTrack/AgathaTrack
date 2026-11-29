@@ -46,6 +46,7 @@ test('resume delivery appends the exit-comment note', () => {
   const task = buildStageTask({ stage: 'In progress', method: 'PR', prompts: STAGE_PROMPTS, number: 7, purpose: 'resume' });
   assert.match(task, /finish-work --issue/);
   assert.ok(task.includes(RESUME_DELIVERY_NOTE));
+  assert.match(task, /Do not open a second PR, plan or integration branch\./);
 });
 
 test('close-out task names merge sha and forbids a new PR (#2770)', () => {

@@ -8,11 +8,10 @@
 const fs = require('fs');
 const { parseRepo } = require('../.github/scripts/github-project-lib');
 const { loadConfig, resolveAgent, isSharedActsAs } = require('./issue_pipeline_v2_config');
-const { STAGE_PROMPTS, stagePromptsForConfig } = require('./issue_pipeline_v2_launch');
+const { STAGE_PROMPTS, buildRunTask, stagePromptsForConfig } = require('./issue_pipeline_v2_launch');
 const { listIssueComments } = require('./issue_pipeline_v2_comments');
 const { listLinkedPrs } = require('./issue_pipeline_v2_release');
 const {
-  buildStageTask,
   findRequestComment,
   reactionHint,
   reactionHintApplies,
@@ -47,6 +46,32 @@ function readDispatchNonce() {
   }
 }
 
+function buildClaudePipelineExtra({
+  stage,
+  method,
+  prompts,
+  number,
+  mergeSha,
+  mergeDir,
+  purpose,
+  mergedPrNumbers,
+  scopeRelaunchSha,
+  relaunchReason,
+}) {
+  return buildRunTask({
+    stage,
+    method,
+    prompts,
+    number,
+    mergeSha,
+    mergeDir,
+    purpose,
+    mergedPrNumbers,
+    scopeRelaunchSha: scopeRelaunchSha || undefined,
+    relaunchReason: relaunchReason || undefined,
+  });
+}
+
 async function main() {
   const issueNumber = Number(process.env.INPUT_ISSUE);
   const stage = process.env.INPUT_STAGE;
@@ -76,6 +101,8 @@ async function main() {
   const prompts = stagePromptsForConfig(config, agent);
   const mergeDir = process.env.MERGE_UNDER_TEST_DIR || '';
   const purpose = process.env.INPUT_PURPOSE || 'delivery';
+  const scopeRelaunchSha = process.env.INPUT_SCOPE_RELAUNCH_SHA || '';
+  const relaunchReason = process.env.INPUT_RELAUNCH_REASON || '';
   let mergedPrNumbers;
   if (purpose === 'closeout') {
     const comments = await listIssueComments({ owner, repo, issueNumber, token });
@@ -84,7 +111,7 @@ async function main() {
       .filter((pr) => pr.merged && pr.base === 'main')
       .map((pr) => pr.number);
   }
-  const extra = buildStageTask({
+  const extra = buildClaudePipelineExtra({
     stage,
     method,
     prompts,
@@ -93,6 +120,8 @@ async function main() {
     mergeDir,
     purpose,
     mergedPrNumbers,
+    scopeRelaunchSha,
+    relaunchReason,
   });
   if (stage === 'acceptance') {
     appendEnv('PIPELINE_MERGE_SHA', mergeSha);
@@ -128,7 +157,11 @@ async function main() {
   setOutput('claude_args', buildClaudeArgs(agent));
 }
 
-main().catch((error) => {
-  console.error(error?.stack || error);
-  process.exit(1);
-});
+module.exports = { buildClaudePipelineExtra };
+
+if (require.main === module) {
+  main().catch((error) => {
+    console.error(error?.stack || error);
+    process.exit(1);
+  });
+}

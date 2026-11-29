@@ -46,8 +46,7 @@ async function launch({
 }) {
   const launcher = deps.launcher || require('../../.github/scripts/launch-cursor-agent').launchAgent;
   const payloadLib = deps.payload || require('../../.github/scripts/agent-payload-lib');
-  const { CLOSEOUT_PROMPT, METHOD_PROMPTS, RESUME_DELIVERY_NOTE, stagePromptsForConfig, fillPrompt } =
-    require('../issue_pipeline_v2_launch');
+  const { buildRunTask, stagePromptsForConfig } = require('../issue_pipeline_v2_launch');
 
   const repoUrl = `https://github.com/${owner}/${repo}`;
   const labels = (issue.labels || []).map((label) => (typeof label === 'string' ? label : label.name));
@@ -56,26 +55,20 @@ async function launch({
     repoUrl,
   );
   const prompts = stagePromptsForConfig(config, agent);
-  const template =
-    stage === 'babysit'
-      ? METHOD_PROMPTS[method] || METHOD_PROMPTS.PR
-      : stage
-        ? prompts[stage]
-        : METHOD_PROMPTS[method];
   const prList = mergedPrNumbers ?? deps.mergedPrNumbers;
-  const prNumbers = Array.isArray(prList) ? prList.join(', ') : prList;
-  let extra = fillPrompt(template, { number: issue.number, mergeSha, prNumbers });
-  if (purpose === 'closeout' && !stage) {
-    extra = fillPrompt(CLOSEOUT_PROMPT, { number: issue.number, mergeSha, prNumbers });
-  } else if (purpose === 'resume' && !stage) {
-    extra = [extra, RESUME_DELIVERY_NOTE].filter(Boolean).join('\n\n');
-  }
-  const scopeNote = !scopeRelaunchSha
-    ? ''
-    : relaunchReason === 'quality'
-      ? `This run follows an acceptance quality fail for merge ${scopeRelaunchSha}. Land the remaining small fix as one PR that says Refs (never Closes) for this issue. It must not open a second plan or a second integration branch.`
-      : `This run continues the existing programme after an acceptance scope fail for merge ${scopeRelaunchSha}. It must not open a second plan or a second integration branch.`;
-  const promptText = [payloadLib.buildAgentPrompt(payload), extra || '', scopeNote].filter(Boolean).join('\n\n');
+  const extra = buildRunTask({
+    prompts,
+    stage,
+    method,
+    purpose,
+    number: issue.number,
+    mergeSha,
+    mergeDir: deps.mergeDir,
+    mergedPrNumbers: prList,
+    scopeRelaunchSha,
+    relaunchReason,
+  });
+  const promptText = [payloadLib.buildAgentPrompt(payload), extra || ''].filter(Boolean).join('\n\n');
 
   const launched = await launcher({
     apiKey,

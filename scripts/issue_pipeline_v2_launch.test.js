@@ -6,6 +6,7 @@ const {
   buildLaunchAcked,
   buildLaunchFailed,
   buildLaunchRecord,
+  buildRunTask,
   deriveLaunchFacts,
   deliveryMethod,
   deliveryMethodProgrammeMismatch,
@@ -74,6 +75,17 @@ test('resume delivery note requires an exit comment and finish-work --pr', () =>
   assert.match(RESUME_DELIVERY_NOTE, /never open a second one/);
   assert.match(RESUME_DELIVERY_NOTE, /finish-work --issue/);
   assert.match(RESUME_DELIVERY_NOTE, /Before you end the turn/);
+});
+
+test('buildRunTask resume purpose appends the second-programme sentence (#2749)', () => {
+  const task = buildRunTask({
+    prompts: STAGE_PROMPTS,
+    stage: 'Ready',
+    method: 'PR',
+    number: 7,
+    purpose: 'resume',
+  });
+  assert.match(task, /Do not open a second PR, plan or integration branch\./);
 });
 
 test('CLOSEOUT_PROMPT names merge sha and forbids a new PR (#2770)', () => {

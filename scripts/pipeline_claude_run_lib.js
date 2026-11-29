@@ -10,13 +10,7 @@
  * `status()` return `failed`, and the next live tick reassigns at once (`ringFailed`).
  */
 
-const { CLOSEOUT_PROMPT, METHOD_PROMPTS, RESUME_DELIVERY_NOTE, fillPrompt } = require('./issue_pipeline_v2_launch');
-
-/** Stages with a doorbell task prompt; delivery uses METHOD_PROMPTS instead. */
-const DOORBELL_STAGES = new Set(['To do', 'In analysis', 'In Main', 'acceptance']);
-
-/** A full commit sha, the only form a `merge_sha` input may take. */
-const MERGE_SHA = /^[0-9a-f]{40}$/;
+const { buildRunTask, DOORBELL_STAGES, MERGE_SHA } = require('./issue_pipeline_v2_launch');
 
 /** The engine comment a doorbell stage answers. Stages without one (acceptance) have no reaction. */
 const REQUEST_MARKERS = {
@@ -164,36 +158,9 @@ function buildClaudeArgs(agent) {
   return `${base} --model ${model}`;
 }
 
-/**
- * The task text for the run. An acceptance task names the merge it judges. A run with no valid merge
- * is refused before it starts, so it never verifies a placeholder or a merge it was not given.
- */
-function buildStageTask({ stage, method, prompts, number, mergeSha, mergeDir, purpose, mergedPrNumbers }) {
-  if (stage === 'babysit') {
-    return METHOD_PROMPTS.PR;
-  }
-  if (stage && DOORBELL_STAGES.has(stage)) {
-    if (stage === 'acceptance') {
-      if (!MERGE_SHA.test(String(mergeSha || ''))) {
-        throw new Error('acceptance run has no valid merge_sha; refusing to start without the merge it judges');
-      }
-      if (!mergeDir) {
-        throw new Error('acceptance run has no checkout of the merge under test; refusing to start');
-      }
-      const task = fillPrompt(prompts[stage], { number, mergeSha });
-      return `${task}\n\nThe merge under test is checked out at ${mergeDir}. Read the behaviour there and do not edit it.`;
-    }
-    return fillPrompt(prompts[stage], { number, mergeSha });
-  }
-  const prNumbers = Array.isArray(mergedPrNumbers) ? mergedPrNumbers.join(', ') : mergedPrNumbers;
-  if (purpose === 'closeout') {
-    return fillPrompt(CLOSEOUT_PROMPT, { number, mergeSha, prNumbers });
-  }
-  const base = METHOD_PROMPTS[method] || METHOD_PROMPTS.PR;
-  if (purpose === 'resume') {
-    return [base, RESUME_DELIVERY_NOTE].join('\n\n');
-  }
-  return base;
+/** @deprecated use {@link buildRunTask} from issue_pipeline_v2_launch */
+function buildStageTask(args) {
+  return buildRunTask(args);
 }
 
 const AAT_VERDICT = /<!--\s*v2:aat\s+verdict=(?:pass|fail|inconclusive)\b([^>]*)-->/;
