@@ -40,6 +40,10 @@ node --test scripts/ci/flutter-shards.test.mjs scripts/ci/flutter-shard-runner.t
 node scripts/check_skill_frontmatter.js
 node scripts/check_delivery_issue_skill.js
 node --test scripts/check_delivery_issue_skill.test.js
+node scripts/check_analyse_issue_skill.js
+node --test scripts/check_analyse_issue_skill.test.js
+node scripts/check_ship_issue_skill.js
+node --test scripts/check_ship_issue_skill.test.js
 node --test scripts/check_babysit_skill_family.test.js
 node --test scripts/github_issue_workflow.test.js
 node --test scripts/db/normalize-schema-dump.test.js

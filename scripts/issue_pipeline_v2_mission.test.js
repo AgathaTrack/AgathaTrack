@@ -185,6 +185,17 @@ test('wake CLI refuses bad input before any dispatch (no gh call needed)', () =>
   assert.match(typoFlag.stderr, /unknown or incomplete argument/);
 });
 
+test('decide: ship-issue at Ready overrides analyse-only for delivery launch (PIPE-V2-D-SHIP-006, #2697 D2)', () => {
+  const config = loadConfig();
+  const facts = readyFactsBase();
+  const launch = decide(
+    { ...facts, labels: [...(facts.labels || []), 'analyse-only', 'ship-issue'] },
+    config,
+  );
+  assert.equal(launch.type, 'launch');
+  assert.equal(launch.row, 'ready.launch');
+});
+
 test('decide: an analyse-only issue at Ready stops on a board tick; removing the label lets delivery launch (PIPE-V2-D-ANALYSE-004)', () => {
   const config = loadConfig();
   const facts = readyFactsBase();

@@ -168,6 +168,7 @@ async function selectStaleBusyIssues({
         limits,
         engineLogins,
         issueIsBusy: true,
+        issueLabels: candidate.labels,
       })
     ) {
       continue;

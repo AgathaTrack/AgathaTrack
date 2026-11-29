@@ -102,7 +102,7 @@ async function resolveEditors({ comments, config, token, io }) {
  * Facts for In progress, In Main and In UAT: linked PRs, checklist, markers, and (only when the
  * stage needs it) what UAT or production has deployed. Deploy lookups are memoised per tick.
  */
-async function buildReleaseFacts({ owner, repo, entry, canonical, comments, config, token, io }) {
+async function buildReleaseFacts({ owner, repo, entry, canonical, comments, config, token, io, now = Date.now() }) {
   const linked = await (io.listLinkedPrs || listLinkedPrs)({
     owner,
     repo,
@@ -137,8 +137,11 @@ async function buildReleaseFacts({ owner, repo, entry, canonical, comments, conf
       attempts: entry.parsed.attempts,
     }),
     pipelineOpenPrs: openPipelinePrs.length,
+    shipLeaseFresh: false,
     unlinkedPipelineOpenPrs: 0,
   };
+  const { isFreshShipLease } = require('./issue_pipeline_v2_ship_lease');
+  facts.shipLeaseFresh = isFreshShipLease({ comments, now, stage: canonical, labels });
   if (canonical === 'In progress' && facts.delivery?.busy) {
     const unlinked = await (io.listUnlinkedOpenPipelinePrs || listUnlinkedOpenPipelinePrs)({
       owner,
@@ -275,7 +278,7 @@ async function buildStageFacts({ owner, repo, entry, canonical, comments, config
     return facts;
   }
   if (RELEASE_STAGES.has(canonical)) {
-    return buildReleaseFacts({ owner, repo, entry, canonical, comments, config, token, io });
+    return buildReleaseFacts({ owner, repo, entry, canonical, comments, config, token, io, now });
   }
   if (canonical === 'Ready') {
     return {

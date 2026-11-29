@@ -358,7 +358,11 @@ function decideReady(facts, config) {
   // An issue started by /analyse-issue carries `analyse-only` and stops at Ready. Any tick reaches this row
   // (a board tick woken by a label or an agent comment does not carry the analyse mission), so the label
   // is what holds it. Removing the label, a human decision, lets the general pipeline launch delivery.
-  if ((facts.labels || []).some((label) => String(label).trim().toLowerCase() === 'analyse-only')) {
+  // Owner `/ship-issue` pre-authorises delivery while `analyse-only` is still present (PIPE-V2-D-SHIP-006).
+  const labelsNorm = (facts.labels || []).map((label) => String(label).trim().toLowerCase());
+  const analyseOnly = labelsNorm.includes('analyse-only');
+  const shipIssue = labelsNorm.includes('ship-issue');
+  if (analyseOnly && !shipIssue) {
     return { type: 'none', reason: 'mission-analyse-complete', row: 'mission.analyse.complete' };
   }
   if (facts.deliveryProgrammeMismatch) {
@@ -493,7 +497,8 @@ function decideInProgress(facts, config) {
     (delivery.openLinkedPrs || 0) > 0 &&
     (facts.pipelineOpenPrs || 0) > 0 &&
     !launch.runId &&
-    babysitStale
+    babysitStale &&
+    !facts.shipLeaseFresh
   ) {
     const capable = launchableAgents(config, 'PR').filter(
       (id) => resolveAgent(config, id)?.runner === 'claude',
@@ -520,7 +525,8 @@ function decideInProgress(facts, config) {
     (delivery.openLinkedPrs || 0) > 0 &&
     (facts.pipelineOpenPrs || 0) > 0 &&
     !launch.runId &&
-    reviewDebtStale
+    reviewDebtStale &&
+    !facts.shipLeaseFresh
   ) {
     const capable = launchableAgents(config, 'PR').filter(
       (id) => resolveAgent(config, id)?.runner === 'claude',

@@ -13,6 +13,7 @@ const {
   MAX_PAGES,
 } = require('./issue_busy_watchdog');
 const { loadConfig } = require('./issue_pipeline_v2_config');
+const { buildShipLeaseMarker } = require('./issue_pipeline_v2_ship_lease');
 
 const NOW = Date.parse('2026-11-24T12:00:00Z');
 const hoursAgo = (h) => new Date(NOW - h * 3600 * 1000).toISOString();
@@ -63,6 +64,38 @@ test('buildWatchdogComment names the light-plan resume only for light-plan issue
   const other = buildWatchdogComment({ number: 10, idle_hours: 8, labels: ['busy', 'PR'] }, 24);
   assert.doesNotMatch(other, /light-plan/);
   assert.match(other, /\/babysit-plus/);
+});
+
+test('selectStaleBusyIssues skips a fresh v2:ship lease (#2697)', async () => {
+  const issues = [
+    {
+      number: 88,
+      title: 'ship parked',
+      updated_at: hoursAgo(30),
+      labels: ['busy', 'ship-issue'],
+      body: '### Delivery plan\n\nMethod: PR\n',
+    },
+  ];
+  const fetchComments = async () => [
+    {
+      id: 1,
+      body: buildShipLeaseMarker({ lease: 'bc-test', at: hoursAgo(1) }),
+      created_at: hoursAgo(2),
+      updated_at: hoursAgo(1),
+      user: { login: 'pawpet-bot' },
+    },
+  ];
+  const { stale } = await selectStaleBusyIssues({
+    issues,
+    now: NOW,
+    overrideHours: null,
+    config: CONFIG,
+    engineLogins: CONFIG.engine.logins,
+    fetchComments,
+    maxMarkerChecks: 10,
+    commentFetchDelayMs: 0,
+  });
+  assert.deepEqual(stale.map((s) => s.number), []);
 });
 
 test('selectStaleBusyIssues skips live marker after wall-clock idle', async () => {

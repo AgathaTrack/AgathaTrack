@@ -82,3 +82,12 @@ Same human holds as analyse-issue (`decision`, `sensitive`, `paused`, `question`
 
 - **Cursor orchestration:** `composer-2.5` for wake, poll, triage ([`pr-review-cost-efficiency.md`](../../../docs/agent-efficiency/pr-review-cost-efficiency.md)).
 - Evidence on the issue.
+## Exit contract
+
+Terminal states this leg hands back to its caller (`ship-issue` router, or the owner). The router depends on these headings only; the procedure above may change freely while they hold.
+
+| Terminal | Condition | Caller action |
+|----------|-----------|---------------|
+| **Done** | `Stage` = Done; `delivery-issue` label removed | Router cancels its wake and posts the final summary |
+| **Handoff** | Driver timeout mid-babysit; comment with the next babysit step on the PR and issue; `busy` kept; `Blocked` not set | Router re-arms its wake; engine `progress.babysit-fallback` or `continue delivery #n` resumes |
+| **Blocked** | Human hold (`question`, `decision`, `sensitive`, `paused`) or engine hold (`stalled`, `launch-failed`, `no-convergence`) | Router stops and reports; re-invoke after the human answers |
