@@ -14,15 +14,16 @@ const MERGE_SHA = /^[0-9a-f]{40}$/;
 
 const RESUME_SECOND_PROGRAMME_SENTENCE = 'Do not open a second PR, plan or integration branch.';
 
-const SCOPE_RELAUNCH_QUALITY =
-  'This run follows an acceptance quality fail for merge {{sha}}. Land the remaining small fix as one PR that says Refs (never Closes) for this issue. It must not open a second plan or a second integration branch.';
+// A blocking acceptance fix (quality, or implementation) is one PR, babysat to merge; no follow-up issues (PIPE-AAT-D-021).
+const SCOPE_RELAUNCH_BLOCKING =
+  'This run follows an acceptance {{reason}} fail for merge {{sha}}. Land the blocking fix as one PR that says Refs (never Closes) for this issue, then babysit that PR with /babysit-plus until it merges. It must not open a second plan or a second integration branch, and must not file follow-up issues for the blocking fix: the merge of that PR re-runs acceptance.';
 
 const SCOPE_RELAUNCH_SCOPE =
   'This run continues the existing programme after an acceptance scope fail for merge {{sha}}. It must not open a second plan or a second integration branch.';
 
 function validateScopeRelaunchInputs({ scopeRelaunchSha, relaunchReason }) {
-  if (relaunchReason && relaunchReason !== 'quality' && relaunchReason !== 'scope') {
-    throw new Error(`scope relaunch relaunch_reason must be quality or scope; refusing: ${relaunchReason}`);
+  if (relaunchReason && !['quality', 'implementation', 'scope'].includes(relaunchReason)) {
+    throw new Error(`scope relaunch relaunch_reason must be quality, implementation or scope; refusing: ${relaunchReason}`);
   }
   if (relaunchReason && !scopeRelaunchSha) {
     throw new Error('scope relaunch has relaunch_reason but no scope_relaunch_sha; refusing to start');
@@ -84,8 +85,9 @@ function buildRunTask({
   }
 
   if (scopeRelaunchSha) {
-    const template = relaunchReason === 'quality' ? SCOPE_RELAUNCH_QUALITY : SCOPE_RELAUNCH_SCOPE;
-    const scopeNote = template.replaceAll('{{sha}}', String(scopeRelaunchSha));
+    const scopeNote = relaunchReason === 'scope'
+      ? SCOPE_RELAUNCH_SCOPE.replaceAll('{{sha}}', String(scopeRelaunchSha))
+      : SCOPE_RELAUNCH_BLOCKING.replaceAll('{{reason}}', relaunchReason).replaceAll('{{sha}}', String(scopeRelaunchSha));
     task = [task, scopeNote].filter(Boolean).join('\n\n');
   }
 

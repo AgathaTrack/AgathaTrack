@@ -40,13 +40,7 @@ const {
 const { listUnlinkedOpenPipelinePrs } = require('./lib/pipeline_unlinked_open_prs');
 const { followUpDepth, parseFollowUp } = require('./issue_pipeline_v2_intent');
 const { umbrellaRollup, makeStageReader } = require('./issue_pipeline_v2_umbrella');
-const {
-  deriveAatState,
-  implementationFailActive,
-  qualityFailActive,
-  loadImplementationFollowUps,
-  loadQualityFollowUps,
-} = require('./issue_pipeline_v2_acceptance');
+const { deriveAatState } = require('./issue_pipeline_v2_acceptance');
 const { applyAction, buildWrites } = require('./issue_pipeline_v2_apply');
 const { checkEngineIdentity, writesAllowed } = require('./issue_pipeline_v2_identity');
 const {
@@ -193,28 +187,6 @@ async function buildReleaseFacts({ owner, repo, entry, canonical, comments, conf
     engineLogins: config.engine?.logins,
     agentLogins: agentLogins(config),
   });
-  const gate = Boolean(
-    config.aat?.enabled &&
-    Object.prototype.hasOwnProperty.call(entry.parsed, 'acceptance') &&
-    Object.prototype.hasOwnProperty.call(entry.parsed, 'acceptanceFailReason') &&
-    !parseFollowUp(entry.issue.body),
-  );
-  if (gate && canonical === 'In progress' && implementationFailActive(facts)) {
-    Object.assign(facts, await loadImplementationFollowUps({
-      owner, repo, issueNumber: entry.number, token, restFn: io.restFn || rest, log: console.log,
-    }));
-  }
-  if (gate && canonical === 'In Main' && qualityFailActive(facts)) {
-    Object.assign(facts, await loadQualityFollowUps({
-      facts,
-      owner,
-      repo,
-      issueNumber: entry.number,
-      token,
-      restFn: io.restFn || rest,
-      log: console.log,
-    }));
-  }
   if (
     canonical === 'In Main' &&
     config.aat?.autoSkip?.enabled &&

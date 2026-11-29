@@ -21,7 +21,7 @@ When `aat.enabled` is on, this skill is the In Main gate and includes the intent
 | Mode | How you know | Behaviour |
 |------|----------------|-----------|
 | **Standalone** | Human gives an issue or PR in chat; no “non-interactive” in the prompt | May ask **one** question if you cannot resolve the parent issue number. You may subscribe and wait for a sub-issue **only** if the human asked you to babysit acceptance end-to-end. |
-| **Engine-launched** | Prompt names the issue (and usually a merge SHA) and says **non-interactive** | **Never ask.** If blocked, post one comment explaining why, set org field `Blocked=question` when appropriate, use `aat-inconclusive` when the environment cannot run (not `aat-fail`), and end. **Do not** subscribe across days. File remediation and stop. The engine re-runs acceptance only after `lastMergeSha` changes, except an inconclusive or a timed-out launch, which share one retry budget. **No** “AAT in progress” start comment; the engine records the launch. Do not write `Stage`, `Acceptance`, or `Acceptance fail reason`. |
+| **Engine-launched** | Prompt names the issue (and usually a merge SHA) and says **non-interactive** | **Never ask.** If blocked, post one comment explaining why, set org field `Blocked=question` when appropriate, use `aat-inconclusive` when the environment cannot run (not `aat-fail`), and end. **Do not** subscribe across days. Remediate under Phase 7 and stop. The engine re-runs acceptance only after `lastMergeSha` changes, except an inconclusive or a timed-out launch, which share one retry budget. **No** “AAT in progress” start comment; the engine records the launch. Do not write `Stage`, `Acceptance`, or `Acceptance fail reason`. |
 
 Pass `--merge <sha>` on verdict commands when the prompt supplies a SHA (engine-launched).
 
@@ -46,7 +46,7 @@ Pass `--merge <sha>` on verdict commands when the prompt supplies a SHA (engine-
 | **PASS** | Nothing has to merge before In UAT. Every acceptance criterion and material DoD item is met; no regression in exercised flows; no open `AGENTS.md` escalation on the shipped change. |
 | **FAIL `scope`** | A stated acceptance criterion or planned phase has no merged implementation. |
 | **FAIL `implementation`** | That work was attempted and the behaviour on `main` is wrong. |
-| **FAIL `quality`** | The behaviour matches the issue and only small fixes remain. Those fixes block In UAT. Do not pass "with nits" when those nits should land first. |
+| **FAIL `quality`** | The behaviour matches the issue and only small fixes remain. Those fixes block In UAT. Do not pass "with nits" when those nits should land first. Non-blocking nits do not fail the run: PASS, and Phase 7 routes them. |
 | **INCONCLUSIVE** | Stack, DB, or auth setup failed, or live checks could not run for infra reasons — **not** a product miss and **not** a fail reason. |
 
 **Scope budget:** Exercise only flows in the issue’s acceptance criteria plus empty-state and permission-denied cases the issue or canonical doc implies. Do not explore unrelated product areas.
@@ -186,17 +186,21 @@ The script **posts the comment** with the marker appended. The last line is `<!-
 
 ---
 
-## Phase 7 — Remediation (FAIL only, after Phase 6)
+## Phase 7 — Remediation (after Phase 6)
 
-Run **after** the verdict comment and CLI succeed.
+Run **after** the verdict comment and CLI succeed. It runs on a FAIL, and on a PASS that has non-blocking items. Sort each item you found into one of two classes (PIPE-AAT-D-021):
 
-| Reason | What you do |
-|--------|------------|
-| **`scope`** | No sub-issue. Say what is missing. The engine relaunches delivery on the existing programme. Every PR uses `Refs #<parent>`, never `Closes` / `Fixes` / `Resolves`. Do not open a second plan or a second integration branch. |
-| **`implementation`** | One or more **bug** issues whose body starts with `<!-- v2:follow-up of=#<parent> -->` and tells delivery that every PR includes `Refs #<parent>` and `Refs #<bug>` (never `Closes` / `Fixes` / `Resolves`). Leave `Stage` empty. Set org field `Priority` to `Urgent` when that field exists; if it does not, file the issue anyway. On the parent, say which issues were filed. |
-| **`quality`** | One or more **task** issues whose body starts with `<!-- v2:follow-up of=#<parent> -->` and tells delivery that every PR includes `Refs #<parent>` and `Refs #<follow-up>` (never `Closes` / `Fixes` / `Resolves`). Leave `Stage` empty. On the parent, say which issues were filed. The acceptance run does not open a PR. The parent stays In Main until a newer merge; the engine waits for those follow-ups (#2717 D3). |
+- **Blocking:** it must land before In UAT. Every `scope`, `implementation` or `quality` fail is blocking.
+- **Non-blocking:** it does not change the verdict. Nothing waits on it.
 
-No code or PR work during Phases 0–6 except verdict posting.
+| Item | What you do |
+|------|-------------|
+| **`scope`** (blocking) | No issue, no PR. Say what is missing in the Remediation section. The engine relaunches delivery once on the existing programme. Every PR uses `Refs #<parent>`, never `Closes` / `Fixes` / `Resolves`. Do not open a second plan or a second integration branch. |
+| **`implementation`** or **`quality`** (blocking) | No issue and no PR from this run. Say in the Remediation section what must change. The engine relaunches delivery once for this merge. Delivery lands the fix as one PR that says `Refs #<parent>`, then babysits it with `/babysit-plus` until it merges. That merge is a newer merge into `main`, so acceptance runs again on its own. |
+| **Non-blocking nit** (a small fix you can verify in the repo) | Open one PR now. A nit PR must not contain `Refs`, `Fixes`, `Closes` or `Resolves` anywhere in its title or body; check before opening. Its body mentions the parent in prose only (for example "Found while accepting #<parent>"), with no `Refs`, `Fixes`, `Closes` or `Resolves`. So it does not link to the parent, does not change the merge under test and never re-runs acceptance. Do not babysit it: it goes through the normal merge path (AGENTS.md §Autonomy and merging). |
+| **Non-blocking evolution** (larger than a nit) | Open one ordinary issue (task or feature template). Do **not** start its body with `<!-- v2:follow-up of=… -->` and do not attach it as a sub-issue. Leave `Stage` empty. Mention the parent in prose. It never blocks. |
+
+Name each PR or issue you opened in one short comment on the parent. Never give an AAT item the follow-up marker: the engine counts that marker, and the chain of blocking sub-issues starts there. No code or PR work during Phases 0–6 except verdict posting.
 
 ---
 

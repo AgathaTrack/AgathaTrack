@@ -142,7 +142,7 @@ under `mission=analyse`; PIPE-V2-D-ANALYSE-003, revised 2026-11-26). Spec, revie
 `Stage`; In analysis → Ready and all delivery/release stages stay
 engine-only. On **AgathaTrackPrivate** support issues (Support Bug / Support Question), set **`Support Stage`**
 (not `Stage`). Agents cannot write the Project `Status` field (no Projects write on agent tokens). In every PR for an
-issue, write `Refs #n`, never `Closes`.
+issue, write `Refs #n`, never `Closes`. Exception: non-blocking acceptance nit PRs name the parent in prose only (PIPE-AAT-D-021).
 
 ```bash
 node scripts/github_issue_workflow.js start-work --issue <n> --body "Work started …"

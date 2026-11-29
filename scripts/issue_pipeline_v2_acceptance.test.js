@@ -7,7 +7,7 @@ const { decide } = require('./issue_pipeline_v2_decide');
 const { applyAction, buildWrites } = require('./issue_pipeline_v2_apply');
 const { buildIssueFieldPatch, withCurrentValues } = require('./issue_pipeline_v2_fields');
 const { launchIssue } = require('./issue_pipeline_v2_launch');
-const { deriveAatState, buildAatRelaunch, countOpenFollowUps } = require('./issue_pipeline_v2_acceptance');
+const { deriveAatState, buildAatRelaunch } = require('./issue_pipeline_v2_acceptance');
 const { tick } = require('./issue_pipeline_v2');
 
 const loaded = loadConfig();
@@ -132,49 +132,37 @@ test('each fail reason rewinds or stays, and does not bounce back to In Main', (
     assert.notEqual(held.type, 'resume', reason);
   }
   const quality = gate({ comments: [launch(), fail('quality')], uatContainsLatestMerge: true });
-  assert.equal(quality.type, 'none');
-  assert.equal(quality.reason, 'aat.quality-waiting');
+  assert.equal(quality.type, 'aat-relaunch');
+  assert.equal(quality.row, 'aat.quality-relaunch');
   assert.equal(quality.acceptance, 'Failed');
   assert.equal(quality.acceptanceFailReason, 'quality');
   assert.notEqual(quality.to, 'In UAT');
 });
 
-test('quality waits for a follow-up issue, stalls when none is filed, and never relaunches', () => {
-  const relaunchQuality = (minutesAgo) =>
-    comment(ENGINE, `<!-- v2:aat-relaunch merge=${SHA} reason=quality -->`, minutesAgo);
+test('quality relaunches delivery once, waits while its fix PR is open, and stalls once quiet', () => {
+  const relaunched = (minutesAgo) => comment(ENGINE, `<!-- v2:aat-relaunch merge=${SHA} reason=quality -->`, minutesAgo);
   const first = gate({ comments: [launch(SHA, 30), fail('quality', SHA, 20)] });
-  assert.equal(first.type, 'none');
-  assert.equal(first.reason, 'aat.quality-waiting');
+  assert.equal(first.type, 'aat-relaunch');
+  assert.equal(first.row, 'aat.quality-relaunch');
   assert.equal(first.to, undefined, 'the issue stays In Main');
-  assert.notEqual(first.type, 'aat-relaunch');
-  const withFollowUp = gate({
-    comments: [launch(SHA, 30), fail('quality', SHA, 20)],
-    openFollowUps: 1,
+  const prOpen = gate({
+    comments: [launch(SHA, 30), fail('quality', SHA, 20), relaunched(10)],
+    delivery: { ...done, busy: false, openLinkedPrs: 1, lastActivityAt: NOW - 48 * 60 * 60 * 1000 },
   });
-  assert.equal(withFollowUp.type, 'none');
-  assert.equal(withFollowUp.reason, 'aat.quality-followup-open');
-  const legacy = gate({
-    comments: [launch(SHA, 30), fail('quality', SHA, 20), relaunchQuality(10)],
-    openFollowUps: 0,
+  assert.equal(prOpen.reason, 'aat.quality-waiting');
+  const relaunchedOnce = gate({
+    comments: [launch(SHA, 30), fail('quality', SHA, 20), relaunched(10)],
+    delivery: { ...done, busy: false, openLinkedPrs: 0, lastActivityAt: NOW },
   });
-  assert.equal(legacy.type, 'none');
-  assert.notEqual(legacy.type, 'aat-relaunch', 'legacy quality relaunch markers do not start delivery');
-  assert.equal(legacy.reason, 'aat.quality-waiting');
+  assert.equal(relaunchedOnce.type, 'none', 'one relaunch per merge');
+  assert.equal(relaunchedOnce.reason, 'aat.quality-waiting');
   const quiet = gate({
-    comments: [launch(SHA, 30 * 60), fail('quality', SHA, 29 * 60)],
-    openFollowUps: 0,
-    delivery: { ...done, lastActivityAt: NOW - 25 * 60 * 60 * 1000 },
+    comments: [launch(SHA, 30 * 60), fail('quality', SHA, 29 * 60), relaunched(25 * 60)],
+    delivery: { ...done, busy: false, openLinkedPrs: 0, lastActivityAt: NOW - 30 * 60 * 60 * 1000 },
   });
   assert.equal(quiet.type, 'set-blocked');
   assert.equal(quiet.reason, 'stalled');
-  assert.equal(quiet.row, 'aat.quality-no-followup');
-  const scope = gate({ stage: 'In progress', comments: [launch(), fail('scope'), relaunchQuality(5)] });
-  assert.equal(scope.type, 'aat-relaunch');
-  assert.equal(scope.row, 'aat.scope-relaunch');
-  assert.equal(
-    buildAatRelaunch({ mergeSha: SHA, reason: 'quality' }).split('\n')[0],
-    `<!-- v2:aat-relaunch merge=${SHA} reason=quality -->`,
-  );
+  assert.equal(quiet.row, 'aat.quality-quiet');
 });
 
 test('a repeated acceptance verdict is not written to the issue again', () => {
@@ -194,7 +182,7 @@ test('a repeated acceptance verdict is not written to the issue again', () => {
   );
 });
 
-test('scope relaunches once; implementation does not relaunch the parent', () => {
+test('scope and implementation each relaunch delivery once; neither waits on a follow-up issue', () => {
   const quiet = NOW - 25 * 60 * 60 * 1000;
   const relaunch = gate({
     stage: 'In progress',
@@ -205,11 +193,7 @@ test('scope relaunches once; implementation does not relaunch the parent', () =>
   assert.equal(relaunch.method, 'light-plan');
   const again = gate({
     stage: 'In progress',
-    comments: [
-      launch(),
-      fail('scope'),
-      comment(ENGINE, `<!-- v2:aat-relaunch merge=${SHA} reason=scope -->`, 10),
-    ],
+    comments: [launch(), fail('scope'), comment(ENGINE, `<!-- v2:aat-relaunch merge=${SHA} reason=scope -->`, 10)],
     delivery: { ...done, busy: false, lastActivityAt: NOW, openLinkedPrs: 0 },
   });
   assert.equal(again.reason, 'aat.scope-waiting');
@@ -217,10 +201,16 @@ test('scope relaunches once; implementation does not relaunch the parent', () =>
     stage: 'In progress',
     comments: [launch(SHA, 40), fail('implementation', SHA, 10)],
     delivery: { ...done, busy: false, openLinkedPrs: 0 },
-    openFollowUps: 0,
   });
-  assert.notEqual(impl.type, 'aat-relaunch');
-  assert.equal(impl.reason, 'aat.implementation-waiting');
+  assert.equal(impl.type, 'aat-relaunch');
+  assert.equal(impl.row, 'aat.implementation-relaunch');
+  const implOnce = gate({
+    stage: 'In progress',
+    comments: [launch(SHA, 40), fail('implementation', SHA, 10), comment(ENGINE, `<!-- v2:aat-relaunch merge=${SHA} reason=implementation -->`, 5)],
+    delivery: { ...done, busy: false, openLinkedPrs: 0 },
+  });
+  assert.equal(implOnce.type, 'none');
+  assert.equal(implOnce.reason, 'aat.implementation-waiting');
 });
 
 test('an in-flight launch is not relaunched; inconclusive and timeout share one cap', () => {
@@ -378,42 +368,29 @@ test('no startable agent is a board-level error and does not enter In UAT', () =
   assert.notEqual(action.to, 'In UAT');
 });
 
-test('implementation follow-up, parent Refs, and search errors', () => {
+test('implementation: an open remediation PR holds, a merged one releases, and a quiet relaunch stalls', () => {
   const waiting = gate({
     stage: 'In progress',
     comments: [launch(), fail('implementation')],
     delivery: { ...done, openLinkedPrs: 1, busy: false },
-    openFollowUps: 1,
   });
   assert.equal(waiting.reason, 'aat.implementation-waiting');
-  const openPr = gate({
-    stage: 'In progress',
-    comments: [launch(SHA, 30 * 60), fail('implementation', SHA, 24 * 60 + 5)],
-    delivery: { ...done, openLinkedPrs: 1 },
-    openFollowUps: 0,
-  });
-  assert.equal(openPr.reason, 'aat.implementation-waiting');
   const released = gate({
     stage: 'In progress',
     comments: [launch(SHA2, 40), fail('implementation', SHA2, 30)],
     delivery: { ...done, lastMergeSha: SHA },
   });
   assert.equal(released.to, 'In Main');
-  const search = gate({
-    stage: 'In progress',
-    implementationSearchError: true,
-    comments: [launch(SHA, 30 * 60), fail('implementation', SHA, 24 * 60 + 5)],
-    delivery: done,
-  });
-  assert.equal(search.reason, 'aat.implementation-search-error');
-  assert.notEqual(search.reason, 'stalled');
-  assert.notEqual(search.to, 'In Main');
   const quiet = gate({
     stage: 'In progress',
-    comments: [launch(SHA, 30 * 60), fail('implementation', SHA, 24 * 60 + 5)],
-    delivery: done,
-    openFollowUps: 0,
+    comments: [
+      launch(SHA, 30 * 60),
+      fail('implementation', SHA, 24 * 60 + 5),
+      comment(ENGINE, `<!-- v2:aat-relaunch merge=${SHA} reason=implementation -->`, 25 * 60),
+    ],
+    delivery: { ...done, busy: false, openLinkedPrs: 0, lastActivityAt: NOW - 30 * 60 * 60 * 1000 },
   });
+  assert.equal(quiet.type, 'set-blocked');
   assert.equal(quiet.row, 'aat.implementation-quiet');
 });
 
@@ -598,8 +575,8 @@ test('acceptance launch prompt names the skill, the issue and the sha', async ()
   assert.match(launches[0], /#2448/);
   assert.match(launches[0], new RegExp(SHA));
   assert.match(launches[0], /--reason/);
-  assert.match(launches[0], /FAIL `quality`/);
-  assert.match(launches[0], /follow-up/);
+  assert.match(launches[0], /FAIL `implementation` or `quality`/);
+  assert.match(launches[0], /file no issue/);
   assert.doesNotMatch(launches[0], /INTENT REVIEW/);
   launches.length = 0;
   const labels = [];
@@ -842,27 +819,30 @@ test('a relaunch marker records its agent, so the derived holder can name the ru
   assert.equal(failed.split('\n')[0], `<!-- v2:aat-relaunch merge=${SHA} reason=scope agent=claude-a failed=1 -->`);
 });
 
-test('countOpenFollowUps filters by marker, sinceMs, and closed issues', async () => {
-  const issueNumber = 100;
-  const sinceMs = Date.parse('2026-11-10T12:00:00Z');
-  const marker = `<!-- v2:follow-up of=#${issueNumber} -->`;
-  const restFn = async (method, path) => {
-    if (path.includes('/search/issues')) {
-      return { items: [{ number: 1 }, { number: 2 }, { number: 3 }] };
-    }
-    if (path.endsWith('/issues/1')) {
-      return { body: marker, created_at: '2026-11-09T12:00:00Z', state: 'open' };
-    }
-    if (path.endsWith('/issues/2')) {
-      return { body: marker, created_at: '2026-11-11T12:00:00Z', state: 'closed' };
-    }
-    if (path.endsWith('/issues/3')) {
-      return { body: 'other', created_at: '2026-11-11T12:00:00Z', state: 'open' };
-    }
-    return {};
-  };
-  const count = await countOpenFollowUps({
-    owner: 'o', repo: 'r', issueNumber, token: 't', restFn, sinceMs, includeClosed: true,
+test('remediation: one relaunch per merge whatever the reason, a blocking fix is a PR, and a release starts again', () => {
+  const legacyQuality = comment(ENGINE, `<!-- v2:aat-relaunch merge=${SHA} reason=quality -->`, 10);
+  const then = gate({
+    stage: 'In progress',
+    comments: [launch(SHA, 40), fail('implementation', SHA, 5), legacyQuality],
+    delivery: { ...done, busy: false, openLinkedPrs: 0, lastActivityAt: NOW },
   });
-  assert.equal(count, 1, 'only the post-launch follow-up with the marker counts');
+  assert.equal(then.type, 'none', 'a marker for the same merge counts, whatever its reason');
+  assert.equal(then.reason, 'aat.implementation-waiting');
+  const fresh = gate({
+    stage: 'In progress',
+    comments: [launch(SHA, 40), fail('implementation', SHA, 5)],
+    deliveryMethod: 'light-plan',
+    delivery: { ...done, busy: false, openLinkedPrs: 0 },
+  });
+  assert.equal(fresh.type, 'aat-relaunch');
+  assert.equal(fresh.method, 'PR', 'a blocking fix is one PR, not the parent delivery method');
+  assert.equal(fresh.reason, 'implementation', 'the reason travels with the action for the right prompt and marker');
+  const released = gate({
+    stage: 'In Main',
+    comments: [launch(SHA, 40), fail('quality', SHA, 30), comment(ENGINE, `<!-- v2:aat-relaunch merge=${SHA} reason=quality -->`, 20)],
+    holds: { releasedAt: NOW - 10 * 60 * 1000 },
+    delivery: { ...done, busy: false, openLinkedPrs: 0, lastActivityAt: NOW },
+  });
+  assert.equal(released.type, 'aat-relaunch', 'a human release is a retry: the quality hold relaunches once more');
+  assert.equal(released.row, 'aat.quality-relaunch');
 });
