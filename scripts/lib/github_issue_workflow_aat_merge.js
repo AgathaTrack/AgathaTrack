@@ -1,6 +1,6 @@
 'use strict';
 
-const { listLinkedPrs } = require('../issue_pipeline_v2_release');
+const { listLinkedPrs, normalizeListLinkedPrsResult } = require('../issue_pipeline_v2_release');
 const { lastMainMergeShaFromLinkedPrs, validateMergeSha } = require('./github_issue_workflow_aat');
 const { resolveToken } = require('./execute_plan_github');
 
@@ -24,12 +24,13 @@ async function resolveAatMergeSha(opts) {
     );
   }
   const listFn = opts.listLinkedPrs || listLinkedPrs;
-  const prs = await listFn({
+  const linked = await listFn({
     owner: opts.owner,
     repo: opts.repo,
     issueNumber: opts.issueNumber,
     token,
   });
+  const { prs } = normalizeListLinkedPrsResult(linked);
   return lastMainMergeShaFromLinkedPrs(prs);
 }
 

@@ -15,7 +15,7 @@
  */
 
 const { rest, listProjectIssues } = require('../../.github/scripts/github-project-lib');
-const { listLinkedPrs, deriveDeliveryFacts } = require('../issue_pipeline_v2_release');
+const { listLinkedPrs, deriveDeliveryFacts, normalizeListLinkedPrsResult } = require('../issue_pipeline_v2_release');
 const { fetchAllPages } = require('../issue_pipeline_v2_comments');
 const { loadOrgFields, parseIssueFields } = require('../issue_pipeline_v2_fields');
 const { agentLogins } = require('../issue_pipeline_v2_config');
@@ -98,7 +98,9 @@ async function collectCandidates({ owner, repo, promotedSha, token, projectId, s
     if (stage !== 'In progress' && !GATED_STAGES.has(stage)) {
       continue;
     }
-    const prs = await linkedPrs({ owner, repo, issueNumber: number, token });
+    const { prs } = normalizeListLinkedPrsResult(
+      await linkedPrs({ owner, repo, issueNumber: number, token }),
+    );
     const mergeSha = deriveDeliveryFacts({ issue, prs, comments: [], engineLogins }).delivery?.lastMergeSha || null;
     if (!mergeSha) {
       continue;

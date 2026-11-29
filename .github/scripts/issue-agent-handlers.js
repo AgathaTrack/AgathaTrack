@@ -152,7 +152,8 @@ async function readIssueOrgStage({ owner, repo, issueNumber, projectsPat, fields
  * In progress → In Main (#2394 AAT): DoD ticked, no linked PR still open, ≥1 merge into `main`.
  */
 async function mayEnterInMain({ owner, repo, issueNumber, issue, token }) {
-  const prs = await listLinkedPrs({ owner, repo, issueNumber, token });
+  const comments = await fetchAllIssueComments(owner, repo, issueNumber, token);
+  const { prs } = await listLinkedPrs({ owner, repo, issueNumber, token, comments, stage: '[REDACTED]' });
   const someMergedToMain = prs.some((pr) => pr.merged && pr.base === 'main');
   const someOpen = prs.some((pr) => pr.state === 'open');
   return someMergedToMain && !someOpen && dodComplete(issue?.body);

@@ -131,8 +131,12 @@ function setStage(to, row, extra = {}) {
   return { type: 'set-stage', to, row, ...extra };
 }
 
-function setBlocked(reason, row) {
-  return { type: 'set-blocked', reason, row };
+function setBlocked(reason, row, detail) {
+  const action = { type: 'set-blocked', reason, row };
+  if (detail != null) {
+    action.detail = detail;
+  }
+  return action;
 }
 
 /** Next startable id after the board cursor. Candidates stay in config order. */
@@ -417,6 +421,16 @@ function decideInProgress(facts, config) {
       aatGateOn(facts, config) ? {} : { then: ['request-intent-review'] },
     );
   }
+  const graceMin = config.limits.busyReleaseGraceMin ?? 30;
+  const releasedAt = delivery.busyReleasedAt;
+  if (
+    !delivery.busy &&
+    releasedAt != null &&
+    Number.isFinite(releasedAt) &&
+    facts.now - releasedAt < graceMin * MIN
+  ) {
+    return none('progress.busy-grace');
+  }
   const inactive =
     delivery.lastActivityAt != null &&
     facts.now - delivery.lastActivityAt >= config.limits.stalledInactivityHours * HOUR;
@@ -425,7 +439,11 @@ function decideInProgress(facts, config) {
       return none('progress.hand-driven'); // not started by the engine, so not the engine's to restart
     }
     if (delivery.resumed) {
-      return setBlocked('stalled', 'progress.stalled');
+      return setBlocked('stalled', 'progress.stalled', {
+        delivery,
+        linkedPrs: facts.linkedPrs,
+        resumedExitSilent: delivery.resumedExitSilent,
+      });
     }
     // A resume that could not start is an infrastructure fault: it is retried on the launch backoff.
     const failedResumes = delivery.failedResumes || 0;

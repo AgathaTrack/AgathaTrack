@@ -6,7 +6,7 @@
  *
  *   node scripts/github_issue_workflow.js comment --issue <n> --body "..."
  *   node scripts/github_issue_workflow.js start-work --issue <n> --body "..."
- *   node scripts/github_issue_workflow.js finish-work --issue <n>
+ *   node scripts/github_issue_workflow.js finish-work --issue <n> [--pr <m>]
  *   node scripts/github_issue_workflow.js clear-queued --issue <n>
  *   node scripts/github_issue_workflow.js aat-pass --issue <n> --body-file <path> [--merge <sha>]
  *   node scripts/github_issue_workflow.js aat-fail --issue <n> --body-file <path> --reason scope|implementation|quality [--merge <sha>]
@@ -116,12 +116,18 @@ async function main() {
       const issue = await client.getIssue(issueNumber);
       const current = (issue.assignees || []).map((user) => user.login);
       const assignees = current.filter((login) => login !== me.login);
+      const prNumber = flags.pr != null ? Number(flags.pr) : null;
+      let commentResult = { skipped: true };
+      if (Number.isInteger(prNumber) && prNumber > 0) {
+        const body = `<!-- v2:delivered pr=${prNumber} -->\nDelivery recorded for PR #${prNumber}.`;
+        commentResult = await postIssueComment(issueNumber, body);
+      }
       const labelResult = await editIssueLabels(client, issueNumber, { remove: ['busy', 'queued'] });
       const assignResult =
         assignees.length !== current.length
           ? await client.updateIssue(issueNumber, { assignees })
           : { skipped: true };
-      printJson({ labels: labelResult, assignees: assignResult });
+      printJson({ comment: commentResult, labels: labelResult, assignees: assignResult });
       break;
     }
 

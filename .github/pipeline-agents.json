@@ -71,6 +71,7 @@
     ],
     "stalledInactivityHours": 24,
     "babysitFallbackHours": 4,
+    "busyReleaseGraceMin": 30,
     "noConvergenceVotes": 6,
     "followUpMaxDepth": 2,
     "ownerAssignee": "KanopeeKa"

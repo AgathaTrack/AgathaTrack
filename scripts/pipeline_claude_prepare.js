@@ -74,7 +74,8 @@ async function main() {
   // The task is built before the run starts, so an acceptance run without a valid merge stops here.
   const prompts = stagePromptsForConfig(config, agent);
   const mergeDir = process.env.MERGE_UNDER_TEST_DIR || '';
-  const extra = buildStageTask({ stage, method, prompts, number: issueNumber, mergeSha, mergeDir });
+  const purpose = process.env.INPUT_PURPOSE || 'delivery';
+  const extra = buildStageTask({ stage, method, prompts, number: issueNumber, mergeSha, mergeDir, purpose });
   if (stage === 'acceptance') {
     appendEnv('PIPELINE_MERGE_SHA', mergeSha);
   }

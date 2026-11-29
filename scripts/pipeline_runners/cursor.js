@@ -45,7 +45,7 @@ async function launch({
 }) {
   const launcher = deps.launcher || require('../../.github/scripts/launch-cursor-agent').launchAgent;
   const payloadLib = deps.payload || require('../../.github/scripts/agent-payload-lib');
-  const { METHOD_PROMPTS, stagePromptsForConfig, fillPrompt } = require('../issue_pipeline_v2_launch');
+  const { METHOD_PROMPTS, RESUME_DELIVERY_NOTE, stagePromptsForConfig, fillPrompt } = require('../issue_pipeline_v2_launch');
 
   const repoUrl = `https://github.com/${owner}/${repo}`;
   const labels = (issue.labels || []).map((label) => (typeof label === 'string' ? label : label.name));
@@ -60,7 +60,10 @@ async function launch({
       : stage
         ? prompts[stage]
         : METHOD_PROMPTS[method];
-  const extra = fillPrompt(template, { number: issue.number, mergeSha });
+  let extra = fillPrompt(template, { number: issue.number, mergeSha });
+  if (purpose === 'resume' && !stage) {
+    extra = [extra, RESUME_DELIVERY_NOTE].filter(Boolean).join('\n\n');
+  }
   const scopeNote = !scopeRelaunchSha
     ? ''
     : relaunchReason === 'quality'

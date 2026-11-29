@@ -558,7 +558,7 @@ async function applyAction({ action: decided, ctx }) {
         let ok = true;
         try {
           if (!ctx.dryRun) {
-            await ctx.launchFn({ agent: action.agent, method: action.method });
+            await ctx.launchFn({ agent: action.agent, method: action.method, purpose: 'resume' });
           }
           calls.push({ method: 'POST', path: 'cursor:/v1/agents', body: { agent: action.agent, method: action.method } });
         } catch {
@@ -624,7 +624,10 @@ async function applyAction({ action: decided, ctx }) {
           await unassignPoolAgentsOnIssue();
         }
         if (isEngineHold(action.reason)) {
-          await comment(buildHold({ reason: action.reason, row: action.row }), 'comment:hold');
+          await comment(
+            buildHold({ reason: action.reason, row: action.row, detail: action.detail }),
+            'comment:hold',
+          );
         }
         if (ctx.facts.stage === 'In analysis' && ctx.facts.review?.requestedHash) {
           const current = currentRound(reviewsSoFar);
