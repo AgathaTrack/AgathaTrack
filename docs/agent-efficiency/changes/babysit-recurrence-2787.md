@@ -4,7 +4,7 @@ owner: Agent efficiency
 audience: owner
 status: proposed
 status_since: 2026-11-29
-folds_into: docs/agent-efficiency/plans/issue-pipeline-babysit-gap.md
+folds_into: docs/domains/cross-domain/features/github-issue-workflow.md
 last_updated: 2026-11-29
 tags: [agent, pipeline, babysit, github-issues]
 ---
@@ -13,7 +13,7 @@ tags: [agent, pipeline, babysit, github-issues]
 
 **Status:** Proposal. Nothing in this document is implemented.
 
-**Trigger:** Issue [#2768](https://github.com/AgathaTrack/AgathaTrack/issues/2768) named `/babysit-plus` as its driver. PR [#2787](https://github.com/AgathaTrack/AgathaTrack/pull/2787) stayed open and blocked with unresolved review threads, and nothing acted on it. The owner then handed the PR to another agent by hand. This is the same failure as [issue-pipeline-babysit-gap.md](../plans/issue-pipeline-babysit-gap.md) §Problem, on a later PR. That plan's phases are partly shipped, so this document asks what they still miss.
+**Trigger:** Issue [#2768](https://github.com/AgathaTrack/AgathaTrack/issues/2768) named `/babysit-plus` as its driver. PR [#2787](https://github.com/AgathaTrack/AgathaTrack/pull/2787) stayed open and blocked with unresolved review threads, and nothing acted on it. The owner then handed the PR to another agent by hand. This is the same failure as [issue-pipeline-babysit-gap.md](../plans/issue-pipeline-babysit-gap.md) §Problem, on a later PR. That plan's phases are partly shipped, so this document asks what they still miss. When implemented, proposals fold into the workflow canonical doc; phase history stays in the plan doc until folded there separately.
 
 ## Timeline (UTC, 2026-11-29)
 
@@ -36,7 +36,7 @@ The PR body said the branch was synced at `b9c8c18`. At check time the base was 
 | G1 | The driver was named in a comment only, and no driver run started after it. | R1 and Phase 1c (`METHOD_PROMPTS.PR` tells the run to follow `babysit-plus`). | Shipped, but nothing enforces that a driver actually starts. The run ended after the PR opened. The end-state rule (R3, Phase 1b) is prose only. |
 | G2 | The event trigger did nothing. The dry-run comment shows live dispatch off. | Phase 2 live dispatch; the status note says `AUTO_BABYSIT_LIVE=on` enables it. | Code shipped, flag not on. The status note hides this, so it reads as delivered. |
 | G3 | The fallback is slow. Idle and review-debt both wait `babysitFallbackHours`, which is 4 (`.github/pipeline-agents.json:71`). The two Copilot threads would not trigger a driver until about 22:34 UTC. | Phase 3. | Shipped. The 4-hour threshold is not argued anywhere. |
-| G4 | A sync failure retries at once with no backoff, no abort, and a cap of 10. | Not covered. | **New.** `scripts/universal_babysit.sh:576-578` `continue`s on a sync failure. Repeats stop only at `MAX_ITERATIONS` (10, line 30). Each retry fails the same way, because the tree is never cleaned. |
+| G4 | A sync failure retries at once with no backoff and no abort until the iteration cap. | Not covered. | **New.** `scripts/universal_babysit.sh:576-578` `continue`s on a sync failure. The outer loop stops at `MAX_ITERATIONS` (10, line 30), but each retry hits the same dirty-tree error because nothing aborts the rebase. |
 | G5 | A conflicting rebase is left in progress. Every later attempt then fails with "working tree not clean". | Not covered. | **New.** `scripts/babysit_sync_base.sh:166-167` runs `git rebase` and exits with "resolve manually", and nothing aborts it. |
 | G6 | Base drift is not detected or reported by the engine. | Not covered. The PR template asks the author to sync, and nothing checks it. | **New.** |
 | G7 | A manual handoff to another agent leaves no record. The fallback cannot tell a driver is already working the PR, so it could start a second one. | R6 covers PRs nobody is watching. Nothing covers PRs a person has claimed. | **New, and a risk for Phase 3.** |
@@ -51,19 +51,21 @@ Each item is one outcome and should be its own PR, per `atomic-pr-policy.md`.
 - In `scripts/universal_babysit.sh`, if `sync_base` fails, run `git rebase --abort` when a rebase is in progress, and put the checkout back on the branch it started from.
 - Count consecutive sync failures. After two, stop the loop. Post one PR comment with the error text and the exact fix (for example "rebase conflict on `<sha>`, resolve and push"). Set `Blocked` on the issue with reason `sync-conflict`.
 - `Blocked` is used here because a person has to resolve the conflict, which the agent cannot do. This follows open question 4 in the parent plan: `Blocked` is for failures an agent cannot recover from. A timeout or an unfinished babysit still hands off to the Phase 3 fallback without `Blocked`. R3 in the parent plan says a handoff records a `Blocked` reason, which conflicts with open question 4. Open question 5 below asks which one applies.
-- Test in `scripts/babysit_sync_base.test.js`: a conflicting sync leaves no rebase in progress and exits after two attempts.
+- `scripts/babysit_sync_base.test.js`: conflicting rebase is aborted and the working tree is clean.
+- New `scripts/universal_babysit.test.js` (or equivalent harness): two consecutive `sync_base` failures stop the loop (retry cap), independent of the sync script unit tests.
 - No CI gate change. Owner review is still needed.
 
 ### P2. Report base drift before the driver starts (fixes G6)
 
-- Before the engine launches a driver, it compares the PR head with `origin/<base>` and records the result in the launch marker (for example `behind=N`). When behind, the driver's first step is the sync in P1.
-- Put this in the engine's launch path, not in the agent prompt, so the agent cannot skip it.
+- Before the engine launches a driver, it compares the PR head with `origin/<base>` and records `behind=N` in engine facts and on the issue comment that carries the launch marker.
+- Extend `parseLaunchComment` (today: `run`, `agent`, `purpose`, `stage`, `nonce`, `commit` only) so an optional `behind=<n>` attribute is accepted without breaking existing markers. Ship parser, `github-issue-workflow-behaviour.md`, and Jest coverage in the same PR as the launch path change.
+- When behind, the driver's first step is the sync in P1. Put the check in the engine launch path, not in the agent prompt.
 
 ### P3. Record a handoff, so the fallback does not double-drive (fixes G7)
 
-- A person or agent that takes over a pipeline PR posts one marker on the issue: `<!-- v2:babysit-claim agent=<id> until=<iso> -->`.
-- The engine does not launch `purpose=babysit` for that PR while a claim is unexpired. The default expiry is 2 hours, and a claim can be extended by posting a new marker.
-- Designed as a comment, not a label, so it works with the existing marker reader.
+- A trusted author posts one marker on the issue: `<!-- v2:babysit-claim agent=<id> until=<iso> -->`. **Trusted author** matches the `v2:ship` lease pattern: pipeline service logins, the issue author, and repo collaborators with write access — not arbitrary commenters on a public repo.
+- Add `issue_pipeline_v2_babysit_claim.js` (parser + freshness) and wire `issue_pipeline_v2_decide.js` so `purpose=babysit` does not launch while an unexpired claim is present (same suppression role as a fresh `v2:ship` lease). Default expiry 2 hours; extend by posting a new marker.
+- Designed as a comment marker, not a label, with Jest fixtures alongside `issue_pipeline_v2_ship_lease.test.js`.
 
 ### P4. Lower the review-debt threshold (reduces G3 and G8)
 
@@ -83,8 +85,8 @@ Pre-PR self-review missed two of the PR's own negative cases, which Copilot then
 ## Acceptance criteria
 
 1. A rebase conflict on a pipeline PR stops the driver after two attempts, leaves the working tree clean, and posts one actionable comment (P1).
-2. A pipeline PR that is behind base shows `behind=N` on its launch marker before the driver starts (P2).
-3. A PR with an unexpired `v2:babysit-claim` marker gets no engine-launched driver (P3).
+2. A pipeline PR that is behind base records `behind=N` in facts and on the launch comment; `parseLaunchComment` accepts the attribute (P2).
+3. A PR with an unexpired `v2:babysit-claim` from a trusted author suppresses engine `purpose=babysit` launch (P3).
 4. A PR with an unresolved review thread gets a driver within 1 hour, not 4 (P4).
 5. The status note in `issue-pipeline-babysit-gap.md` shows the real state of `AUTO_BABYSIT_LIVE` (P5).
 
