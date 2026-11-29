@@ -37,7 +37,7 @@ EN **Care calendar** / FR **Calendrier de soins** — read-only month view. **Be
 | CARE-CALENDAR-R-010 | Multi-pet dashboard: parallel fetch concurrency 4; cancel on month change; per-pet error chip | Live |
 | CARE-CALENDAR-R-011 | Empty/sparse month copy EN+FR + release-note expectation for after-it's-done sparsity | Live |
 | CARE-CALENDAR-R-012 | Semantics ids `care_calendar_*` on web | Live |
-| CARE-CALENDAR-R-017 | `planned_absence_overlays[]` on care-calendar for declarer, Full-access co-visible, and in-handover guest grants; clipped to request window | Live |
+| CARE-CALENDAR-R-017 | `planned_absence_overlays[]` on care-calendar for declarer, Full-access co-visible, and in-handover guest grants; clipped to request window. Guest-only overlays (viewer holds only an active guest grant, inside the handover) omit `title` and `declarer_display_name` and set `can_open_away_plan: false`; cancelled absences and revoked grants are never returned | Live |
 | CARE-CALENDAR-R-018 | Overlay layer distinct from care badges; mixed days keep care tap / day-sheet behaviour | Live |
 | CARE-CALENDAR-R-019 | Absence-only semantics via `careCalendarAbsenceOverlayDay`; overlay does not increment badge counts | Live |
 | CARE-CALENDAR-R-020 | When `can_open_away_plan`, absence-only day opens pet away plan; mixed days remain informational | Live |
@@ -51,7 +51,7 @@ EN **Care calendar** / FR **Calendrier de soins** — read-only month view. **Be
 | Given dashboard pets excluding passed-away When Calendar tab is selected Then each pet loads via care-calendar with concurrency 4 | CARE-CALENDAR-R-010 | bdd: flutter_app/test/bdd/features/care_calendar.feature#Dashboard calendar tab |
 | Given a materialised occurrence When user taps a single-item day Then Care date opens via `openOccurrenceScreen` | CARE-CALENDAR-R-004 | bdd: flutter_app/test/bdd/features/care_calendar.feature#Open Care date from calendar |
 | Given after-it's-done sparse projection When future month has no dated slots Then empty-state copy explains sparsity | CARE-CALENDAR-R-011 | test: flutter_app/test/features/pet_care/calendar/care_calendar_empty_month_test.dart |
-| Given an active planned absence including the pet When care-calendar is loaded for an overlapping window Then `planned_absence_overlays` lists the trip clipped to the window | CARE-CALENDAR-R-017 | test: server/test/careContext/careCalendarOverlay.test.js |
+| Given an active planned absence including the pet When care-calendar is loaded for an overlapping window Then `planned_absence_overlays` lists the trip clipped to the window | CARE-CALENDAR-R-017 | test: server/test/careContext/careCalendarOverlay.test.js; server/test/db/careCalendarOverlay.integration.test.js (visibility matrix, real DB) |
 | Given a declarer away window When the dashboard calendar tab shows an in-window day Then day semantics include away-plan window copy | CARE-CALENDAR-R-017 | test: e2e/playwright/tests/care.calendar.spec.ts#Planned absence overlay on calendar grid |
 | Given `can_open_away_plan` on an absence-only day When the day is activated Then the app navigates to the pet away plan route | CARE-CALENDAR-R-020 | test: flutter_app/test/features/pet_care/calendar/care_calendar_absence_overlay_test.dart |
 | Given absence-only grid days When overlay renders Then luggage marker + semantics; care badges unchanged on mixed days | CARE-CALENDAR-R-018 | test: flutter_app/test/features/pet_care/calendar/care_calendar_absence_overlay_test.dart |
