@@ -16,6 +16,7 @@ const LIMIT_KEYS = [
   'reviewTimeoutMin',
   'ackWindowMin',
   'stalledInactivityHours',
+  'closeoutHours',
   'babysitFallbackHours',
   'busyReleaseGraceMin',
   'noConvergenceVotes',

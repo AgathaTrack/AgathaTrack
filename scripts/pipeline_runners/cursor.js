@@ -39,13 +39,15 @@ async function launch({
   apiKey,
   config,
   mergeSha,
+  mergedPrNumbers,
   scopeRelaunchSha,
   relaunchReason,
   deps = {},
 }) {
   const launcher = deps.launcher || require('../../.github/scripts/launch-cursor-agent').launchAgent;
   const payloadLib = deps.payload || require('../../.github/scripts/agent-payload-lib');
-  const { METHOD_PROMPTS, RESUME_DELIVERY_NOTE, stagePromptsForConfig, fillPrompt } = require('../issue_pipeline_v2_launch');
+  const { CLOSEOUT_PROMPT, METHOD_PROMPTS, RESUME_DELIVERY_NOTE, stagePromptsForConfig, fillPrompt } =
+    require('../issue_pipeline_v2_launch');
 
   const repoUrl = `https://github.com/${owner}/${repo}`;
   const labels = (issue.labels || []).map((label) => (typeof label === 'string' ? label : label.name));
@@ -60,8 +62,12 @@ async function launch({
       : stage
         ? prompts[stage]
         : METHOD_PROMPTS[method];
-  let extra = fillPrompt(template, { number: issue.number, mergeSha });
-  if (purpose === 'resume' && !stage) {
+  const prList = mergedPrNumbers ?? deps.mergedPrNumbers;
+  const prNumbers = Array.isArray(prList) ? prList.join(', ') : prList;
+  let extra = fillPrompt(template, { number: issue.number, mergeSha, prNumbers });
+  if (purpose === 'closeout' && !stage) {
+    extra = fillPrompt(CLOSEOUT_PROMPT, { number: issue.number, mergeSha, prNumbers });
+  } else if (purpose === 'resume' && !stage) {
     extra = [extra, RESUME_DELIVERY_NOTE].filter(Boolean).join('\n\n');
   }
   const scopeNote = !scopeRelaunchSha
@@ -82,7 +88,7 @@ async function launch({
       stage: stage || 'In progress',
       nonce,
     }),
-    autoCreatePR: purpose !== 'doorbell',
+    autoCreatePR: purpose !== 'doorbell' && purpose !== 'closeout',
   });
 
   const runId = launched.run?.id;

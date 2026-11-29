@@ -69,6 +69,7 @@
       120
     ],
     "stalledInactivityHours": 24,
+    "closeoutHours": 2,
     "babysitFallbackHours": 4,
     "busyReleaseGraceMin": 30,
     "noConvergenceVotes": 6,

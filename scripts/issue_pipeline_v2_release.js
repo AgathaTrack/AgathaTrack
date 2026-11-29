@@ -25,8 +25,10 @@ const {
 const PULL_FILES_LIMIT = 3000;
 
 const RESUME = 'v2:resume';
+const CLOSEOUT = 'v2:closeout';
 const REOPENED = 'v2:reopened';
 const INTENT_REVIEW = 'v2:intent-review';
+const CLOSEOUT_MARKER = /<!--\s*v2:closeout\b[^>]*\bmerge=([0-9a-f]+)\b[^>]*\bok=(0|1)\b/i;
 
 /**
  * Deferred live soaks may stay unticked in delivery DoD without blocking In Main (PIPE-V2-D-SOAK-010).
@@ -140,19 +142,29 @@ function deriveDeliveryFacts({ issue, prs, comments, engineLogins }) {
   const labels = (issue.labels || []).map((label) => (typeof label === 'string' ? label : label.name));
   const resumes = resumeRecords(comments, engine);
   const failedResumes = resumes.filter((record) => !record.ok);
+  const lastMergeSha = merges.at(-1)?.mergeSha || null;
+  const openLinkedPrs = prs.filter((pr) => pr.state === 'open').length;
+  const checklistComplete = dodComplete(issue.body);
+  const closeout = closeoutRecords(comments, engine, lastMergeSha);
+  const failedCloseouts = closeout.filter((record) => !record.ok);
   return {
     delivery: {
       busy: labels.includes('busy'),
-      dodComplete: dodComplete(issue.body),
-      openLinkedPrs: prs.filter((pr) => pr.state === 'open').length,
+      dodComplete: checklistComplete,
+      openLinkedPrs,
       mergedIntoMain: merges.length,
       mergedPrNumbers: merges.map((pr) => pr.number),
-      lastMergeSha: merges.at(-1)?.mergeSha || null,
+      lastMergeSha,
+      mergedNotFinished: merges.length >= 1 && openLinkedPrs === 0 && !checklistComplete,
       lastActivityAt: times.length > 0 ? Math.max(...times) : null,
       // Only a resume that started uses the one resume; one that failed to start is retried on the backoff.
       resumed: resumes.some((record) => record.ok),
       failedResumes: failedResumes.length,
       lastResumeFailureAt: failedResumes.at(-1)?.at ?? null,
+      closeoutOkForMerge: closeout.some((record) => record.ok),
+      closeoutMarkerForMerge: closeout.length > 0,
+      failedCloseouts: failedCloseouts.length,
+      lastCloseoutFailureAt: failedCloseouts.at(-1)?.at ?? null,
       // Only a run the engine started is the engine's to resume; a hand-driven issue has no record.
       engineLaunched: (comments || []).some((c) => engineStartedRun(c, engine)),
     },
@@ -167,6 +179,51 @@ function resumeRecords(comments, engine) {
     .filter((c) => markerNote(c, engine, RESUME))
     .map((c) => ({ ok: !/<!--\s*v2:resume\b[^>]*\bok=0\b/.test(c.body || ''), at: Date.parse(c.created_at) }))
     .sort((a, b) => a.at - b.at);
+}
+
+/** Engine `v2:closeout` records for one merge sha, oldest first. */
+function closeoutRecords(comments, engine, mergeSha) {
+  if (!mergeSha) {
+    return [];
+  }
+  const sha = String(mergeSha).toLowerCase();
+  return (comments || [])
+    .filter((c) => engine.has(c.user?.login))
+    .map((c) => {
+      const match = CLOSEOUT_MARKER.exec(c.body || '');
+      if (!match || match[1].toLowerCase() !== sha) {
+        return null;
+      }
+      return { ok: match[2] === '1', at: Date.parse(c.created_at) };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.at - b.at);
+}
+
+function buildCloseout({ mergeSha, agent, ok }) {
+  return [
+    `<!-- ${CLOSEOUT} merge=${mergeSha} ok=${ok ? 1 : 0} -->`,
+    ok
+      ? `Started close-out run \`${agent}\` for merge \`${mergeSha}\`: tick delivery DoD rows against \`main\`, then \`finish-work\`.`
+      : `Close-out for merge \`${mergeSha}\` failed to start (\`${agent}\`). The engine retries on the launch backoff.`,
+  ].join('\n');
+}
+
+/** Fact name for a stalled hold after close-out (PIPE-V2-D-CLOSE-001 / #2717 S4). */
+function progressStallMissing(delivery) {
+  if ((delivery?.mergedIntoMain || 0) < 1) {
+    return 'no-merge';
+  }
+  if ((delivery?.openLinkedPrs || 0) > 0) {
+    return 'open-linked-pr';
+  }
+  if (delivery?.busy) {
+    return 'busy';
+  }
+  if (!delivery?.dodComplete) {
+    return 'dod-incomplete';
+  }
+  return 'dod-incomplete';
 }
 
 /** The engine reopened this issue once; a second close is then taken as deliberate. */
@@ -271,6 +328,7 @@ async function loadMergedPrChangedPaths({ owner, repo, prNumbers, token, restFn 
 
 module.exports = {
   RESUME,
+  CLOSEOUT,
   engineStartedRun,
   INTENT_REVIEW,
   linksIssue,
@@ -282,6 +340,9 @@ module.exports = {
   dodComplete,
   isDeferredSoakDoDLine,
   deriveDeliveryFacts,
+  closeoutRecords,
+  buildCloseout,
+  progressStallMissing,
   buildResume,
   reopenedByEngine,
   buildReopened,

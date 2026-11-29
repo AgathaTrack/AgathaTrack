@@ -69,6 +69,7 @@ test('METHOD_PROMPTS.PR names finish-work with delivery PR', () => {
 });
 
 test('resume delivery note requires an exit comment and finish-work --pr', () => {
+  assert.match(RESUME_DELIVERY_NOTE, /never open a second one/);
   assert.match(RESUME_DELIVERY_NOTE, /finish-work --issue/);
   assert.match(RESUME_DELIVERY_NOTE, /Before you end the turn/);
 });

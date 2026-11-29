@@ -107,7 +107,8 @@ function decideEngineHold(facts, config, decideStage) {
 }
 
 function buildHold({ reason, row, detail }) {
-  const marker = `<!-- ${HOLD} reason=${reason} row=${row} -->`;
+  const missing = detail?.missing ? ` missing=${detail.missing}` : '';
+  const marker = `<!-- ${HOLD} reason=${reason} row=${row}${missing} -->`;
   const intro =
     `The engine set \`Blocked: ${reason}\` (${row}). It releases the hold itself when the cause changes, ` +
     'for example a newer merge or an agent back at work. Clearing `Blocked` asks for a retry.';

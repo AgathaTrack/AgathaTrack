@@ -34,6 +34,7 @@
 
 const { missionGuard } = require('./issue_pipeline_mission');
 const { launchableAgents, resolveAgent, nextInLine, startableIds, reviewPoolIds } = require('./issue_pipeline_v2_config');
+const { progressStallMissing } = require('./issue_pipeline_v2_release');
 const { aatGateOn, acceptanceInMain, acceptanceInProgress, pathsWaiveBinds } = require('./issue_pipeline_v2_acceptance');
 const { decideRound, cursorLastUsed } = require('./issue_pipeline_v2_rounds');
 const { decideEngineHold, holdCleared, launchBackoffMs } = require('./issue_pipeline_v2_holds');
@@ -409,6 +410,71 @@ function decideReady(facts, config) {
   };
 }
 
+function stalledDetail(facts) {
+  const delivery = facts.delivery || {};
+  return {
+    delivery,
+    linkedPrs: facts.linkedPrs,
+    resumedExitSilent: delivery.resumedExitSilent,
+    missing: progressStallMissing(delivery),
+  };
+}
+
+function decideMergedCloseout(facts, config) {
+  const delivery = facts.delivery || {};
+  if (!delivery.mergedNotFinished || !delivery.engineLaunched) {
+    return null;
+  }
+  const closeoutHours = config.limits.closeoutHours ?? 2;
+  const closeoutQuiet =
+    delivery.lastActivityAt != null && facts.now - delivery.lastActivityAt >= closeoutHours * HOUR;
+  const launch = facts.launch || {};
+  const runInFlight = Boolean(
+    launch.runId && facts.now - launch.startedAt < config.limits.ackWindowMin * MIN,
+  );
+  const inactive =
+    delivery.lastActivityAt != null &&
+    facts.now - delivery.lastActivityAt >= config.limits.stalledInactivityHours * HOUR;
+  if (delivery.closeoutOkForMerge) {
+    if (delivery.resumed || inactive) {
+      return setBlocked('stalled', 'progress.stalled', stalledDetail(facts));
+    }
+    return none('progress.closeout-done-wait');
+  }
+  if (!delivery.closeoutMarkerForMerge && !closeoutQuiet) {
+    return none('progress.closeout-wait');
+  }
+  if (runInFlight) {
+    return none('progress.working');
+  }
+  const failedCloseouts = delivery.failedCloseouts || 0;
+  if (failedCloseouts > config.limits.launchBackoffMin.length) {
+    return setBlocked('launch-failed', 'progress.closeout-failed');
+  }
+  if (
+    failedCloseouts > 0 &&
+    facts.now - delivery.lastCloseoutFailureAt < backoffDelayMs(failedCloseouts, config)
+  ) {
+    return none('progress.backoff');
+  }
+  if (closeoutQuiet || failedCloseouts > 0) {
+    const method = facts.deliveryMethod || 'PR';
+    const capable = launchableAgents(config, method);
+    if (capable.length === 0) {
+      return noAgent('progress.no-launchable-agent');
+    }
+    return {
+      type: 'launch',
+      agent: pickAgent(capable, facts),
+      method,
+      purpose: 'closeout',
+      mergeSha: delivery.lastMergeSha,
+      row: 'progress.closeout',
+    };
+  }
+  return none('progress.closeout-wait');
+}
+
 function decideInProgress(facts, config) {
   const held = acceptanceInProgress(facts, config);
   if (held) return held;
@@ -438,6 +504,10 @@ function decideInProgress(facts, config) {
   ) {
     return none('progress.busy-grace');
   }
+  const closeout = decideMergedCloseout(facts, config);
+  if (closeout) {
+    return closeout;
+  }
   const inactive =
     delivery.lastActivityAt != null &&
     facts.now - delivery.lastActivityAt >= config.limits.stalledInactivityHours * HOUR;
@@ -445,12 +515,11 @@ function decideInProgress(facts, config) {
     if (!delivery.engineLaunched) {
       return none('progress.hand-driven'); // not started by the engine, so not the engine's to restart
     }
+    if (delivery.mergedNotFinished) {
+      return none('progress.closeout-wait');
+    }
     if (delivery.resumed) {
-      return setBlocked('stalled', 'progress.stalled', {
-        delivery,
-        linkedPrs: facts.linkedPrs,
-        resumedExitSilent: delivery.resumedExitSilent,
-      });
+      return setBlocked('stalled', 'progress.stalled', stalledDetail(facts));
     }
     // A resume that could not start is an infrastructure fault: it is retried on the launch backoff.
     const failedResumes = delivery.failedResumes || 0;
