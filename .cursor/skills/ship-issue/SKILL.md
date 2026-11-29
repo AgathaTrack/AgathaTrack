@@ -1,0 +1,59 @@
+---
+name: ship-issue
+description: Owner-invoked router from Backlog through Done by chaining analyse-issue and delivery-issue without restating their procedure. Re-reads Stage, Blocked, and labels on every entry. Spec in docs/agent-efficiency/github-issue-workflow-operations.md §Ship.
+disable-model-invocation: true
+---
+
+# ship-issue
+
+**Outcome:** One `/ship-issue <n>` takes the issue to **Done** or a documented human hold. The router never duplicates leg procedure; it delegates and inherits future leg edits.
+
+**Engine contract:** No new mission. Leg skills wake `mission=analyse` and `mission=deliver`. This skill writes no `Stage`, `Acceptance`, or `Acceptance fail reason`, and never closes the issue.
+
+## Start (owner-invoked only)
+
+1. Re-read the issue (`Stage`, `Blocked`, labels, comments).
+2. Ensure the **`ship-issue`** label is present per [github-labels.md](../../../docs/agent-efficiency/github-labels.md) and [operations §Ship](../../../docs/agent-efficiency/github-issue-workflow-operations.md) (owner act; bots and engine ticks never set it).
+3. Run the router below (read and follow the linked leg skill; do not restate its steps).
+
+Remove **`ship-issue`** at **Done** or a human hold only. On engine holds it stays until the owner re-invokes after diagnosis.
+
+## Router (re-read state on every entry)
+
+| Issue state | Delegate (read and follow) |
+|-------------|---------------------------|
+| `Blocked` human hold (`question`, `decision`, `sensitive`, `paused`) | Stop. Use the active leg's stop rules in its skill. Tell the owner to re-invoke `/ship-issue <n>` after answering. |
+| `Blocked` engine hold (`stalled`, `launch-failed`, `no-convergence`) | Follow the active leg's stop rules (diagnose; never clear the hold yourself). |
+| Backlog, To do, In analysis | [analyse-issue](../analyse-issue/SKILL.md) |
+| Ready | [delivery-issue](../delivery-issue/SKILL.md) §Intake — invoking `/ship-issue` is the owner's act at the Ready boundary (PIPE-V2-D-DELIVER-002). |
+| In progress, In Main, In UAT | [delivery-issue](../delivery-issue/SKILL.md) (method router, babysit, post-finish-work monitor) |
+| Done | Remove **`ship-issue`**, cancel orchestrator wakes, post a final summary comment on the issue. |
+
+The router depends on each leg's **[`## Exit contract`](../analyse-issue/SKILL.md#exit-contract)** only — not on procedure text above those headings.
+
+| Leg | Exit contract |
+|-----|----------------|
+| [analyse-issue](../analyse-issue/SKILL.md#exit-contract) | **Ready** \| **Blocked** |
+| [delivery-issue](../delivery-issue/SKILL.md#exit-contract) | **Done** \| **Handoff** \| **Blocked** |
+
+## Park rule (before every turn ends)
+
+Do not end a turn without an armed wake and a parking line on the issue.
+
+1. **Lease** — When Phase 3 of #2697 lands, refresh the `v2:ship` lease marker on one issue comment (see `github-issue-workflow-behaviour.md`). Until then, record on the issue what the run waits for.
+2. **Wakes** — Arm event wakes (issue comments; PR activity for every PR this run opened) and a durable timer that re-delivers `/ship-issue <n>` (heartbeat 30–60 min while Ready or In progress; ~6 h from In Main onward — D4).
+3. **Parking line** — `Parked on <what> for #<n>; resuming on event or at <time>.`
+
+Cursor mechanics: `cursor-subscriptions` (issue, PR, timer). Claude Code: read [`.claude/skills/ship-issue/SKILL.md`](../../../.claude/skills/ship-issue/SKILL.md).
+
+Double wakes are safe: each entry re-runs this router. A wake that sees a **fresh lease held by another session** exits immediately.
+
+## Follow-ups (D5)
+
+When monitor rows report AAT fail `implementation` or `quality`, start `/ship-issue` on each follow-up marked `v2:follow-up of=#<parent>` (depth 1). Deeper chains: report to the owner; do not nest further.
+
+## Rules
+
+- Evidence on the issue, not only in chat.
+- **Cursor orchestration:** `composer-2.5` for poll and triage per `pr-review-cost-efficiency.md`.
+- Decision rows **PIPE-V2-D-SHIP-*** in `github-issue-workflow-wire.md`.

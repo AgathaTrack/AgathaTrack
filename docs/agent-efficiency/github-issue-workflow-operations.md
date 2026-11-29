@@ -80,6 +80,20 @@ Scoped delivery for one issue at **Ready** or **In progress** only. Wake with `n
 
 Remove **`analyse-only`** before the first deliver wake when present. The engine still checks that label on every Ready tick. Cron ticks stay **`board`** (opt-in `/delivery-issue` only; PIPE-V2-D-DELIVER-002).
 
+### Ship mission (`/ship-issue`)
+
+Owner-invoked router only. Skill: [`.cursor/skills/ship-issue/SKILL.md`](../../.cursor/skills/ship-issue/SKILL.md). Chains [`analyse-issue`](../../.cursor/skills/analyse-issue/SKILL.md) and [`delivery-issue`](../../.cursor/skills/delivery-issue/SKILL.md) by re-reading `Stage`, `Blocked`, and labels on every entry — no new engine mission, no duplicated wake or babysit procedure.
+
+| Step | Action |
+|------|--------|
+| Start | Owner invokes `/ship-issue <n>`. Add **`ship-issue`** on the issue (create once with `gh label create ship-issue` if missing). Do not set it on engine launches. |
+| Route | Follow the router table in the skill; read the leg skill for the current state. |
+| Ready handoff | At Ready, delegate to `delivery-issue` §Intake (same as invoking `/delivery-issue`; removes `analyse-only` when present). |
+| Park | Before ending a turn, arm issue/PR subscriptions and a timer wake; post a parking line. Lease marker `v2:ship` (fresh vs stale) ships with #2697 Phase 3. |
+| Done | Remove **`ship-issue`**, cancel orchestrator wakes, post a final summary. |
+
+Merge authority for pipeline PRs opened in the chain matches **`/delivery-issue`** (PIPE-V2-D-SHIP-003). Engine **`ready.launch`** when both **`ship-issue`** and **`analyse-only`** are present (D2 option B) ships in #2697 Phase 4 — not yet wired.
+
 ### Operating it
 
 - **Lifting the WIP cap:** `WIP_LIMIT=off` (see the switches table) only changes the Ready gate. In `on` mode it still
