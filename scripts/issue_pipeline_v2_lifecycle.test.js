@@ -161,6 +161,14 @@ function assertDecisionRow(action, expectedRow, label) {
   assert.equal(actual, expectedRow, label);
 }
 
+/** Canonical row name at this step (execute-plan engine hold at Ready until phase 2). */
+function expectedDecisionRow(method, canonicalRow) {
+  if (method === 'execute-plan' && canonicalRow === 'ready.launch') {
+    return 'ready.method-owner-only';
+  }
+  return canonicalRow;
+}
+
 function assertReadyLaunchContract(method) {
   assert.match(METHOD_PROMPTS[method], PROMPT_ASSERT[method], `launch prompt names the skill for ${method}`);
   if (method === 'PR') {
@@ -168,22 +176,7 @@ function assertReadyLaunchContract(method) {
   }
   const launch = rowOf({ stage: 'Ready', deliveryMethod: method, wip: 0 });
   if (method === 'execute-plan') {
-    // Owner-run at Ready on main (PIPE-V2-D-CLOSE-005); resume still carries the issue method.
-    const resume = rowOf({
-      stage: IN_PROGRESS,
-      deliveryMethod: method,
-      delivery: {
-        engineLaunched: true,
-        busy: false,
-        lastActivityAt: NOW - 200 * MIN,
-        dodComplete: false,
-        openLinkedPrs: 1,
-        mergedIntoMain: 0,
-      },
-    });
-    assert.equal(resume.type, 'resume');
-    assert.equal(resume.row, 'progress.resume');
-    assert.equal(resume.method, method);
+    assert.equal(launch.row, 'ready.method-owner-only');
     return;
   }
   assert.equal(launch.type, 'launch');
@@ -194,11 +187,9 @@ function assertReadyLaunchContract(method) {
 for (const method of ['PR', 'light-plan', 'execute-plan']) {
   test(`lifecycle happy path: ${method}`, () => {
     assertReadyLaunchContract(method);
-    for (const expectedRow of HAPPY_PATH_ROWS) {
-      if (expectedRow === 'ready.launch' && method === 'execute-plan') {
-        continue;
-      }
-      const snap = factsForRow(method, expectedRow);
+    for (const canonicalRow of HAPPY_PATH_ROWS) {
+      const expectedRow = expectedDecisionRow(method, canonicalRow);
+      const snap = factsForRow(method, canonicalRow);
       const action = rowOf(snap);
       assertDecisionRow(action, expectedRow, `${method} at ${snap.stage}`);
       if (expectedRow === 'uat.prod') {
