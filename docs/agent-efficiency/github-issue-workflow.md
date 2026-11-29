@@ -3,7 +3,7 @@ title: GitHub issue workflow
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-26
+last_updated: 2026-11-29
 tags: [documentation, github-issues, automation]
 ---
 # GitHub issue workflow
@@ -25,10 +25,6 @@ Issue intake uses GitHub Issue Forms in [`.github/ISSUE_TEMPLATE/`](/.github/ISS
 New issues from these forms receive type labels (`bug`, `feature`, or `task`) and `needs-triage`.
 
 **Legacy issues:** Issues created before these forms were introduced are not automatically normalized. They may need manual enrichment to match the fields expected by triage and future automation.
-
-## Planned workflows by status
-
-Lane behaviour is defined in [§Pipeline v2](#pipeline-v2-the-stage-machine) and the v2 tick (`issue-pipeline-v2.yml`). Release and merge handlers in [§Cursor agent execution layer](#cursor-agent-execution-layer) still run for issues the engine does not own.
 
 ## Pipeline v2: the Stage machine
 
@@ -109,20 +105,9 @@ Issues with `manual-only` are not auto-launched; the engine respects the same bl
 - Agent branches: `cursor/issue-<n>-<slug>-7a9a` (Cursor may auto-generate `cursor/...`; prompt requests this pattern)
 - PRs: against `main`, body must include `Refs #<n>` (keeps the issue open; merge handler reopens if GitHub auto-closed it)
 
-### Merge → UAT automation
+### Merge → UAT and deploy
 
-When an agent PR merges to `main`:
-
-1. **[merge handler](/.github/workflows/issue-agent-pr-merge.yml)** parses `Refs #<n>` / `Fixes #<n>` from the PR body, removes `busy`, **reopens** the issue, sets the org `Stage` field to **In Main**, and posts the expected UAT tag (`uat-YYMMDD-PR#`).
-2. **[promote-uat.yml](/.github/workflows/promote-uat.yml)** runs on the `main` push, resolves the merged PR, and creates the `uat-YYMMDD-PR#` tag on the merge commit.
-3. Tag push triggers **[deploy-uat.yml](/.github/workflows/deploy-uat.yml)** automatically.
-
-When UAT deploy finishes, the **Notify linked agent issue** job in `deploy-uat.yml` sets the org `Stage` field to **In UAT** (or adds `question` on failure). Prod notify walks the Pawpet board but **selects candidates by org `Stage` = In UAT** (not the project `Status` column), then sets `Stage` to **Done** and closes the issue.
-
-An **execute-plan control issue** is not a UAT ticket (title starts with `execute-plan`, including `[execute-plan]`). The merge handler reopens it after an accidental `Closes` at release merge but does **not** set **In Main** or post the UAT-tracking comment; UAT notify skips it. **Light-plan** tracking issues (`light-plan:` title) are UAT-tracked like product issues: release PR `Refs #n`, session ends at Pre-UAT green without closing; merge handler sets **In Main**; UAT notify sets **In UAT**; prod notify sets **Done** and closes (ISSUE-PIPELINE-D-002).
-
-Manual UAT rerun: **Actions → Deploy UAT (uat.agathatrack.com) → Run workflow** with `deploy_ref` = your UAT tag (e.g. `uat-260709-122`).
-- UAT promotion tag: `uat-YYMMDD-PR#` (created automatically on merge to `main`)
+Merge handlers, UAT tags, FTP/SSH deploy, cPanel `node_modules`, and prod promotion: **[uat-deploy-operations.md](../pipelines/uat-deploy-operations.md)**.
 
 ### Required secrets
 
@@ -164,105 +149,9 @@ Pick the **Pawpet** project from the script output (not **ATSupport**). Legacy u
 - **Cursor UI:** follow the agent URL on the doorbell comment
 - **Dry run:** set `ISSUE_PIPELINE_V2=dry-run` or use workflow `workflow_dispatch` dry-run inputs
 
-### UAT CD notes
-
-Current UAT deploy (`deploy-uat.yml`) is FTP-based. When `UAT_SSH_ENABLED=true`, SSH deploy can restart the backend and run migrations (`UAT_AUTO_MIGRATE=true` for automatic `migrate.js up`). **`promote-uat.yml`** creates `uat-*` tags on merge to `main`; the **Notify linked agent issue** job sets **In UAT** when all UAT gates pass.
-
-#### CloudLinux `node_modules` (cPanel Node.js Selector)
-
-UAT backend dependencies are **not** shipped over FTP. CloudLinux stores packages under `~/nodevenv/...` and expects **`backend/node_modules` to be a symlink** it creates when you click **Run NPM Install** in **Setup Node.js App**.
-
-| Do | Don't |
-|----|-------|
-| Deploy `package.json` + `package-lock.json` via FTP | Upload or keep a real `backend/node_modules/` folder on the server |
-| Run **Run NPM Install** in cPanel after `package.json` changes | Run plain `npm install` in SSH outside the CloudLinux venv |
-| Delete a stale real `backend/node_modules` once, then use cPanel npm | Assume destroying/recreating the Node app removes FTP files |
-
-The deploy workflow strips any local `server/node_modules` before FTP and excludes `node_modules` from the upload. **FTP does not delete** an existing remote folder — a leftover real `node_modules` from an older SSH/cPanel install must be removed manually once.
-
-**Forbidden on UAT (see `docs/pipelines/uat-backend-node-modules-runbook.md`):**
-
-| Do not | Why |
-|--------|-----|
-| `npm ci` / `npm install` in `backend/` without nodevenv | Creates real `node_modules/` |
-| Delete or FTP-overwrite `backend/.htaccess` | Breaks Passenger |
-| Upload `node_modules/` via FTP | Breaks CloudLinux symlink |
-
-**CI invariant (requires `UAT_SSH_ENABLED=true`):** `scripts/ci/assert-node-modules-symlink.sh` runs pre/post restart; deploy fails on exit `10` (missing), `11` (real dir), `12` (broken symlink). Manual `workflow_dispatch` deploys **fail** when SSH is disabled unless `allow_unverified_deploy=true` (emergency bypass). Push deploys warn in the Actions summary when SSH is off.
-
-Deploy summary includes `ssh_invariant_enforced` (policy), `ssh_invariant` (execution), and `deploy_verification=verified|unverified` (derived). Emergency bypass: `allow_unverified_deploy` — see `docs/pipelines/uat-backend-node-modules-runbook.md`.
-
-**Verify backend after deploy:**
-
-```bash
-curl -sk -w "\nHTTP %{http_code}\n" "https://uat.agathatrack.com/backend/health"
-# expect: {"status":"OK"} and HTTP 200
-```
-
-**Apache SPA routing:** `flutter_app/web/.htaccess` excludes `/backend` from the Flutter `index.html` fallback so API routes reach Passenger. CI stages a non-dot copy as `htaccess.spa` because FTP deploy may omit dotfiles; the UAT SSH step renames it to `.htaccess` at the domain root. **Never delete** cPanel-generated `backend/.htaccess` (Passenger) — backend FTP excludes `**/.htaccess`.
-
-**UAT SSH and migrations (Phase 5):** when `UAT_SSH_ENABLED=true`, the SSH deploy
-bundle restarts the backend and records deploy proofs before HTTP smoke. Set
-`UAT_AUTO_MIGRATE=true` to run `node scripts/migrate.js up` over SSH (mirrors prod).
-FTP-only deploys still require cPanel **Run NPM Install** and manual SQL when SSH
-or auto-migrate is off. **In UAT** is set only after all `deploy-uat.yml` gates pass
-(`smoke`, live `@smoke` E2E, full localhost E2E, and `prod-ready`).
-
-**Production promotion:** `deploy-prod.yml` runs automatically after green UAT
-**`Prod ready`** (stub `vX.Y.Z-rc.N` tag when `PROD_DEPLOY_ENABLED` is not `true`;
-full FTP + SSH deploy when `true`). Manual **`workflow_dispatch`** remains available
-for overrides. See [promotion-contract.md](../pipelines/promotion-contract.md).
-
-
 ## Execute-plan v2 driver
 
-**Operating instructions:** [execute-plan-runtime.md](./execute-plan-runtime.md) (CLI, `tick`, tokens). **Snapshot fields (v1):** [execute-plan-schema.md](./execute-plan-schema.md). **Programme / work packages** (build history, not routine ops): [plans/execute-plan-v2.md](./plans/execute-plan-v2.md).
-
-Two workflows run execute-plan v2 without a long-lived agent session. Both are thin: they check out `main`, run
-one script under `.github/scripts/`, and the logic lives in `scripts/lib/execute_plan_*.js`. Platform design record:
-[work-packages-platform.md](./plans/execute-plan-v2/work-packages-platform.md) §WP7b.
-
-| Workflow | Events | Does |
-|----------|--------|------|
-| [`execute-plan-approve.yml`](/.github/workflows/execute-plan-approve.yml) | `issue_comment` (created, edited, deleted) by the repo owner **or** `pawpet-bot` on `approve-autonomous` only | Validates `approve-autonomous` / `resume-autonomous` / `revoke-autonomous` on a control issue, creates the integration branch, status comment and labels on approve, then dispatches `execute-plan-driver.yml` for the plan (passes never run inline, so they share the driver's concurrency group). Pipeline `approve-autonomous` for programmes tied to a product issue remains **suspended** (`execute_plan_pipeline_approve.js`); the engine does **not** launch `Method: execute-plan` until PIPE-V2-D-CLOSE-005 phase 2 — owners run programmes via `/execute-plan` on a control issue |
-| [`execute-plan-driver.yml`](/.github/workflows/execute-plan-driver.yml) | `pull_request_target` (not fork PRs; a secret-less relay job re-dispatches the driver on `main`), `workflow_run` (CI, Pre-UAT, Promote UAT, Deploy UAT), `issues` labels, 30-minute heartbeat, manual dispatch | Runs `tick` for each affected active plan and executes the one driver action it returns |
-
-**Control comments** (one line, on the control issue, by an owner in `.github/execute-plan.config.json`):
-`approve-autonomous <plan> sha256:<hash> until <ISO>`, `resume-autonomous <plan> sha256:<hash> until <ISO>`
-(renews time and budgets, at most 14 days), `revoke-autonomous <plan>`. Contracts: `execute-plan-v2/contracts.md` §3.3.
-An invalid approve gets one reply `approve-autonomous rejected: <reason>`; other invalid comments are ignored.
-Editing or deleting an approve or resume comment stops the plan on the next pass (`approval-invalid`).
-
-**Kill switch:** repository variable `EXECUTE_PLAN_DRIVER` — `off` (default when unset or unknown: nothing runs),
-`dry-run` (validate and decide, write only the job summary), `on`. Checked first in both scripts.
-
-**Environment and secrets**
-
-Jobs that read automation secrets use GitHub Environment **`automation`** (deployment branches: `main` only). Repository-level copies may exist during migration; environment secrets take precedence once configured.
-
-| Secret / variable | Location |
-|-------------------|----------|
-| `EXECUTE_PLAN_BOT_TOKEN`, `cursor_api_key` / `CURSOR_API_KEY`, `GH_PROJECTS_PAT`, `GH_PROJECT_ID`, `GH_STATUS_FIELD_ID`, `PAWPET_CLAUDE_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` (Claude doorbell workflow only) | `automation` environment |
-| `E2E_BYPASS_TOKEN` | `UAT` environment |
-| Deploy SSH keys and prod/UAT deploy secrets | `UAT` / `PROD` environments |
-| `POSTHOG_*`, PR CI build secrets | repository (unchanged) |
-
-**Tokens**
-
-| Operation | Token |
-|-----------|-------|
-| Reads, `workflow_dispatch` (Pre-UAT, Deploy UAT), the `execute-plan-scope` commit status | `GITHUB_TOKEN` |
-| Branches, sync/release PRs, `update-branch`, auto-merge, labels, comments, status comment | `EXECUTE_PLAN_BOT_TOKEN` (from `automation`) |
-| Cursor API (worker launch) | `cursor_api_key` (from `automation`) |
-| Plan workers | the bot token, passed by the driver at launch (`envVars`: `GH_TOKEN`, `EXECUTE_PLAN_TOKEN`); a worker `tick` refuses to run unless its token is `bot_login` |
-
-**Identity:** invite `pawpet-bot` on every repo Cursor uses and add it to your GitHub Project. Cursor dashboard:
-**`GH_TOKEN`** = bot PAT (default); **`OWNER_GH_TOKEN`** = your PAT for **`/runasme`** only (`.cursor/skills/run-as-me/SKILL.md`).
-Issue/dispatch launches pass **`EXECUTE_PLAN_BOT_TOKEN`** as Cursor `envVars`. See runbooks §7.1 and
-`docs/engineering/cursor-cloud-environment.md`.
-
-Per-plan serialization comes from the single `execute-plan-driver` concurrency group plus the lease in the status
-comment; the driver never waits inside a job. One action per plan per pass; the next event or heartbeat continues.
+Owner-run multi-phase programmes: [execute-plan-runtime.md](./execute-plan-runtime.md) (CLI, `tick`, tokens, workflows, secrets). **Pipeline delivery** of `Method: execute-plan` is suspended until PIPE-V2-D-CLOSE-005 phase 2 ([#2747](https://github.com/AgathaTrack/AgathaTrack/issues/2747)); use `/execute-plan` on a control issue instead.
 
 ## Smoke-test log
 

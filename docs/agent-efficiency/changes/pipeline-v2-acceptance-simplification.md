@@ -2,19 +2,16 @@
 title: Pipeline v2 acceptance simplification
 owner: Agent efficiency
 audience: owner
-status: proposed
-status_since: 2026-11-26
-folds_into: docs/domains/cross-domain/features/github-issue-workflow.md
-last_updated: 2026-11-27
+status: archived
+status_since: 2026-11-29
+folds_into: docs/agent-efficiency/github-issue-workflow-behaviour.md
+last_updated: 2026-11-29
 tags: [agent, pipeline, acceptance, aat, labels]
 ---
 
 # Pipeline v2: acceptance simplification
 
-**Proposal, not fully agreed.** Rows stay `Proposed` until their phase merges. **P2 shipped** in PR #2701: `PIPE-AAT-D-016`
-and the behaviour rows live in [github-issue-workflow-wire.md](../github-issue-workflow-wire.md) and
-[github-issue-workflow-behaviour.md](../github-issue-workflow-behaviour.md). Delete this file only when every phase below is
-delivered (deletion guard in `/canonical-docs`).
+**Archived (2026-11-29).** Phases P1–P4 shipped (#2701–#2702). Authoritative behaviour: [github-issue-workflow-behaviour.md](../github-issue-workflow-behaviour.md) §Agent acceptance; decisions **PIPE-AAT-D-015**–**019** in [github-issue-workflow-wire.md](../github-issue-workflow-wire.md). Kept as historical design record.
 
 Trigger: a review of [#2514](https://github.com/AgathaTrack/AgathaTrack/issues/2514) (a scripts-only change that went
 In Main → In UAT → Done) found one acceptance outcome recorded in several places that can disagree, and a gate that cost an

@@ -2,10 +2,10 @@
 title: Pipeline v2 soak4 plan
 owner: Agent efficiency
 audience: owner
-status: proposed
-status_since: 2026-11-22
-folds_into: docs/agent-efficiency/github-issue-workflow.md
-last_updated: 2026-11-22
+status: archived
+status_since: 2026-11-29
+folds_into: docs/agent-efficiency/github-issue-workflow-operations.md
+last_updated: 2026-11-29
 tags: [agent, pipeline, soak]
 ---
 
