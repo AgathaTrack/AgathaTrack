@@ -404,8 +404,10 @@ function qualityFix(facts, config, sha) {
 function remediationHold(facts, config, sha, reason, writes = {}) {
   const delivery = facts.delivery || {};
   if ((delivery.openLinkedPrs || 0) > 0) return none(`aat.${reason}-waiting`, writes);
+  // One relaunch per merge under test, whatever the reason. A human release starts the count again.
+  const released = facts.holds?.releasedAt;
   const relaunches = stateOf(facts).relaunches
-    .filter((item) => item.sha === sha && item.reason === reason)
+    .filter((item) => item.sha === sha && (!Number.isFinite(released) || item.createdAt > released))
     .sort(byTime);
   const { started, failedStreak, last } = relaunchState(relaunches);
   const anchors = [delivery.lastActivityAt, started ? last.createdAt : null].filter((at) => Number.isFinite(at));
@@ -420,10 +422,13 @@ function remediationHold(facts, config, sha, reason, writes = {}) {
     if (failedStreak > 0 && facts.now - last.createdAt < launchBackoffMs(failedStreak, config)) {
       return none(`aat.${reason}-backoff`, writes);
     }
-    const method = facts.deliveryMethod || 'PR';
-    const agent = pickAgent(launchableAgents(config, method), facts);
+    // A blocking fix is one PR, and only a Cursor run carries the remediation note, so launch it on Cursor.
+    const blocking = reason !== 'scope';
+    const method = blocking ? 'PR' : facts.deliveryMethod || 'PR';
+    const runners = blocking ? { ...config, launchRunners: ['cursor'] } : config;
+    const agent = pickAgent(launchableAgents(runners, method), facts);
     if (!agent) return { ...noAgent(`aat.${reason}-no-agent`), ...writes };
-    return { type: 'aat-relaunch', agent, method, mergeSha: sha, row: `aat.${reason}-relaunch`, ...writes };
+    return { type: 'aat-relaunch', agent, method, mergeSha: sha, row: `aat.${reason}-relaunch`, reason, ...writes };
   }
   if (quiet) return { type: 'set-blocked', reason: 'stalled', row: `aat.${reason}-quiet`, ...writes };
   return none(`aat.${reason}-waiting`, writes);

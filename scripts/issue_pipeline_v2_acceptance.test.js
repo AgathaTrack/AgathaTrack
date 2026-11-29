@@ -818,3 +818,31 @@ test('a relaunch marker records its agent, so the derived holder can name the ru
   const failed = buildAatRelaunch({ mergeSha: SHA, reason: 'scope', agent: 'claude-a', failed: true });
   assert.equal(failed.split('\n')[0], `<!-- v2:aat-relaunch merge=${SHA} reason=scope agent=claude-a failed=1 -->`);
 });
+
+test('remediation: one relaunch per merge whatever the reason, a blocking fix is a PR, and a release starts again', () => {
+  const legacyQuality = comment(ENGINE, `<!-- v2:aat-relaunch merge=${SHA} reason=quality -->`, 10);
+  const then = gate({
+    stage: 'In progress',
+    comments: [launch(SHA, 40), fail('implementation', SHA, 5), legacyQuality],
+    delivery: { ...done, busy: false, openLinkedPrs: 0, lastActivityAt: NOW },
+  });
+  assert.equal(then.type, 'none', 'a marker for the same merge counts, whatever its reason');
+  assert.equal(then.reason, 'aat.implementation-waiting');
+  const fresh = gate({
+    stage: 'In progress',
+    comments: [launch(SHA, 40), fail('implementation', SHA, 5)],
+    deliveryMethod: 'light-plan',
+    delivery: { ...done, busy: false, openLinkedPrs: 0 },
+  });
+  assert.equal(fresh.type, 'aat-relaunch');
+  assert.equal(fresh.method, 'PR', 'a blocking fix is one PR, not the parent delivery method');
+  assert.equal(fresh.reason, 'implementation', 'the reason travels with the action for the right prompt and marker');
+  const released = gate({
+    stage: 'In Main',
+    comments: [launch(SHA, 40), fail('quality', SHA, 30), comment(ENGINE, `<!-- v2:aat-relaunch merge=${SHA} reason=quality -->`, 20)],
+    holds: { releasedAt: NOW - 10 * 60 * 1000 },
+    delivery: { ...done, busy: false, openLinkedPrs: 0, lastActivityAt: NOW },
+  });
+  assert.equal(released.type, 'aat-relaunch', 'a human release is a retry: the quality hold relaunches once more');
+  assert.equal(released.row, 'aat.quality-relaunch');
+});
