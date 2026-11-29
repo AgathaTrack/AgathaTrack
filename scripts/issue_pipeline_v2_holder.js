@@ -93,7 +93,7 @@ function doorbellHolder(facts, stage, config, now, timeoutMs) {
       now,
       timeoutMs,
       config,
-      verdicted: () => false,
+      verdicted: () => Boolean(facts.intentReview.doneAt),
     });
   }
   return null;
@@ -176,7 +176,8 @@ function projectFacts(facts = {}, action = {}, applied = [], now = Date.now()) {
     const state = { assignedTo: holder, requestedAt: holder ? now : null };
     if (stage === 'To do') next.spec = { ...(facts.spec || {}), ...state };
     if (stage === 'In analysis') next.review = { ...(facts.review || {}), ...state };
-    if (stage === 'In Main') next.intentReview = { ...(facts.intentReview || {}), ...state, requested: Boolean(holder) };
+    // A new request starts unanswered: an earlier request's done verdict does not carry over.
+    if (stage === 'In Main') next.intentReview = { ...(facts.intentReview || {}), ...state, doneAt: null, requested: Boolean(holder) };
   }
   if (has(/^labels:queued-removed$/)) {
     next.labels = (facts.labels || []).filter((label) => label !== 'queued');

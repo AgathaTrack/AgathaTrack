@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { findVerifiedVerdicts, findConfirmedClaims } = require('./issue_pipeline_v2_verdict');
+const { findVerifiedVerdicts, findVerifiedDoneVerdicts, findConfirmedClaims } = require('./issue_pipeline_v2_verdict');
 const { commitOf } = require('./issue_pipeline_v2_secrets');
 const { buildLaunchRecord } = require('./issue_pipeline_v2_launch');
 const { buildReviewRequest, deriveReviewFacts } = require('./issue_pipeline_v2_review');
@@ -159,4 +159,61 @@ test('a legacy verdict with a sig= attribute is accepted, and the signature is i
     body: `<!-- v2:verdict agent=cursor-b nonce=${NONCE} kind=review hash=${HASH} value=up sig=${'0'.repeat(64)} -->`,
   };
   assert.equal(find([legacy]).length, 1, 'a wrong sig is not checked, so it does not reject the vote');
+});
+
+function doneLaunch(stage = 'In Main') {
+  return {
+    id: 1,
+    user: { login: 'pawpet-engine' },
+    created_at: iso(0),
+    body: buildLaunchRecord({ runId: 'r', agent: 'cursor-b', purpose: 'doorbell', stage, nonce: NONCE }),
+  };
+}
+
+function done({ author = 'pawpet-bot', at = 100, value = 'complete' } = {}) {
+  return {
+    id: 3,
+    user: { login: author },
+    created_at: iso(at),
+    body: `<!-- v2:verdict agent=cursor-b nonce=${NONCE} kind=done value=${value} -->`,
+  };
+}
+
+const findDone = (comments, stage) =>
+  findVerifiedDoneVerdicts({ comments: [doneLaunch(stage), ...comments], config, engineLogins: ENGINE, limits: config.limits });
+
+test('a done verdict is verified after the launch window and reports its post time', () => {
+  const [verified] = findDone([done({ at: 100 })]);
+  assert.equal(verified.kind, 'done');
+  assert.equal(verified.value, 'complete');
+  assert.equal(verified.agentId, 'cursor-b');
+  assert.equal(verified.at, Date.parse(iso(100)));
+});
+
+test('a done verdict is never a spec or review vote', () => {
+  const votes = findVerifiedVerdicts({ comments: [doneLaunch(), done()], config, engineLogins: ENGINE, issueNumber: 5, bodyHash: HASH, limits: config.limits });
+  assert.equal(votes.length, 0);
+});
+
+test('a done verdict on the wrong stage, from the wrong author, or before its launch is ignored', () => {
+  assert.equal(findDone([done()], 'In analysis').length, 0);
+  assert.equal(findDone([done({ author: 'someone-else' })]).length, 0);
+  assert.equal(findVerifiedDoneVerdicts({ comments: [done({ at: 100 })], config, engineLogins: ENGINE, limits: config.limits }).length, 0);
+});
+
+test('a done verdict is counted once per nonce', () => {
+  assert.equal(findDone([done({ at: 100 }), done({ at: 120, value: 'handoff' })]).length, 1);
+});
+
+test('a done verdict counts only for a doorbell launch', () => {
+  const delivery = {
+    id: 1,
+    user: { login: 'pawpet-engine' },
+    created_at: iso(0),
+    body: buildLaunchRecord({ runId: 'r', agent: 'cursor-b', purpose: 'delivery', stage: 'In Main', nonce: NONCE }),
+  };
+  assert.equal(
+    findVerifiedDoneVerdicts({ comments: [delivery, done()], config, engineLogins: ENGINE, limits: config.limits }).length,
+    0,
+  );
 });

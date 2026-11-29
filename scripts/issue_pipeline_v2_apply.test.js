@@ -131,6 +131,23 @@ test('request-intent-review also rings a launchable agent, for the In Main stage
   assert.ok(result.applied.includes('doorbell:pawpet-bot'));
 });
 
+test('an In Main intent doorbell stops holding once its agent has posted done', async () => {
+  const withRunners = { ...config, launchRunners: ['cursor'], agents: [{ login: 'pawpet-bot', runner: 'cursor', methods: ['PR'] }] };
+  const now = Date.parse('2026-11-29T12:00:00Z');
+  const intent = (doneAt) => ({ requested: true, agent: 'pawpet-bot', requestedAt: now - 60000, doneAt });
+  const assigneesAfterNone = async (intentReview) => {
+    const { restFn, sent } = recorder();
+    await applyAction({
+      action: { type: 'none' },
+      ctx: ctx({ restFn, config: withRunners, assignees: ['human', 'pawpet-bot'], facts: { stage: 'In Main', delivery: {}, now, intentReview } }),
+    });
+    return sent.filter((call) => call.method === 'PATCH' && call.body?.assignees).at(-1)?.body.assignees;
+  };
+  const awaiting = await assigneesAfterNone(intent(null));
+  assert.ok(awaiting === undefined || awaiting.includes('pawpet-bot'), 'still awaiting its verdict: the agent is not removed');
+  assert.deepEqual(await assigneesAfterNone(intent(now - 30000)), ['human'], 'the done verdict releases the agent');
+});
+
 test('a failed doorbell launch never fails the tick', async () => {
   const { restFn } = recorder();
   const withRunners = { ...config, launchRunners: ['cursor'], agents: [{ login: 'pawpet-bot', runner: 'cursor', methods: ['PR'] }] };

@@ -846,3 +846,35 @@ test('#2419 replay snapshots: grace, release hold, stalled checklist', () => {
   assert.match(text, /<!-- v2:hold reason=stalled row=progress\.stalled -->/);
   assert.match(buildProgressFinishChecklist(delivery0103, linked0103), /✗ no open linked PR/);
 });
+
+test('intent review: a done verdict by the requested agent after its request sets doneAt', () => {
+  const { buildLaunchRecord } = require('./issue_pipeline_v2_launch');
+  const nonce = 'cd'.repeat(16);
+  const at = (min) => new Date(Date.parse('2026-11-10T00:00:00Z') + min * 60000).toISOString();
+  const request = (min, agent = 'claude-a') => ({
+    user: { login: 'pawpet-engine' }, created_at: at(min), body: `<!-- ${INTENT_REVIEW} agent=${agent} merge=abc -->`,
+  });
+  const launch = (min, agent, stage = 'In Main') => ({
+    user: { login: 'pawpet-engine' }, created_at: at(min),
+    body: buildLaunchRecord({ runId: 'r', agent, purpose: 'doorbell', stage, nonce }),
+  });
+  const done = (min, author = 'pawpet-claude', value = 'complete') => ({
+    user: { login: author }, created_at: at(min), body: `<!-- v2:verdict agent=claude-a nonce=${nonce} kind=done value=${value} -->`,
+  });
+  const derive = (comments, { withConfig = true } = {}) => deriveDeliveryFacts({
+    issue: { body: '', labels: [] }, prs: [merged('abc', '2026-11-10T00:00:00Z')], engineLogins: engine,
+    comments, ...(withConfig ? { config } : {}),
+  }).intentReview;
+
+  assert.equal(derive([request(0), launch(0, 'claude-a'), done(5)]).doneAt, Date.parse(at(5)));
+  assert.equal(derive([request(0), launch(0, 'claude-a'), done(5)], { withConfig: false }).doneAt, null, 'nothing verified without config');
+  assert.equal(derive([request(0), launch(0, 'claude-a', 'In analysis'), done(5)]).doneAt, null, 'wrong stage');
+  assert.equal(derive([request(0), launch(0, 'claude-a'), done(5, 'someone-else')]).doneAt, null, 'wrong author');
+  assert.equal(derive([request(0), launch(0, 'claude-a'), done(5), request(10)]).doneAt, null, 'an older done does not answer a newer request');
+  assert.equal(
+    derive([request(0), launch(0, 'claude-a'), request(10), done(15)]).doneAt,
+    null,
+    'a late done from a launch before the current request does not release the new holder',
+  );
+  assert.equal(derive([request(0), launch(0, 'claude-a'), done(5, 'pawpet-claude', 'handoff')]).doneAt, Date.parse(at(5)), 'handoff also closes the run');
+});

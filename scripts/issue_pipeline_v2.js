@@ -115,7 +115,7 @@ async function buildReleaseFacts({ owner, repo, entry, canonical, comments, conf
   const { prs, busyReleasedAt } = normalizeListLinkedPrsResult(linked);
   const labels = (entry.issue.labels || []).map((label) => (typeof label === 'string' ? label : label.name));
   const openPipelinePrs = prs.filter((pr) => pr.state === 'open' && PIPELINE_AUTHORS.has(pr.author));
-  const deliveryBundle = deriveDeliveryFacts({ issue: entry.issue, prs, comments, engineLogins: config.engine.logins });
+  const deliveryBundle = deriveDeliveryFacts({ issue: entry.issue, prs, comments, engineLogins: config.engine.logins, config });
   const facts = {
     deliveryMethod: deliveryMethod(entry.issue.body),
     linkedPrs: prs,

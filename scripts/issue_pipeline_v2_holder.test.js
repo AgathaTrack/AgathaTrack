@@ -65,6 +65,17 @@ test('an intent review awaiting its verdict names its agent only while requested
   assert.equal(expectedHolder({ ...facts, intentReview: { requested: false } }, config), null);
 });
 
+test('an intent review whose agent has posted its done verdict holds nobody', () => {
+  const facts = { now: NOW, stage: 'In Main', intentReview: { requested: true, agent: agentId, requestedAt: NOW - MIN, doneAt: NOW - MIN / 2 } };
+  assert.equal(expectedHolder(facts, config), null);
+});
+
+test('a new intent request starts unanswered, even after an earlier done verdict', () => {
+  const before = { stage: 'In Main', intentReview: { requested: true, agent: agentId, requestedAt: NOW - 9 * MIN, doneAt: NOW - 8 * MIN } };
+  const after = projectFacts(before, { type: 'request-intent-review', agent: agentId, stage: 'In Main' }, [`doorbell:${agentId}`], NOW);
+  assert.equal(expectedHolder(after, config), actsAs);
+});
+
 test('a doorbell rung to an agent the engine cannot start names nobody', () => {
   const unstartable = config.agents.find((entry) => !config.launchRunners.includes(entry.runner));
   if (!unstartable) return;
