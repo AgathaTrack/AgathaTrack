@@ -498,6 +498,58 @@ test('set-stage ready.launched re-syncs the delivery agent when the pool login w
   ]);
 });
 
+const deliveryAgentConfig = {
+  ...config,
+  launchRunners: ['cursor'],
+  agents: [
+    { id: 'cursor-a', actsAs: 'pawpet-bot', runner: 'cursor', methods: ['PR'] },
+    ...config.agents,
+  ],
+};
+
+test('launch then ready.launched set-stage keeps delivery pool assignee', async () => {
+  const { sent, restFn } = recorder();
+  const baseCtx = ctx({
+    restFn,
+    config: deliveryAgentConfig,
+    assignees: [],
+    fields: pipelineFields,
+    launchFn: async () => ({ runId: 'r-del', agentUrl: 'https://cursor/x' }),
+  });
+  await applyAction({ action: { type: 'launch', agent: 'cursor-a', method: 'PR', attempts: 0 }, ctx: baseCtx });
+  assert.deepEqual(baseCtx.assignees, ['pawpet-bot']);
+  const result = await applyAction({
+    action: { type: 'set-stage', to: IN_PROGRESS_STAGE, row: 'ready.launched' },
+    ctx: {
+      ...baseCtx,
+      facts: { launch: { busy: true, deliveryAgentId: 'cursor-a', runId: 'r-del' } },
+    },
+  });
+  assert.ok(!result.applied.includes('unassign:pool'));
+  assert.deepEqual(baseCtx.assignees, ['pawpet-bot']);
+  const cleared = sent.filter((c) => c.method === 'PATCH' && c.body?.assignees?.length === 0);
+  assert.equal(cleared.length, 0, 'pool holder not cleared on ready.launched');
+  assert.match(sent.find((c) => /v2:launch-acked/.test(c.body?.body || ''))?.body?.body || '', /v2:launch-acked run=r-del/);
+});
+
+test('ready.launched keeps pool assignee when busy has no deliveryAgentId in tick facts', async () => {
+  const { sent, restFn } = recorder();
+  const result = await applyAction({
+    action: { type: 'set-stage', to: IN_PROGRESS_STAGE, row: 'ready.launched' },
+    ctx: ctx({
+      restFn,
+      assignees: ['pawpet-bot'],
+      fields: pipelineFields,
+      facts: { launch: { busy: true, runId: 'r9' } },
+    }),
+  });
+  assert.ok(!result.applied.includes('unassign:pool'));
+  assert.ok(
+    !sent.some((c) => c.method === 'PATCH' && Array.isArray(c.body?.assignees) && !c.body.assignees.includes('pawpet-bot')),
+    'existing pool holder not cleared when holder sync is unknown',
+  );
+});
+
 test('set-blocked removes busy when the agent escalates or asks a question', async () => {
   const { sent, restFn } = recorder();
   await applyAction({

@@ -612,8 +612,10 @@ async function applyAction({ action: decided, ctx }) {
         break;
       }
       case 'set-stage':
-        // Pool assignees are reconciled at the end via expectedHolder (#2727); do not clear here so a
-        // Ready → in-flight delivery transition keeps the delivery agent assigned (PIPE-V2-D-2696-002).
+        // `ready.launched` keeps the post-launch holder (#2764); other rows clear pool logins before the stage write.
+        if (!(action.to === IN_PROGRESS_STAGE && action.row === 'ready.launched')) {
+          await unassignPoolAgentsOnIssue();
+        }
         if (action.to === 'Done') {
           await deleteBusyLabel();
           // Recorded so the holder projection sees the run has ended (#2727).
