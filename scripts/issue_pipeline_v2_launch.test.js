@@ -114,7 +114,11 @@ test('launch facts: newest engine record decides, acked clears, others are ignor
   assert.equal(deriveLaunchFacts({ ...base, comments: [started, failed] }).lastFailureAt, Date.parse(at(2)));
   assert.equal(deriveLaunchFacts({ ...base, comments: [started, failed] }).runId, undefined);
   const acked = note(buildLaunchAcked({ runId: 'r1' }), 3);
-  assert.deepEqual(deriveLaunchFacts({ ...base, labels: ['busy'], comments: [started, failed, acked] }), { failures: 1, busy: true });
+  assert.deepEqual(deriveLaunchFacts({ ...base, labels: ['busy'], comments: [started, failed, acked] }), {
+    failures: 1,
+    busy: true,
+    deliveryAgentId: 'cursor-a',
+  });
   const forged = note(buildLaunchRecord({ runId: 'evil', agent: 'cursor-a', purpose: 'delivery' }), 9, 'someone');
   assert.equal(deriveLaunchFacts({ ...base, comments: [started, forged] }).runId, 'r1', 'only engine comments count');
 });

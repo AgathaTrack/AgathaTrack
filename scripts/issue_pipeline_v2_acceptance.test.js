@@ -827,3 +827,16 @@ test('apply: a failed acceptance launch names the reason and never posts the non
   assert.match(body, /Starting acceptance failed: claude launch refused for \[redacted\]\./);
   assert.ok(nonceSeen && !body.includes(nonceSeen), 'the nonce stays secret until the run verdict');
 });
+
+test('a relaunch marker records its agent, so the derived holder can name the run in flight (#2727)', () => {
+  const body = buildAatRelaunch({ mergeSha: SHA, reason: 'scope', agent: 'claude-a' });
+  const state = deriveAatState({
+    comments: [comment(ENGINE, body, 5)],
+    engineLogins: [ENGINE],
+    agentLogins: [],
+  });
+  assert.equal(state.relaunches.length, 1);
+  assert.equal(state.relaunches[0].agentId, 'claude-a');
+  const failed = buildAatRelaunch({ mergeSha: SHA, reason: 'scope', agent: 'claude-a', failed: true });
+  assert.equal(failed.split('\n')[0], `<!-- v2:aat-relaunch merge=${SHA} reason=scope agent=claude-a failed=1 -->`);
+});

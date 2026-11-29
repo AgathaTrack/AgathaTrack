@@ -23,6 +23,7 @@ const {
   buildAatWaive,
 } = require('./issue_pipeline_v2_acceptance');
 const { randomNonceHex } = require('./issue_pipeline_v2_secrets');
+const { expectedHolder, projectFacts, ownerLoginOf } = require('./issue_pipeline_v2_holder');
 const { isRunnerQueuedError } = require('./pipeline_runners/claude');
 const { buildRoundMarker, roundFor } = require('./issue_pipeline_v2_round_markers');
 const { authorOf } = require('./issue_pipeline_v2_rounds');
@@ -129,12 +130,27 @@ function doorbellAssignees(current, agentId, config) {
 }
 
 function ownerHoldAssignees(current, config) {
-  const owner = config.limits?.ownerAssignee || 'KanopeeKa';
+  const owner = ownerLoginOf(config);
   const humans = unassignPoolAgents(current, config);
   if (!humans.includes(owner)) {
     humans.push(owner);
   }
   return humans;
+}
+
+/**
+ * The assignees an expected holder implies (#2727). Humans are kept, the owner login only when it is
+ * the holder, and at most one pool login. `null` means nobody, `undefined` means unknown: keep as is.
+ */
+function targetAssignees(current, expected, config) {
+  if (expected === undefined) {
+    return [...(current || [])];
+  }
+  const humans = unassignPoolAgents(current, config);
+  if (expected === null) {
+    return humans;
+  }
+  return humans.includes(expected) ? humans : [...humans, expected];
 }
 
 function issuePath({ owner, repo, issueNumber }) {
@@ -495,7 +511,10 @@ async function applyAction({ action: decided, ctx }) {
         const reason = action.reason || 'scope';
         // The start marker is written before the handoff. If this write fails, nothing is launched, so no run
         // can start without a record of it. A handoff that then fails adds a failure marker after the start.
-        await comment(buildAatRelaunch({ mergeSha: action.mergeSha, failed: false, reason }), 'comment:aat-relaunch');
+        await comment(
+          buildAatRelaunch({ mergeSha: action.mergeSha, failed: false, reason, agent: action.agent }),
+          'comment:aat-relaunch',
+        );
         let failure = null;
         try {
           if (!ctx.dryRun) {
@@ -512,7 +531,7 @@ async function applyAction({ action: decided, ctx }) {
         }
         if (failure) {
           await comment(
-            buildAatRelaunch({ mergeSha: action.mergeSha, failed: true, reason }),
+            buildAatRelaunch({ mergeSha: action.mergeSha, failed: true, reason, agent: action.agent }),
             'comment:aat-relaunch-failed',
           );
         }
@@ -578,6 +597,8 @@ async function applyAction({ action: decided, ctx }) {
         await unassignPoolAgentsOnIssue();
         if (action.to === 'Done') {
           await deleteBusyLabel();
+          // Recorded so the holder projection sees the run has ended (#2727).
+          applied.push('labels:busy-removed');
         } else if (action.to !== 'In progress') {
           // Doorbell work (spec, review) ends on stage advance; delivery keeps `busy` until In progress ack.
           await deleteBusyLabel();
@@ -612,6 +633,11 @@ async function applyAction({ action: decided, ctx }) {
         }
         break;
       case 'release-hold':
+        // The owner login was set by the engine on a `paused` or `sensitive` hold (#2727): a release ends it.
+        await setAssignees(
+          (ctx.assignees || []).filter((login) => login !== ownerLoginOf(ctx.config)),
+          'unassign:owner-hold',
+        );
         await comment(buildRelease({ by: action.by, from: action.from, cause: action.cause }), 'comment:release');
         break;
       case 'set-blocked': {
@@ -687,6 +713,14 @@ async function applyAction({ action: decided, ctx }) {
       await request('PATCH', base, patch);
       applied.push(`fields:${Object.keys(writes).join(',') || 'state'}`);
     }
+    // #2727: the assignee is derived state. The holder is worked out from the facts this action leaves
+    // behind, so a finished run, a released hold or a new action cannot leave a stale assignee.
+    const expected = expectedHolder(projectFacts(ctx.facts || {}, action, applied, ctx.facts?.now ?? Date.now()), ctx.config);
+    const expectedLabel =
+      expected === undefined ? null : expected === null ? 'unassign:pool' : expected === ownerLoginOf(ctx.config) ? 'assign:owner-hold' : `assign:${expected}`;
+    if (expectedLabel) {
+      await setAssignees(targetAssignees(ctx.assignees, expected, ctx.config), expectedLabel);
+    }
     return { applied, calls };
   } catch (error) {
     // Some requests may already have gone out; hand what was done to the caller's error log.
@@ -699,6 +733,7 @@ async function applyAction({ action: decided, ctx }) {
 
 module.exports = {
   buildWrites,
+  targetAssignees,
   doorbellAssignees,
   poolAssigneesOnly,
   unassignPoolAgents,
