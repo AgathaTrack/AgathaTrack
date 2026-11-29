@@ -13,6 +13,8 @@
  * @module scripts/issue_pipeline_v2_ship_lease
  */
 
+const { TRUSTED_RUN_MARKER_AUTHORS } = require('./lib/pipeline_run_marker');
+
 const MARKER = /<!--\s*v2:ship\s+([^>]*?)\s*-->/;
 const KEYS = ['lease', 'at', 'next'];
 
@@ -74,9 +76,22 @@ function parseShipLeaseMarker(body) {
  * @param {object[]} comments GitHub issue comments oldest-first or any order
  * @returns {{ lease: string, atMs: number, next?: string, commentId?: number }|null}
  */
+function inferLeaseStage(stage, labels) {
+  if (stage) return stage;
+  const norm = (labels || []).map((l) => String(l).trim().toLowerCase());
+  if (norm.includes('ship-issue')) {
+    return 'In Main';
+  }
+  return null;
+}
+
 function findLatestShipLease(comments) {
   let best = null;
   for (const comment of comments || []) {
+    const author = comment?.user?.login;
+    if (!author || !TRUSTED_RUN_MARKER_AUTHORS.has(author)) {
+      continue;
+    }
     const parsed = parseShipLeaseMarker(comment.body);
     if (!parsed) continue;
     const fromAttr = Date.parse(parsed.at);
@@ -96,13 +111,14 @@ function findLatestShipLease(comments) {
 }
 
 /**
- * @param {{ comments: object[], now: number, stage?: string|null }} opts
+ * @param {{ comments: object[], now: number, stage?: string|null, labels?: string[] }} opts
  * @returns {boolean}
  */
-function isFreshShipLease({ comments, now, stage = null }) {
+function isFreshShipLease({ comments, now, stage = null, labels = [] }) {
   const latest = findLatestShipLease(comments);
   if (!latest) return false;
-  const windowMs = 2 * heartbeatMsForStage(stage);
+  const effectiveStage = inferLeaseStage(stage, labels);
+  const windowMs = 2 * heartbeatMsForStage(effectiveStage);
   return now - latest.atMs < windowMs;
 }
 

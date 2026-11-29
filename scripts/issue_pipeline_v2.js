@@ -139,7 +139,7 @@ async function buildReleaseFacts({ owner, repo, entry, canonical, comments, conf
     shipLeaseFresh: false,
   };
   const { isFreshShipLease } = require('./issue_pipeline_v2_ship_lease');
-  facts.shipLeaseFresh = isFreshShipLease({ comments, now, stage: canonical });
+  facts.shipLeaseFresh = isFreshShipLease({ comments, now, stage: canonical, labels });
   // #2672: review debt is read only where `progress.babysit-review-debt` can fire.
   if (canonical === 'In progress' && facts.delivery?.busy && openPipelinePrs.length > 0 && !facts.launch.runId) {
     facts.reviewDebtSince = await (io.reviewDebtSince || readReviewDebtSince)({
