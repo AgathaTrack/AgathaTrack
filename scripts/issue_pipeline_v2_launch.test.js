@@ -10,6 +10,7 @@ const {
   deliveryMethod,
   deliveryMethodProgrammeMismatch,
   METHOD_PROMPTS,
+  RESUME_DELIVERY_NOTE,
   doorbellRingFailed,
   launchIssue,
   STAGE_PROMPTS,
@@ -61,6 +62,15 @@ test('METHOD_PROMPTS.PR names babysit-plus driver routing', () => {
   assert.match(METHOD_PROMPTS.PR, /§Driver routing/);
   assert.match(METHOD_PROMPTS.PR, /babysit-plus/);
   assert.doesNotMatch(METHOD_PROMPTS.PR, /babysit-uat/);
+});
+
+test('METHOD_PROMPTS.PR names finish-work with delivery PR', () => {
+  assert.match(METHOD_PROMPTS.PR, /finish-work --issue <n> --pr/);
+});
+
+test('resume delivery note requires an exit comment and finish-work --pr', () => {
+  assert.match(RESUME_DELIVERY_NOTE, /finish-work --issue/);
+  assert.match(RESUME_DELIVERY_NOTE, /Before you end the turn/);
 });
 
 test('METHOD_PROMPTS.PR requires in-session babysit through merge or explicit handoff', () => {

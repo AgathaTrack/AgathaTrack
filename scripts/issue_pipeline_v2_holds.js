@@ -14,6 +14,8 @@
  * than the newest release stop counting. An engine release posts `v2:release by=engine` too.
  */
 
+const { buildProgressFinishChecklist } = require('./lib/list_linked_prs');
+
 const ENGINE_HOLDS = new Set(['stalled', 'launch-failed']);
 const HOLD = 'v2:hold';
 const RELEASE = 'v2:release';
@@ -104,12 +106,20 @@ function decideEngineHold(facts, config, decideStage) {
   return { type: 'release-hold', by: 'engine', from: hold, cause: next.row || next.reason, row: 'blocked.release' };
 }
 
-function buildHold({ reason, row }) {
-  return [
-    `<!-- ${HOLD} reason=${reason} row=${row} -->`,
+function buildHold({ reason, row, detail }) {
+  const marker = `<!-- ${HOLD} reason=${reason} row=${row} -->`;
+  const intro =
     `The engine set \`Blocked: ${reason}\` (${row}). It releases the hold itself when the cause changes, ` +
-      'for example a newer merge or an agent back at work. Clearing `Blocked` asks for a retry.',
-  ].join('\n');
+    'for example a newer merge or an agent back at work. Clearing `Blocked` asks for a retry.';
+  if (!detail || String(reason).toLowerCase() !== 'stalled') {
+    return `${marker}\n${intro}`;
+  }
+  const checklist = buildProgressFinishChecklist(detail.delivery, detail.linkedPrs || []);
+  const lines = [marker, intro, checklist];
+  if (detail.resumedExitSilent) {
+    lines.push('The resumed run exited without commenting.');
+  }
+  return lines.join('\n');
 }
 
 function buildRelease({ by, from, cause }) {
