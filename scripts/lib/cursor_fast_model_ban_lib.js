@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 
 const { FAST_MODEL_PATTERN, assertImplementationModelNotFast } = require('./cursor_implementation_model');
+const { collectModelHints, auditCursorLaunchModel } = require('./cursor_launch_model_audit_lib');
 
 /** Paths may mention composer-2.5-fast only when documenting the ban or testing refusal. */
 const FAST_ID_MENTION_ALLOWLIST = new Set([
@@ -91,9 +92,38 @@ function assertLaunchModelAllowed(modelId) {
   return modelId;
 }
 
+/**
+ * Fail closed when Cursor serves composer-2.5-fast after POST /v1/agents (pawpet-engine / pipeline launches).
+ * Set CURSOR_LAUNCH_FAIL_ON_FAST=false only for local probes.
+ * @param {{ apiKey: string, launched: object, fetchFn?: typeof fetch, launcher: string }} params
+ */
+async function assertCursorLaunchServedNotFast({ apiKey, launched, fetchFn, launcher }) {
+  if (process.env.CURSOR_LAUNCH_FAIL_ON_FAST === 'false') {
+    return;
+  }
+  const responseHints = collectModelHints(launched);
+  if (modelHintsIndicateFastSku(responseHints)) {
+    throw new Error(
+      `refusing Cursor launch (${launcher}): POST /v1/agents response indicates fast Composer SKU — see pr-review-cost-efficiency.md`,
+    );
+  }
+  const agentId = launched?.agent?.id;
+  const runId = launched?.run?.id;
+  if (!apiKey || !agentId || !runId) {
+    return;
+  }
+  const report = await auditCursorLaunchModel({ apiKey, agentId, runId, fetchFn });
+  if (modelHintsIndicateFastSku(report.modelHints)) {
+    throw new Error(
+      `refusing Cursor launch (${launcher}): served model is composer-2.5-fast for agent ${agentId} — pipeline launch aborted`,
+    );
+  }
+}
+
 module.exports = {
   FAST_ID_MENTION_ALLOWLIST,
   scanRepoForForbiddenFastModelId,
   modelHintsIndicateFastSku,
   assertLaunchModelAllowed,
+  assertCursorLaunchServedNotFast,
 };

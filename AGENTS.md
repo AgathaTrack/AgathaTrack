@@ -69,7 +69,7 @@ one agent action per launch and end the turn when the decision `actor` is `drive
 
 - Do not pick “Composer 2.5 fast” in the Cursor UI when starting agents.
 - Do not pass `composer-2.5-fast` on Task subagents or API launches.
-- Automated launches enforce this via `scripts/lib/cursor_implementation_model.js`; repo config is gated by `scripts/check_cursor_fast_model_ban.js`.
+- Automated launches enforce this via `scripts/lib/cursor_implementation_model.js` and post-launch `assertCursorLaunchServedNotFast` in `launch-cursor-agent.js` / `execute-plan-launch.js` (pipeline/engine dispatches fail closed when Cursor serves fast). Repo config is gated by `scripts/check_cursor_fast_model_ban.js`.
 - Full policy: [`docs/agent-efficiency/pr-review-cost-efficiency.md`](docs/agent-efficiency/pr-review-cost-efficiency.md) §Cloud Agent model policy.
 
 ## Toolchain

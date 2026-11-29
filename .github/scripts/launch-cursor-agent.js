@@ -19,6 +19,7 @@ const {
   resolveImplementationLaunchModel,
   logLaunchModel,
 } = require('../../scripts/lib/cursor_implementation_model');
+const { assertCursorLaunchServedNotFast } = require('../../scripts/lib/cursor_fast_model_ban_lib');
 
 const CURSOR_API_BASE = 'https://api.cursor.com';
 
@@ -74,7 +75,9 @@ async function launchAgent({ apiKey, repoUrl, promptText, model, envVars, autoCr
     body.envVars = launchEnv;
   }
 
-  return cursorApi('POST', '/v1/agents', apiKey, body);
+  const launched = await cursorApi('POST', '/v1/agents', apiKey, body);
+  await assertCursorLaunchServedNotFast({ apiKey, launched, launcher: 'launch-cursor-agent' });
+  return launched;
 }
 
 async function main() {

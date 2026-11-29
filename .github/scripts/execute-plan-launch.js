@@ -12,6 +12,7 @@ const {
   resolveImplementationLaunchModel,
   logLaunchModel,
 } = require('../../scripts/lib/cursor_implementation_model');
+const { assertCursorLaunchServedNotFast } = require('../../scripts/lib/cursor_fast_model_ban_lib');
 
 /**
  * Cursor launch envVars for plan workers and issue/dispatch agents.
@@ -149,6 +150,13 @@ async function launchPlanAgent({
   if (!agentId || !runId) {
     throw new Error(`Cursor API response missing agent/run id: ${JSON.stringify(launched)}`);
   }
+
+  await assertCursorLaunchServedNotFast({
+    apiKey,
+    launched,
+    fetchFn,
+    launcher: 'execute-plan-launch',
+  });
 
   return { agentId, runId, agentUrl };
 }

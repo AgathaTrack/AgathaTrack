@@ -9,6 +9,7 @@ const {
   scanRepoForForbiddenFastModelId,
   modelHintsIndicateFastSku,
   assertLaunchModelAllowed,
+  assertCursorLaunchServedNotFast,
 } = require('./lib/cursor_fast_model_ban_lib');
 
 test('modelHintsIndicateFastSku detects fast id and display name', () => {
@@ -20,6 +21,18 @@ test('modelHintsIndicateFastSku detects fast id and display name', () => {
 test('assertLaunchModelAllowed refuses fast', () => {
   assert.throws(() => assertLaunchModelAllowed('composer-2.5-fast'), /refusing Cursor launch/);
   assert.equal(assertLaunchModelAllowed('composer-2.5'), 'composer-2.5');
+});
+
+test('assertCursorLaunchServedNotFast refuses fast in POST response', async () => {
+  await assert.rejects(
+    () =>
+      assertCursorLaunchServedNotFast({
+        apiKey: 'k',
+        launched: { agent: { id: 'bc-x', model: { id: 'composer-2.5-fast' } }, run: { id: 'run-y' } },
+        launcher: 'test',
+      }),
+    /fast Composer SKU/,
+  );
 });
 
 test('scanRepoForForbiddenFastModelId flags unlisted files only', () => {
