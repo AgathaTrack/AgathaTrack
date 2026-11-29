@@ -101,6 +101,22 @@ function assertLaunchModelAllowed(modelId) {
   return modelId;
 }
 
+const DEFAULT_LAUNCH_AUDIT_ATTEMPTS = 12;
+const DEFAULT_LAUNCH_AUDIT_DELAY_MS = 2000;
+
+function launchAuditRetryConfig() {
+  const attempts = Number(process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS);
+  const delayMs = Number(process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS);
+  return {
+    attempts: Number.isFinite(attempts) && attempts > 0 ? attempts : DEFAULT_LAUNCH_AUDIT_ATTEMPTS,
+    delayMs: Number.isFinite(delayMs) && delayMs >= 0 ? delayMs : DEFAULT_LAUNCH_AUDIT_DELAY_MS,
+  };
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 /**
  * Fail closed when Cursor serves composer-2.5-fast after POST /v1/agents (pawpet-engine / pipeline launches).
  * Set CURSOR_LAUNCH_FAIL_ON_FAST=false only for local probes.
@@ -121,12 +137,36 @@ async function assertCursorLaunchServedNotFast({ apiKey, launched, fetchFn, laun
   if (!apiKey || !agentId || !runId) {
     return;
   }
-  const report = await auditCursorLaunchModel({ apiKey, agentId, runId, fetchFn });
-  if (modelHintsIndicateFastSku(report.modelHints)) {
-    throw new Error(
-      `refusing Cursor launch (${launcher}): served model is composer-2.5-fast for agent ${agentId} — pipeline launch aborted`,
-    );
+  const { attempts, delayMs } = launchAuditRetryConfig();
+  let lastReport = null;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    const report = await auditCursorLaunchModel({ apiKey, agentId, runId, fetchFn });
+    lastReport = report;
+    if (modelHintsIndicateFastSku(report.modelHints)) {
+      throw new Error(
+        `refusing Cursor launch (${launcher}): served model is composer-2.5-fast for agent ${agentId} — pipeline launch aborted`,
+      );
+    }
+    if (report.servedModelAvailable) {
+      console.log(
+        JSON.stringify({
+          event: 'cursor_launch_model_verified',
+          launcher,
+          agent: agentId,
+          run: runId,
+          attempt,
+          modelHints: report.modelHints,
+        }),
+      );
+      return;
+    }
+    if (attempt < attempts) {
+      await sleep(delayMs);
+    }
   }
+  throw new Error(
+    `refusing Cursor launch (${launcher}): could not verify non-fast served model for agent ${agentId} after ${attempts} GET attempt(s) (last keys: ${JSON.stringify(lastReport?.requests || {})}) — fail closed; originalModelName may be delayed on the API — see pr-review-cost-efficiency.md`,
+  );
 }
 
 module.exports = {
@@ -135,4 +175,5 @@ module.exports = {
   modelHintsIndicateFastSku,
   assertLaunchModelAllowed,
   assertCursorLaunchServedNotFast,
+  launchAuditRetryConfig,
 };
