@@ -1,6 +1,7 @@
 'use strict';
 
 const { findTrustedRunMarker, isActiveRunMarker } = require('./pipeline_run_marker');
+const { isFreshShipLease } = require('../issue_pipeline_v2_ship_lease');
 const { listLaunchRecords } = require('../issue_pipeline_v2_launch');
 const { deliveryMethod } = require('../issue_pipeline_v2_launch');
 const { loadConfig } = require('../issue_pipeline_v2_config');
@@ -23,6 +24,10 @@ function isFresh(atMs, now, windowMs) {
 function hasLivePipelineActivity({ comments, now, limits, engineLogins, issueIsBusy }) {
   const freshnessMs = limits.stalledInactivityHours * HOUR;
   const ackWindowMs = limits.ackWindowMin * MIN;
+
+  if (isFreshShipLease({ comments, now, stage: null })) {
+    return true;
+  }
 
   const trusted = findTrustedRunMarker(comments);
   if (trusted && isActiveRunMarker(trusted.marker)) {

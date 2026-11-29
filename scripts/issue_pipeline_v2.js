@@ -99,7 +99,7 @@ async function resolveEditors({ comments, config, token, io }) {
  * Facts for In progress, In Main and In UAT: linked PRs, checklist, markers, and (only when the
  * stage needs it) what UAT or production has deployed. Deploy lookups are memoised per tick.
  */
-async function buildReleaseFacts({ owner, repo, entry, canonical, comments, config, token, io }) {
+async function buildReleaseFacts({ owner, repo, entry, canonical, comments, config, token, io, now = Date.now() }) {
   const prs = await (io.listLinkedPrs || listLinkedPrs)({ owner, repo, issueNumber: entry.number, token });
   const labels = (entry.issue.labels || []).map((label) => (typeof label === 'string' ? label : label.name));
   const pipelineAuthors = new Set(['pawpet-claude', 'pawpet-bot']);
@@ -118,7 +118,10 @@ async function buildReleaseFacts({ owner, repo, entry, canonical, comments, conf
       attempts: entry.parsed.attempts,
     }),
     pipelineOpenPrs: openPipelinePrs.length,
+    shipLeaseFresh: false,
   };
+  const { isFreshShipLease } = require('./issue_pipeline_v2_ship_lease');
+  facts.shipLeaseFresh = isFreshShipLease({ comments, now, stage: canonical });
   // #2672: review debt is read only where `progress.babysit-review-debt` can fire.
   if (canonical === 'In progress' && facts.delivery?.busy && openPipelinePrs.length > 0 && !facts.launch.runId) {
     facts.reviewDebtSince = await (io.reviewDebtSince || readReviewDebtSince)({
@@ -245,7 +248,7 @@ async function buildStageFacts({ owner, repo, entry, canonical, comments, config
     return facts;
   }
   if (RELEASE_STAGES.has(canonical)) {
-    return buildReleaseFacts({ owner, repo, entry, canonical, comments, config, token, io });
+    return buildReleaseFacts({ owner, repo, entry, canonical, comments, config, token, io, now });
   }
   if (canonical === 'Ready') {
     return {

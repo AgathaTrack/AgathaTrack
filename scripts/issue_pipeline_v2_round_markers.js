@@ -18,6 +18,8 @@
  *
  * The markers are read by `parseRoundMarker`, and by P4's derivation once it moves off comment
  * parsing. Nothing decides on them today.
+ *
+ * `/ship-issue` lease markers (`v2:ship`) live in `issue_pipeline_v2_ship_lease.js`.
  */
 
 const FAILURE_CLASSES = new Set(['timeout', 'ring-failed', 'not-startable']);

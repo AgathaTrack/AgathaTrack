@@ -451,7 +451,8 @@ function decideInProgress(facts, config) {
     (delivery.openLinkedPrs || 0) > 0 &&
     (facts.pipelineOpenPrs || 0) > 0 &&
     !launch.runId &&
-    babysitStale
+    babysitStale &&
+    !facts.shipLeaseFresh
   ) {
     const capable = launchableAgents(config, 'PR').filter(
       (id) => resolveAgent(config, id)?.runner === 'claude',
@@ -478,7 +479,8 @@ function decideInProgress(facts, config) {
     (delivery.openLinkedPrs || 0) > 0 &&
     (facts.pipelineOpenPrs || 0) > 0 &&
     !launch.runId &&
-    reviewDebtStale
+    reviewDebtStale &&
+    !facts.shipLeaseFresh
   ) {
     const capable = launchableAgents(config, 'PR').filter(
       (id) => resolveAgent(config, id)?.runner === 'claude',

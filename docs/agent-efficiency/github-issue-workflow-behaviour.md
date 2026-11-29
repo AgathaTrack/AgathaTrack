@@ -72,6 +72,7 @@ rule (PIPE-V2-D-TICK-001). The planned tick changes are in
 | In progress | `busy` gone early or 24 h without activity | one resume (relaunch), then `Blocked=stalled`; issues the engine did not launch are never resumed. A resume that fails to start does not use the one resume: it is retried on the launch backoff, then `Blocked=launch-failed`. Not taken while a scope or implementation acceptance fail still holds |
 | In progress | `Method: PR`, `busy`, an open linked PR authored by a pipeline login, no delivery run in flight, idle ≥ `babysitFallbackHours` (default 4 h) | babysit launch (`purpose=babysit`, row `progress.babysit-fallback`) |
 | In progress | `Method: PR`, `busy`, an open linked PR authored by a pipeline login, no delivery run in flight, not idle, and review debt on that PR for ≥ `babysitFallbackHours` (default 4 h): an unresolved review thread (any reviewer), or a Copilot review still requested and not superseded by the Cursor fallback (age from the thread's first comment or the `review_requested` event) | babysit launch (`purpose=babysit`, row `progress.babysit-review-debt`). Driver routing rows 10–11 ([`autonomous-pr-policy.md`](./autonomous-pr-policy.md) §Driver routing) |
+| In progress | a **fresh** `v2:ship` lease marker (§Ship lease) on the issue | stays (`progress.working`); `progress.babysit-fallback` and `progress.babysit-review-debt` do not fire |
 | In Main | `aat.enabled` is off, or an acceptance field is missing, or the issue is a follow-up: an agent that did not author the PRs reviews what shipped against the issue's intent (does not gate) | stays |
 | In Main | umbrella: a sub-issue is not In Main, In UAT or Done | stays, `main.umbrella-waiting`. Checked before intent review, acceptance and the UAT check, so none of them runs for it |
 | In Main | that same flag-off path, and the newest successful `deploy-uat.yml` run's commit contains the latest merge into `main` | → In UAT |
@@ -131,8 +132,9 @@ immediately after opening the PR while it stays open is a contract violation (R3
 |-----------|------------|---------|
 | Delivery run still active | Same run (`purpose=delivery`) | Issue `busy`; agent comments/commits on PR; `v2:launch` run live |
 | Timeout handoff | Engine after idle | PR + issue comment with next babysit step; `busy` stays; **`Blocked` unset** |
-| Fallback babysit | Engine `progress.babysit-fallback` | Open linked PR, `busy`, no live delivery `v2:launch`, idle ≥ `babysitFallbackHours` (default 4 h) → `purpose=babysit` launch |
-| Review-debt babysit | Engine `progress.babysit-review-debt` | Open linked PR, `busy`, no live delivery `v2:launch`, an unresolved thread or pending Copilot review (not superseded by the Cursor fallback) older than `babysitFallbackHours` (default 4 h) → `purpose=babysit` launch |
+| Fallback babysit | Engine `progress.babysit-fallback` | Open linked PR, `busy`, no live delivery `v2:launch`, idle ≥ `babysitFallbackHours` (default 4 h), no fresh `v2:ship` lease → `purpose=babysit` launch |
+| Review-debt babysit | Engine `progress.babysit-review-debt` | Open linked PR, `busy`, no live delivery `v2:launch`, review debt ≥ `babysitFallbackHours`, no fresh `v2:ship` lease → `purpose=babysit` launch |
+| `/ship-issue` park | Orchestrator (owner-invoked) | Hidden `<!-- v2:ship lease=… at=… next=… -->` on one comment, refreshed before each turn ends; fresh lease suppresses idle watchdog and babysit fallback |
 | Human resume | Owner or engine | `continue delivery #n` or babysit launch with same `METHOD_PROMPTS.PR` text |
 
 A PR is linked to an issue when its body says `Refs|Closes|Fixes|Resolves #n` and it appears in the issue's timeline. Only
@@ -148,6 +150,14 @@ unscoped soak without the label) follows the §Who writes what bootstrap row ins
 **agent acceptance gate** (`launch-aat` → `aatSatisfied` when enabled); **In Main → In UAT** only after gate satisfaction **and**
 `uatContainsLatestMerge` — not on merge alone. Legacy merge/UAT handlers still set **`Stage`** when the engine does not own the
 issue (`ownedByV2Engine` in `issue-agent-handlers.js`).
+
+### Ship lease (`/ship-issue`)
+
+Grammar and helpers: `scripts/issue_pipeline_v2_ship_lease.js`. The orchestrator edits one issue comment in place:
+
+`<!-- v2:ship lease=<session-id> at=<ISO-8601> next=<short-token> -->`
+
+**Fresh** means `now − at` is strictly less than two heartbeats: 60 minutes each while `Stage` is before **In Main** (default), 6 hours each from **In Main** onward (D4 monitor cadence). A fresh lease counts as live work in `issue_busy_watchdog.js` and sets `shipLeaseFresh` on engine facts so `progress.babysit-fallback` and `progress.babysit-review-debt` do not fire. A **stale** lease (or no marker) does not block those rows. A second orchestrator that wakes and sees a fresh lease held by another id should exit without driving the issue.
 
 ### Launch and intent review
 
