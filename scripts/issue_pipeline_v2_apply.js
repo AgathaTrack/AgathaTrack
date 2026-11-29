@@ -34,6 +34,9 @@ const { isRunnerQueuedError } = require('./pipeline_runners/claude');
 const { buildRoundMarker, roundFor } = require('./issue_pipeline_v2_round_markers');
 const { authorOf } = require('./issue_pipeline_v2_rounds');
 const { buildDuplicateDelivery, buildHold, buildRelease, isEngineHold } = require('./issue_pipeline_v2_holds');
+const { STAGES } = require('./issue_pipeline_v2_decide');
+
+const IN_PROGRESS_STAGE = STAGES[4];
 
 function normalizeAcceptanceFailReason(value) {
   if (value === null || value === undefined || value === '') {
@@ -609,12 +612,13 @@ async function applyAction({ action: decided, ctx }) {
         break;
       }
       case 'set-stage':
-        await unassignPoolAgentsOnIssue();
+        // Pool assignees are reconciled at the end via expectedHolder (#2727); do not clear here so a
+        // Ready → in-flight delivery transition keeps the delivery agent assigned (PIPE-V2-D-2696-002).
         if (action.to === 'Done') {
           await deleteBusyLabel();
           // Recorded so the holder projection sees the run has ended (#2727).
           applied.push('labels:busy-removed');
-        } else if (action.to !== 'In progress') {
+        } else if (action.to !== IN_PROGRESS_STAGE) {
           // Doorbell work (spec, review) ends on stage advance; delivery keeps `busy` until In progress ack.
           await deleteBusyLabel();
           applied.push('labels:busy-removed');
@@ -643,7 +647,7 @@ async function applyAction({ action: decided, ctx }) {
             verdict: 'converged',
           });
         }
-        if (action.to === 'In progress' && action.row === 'ready.launched' && ctx.facts.launch?.runId) {
+        if (action.to === IN_PROGRESS_STAGE && action.row === 'ready.launched' && ctx.facts.launch?.runId) {
           await comment(buildLaunchAcked({ runId: ctx.facts.launch.runId }), 'comment:launch-acked');
         }
         break;
