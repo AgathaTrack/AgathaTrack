@@ -57,6 +57,25 @@ function collectMentionedPrNumbers(comments, owner, repo) {
   return numbers;
 }
 
+/** PR numbers from issue timeline `cross-referenced` events (same repo). */
+function collectCrossReferencedPrNumbers(timeline, owner, repo) {
+  const numbers = new Set();
+  for (const event of timeline || []) {
+    const source = event.event === 'cross-referenced' ? event.source?.issue : null;
+    if (
+      source?.pull_request &&
+      source.repository?.name === repo &&
+      (source.repository?.owner?.login || owner) === owner
+    ) {
+      const number = Number(source.number);
+      if (Number.isInteger(number) && number > 0) {
+        numbers.add(number);
+      }
+    }
+  }
+  return numbers;
+}
+
 function collectDeliveredPrNumbers(comments) {
   const numbers = new Set();
   for (const comment of comments || []) {
@@ -328,6 +347,7 @@ module.exports = {
   linksIssue,
   prLinksIssue,
   collectMentionedPrNumbers,
+  collectCrossReferencedPrNumbers,
   busyReleasedAtFromTimeline,
   deriveResumedExitSilent,
   buildProgressFinishChecklist,

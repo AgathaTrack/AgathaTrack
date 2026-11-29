@@ -13,6 +13,7 @@ test('listUnlinkedOpenPipelinePrs returns open pipeline PRs mentioned without Re
     issueNumber: 7,
     token: 't',
     comments,
+    timeline: [],
     restFn: async (method, path) => {
       calls.push(path);
       if (path.endsWith('/pulls/88')) {
@@ -31,6 +32,37 @@ test('listUnlinkedOpenPipelinePrs returns open pipeline PRs mentioned without Re
   assert.match(calls[0], /pulls\/88/);
 });
 
+test('listUnlinkedOpenPipelinePrs includes timeline cross-referenced PRs', async () => {
+  const timeline = [
+    {
+      event: 'cross-referenced',
+      source: {
+        issue: {
+          number: 91,
+          pull_request: {},
+          repository: { name: 'r', owner: { login: 'o' } },
+        },
+      },
+    },
+  ];
+  const out = await listUnlinkedOpenPipelinePrs({
+    owner: 'o',
+    repo: 'r',
+    issueNumber: 7,
+    token: 't',
+    comments: [],
+    timeline,
+    restFn: async (_method, path) => {
+      if (path.endsWith('/pulls/91')) {
+        return { state: 'open', user: { login: 'pawpet-bot' }, title: 'spin', body: 'no link keyword' };
+      }
+      return null;
+    },
+  });
+  assert.equal(out.length, 1);
+  assert.equal(out[0].number, 91);
+});
+
 test('listUnlinkedOpenPipelinePrs skips PRs that Refs the issue', async () => {
   const comments = [{ body: 'See #55' }];
   const out = await listUnlinkedOpenPipelinePrs({
@@ -39,6 +71,7 @@ test('listUnlinkedOpenPipelinePrs skips PRs that Refs the issue', async () => {
     issueNumber: 7,
     token: 't',
     comments,
+    timeline: [],
     restFn: async () => ({
       state: 'open',
       user: { login: 'pawpet-claude' },

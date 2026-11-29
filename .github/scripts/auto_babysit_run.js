@@ -2,49 +2,67 @@
 'use strict';
 
 /**
- * auto-babysit.yml: live pipeline-claude babysit for R1-scope PRs (when AUTO_BABYSIT_LIVE=on),
- * otherwise universal_babysit --dry-run plus a PR visibility comment (#2671, policy follow-up 3/5).
+ * auto-babysit.yml (workflow_dispatch on main): live pipeline-claude babysit for R1-scope PRs when
+ * AUTO_BABYSIT_LIVE=on, otherwise universal_babysit --dry-run plus a PR visibility comment (#2671).
  */
 
 const fs = require('fs');
 const { execFileSync } = require('child_process');
 const path = require('path');
 const { randomBytes } = require('node:crypto');
-const { parseRepo, rest } = require('./github-project-lib');
+const { parseRepo, rest, setLabels } = require('./github-project-lib');
 const {
   inAutoBabysitR1Scope,
   parseLinkedIssueNumbers,
   buildDryRunVisibilityBody,
 } = require('../../scripts/lib/auto_babysit_scope');
+const { fetchAllPages } = require('../../scripts/issue_pipeline_v2_comments');
+const { listLinkedPrs } = require('../../scripts/lib/list_linked_prs');
 const { loadConfig, resolveAgent, launchableAgents } = require('../../scripts/issue_pipeline_v2_config');
+const {
+  buildLaunchFailed,
+  buildLaunchPending,
+  buildLaunchRecord,
+} = require('../../scripts/issue_pipeline_v2_launch');
 const { launch } = require('../../scripts/pipeline_runners/claude');
 
 function readEventPayload() {
   const file = process.env.GITHUB_EVENT_PATH;
   if (!file) {
-    throw new Error('GITHUB_EVENT_PATH missing');
+    return {};
   }
   return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
 
 function resolvePrNumber(event) {
-  const fromPr = event?.pull_request?.number;
-  if (fromPr) return Number(fromPr);
   const manual = Number(process.env.PR_NUMBER || event?.inputs?.pr_number);
-  if (Number.isInteger(manual) && manual > 0) return manual;
+  if (Number.isInteger(manual) && manual > 0) {
+    return manual;
+  }
+  const fromPr = event?.pull_request?.number;
+  if (fromPr) {
+    return Number(fromPr);
+  }
   throw new Error('no pull request number in event');
 }
 
-function isForkPr(event) {
-  const head = event?.pull_request?.head?.repo?.full_name;
-  const repo = process.env.GITHUB_REPOSITORY;
-  return Boolean(head && repo && head !== repo);
+function isForkPull(pull, repoFullName) {
+  const head = pull?.head?.repo?.full_name;
+  return Boolean(head && repoFullName && head !== repoFullName);
 }
 
 async function fetchPull({ owner, repo, number, token }) {
   return rest(
     'GET',
     `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pulls/${number}`,
+    token,
+  );
+}
+
+async function fetchIssue({ owner, repo, number, token }) {
+  return rest(
+    'GET',
+    `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${number}`,
     token,
   );
 }
@@ -57,7 +75,7 @@ function runDryRunBabysit(repoRoot, prNumber) {
       encoding: 'utf8',
       maxBuffer: 2 * 1024 * 1024,
     });
-  return output.split('\n').slice(-40);
+    return output.split('\n').slice(-40);
   } catch (error) {
     const stdout = error.stdout ? String(error.stdout).split('\n').slice(-40) : [];
     const stderr = error.stderr ? String(error.stderr).split('\n').slice(-20) : [];
@@ -74,6 +92,31 @@ async function postPrComment({ owner, repo, number, token, body }) {
   );
 }
 
+async function postIssueComment({ owner, repo, number, token, body }) {
+  await rest(
+    'POST',
+    `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${number}/comments`,
+    token,
+    { body },
+  );
+}
+
+async function loadMergedPrAuthors({ owner, repo, issueNumber, token }) {
+  const comments = await fetchAllPages({
+    path: `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${issueNumber}/comments`,
+    token,
+  });
+  const { prs } = await listLinkedPrs({
+    owner,
+    repo,
+    issueNumber,
+    token,
+    comments,
+    stage: 'In progress',
+  });
+  return [...new Set(prs.filter((pr) => pr.merged).map((pr) => pr.author).filter(Boolean))];
+}
+
 async function dispatchLiveBabysit({ owner, repo, issueNumber, config, token }) {
   const capable = launchableAgents(config, 'PR').filter(
     (id) => resolveAgent(config, id)?.runner === 'claude',
@@ -81,40 +124,85 @@ async function dispatchLiveBabysit({ owner, repo, issueNumber, config, token }) 
   if (!capable.length) {
     throw new Error('no claude agent available for PR babysit dispatch');
   }
-  const agent = resolveAgent(config, capable[0]);
+  const agentId = capable[0];
+  const agent = resolveAgent(config, agentId);
+  const issue = await fetchIssue({ owner, repo, number: issueNumber, token });
   const nonce = randomBytes(16).toString('hex');
-  const out = await launch({
-    agent,
-    issue: { number: issueNumber },
+  await postIssueComment({
     owner,
     repo,
-    stage: 'babysit',
-    method: 'PR',
-    purpose: 'babysit',
-    nonce,
-    config,
-    deps: { dispatchToken: token, randomRef: () => randomBytes(8).toString('hex') },
+    number: issueNumber,
+    token,
+    body: buildLaunchPending({ agent: agentId, purpose: 'babysit' }),
   });
-  return out.runId;
+  await setLabels(owner, repo, issueNumber, ['busy'], [], token);
+  try {
+    const out = await launch({
+      agent,
+      issue,
+      owner,
+      repo,
+      stage: 'babysit',
+      method: 'PR',
+      purpose: 'babysit',
+      nonce,
+      config,
+      deps: { dispatchToken: token, randomRef: () => randomBytes(8).toString('hex') },
+    });
+    await postIssueComment({
+      owner,
+      repo,
+      number: issueNumber,
+      token,
+      body: buildLaunchRecord({
+        runId: out.runId,
+        agent: agentId,
+        agentUrl: out.agentUrl || null,
+        purpose: 'babysit',
+        stage: 'babysit',
+      }),
+    });
+    return { runId: out.runId, agentId };
+  } catch (error) {
+    await setLabels(owner, repo, issueNumber, [], ['busy'], token);
+    await postIssueComment({
+      owner,
+      repo,
+      number: issueNumber,
+      token,
+      body: buildLaunchFailed({ agent: agentId, reason: error.message }),
+    });
+    throw error;
+  }
 }
 
 async function main() {
+  const repoRoot = path.resolve(__dirname, '../..');
+  const scriptPath = path.join(repoRoot, '.github/scripts/auto_babysit_run.js');
+  if (!fs.existsSync(scriptPath)) {
+    console.log(JSON.stringify({ event: 'auto_babysit_bootstrap_skip', reason: 'script not on main yet' }));
+    return;
+  }
+
   const event = readEventPayload();
   const prNumber = resolvePrNumber(event);
-  const { owner, repo } = parseRepo(process.env.GITHUB_REPOSITORY || '');
+  const repoFullName = process.env.GITHUB_REPOSITORY || '';
+  const { owner, repo } = parseRepo(repoFullName);
   const token = process.env.ENGINE_PAT || process.env.GH_TOKEN;
-  if (!token) {
-    throw new Error('ENGINE_PAT or GH_TOKEN required');
-  }
-  const repoRoot = path.resolve(__dirname, '../..');
   const liveEnabled = String(process.env.AUTO_BABYSIT_LIVE || '').trim().toLowerCase() === 'on';
 
-  if (isForkPr(event)) {
+  const pull = await fetchPull({ owner, repo, number: prNumber, token: token || 'unused' });
+
+  if (isForkPull(pull, repoFullName)) {
+    if (!token) {
+      console.log(JSON.stringify({ event: 'auto_babysit_skip', reason: 'fork_no_token', pr: prNumber }));
+      return;
+    }
     const body = buildDryRunVisibilityBody({
       prNumber,
       inScope: false,
       liveEnabled,
-      reasons: ['Fork PRs are out of scope (token cannot act on the head repo).'],
+      reasons: ['Fork PRs are out of scope (no live dispatch; dry-run visibility only).'],
       summaryLines: [],
     });
     await postPrComment({ owner, repo, number: prNumber, token, body });
@@ -122,15 +210,25 @@ async function main() {
     return;
   }
 
-  const pull = await fetchPull({ owner, repo, number: prNumber, token });
+  if (!token) {
+    throw new Error('ENGINE_PAT or GH_TOKEN required for in-repo PR auto-babysit');
+  }
+
   const author = pull.user?.login;
-  const inScope = inAutoBabysitR1Scope({ author, prAuthors: [] });
   const issueNumbers = parseLinkedIssueNumbers(`${pull.title || ''}\n${pull.body || ''}`);
-  const dryRunLines = runDryRunBabysit(repoRoot, prNumber);
+  let prAuthors = [];
+  if (issueNumbers.length === 1) {
+    try {
+      prAuthors = await loadMergedPrAuthors({ owner, repo, issueNumber: issueNumbers[0], token });
+    } catch (error) {
+      console.log(JSON.stringify({ event: 'auto_babysit_pr_authors_warn', issue: issueNumbers[0], error: error.message }));
+    }
+  }
+  const inScope = inAutoBabysitR1Scope({ author, prAuthors });
 
   if (liveEnabled && inScope && issueNumbers.length === 1) {
     const config = loadConfig();
-    const runId = await dispatchLiveBabysit({
+    const { runId, agentId } = await dispatchLiveBabysit({
       owner,
       repo,
       issueNumber: issueNumbers[0],
@@ -143,6 +241,7 @@ async function main() {
         pr: prNumber,
         issue: issueNumbers[0],
         runId,
+        agent: agentId,
       }),
     );
     return;
@@ -150,13 +249,14 @@ async function main() {
 
   const reasons = [];
   if (!liveEnabled) reasons.push('`AUTO_BABYSIT_LIVE` is not `on`.');
-  if (!inScope) reasons.push(`Author \`${author}\` is outside R1 pipeline login scope.`);
+  if (!inScope) reasons.push(`Author \`${author}\` is outside R1 pipeline scope.`);
   if (issueNumbers.length === 0) {
     reasons.push('No single `Refs #n` (or Fixes/Closes) issue on the PR for pipeline dispatch.');
   } else if (issueNumbers.length > 1) {
     reasons.push(`Multiple linked issues (${issueNumbers.join(', ')}); dispatch requires exactly one.`);
   }
 
+  const dryRunLines = runDryRunBabysit(repoRoot, prNumber);
   const body = buildDryRunVisibilityBody({
     prNumber,
     inScope,

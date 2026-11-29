@@ -136,7 +136,7 @@ immediately after opening the PR while it stays open is a contract violation (R3
 | Fallback babysit | Engine `progress.babysit-fallback` | Open linked PR, `busy`, no live delivery `v2:launch`, idle ≥ `babysitFallbackHours` (default 4 h) → `purpose=babysit` launch |
 | Unlinked spin-off babysit | Engine `progress.babysit-unlinked` | Open pipeline PR mentioned on the issue without `Refs #n` on the PR, no open **linked** PR, same idle gate → `purpose=babysit` launch |
 | Review-debt babysit | Engine `progress.babysit-review-debt` | Open linked PR, `busy`, no live delivery `v2:launch`, an unresolved thread or pending Copilot review (not superseded by the Cursor fallback) older than `babysitFallbackHours` (default 4 h) → `purpose=babysit` launch |
-| Event babysit | `auto-babysit.yml` on PR open/sync | R1-scope pipeline PR with exactly one `Refs #n` and `AUTO_BABYSIT_LIVE=on` → `pipeline-claude-run` `purpose=babysit`; otherwise dry-run + PR comment (`<!-- auto-babysit:dry-run -->`) |
+| Event babysit | `auto-babysit.yml` (`pull_request_target` relay → `workflow_dispatch` on `main`) | R1-scope pipeline PR with exactly one `Refs #n` and `AUTO_BABYSIT_LIVE=on` → `pipeline-claude-run` `purpose=babysit` plus engine `v2:launch-pending` / `v2:launch` on the issue; otherwise dry-run + PR comment (`<!-- auto-babysit:dry-run -->`) |
 | Human resume | Owner or engine | `continue delivery #n` or babysit launch with same `METHOD_PROMPTS.PR` text |
 
 A PR is linked to an issue when its **body or title** says `Refs|Closes|Fixes|Resolves #n`, after discovery from (a) the issue timeline (`cross-referenced`), (b) `#n` or `…/pull/n` mentions in issue comments, (c) `<!-- v2:delivered pr=n -->` markers (verified against the PR body/title), and (d) when no merged-into-`main` link exists yet and the stage is the delivery stage or In Main or In UAT — at most one GitHub search per issue per tick (`repo:… is:pr is:merged "#n"`). A comment mention alone never links a PR that does not itself link the issue. Only merges into `main` count; phase PRs merged into an integration branch are open or closed work, not delivery.
@@ -162,8 +162,9 @@ issue (`ownedByV2Engine` in `issue-agent-handlers.js`).
 - **Babysit resume (`purpose=babysit`).** When an open pipeline delivery PR stalls with `busy` still set, the engine may launch
   a babysit run (`pipeline-claude-run.yml` with `stage=babysit`). Launch records use `purpose=babysit` (not a board `Stage`).
   The prompt is the same babysit-plus driver text as `METHOD_PROMPTS.PR` in `issue_pipeline_v2_launch.js`. Event-driven babysit
-  on PR open/sync: `auto-babysit.yml` dispatches live babysit when repo variable `AUTO_BABYSIT_LIVE` is `on` and the PR is
-  in R1 scope with one `Refs #n`; otherwise it runs `universal_babysit.sh --dry-run` and posts a visibility comment on the PR.
+  on PR open/sync: `pull_request_target` relays to trusted `workflow_dispatch` on `main` (same pattern as `pr-review-request.yml`).
+  Live babysit when repo variable `AUTO_BABYSIT_LIVE` is `on` and the PR is in R1 scope with one `Refs #n` (including issue `prAuthors`);
+  records launch markers on the linked issue. Otherwise it runs `universal_babysit.sh --dry-run` and posts a visibility comment on the PR.
   Engine `progress.babysit-*` rows remain the unattended fallback when in-session babysit stops.
 - **Intent review:** `v2:intent-review agent=<login> merge=<sha>` asks an agent that did not author the linked PRs to review
   the merged change against the issue's original intent (skill: `.cursor/skills/intent-review-agent`). Each finding becomes a

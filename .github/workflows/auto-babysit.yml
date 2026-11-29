@@ -1,51 +1,64 @@
 name: Auto Babysit PR
 
 # R1-scope PRs: live pipeline-claude babysit when AUTO_BABYSIT_LIVE=on (#2671).
-# Other PRs: universal_babysit dry-run + PR visibility comment (policy follow-up 3).
+# PR events cannot use the main-only automation environment; a secret-less relay re-dispatches on main.
 on:
-  pull_request:
+  pull_request_target:
     types: [opened, synchronize, reopened]
+    branches: [main]
   workflow_dispatch:
     inputs:
       pr_number:
-        description: 'Pull Request Number'
-        required: false
-      merge:
-        description: 'Merge after fixing'
-        required: false
-        default: 'false'
+        description: Pull request number
+        required: true
+
+permissions:
+  contents: read
 
 concurrency:
-  group: auto-babysit-${{ github.event.pull_request.number || github.run_id }}
+  group: auto-babysit-${{ github.event.pull_request.number || inputs.pr_number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
+  relay:
+    name: auto-babysit relay
+    if: github.event_name == 'pull_request_target'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch on main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh workflow run auto-babysit.yml --repo "$GITHUB_REPOSITORY" --ref main -f pr_number="$PR_NUMBER"
+
   babysit:
     name: Auto Babysit
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     environment: automation
+    timeout-minutes: 15
     permissions:
       contents: read
       pull-requests: write
       issues: write
       actions: write
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          ref: main
 
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
 
       - name: Run auto babysit (live or dry-run visibility)
-        id: babysit
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
           ENGINE_PAT: ${{ secrets.ENGINE_PAT }}
           GH_TOKEN: ${{ secrets.ENGINE_PAT }}
           AUTO_BABYSIT_LIVE: ${{ vars.AUTO_BABYSIT_LIVE }}
-          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
+          PR_NUMBER: ${{ inputs.pr_number }}
         run: node .github/scripts/auto_babysit_run.js
-        continue-on-error: true
