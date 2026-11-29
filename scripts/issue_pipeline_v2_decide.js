@@ -500,6 +500,38 @@ function duplicateDeliveryGroups(facts) {
     .map(([base, numbers]) => ({ base, numbers }));
 }
 
+/** True when duplicate groups are only distinct child-slice PRs (each `Refs` a different sub-issue). */
+function duplicateGroupsNeedHumanHold(facts, duplicates) {
+  if (!duplicates.length) {
+    return false;
+  }
+  const children = facts.umbrella?.children || [];
+  if (!children.length) {
+    return true;
+  }
+  const byNumber = new Map((facts.linkedPrs || []).map((pr) => [pr.number, pr]));
+  for (const { numbers } of duplicates) {
+    const refs = numbers.map((n) => byNumber.get(n)?.refsChild ?? null);
+    if (refs.some((r) => r == null)) {
+      return true;
+    }
+    if (new Set(refs).size !== refs.length) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function umbrellaChildDeliveryInFlight(facts) {
+  const children = facts.umbrella?.children || [];
+  if (!children.length) {
+    return false;
+  }
+  return (facts.linkedPrs || []).some(
+    (pr) => pr.state === 'open' && PIPELINE_AUTHORS.has(pr.author) && pr.refsChild != null,
+  );
+}
+
 function decideInProgress(facts, config) {
   const held = acceptanceInProgress(facts, config);
   if (held) return held;
@@ -534,11 +566,11 @@ function decideInProgress(facts, config) {
     (facts.deliveryMethod || 'PR') === 'PR' && delivery.engineLaunched
       ? duplicateDeliveryGroups(facts)
       : [];
-  // PIPE-UMB-D-001: child slices deliver on sub-issues; their `Refs #parent` PRs are rollup links,
-  // not a second driver on the umbrella itself (D1). Duplicate-delivery still applies on sub-issues.
-  const umbrellaParent = (facts.umbrella?.children?.length ?? 0) > 0;
-  if (duplicates.length > 0 && !umbrellaParent) {
+  if (duplicates.length > 0 && duplicateGroupsNeedHumanHold(facts, duplicates)) {
     return setBlocked('question', 'progress.duplicate-delivery', { duplicates });
+  }
+  if (umbrellaChildDeliveryInFlight(facts) && !delivery.busy) {
+    return none('progress.umbrella-child-delivery');
   }
   const closeout = decideMergedCloseout(facts, config);
   if (closeout) {
@@ -869,4 +901,13 @@ function decideStage(facts, config) {
   }
 }
 
-module.exports = { STAGES, canonicalStage, decide, pickAgent, PIPELINE_AUTHORS, duplicateDeliveryGroups };
+module.exports = {
+  STAGES,
+  canonicalStage,
+  decide,
+  pickAgent,
+  PIPELINE_AUTHORS,
+  duplicateDeliveryGroups,
+  duplicateGroupsNeedHumanHold,
+  umbrellaChildDeliveryInFlight,
+};

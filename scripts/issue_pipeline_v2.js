@@ -175,6 +175,25 @@ async function buildReleaseFacts({ owner, repo, entry, canonical, comments, conf
       token,
       readStage: makeStageReader({ owner, repo, token, fields: io.fields || null }),
     });
+    if (facts.umbrella?.children?.length && openPipelinePrs.length) {
+      const { firstRefsChild } = require('./lib/list_linked_prs');
+      const childNumbers = facts.umbrella.children.map((child) => child.number);
+      const base = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+      const restFn = io.restFn || rest;
+      for (const pr of prs) {
+        pr.refsChild = null;
+      }
+      await Promise.all(
+        openPipelinePrs.map(async (pr) => {
+          try {
+            const pull = await restFn('GET', `${base}/pulls/${pr.number}`, token);
+            pr.refsChild = firstRefsChild(pull?.body, childNumbers);
+          } catch {
+            pr.refsChild = null;
+          }
+        }),
+      );
+    }
   }
   const environment = { 'In Main': 'UAT', 'In UAT': 'PROD' }[canonical];
   if (environment) {

@@ -25,6 +25,17 @@ function linksIssue(text, issueNumber) {
   return pattern.test(String(text || ''));
 }
 
+/** First GitHub sub-issue number referenced in `text` from `childNumbers` (umbrella rollup PRs). */
+function firstRefsChild(text, childNumbers) {
+  const body = String(text || '');
+  for (const number of childNumbers) {
+    if (linksIssue(body, number)) {
+      return number;
+    }
+  }
+  return null;
+}
+
 /** Body or PR title must carry the link keyword (PIPE-V2-D-LINK-001). */
 function prLinksIssue(pr, issueNumber) {
   return linksIssue(pr?.body, issueNumber) || linksIssue(pr?.title, issueNumber);
@@ -346,6 +357,7 @@ module.exports = {
   DELIVERED_MARKER,
   linksIssue,
   prLinksIssue,
+  firstRefsChild,
   collectMentionedPrNumbers,
   collectCrossReferencedPrNumbers,
   busyReleasedAtFromTimeline,
