@@ -79,6 +79,7 @@ jobs:
             scripts/issue_pipeline_v2_holds.js
             scripts/issue_pipeline_v2_intent.js
             scripts/issue_pipeline_v2_launch.js
+            scripts/issue_pipeline_v2_run_task.js
             scripts/issue_pipeline_v2_release.js
             scripts/lib/list_linked_prs.js
             scripts/issue_pipeline_v2_secrets.js

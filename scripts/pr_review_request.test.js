@@ -46,6 +46,8 @@ function installFetch({ pull = pullFixture(), copilotStartsAfter = Infinity, clo
     const json = (data, status = 200) => ({ ok: true, status, json: async () => data, text: async () => JSON.stringify(data) });
 
     if (hostname === 'api.cursor.com') {
+      // GET is the served-model check after launch (#2782): answer with the authoritative SKU name.
+      if (method === 'GET') return json({ id: 'a1', originalModelName: 'composer-2.5' });
       return json({ agent: { id: 'a1', url: 'https://cursor.com/agents/a1' }, run: { id: 'r1' } });
     }
     if (method === 'GET' && path === '/repos/o/r/pulls/7') {
