@@ -592,7 +592,6 @@ test('#2419 replay snapshots: grace, release hold, stalled checklist', () => {
   const { buildHold } = require('./issue_pipeline_v2_holds');
   const { buildProgressFinishChecklist } = require('./lib/list_linked_prs');
   const config = loadConfig();
-  const MIN = 60 * 1000;
   const engineLaunched = { engineLaunched: true };
   const at0054 = Date.parse('2026-11-28T00:54:48Z');
   const busyReleased = Date.parse('2026-11-28T00:53:35Z');
