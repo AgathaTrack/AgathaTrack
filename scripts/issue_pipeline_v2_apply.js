@@ -72,28 +72,24 @@ function buildWrites({ action, parsed }) {
   ) {
     writes.attempts = action.attempts;
   }
-  if (
-    Object.prototype.hasOwnProperty.call(action, 'acceptance') &&
-    !acceptanceFieldUnchanged(action, parsed, 'acceptance')
-  ) {
-    writes.acceptance = action.acceptance;
-  }
-  if (
-    Object.prototype.hasOwnProperty.call(action, 'acceptanceFailReason') &&
-    !acceptanceFieldUnchanged(action, parsed, 'acceptanceFailReason')
-  ) {
-    writes.acceptanceFailReason = action.acceptanceFailReason;
-  }
-  // A repeated verdict on the issue is not written again: no PATCH and no aat-state comment. Both the
-  // value and the fail reason must match, so a changed reason is never dropped.
-  if (parsed && Object.prototype.hasOwnProperty.call(writes, 'acceptance')) {
-    const same = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
-    const reasonUnchanged =
-      !Object.prototype.hasOwnProperty.call(writes, 'acceptanceFailReason') ||
-      same(writes.acceptanceFailReason, parsed.acceptanceFailReason);
-    if (same(writes.acceptance, parsed.acceptance) && reasonUnchanged) {
-      delete writes.acceptance;
-      delete writes.acceptanceFailReason;
+  const hasAcceptance = Object.prototype.hasOwnProperty.call(action, 'acceptance');
+  const hasReason = Object.prototype.hasOwnProperty.call(action, 'acceptanceFailReason');
+  const acceptanceSame = !hasAcceptance || acceptanceFieldUnchanged(action, parsed, 'acceptance');
+  const reasonSame = !hasReason || acceptanceFieldUnchanged(action, parsed, 'acceptanceFailReason');
+
+  if (!(hasAcceptance && hasReason && acceptanceSame && reasonSame)) {
+    if (hasAcceptance && !acceptanceSame) {
+      writes.acceptance = action.acceptance;
+    }
+    if (hasReason && !reasonSame) {
+      writes.acceptanceFailReason = action.acceptanceFailReason;
+    }
+    // Org issue-field PATCH replaces the whole set; carry the sibling value when only one changes.
+    if (hasReason && !reasonSame && hasAcceptance && acceptanceSame) {
+      writes.acceptance = action.acceptance;
+    }
+    if (hasAcceptance && !acceptanceSame && hasReason && reasonSame) {
+      writes.acceptanceFailReason = action.acceptanceFailReason;
     }
   }
   return writes;
@@ -666,10 +662,13 @@ async function applyAction({ action: decided, ctx }) {
       patch.state_reason = 'completed';
     }
     if (Object.keys(patch).length > 0) {
-      if (
-        Object.prototype.hasOwnProperty.call(writes, 'acceptance') ||
-        Object.prototype.hasOwnProperty.call(writes, 'acceptanceFailReason')
-      ) {
+      const acceptanceChanged =
+        Object.prototype.hasOwnProperty.call(action, 'acceptance') &&
+        !acceptanceFieldUnchanged(action, parsedForPatch, 'acceptance');
+      const reasonChanged =
+        Object.prototype.hasOwnProperty.call(action, 'acceptanceFailReason') &&
+        !acceptanceFieldUnchanged(action, parsedForPatch, 'acceptanceFailReason');
+      if (acceptanceChanged || reasonChanged) {
         await comment(
           buildAatStateMarker({
             acceptance: Object.prototype.hasOwnProperty.call(writes, 'acceptance')
