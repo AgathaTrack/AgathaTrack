@@ -565,6 +565,19 @@ test('merged close-out honours busy and quiet window like resume (#2770)', () =>
     },
   });
   assert.equal(launchWhileBusy.reason, 'progress.working');
+  const stallNeverWhileBusy = rowOf({
+    stage,
+    deliveryMethod: 'PR',
+    launch: {},
+    now: NOW,
+    delivery: {
+      ...merged,
+      busy: true,
+      resumed: true,
+      lastActivityAt: NOW - 25 * 60 * MIN,
+    },
+  });
+  assert.equal(stallNeverWhileBusy.reason, 'progress.working');
   const inactiveOverride = rowOf({
     stage,
     deliveryMethod: 'PR',
