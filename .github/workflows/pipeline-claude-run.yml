@@ -35,7 +35,7 @@ on:
         default: ''
         type: string
       purpose:
-        description: delivery (default) or resume for a stalled delivery restart
+        description: delivery (default), resume, or babysit (auto-babysit / engine fallback)
         required: false
         default: delivery
         type: string

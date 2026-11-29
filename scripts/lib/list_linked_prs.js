@@ -327,6 +327,7 @@ module.exports = {
   DELIVERED_MARKER,
   linksIssue,
   prLinksIssue,
+  collectMentionedPrNumbers,
   busyReleasedAtFromTimeline,
   deriveResumedExitSilent,
   buildProgressFinishChecklist,

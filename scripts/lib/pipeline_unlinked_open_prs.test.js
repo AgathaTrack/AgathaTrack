@@ -1,0 +1,50 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { listUnlinkedOpenPipelinePrs } = require('./pipeline_unlinked_open_prs');
+
+test('listUnlinkedOpenPipelinePrs returns open pipeline PRs mentioned without Refs', async () => {
+  const calls = [];
+  const comments = [{ body: 'Spin-off PR https://github.com/o/r/pull/88 — no Refs on the PR itself.' }];
+  const out = await listUnlinkedOpenPipelinePrs({
+    owner: 'o',
+    repo: 'r',
+    issueNumber: 7,
+    token: 't',
+    comments,
+    restFn: async (method, path) => {
+      calls.push(path);
+      if (path.endsWith('/pulls/88')) {
+        return {
+          state: 'open',
+          user: { login: 'pawpet-bot' },
+          title: 'docs snag',
+          body: 'inventory only',
+        };
+      }
+      return null;
+    },
+  });
+  assert.equal(out.length, 1);
+  assert.equal(out[0].number, 88);
+  assert.match(calls[0], /pulls\/88/);
+});
+
+test('listUnlinkedOpenPipelinePrs skips PRs that Refs the issue', async () => {
+  const comments = [{ body: 'See #55' }];
+  const out = await listUnlinkedOpenPipelinePrs({
+    owner: 'o',
+    repo: 'r',
+    issueNumber: 7,
+    token: 't',
+    comments,
+    restFn: async () => ({
+      state: 'open',
+      user: { login: 'pawpet-claude' },
+      title: 'x',
+      body: 'Refs #7',
+    }),
+  });
+  assert.equal(out.length, 0);
+});

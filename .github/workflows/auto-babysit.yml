@@ -1,5 +1,7 @@
 name: Auto Babysit PR
 
+# R1-scope PRs: live pipeline-claude babysit when AUTO_BABYSIT_LIVE=on (#2671).
+# Other PRs: universal_babysit dry-run + PR visibility comment (policy follow-up 3).
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -21,31 +23,29 @@ jobs:
   babysit:
     name: Auto Babysit
     runs-on: ubuntu-latest
+    environment: automation
     permissions:
       contents: read
-      pull-requests: read
-      issues: read
+      pull-requests: write
+      issues: write
+      actions: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Run universal babysit (read-only mode)
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: Run auto babysit (live or dry-run visibility)
         id: babysit
-        run: |
-          chmod +x ./scripts/universal_babysit.sh
-          PR_NUMBER=${{ github.event.pull_request.number }}
-          if [[ -z "$PR_NUMBER" ]]; then
-            PR_NUMBER=${{ inputs.pr_number }}
-          fi
-          if [[ -z "$PR_NUMBER" ]]; then
-            echo "No PR number found"
-            exit 1
-          fi
-          MERGE_FLAG=""
-          if [[ "${{ inputs.merge }}" == "true" || github.event.action == 'ready_for_review' ]]; then
-            MERGE_FLAG="--merge"
-          fi
-          ./scripts/universal_babysit.sh --pr "$PR_NUMBER" $MERGE_FLAG --dry-run
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          ENGINE_PAT: ${{ secrets.ENGINE_PAT }}
+          GH_TOKEN: ${{ secrets.ENGINE_PAT }}
+          AUTO_BABYSIT_LIVE: ${{ vars.AUTO_BABYSIT_LIVE }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
+        run: node .github/scripts/auto_babysit_run.js
         continue-on-error: true

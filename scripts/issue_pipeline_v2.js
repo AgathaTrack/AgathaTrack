@@ -37,6 +37,7 @@ const {
   normalizeListLinkedPrsResult,
   reopenedByEngine,
 } = require('./issue_pipeline_v2_release');
+const { listUnlinkedOpenPipelinePrs } = require('./lib/pipeline_unlinked_open_prs');
 const { followUpDepth, parseFollowUp } = require('./issue_pipeline_v2_intent');
 const { umbrellaRollup, makeStageReader } = require('./issue_pipeline_v2_umbrella');
 const { deriveAatState, implementationFailActive, loadImplementationFollowUps } = require('./issue_pipeline_v2_acceptance');
@@ -136,7 +137,18 @@ async function buildReleaseFacts({ owner, repo, entry, canonical, comments, conf
       attempts: entry.parsed.attempts,
     }),
     pipelineOpenPrs: openPipelinePrs.length,
+    unlinkedPipelineOpenPrs: 0,
   };
+  if (canonical === 'In progress' && facts.delivery?.busy) {
+    const unlinked = await (io.listUnlinkedOpenPipelinePrs || listUnlinkedOpenPipelinePrs)({
+      owner,
+      repo,
+      issueNumber: entry.number,
+      token,
+      comments,
+    });
+    facts.unlinkedPipelineOpenPrs = unlinked.length;
+  }
   // #2672: review debt is read only where `progress.babysit-review-debt` can fire.
   if (canonical === 'In progress' && facts.delivery?.busy && openPipelinePrs.length > 0 && !facts.launch.runId) {
     facts.reviewDebtSince = await (io.reviewDebtSince || readReviewDebtSince)({

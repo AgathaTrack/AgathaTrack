@@ -89,6 +89,33 @@ test('launch at runner WIP cap throws RUNNER_QUEUED', async () => {
   );
 });
 
+test('babysit launch passes purpose=babysit and stage babysit', async () => {
+  const calls = [];
+  const config = { limits: { runnerWip: { claude: 3 } } };
+  await launch({
+    agent: { id: 'claude-a' },
+    issue: { number: 9 },
+    owner: 'o',
+    repo: 'r',
+    method: 'PR',
+    purpose: 'babysit',
+    nonce: 'babysitnonce',
+    config,
+    deps: {
+      restFn: async (method, path, token, body) => {
+        if (path.includes('/runs?')) return { workflow_runs: [] };
+        calls.push({ method, path, body });
+        return {};
+      },
+      dispatchToken: 'pat',
+      randomRef: () => 'bab1',
+    },
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].body.inputs.stage, 'babysit');
+  assert.equal(calls[0].body.inputs.purpose, 'babysit');
+});
+
 test('delivery launch dispatches In progress with the delivery method prompt path', async () => {
   const calls = [];
   const config = { limits: { runnerWip: { claude: 3 } } };
