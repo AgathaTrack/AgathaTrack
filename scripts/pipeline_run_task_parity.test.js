@@ -101,7 +101,6 @@ async function cursorRunnerExtra(extra) {
 }
 
 function claudePrepareExtra(rowArgs) {
-  const args = runTaskArgs(rowArgs);
   const env = {
     INPUT_STAGE: rowArgs.stage,
     INPUT_METHOD: rowArgs.method,
