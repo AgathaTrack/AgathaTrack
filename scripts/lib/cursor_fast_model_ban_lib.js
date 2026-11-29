@@ -92,6 +92,18 @@ function modelHintsIndicateFastSku(modelHints) {
   return false;
 }
 
+/** GET fields that identify the billed SKU; a bare `model` id alone is not enough (AEC-D-009). */
+const AUTHORITATIVE_MODEL_HINT_KEY =
+  /(?:^|\.)(?:originalModelName|original_model_name|modelName|model_name)$/i;
+
+/**
+ * @param {Record<string, unknown>} modelHints
+ */
+function authoritativeLaunchModelMetadataPresent(modelHints) {
+  if (!modelHints || typeof modelHints !== 'object') return false;
+  return Object.keys(modelHints).some((key) => AUTHORITATIVE_MODEL_HINT_KEY.test(key));
+}
+
 /**
  * @param {string} modelId
  * @returns {string}
@@ -108,7 +120,8 @@ function launchAuditRetryConfig() {
   const attempts = Number(process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS);
   const delayMs = Number(process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS);
   return {
-    attempts: Number.isFinite(attempts) && attempts > 0 ? attempts : DEFAULT_LAUNCH_AUDIT_ATTEMPTS,
+    attempts:
+      Number.isInteger(attempts) && attempts > 0 ? attempts : DEFAULT_LAUNCH_AUDIT_ATTEMPTS,
     delayMs: Number.isFinite(delayMs) && delayMs >= 0 ? delayMs : DEFAULT_LAUNCH_AUDIT_DELAY_MS,
   };
 }
@@ -147,7 +160,7 @@ async function assertCursorLaunchServedNotFast({ apiKey, launched, fetchFn, laun
         `refusing Cursor launch (${launcher}): served model is composer-2.5-fast for agent ${agentId} — pipeline launch aborted`,
       );
     }
-    if (report.servedModelAvailable) {
+    if (authoritativeLaunchModelMetadataPresent(report.modelHints)) {
       console.log(
         JSON.stringify({
           event: 'cursor_launch_model_verified',
@@ -173,6 +186,7 @@ module.exports = {
   FAST_ID_MENTION_ALLOWLIST,
   scanRepoForForbiddenFastModelId,
   modelHintsIndicateFastSku,
+  authoritativeLaunchModelMetadataPresent,
   assertLaunchModelAllowed,
   assertCursorLaunchServedNotFast,
   launchAuditRetryConfig,
