@@ -3,7 +3,13 @@
 const fs = require('fs');
 const path = require('path');
 
-const { FAST_MODEL_PATTERN, assertImplementationModelNotFast } = require('./cursor_implementation_model');
+const {
+  FAST_MODEL_PATTERN,
+  IMPLEMENTATION_MODEL,
+  assertImplementationModelNotFast,
+} = require('./cursor_implementation_model');
+
+const CURSOR_API_BASE = 'https://api.cursor.com';
 const { collectModelHints, auditCursorLaunchModel } = require('./cursor_launch_model_audit_lib');
 
 /** Paths may mention composer-2.5-fast only when documenting the ban or testing refusal. */
@@ -92,16 +98,117 @@ function modelHintsIndicateFastSku(modelHints) {
   return false;
 }
 
-/** GET fields that identify the billed SKU; a bare `model` id alone is not enough (AEC-D-009). */
-const AUTHORITATIVE_MODEL_HINT_KEY =
-  /(?:^|\.)(?:originalModelName|original_model_name|modelName|model_name)$/i;
+/** Billed SKU on GET; `modelName` alone can disagree with dashboard usage (AEC-D-010). */
+const ORIGINAL_MODEL_NAME_HINT_KEY = /(?:^|\.)(?:originalModelName|original_model_name)$/i;
+
+/**
+ * @param {Record<string, unknown>} modelHints
+ * @returns {string[]}
+ */
+function originalModelNameHintValues(modelHints) {
+  if (!modelHints || typeof modelHints !== 'object') return [];
+  return Object.entries(modelHints)
+    .filter(([key]) => ORIGINAL_MODEL_NAME_HINT_KEY.test(key))
+    .map(([, value]) => String(value));
+}
 
 /**
  * @param {Record<string, unknown>} modelHints
  */
 function authoritativeLaunchModelMetadataPresent(modelHints) {
-  if (!modelHints || typeof modelHints !== 'object') return false;
-  return Object.keys(modelHints).some((key) => AUTHORITATIVE_MODEL_HINT_KEY.test(key));
+  return originalModelNameHintValues(modelHints).length > 0;
+}
+
+/**
+ * @param {Record<string, unknown>} modelHints
+ */
+function originalModelNameConfirmsImplementationSku(modelHints) {
+  const values = originalModelNameHintValues(modelHints);
+  if (values.length === 0) return false;
+  return values.every((value) => value === IMPLEMENTATION_MODEL);
+}
+
+const ABORT_FETCH_TIMEOUT_MS = 30_000;
+
+/**
+ * @param {Record<string, unknown>} agentHints
+ * @param {Record<string, unknown>} runHints
+ * @returns {{ state: 'pending' | 'ok' | 'fast' | 'reject', value?: string }}
+ */
+function evaluateLaunchSkuFromAgentAndRunHints(agentHints, runHints) {
+  if (modelHintsIndicateFastSku(agentHints) || modelHintsIndicateFastSku(runHints)) {
+    return { state: 'fast' };
+  }
+  const values = [
+    ...originalModelNameHintValues(agentHints),
+    ...originalModelNameHintValues(runHints),
+  ];
+  if (values.length === 0) {
+    return { state: 'pending' };
+  }
+  const unexpected = values.find((value) => value !== IMPLEMENTATION_MODEL);
+  if (unexpected) {
+    return { state: 'reject', value: unexpected };
+  }
+  return { state: 'ok' };
+}
+
+/**
+ * Stop a POST that failed the fast guard so it does not keep billing (cancel run, delete agent).
+ * @param {{ apiKey: string, agentId: string, runId?: string, fetchFn?: typeof fetch, reason: string }} params
+ * @returns {Promise<{ ok: boolean, skipped?: boolean }>}
+ */
+async function abortLaunchedCursorAgent({ apiKey, agentId, runId, fetchFn, reason }) {
+  if (!apiKey || !agentId) {
+    return { ok: false, skipped: true };
+  }
+  if (!fetchFn) {
+    console.error(
+      JSON.stringify({
+        event: 'cursor_launch_abort_skipped',
+        agent: agentId,
+        run: runId ?? null,
+        reason: 'missing fetchFn',
+      }),
+    );
+    return { ok: false, skipped: true };
+  }
+  const headers = { Authorization: `Bearer ${apiKey}` };
+  const signal = AbortSignal.timeout(ABORT_FETCH_TIMEOUT_MS);
+  try {
+    if (runId) {
+      const cancelRes = await fetchFn(`${CURSOR_API_BASE}/v1/agents/${agentId}/runs/${runId}/cancel`, {
+        method: 'POST',
+        headers,
+        signal,
+      });
+      if (!cancelRes.ok) {
+        const body = typeof cancelRes.text === 'function' ? await cancelRes.text() : '';
+        throw new Error(`cancel ${cancelRes.status}: ${body.slice(0, 200)}`);
+      }
+    }
+    const deleteRes = await fetchFn(`${CURSOR_API_BASE}/v1/agents/${agentId}`, {
+      method: 'DELETE',
+      headers,
+      signal,
+    });
+    if (!deleteRes.ok) {
+      const body = typeof deleteRes.text === 'function' ? await deleteRes.text() : '';
+      throw new Error(`delete ${deleteRes.status}: ${body.slice(0, 200)}`);
+    }
+    console.log(JSON.stringify({ event: 'cursor_launch_aborted', agent: agentId, run: runId ?? null, reason }));
+    return { ok: true };
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        event: 'cursor_launch_abort_failed',
+        agent: agentId,
+        run: runId ?? null,
+        error: String(error?.message || error),
+      }),
+    );
+    return { ok: false };
+  }
 }
 
 /**
@@ -113,7 +220,7 @@ function assertLaunchModelAllowed(modelId) {
   return modelId;
 }
 
-const DEFAULT_LAUNCH_AUDIT_ATTEMPTS = 12;
+const DEFAULT_LAUNCH_AUDIT_ATTEMPTS = 20;
 const DEFAULT_LAUNCH_AUDIT_DELAY_MS = 2000;
 
 function launchAuditRetryConfig() {
@@ -139,47 +246,75 @@ async function assertCursorLaunchServedNotFast({ apiKey, launched, fetchFn, laun
   if (process.env.CURSOR_LAUNCH_FAIL_ON_FAST === 'false') {
     return;
   }
-  const responseHints = collectModelHints(launched);
-  if (modelHintsIndicateFastSku(responseHints)) {
-    throw new Error(
-      `refusing Cursor launch (${launcher}): POST /v1/agents response indicates fast Composer SKU — see pr-review-cost-efficiency.md`,
-    );
-  }
   const agentId = launched?.agent?.id;
   const runId = launched?.run?.id;
-  if (!apiKey || !agentId || !runId) {
-    return;
-  }
-  const { attempts, delayMs } = launchAuditRetryConfig();
-  let lastReport = null;
-  for (let attempt = 1; attempt <= attempts; attempt += 1) {
-    const report = await auditCursorLaunchModel({ apiKey, agentId, runId, fetchFn });
-    lastReport = report;
-    if (modelHintsIndicateFastSku(report.modelHints)) {
+  try {
+    const responseHints = collectModelHints(launched);
+    if (modelHintsIndicateFastSku(responseHints)) {
       throw new Error(
-        `refusing Cursor launch (${launcher}): served model is composer-2.5-fast for agent ${agentId} — pipeline launch aborted`,
+        `refusing Cursor launch (${launcher}): POST /v1/agents response indicates fast Composer SKU — see pr-review-cost-efficiency.md`,
       );
     }
-    if (authoritativeLaunchModelMetadataPresent(report.modelHints)) {
-      console.log(
-        JSON.stringify({
-          event: 'cursor_launch_model_verified',
-          launcher,
-          agent: agentId,
-          run: runId,
-          attempt,
-          modelHints: report.modelHints,
-        }),
+    if (!apiKey || !agentId || !runId) {
+      throw new Error(
+        `refusing Cursor launch (${launcher}): cannot verify served model — missing apiKey, agent id, or run id after POST /v1/agents`,
       );
-      return;
     }
-    if (attempt < attempts) {
-      await sleep(delayMs);
+    const client = fetchFn ?? fetch;
+    const { attempts, delayMs } = launchAuditRetryConfig();
+    let lastReport = null;
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      const report = await auditCursorLaunchModel({ apiKey, agentId, runId, fetchFn: client });
+      lastReport = report;
+      const sku = evaluateLaunchSkuFromAgentAndRunHints(report.agentHints, report.runHints);
+      if (sku.state === 'fast') {
+        throw new Error(
+          `refusing Cursor launch (${launcher}): served model is composer-2.5-fast for agent ${agentId} — pipeline launch aborted`,
+        );
+      }
+      if (sku.state === 'reject') {
+        throw new Error(
+          `refusing Cursor launch (${launcher}): originalModelName is ${sku.value} (expected ${IMPLEMENTATION_MODEL}) for agent ${agentId}`,
+        );
+      }
+      if (sku.state === 'ok') {
+        console.log(
+          JSON.stringify({
+            event: 'cursor_launch_model_verified',
+            launcher,
+            agent: agentId,
+            run: runId,
+            attempt,
+            modelHints: report.modelHints,
+          }),
+        );
+        return;
+      }
+      if (attempt < attempts) {
+        await sleep(delayMs);
+      }
     }
+    throw new Error(
+      `refusing Cursor launch (${launcher}): could not verify non-fast served model for agent ${agentId} after ${attempts} GET attempt(s) (last keys: ${JSON.stringify(lastReport?.requests || {})}) — fail closed; originalModelName may be delayed on the API — see pr-review-cost-efficiency.md`,
+    );
+  } catch (error) {
+    const client = fetchFn ?? (typeof fetch === 'function' ? fetch : undefined);
+    if (apiKey && agentId) {
+      const abort = await abortLaunchedCursorAgent({
+        apiKey,
+        agentId,
+        runId,
+        fetchFn: client,
+        reason: String(error?.message || error),
+      });
+      if (abort.ok === false && !abort.skipped) {
+        throw new Error(
+          `${String(error?.message || error)}; cursor launch cleanup failed for agent ${agentId}`,
+        );
+      }
+    }
+    throw error;
   }
-  throw new Error(
-    `refusing Cursor launch (${launcher}): could not verify non-fast served model for agent ${agentId} after ${attempts} GET attempt(s) (last keys: ${JSON.stringify(lastReport?.requests || {})}) — fail closed; originalModelName may be delayed on the API — see pr-review-cost-efficiency.md`,
-  );
 }
 
 module.exports = {
@@ -187,6 +322,9 @@ module.exports = {
   scanRepoForForbiddenFastModelId,
   modelHintsIndicateFastSku,
   authoritativeLaunchModelMetadataPresent,
+  originalModelNameConfirmsImplementationSku,
+  evaluateLaunchSkuFromAgentAndRunHints,
+  abortLaunchedCursorAgent,
   assertLaunchModelAllowed,
   assertCursorLaunchServedNotFast,
   launchAuditRetryConfig,
