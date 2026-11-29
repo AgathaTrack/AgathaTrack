@@ -35,6 +35,10 @@ function installFetch({ pull = pullFixture(), copilotStartsAfter = Infinity, clo
   const calls = [];
   let eventPolls = 0;
   let pullPolls = 0;
+  const prevAuditAttempts = process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS;
+  const prevAuditDelay = process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS;
+  process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS = '2';
+  process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS = '0';
   const original = global.fetch;
   global.fetch = async (url, init = {}) => {
     const method = init.method || 'GET';
@@ -46,7 +50,16 @@ function installFetch({ pull = pullFixture(), copilotStartsAfter = Infinity, clo
     const json = (data, status = 200) => ({ ok: true, status, json: async () => data, text: async () => JSON.stringify(data) });
 
     if (hostname === 'api.cursor.com') {
-      return json({ agent: { id: 'a1', url: 'https://cursor.com/agents/a1' }, run: { id: 'r1' } });
+      if (method === 'POST') {
+        return json({ agent: { id: 'a1', url: 'https://cursor.com/agents/a1' }, run: { id: 'r1' } });
+      }
+      if (method === 'GET' && /\/v1\/agents\/a1\/runs\/r1$/.test(path)) {
+        return json({ id: 'r1', status: 'RUNNING' });
+      }
+      if (method === 'GET' && /\/v1\/agents\/a1$/.test(path)) {
+        return json({ id: 'a1', originalModelName: 'composer-2.5' });
+      }
+      return json({});
     }
     if (method === 'GET' && path === '/repos/o/r/pulls/7') {
       pullPolls += 1;
@@ -62,7 +75,16 @@ function installFetch({ pull = pullFixture(), copilotStartsAfter = Infinity, clo
     if (method === 'POST' && path === '/repos/o/r/issues/7/comments') return json({ id: 99 }, 201);
     return json({}, 200);
   };
-  return { calls, restore: () => { global.fetch = original; } };
+  return {
+    calls,
+    restore: () => {
+      global.fetch = original;
+      if (prevAuditAttempts === undefined) delete process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS;
+      else process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS = prevAuditAttempts;
+      if (prevAuditDelay === undefined) delete process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS;
+      else process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS = prevAuditDelay;
+    },
+  };
 }
 
 function stateBodies(calls) {
