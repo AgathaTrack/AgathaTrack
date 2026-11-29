@@ -15,6 +15,7 @@ const FAST_ID_MENTION_ALLOWLIST = new Set([
   'scripts/lib/cursor_launch_model_audit_lib.test.js',
   'scripts/lib/cursor_fast_model_ban_lib.js',
   'scripts/check_cursor_fast_model_ban.test.js',
+  'scripts/cursor_launch_model_audit.test.js',
   'docs/agent-efficiency/plans/execute-plan-v2/proof-run-results.md',
 ]);
 
@@ -41,7 +42,12 @@ function scanRepoForForbiddenFastModelId(repoRoot = path.join(__dirname, '..', '
       if (name === 'node_modules' || name === '.git') continue;
       const rel = path.posix.join(relDir.split(path.sep).join('/'), name);
       const full = path.join(repoRoot, rel);
-      const stat = fs.statSync(full);
+      let stat;
+      try {
+        stat = fs.lstatSync(full);
+      } catch {
+        continue;
+      }
       if (stat.isDirectory()) {
         walk(rel);
         continue;
@@ -50,7 +56,12 @@ function scanRepoForForbiddenFastModelId(repoRoot = path.join(__dirname, '..', '
       if (!SCAN_EXTENSIONS.has(ext)) continue;
       const relPosix = rel.split(path.sep).join('/');
       if (FAST_ID_MENTION_ALLOWLIST.has(relPosix)) continue;
-      const text = fs.readFileSync(full, 'utf8');
+      let text;
+      try {
+        text = fs.readFileSync(full, 'utf8');
+      } catch {
+        continue;
+      }
       const lines = text.split('\n');
       lines.forEach((line, index) => {
         const trimmed = line.trim();

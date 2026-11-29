@@ -84,7 +84,7 @@ fi
 
 # Refuse composer-2.5-fast (higher credit burn than composer-2.5)
 if ! (cd "$REPO_ROOT" && node -e "const { assertLaunchModelAllowed } = require('./scripts/lib/cursor_fast_model_ban_lib'); assertLaunchModelAllowed(process.argv[1]);" "$MODEL"); then
-  echo "${RED}Error: --model must not be composer-2.5-fast; use composer-2.5 (see pr-review-cost-efficiency.md)${NC}" >&2
+  echo "${RED}Error: --model must not be a fast-variant id (ids ending in -fast); use composer-2.5 (see pr-review-cost-efficiency.md)${NC}" >&2
   exit 1
 fi
 
