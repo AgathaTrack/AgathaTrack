@@ -25,7 +25,21 @@ function readBody(flags) {
   return null;
 }
 
+/** Every value of a repeatable `--<name> <value>` flag, in order (`parseFlags` keeps only the last one). */
+function repeatedFlag(argv, name) {
+  const values = [];
+  for (let i = 0; i < argv.length; i += 1) {
+    const next = argv[i + 1];
+    if (argv[i] === `--${name}` && next && !next.startsWith('--')) {
+      values.push(next);
+      i += 1;
+    }
+  }
+  return values;
+}
+
 module.exports = {
   parseFlags,
   readBody,
+  repeatedFlag,
 };

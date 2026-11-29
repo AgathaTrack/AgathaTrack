@@ -11,16 +11,27 @@ function buildMethodOwnerOnlyComment() {
   return `<!-- v2:method-owner-only -->\n${EXECUTE_PLAN_METHOD_OWNER_ONLY_MESSAGE}`;
 }
 
-/** `Method:` line of the Delivery plan section; a task with none is delivered by plain PR. */
-function deliveryMethod(body) {
+/**
+ * Lines under the `## Delivery plan` heading, up to the next heading of any level 1–4 (heading excluded).
+ * `null` when the body has no Delivery plan section. Shared by every reader of the section.
+ */
+function deliveryPlanSection(body) {
   const lines = String(body || '').split(/\r?\n/);
   const start = lines.findIndex((line) => /^#{1,4}\s*Delivery plan\s*$/i.test(line));
   if (start < 0) {
-    return 'PR';
+    return null;
   }
   const rest = lines.slice(start + 1);
   const end = rest.findIndex((line) => /^#{1,4}\s/.test(line));
-  const section = end < 0 ? rest : rest.slice(0, end);
+  return end < 0 ? rest : rest.slice(0, end);
+}
+
+/** `Method:` line of the Delivery plan section; a task with none is delivered by plain PR. */
+function deliveryMethod(body) {
+  const section = deliveryPlanSection(body);
+  if (!section) {
+    return 'PR';
+  }
   const field =
     /^\s*(?:[-*+]\s+|\d+[.)]\s+|>\s*)?\|?\s*[*_]*(?:method|mechanism)[*_]*\s*[:|][*_\s`|]*(light-plan|execute-plan|PR)(?![\w-])/i;
   for (const line of section) {
@@ -34,6 +45,7 @@ function deliveryMethod(body) {
 
 module.exports = {
   METHODS,
+  deliveryPlanSection,
   deliveryMethod,
   EXECUTE_PLAN_METHOD_OWNER_ONLY_MESSAGE,
   buildMethodOwnerOnlyComment,

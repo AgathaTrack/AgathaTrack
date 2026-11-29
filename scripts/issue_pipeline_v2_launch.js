@@ -14,6 +14,7 @@
 
 const {
   METHODS,
+  deliveryPlanSection,
   deliveryMethod,
   buildMethodOwnerOnlyComment,
   EXECUTE_PLAN_METHOD_OWNER_ONLY_MESSAGE,
@@ -234,14 +235,10 @@ function deliveryMethodProgrammeMismatch(body) {
   if (deliveryMethod(body) !== 'PR') {
     return false;
   }
-  const lines = String(body || '').split(/\r?\n/);
-  const start = lines.findIndex((line) => /^#{1,4}\s*Delivery plan\s*$/i.test(line));
-  if (start < 0) {
+  const section = deliveryPlanSection(body);
+  if (!section) {
     return false;
   }
-  const rest = lines.slice(start + 1);
-  const end = rest.findIndex((line) => /^#{1,4}\s/.test(line));
-  const section = end < 0 ? rest : rest.slice(0, end);
   const methodField =
     /^\s*(?:[-*+]\s+|\d+[.)]\s+|>\s*)?\|?\s*[*_]*(?:method|mechanism)[*_]*\s*[:|]/i;
   let phases = 0;
@@ -457,6 +454,7 @@ module.exports = {
   hasDoorbellLaunchSince,
   doorbellRingFailed,
   deriveLaunchFacts,
+  deliveryPlanSection,
   deliveryMethod,
   deliveryMethodProgrammeMismatch,
   EXECUTE_PLAN_METHOD_OWNER_ONLY_MESSAGE,

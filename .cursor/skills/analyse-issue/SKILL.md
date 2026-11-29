@@ -31,7 +31,7 @@ With `ISSUE_PIPELINE_V2=on`, the engine makes every `Stage` transition, includin
 
 ## Engine-first procedure
 
-1. **Start** — Read the issue and its comments. Add the label **`analyse-only`** (keep the other labels; for example `gh issue edit <n> --add-label analyse-only`; create the label once with `gh label create analyse-only --force` if the repository does not have it yet). It must be on the issue before the first wake, because any board tick can reach Ready. Post one comment: analyse-issue started, with the evidence link.
+1. **Start** — Read the issue and its comments. Add the label **`analyse-only`** (keep the other labels; run `node scripts/github_issue_workflow.js add-label --issue <n> --label analyse-only`; create the label once with `gh label create analyse-only --force` if the repository does not have it yet). It must be on the issue before the first wake, because any board tick can reach Ready. Post one comment: analyse-issue started, with the evidence link.
 2. **Wake** — Run the wake command above. On a Backlog issue the engine moves it to **To do** (`analyse.intake`). An issue already in To do skips that step, and its first wake posts the spec request.
 3. **Wake until the spec request exists** — Wake again. The engine posts **`v2:spec-request`** and doorbells a tier-a agent. The runner takes one action per issue per tick, so keep waking until that comment exists.
 4. **Spec leg** — If this run is the assignee (spec requested comment / assignee), follow [spec-agent](../spec-agent/SKILL.md). On completion: `finish-work` if `busy`, then **wake engine** again.
