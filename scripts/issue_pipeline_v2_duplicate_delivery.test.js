@@ -91,6 +91,54 @@ test('the duplicate hold does not apply to a hand-driven issue', () => {
   assert.notEqual(action.row, 'progress.duplicate-delivery');
 });
 
+test('two child delivery PRs linked to an umbrella parent do not set duplicate-delivery on the parent', () => {
+  const action = decide(
+    inProgress(
+      [
+        pr(501, 'main', { refsChild: 2749 }),
+        pr(502, 'main', { refsChild: 2752 }),
+      ],
+      {
+        umbrella: { children: [{ number: 2749, stage: 'In progress' }, { number: 2752, stage: 'In progress' }], blockers: [] },
+      },
+    ),
+    config,
+  );
+  assert.notEqual(action.row, 'progress.duplicate-delivery');
+});
+
+test('two direct parent delivery PRs on an umbrella still set duplicate-delivery', () => {
+  const action = decide(
+    inProgress(
+      [pr(601, 'main', { refsChild: null }), pr(602, 'main', { refsChild: null })],
+      {
+        umbrella: { children: [{ number: 2749, stage: 'In progress' }], blockers: [] },
+      },
+    ),
+    config,
+  );
+  assert.equal(action.row, 'progress.duplicate-delivery');
+});
+
+test('open child-slice PRs on an umbrella parent block resume when not busy', () => {
+  const stalled = Date.parse('2026-11-16T12:00:00Z') - config.limits.stalledInactivityHours * 60 * 60 * 1000 - 1000;
+  const action = decide(
+    inProgress([pr(701, 'main', { refsChild: 2749 })], {
+      umbrella: { children: [{ number: 2749, stage: 'In progress' }], blockers: [] },
+      delivery: {
+        busy: false,
+        engineLaunched: true,
+        lastActivityAt: stalled,
+        openLinkedPrs: 1,
+        resumed: false,
+        mergedNotFinished: false,
+      },
+    }),
+    config,
+  );
+  assert.equal(action.reason, 'progress.umbrella-child-delivery');
+});
+
 test('buildDuplicateDelivery lists the PR numbers and base', () => {
   const text = buildDuplicateDelivery({ duplicates: [{ base: 'main', numbers: [101, 102] }] });
   assert.match(text, /<!-- v2:duplicate-delivery row=progress.duplicate-delivery -->/);
