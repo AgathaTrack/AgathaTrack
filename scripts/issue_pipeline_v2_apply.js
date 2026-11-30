@@ -699,7 +699,7 @@ async function applyAction({ action: decided, ctx }) {
     }
 
     let writes = buildWrites({ action, parsed: ctx.parsed });
-  let parsedForPatch = ctx.parsed;
+    let parsedForPatch = ctx.parsed;
     const patch = {};
     if (Object.keys(writes).length > 0 || Object.prototype.hasOwnProperty.call(action, 'acceptance')) {
       if (!ctx.dryRun) {
