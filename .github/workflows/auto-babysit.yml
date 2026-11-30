@@ -1,11 +1,8 @@
 name: Auto Babysit PR
 
 # R1-scope PRs: live pipeline-claude babysit when AUTO_BABYSIT_LIVE=on (#2671).
-# PR events cannot use the main-only automation environment; a secret-less relay re-dispatches on main.
+# PR events arrive via pull-request-relay.yml → workflow_dispatch on main.
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
-    branches: [main]
   workflow_dispatch:
     inputs:
       pr_number:
@@ -15,28 +12,12 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: auto-babysit-${{ github.event.pull_request.number || inputs.pr_number || github.run_id }}
-  cancel-in-progress: true
-
 jobs:
-  relay:
-    name: auto-babysit relay
-    if: github.event_name == 'pull_request_target'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: write
-    steps:
-      - name: Dispatch on main
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: gh workflow run auto-babysit.yml --repo "$GITHUB_REPOSITORY" --ref main -f pr_number="$PR_NUMBER"
-
   babysit:
     name: Auto Babysit
-    if: github.event_name == 'workflow_dispatch'
+    concurrency:
+      group: auto-babysit-${{ inputs.pr_number }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     environment: automation
     timeout-minutes: 15

@@ -1,9 +1,12 @@
 name: Agent PR merge handler
 
+# Merged same-repo PRs to main: trusted workflow_dispatch on main (relayed from pull-request-relay.yml).
 on:
-  pull_request_target:
-    types: [closed]
-    branches: [main]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Pull request number
+        required: true
 
 permissions:
   contents: write
@@ -13,9 +16,6 @@ permissions:
 jobs:
   on-merge:
     name: Update linked issue after merge
-    if: >-
-      github.event.pull_request.merged == true &&
-      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     environment: automation
     timeout-minutes: 10
@@ -30,6 +30,7 @@ jobs:
 
       - name: Handle merged agent PR
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # In Main merge record must be bot-authored for prod notify (#2363 §5.1).
           EXECUTE_PLAN_BOT_TOKEN: ${{ secrets.EXECUTE_PLAN_BOT_TOKEN }}
@@ -39,9 +40,19 @@ jobs:
           HANDLER_MODE: pr-merged
           ISSUE_PIPELINE_V2: ${{ vars.ISSUE_PIPELINE_V2 }}
           ISSUE_PIPELINE_V2_LABEL: ${{ vars.ISSUE_PIPELINE_V2_LABEL }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
-          PR_BODY: ${{ github.event.pull_request.body }}
-          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          PR_NUMBER: ${{ inputs.pr_number }}
           UAT_COORDINATION_ISSUE: ${{ vars.UAT_COORDINATION_ISSUE }}
-        run: node .github/scripts/issue-agent-handlers.js
+        run: |
+          set -euo pipefail
+          PR_JSON=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")
+          merged=$(echo "$PR_JSON" | jq -r .merged)
+          head_repo=$(echo "$PR_JSON" | jq -r .head.repo.full_name)
+          base_ref=$(echo "$PR_JSON" | jq -r .base.ref)
+          if [ "$merged" != "true" ] || [ "$head_repo" != "$GITHUB_REPOSITORY" ] || [ "$base_ref" != "main" ]; then
+            echo "Merge handler skipped (merged=$merged head=$head_repo base=$base_ref)"
+            exit 0
+          fi
+          export PR_TITLE=$(echo "$PR_JSON" | jq -r .title)
+          export PR_BODY=$(echo "$PR_JSON" | jq -r .body)
+          export MERGE_SHA=$(echo "$PR_JSON" | jq -r .merge_commit_sha)
+          node .github/scripts/issue-agent-handlers.js
