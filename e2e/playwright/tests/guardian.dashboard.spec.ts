@@ -10,7 +10,7 @@
  * Scenario: Empty Pet Care dashboard shows first-use guidance without false alerts
  * Scenario: Global events screen shows unified list without tabs
  */
-import { test, expect } from '../fixtures/auth.fixture';
+import { test, expect, loginAs } from '../fixtures/auth.fixture';
 import { LandingPage } from '../pages/landing.page';
 import { GuardianDashboardPage } from '../pages/guardian-dashboard.page';
 import { NotificationsPage } from '../pages/notifications.page';
@@ -218,7 +218,7 @@ test.describe('Guardian dashboard', () => {
       species: 'Dog',
       vetId: vet.id,
     });
-    await loginGuardian(page, testUser.email, testUser.password);
+    await loginAs(page, testUser);
     const dashboard = new GuardianDashboardPage(page);
     await dashboard.open();
     await dashboard.expectMyPetsAndCareWithoutContacts();
