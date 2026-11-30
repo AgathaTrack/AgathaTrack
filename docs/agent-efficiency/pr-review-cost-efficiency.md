@@ -64,7 +64,7 @@ buy a second licence.
 
 | Step | Behaviour |
 |------|-----------|
-| Trigger | `pull-request-relay.yml` on `pull_request` (`opened` / `synchronize` / `reopened` → `main`, same-repo, non-draft, author `pawpet-bot` or `pawpet-claude`) re-dispatches `workflow_dispatch` on `main` (`pr-review-request.yml`); the handler re-fetches the PR via API. PR workflow YAML is never checked out on the relay path. |
+| Trigger | `pull-request-relay.yml` on `pull_request` (`opened` / `ready_for_review` / `reopened` → `main`, same-repo, non-draft, author `pawpet-bot` or `pawpet-claude`) re-dispatches `workflow_dispatch` on `main` (`pr-review-request.yml`); the handler re-fetches the PR via API. PR workflow YAML is never checked out on the relay path. |
 | 1. Request Copilot | With `OWNER_COPILOT_REQUEST_TOKEN` (owner fine-grained PAT, Pull requests: read and write). A Copilot request the ruleset already made (as the unlicensed author) is withdrawn and replaced, so Copilot reviews on the owner's licence. No owner token → straight to step 3. |
 | 2. Wait | Up to 8 min for `copilot_work_started` (issue events) or a Copilot review. The last check runs after the deadline: a PR closed or a Copilot start in the final interval stops the run. |
 | 3. Fallback | Withdraw the Copilot request and launch a **review-only** Cursor agent (`composer-2.5`, bot identity) from the PR head with `workOnCurrentBranch: false`, so any stray change lands on a new agent branch, not the PR. It posts one `COMMENT` review with inline findings marked `<!-- cursor-pr-review -->`, and must not edit, push, approve or request changes (prompt rule; the bot token itself can push). |

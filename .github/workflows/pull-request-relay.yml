@@ -40,7 +40,7 @@ jobs:
       github.event.pull_request.base.ref == 'main' &&
       github.event.pull_request.draft == false &&
       contains(fromJSON('["pawpet-bot","pawpet-claude"]'), github.event.pull_request.user.login) &&
-      contains(fromJSON('["opened","synchronize","reopened"]'), github.event.action)
+      contains(fromJSON('["opened","ready_for_review","reopened"]'), github.event.action)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
