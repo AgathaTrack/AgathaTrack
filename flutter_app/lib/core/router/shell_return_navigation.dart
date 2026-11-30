@@ -348,9 +348,7 @@ class ShellSubscreenBackButton extends StatelessWidget {
       child: IconButton(
         icon: const Icon(Icons.arrow_back),
         tooltip: label,
-        style: const ButtonStyle(
-          minimumSize: WidgetStatePropertyAll(Size(48, 48)),
-        ),
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
         onPressed: () => handleShellBack(
           context,
           returnTo: returnTo,

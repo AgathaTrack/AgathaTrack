@@ -22,10 +22,7 @@ void main() {
             ),
           ),
         ),
-        GoRoute(
-          path: '/help',
-          builder: (context, state) => const HelpScreen(),
-        ),
+        GoRoute(path: '/help', builder: (context, state) => const HelpScreen()),
       ],
       initialLocation: '/account',
     );
