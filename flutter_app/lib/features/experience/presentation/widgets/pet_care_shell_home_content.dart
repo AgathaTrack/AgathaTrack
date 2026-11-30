@@ -7,13 +7,12 @@ import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
 import '../pet_profile/utils/pet_care_dashboard_helpers.dart';
 import '../screens/pet_care/add_event_type_picker_sheet.dart';
 import '../screens/pet_care/pet_care_my_pets_section.dart';
-import '../../../people/people.dart';
 import '../screens/pet_care/pet_care_planned_absence_section.dart';
 import '../screens/pet_care/pet_care_upcoming_events_section.dart';
 import '../screens/pet_care/pet_care_dashboard_contextual_slot_section.dart';
 import 'pet_care_operations_desk_layout.dart';
 
-/// Guardian dashboard body: My Pets, Care Actions, Away Planning, My Vets.
+/// Guardian dashboard body: My Pets, Care Actions, Away Planning.
 class PetCareShellHomeContent extends ConsumerWidget {
   const PetCareShellHomeContent({
     super.key,
@@ -81,9 +80,6 @@ class PetCareShellHomeContent extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   PetCareOperationsDeskLayout(
-                    useWideLayout:
-                        constraints.maxWidth >=
-                        PetCareOperationsDeskLayout.wideBreakpoint,
                     contextualSection: PetCareDashboardContextualSlotSection(
                       pets: shellPets,
                       petIds: shellPetIds,
@@ -104,7 +100,6 @@ class PetCareShellHomeContent extends ConsumerWidget {
                       onAddEvent: () =>
                           showAddEventTypePickerSheet(context, pets: shellPets),
                     ),
-                    vetsSection: const PeopleDeskModule(),
                   ),
                 ],
               ),

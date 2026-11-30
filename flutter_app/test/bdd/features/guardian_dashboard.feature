@@ -5,10 +5,11 @@ Feature: Pet Care dashboard
 
   @implemented
   @P0
-  Scenario: Dashboard shows exactly three sections
+  Scenario: Dashboard shows My Pets and Care Actions without a Contacts section
     Given I am signed in as a guardian with pets, due health entries, and vets
     When I view the Pet Care dashboard
-    Then I should see "MY PETS", "CARE ACTIONS", and "Veterinary team" sections only
+    Then I should see "MY PETS" and "CARE ACTIONS" sections
+    And I should not see a "CONTACTS" section on the dashboard
 
   @implemented
   @P0
@@ -52,11 +53,11 @@ Feature: Pet Care dashboard
 
   @implemented
   @P1
-  Scenario: Veterinary team preview reaches linked vet details
+  Scenario: Contacts are reachable from navigation rather than the dashboard
     Given I am signed in as a guardian with a linked veterinarian
     When I view the Pet Care dashboard
-    Then I should see the veterinarian and linked-pet count
-    And I should be able to open the veterinarian detail screen
+    Then I should not see a Contacts section on the dashboard
+    And I should be able to open the veterinarian from the Contacts page
 
   @implemented
   @P1

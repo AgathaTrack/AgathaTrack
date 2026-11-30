@@ -13,6 +13,7 @@
 import { test, expect, loginAs } from '../fixtures/auth.fixture';
 import { GuardianDashboardPage } from '../pages/guardian-dashboard.page';
 import { PeoplePage } from '../pages/people.page';
+import { PetListPage } from '../pages/pet-list.page';
 import {
   acceptHouseholdInviteByCode,
   createHousehold,
@@ -219,7 +220,7 @@ test.describe('People core journeys @people', () => {
     }).toPass({ timeout: 30_000 });
   });
 
-  test('@smoke-ci @smoke-uat @P1 desk vet and carer cards open person detail', async ({ page }) => {
+  test('@smoke-ci @smoke-uat @P1 Contacts vet card opens person detail from navigation', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await prepareLiveApiAccess(page, baseURL());
     const user = await signupUser(baseURL());
@@ -232,10 +233,14 @@ test.describe('People core journeys @people', () => {
     });
     await loginAs(page, user);
 
+    // The dashboard no longer previews vets (D-desk-12); Contacts is reached from navigation.
     const dashboard = new GuardianDashboardPage(page);
     await dashboard.expectLoaded();
-    await dashboard.expectVetVisible('Desk Vet Card');
-    await dashboard.openVet('Desk Vet Card');
+    await dashboard.expectMyPetsAndCareWithoutContacts();
+    await new PetListPage(page).openVets();
+    const people = new PeoplePage(page);
+    await people.expectLoaded();
+    await people.openVetDetail('Desk Vet Card');
     await waitForFlutterRoutePattern(page, /\/pc\/people\/[^/?]+/, 30_000);
   });
 });

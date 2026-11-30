@@ -149,10 +149,12 @@ Shell and section chrome on `/pc/home` (medium+ viewports) without redesigning r
 | **D-desk-4** | No phantom “All …” links — same gating as today. | locked |
 | **D-desk-5** | Open canvas default; no tinted `GuardianDeskSectionCard` shells except Care preview `petCareLight` and optional Fostering org tint. | locked |
 | **D-desk-6** | Pets hero rail may omit PETS eyebrow when the rail is the anchor. | locked |
-| **D-desk-7** | Dashboard max width **1120px**, centered; horizontal padding 16 / 24 / 32 by breakpoint. | locked |
+| **D-desk-7** | Dashboard max width **1120px**, floated to the start edge (left in LTR) beside the navigation, not centred; horizontal padding 16 / 24 / 32 by breakpoint is the gap to the navigation. Applies to the Pet Care dashboard and the desk preview. | locked |
 | **D-desk-8** | Sidebar active state: one primary channel (colour + optional slim left bar). | locked |
 | **D-desk-9** | Out of scope: row component redesign; shell-wide max width on every route; create actions in section headers. | locked |
 | **D-desk-10** | Optional non-interactive sketch overlays on wide web only (`assets/dashboard/dashboard-deco-*.png`); `ExcludeSemantics` + `IgnorePointer`. | locked |
+| **D-desk-11** | Dashboard sections stack in one column at every viewport width, all inside the D-desk-7 box (the two-column desk is removed; the top contextual section is inside the box too). | locked |
+| **D-desk-12** | Contacts (vet team and trusted carers) is removed from the Pet Care dashboard only. Contacts stays available from navigation (`/pc/people`). | locked |
 
 | Width | Nav surface | Canvas | Section chrome |
 |-------|-------------|--------|----------------|

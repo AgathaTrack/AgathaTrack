@@ -131,11 +131,11 @@ existing full pet, event, vet, and notification workflows.
 
 | Pri | Behaviour | Gherkin scenario | Playwright | Status |
 |-----|-----------|------------------|------------|--------|
-| P0 | Three management sections | Dashboard shows exactly three sections | `guardian.dashboard.spec.ts` | ✅ |
+| P0 | Management sections | Dashboard shows My Pets and Care Actions without a Contacts section | `guardian.dashboard.spec.ts` | ✅ |
 | P0 | Today orientation | Today orientation prioritises attention above the management sections | `guardian.dashboard.spec.ts` | ✅ |
 | P0 | Bounded pet preview | My Pets preview is capped at four with an All Pets destination | `guardian.dashboard.spec.ts` | ✅ |
 | P0 | Care priority and action | Care preview orders overdue, due today, and upcoming items; Care preview supports completion and undo | `guardian.dashboard.spec.ts` | ✅ |
-| P1 | Vet hand-off | Care team preview reaches linked vet details | `guardian.dashboard.spec.ts` | ✅ |
+| P1 | Contacts navigation | Contacts are reachable from navigation rather than the dashboard | `guardian.dashboard.spec.ts` | ✅ |
 | P1 | Truthful first use | Empty Pet Care dashboard shows first-use guidance without false alerts | `guardian.dashboard.spec.ts` | ✅ |
 | P1 | Global notification hand-off | Pending foster placement surfaces as a notification, not a dashboard banner | `guardian.dashboard.spec.ts` | ✅ |
 | P1 | Full Events continuity | Global events screen shows unified list without tabs; Global events screen supports pet and cohort filters | `guardian.dashboard.spec.ts` | ✅ |

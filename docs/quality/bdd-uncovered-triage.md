@@ -14,7 +14,7 @@ Regenerate the uncovered list with `node e2e/scripts/check_bdd_coverage.js --rep
 | Feature | Scenario | Decision | Notes |
 |---------|----------|----------|-------|
 | away_planning.feature | Guardian assigns a contact carer on the away plan page | **implement** | CARE E+F landed; extend away-plan Playwright coverage |
-| guardian_dashboard.feature | Dashboard shows exactly three sections | **implement** | Pet Care dashboard IA; add to `guardian.dashboard.spec.ts` |
+| guardian_dashboard.feature | Dashboard shows My Pets and Care Actions without a Contacts section | **implemented** | Renamed with the Contacts removal from the dashboard; covered in `guardian.dashboard.spec.ts` |
 | health_tracking.feature | Adding a photo attachment to a health entry | **implement** | Care Item / health entry flows |
 | health_tracking.feature | Viewing all health entries in the dashboard | **implement** | |
 | health_tracking.feature | Grouping entries by due date | **implement** | |

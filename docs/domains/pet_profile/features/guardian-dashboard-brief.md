@@ -32,7 +32,8 @@ The dashboard should include the following primary sections:
 
 - My Pets
 - Upcoming Pet Events
-- My Vets
+
+> **2026-11-30 (D-desk-12):** The **My Vets** preview is removed from the Pet Care dashboard. Vets are managed from **Contacts**, reached from navigation. The My Vets rows below and the Veterinary team section describe the Contacts page, not the dashboard.
 
 Notifications should be treated as a global cross-domain layer accessed from the header, not as a core content block inside the Pet Care dashboard [web:50][web:52][web:60][web:76].
 
@@ -56,7 +57,7 @@ The Pet Care dashboard should use this navigation logic:
 |---|---|---|---|
 | My Pets | Preview of pet list | All Pets | Add a pet, Bulk share |
 | Upcoming Pet Events | Preview of next events | All Events | Add an event |
-| My Vets | Preview of vet list | All Vets | Add a vet |
+| My Vets | Not on the dashboard (D-desk-12); vets live in Contacts | All Vets (Contacts) | Add a vet |
 
 Management actions should generally live in the dedicated screens or object-level views rather than in the dashboard preview itself. The dashboard should remain light and scannable.
 
@@ -145,6 +146,8 @@ The existing Events screen already exists and does not need a major redesign as 
 
 ## Veterinary team
 
+> **Placement (D-desk-12):** this section is no longer a Pet Care dashboard section. It applies to the Contacts page only.
+
 ### Purpose
 
 This section provides quick access to veterinary clinics and care teams associated with the guardian’s pets. It should feel relational and calm — a practical care-team preview rather than a dense admin table.
@@ -180,7 +183,7 @@ Bulk vet management is not needed at this stage. Edit and delete should be objec
 
 ## Section symmetry rules
 
-The dashboard should apply a consistent preview-to-full-screen structure across all three sections. This symmetry is intentional and should guide both UX and implementation.
+The dashboard should apply a consistent preview-to-full-screen structure across its sections (My Pets and Upcoming Pet Events; the My Vets preview was removed by D-desk-12). This symmetry is intentional and should guide both UX and implementation.
 
 The general model is:
 
