@@ -1,0 +1,88 @@
+name: Pull request event relay
+
+# Secret-less PR-event relays on trusted `pull_request` (never `pull_request_target`).
+# Each job re-dispatches the handler's `workflow_dispatch` on `main`; handlers re-fetch PR metadata via API.
+# Policy: #2478 Phase 2 — driver, pr-review-request, auto-babysit, merge handler.
+on:
+  pull_request:
+    types:
+      - opened
+      - ready_for_review
+      - converted_to_draft
+      - synchronize
+      - closed
+      - reopened
+
+permissions:
+  contents: read
+
+jobs:
+  driver:
+    name: execute-plan-driver relay
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(fromJSON('["opened","ready_for_review","converted_to_draft","synchronize","closed"]'),
+        github.event.action)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch driver on main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run execute-plan-driver.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+  pr-review-request:
+    name: pr-review-request relay
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.draft == false &&
+      contains(fromJSON('["pawpet-bot","pawpet-claude"]'), github.event.pull_request.user.login) &&
+      contains(fromJSON('["opened","synchronize","reopened"]'), github.event.action)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch on main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh workflow run pr-review-request.yml --repo "$GITHUB_REPOSITORY" --ref main -f pr_number="$PR_NUMBER"
+
+  auto-babysit:
+    name: auto-babysit relay
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.base.ref == 'main' &&
+      contains(fromJSON('["opened","synchronize","reopened"]'), github.event.action)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch on main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh workflow run auto-babysit.yml --repo "$GITHUB_REPOSITORY" --ref main -f pr_number="$PR_NUMBER"
+
+  merge-handler:
+    name: issue-agent-pr-merge relay
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.action == 'closed' &&
+      github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch merge handler on main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh workflow run issue-agent-pr-merge.yml --repo "$GITHUB_REPOSITORY" --ref main -f pr_number="$PR_NUMBER"

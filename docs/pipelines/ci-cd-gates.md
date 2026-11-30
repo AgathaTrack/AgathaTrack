@@ -608,6 +608,8 @@ GitHub blocks `pull_request_target` in public repositories from **2026-12-02** u
 
 **Decision:** CI-GATE-D-015 — Phase 1b pins third-party actions to commit SHAs on deploy and secret-consumer workflows only; `appleboy/ssh-action` pins (including `script_path` guards) remain on the UAT deploy shellcheck script as an additional deploy safety check ([#2478](https://github.com/AgathaTrack/AgathaTrack/issues/2478)).
 
+**Decision:** CI-GATE-D-016 — Phase 2 consolidates PR-event relays into `pull-request-relay.yml` on `pull_request` (driver, `pr-review-request`, `auto-babysit`, merge handler). Relay jobs hold `actions: write` only; secret-bearing handlers stay on `workflow_dispatch` + `automation` on `main`. `execute-plan-scope` remains on `pull_request_target` until Phase 3 ([#2478](https://github.com/AgathaTrack/AgathaTrack/issues/2478)).
+
 ---
 
 ## Document maintenance
