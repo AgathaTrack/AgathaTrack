@@ -105,8 +105,8 @@ class CareCalendarDayRow extends ConsumerWidget {
     final family =
         CareFamilyWire.fromWire(item.careFamily) ??
         (entry == null ? CareFamily.other : inferCareFamily(entry));
-    // The API always sends a date; the parse fallback only guards bad input.
-    final date = parseCalendarDate(item.scheduledDate) ?? _today();
+    // An unparseable date is shown without a date and gets no Done tick.
+    final date = parseCalendarDate(item.scheduledDate);
     final status = careOccurrenceStatusFromApi(item.displayStatus);
     final statusLabel = careOccurrenceStatusText(
       l,
@@ -119,17 +119,19 @@ class CareCalendarDayRow extends ConsumerWidget {
     final recurrence = item.recurrence;
     // An unknown cadence is left out rather than shown as "Does not repeat".
     final frequency = healthFrequencyFromWire(recurrence?.frequency);
-    final subtitle = [
-      if (row.petName.isNotEmpty) row.petName,
-      careFamilyLabel(l, family),
-      if (recurrence != null && frequency != null)
-        formatRecurrenceSummaryFor(
-          l,
-          frequency: frequency,
-          interval: recurrence.interval,
-          repeatEndDate: recurrence.repeatEndDate,
-        ),
-    ].join(' · ');
+    final subtitle = careRowSubtitle(
+      l,
+      family: family,
+      petName: row.petName.isNotEmpty ? row.petName : null,
+      cadence: recurrence != null && frequency != null
+          ? formatRecurrenceSummaryFor(
+              l,
+              frequency: frequency,
+              interval: recurrence.interval,
+              repeatEndDate: recurrence.repeatEndDate,
+            )
+          : null,
+    );
     final label = [
       if (row.petName.isNotEmpty) row.petName,
       item.name,
@@ -141,7 +143,7 @@ class CareCalendarDayRow extends ConsumerWidget {
     final semanticLabel = occurrenceId == null
         ? label
         : '$label. ${l.careRowOpensItem}';
-    final occurrence = occurrenceId == null
+    final occurrence = occurrenceId == null || date == null
         ? null
         : OpenOccurrence(
             id: occurrenceId,
@@ -225,9 +227,4 @@ HealthEntry? _entryFor(List<HealthEntry>? entries, String healthEntryId) {
     if (entry.id == healthEntryId) return entry;
   }
   return null;
-}
-
-DateTime _today() {
-  final now = DateTime.now();
-  return DateTime(now.year, now.month, now.day);
 }
