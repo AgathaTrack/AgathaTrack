@@ -7,7 +7,7 @@ void main() {
   group('AppColorTokens.danger contrast', () {
     const minRatio = 4.5;
 
-  final pairs = <(Color foreground, Color background, String label)>[
+    final pairs = <(Color foreground, Color background, String label)>[
       (AppColorTokens.danger, AppColorTokens.inverse, 'inverse'),
       (AppColorTokens.danger, AppColorTokens.surface, 'surface'),
       (AppColorTokens.danger, AppColorTokens.background, 'background'),
