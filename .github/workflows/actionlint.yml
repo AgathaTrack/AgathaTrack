@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/**'
       - '.github/actions/**'
+      - 'scripts/ci/check_workflow_top_level_permissions.js'
 
 permissions:
   contents: read
@@ -22,6 +23,9 @@ jobs:
 
       - name: Run actionlint
         run: ./actionlint -color
+
+      - name: Require top-level workflow permissions
+        run: node scripts/ci/check_workflow_top_level_permissions.js
 
       - name: Install shellcheck
         run: sudo apt-get update && sudo apt-get install -y shellcheck

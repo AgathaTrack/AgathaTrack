@@ -12,6 +12,9 @@ env:
   # Phase B (documentation migration): blocking gate on integration before integration→main.
   DOCS_GATE_MODE: block
 
+permissions:
+  contents: read
+
 jobs:
   docs-declaration:
     name: Docs declaration
