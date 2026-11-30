@@ -3,6 +3,7 @@ import { expect } from '@playwright/test';
 import {
   dashboardSectionGroup,
   escapeRegExp,
+  PEOPLE_HUB_SECTION_NAME,
   flutterGotoUrl,
   petCardByName,
   petCardHiddenLocator,
@@ -122,7 +123,7 @@ export class GuardianDashboardPage {
   async expectMyPetsAndCareWithoutContacts(): Promise<void> {
     await expect(this.section(/My Pets|Mes animaux/i)).toBeVisible();
     await expect(this.section(/CARE ACTIONS|SOINS/i)).toBeVisible();
-    await expect(this.page.getByRole('group', { name: /^Contacts$/i })).not.toBeVisible();
+    await expect(this.section(PEOPLE_HUB_SECTION_NAME)).not.toBeVisible();
   }
 
   async expectNoHorizontalOverflow(): Promise<void> {

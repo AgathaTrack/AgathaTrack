@@ -226,6 +226,8 @@ test.describe('Guardian dashboard', () => {
     const people = new PeoplePage(page);
     await people.expectLoaded();
     await people.expectVetVisible('Dr. Desk');
+    await people.openVetDetail('Dr. Desk');
+    await waitForFlutterRoutePattern(page, /\/pc\/people\/[^/?]+/, 30_000);
   });
 
   test('Empty Pet Care dashboard gives a truthful Care state without false alerts', async ({ page, testUser }) => {
