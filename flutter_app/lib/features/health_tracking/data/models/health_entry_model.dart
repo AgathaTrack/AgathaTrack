@@ -246,22 +246,6 @@ class HealthEntryModel extends HealthEntry {
     }
   }
 
-  static HealthFrequency _parseFrequency(String value) {
-    switch (value) {
-      case 'once':
-        return HealthFrequency.once;
-      case 'daily':
-        return HealthFrequency.daily;
-      case 'weekly':
-        return HealthFrequency.weekly;
-      case 'monthly':
-        return HealthFrequency.monthly;
-      case 'yearly':
-        return HealthFrequency.yearly;
-      case 'custom':
-        return HealthFrequency.custom;
-      default:
-        return HealthFrequency.once;
-    }
-  }
+  static HealthFrequency _parseFrequency(String value) =>
+      healthFrequencyFromWire(value) ?? HealthFrequency.once;
 }

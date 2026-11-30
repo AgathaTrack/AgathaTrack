@@ -215,11 +215,11 @@ class CareCalendarDayCell extends StatelessWidget {
     );
   }
 
-  void _onTap(
+  Future<void> _onTap(
     BuildContext context,
     String iso,
     List<({String petId, String petName, CareCalendarItem item})> rows,
-  ) {
+  ) async {
     if (rows.length == 1 && rows.first.item.isMaterialised) {
       final item = rows.first.item;
       openOccurrenceScreen(
@@ -231,7 +231,7 @@ class CareCalendarDayCell extends StatelessWidget {
       );
       return;
     }
-    showModalBottomSheet<void>(
+    final succeeded = await showModalBottomSheet<bool>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => CareCalendarDaySheet(
@@ -239,7 +239,13 @@ class CareCalendarDayCell extends StatelessWidget {
         rows: rows,
         fallbackPetId: petId,
         asOfByPetId: asOfByPetId,
+        returnContext: context,
       ),
     );
+    // A failure snackbar offers Retry, which needs the sheet. Once the sheet
+    // closes without a success, drop that offer rather than leave it dead.
+    if (succeeded != true && context.mounted) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    }
   }
 }

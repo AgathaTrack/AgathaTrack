@@ -16,11 +16,16 @@ import '../care_calendar_multi_pet_loader.dart';
 /// Day sheet for a multi-item calendar day (D-CAL-011). Rows are the agenda's
 /// own row skin ([CareActionRow] + the shared status text and treatment), so
 /// a change to the agenda row changes the day sheet too.
+///
+/// It pops with `true` only when a Done succeeds; any other close returns
+/// null, so the calendar can clear a failure snackbar whose retry the sheet
+/// can no longer serve.
 class CareCalendarDaySheet extends StatelessWidget {
   const CareCalendarDaySheet({
     super.key,
     required this.date,
     required this.rows,
+    required this.returnContext,
     this.fallbackPetId,
     this.asOfByPetId = const {},
   });
@@ -29,8 +34,13 @@ class CareCalendarDaySheet extends StatelessWidget {
   final List<({String petId, String petName, CareCalendarItem item})> rows;
   final String? fallbackPetId;
 
+  /// The calendar's own context. It stays mounted while the sheet is open and
+  /// after it closes, so a Done that redirects can still navigate.
+  final BuildContext returnContext;
+
   /// Each pet's as-of calendar day (the calendar response's `as_of.date`), used
-  /// for the same "omit the date when it is today" rule as the agenda.
+  /// for the same "omit the date when it is today" rule as the agenda. A pet
+  /// without one shows the date.
   final Map<String, DateTime> asOfByPetId;
 
   @override
@@ -51,7 +61,8 @@ class CareCalendarDaySheet extends StatelessWidget {
                   child: CareCalendarDayRow(
                     row: row,
                     fallbackPetId: fallbackPetId,
-                    today: asOfByPetId[row.petId] ?? _today(),
+                    today: asOfByPetId[row.petId],
+                    returnContext: returnContext,
                   ),
                 ),
             ],
@@ -68,13 +79,18 @@ class CareCalendarDayRow extends ConsumerWidget {
     super.key,
     required this.row,
     required this.today,
+    required this.returnContext,
     this.fallbackPetId,
   });
 
   final ({String petId, String petName, CareCalendarItem item}) row;
 
-  /// The pet's as-of day; the date is omitted from the status when it is today.
-  final DateTime today;
+  /// The pet's as-of day; the date is omitted from the status when it is
+  /// today. Null when the pet has no as-of day, so the date is shown.
+  final DateTime? today;
+
+  /// See [CareCalendarDaySheet.returnContext].
+  final BuildContext returnContext;
   final String? fallbackPetId;
 
   @override
@@ -89,7 +105,8 @@ class CareCalendarDayRow extends ConsumerWidget {
     final family =
         CareFamilyWire.fromWire(item.careFamily) ??
         (entry == null ? CareFamily.other : inferCareFamily(entry));
-    final date = parseCalendarDate(item.scheduledDate) ?? today;
+    // The API always sends a date; the parse fallback only guards bad input.
+    final date = parseCalendarDate(item.scheduledDate) ?? _today();
     final status = careOccurrenceStatusFromApi(item.displayStatus);
     final statusLabel = careOccurrenceStatusText(
       l,
@@ -100,13 +117,15 @@ class CareCalendarDayRow extends ConsumerWidget {
       formatDate: formatHealthEntryStatusDate,
     );
     final recurrence = item.recurrence;
+    // An unknown cadence is left out rather than shown as "Does not repeat".
+    final frequency = healthFrequencyFromWire(recurrence?.frequency);
     final subtitle = [
       if (row.petName.isNotEmpty) row.petName,
       careFamilyLabel(l, family),
-      if (recurrence != null)
+      if (recurrence != null && frequency != null)
         formatRecurrenceSummaryFor(
           l,
-          frequency: _frequencyFromWire(recurrence.frequency),
+          frequency: frequency,
           interval: recurrence.interval,
           repeatEndDate: recurrence.repeatEndDate,
         ),
@@ -167,41 +186,37 @@ class CareCalendarDayRow extends ConsumerWidget {
     );
   }
 
-  /// Done goes through the same completion flow as the agenda. The calendar
-  /// reloads after any outcome; the sheet closes on success only, since its
-  /// rows are a snapshot that is stale once the occurrence is done.
+  /// Done goes through the same completion flow as the agenda, with the same
+  /// decision (`decideDone`). A decision that opens another screen closes the
+  /// sheet first and runs from [returnContext]. Otherwise the sheet stays open
+  /// until a Done succeeds, so a failed Done keeps its retry context.
   Future<void> _done(
     BuildContext context,
     WidgetRef ref,
     CareItemSchedule schedule,
     OpenOccurrence occurrence,
-  ) {
-    return ref
-        .read(careCompletionFlowProvider)
-        .done(
-          context,
-          schedule: schedule,
-          occurrence: occurrence,
-          source: CareCommandSource.careCalendar,
-          // Reload runs for every outcome; the sheet closes only on success,
-          // so a failed Done keeps the sheet and its retry context.
-          onChanged: () async {
-            await ref.read(careDataChangedProvider)();
-            ref.invalidate(careCalendarMultiPetProvider);
-          },
-          onSucceeded: () async {
-            if (context.mounted) Navigator.of(context).maybePop();
-          },
-          ref: ref,
-        );
+  ) async {
+    final flow = ref.read(careCompletionFlowProvider);
+    final decision = decideDone(schedule, occurrence: occurrence);
+    final redirects =
+        decision is DoneOpensCareItem || decision is DoneOpensOccurrence;
+    if (redirects) Navigator.of(context).pop();
+    await flow.done(
+      redirects ? returnContext : context,
+      schedule: schedule,
+      occurrence: occurrence,
+      source: CareCommandSource.careCalendar,
+      // Reload runs for every outcome, so the calendar stays current.
+      onChanged: () async {
+        await ref.read(careDataChangedProvider)();
+        ref.invalidate(careCalendarMultiPetProvider);
+      },
+      onSucceeded: () async {
+        if (context.mounted) Navigator.of(context).pop(true);
+      },
+      ref: ref,
+    );
   }
-}
-
-HealthFrequency _frequencyFromWire(String wire) {
-  return HealthFrequency.values.firstWhere(
-    (f) => f.name == wire,
-    orElse: () => HealthFrequency.once,
-  );
 }
 
 HealthEntry? _entryFor(List<HealthEntry>? entries, String healthEntryId) {

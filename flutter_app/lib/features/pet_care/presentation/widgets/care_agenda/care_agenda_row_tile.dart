@@ -35,7 +35,7 @@ String careOccurrenceStatusText(
   required CareOccurrenceStatus? status,
   required DateTime date,
   String? time,
-  required DateTime today,
+  required DateTime? today,
   required String Function(DateTime date) formatDate,
 }) {
   final word = switch (status) {
@@ -44,7 +44,8 @@ String careOccurrenceStatusText(
     CareOccurrenceStatus.due => l.careStatusDue,
     _ => l.careStatusComingUp,
   };
-  final isToday = date == today;
+  // Without a known as-of day the date is always shown, never guessed.
+  final isToday = today != null && date == today;
   final when = [if (!isToday) formatDate(date), ?time].join(' · ');
   return when.isEmpty ? word : '$word · $when';
 }
