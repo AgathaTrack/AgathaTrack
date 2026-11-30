@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_color_tokens.dart';
+import 'app_font_families.dart';
 import 'experience_colors.dart';
 
 /// Material 3 theme — warm neutrals, guardian plum default primary.
@@ -56,9 +57,14 @@ class AppTheme {
       surfaceContainerLowest: AppColorTokens.background,
     );
 
+    final textTheme = _productTextTheme();
+
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
+      fontFamily: AppFontFamilies.sans,
+      textTheme: textTheme,
+      primaryTextTheme: textTheme,
       scaffoldBackgroundColor: AppColorTokens.background,
       extensions: const [ExperienceColors.light],
       appBarTheme: const AppBarTheme(
@@ -216,5 +222,29 @@ class AppTheme {
         }),
       ),
     );
+  }
+
+  static TextTheme _productTextTheme() {
+    final base = Typography.material2021(
+      platform: TargetPlatform.android,
+    ).black;
+    TextStyle? withDisplay(TextStyle? style) => style?.copyWith(
+      fontFamily: AppFontFamilies.display,
+      fontWeight: FontWeight.w400,
+    );
+
+    return base
+        .apply(
+          fontFamily: AppFontFamilies.sans,
+          bodyColor: AppColorTokens.body,
+          displayColor: AppColorTokens.heading,
+        )
+        .copyWith(
+          displayLarge: withDisplay(base.displayLarge),
+          displayMedium: withDisplay(base.displayMedium),
+          displaySmall: withDisplay(base.displaySmall),
+          headlineLarge: withDisplay(base.headlineLarge),
+          headlineMedium: withDisplay(base.headlineMedium),
+        );
   }
 }
