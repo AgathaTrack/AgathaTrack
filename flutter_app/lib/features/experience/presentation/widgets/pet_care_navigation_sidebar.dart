@@ -156,12 +156,11 @@ class _SidebarDestinationTile extends StatelessWidget {
                   Expanded(
                     child: Text(
                       label,
-                      style: TextStyle(
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         color: color,
                         fontWeight: selected
                             ? FontWeight.w700
                             : FontWeight.w500,
-                        fontSize: 14,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

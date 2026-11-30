@@ -184,10 +184,12 @@ class HealthEntryStatusLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final textStyle = (style ?? theme.textTheme.bodySmall)?.copyWith(
+    final base = compact
+        ? theme.textTheme.labelSmall
+        : theme.textTheme.bodySmall;
+    final textStyle = (style ?? base)?.copyWith(
       color: treatment.foregroundColor,
       fontWeight: FontWeight.w600,
-      fontSize: compact ? 11 : null,
     );
 
     final icon = Icon(
