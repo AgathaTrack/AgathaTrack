@@ -11,7 +11,14 @@ import 'package:pet_profile_app/features/health_tracking/domain/entities/health_
 import 'package:pet_profile_app/features/pet_profile/domain/entities/pet.dart';
 import 'package:pet_profile_app/features/pet_profile/presentation/controllers/pet_list_controller.dart';
 import 'package:pet_profile_app/features/pet_profile/presentation/providers/pet_providers.dart';
+import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/pet_care_dashboard_contextual_providers.dart';
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/pet_care_my_pets_section.dart';
+import 'package:pet_profile_app/features/care_intelligence/domain/entities/care_recommendation.dart';
+import 'package:pet_profile_app/features/care_intelligence/domain/entities/care_safeguard.dart';
+import 'package:pet_profile_app/features/pet_care/presentation/providers/pet_care_presentation_providers.dart';
+import 'package:pet_profile_app/features/pet_care/progression/domain/entities/care_pending_moment.dart';
+import 'package:pet_profile_app/features/pet_care/progression/domain/repositories/care_progression_moments_repository.dart';
+import 'package:pet_profile_app/features/pet_profile/domain/entities/care_family.dart';
 import 'package:pet_profile_app/features/pet_care/context/presentation/away_planning_dashboard_tile_state.dart';
 import 'package:pet_profile_app/features/pet_care/context/presentation/providers/care_context_providers.dart';
 import 'package:pet_profile_app/features/health_tracking/presentation/providers/health_providers.dart';
@@ -20,6 +27,19 @@ import 'package:pet_profile_app/features/people/domain/entities/roster.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 
 import '../../../../helpers/fakes.dart';
+
+/// Stub so milestone-card tests never reach the real acknowledgement endpoint.
+class _NoopMomentsRepository implements CareProgressionMomentsRepository {
+  @override
+  Future<CarePendingMomentsResponse> getPendingMoments(String petId) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> acknowledgePresented({
+    required String petId,
+    required String bundleId,
+  }) async {}
+}
 
 void main() {
   final pets = List.generate(
@@ -32,6 +52,8 @@ void main() {
     HealthEntriesNotifier? healthNotifier,
     Locale? locale,
     TextScaler textScaler = TextScaler.noScaling,
+    AsyncValue<PetCareDashboardContextualSlot?>? contextualSlot,
+    CareProgressionMomentsRepository? momentsRepository,
   }) {
     final list = petList ?? pets;
     final resolvedHealthNotifier =
@@ -53,6 +75,14 @@ void main() {
         awayPlanningDashboardTileProvider.overrideWith(
           (ref) async => AwayPlanningDashboardTileState.prompt,
         ),
+        if (momentsRepository != null)
+          careProgressionMomentsRepositoryProvider.overrideWithValue(
+            momentsRepository,
+          ),
+        if (contextualSlot != null)
+          petDashboardCareContextualSlotProvider.overrideWith(
+            (ref, petIds) => contextualSlot,
+          ),
       ],
       child: MaterialApp(
         locale: locale,
@@ -104,6 +134,125 @@ void main() {
     expect(find.text('Pending foster placements'), findsNothing);
     expect(find.text('Pending Shares'), findsNothing);
     expect(find.byKey(const Key('pet_care_today_orientation')), findsNothing);
+  });
+
+  /// Each slot card must sit inside the capped desk column and share its left
+  /// edge, so it lines up with the pet rail and sections below.
+  void expectBoxedToDeskColumn(WidgetTester tester, Finder card) {
+    final columnFinder = find.byKey(
+      const Key('pet_care_operations_desk_content'),
+    );
+    expect(
+      tester.getSize(card).width,
+      lessThanOrEqualTo(PetCareOperationsDeskLayout.maxContentWidth),
+    );
+    expect(tester.getTopLeft(card).dx, tester.getTopLeft(columnFinder).dx);
+  }
+
+  testWidgets(
+    'Agatha suggestion card is boxed to the desk column, not the viewport',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1440, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        buildDashboard(
+          contextualSlot: AsyncData(
+            PetCareDashboardSuggestionSlot(
+              petId: 'pet-0',
+              recommendation: const CareRecommendation(
+                id: 'rec-slot',
+                petId: 'pet-0',
+                careFamily: CareFamily.weightMonitoring,
+                suggestionKey: 'weight_monitoring_rhythm',
+                status: CareRecommendationStatus.pending,
+                engineVersion: '1.0.0',
+                knowledgeVersion: '1.0.0',
+                suggestedName: 'Weight check',
+                suggestedFrequency: 'yearly',
+                suggestedFrequencyInterval: 1,
+                rationaleKey: 'careSuggestionWeightMonitoringWhy',
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expectBoxedToDeskColumn(
+        tester,
+        find.byKey(const Key('care_suggestion_card_rec-slot')),
+      );
+    },
+  );
+
+  testWidgets('safeguard card is boxed to the desk column', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1440, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      buildDashboard(
+        contextualSlot: AsyncData(
+          PetCareDashboardSafeguardSlot(
+            petId: 'pet-0',
+            petName: 'Pet 0',
+            safeguard: CareSafeguard(
+              id: 'sg-dash',
+              petId: 'pet-0',
+              safeguardType: 'weight_change',
+              safeguardKey: 'unexplained_material_decline',
+              status: 'active',
+              policyVersion: '1.0.0',
+              copyKey: 'careSafeguardWeightTrendDown',
+              evidence: const {'direction': 'down', 'delta_pct': 25.0},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expectBoxedToDeskColumn(
+      tester,
+      find.byKey(const Key('care_safeguard_card_sg-dash')),
+    );
+  });
+
+  testWidgets('milestone card is boxed to the desk column', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1440, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final achievedAt = DateTime.utc(2026, 11, 1);
+    await tester.pumpWidget(
+      buildDashboard(
+        momentsRepository: _NoopMomentsRepository(),
+        contextualSlot: AsyncData(
+          PetCareDashboardMilestoneSlot(
+            petName: 'Pet 0',
+            moment: CarePendingMoment(
+              petId: 'pet-0',
+              bundleId: 'bundle-dash',
+              primaryMilestoneType: 'first_weight',
+              includesFirstCare: false,
+              achievedAt: achievedAt,
+              milestones: [
+                CareMilestoneSummary(
+                  id: 'ms-dash',
+                  milestoneType: 'first_weight',
+                  careFamily: null,
+                  achievedAt: achievedAt,
+                  policyVersion: '1.0.0',
+                  bundleId: 'bundle-dash',
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expectBoxedToDeskColumn(
+      tester,
+      find.byKey(const Key('care_milestone_moment_card_bundle-dash')),
+    );
   });
 
   testWidgets(

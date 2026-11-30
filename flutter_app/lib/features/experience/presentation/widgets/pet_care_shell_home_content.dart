@@ -80,7 +80,7 @@ class PetCareShellHomeContent extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   PetCareOperationsDeskLayout(
-                    leadingSection: PetCareDashboardContextualSlotSection(
+                    contextualSection: PetCareDashboardContextualSlotSection(
                       pets: shellPets,
                       petIds: shellPetIds,
                       petAvatarBuilder: (pet, petName) =>

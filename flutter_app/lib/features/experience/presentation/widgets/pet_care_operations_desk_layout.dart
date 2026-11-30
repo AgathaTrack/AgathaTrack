@@ -15,7 +15,7 @@ class PetCareOperationsDeskLayout extends StatelessWidget {
     super.key,
     required this.petsSection,
     required this.eventsSection,
-    this.leadingSection,
+    this.contextualSection,
     this.absenceSection,
     this.vetsSection,
     this.fosteringSection,
@@ -24,8 +24,9 @@ class PetCareOperationsDeskLayout extends StatelessWidget {
   /// Canonical max width for the guardian dashboard content grid (D-desk-7).
   static const maxContentWidth = 1120.0;
 
-  /// Rendered inside the content box, above the pets section.
-  final Widget? leadingSection;
+  /// Agatha / milestone slot rendered above the pets section, inside the same
+  /// capped column so it shares the grid's width and edges.
+  final Widget? contextualSection;
   final Widget petsSection;
   final Widget eventsSection;
   final Widget? absenceSection;
@@ -42,7 +43,7 @@ class PetCareOperationsDeskLayout extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (leadingSection != null) leadingSection!,
+            if (contextualSection != null) contextualSection!,
             PetCareDeskSectionCard(
               key: const Key('pet_care_desk_primary_section_card'),
               showSurface: false,
