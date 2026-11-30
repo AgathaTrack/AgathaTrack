@@ -129,7 +129,7 @@ Copilot credits and Actions minutes are separate meters. Levers: batch pushes, i
 | AEC-D-009 | Post-launch guard polls GET agent + run (≈24s default) because `originalModelName` is often absent on the first GET; a single immediate GET let fast API launches through after #2778 (#2778 merged 17:46 UTC; `bc-b1abb904` fast at 17:49) | Live |
 | AEC-D-010 | Success requires GET `originalModelName === composer-2.5` (not `modelName` alone); on refusal cancel run + DELETE agent so `aat-relaunch-failed` orphans do not keep billing fast (`bc-5f1fc22f` @ 19:02 after #2782) | Live |
 | AEC-D-011 | Create-Agent API defaults omitted `fast` to true for `composer-2.5`; POST must send `model.params: [{ id: "fast", value: "false" }]` or usage bills `composer-2.5-fast` while GET metadata can still look like non-fast (Cursor forum 2026-06) | Live |
-| AEC-D-012 | After AEC-D-011, fail-closed GET when `originalModelName` never appeared aborted every pipeline v2 Cursor doorbell (`doorbell-failed:cursor-a`, issue #2478, 2026-11-30). When POST pinned `fast=false` for `composer-2.5`, no POST/GET fast hints, and polling exhausts without `originalModelName`, accept the launch (`cursor_launch_model_verified_pin`) so spec/review rings complete; still refuse fast or wrong SKU when metadata exposes them | Live |
+| AEC-D-012 | After AEC-D-011, fail-closed GET when `originalModelName` never appeared aborted every pipeline v2 Cursor doorbell (`doorbell-failed:cursor-a`, issue #2478). Pin fallback accepts only when both GETs succeeded, POST/GET expose no fast hints, every non-empty model hint equals `composer-2.5`, and `originalModelName` never appeared after polling; refuse wrong SKU, failed GETs, and fast metadata | Live |
 
 ---
 

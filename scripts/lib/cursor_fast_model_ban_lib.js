@@ -136,6 +136,25 @@ const ABORT_FETCH_TIMEOUT_MS = 30_000;
  * @param {Record<string, unknown>} runHints
  * @returns {{ state: 'pending' | 'ok' | 'fast' | 'reject', value?: string }}
  */
+function modelHintsCompatibleWithComposerPin(hints) {
+  if (!hints || typeof hints !== 'object') {
+    return true;
+  }
+  const originals = originalModelNameHintValues(hints);
+  if (originals.length > 0) {
+    return originals.every((value) => value === IMPLEMENTATION_MODEL);
+  }
+  const entries = Object.entries(hints);
+  if (entries.length === 0) {
+    return true;
+  }
+  return entries.every(([, value]) => String(value) === IMPLEMENTATION_MODEL);
+}
+
+function pinGetRequestsSucceeded(report) {
+  return Boolean(report?.requests?.agent?.ok && report?.requests?.run?.ok);
+}
+
 function evaluateLaunchSkuFromAgentAndRunHints(agentHints, runHints) {
   if (modelHintsIndicateFastSku(agentHints) || modelHintsIndicateFastSku(runHints)) {
     return { state: 'fast' };
@@ -190,7 +209,7 @@ async function abortLaunchedCursorAgent({ apiKey, agentId, runId, fetchFn, reaso
             JSON.stringify({
               event: 'cursor_launch_abort_skip_cancel',
               agent: agentId,
-              run: runId ?? null,
+              run: runId,
               reason: 'run already finished',
             }),
           );
@@ -309,7 +328,11 @@ async function assertCursorLaunchServedNotFast({ apiKey, launched, fetchFn, laun
     if (
       composerFastPinRequested(modelSelection) &&
       !modelHintsIndicateFastSku(responseHints) &&
-      !(lastReport && (modelHintsIndicateFastSku(lastReport.agentHints) || modelHintsIndicateFastSku(lastReport.runHints)))
+      lastReport &&
+      pinGetRequestsSucceeded(lastReport) &&
+      !modelHintsIndicateFastSku(lastReport.agentHints) &&
+      !modelHintsIndicateFastSku(lastReport.runHints) &&
+      modelHintsCompatibleWithComposerPin(lastReport.modelHints)
     ) {
       console.log(
         JSON.stringify({
@@ -354,6 +377,8 @@ module.exports = {
   modelHintsIndicateFastSku,
   authoritativeLaunchModelMetadataPresent,
   originalModelNameConfirmsImplementationSku,
+  modelHintsCompatibleWithComposerPin,
+  pinGetRequestsSucceeded,
   evaluateLaunchSkuFromAgentAndRunHints,
   abortLaunchedCursorAgent,
   assertLaunchModelAllowed,

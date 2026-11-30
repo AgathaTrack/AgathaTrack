@@ -80,6 +80,7 @@ The list lives in `scripts/lib/env_proxy_agent_clis.js` (also referenced by that
 | `scripts/uat_queue_runtime.js` | `uat_queue_sync` → `github-project-lib` | agents ([uat-coordinator-plan.md](../agent-efficiency/uat-coordinator-plan.md), work-agent runbook) | **pass** (`reexecWithEnvProxy`) |
 | `scripts/pipeline_claude_prepare.js` | `issue_pipeline_v2_comments` → `github-project-lib` / `fetch` | GitHub Actions (`pipeline-claude-run.yml`) | **actions-only** |
 | `scripts/pipeline_claude_verify.js` | `github-project-lib` | GitHub Actions | **actions-only** |
+| `scripts/cursor_composer_pin_launch_probe.js` | `launch-cursor-agent` → Cursor API | GitHub Actions (`wp11-owner-probe` `mode=pin-probe`) | **actions-only** |
 
 `scripts/ci/*` and `.github/scripts/*` are **actions-only** as well: they run in GitHub Actions, which has no egress proxy, so they need no `reexecWithEnvProxy`.
 
