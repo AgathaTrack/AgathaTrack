@@ -243,8 +243,6 @@ class AppTheme {
           displayLarge: withDisplay(base.displayLarge),
           displayMedium: withDisplay(base.displayMedium),
           displaySmall: withDisplay(base.displaySmall),
-          headlineLarge: withDisplay(base.headlineLarge),
-          headlineMedium: withDisplay(base.headlineMedium),
         );
   }
 }

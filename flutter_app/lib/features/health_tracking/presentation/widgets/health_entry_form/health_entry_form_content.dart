@@ -70,7 +70,7 @@ class HealthEntryFormContent extends ConsumerWidget {
                 error: (e, _) => Text(l.failedToLoadPets('$e')),
                 data: (pets) {
                   final eligiblePets = healthEntryEligiblePets(pets);
-                  if (eligiblePets.isEmpty) {
+                  if (!form.isEdit && eligiblePets.isEmpty) {
                     return Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
