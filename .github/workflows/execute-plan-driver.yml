@@ -5,6 +5,8 @@ on:
   workflow_dispatch:
     inputs:
       plan_id: { description: Plan id (empty = all active), required: false }
+      head_ref: { description: PR head ref (relay only; scoped with base_ref), required: false }
+      base_ref: { description: PR base ref (relay only; scoped with head_ref), required: false }
   workflow_run:
     workflows: ['CI', 'Pre-UAT E2E', 'Promote UAT (tag on merge to main)', 'Deploy UAT (uat.agathatrack.com)']
     types: [completed]
@@ -41,6 +43,8 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           EVENT_PATH: ${{ github.event_path }}
           INPUT_PLAN_ID: ${{ inputs.plan_id }}
+          INPUT_HEAD_REF: ${{ inputs.head_ref }}
+          INPUT_BASE_REF: ${{ inputs.base_ref }}
         run: |
           # Bootstrap: runs on PRs that add the driver check out `main`, which has no script until the merge.
           if [ ! -f .github/scripts/execute-plan-driver.js ]; then
