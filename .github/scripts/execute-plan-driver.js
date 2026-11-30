@@ -5,7 +5,7 @@
  * Wrapper for .github/workflows/execute-plan-driver.yml. Runs from trusted `main` code only.
  * Picks the plans an event concerns and runs one driver pass for each (the workflow's single
  * concurrency group (`execute-plan-driver`, one job at a time globally) serializes all passes;
- * distinct plans still share that queue. Event fields arrive through EVENT_PATH / env, never a shell.
+ * distinct plans still share that queue. Event fields arrive through EVENT_PATH / env (`INPUT_*`), never a shell.
  */
 
 const fs = require('fs');
@@ -17,10 +17,20 @@ const PLAN_LABEL = 'plan:';
 
 /**
  * @returns {Promise<Array<{ planId: string, issueNumber: number }>>}
- * Pull-request-shaped events resolve to the plan of the PR refs; `workflow_run` of CI to the plans of its
+ * Pull-request-shaped events resolve to the plan of the PR refs; relayed `workflow_dispatch` with
+ * `inputHeadRef` / `inputBaseRef` does the same; `workflow_run` of CI to the plans of its
  * pull_requests (all active plans when empty); heartbeats and other workflow runs to every active plan.
+ * @param {{ eventName: string, payload: object, inputPlanId?: string, inputHeadRef?: string, inputBaseRef?: string, repo: string, client: object }} opts
  */
-async function plansForEvent({ eventName, payload, inputPlanId, repo, client }) {
+async function plansForEvent({
+  eventName,
+  payload,
+  inputPlanId,
+  inputHeadRef = '',
+  inputBaseRef = '',
+  repo,
+  client,
+}) {
   const active = () => listActivePlans(client);
   const fromRefs = async (refs) => {
     const ids = new Set(refs.map((r) => planIdFromRefs(r)).filter(Boolean));
@@ -42,6 +52,13 @@ async function plansForEvent({ eventName, payload, inputPlanId, repo, client }) 
   if (eventName === 'workflow_dispatch' && inputPlanId) {
     const issue = await findControlIssue(client, inputPlanId);
     return issue ? [{ planId: inputPlanId, issueNumber: issue.number }] : [];
+  }
+  if (eventName === 'workflow_dispatch') {
+    const headRef = (inputHeadRef || '').trim();
+    const baseRef = (inputBaseRef || '').trim();
+    if (headRef || baseRef) {
+      return fromRefs([{ head_ref: headRef, base_ref: baseRef }]);
+    }
   }
   if (eventName === 'issues') {
     const label = labelNames(payload.issue).find((l) => l.startsWith(PLAN_LABEL) && l !== 'plan:complete');
@@ -68,6 +85,8 @@ async function main(env = process.env) {
       eventName: env.EVENT_NAME,
       payload,
       inputPlanId: (env.INPUT_PLAN_ID || '').trim(),
+      inputHeadRef: env.INPUT_HEAD_REF || '',
+      inputBaseRef: env.INPUT_BASE_REF || '',
       repo: env.GITHUB_REPOSITORY,
       client: clients.read,
     });

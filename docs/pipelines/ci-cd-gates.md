@@ -611,6 +611,8 @@ GitHub blocks `pull_request_target` in public repositories from **2026-12-02** u
 
 **Decision:** CI-GATE-D-016 — Phase 2 consolidates PR-event relays into `pull-request-relay.yml` on `pull_request` (driver, `pr-review-request`, `auto-babysit`, merge handler). Relay jobs hold `actions: write` only; secret-bearing handlers stay on `workflow_dispatch` + `automation` on `main`. `execute-plan-scope` remained on `pull_request_target` until Phase 3 ([#2478](https://github.com/AgathaTrack/AgathaTrack/issues/2478)).
 
+**Decision:** CI-GATE-D-018 — `execute-plan-driver.yml` accepts optional `head_ref` / `base_ref` on `workflow_dispatch`; `plansForEvent` resolves relay dispatches to the matching plan when either ref is non-empty (issue [#2823](https://github.com/AgathaTrack/AgathaTrack/issues/2823)). `pull-request-relay.yml` passes the PR refs in the follow-up PR so PR events no longer fan out to every active plan.
+
 **Decision:** CI-GATE-D-017 — Phase 3 moves `execute-plan-scope.yml` to `pull_request` (same PR lifecycle types as before) while keeping `pull_request_review` (`submitted`, `dismissed`) so owner approval still re-evaluates forbidden-path hits without a new push. `actionlint.yml` enforces `check_workflow_no_pull_request_target.js`. Same-repo trust relies on trusted `main` checkout plus Guard-rail owner review on `.github/` ([#2478](https://github.com/AgathaTrack/AgathaTrack/issues/2478)).
 
 ---
