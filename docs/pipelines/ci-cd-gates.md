@@ -3,7 +3,7 @@ title: CI/CD gates
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-18
+last_updated: 2026-11-30
 tags: [ci, gates, pipeline]
 ---
 # CI/CD gate contract
@@ -394,7 +394,7 @@ wait for one green **CI** run — GitHub only lists checks that have reported at
 | Check / action | Workflow | Behavior |
 |----------------|----------|----------|
 | `Governance hints (advisory)` | `pr-governance-hints.yml` | PR comment only; does not block merge |
-| `execute-plan-scope` | `execute-plan-scope.yml` (`pull_request_target` + `pull_request_review` submitted; **commit status** posted with `GITHUB_TOKEN`) | **All** in-repo PRs to `main`: `agent-safety-lib` forbidden-path scan (`scripts/lib/execute_plan_scope_nonplan.js`); owner **APPROVING** review on the head clears forbidden hits; owner-authored PRs skip the scan. Execute-plan branches still run the snapshot scope matcher (phase/release/sync rules). Non-plan PRs: config, PR-load, file-list and reviews-read errors use reason `error` (enforce) or `error-advisory` (report-only). Plan PRs: an unreadable review list means no owner ack; ordinary (non-support) plan PR read/list errors throw and publish no status (pending); `PullFilesOverflow` publishes `too-many-files`; support-head read/list failures publish `error` (see execute-plan-v2 decision log, 2026-11-18). A GitHub outage therefore fails non-plan PRs to `main` in enforce mode until the check is re-run. Trusted `main` code only. Spec: [execute-plan-schema §v2 scope](../agent-efficiency/execute-plan-schema.md) · shipped [#1980](https://github.com/AgathaTrack/AgathaTrack/issues/1980) |
+| `execute-plan-scope` | `execute-plan-scope.yml` (`pull_request` + `pull_request_review` submitted or dismissed; **commit status** posted with `GITHUB_TOKEN`; runner checks out trusted `main` only) | **All** in-repo PRs to `main`: `agent-safety-lib` forbidden-path scan (`scripts/lib/execute_plan_scope_nonplan.js`); owner **APPROVING** review on the head clears forbidden hits; owner-authored PRs skip the scan. Execute-plan branches still run the snapshot scope matcher (phase/release/sync rules). Non-plan PRs: config, PR-load, file-list and reviews-read errors use reason `error` (enforce) or `error-advisory` (report-only). Plan PRs: an unreadable review list means no owner ack; ordinary (non-support) plan PR read/list errors throw and publish no status (pending); `PullFilesOverflow` publishes `too-many-files`; support-head read/list failures publish `error` (see execute-plan-v2 decision log, 2026-11-18). A GitHub outage therefore fails non-plan PRs to `main` in enforce mode until the check is re-run. Fork PRs: the read-only workflow token cannot post status — the required check stays pending/failed and merge is blocked (same outcome as before, without a fork-specific message). Trust for same-repo PRs: Guard-rail ruleset owner review on `.github/` (Phase 0 Step 1) plus trusted `main` checkout. Spec: [execute-plan-schema §v2 scope](../agent-efficiency/execute-plan-schema.md) · shipped [#1980](https://github.com/AgathaTrack/AgathaTrack/issues/1980) |
 
 ---
 
@@ -590,6 +590,28 @@ Major jobs append a standardized table to the Actions **Summary** tab via
 | `run_id` | GitHub Actions run id |
 
 UAT `prod-ready` also writes a gate table via `scripts/ci/assert-uat-gates.sh`.
+
+---
+
+## 10. Workflow hardening (#2478)
+
+GitHub blocks `pull_request_target` in public repositories from **2026-12-02** unless an Actions event policy allow-lists it. Migration is staged on a light-plan integration branch; this section records gates that land in **Phase 1** before event trigger changes.
+
+| Control | Mechanism |
+|---------|-----------|
+| Owner review on guard rails (R2) | `.github/CODEOWNERS` — `.github/`, forbidden paths aligned with `agent-safety-lib.js`, `scripts/lib/execute_plan_*`, `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/`, `docs/agent-efficiency/autonomous-pr-policy.md`. Effective when the Guard-rail ruleset (Phase 0 Step 1) is Active with `require_code_owner_review`. |
+| Least-privilege workflows (R5) | Every workflow YAML declares top-level `permissions:` before `jobs:`. |
+| Permissions lint | `actionlint.yml` runs `node scripts/ci/check_workflow_top_level_permissions.js` after stock actionlint. |
+| `pull_request_target` ban | `actionlint.yml` runs `node scripts/ci/check_workflow_no_pull_request_target.js` (Phase 3 — no workflow file may declare the event). |
+| Action SHA pins (R6) | Deploy and secret-consumer workflows (manifest in `scripts/ci/workflow_deploy_secret_consumers.js`) must reference third-party actions with a full commit SHA. Enforced by `node scripts/ci/check_workflow_action_sha_pins.js` in `actionlint.yml`. Remaining workflows may keep version tags until a later hardening pass. |
+
+**Decision:** CI-GATE-D-014 — Phase 1 enforces missing top-level `permissions:` only; banning `pull_request_target` in actionlint waits until Phase 3 so open migration PRs do not fail lint while five workflows still use the event ([#2478](https://github.com/AgathaTrack/AgathaTrack/issues/2478)).
+
+**Decision:** CI-GATE-D-015 — Phase 1b pins third-party actions to commit SHAs on deploy and secret-consumer workflows only; `appleboy/ssh-action` pins (including `script_path` guards) remain on the UAT deploy shellcheck script as an additional deploy safety check ([#2478](https://github.com/AgathaTrack/AgathaTrack/issues/2478)).
+
+**Decision:** CI-GATE-D-016 — Phase 2 consolidates PR-event relays into `pull-request-relay.yml` on `pull_request` (driver, `pr-review-request`, `auto-babysit`, merge handler). Relay jobs hold `actions: write` only; secret-bearing handlers stay on `workflow_dispatch` + `automation` on `main`. `execute-plan-scope` remained on `pull_request_target` until Phase 3 ([#2478](https://github.com/AgathaTrack/AgathaTrack/issues/2478)).
+
+**Decision:** CI-GATE-D-017 — Phase 3 moves `execute-plan-scope.yml` to `pull_request` (same PR lifecycle types as before) while keeping `pull_request_review` (`submitted`, `dismissed`) so owner approval still re-evaluates forbidden-path hits without a new push. `actionlint.yml` enforces `check_workflow_no_pull_request_target.js`. Same-repo trust relies on trusted `main` checkout plus Guard-rail owner review on `.github/` ([#2478](https://github.com/AgathaTrack/AgathaTrack/issues/2478)).
 
 ---
 

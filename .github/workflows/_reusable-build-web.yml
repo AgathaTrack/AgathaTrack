@@ -53,6 +53,9 @@ on:
 env:
   FLUTTER_VERSION: '3.44.0'
 
+permissions:
+  contents: read
+
 jobs:
   build-web:
     name: Build Flutter web
@@ -63,7 +66,7 @@ jobs:
       deploy_sha: ${{ steps.meta.outputs.deploy_sha }}
       resolved_run_clean: ${{ steps.meta.outputs.resolved_run_clean }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         id: checkout
         with:
           ref: ${{ inputs.ref != '' && inputs.ref || github.ref }}
@@ -98,7 +101,7 @@ jobs:
       - name: Restore cached web build
         id: web_cache_restore
         if: inputs.web_cache == 'restore'
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: flutter_app/build/web
           key: ${{ steps.web_cache_key.outputs.key }}
@@ -111,7 +114,7 @@ jobs:
 
       - name: Cache Flutter dependencies
         if: steps.web_cache_restore.outputs.cache-hit != 'true'
-        uses: actions/cache@v5
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: |
             ~/.pub-cache
@@ -122,7 +125,7 @@ jobs:
 
       - name: Download Flutter prep artifact
         if: inputs.use_flutter_prep_artifact
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
         with:
           name: flutter-prep-${{ github.sha }}
 
@@ -161,7 +164,7 @@ jobs:
 
       - name: Save web build cache
         if: inputs.web_cache == 'save'
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         continue-on-error: true
         with:
           path: flutter_app/build/web
@@ -169,7 +172,7 @@ jobs:
 
       - name: Upload web artifact
         if: inputs.upload_artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: ${{ steps.meta.outputs.artifact_name }}
           path: flutter_app/build/web/

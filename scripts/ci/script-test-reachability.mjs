@@ -98,6 +98,27 @@ export const CI_REACHED = Object.freeze([
     ]),
   },
   {
+    workflow: '.github/workflows/actionlint.yml',
+    needle: 'scripts/ci/check_workflow_top_level_permissions.test.js',
+    covers: Object.freeze([
+      'scripts/ci/check_workflow_top_level_permissions.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/actionlint.yml',
+    needle: 'scripts/ci/check_workflow_no_pull_request_target.test.js',
+    covers: Object.freeze([
+      'scripts/ci/check_workflow_no_pull_request_target.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/actionlint.yml',
+    needle: 'scripts/ci/check_workflow_action_sha_pins.test.js',
+    covers: Object.freeze([
+      'scripts/ci/check_workflow_action_sha_pins.test.js',
+    ]),
+  },
+  {
     workflow: '.github/workflows/_reusable-test.yml',
     needle: 'scripts/ci/ci-scope.test.js',
     covers: Object.freeze([

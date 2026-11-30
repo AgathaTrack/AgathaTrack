@@ -5,8 +5,6 @@ on:
   workflow_dispatch:
     inputs:
       plan_id: { description: Plan id (empty = all active), required: false }
-  pull_request_target:
-    types: [opened, ready_for_review, converted_to_draft, synchronize, closed]
   workflow_run:
     workflows: ['CI', 'Pre-UAT E2E', 'Promote UAT (tag on merge to main)', 'Deploy UAT (uat.agathatrack.com)']
     types: [completed]
@@ -20,25 +18,8 @@ permissions:
   statuses: write
   checks: read
 jobs:
-  # PR events never get secrets: pull_request_target runs on the PR base ref (rejected by the main-only
-  # automation environment for integration bases), so a secret-less relay re-dispatches the driver on main.
-  relay:
-    name: execute-plan-driver relay
-    if: >-
-      github.event_name == 'pull_request_target' &&
-      github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: write
-    steps:
-      - name: Dispatch driver on main
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh workflow run execute-plan-driver.yml --repo "$GITHUB_REPOSITORY" --ref main
   drive:
     name: execute-plan-driver
-    if: github.event_name != 'pull_request_target'
     runs-on: ubuntu-latest
     environment: automation
     concurrency:
@@ -46,9 +27,9 @@ jobs:
       cancel-in-progress: false
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with: { ref: main }
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with: { node-version: 22 }
       - name: Drive active plans
         env:

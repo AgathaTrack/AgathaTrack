@@ -142,7 +142,7 @@ immediately after opening the PR while it stays open is a contract violation (R3
 | Fallback babysit | Engine `progress.babysit-fallback` | Open linked PR, `busy`, no live delivery `v2:launch`, idle ≥ `babysitFallbackHours` (default 4 h), no fresh `v2:ship` lease → `purpose=babysit` launch |
 | Unlinked spin-off babysit | Engine `progress.babysit-unlinked` | Open pipeline PR mentioned on the issue without `Refs #n` on the PR, no open **linked** PR, same idle gate → `purpose=babysit` launch |
 | Review-debt babysit | Engine `progress.babysit-review-debt` | Open linked PR, `busy`, no live delivery `v2:launch`, review debt ≥ `babysitFallbackHours`, no fresh `v2:ship` lease → `purpose=babysit` launch |
-| Event babysit | `auto-babysit.yml` (`pull_request_target` relay → `workflow_dispatch` on `main`) | R1-scope pipeline PR with exactly one `Refs #n` and `AUTO_BABYSIT_LIVE=on` → `pipeline-claude-run` `purpose=babysit` plus engine `v2:launch-pending` / `v2:launch` on the issue; otherwise dry-run + PR comment (`<!-- auto-babysit:dry-run -->`) |
+| Event babysit | `pull-request-relay.yml` → `auto-babysit.yml` (`workflow_dispatch` on `main`) | R1-scope pipeline PR with exactly one `Refs #n` and `AUTO_BABYSIT_LIVE=on` → `pipeline-claude-run` `purpose=babysit` plus engine `v2:launch-pending` / `v2:launch` on the issue; otherwise dry-run + PR comment (`<!-- auto-babysit:dry-run -->`) |
 | `/ship-issue` park | Orchestrator (owner-invoked) | Hidden `<!-- v2:ship lease=… at=… next=… -->` on one comment, refreshed before each turn ends; fresh lease suppresses idle watchdog and babysit fallback |
 | Human resume | Owner or engine | `continue delivery #n` or babysit launch with same `METHOD_PROMPTS.PR` text |
 
@@ -177,7 +177,7 @@ Grammar and helpers: `scripts/issue_pipeline_v2_ship_lease.js`. The orchestrator
 - **Babysit resume (`purpose=babysit`).** When an open pipeline delivery PR stalls with `busy` still set, the engine may launch
   a babysit run (`pipeline-claude-run.yml` with `stage=babysit`). Launch records use `purpose=babysit` (not a board `Stage`).
   The prompt is the same babysit-plus driver text as `METHOD_PROMPTS.PR` in `issue_pipeline_v2_launch.js`. Event-driven babysit
-  on PR open/sync: `pull_request_target` relays to trusted `workflow_dispatch` on `main` (same pattern as `pr-review-request.yml`).
+  on PR open/sync: `pull-request-relay.yml` relays to trusted `workflow_dispatch` on `main` (same pattern as `pr-review-request.yml`).
   Live babysit when repo variable `AUTO_BABYSIT_LIVE` is `on` and the PR is in R1 scope with one `Refs #n` (including issue `prAuthors`);
   records launch markers on the linked issue. Otherwise it runs `universal_babysit.sh --dry-run` and posts a visibility comment on the PR.
   Engine `progress.babysit-*` rows remain the unattended fallback when in-session babysit stops.

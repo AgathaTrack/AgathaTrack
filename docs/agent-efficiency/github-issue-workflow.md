@@ -3,7 +3,7 @@ title: GitHub issue workflow
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-29
+last_updated: 2026-11-30
 tags: [documentation, github-issues, automation]
 ---
 # GitHub issue workflow
@@ -63,10 +63,10 @@ GitHub remains the source of truth. The v2 engine (`issue-pipeline-v2.yml`) deci
 | File | Purpose |
 |------|---------|
 | [`.github/workflows/issue-pipeline-v2.yml`](/.github/workflows/issue-pipeline-v2.yml) | Scheduled and manual pipeline v2 tick |
-| [`.github/workflows/issue-agent-pr-merge.yml`](/.github/workflows/issue-agent-pr-merge.yml) | On merged `cursor/**` PR → **In Main**, record expected UAT tag |
+| [`.github/workflows/issue-agent-pr-merge.yml`](/.github/workflows/issue-agent-pr-merge.yml) | On merged PR to `main` (`pull-request-relay.yml` → `workflow_dispatch`); re-fetches PR via API → **In Main**, record expected UAT tag |
 | [`.github/workflows/promote-uat.yml`](/.github/workflows/promote-uat.yml) | On push to `main` → create `uat-YYMMDD-PR#` tag |
 | [`.github/workflows/deploy-uat.yml`](/.github/workflows/deploy-uat.yml) | UAT deploy + **Notify linked agent issue** job → **In UAT** or escalate |
-| `execute-plan-scope.yml` (forbidden paths on all PRs to `main`) | Required commit status; owner review clears forbidden hits ([#1980](https://github.com/AgathaTrack/AgathaTrack/issues/1980)) |
+| `execute-plan-scope.yml` (forbidden paths on all PRs to `main`; `pull_request` + `pull_request_review`; trusted `main` checkout only) | Required commit status; owner **APPROVING** review on the head clears forbidden hits without a new push ([#1980](https://github.com/AgathaTrack/AgathaTrack/issues/1980)). Fork PRs cannot receive the status (read-only token) — merge stays blocked. Guard-rail owner review on `.github/` ([#2478](https://github.com/AgathaTrack/AgathaTrack/issues/2478) Phase 3) backs same-repo trust now that the workflow runs on `pull_request`. |
 | [`.github/scripts/agent-payload-lib.js`](/.github/scripts/agent-payload-lib.js) | Sanitized task payload + prompt |
 | [`.github/scripts/agent-safety-lib.js`](/.github/scripts/agent-safety-lib.js) | Preflight + forbidden path rules (`agent-approved` / `human-reviewed` checks for launches) |
 | [`.github/scripts/launch-cursor-agent.js`](/.github/scripts/launch-cursor-agent.js) | Calls Cursor Cloud Agents API v1 | <!-- pragma: allowlist secret -->

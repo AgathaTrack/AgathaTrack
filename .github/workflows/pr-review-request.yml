@@ -4,9 +4,6 @@ name: PR review request (agent PRs)
 # which has no Copilot licence). Request Copilot with the owner's token; fall back to a Cursor review agent.
 # Policy: docs/agent-efficiency/pr-review-cost-efficiency.md §Agent-authored PRs
 on:
-  pull_request_target:
-    types: [opened, ready_for_review, reopened]
-    branches: [main]
   workflow_dispatch:
     inputs:
       pr_number:
@@ -17,29 +14,8 @@ permissions:
   contents: read
 
 jobs:
-  # PR events cannot use the main-only automation environment, so a secret-less relay re-dispatches on main.
-  # The relay never checks out PR code.
-  relay:
-    name: pr-review-request relay
-    if: >-
-      github.event_name == 'pull_request_target' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.draft == false &&
-      contains(fromJSON('["pawpet-bot","pawpet-claude"]'), github.event.pull_request.user.login)
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: write
-    steps:
-      - name: Dispatch on main
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: gh workflow run pr-review-request.yml --repo "$GITHUB_REPOSITORY" --ref main -f pr_number="$PR_NUMBER"
-
   request:
     name: pr-review-request
-    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     environment: automation
     timeout-minutes: 20
@@ -51,9 +27,9 @@ jobs:
       pull-requests: write
       issues: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with: { ref: main }
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with: { node-version: 22 }
       - name: Request Copilot as owner, fall back to Cursor review
         env:
