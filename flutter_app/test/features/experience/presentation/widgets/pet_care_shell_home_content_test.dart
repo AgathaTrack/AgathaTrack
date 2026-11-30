@@ -11,7 +11,10 @@ import 'package:pet_profile_app/features/health_tracking/domain/entities/health_
 import 'package:pet_profile_app/features/pet_profile/domain/entities/pet.dart';
 import 'package:pet_profile_app/features/pet_profile/presentation/controllers/pet_list_controller.dart';
 import 'package:pet_profile_app/features/pet_profile/presentation/providers/pet_providers.dart';
+import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/pet_care_dashboard_contextual_providers.dart';
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/pet_care_my_pets_section.dart';
+import 'package:pet_profile_app/features/care_intelligence/domain/entities/care_recommendation.dart';
+import 'package:pet_profile_app/features/pet_profile/domain/entities/care_family.dart';
 import 'package:pet_profile_app/features/pet_care/context/presentation/away_planning_dashboard_tile_state.dart';
 import 'package:pet_profile_app/features/pet_care/context/presentation/providers/care_context_providers.dart';
 import 'package:pet_profile_app/features/health_tracking/presentation/providers/health_providers.dart';
@@ -32,6 +35,7 @@ void main() {
     HealthEntriesNotifier? healthNotifier,
     Locale? locale,
     TextScaler textScaler = TextScaler.noScaling,
+    AsyncValue<PetCareDashboardContextualSlot?>? contextualSlot,
   }) {
     final list = petList ?? pets;
     final resolvedHealthNotifier =
@@ -53,6 +57,10 @@ void main() {
         awayPlanningDashboardTileProvider.overrideWith(
           (ref) async => AwayPlanningDashboardTileState.prompt,
         ),
+        if (contextualSlot != null)
+          petDashboardCareContextualSlotProvider.overrideWith(
+            (ref, petIds) => contextualSlot,
+          ),
       ],
       child: MaterialApp(
         locale: locale,
@@ -105,6 +113,56 @@ void main() {
     expect(find.text('Pending Shares'), findsNothing);
     expect(find.byKey(const Key('pet_care_today_orientation')), findsNothing);
   });
+
+  testWidgets(
+    'Agatha suggestion card is boxed to the desk column, not the viewport',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1440, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        buildDashboard(
+          contextualSlot: AsyncData(
+            PetCareDashboardSuggestionSlot(
+              petId: 'pet-0',
+              recommendation: const CareRecommendation(
+                id: 'rec-slot',
+                petId: 'pet-0',
+                careFamily: CareFamily.weightMonitoring,
+                suggestionKey: 'weight_monitoring_rhythm',
+                status: CareRecommendationStatus.pending,
+                engineVersion: '1.0.0',
+                knowledgeVersion: '1.0.0',
+                suggestedName: 'Weight check',
+                suggestedFrequency: 'yearly',
+                suggestedFrequencyInterval: 1,
+                rationaleKey: 'careSuggestionWeightMonitoringWhy',
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final columnFinder = find.byKey(
+        const Key('pet_care_operations_desk_content'),
+      );
+      final cardSurface = find
+          .descendant(
+            of: find.byKey(const Key('care_suggestion_card_rec-slot')),
+            matching: find.byType(Material),
+          )
+          .first;
+
+      expect(
+        tester.getSize(cardSurface).width,
+        lessThanOrEqualTo(PetCareOperationsDeskLayout.maxContentWidth),
+      );
+      expect(
+        tester.getTopLeft(cardSurface).dx,
+        tester.getTopLeft(columnFinder).dx,
+      );
+    },
+  );
 
   testWidgets(
     'My Pets rail shows all active pets with eyebrow and All pets link',

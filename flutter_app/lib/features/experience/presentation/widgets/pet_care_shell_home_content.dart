@@ -81,16 +81,16 @@ class PetCareShellHomeContent extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  PetCareDashboardContextualSlotSection(
-                    pets: shellPets,
-                    petIds: shellPetIds,
-                    petAvatarBuilder: (pet, petName) =>
-                        CareEventRowPetAvatar(pet: pet, petName: petName),
-                  ),
                   PetCareOperationsDeskLayout(
                     useWideLayout:
                         constraints.maxWidth >=
                         PetCareOperationsDeskLayout.wideBreakpoint,
+                    contextualSection: PetCareDashboardContextualSlotSection(
+                      pets: shellPets,
+                      petIds: shellPetIds,
+                      petAvatarBuilder: (pet, petName) =>
+                          CareEventRowPetAvatar(pet: pet, petName: petName),
+                    ),
                     absenceSection: shellPetIds.isNotEmpty
                         ? const PetCarePlannedAbsenceSection()
                         : null,

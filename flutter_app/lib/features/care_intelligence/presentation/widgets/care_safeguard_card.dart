@@ -16,11 +16,15 @@ class CareSafeguardCard extends ConsumerStatefulWidget {
     required this.petId,
     required this.petName,
     required this.safeguard,
+    this.margin = const EdgeInsets.fromLTRB(16, 8, 16, 8),
   });
 
   final String petId;
   final String petName;
   final CareSafeguard safeguard;
+
+  /// Outer spacing; the dashboard passes a vertical-only margin.
+  final EdgeInsetsGeometry margin;
 
   @override
   ConsumerState<CareSafeguardCard> createState() => _CareSafeguardCardState();
@@ -66,7 +70,7 @@ class _CareSafeguardCardState extends ConsumerState<CareSafeguardCard> {
 
     return Card(
       key: Key('care_safeguard_card_${safeguard.id}'),
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      margin: widget.margin,
       color: AppColorTokens.infoLight,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
