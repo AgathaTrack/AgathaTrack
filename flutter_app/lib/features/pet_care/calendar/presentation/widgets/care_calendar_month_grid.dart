@@ -13,12 +13,14 @@ class CareCalendarMonthGrid extends StatelessWidget {
     required this.month,
     required this.itemsByDate,
     required this.overlayByDay,
+    this.asOfByPetId = const {},
   });
 
   final String petId;
   final DateTime month;
   final Map<String, List<CareCalendarItem>> itemsByDate;
   final Map<String, List<CareCalendarDayAbsenceOverlay>> overlayByDay;
+  final Map<String, DateTime> asOfByPetId;
 
   @override
   Widget build(BuildContext context) {
@@ -35,6 +37,7 @@ class CareCalendarMonthGrid extends StatelessWidget {
       markers: markers,
       petId: petId,
       overlayByDay: overlayByDay,
+      asOfByPetId: asOfByPetId,
     );
   }
 }
@@ -46,6 +49,7 @@ class CareCalendarMonthGridMarkers extends StatelessWidget {
     required this.markers,
     this.petId,
     this.overlayByDay = const {},
+    this.asOfByPetId = const {},
   });
 
   final DateTime month;
@@ -56,6 +60,7 @@ class CareCalendarMonthGridMarkers extends StatelessWidget {
   markers;
   final String? petId;
   final Map<String, List<CareCalendarDayAbsenceOverlay>> overlayByDay;
+  final Map<String, DateTime> asOfByPetId;
 
   @override
   Widget build(BuildContext context) {
@@ -98,6 +103,7 @@ class CareCalendarMonthGridMarkers extends StatelessWidget {
                         )] ??
                         const [],
                     petId: petId,
+                    asOfByPetId: asOfByPetId,
                   ),
                 ),
             ],
@@ -114,12 +120,14 @@ class CareCalendarDayCell extends StatelessWidget {
     required this.markers,
     required this.absenceOverlays,
     this.petId,
+    this.asOfByPetId = const {},
   });
 
   final DateTime date;
   final List<({String petId, String petName, CareCalendarItem item})> markers;
   final List<CareCalendarDayAbsenceOverlay> absenceOverlays;
   final String? petId;
+  final Map<String, DateTime> asOfByPetId;
 
   @override
   Widget build(BuildContext context) {
@@ -226,8 +234,12 @@ class CareCalendarDayCell extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
-      builder: (ctx) =>
-          CareCalendarDaySheet(date: iso, rows: rows, fallbackPetId: petId),
+      builder: (ctx) => CareCalendarDaySheet(
+        date: iso,
+        rows: rows,
+        fallbackPetId: petId,
+        asOfByPetId: asOfByPetId,
+      ),
     );
   }
 }

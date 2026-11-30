@@ -22,11 +22,16 @@ class CareCalendarDaySheet extends StatelessWidget {
     required this.date,
     required this.rows,
     this.fallbackPetId,
+    this.asOfByPetId = const {},
   });
 
   final String date;
   final List<({String petId, String petName, CareCalendarItem item})> rows;
   final String? fallbackPetId;
+
+  /// Each pet's as-of calendar day (the calendar response's `as_of.date`), used
+  /// for the same "omit the date when it is today" rule as the agenda.
+  final Map<String, DateTime> asOfByPetId;
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +51,7 @@ class CareCalendarDaySheet extends StatelessWidget {
                   child: CareCalendarDayRow(
                     row: row,
                     fallbackPetId: fallbackPetId,
+                    today: asOfByPetId[row.petId] ?? _today(),
                   ),
                 ),
             ],
@@ -58,9 +64,17 @@ class CareCalendarDaySheet extends StatelessWidget {
 
 /// One day-sheet row: the agenda row skin, fed from the calendar item.
 class CareCalendarDayRow extends ConsumerWidget {
-  const CareCalendarDayRow({super.key, required this.row, this.fallbackPetId});
+  const CareCalendarDayRow({
+    super.key,
+    required this.row,
+    required this.today,
+    this.fallbackPetId,
+  });
 
   final ({String petId, String petName, CareCalendarItem item}) row;
+
+  /// The pet's as-of day; the date is omitted from the status when it is today.
+  final DateTime today;
   final String? fallbackPetId;
 
   @override
@@ -75,14 +89,14 @@ class CareCalendarDayRow extends ConsumerWidget {
     final family =
         CareFamilyWire.fromWire(item.careFamily) ??
         (entry == null ? CareFamily.other : inferCareFamily(entry));
-    final date = parseCalendarDate(item.scheduledDate) ?? _today();
+    final date = parseCalendarDate(item.scheduledDate) ?? today;
     final status = careOccurrenceStatusFromApi(item.displayStatus);
     final statusLabel = careOccurrenceStatusText(
       l,
       status: status,
       date: date,
       time: item.scheduledTime,
-      today: _today(),
+      today: today,
       formatDate: formatHealthEntryStatusDate,
     );
     final recurrence = item.recurrence;
@@ -104,6 +118,10 @@ class CareCalendarDayRow extends ConsumerWidget {
     ].join(', ');
 
     final occurrenceId = item.occurrenceId;
+    // Projected rows have no tap target, so they must not claim to open.
+    final semanticLabel = occurrenceId == null
+        ? label
+        : '$label. ${l.careRowOpensItem}';
     final occurrence = occurrenceId == null
         ? null
         : OpenOccurrence(
@@ -126,7 +144,7 @@ class CareCalendarDayRow extends ConsumerWidget {
       subtitle: subtitle,
       statusLabel: statusLabel,
       statusTreatment: careOccurrenceStatusTreatment(status, colorScheme),
-      semanticLabel: '$label. ${l.careRowOpensItem}',
+      semanticLabel: semanticLabel,
       leading: CareFamilyIcon(family: family),
       onPressed: onDone,
       markDoneKey: Key('care_calendar_day_done_${item.healthEntryId}'),
@@ -149,8 +167,9 @@ class CareCalendarDayRow extends ConsumerWidget {
     );
   }
 
-  /// Done goes through the same completion flow as the agenda. On success the
-  /// calendar reloads and the sheet closes, since its rows are a snapshot.
+  /// Done goes through the same completion flow as the agenda. The calendar
+  /// reloads after any outcome; the sheet closes on success only, since its
+  /// rows are a snapshot that is stale once the occurrence is done.
   Future<void> _done(
     BuildContext context,
     WidgetRef ref,
@@ -164,9 +183,13 @@ class CareCalendarDayRow extends ConsumerWidget {
           schedule: schedule,
           occurrence: occurrence,
           source: CareCommandSource.careCalendar,
+          // Reload runs for every outcome; the sheet closes only on success,
+          // so a failed Done keeps the sheet and its retry context.
           onChanged: () async {
             await ref.read(careDataChangedProvider)();
             ref.invalidate(careCalendarMultiPetProvider);
+          },
+          onSucceeded: () async {
             if (context.mounted) Navigator.of(context).maybePop();
           },
           ref: ref,
