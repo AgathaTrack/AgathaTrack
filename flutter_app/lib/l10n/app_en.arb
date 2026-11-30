@@ -262,6 +262,8 @@
     }
   },
   "petNotFound": "Pet not found",
+  "petNotFoundDetail": "This pet isn't in your list. It may have been removed or the link is out of date.",
+  "@petNotFoundDetail": {"description": "Context for a missing pet record; not a load or server failure."},
   "errorWithMessage": "Error: {error}",
   "@errorWithMessage": { "placeholders": { "error": { "type": "String" } } },
   "goBack": "Go back",

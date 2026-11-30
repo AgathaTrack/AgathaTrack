@@ -590,6 +590,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get petNotFound => 'Pet not found';
 
   @override
+  String get petNotFoundDetail =>
+      'This pet isn\'t in your list. It may have been removed or the link is out of date.';
+
+  @override
   String errorWithMessage(String error) {
     return 'Error: $error';
   }
