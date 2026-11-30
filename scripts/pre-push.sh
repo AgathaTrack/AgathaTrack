@@ -5,6 +5,12 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
+PREPUSH_REPO_ROOT="$ROOT"
+# shellcheck disable=SC1091
+source "$ROOT/scripts/lib/prepush-lock.sh"
+prepush_acquire_lock
+trap prepush_release_lock EXIT
+# shellcheck disable=SC1091
 source "$ROOT/scripts/flutter-sdk.sh"
 agatha_flutter_use
 agatha_flutter_verify
@@ -32,6 +38,7 @@ node --test scripts/ci/ci-scope.test.js
 node --test scripts/ci/public-access-smoke-lib.test.js scripts/ci/prod-post-deploy-smoke.test.js
 node --test e2e/scripts/select-affected-specs.test.mjs
 node --test scripts/babysit_uat_shard_risk.test.mjs
+node --test scripts/lib/prepush-lock.test.mjs
 node --test scripts/quality/generate-scorecard-metrics.test.mjs
 node scripts/quality/generate-scorecard-metrics.mjs --write-scorecard
 node scripts/quality/generate-scorecard-metrics.mjs --check
