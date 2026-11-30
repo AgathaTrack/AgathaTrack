@@ -19,7 +19,7 @@ class CareSuggestionCard extends ConsumerStatefulWidget {
     required this.recommendation,
     this.petName,
     this.petAvatar,
-    this.margin,
+    this.margin = AgathaMessageCardShell.defaultMargin,
   });
 
   final String petId;
@@ -33,9 +33,9 @@ class CareSuggestionCard extends ConsumerStatefulWidget {
   /// redundant where the surface already names the pet (pet profile).
   final Widget? petAvatar;
 
-  /// Outer spacing. Defaults to [AgathaMessageCardShell.defaultMargin]; the
-  /// dashboard passes a vertical-only margin so the card aligns with its column.
-  final EdgeInsetsGeometry? margin;
+  /// Outer spacing; the dashboard passes a vertical-only margin so the card
+  /// aligns with its column.
+  final EdgeInsetsGeometry margin;
 
   @override
   ConsumerState<CareSuggestionCard> createState() => _CareSuggestionCardState();
@@ -96,7 +96,7 @@ class _CareSuggestionCardState extends ConsumerState<CareSuggestionCard> {
 
     return AgathaMessageCard(
       key: Key('care_suggestion_card_${recommendation.id}'),
-      margin: widget.margin ?? AgathaMessageCardShell.defaultMargin,
+      margin: widget.margin,
       themeSuggestionActions: true,
       child: Semantics(
         identifier: 'care_suggestion_group',

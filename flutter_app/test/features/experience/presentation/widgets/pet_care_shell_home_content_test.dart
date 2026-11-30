@@ -14,6 +14,8 @@ import 'package:pet_profile_app/features/pet_profile/presentation/providers/pet_
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/pet_care_dashboard_contextual_providers.dart';
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/pet_care_my_pets_section.dart';
 import 'package:pet_profile_app/features/care_intelligence/domain/entities/care_recommendation.dart';
+import 'package:pet_profile_app/features/care_intelligence/domain/entities/care_safeguard.dart';
+import 'package:pet_profile_app/features/pet_care/progression/domain/entities/care_pending_moment.dart';
 import 'package:pet_profile_app/features/pet_profile/domain/entities/care_family.dart';
 import 'package:pet_profile_app/features/pet_care/context/presentation/away_planning_dashboard_tile_state.dart';
 import 'package:pet_profile_app/features/pet_care/context/presentation/providers/care_context_providers.dart';
@@ -114,6 +116,19 @@ void main() {
     expect(find.byKey(const Key('pet_care_today_orientation')), findsNothing);
   });
 
+  /// Each slot card must sit inside the capped desk column and share its left
+  /// edge, so it lines up with the pet rail and sections below.
+  void expectBoxedToDeskColumn(WidgetTester tester, Finder card) {
+    final columnFinder = find.byKey(
+      const Key('pet_care_operations_desk_content'),
+    );
+    expect(
+      tester.getSize(card).width,
+      lessThanOrEqualTo(PetCareOperationsDeskLayout.maxContentWidth),
+    );
+    expect(tester.getTopLeft(card).dx, tester.getTopLeft(columnFinder).dx);
+  }
+
   testWidgets(
     'Agatha suggestion card is boxed to the desk column, not the viewport',
     (tester) async {
@@ -143,26 +158,81 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final columnFinder = find.byKey(
-        const Key('pet_care_operations_desk_content'),
-      );
-      final cardSurface = find
-          .descendant(
-            of: find.byKey(const Key('care_suggestion_card_rec-slot')),
-            matching: find.byType(Material),
-          )
-          .first;
-
-      expect(
-        tester.getSize(cardSurface).width,
-        lessThanOrEqualTo(PetCareOperationsDeskLayout.maxContentWidth),
-      );
-      expect(
-        tester.getTopLeft(cardSurface).dx,
-        tester.getTopLeft(columnFinder).dx,
+      expectBoxedToDeskColumn(
+        tester,
+        find.byKey(const Key('care_suggestion_card_rec-slot')),
       );
     },
   );
+
+  testWidgets('safeguard card is boxed to the desk column', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1440, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      buildDashboard(
+        contextualSlot: AsyncData(
+          PetCareDashboardSafeguardSlot(
+            petId: 'pet-0',
+            petName: 'Pet 0',
+            safeguard: CareSafeguard(
+              id: 'sg-dash',
+              petId: 'pet-0',
+              safeguardType: 'weight_change',
+              safeguardKey: 'unexplained_material_decline',
+              status: 'active',
+              policyVersion: '1.0.0',
+              copyKey: 'careSafeguardWeightTrendDown',
+              evidence: const {'direction': 'down', 'delta_pct': 25.0},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expectBoxedToDeskColumn(
+      tester,
+      find.byKey(const Key('care_safeguard_card_sg-dash')),
+    );
+  });
+
+  testWidgets('milestone card is boxed to the desk column', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1440, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final achievedAt = DateTime.utc(2026, 11, 1);
+    await tester.pumpWidget(
+      buildDashboard(
+        contextualSlot: AsyncData(
+          PetCareDashboardMilestoneSlot(
+            petName: 'Pet 0',
+            moment: CarePendingMoment(
+              petId: 'pet-0',
+              bundleId: 'bundle-dash',
+              primaryMilestoneType: 'first_weight',
+              includesFirstCare: false,
+              achievedAt: achievedAt,
+              milestones: [
+                CareMilestoneSummary(
+                  id: 'ms-dash',
+                  milestoneType: 'first_weight',
+                  careFamily: null,
+                  achievedAt: achievedAt,
+                  policyVersion: '1.0.0',
+                  bundleId: 'bundle-dash',
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expectBoxedToDeskColumn(
+      tester,
+      find.byKey(const Key('care_milestone_moment_card_bundle-dash')),
+    );
+  });
 
   testWidgets(
     'My Pets rail shows all active pets with eyebrow and All pets link',
