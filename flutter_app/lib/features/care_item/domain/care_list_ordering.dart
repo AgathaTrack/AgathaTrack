@@ -78,6 +78,8 @@ class CareListTodayContent {
     required this.openLines,
     required this.quietDone,
     required this.showMarkDone,
+    this.leadLine,
+    this.missedCount = 0,
   });
 
   final bool isStack;
@@ -85,6 +87,15 @@ class CareListTodayContent {
   final List<CareListSlotLine> openLines;
   final List<CompletionToday> quietDone;
   final bool showMarkDone;
+
+  /// The slot whose date and time the card shows on its title line: the most
+  /// recent started slot (overdue, not recorded, due-now), or the next slot
+  /// later today when nothing has started. Null when nothing is open.
+  final CareListSlotLine? leadLine;
+
+  /// Started slots still open (overdue or not recorded). Counted on line 2
+  /// once there are two or more.
+  final int missedCount;
 }
 
 CareListTodayContent buildCareListTodayContent(
@@ -93,16 +104,6 @@ CareListTodayContent buildCareListTodayContent(
 }) {
   final now = liveAsOf(schedule.asOf, elapsed);
   final started = startedOccurrences(schedule, asOf: now);
-  if (isStack(schedule, asOf: now)) {
-    return CareListTodayContent(
-      isStack: true,
-      stackCount: started.length,
-      openLines: const [],
-      quietDone: schedule.completionsToday,
-      showMarkDone: true,
-    );
-  }
-
   final groups = partitionOpenOccurrences(schedule, asOf: now);
   final openLines = <CareListSlotLine>[
     for (final occ in groups.started)
@@ -126,6 +127,19 @@ CareListTodayContent buildCareListTodayContent(
     );
   });
 
+  final leadLine = openLines.isEmpty ? null : openLines.first;
+  if (isStack(schedule, asOf: now)) {
+    return CareListTodayContent(
+      isStack: true,
+      stackCount: started.length,
+      openLines: const [],
+      quietDone: schedule.completionsToday,
+      showMarkDone: true,
+      leadLine: leadLine,
+      missedCount: started.length,
+    );
+  }
+
   final hasOpen = openLines.isNotEmpty;
   return CareListTodayContent(
     isStack: false,
@@ -133,6 +147,8 @@ CareListTodayContent buildCareListTodayContent(
     openLines: openLines,
     quietDone: schedule.completionsToday,
     showMarkDone: hasOpen,
+    leadLine: leadLine,
+    missedCount: started.length,
   );
 }
 

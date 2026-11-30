@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../../../../../l10n/app_localizations.dart';
+import '../../../../../core/theme/app_color_tokens.dart';
 import '../../../../care_item/care_item.dart';
 import 'package:pet_profile_app/features/health_tracking/health_tracking.dart';
 import '../../../../pet_profile/pet_profile.dart';
 import '../../../../../core/widgets/care_mark_done_button.dart';
 import '../care_agenda/care_agenda_row_tile.dart';
-import '../care_surface/care_item_status_pill.dart';
 
-/// Multi-line care card for global All care (CARE-ITEM-R-024).
+/// Compact care card for global All care (CARE-ITEM-R-024, CARE-ITEM-R-027).
+///
+/// Line 1: name, then the last date and time the item was due. Red when missed.
+/// Line 2: subtitle, then the missed count when two or more are open.
 class CareListTodayCard extends StatelessWidget {
   const CareListTodayCard({
     super.key,
@@ -30,20 +33,30 @@ class CareListTodayCard extends StatelessWidget {
     final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final schedule = entry.schedule!;
     final family = entry.careFamily ?? inferCareFamily(entry);
     final subtitle = [
       ?petName,
       careFamilyLabel(l, family),
       formatRecurrenceSummary(l, entry),
     ].join(' · ');
+    final lead = content.leadLine;
+    final when = lead == null ? null : _whenText(lead.occurrence);
+    final missed = lead != null && _isMissed(lead.status);
+    final count = content.missedCount >= 2
+        ? l.careStackCount(content.missedCount)
+        : null;
+
+    final titleStyle = theme.textTheme.titleSmall;
+    final subtitleStyle = theme.textTheme.bodySmall?.copyWith(
+      color: colorScheme.onSurfaceVariant,
+    );
 
     return Semantics(
       identifier: content.isStack
           ? 'care_list_stack_${entry.id}'
           : 'care_list_card_${entry.id}',
       container: true,
-      label: [?petName, entry.name].join(', '),
+      label: [?petName, entry.name, ?when, ?count].join(', '),
       child: InkWell(
         onTap: onOpen,
         child: Padding(
@@ -52,7 +65,6 @@ class CareListTodayCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   CareFamilyIcon.forEntry(entry),
                   const SizedBox(width: 12),
@@ -60,19 +72,55 @@ class CareListTodayCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          entry.name,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        if (subtitle.isNotEmpty)
-                          Text(
-                            subtitle,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                entry.name,
+                                style: titleStyle?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
-                          ),
+                            if (lead != null) ...[
+                              const SizedBox(width: 8),
+                              Semantics(
+                                identifier:
+                                    'care_list_line_${lead.occurrence.id}',
+                                child: Text(
+                                  _whenText(lead.occurrence),
+                                  style: titleStyle?.copyWith(
+                                    fontWeight: FontWeight.w400,
+                                    color: missed
+                                        ? AppColorTokens.danger
+                                        : null,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                subtitle,
+                                style: subtitleStyle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (count != null) ...[
+                              const SizedBox(width: 8),
+                              Semantics(
+                                identifier: 'care_list_stack_line',
+                                child: Text(count, style: subtitleStyle),
+                              ),
+                            ],
+                          ],
+                        ),
                       ],
                     ),
                   ),
@@ -84,14 +132,6 @@ class CareListTodayCard extends StatelessWidget {
                     ),
                 ],
               ),
-              if (content.isStack) ...[
-                const SizedBox(height: 8),
-                _StackLine(count: content.stackCount, l: l),
-              ],
-              for (final line in content.openLines) ...[
-                const SizedBox(height: 8),
-                _OpenSlotLine(line: line, schedule: schedule, l: l),
-              ],
               for (final done in content.quietDone) ...[
                 const SizedBox(height: 8),
                 _QuietDoneLine(
@@ -106,6 +146,18 @@ class CareListTodayCard extends StatelessWidget {
       ),
     );
   }
+
+  /// Date, then time, for the title line. The date always shows, including today.
+  static String _whenText(OpenOccurrence occurrence) => [
+    formatHealthEntryStatusDate(occurrence.date),
+    ?occurrence.time,
+  ].join(' · ');
+
+  /// Overdue and not recorded are both missed, so both show red (as the
+  /// agenda's urgency treatment does).
+  static bool _isMissed(CareOccurrenceStatus status) =>
+      status == CareOccurrenceStatus.overdue ||
+      status == CareOccurrenceStatus.notRecorded;
 }
 
 class CareListUpcomingCard extends StatelessWidget {
@@ -225,69 +277,6 @@ class CareMarkDoneTrailing extends StatelessWidget {
       semanticsIdentifier: 'pet_care_action_done_$entryId',
     );
   }
-}
-
-class _StackLine extends StatelessWidget {
-  const _StackLine({required this.count, required this.l});
-
-  final int count;
-  final AppLocalizations l;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      identifier: 'care_list_stack_line',
-      label: l.careStackCount(count),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: CareItemStatusPill(
-          label: l.careStackCount(count),
-          tone: CareItemStatusTone.overdue,
-        ),
-      ),
-    );
-  }
-}
-
-class _OpenSlotLine extends StatelessWidget {
-  const _OpenSlotLine({
-    required this.line,
-    required this.schedule,
-    required this.l,
-  });
-
-  final CareListSlotLine line;
-  final CareItemSchedule schedule;
-  final AppLocalizations l;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final pill = openOccurrencePillStyle(l, line.status);
-    final isToday = line.occurrence.date == schedule.asOf.date;
-    final parts = <String>[
-      if (!isToday) formatHealthEntryStatusDate(line.occurrence.date),
-      ?line.occurrence.time,
-    ].whereType<String>();
-    final when = parts.join(' · ');
-    return Semantics(
-      identifier: 'care_list_line_${line.occurrence.id}',
-      label: '$when, ${pill.label}',
-      child: Row(
-        children: [
-          Expanded(child: Text(when, style: theme.textTheme.bodyMedium)),
-          CareItemStatusPill(label: pill.label, tone: _toneForPill(pill.tone)),
-        ],
-      ),
-    );
-  }
-
-  CareItemStatusTone _toneForPill(OccurrencePillTone tone) => switch (tone) {
-    OccurrencePillTone.overdue => CareItemStatusTone.overdue,
-    OccurrencePillTone.due => CareItemStatusTone.due,
-    OccurrencePillTone.notRecorded => CareItemStatusTone.notRecorded,
-    _ => CareItemStatusTone.neutral,
-  };
 }
 
 class _QuietDoneLine extends StatelessWidget {
