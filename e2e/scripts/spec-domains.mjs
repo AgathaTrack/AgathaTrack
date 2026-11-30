@@ -103,6 +103,7 @@ export const AREAS = {
       'auth.profile.spec.ts',
       'account.area.spec.ts',
       'gdpr.data-rights.spec.ts',
+      'security.csp-prod.spec.ts',
     ],
   },
   sharing: {
