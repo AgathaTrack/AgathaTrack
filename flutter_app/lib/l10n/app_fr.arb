@@ -2593,6 +2593,10 @@
   "secureAccountSubmit": "Sécuriser le compte",
   "secureAccountSuccess": "Votre compte est sécurisé.",
   "accountTitle": "Compte",
+  "backToAccount": "Retour au compte",
+  "@backToAccount": {
+    "description": "Retour depuis Aide ou Abonnement vers le hub compte."
+  },
   "accountProfileSection": "Profil",
   "accountPreferencesSection": "Préférences",
   "accountSupportSection": "Assistance",

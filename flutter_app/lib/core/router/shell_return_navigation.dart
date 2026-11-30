@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../l10n/app_localizations.dart';
+
 /// Canonical in-app `returnTo` handling for experience shell back navigation.
 ///
 /// See `docs/design/system.md` §6.6 — Sub-screen back navigation.
@@ -10,6 +12,9 @@ import 'package:go_router/go_router.dart';
 /// stack allows; otherwise fall back to `returnTo`, then explicit `backPath` /
 /// section root. Reserve [GoRouter.go] for tab/section switches and deep-link
 /// recovery when there is no stack to pop.
+
+/// Account hub — default fallback for Help / Subscription when `returnTo` is absent.
+const accountHubLocation = '/account';
 
 /// Parses a safe in-app return path from a `returnTo` query parameter.
 ///
@@ -299,4 +304,59 @@ void replaceOccurrenceScreen(
       returnTo: preservedReturnTo ?? currentShellLocation(context),
     ),
   );
+}
+
+String helpLocation({String? returnTo}) {
+  final safe = parseShellReturnTo(returnTo);
+  if (safe == null) return '/help';
+  return '/help?returnTo=${encodeShellReturnTo(safe)}';
+}
+
+String subscriptionLocation({String? returnTo}) {
+  final safe = parseShellReturnTo(returnTo);
+  if (safe == null) return '/subscription';
+  return '/subscription?returnTo=${encodeShellReturnTo(safe)}';
+}
+
+void openHelp(BuildContext context) {
+  context.push(helpLocation(returnTo: currentShellLocation(context)));
+}
+
+void openSubscription(BuildContext context) {
+  context.push(subscriptionLocation(returnTo: currentShellLocation(context)));
+}
+
+/// 48×48 back control for full-screen routes outside [ExperienceShellScaffold].
+class ShellSubscreenBackButton extends StatelessWidget {
+  const ShellSubscreenBackButton({
+    super.key,
+    this.defaultPath = accountHubLocation,
+    this.semanticsLabel,
+  });
+
+  final String defaultPath;
+  final String? semanticsLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final returnTo = shellReturnToFromState(GoRouterState.of(context));
+    final label = semanticsLabel ?? l.backToAccount;
+    return Semantics(
+      label: label,
+      button: true,
+      child: IconButton(
+        icon: const Icon(Icons.arrow_back),
+        tooltip: label,
+        style: const ButtonStyle(
+          minimumSize: WidgetStatePropertyAll(Size(48, 48)),
+        ),
+        onPressed: () => handleShellBack(
+          context,
+          returnTo: returnTo,
+          defaultPath: defaultPath,
+        ),
+      ),
+    );
+  }
 }

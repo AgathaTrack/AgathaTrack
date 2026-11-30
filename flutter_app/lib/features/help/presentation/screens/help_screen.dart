@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/router/shell_return_navigation.dart';
 import '../../../../core/widgets/app_logo_title.dart';
 import '../../../../l10n/app_localizations.dart';
 
@@ -29,7 +30,10 @@ class HelpScreen extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: AppLogoTitle(title: l.helpTitle)),
+      appBar: AppBar(
+        leading: const ShellSubscreenBackButton(),
+        title: AppLogoTitle(title: l.helpTitle),
+      ),
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         children: [
