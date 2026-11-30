@@ -571,6 +571,11 @@ list) must use `openPetDetail` / `openVetDetail` (`context.push` + encoded
 
 Reject external URLs and protocol-relative paths in `returnTo` parsing.
 
+Help (`/help`) and Subscription (`/subscription`) use [ShellSubscreenBackButton]
+with `defaultPath` `/account`. Account entry points call `openHelp` /
+`openSubscription` so back returns to the caller (`/account` or `/my-details`)
+when the stack cannot pop.
+
 #### Sub-screen contextual actions
 
 | Count | Pattern |

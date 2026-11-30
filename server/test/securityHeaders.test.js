@@ -12,6 +12,8 @@ describe('Security headers (F-15)', () => {
     expect(csp).toContain("default-src 'self'");
     expect(csp).toContain("'unsafe-inline'");
     expect(csp).not.toContain('upgrade-insecure-requests');
+    expect(csp).toContain("font-src 'self'");
+    expect(csp).not.toContain('fonts.gstatic.com');
   });
 
   it('omits CSP when E2E=1 (Playwright localhost)', async () => {

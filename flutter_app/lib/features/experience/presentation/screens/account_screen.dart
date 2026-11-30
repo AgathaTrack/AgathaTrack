@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/router/shell_return_navigation.dart';
 import '../../../../core/widgets/dashboard_section.dart';
 import '../../../../core/theme/app_color_tokens.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -81,7 +82,7 @@ class AccountScreen extends ConsumerWidget {
                         key: const Key('account_help'),
                         icon: Icons.help_outline,
                         label: l.helpTitle,
-                        onTap: () => context.push('/help'),
+                        onTap: () => openHelp(context),
                       ),
                       _AccountRow(
                         key: const Key('account_about'),

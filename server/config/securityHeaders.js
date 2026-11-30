@@ -23,7 +23,8 @@ function flutterWebCspDirectives() {
     'style-src': ["'self'", "'unsafe-inline'"],
     'img-src': ["'self'", 'data:', 'blob:'],
     'connect-src': ["'self'", 'https://www.gstatic.com'],
-    'font-src': ["'self'", 'data:', 'https://fonts.gstatic.com'],
+    // Bundled in flutter_app/assets/fonts — no runtime Google font CDN.
+    'font-src': ["'self'", 'data:'],
     'worker-src': ["'self'", 'blob:'],
     'child-src': ["'self'", 'blob:'],
     'object-src': ["'none'"],

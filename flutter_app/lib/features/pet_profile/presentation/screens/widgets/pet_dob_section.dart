@@ -50,7 +50,7 @@ class PetDobSection extends StatelessWidget {
             child: Text(
               dateOfBirth != null
                   ? formatCalendarDateMedium(dateOfBirth!)
-                  : l.selectDate,
+                  : l.selectPetDateOfBirth,
               style: theme.textTheme.bodyLarge?.copyWith(
                 color: dateOfBirth != null
                     ? null

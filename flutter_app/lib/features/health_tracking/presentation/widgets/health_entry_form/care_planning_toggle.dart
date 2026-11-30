@@ -22,29 +22,54 @@ class CarePlanningToggle extends StatelessWidget {
 
     return Semantics(
       label: l10n.carePlanningToggleLabel,
-      child: InputDecorator(
-        decoration: InputDecoration(
-          labelText: l10n.carePlanningToggleLabel,
-          helperText: l10n.carePlanningFieldHelper,
-          border: const OutlineInputBorder(),
-        ),
-        child: SegmentedButton<CarePlanningMode>(
-          key: const Key('care_planning_toggle'),
-          segments: [
-            ButtonSegment(
-              value: CarePlanningMode.planned,
-              label: Text(l10n.carePlanningPlanned),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final narrow = constraints.maxWidth < 390;
+          return InputDecorator(
+            decoration: InputDecoration(
+              labelText: l10n.carePlanningToggleLabel,
+              helperText: l10n.carePlanningFieldHelper,
+              helperMaxLines: 4,
+              border: const OutlineInputBorder(),
             ),
-            ButtonSegment(
-              value: CarePlanningMode.unplanned,
-              label: Text(l10n.carePlanningUnplanned),
+            child: SegmentedButton<CarePlanningMode>(
+              key: const Key('care_planning_toggle'),
+              showSelectedIcon: !narrow,
+              style: ButtonStyle(
+                padding: WidgetStatePropertyAll(
+                  EdgeInsets.symmetric(
+                    horizontal: narrow ? 6 : 12,
+                    vertical: 12,
+                  ),
+                ),
+              ),
+              segments: [
+                ButtonSegment(
+                  value: CarePlanningMode.planned,
+                  label: Text(
+                    l10n.carePlanningPlanned,
+                    softWrap: true,
+                    textAlign: TextAlign.center,
+                    maxLines: narrow ? 2 : 1,
+                  ),
+                ),
+                ButtonSegment(
+                  value: CarePlanningMode.unplanned,
+                  label: Text(
+                    l10n.carePlanningUnplanned,
+                    softWrap: true,
+                    textAlign: TextAlign.center,
+                    maxLines: narrow ? 2 : 1,
+                  ),
+                ),
+              ],
+              selected: {value},
+              onSelectionChanged: enabled
+                  ? (selection) => onChanged(selection.first)
+                  : null,
             ),
-          ],
-          selected: {value},
-          onSelectionChanged: enabled
-              ? (selection) => onChanged(selection.first)
-              : null,
-        ),
+          );
+        },
       ),
     );
   }
