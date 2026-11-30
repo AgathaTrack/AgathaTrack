@@ -1,2 +1,21 @@
-# Guard-rail review ruleset (owner enables on main). Inert until ruleset is Active.
+# Guard-rail review ruleset (owner enables on main and cursor/*-integration-*).
+# Inert until the Guard-rail ruleset is Active (#2478 R2).
 /.github/ @AgathaTrack/maintainers
+
+# Forbidden paths (agent-safety-lib.js FORBIDDEN_* — owner review, not workflow-only trust)
+/db/migrations/ @AgathaTrack/maintainers
+/server/config/security.js @AgathaTrack/maintainers
+/infra/ @AgathaTrack/maintainers
+**/auth/ @AgathaTrack/maintainers
+**/billing/ @AgathaTrack/maintainers
+**/secrets/ @AgathaTrack/maintainers
+**/secret/ @AgathaTrack/maintainers
+
+# Execute-plan scope / driver gate scripts
+/scripts/lib/execute_plan_* @AgathaTrack/maintainers
+
+# Agent operating policy
+/AGENTS.md @AgathaTrack/maintainers
+/CLAUDE.md @AgathaTrack/maintainers
+/.cursor/rules/ @AgathaTrack/maintainers
+/docs/agent-efficiency/autonomous-pr-policy.md @AgathaTrack/maintainers

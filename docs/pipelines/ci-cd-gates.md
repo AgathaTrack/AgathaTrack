@@ -3,7 +3,7 @@ title: CI/CD gates
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-18
+last_updated: 2026-11-30
 tags: [ci, gates, pipeline]
 ---
 # CI/CD gate contract
@@ -590,6 +590,20 @@ Major jobs append a standardized table to the Actions **Summary** tab via
 | `run_id` | GitHub Actions run id |
 
 UAT `prod-ready` also writes a gate table via `scripts/ci/assert-uat-gates.sh`.
+
+---
+
+## 10. Workflow hardening (#2478)
+
+GitHub blocks `pull_request_target` in public repositories from **2026-12-02** unless an Actions event policy allow-lists it. Migration is staged on a light-plan integration branch; this section records gates that land in **Phase 1** before event trigger changes.
+
+| Control | Mechanism |
+|---------|-----------|
+| Owner review on guard rails (R2) | `.github/CODEOWNERS` — `.github/`, forbidden paths aligned with `agent-safety-lib.js`, `scripts/lib/execute_plan_*`, `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/`, `docs/agent-efficiency/autonomous-pr-policy.md`. Effective when the Guard-rail ruleset (Phase 0 Step 1) is Active with `require_code_owner_review`. |
+| Least-privilege workflows (R5) | Every workflow YAML declares top-level `permissions:` before `jobs:`. |
+| Permissions lint | `actionlint.yml` runs `node scripts/ci/check_workflow_top_level_permissions.js` after stock actionlint. A `pull_request_target` ban is added in Phase 3 with the last trigger removal. |
+
+**Decision:** CI-GATE-D-014 — Phase 1 enforces missing top-level `permissions:` only; banning `pull_request_target` in actionlint waits until Phase 3 so open migration PRs do not fail lint while five workflows still use the event ([#2478](https://github.com/AgathaTrack/AgathaTrack/issues/2478)).
 
 ---
 

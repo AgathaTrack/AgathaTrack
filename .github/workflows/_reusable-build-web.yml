@@ -53,6 +53,9 @@ on:
 env:
   FLUTTER_VERSION: '3.44.0'
 
+permissions:
+  contents: read
+
 jobs:
   build-web:
     name: Build Flutter web
