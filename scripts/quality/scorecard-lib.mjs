@@ -255,10 +255,9 @@ export function collectMetrics() {
   };
 }
 
-export function formatMetricsMarkdown(metrics) {
+/** The metrics table only. This is the part of the block that changes with the metrics. */
+export function formatMetricsTable(metrics) {
   const lines = [
-    `**Auto-generated block** — refresh with \`node scripts/quality/generate-scorecard-metrics.mjs --write-scorecard\` (${metrics.generatedAt}).`,
-    '',
     '| Metric | Value | Enforced by |',
     '|--------|------:|-------------|',
     `| Flutter unit/widget (active CI) | ${metrics.flutter.active} | ${metrics.flutter.shardCount} shards (\`ci_shards.json\`) |`,
@@ -278,6 +277,11 @@ export function formatMetricsMarkdown(metrics) {
   return lines.join('\n');
 }
 
+export function formatMetricsMarkdown(metrics) {
+  const header = `**Auto-generated block** — refresh with \`node scripts/quality/generate-scorecard-metrics.mjs --write-scorecard\` (${metrics.generatedAt}).`;
+  return [header, '', formatMetricsTable(metrics)].join('\n');
+}
+
 const BLOCK_BEGIN = '<!-- scorecard-metrics:begin -->';
 const BLOCK_END = '<!-- scorecard-metrics:end -->';
 
@@ -291,16 +295,32 @@ export function readScorecardBlock() {
   return { text, start, end, innerStart: start + BLOCK_BEGIN.length, innerEnd: end };
 }
 
+/** The block's metrics table, without the header line that carries the generation date. */
+function tableOf(blockInner) {
+  const idx = blockInner.indexOf('| Metric |');
+  return idx === -1 ? null : blockInner.slice(idx).trim();
+}
+
+/**
+ * Returns the block text to store, or null when the metrics table is unchanged.
+ * The generation date moves only when a metric moves, so a run with no metric
+ * change leaves the scorecard file byte-identical (no daily churn in pre-push).
+ */
+export function nextScorecardBlock(currentInner, metrics) {
+  if (tableOf(currentInner) === formatMetricsTable(metrics).trim()) return null;
+  return `\n${formatMetricsMarkdown(metrics)}\n`;
+}
+
+/** Writes the block when the metrics changed. Returns false when the file was left alone. */
 export function writeScorecardBlock(metrics) {
   const { text, innerStart, innerEnd } = readScorecardBlock();
-  const body = `\n${formatMetricsMarkdown(metrics)}\n`;
-  const next = `${text.slice(0, innerStart)}${body}${text.slice(innerEnd)}`;
-  fs.writeFileSync(SCORECARD_PATH, next);
+  const body = nextScorecardBlock(text.slice(innerStart, innerEnd), metrics);
+  if (body === null) return false;
+  fs.writeFileSync(SCORECARD_PATH, `${text.slice(0, innerStart)}${body}${text.slice(innerEnd)}`);
+  return true;
 }
 
 export function scorecardBlockMatchesMetrics(metrics) {
   const { text, innerStart, innerEnd } = readScorecardBlock();
-  const block = text.slice(innerStart, innerEnd);
-  const expected = formatMetricsMarkdown(metrics);
-  return block.trim() === expected.trim();
+  return nextScorecardBlock(text.slice(innerStart, innerEnd), metrics) === null;
 }
