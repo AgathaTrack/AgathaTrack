@@ -3,7 +3,7 @@ title: Pr Review Cost Efficiency
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-16
+last_updated: 2026-11-30
 tags: [agent-efficiency, policy, actions-cost]
 ---
 # PR review & cost efficiency
@@ -130,6 +130,7 @@ Copilot credits and Actions minutes are separate meters. Levers: batch pushes, i
 | AEC-D-010 | Success requires GET `originalModelName === composer-2.5` (not `modelName` alone); on refusal cancel run + DELETE agent so `aat-relaunch-failed` orphans do not keep billing fast (`bc-5f1fc22f` @ 19:02 after #2782) | Live |
 | AEC-D-011 | Create-Agent API defaults omitted `fast` to true for `composer-2.5`; POST must send `model.params: [{ id: "fast", value: "false" }]` or usage bills `composer-2.5-fast` while GET metadata can still look like non-fast (Cursor forum 2026-06) | Live |
 | AEC-D-012 | After AEC-D-011, fail-closed GET when `originalModelName` never appeared aborted every pipeline v2 Cursor doorbell (`doorbell-failed:cursor-a`, issue #2478). Pin fallback accepts only when both GETs succeeded, POST/GET expose no fast hints, every non-empty model hint equals `composer-2.5`, and `originalModelName` never appeared after polling; refuse wrong SKU, failed GETs, and fast metadata | Live |
+| AEC-D-013 | `execute-plan-scope.yml` runs on `pull_request` + `pull_request_review` (not `pull_request_target`) so forbidden-path gating and owner-ack re-runs survive GitHub's 2026-12-02 public-repo block. Runner still checks out trusted `main`; owner **APPROVING** review remains the ack path. Same-repo integrity relies on Guard-rail CODEOWNERS ruleset on `.github/` ([#2478](https://github.com/AgathaTrack/AgathaTrack/issues/2478) Phase 3) — agents must not weaken scope workflow YAML without owner review | Live |
 
 ---
 

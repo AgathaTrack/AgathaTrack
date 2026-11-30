@@ -6,6 +6,7 @@ on:
       - '.github/workflows/**'
       - '.github/actions/**'
       - 'scripts/ci/check_workflow_top_level_permissions.js'
+      - 'scripts/ci/check_workflow_no_pull_request_target.js'
       - 'scripts/ci/check_workflow_action_sha_pins.js'
       - 'scripts/ci/workflow_deploy_secret_consumers.js'
 
@@ -30,6 +31,11 @@ jobs:
         run: |
           node scripts/ci/check_workflow_top_level_permissions.js
           node --test scripts/ci/check_workflow_top_level_permissions.test.js
+
+      - name: Forbid pull_request_target workflow triggers
+        run: |
+          node scripts/ci/check_workflow_no_pull_request_target.js
+          node --test scripts/ci/check_workflow_no_pull_request_target.test.js
 
       - name: Require SHA pins on deploy/secret-consumer workflows
         run: |

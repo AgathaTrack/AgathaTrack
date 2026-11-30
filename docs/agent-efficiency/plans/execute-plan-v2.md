@@ -3,7 +3,7 @@ title: Execute-plan v2 — build spec (merged + deployed to UAT)
 owner: Kanopee
 audience: agent
 status: active
-last_updated: 2026-11-22
+last_updated: 2026-11-30
 tags: [agent, execute-plan, autonomy, uat]
 ---
 # Execute-plan v2 — build spec
@@ -206,7 +206,7 @@ prompts to paste: [work-split-and-prompts.md](./execute-plan-v2/work-split-and-p
 | Scope check blocks unrelated PRs | success for every non-plan PR; WP8 probe before the ruleset change | owner removes `execute-plan-scope` from the ruleset |
 | Auto-merge lands after a STOP | `enforce-stop` disables auto-merge and turns the scope check red | `revoke-autonomous <id>` or label |
 | Bot forges a passing check | contexts pinned to GitHub Actions: a status the bot sets with its PAT is refused by the ruleset ("not set by the expected GitHub app") and ignored by `observe` | — |
-| Bot token leaks | `repo` scope only, no `workflow`, no admin; no secrets in `pull_request_target` | rotate the PAT; remove the collaborator |
+| Bot token leaks | `repo` scope only, no `workflow`, no admin; no workflow uses `pull_request_target` (scope and relays use `pull_request` + trusted `main` checkout) | rotate the PAT; remove the collaborator |
 | Pre-UAT red for reasons outside the plan | baseline comparison → `awaiting-main-green` ≤ 6 h → STOP `main-red`; resume later | `resume-autonomous` |
 | Deploy failure misclassified | repo's own `gate_failure_class`; unknown → STOP, never remedial | manual deploy per `docs/e2e/uat-promote-manual.md` |
 | A STOP strands merged phases | `resume-autonomous` with the same hash | — |
@@ -242,6 +242,7 @@ prompts to paste: [work-split-and-prompts.md](./execute-plan-v2/work-split-and-p
 | 2026-11-03 | **Approve init check is rename-aware.** `compare(main…sha)` unions `filename` and `previous_filename` so a rename into a plan path cannot hide a deleted file on the integration tip. | Matches release scope's path union; closes the rename loophole left by filename-only approve checks. |
 | 2026-11-04 | **Sync resolves can merge, and only one is open at a time** (owner request after [#2074](https://github.com/AgathaTrack/AgathaTrack/pull/2074): five resolve PRs, all green CI, all red `execute-plan-scope` with 58 `protected`/`forbidden` files merged in from unrelated `main` commits). The scope check skips files identical to the `main` tip for `sync-resolve` as it already did for `release` (schema §scope 2c); files the resolve changes vs `main` are still checked. S1b drives an open `cursor/<id>-sync-*` PR through the PR-ladder (draft action `resolve-sync`, method `merge`) instead of launching a new resolve branch on every pass (`observe` adds `sync.resolve_pr`). | `main`'s content is already reviewed and merged; checking it against one plan's scope blocked every sync once `main` moved outside that scope. A resolve PR that is blocked now reaches a worker fix or a named STOP (`worker-blocked`, `ci-budget`) instead of burning the sync budget. |
 | 2026-11-11 | **Light-plan releases do not catch integration up to `main`.** Ruleset 18979034 must keep `strict_required_status_checks_policy` false. A `MERGEABLE` integration → `main` PR squash-merges while `BEHIND`. `main` is merged into the integration branch only when that release is `CONFLICTING` (babysit preflight exit `4`). The bot could not apply the ruleset edit (HTTP 404). Until an admin sets the flag, GitHub still rejects a behind merge; that rejection is not a reason to open a sync PR. The execute-plan driver still opens a sync PR when it sees the integration branch behind `main` before release (S1); that runtime is unchanged. | Concurrent light-plans were each opening a full-CI sync PR whenever another release landed, including when `git merge-tree` was clean (#2269 / #2294). Pre-UAT on the merge SHA checks the combined tree. |
+| 2026-11-30 | **`execute-plan-scope` migrates off `pull_request_target` ([#2478](https://github.com/AgathaTrack/AgathaTrack/issues/2478) Phase 3).** Workflow triggers: `pull_request` (same lifecycle types as before) plus `pull_request_review` (`submitted`, `dismissed`) so owner approval still republishes without a new push. Runner still checks out `main`; commit status publishing is unchanged. Same-repo trust: Guard-rail owner review on `.github/` (Phase 0 Step 1). Repo lint: `check_workflow_no_pull_request_target.js` in `actionlint.yml`. Driver still accepts legacy `pull_request_target` event names in `plansForEvent` until Phase 4 removes the last references. | GitHub blocks `pull_request_target` in public repos from 2026-12-02; the required scope check cannot depend on that event. |
 
 Residual: on Cursor cloud a turn can end at any time; the design makes that cost minutes, not the
 programme. Each WP is one PR and reverts independently; safe reversal order is WP10 → WP8 → WP7b →
