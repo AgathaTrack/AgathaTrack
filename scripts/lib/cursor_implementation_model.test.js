@@ -10,6 +10,7 @@ const {
   resolveImplementationLaunchModel,
   assertImplementationModelNotFast,
   buildCursorApiModelSelection,
+  composerFastPinRequested,
 } = require('./cursor_implementation_model');
 
 test('resolveLaunchModel: agent preferred, then env, then default', () => {
@@ -30,6 +31,12 @@ test('buildCursorApiModelSelection pins fast=false for composer-2.5 only', () =>
     params: [{ id: 'fast', value: 'false' }],
   });
   assert.deepEqual(buildCursorApiModelSelection('grok-4.7-medium'), { id: 'grok-4.7-medium' });
+});
+
+test('composerFastPinRequested is true only for composer-2.5 with fast=false', () => {
+  assert.equal(composerFastPinRequested(buildCursorApiModelSelection('composer-2.5')), true);
+  assert.equal(composerFastPinRequested(buildCursorApiModelSelection('grok-4.7-medium')), false);
+  assert.equal(composerFastPinRequested({ id: 'composer-2.5' }), false);
 });
 
 test('resolveImplementationLaunchModel refuses fast override from env', () => {

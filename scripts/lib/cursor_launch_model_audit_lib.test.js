@@ -249,6 +249,32 @@ test('assertCursorLaunchServedNotFast fails closed when GET never exposes model 
   }
 });
 
+test('assertCursorLaunchServedNotFast accepts composer-2.5 when fast=false pin and GET lacks originalModelName', async () => {
+  const { buildCursorApiModelSelection } = require('./cursor_implementation_model');
+  const prevAttempts = process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS;
+  const prevDelay = process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS;
+  process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS = '2';
+  process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS = '0';
+  try {
+    const fetchFn = async () => ({
+      ok: true,
+      text: async () => JSON.stringify({ status: 'RUNNING' }),
+    });
+    await assertCursorLaunchServedNotFast({
+      apiKey: 'k',
+      launched: { agent: { id: 'bc-a' }, run: { id: 'run-b' } },
+      fetchFn,
+      launcher: 'test',
+      modelSelection: buildCursorApiModelSelection('composer-2.5'),
+    });
+  } finally {
+    if (prevAttempts === undefined) delete process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS;
+    else process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS = prevAttempts;
+    if (prevDelay === undefined) delete process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS;
+    else process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS = prevDelay;
+  }
+});
+
 test('auditCursorLaunchModel exit path when no model fields', async () => {
   const fetchFn = async () => ({
     ok: true,

@@ -79,6 +79,22 @@ function buildCursorApiModelSelection(modelId) {
   return selection;
 }
 
+/**
+ * True when POST /v1/agents pinned non-fast Composer 2.5 billing (fast=false param).
+ * @param {{ id?: string, params?: Array<{ id: string, value: string }> }|null|undefined} selection
+ */
+function composerFastPinRequested(selection) {
+  if (!selection || typeof selection !== 'object') {
+    return false;
+  }
+  if (!COMPOSER_25_MODEL_ID.test(String(selection.id || ''))) {
+    return false;
+  }
+  return (selection.params || []).some(
+    (param) => param && param.id === 'fast' && String(param.value).toLowerCase() === 'false',
+  );
+}
+
 module.exports = {
   IMPLEMENTATION_MODEL,
   FAST_MODEL_PATTERN,
@@ -87,4 +103,5 @@ module.exports = {
   assertImplementationModelNotFast,
   logLaunchModel,
   buildCursorApiModelSelection,
+  composerFastPinRequested,
 };
