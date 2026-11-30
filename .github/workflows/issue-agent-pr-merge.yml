@@ -52,7 +52,10 @@ jobs:
             echo "Merge handler skipped (merged=$merged head=$head_repo base=$base_ref)"
             exit 0
           fi
-          export PR_TITLE=$(echo "$PR_JSON" | jq -r .title)
-          export PR_BODY=$(echo "$PR_JSON" | jq -r .body)
-          export MERGE_SHA=$(echo "$PR_JSON" | jq -r .merge_commit_sha)
+          PR_TITLE=$(echo "$PR_JSON" | jq -r .title)
+          export PR_TITLE
+          PR_BODY=$(echo "$PR_JSON" | jq -r .body)
+          export PR_BODY
+          MERGE_SHA=$(echo "$PR_JSON" | jq -r .merge_commit_sha)
+          export MERGE_SHA
           node .github/scripts/issue-agent-handlers.js
