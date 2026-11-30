@@ -69,16 +69,12 @@ class _PetDetailScreenState extends ConsumerState<PetDetailScreen> {
         final pet = pets.where((p) => p.id == widget.petId).firstOrNull;
         if (pet == null) {
           return routeShell(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                AsyncErrorState(title: l.petNotFound),
-                TextButton(
-                  key: const Key('pet_detail_back_to_pets'),
-                  onPressed: () => context.go('/pc/pets'),
-                  child: Text(l.backToPets),
-                ),
-              ],
+            child: ContextualMissingRecordState(
+              title: l.petNotFound,
+              detail: l.petNotFoundDetail,
+              recoveryLabel: l.backToPets,
+              recoveryKey: const Key('pet_detail_back_to_pets'),
+              onRecovery: () => context.go('/pc/pets'),
             ),
           );
         }
