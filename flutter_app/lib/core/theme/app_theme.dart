@@ -43,6 +43,8 @@ class AppTheme {
       onTertiaryContainer: AppColorTokens.heading,
       error: AppColorTokens.danger,
       onError: AppColorTokens.inverse,
+      errorContainer: AppColorTokens.dangerLight,
+      onErrorContainer: AppColorTokens.danger,
       surface: AppColorTokens.surface,
       onSurface: AppColorTokens.body,
       onSurfaceVariant: AppColorTokens.muted,

@@ -194,7 +194,7 @@ List/tile surfaces: `Icons.event_busy_outlined` on `awayContextSurface`. Care-it
 | success | `#2B7A2E` | S2 — icons/badges/small text; not large fills |
 | successLight | `#E8F5E9` | backgrounds only; verify contrast |
 | warning | `#D6A63A` | prefer icon/badge; validate on light surfaces |
-| danger | `#C65B58` | errors, destructive |
+| danger | `#A74D4A` | errors, destructive (≥4.5:1 on white, surface, background, dangerLight) |
 
 ## Drawer grouping (v2)
 

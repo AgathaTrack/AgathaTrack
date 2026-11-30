@@ -118,7 +118,7 @@ component variant. Product UI should consume semantic tokens.
 | `warning-100` | `#FFF4D8` | warning background |
 | `warning-500` | `#D6A63A` | warning status |
 | `error-100` | `#FBE9E8` | error background |
-| `error-500` | `#C65B58` | destructive / error status |
+| `error-500` | `#A74D4A` | destructive / error status |
 
 ### 1.2 Semantic color tokens
 
@@ -149,7 +149,7 @@ component variant. Product UI should consume semantic tokens.
   --color-success-subtle: #E8F5E9;   /* Success background */
   --color-warning: #D6A63A;          /* Due / needs attention */
   --color-warning-subtle: #FFF4D8;   /* Warning background */
-  --color-error: #C65B58;            /* Error / destructive state */
+  --color-error: #A74D4A;            /* Error / destructive state */
   --color-error-subtle: #FBE9E8;     /* Error background */
   --color-info: #5C7EA6;             /* Informational state */
 }
