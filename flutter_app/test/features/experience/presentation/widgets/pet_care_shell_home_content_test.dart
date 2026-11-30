@@ -246,7 +246,9 @@ void main() {
       // Floats to the start edge: content begins at the 32px desktop gutter.
       expect(
         tester
-            .getTopLeft(find.byKey(const Key('pet_care_operations_desk_content')))
+            .getTopLeft(
+              find.byKey(const Key('pet_care_operations_desk_content')),
+            )
             .dx,
         closeTo(32, 0.5),
       );
