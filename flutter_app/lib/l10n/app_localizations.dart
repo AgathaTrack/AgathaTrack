@@ -1112,6 +1112,12 @@ abstract class AppLocalizations {
   /// **'Pet not found'**
   String get petNotFound;
 
+  /// Context for a missing pet record; not a load or server failure.
+  ///
+  /// In en, this message translates to:
+  /// **'This pet isn\'t in your list. It may have been removed or the link is out of date.'**
+  String get petNotFoundDetail;
+
   /// No description provided for @errorWithMessage.
   ///
   /// In en, this message translates to:

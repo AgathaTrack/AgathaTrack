@@ -237,6 +237,7 @@
   "petDetails": "Détails de l'animal",
   "petDetailsFor": "Voir les détails de {petName}",
   "petNotFound": "Animal introuvable",
+  "petNotFoundDetail": "Cet animal ne figure pas dans votre liste. Il a peut-être été retiré ou le lien n'est plus à jour.",
   "errorWithMessage": "Erreur : {error}",
   "goBack": "Retour",
   "editPet": "Modifier l'animal",

@@ -603,6 +603,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get petNotFound => 'Animal introuvable';
 
   @override
+  String get petNotFoundDetail =>
+      'Cet animal ne figure pas dans votre liste. Il a peut-être été retiré ou le lien n\'est plus à jour.';
+
+  @override
   String errorWithMessage(String error) {
     return 'Erreur : $error';
   }
