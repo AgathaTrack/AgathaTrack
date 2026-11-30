@@ -83,26 +83,31 @@ function shouldSkip(relPath) {
   return EXCLUDE_SUFFIXES.some((suf) => relPath.endsWith(suf));
 }
 
+/** Dart is scanned only under flutter_app/lib; every other root is hand-written .js only. */
+function extensionPatternFor(root) {
+  return root.startsWith('flutter_app/') ? /\.(dart|js)$/ : /\.js$/;
+}
+
 function collectFiles(repoRoot, scanRoots) {
   const files = [];
   for (const root of scanRoots) {
     const absRoot = path.join(repoRoot, root);
     if (!fs.existsSync(absRoot)) continue;
-    walk(absRoot, root);
+    walk(absRoot, root, extensionPatternFor(root));
   }
   return files;
 
-  function walk(absDir, relDir) {
+  function walk(absDir, relDir, extPattern) {
     for (const entry of fs.readdirSync(absDir, { withFileTypes: true })) {
       const rel = path.posix.join(relDir, entry.name);
       if (entry.isDirectory()) {
         if (!EXCLUDE_DIR_NAMES.has(entry.name)) {
-          walk(path.join(absDir, entry.name), rel);
+          walk(path.join(absDir, entry.name), rel, extPattern);
         }
         continue;
       }
       if (!entry.isFile()) continue;
-      if (!/\.(dart|js)$/.test(entry.name)) continue;
+      if (!extPattern.test(entry.name)) continue;
       if (shouldSkip(rel)) continue;
       files.push(rel);
     }

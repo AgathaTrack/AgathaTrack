@@ -176,6 +176,18 @@ test('.mjs under scripts/ is not scanned by the file-size gate', () => {
   assert.doesNotMatch(res.out, /big-steps\.mjs/);
 });
 
+test('a large .dart fixture under scripts/ is not scanned (scripts roots are .js only)', () => {
+  const res = run(repoWith({ 'scripts/test/fixtures/big.dart': 900, 'scripts/ok.js': 10 }));
+  assert.equal(res.code, 0);
+  assert.doesNotMatch(res.out, /big\.dart/);
+});
+
+test('a large .dart under .github/scripts/ is not scanned', () => {
+  const res = run(repoWith({ '.github/scripts/big.dart': 900 }));
+  assert.equal(res.code, 0);
+  assert.doesNotMatch(res.out, /big\.dart/);
+});
+
 test('the gate header names the scan roots including scripts/ and .github/scripts', () => {
   const res = run(repoWith({ 'scripts/small.js': 10 }));
   assert.equal(res.code, 0);

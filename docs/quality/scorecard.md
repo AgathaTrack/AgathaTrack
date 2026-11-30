@@ -77,7 +77,7 @@ Domain gate: `flutter_app/scripts/check_domain_coverage.js` (runs after `run_tes
 
 ## Modularity debt (grandfathered >500 lines)
 
-CI blocks **new** files above 500 lines. **`scripts/file-size-allowlist.json` is empty** as of Sprint 5.4b — all legacy monoliths split.
+CI blocks **new** files above 500 lines. The file-size gate now also covers hand-written `.js` under `scripts/**` and `.github/scripts/**` (S13, #2776). **`scripts/file-size-allowlist.json` again lists grandfathered offenders**: the 13 script files over 500 lines at #2776 each carry a ratchet `maxLines`, and `node scripts/check_file_size.js` reports the live total. The "empty allowlist" state from Sprint 5.4b is historical.
 
 | File | Lines | Sprint |
 |---|---:|---|
