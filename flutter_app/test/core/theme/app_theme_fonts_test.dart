@@ -10,6 +10,10 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(theme: AppTheme.lightTheme, home: const SizedBox()),
     );
+    final theme = AppTheme.lightTheme;
+    expect(theme.textTheme.bodyLarge?.fontFamily, AppFontFamilies.sans);
+    expect(theme.textTheme.headlineLarge?.fontFamily, AppFontFamilies.sans);
+    expect(theme.textTheme.displaySmall?.fontFamily, AppFontFamilies.display);
   });
 
   test('pubspec font family names match theme constants', () {

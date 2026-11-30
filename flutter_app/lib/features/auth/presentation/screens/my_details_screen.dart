@@ -10,7 +10,6 @@ import 'export_data_stub.dart'
     if (dart.library.html) 'export_data_web.dart'
     if (dart.library.io) 'export_data_io.dart';
 
-import '../../../../core/router/shell_return_navigation.dart';
 import '../../../../core/providers/api_base_url_provider.dart';
 import '../../../../core/utils/resolve_static_asset_url.dart';
 import '../../../../core/providers/locale_provider.dart';
@@ -167,7 +166,7 @@ class _MyDetailsScreenState extends ConsumerState<MyDetailsScreen> {
                   currentLocale: currentLocale,
                   currentTimezone:
                       ref.watch(authProvider).user?.timezone ?? 'UTC',
-                  onSubscription: () => openSubscription(context),
+                  onSubscription: () => context.push('/subscription'),
                   onLocaleChanged: (value) {
                     ref.read(localeProvider.notifier).setLocale(Locale(value));
                     ref
