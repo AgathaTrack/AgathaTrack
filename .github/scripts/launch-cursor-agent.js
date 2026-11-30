@@ -77,7 +77,12 @@ async function launchAgent({ apiKey, repoUrl, promptText, model, envVars, autoCr
   }
 
   const launched = await cursorApi('POST', '/v1/agents', apiKey, body);
-  await assertCursorLaunchServedNotFast({ apiKey, launched, launcher: 'launch-cursor-agent' });
+  await assertCursorLaunchServedNotFast({
+    apiKey,
+    launched,
+    launcher: 'launch-cursor-agent',
+    modelSelection: body.model,
+  });
   return launched;
 }
 

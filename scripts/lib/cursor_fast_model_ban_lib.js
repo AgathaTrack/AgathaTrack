@@ -7,6 +7,7 @@ const {
   FAST_MODEL_PATTERN,
   IMPLEMENTATION_MODEL,
   assertImplementationModelNotFast,
+  composerFastPinRequested,
 } = require('./cursor_implementation_model');
 
 const CURSOR_API_BASE = 'https://api.cursor.com';
@@ -135,6 +136,25 @@ const ABORT_FETCH_TIMEOUT_MS = 30_000;
  * @param {Record<string, unknown>} runHints
  * @returns {{ state: 'pending' | 'ok' | 'fast' | 'reject', value?: string }}
  */
+function modelHintsCompatibleWithComposerPin(hints) {
+  if (!hints || typeof hints !== 'object') {
+    return true;
+  }
+  const originals = originalModelNameHintValues(hints);
+  if (originals.length > 0) {
+    return originals.every((value) => value === IMPLEMENTATION_MODEL);
+  }
+  const entries = Object.entries(hints);
+  if (entries.length === 0) {
+    return true;
+  }
+  return entries.every(([, value]) => String(value) === IMPLEMENTATION_MODEL);
+}
+
+function pinGetRequestsSucceeded(report) {
+  return Boolean(report?.requests?.agent?.ok && report?.requests?.run?.ok);
+}
+
 function evaluateLaunchSkuFromAgentAndRunHints(agentHints, runHints) {
   if (modelHintsIndicateFastSku(agentHints) || modelHintsIndicateFastSku(runHints)) {
     return { state: 'fast' };
@@ -184,7 +204,18 @@ async function abortLaunchedCursorAgent({ apiKey, agentId, runId, fetchFn, reaso
       });
       if (!cancelRes.ok) {
         const body = typeof cancelRes.text === 'function' ? await cancelRes.text() : '';
-        throw new Error(`cancel ${cancelRes.status}: ${body.slice(0, 200)}`);
+        if (cancelRes.status === 409 && /run_not_cancellable|already finished/i.test(body)) {
+          console.log(
+            JSON.stringify({
+              event: 'cursor_launch_abort_skip_cancel',
+              agent: agentId,
+              run: runId,
+              reason: 'run already finished',
+            }),
+          );
+        } else {
+          throw new Error(`cancel ${cancelRes.status}: ${body.slice(0, 200)}`);
+        }
       }
     }
     const deleteRes = await fetchFn(`${CURSOR_API_BASE}/v1/agents/${agentId}`, {
@@ -240,9 +271,9 @@ function sleep(ms) {
 /**
  * Fail closed when Cursor serves composer-2.5-fast after POST /v1/agents (pawpet-engine / pipeline launches).
  * Set CURSOR_LAUNCH_FAIL_ON_FAST=false only for local probes.
- * @param {{ apiKey: string, launched: object, fetchFn?: typeof fetch, launcher: string }} params
+ * @param {{ apiKey: string, launched: object, fetchFn?: typeof fetch, launcher: string, modelSelection?: object }} params
  */
-async function assertCursorLaunchServedNotFast({ apiKey, launched, fetchFn, launcher }) {
+async function assertCursorLaunchServedNotFast({ apiKey, launched, fetchFn, launcher, modelSelection }) {
   if (process.env.CURSOR_LAUNCH_FAIL_ON_FAST === 'false') {
     return;
   }
@@ -294,6 +325,29 @@ async function assertCursorLaunchServedNotFast({ apiKey, launched, fetchFn, laun
         await sleep(delayMs);
       }
     }
+    if (
+      composerFastPinRequested(modelSelection) &&
+      !modelHintsIndicateFastSku(responseHints) &&
+      lastReport &&
+      pinGetRequestsSucceeded(lastReport) &&
+      !modelHintsIndicateFastSku(lastReport.agentHints) &&
+      !modelHintsIndicateFastSku(lastReport.runHints) &&
+      modelHintsCompatibleWithComposerPin(lastReport.modelHints)
+    ) {
+      console.log(
+        JSON.stringify({
+          event: 'cursor_launch_model_verified_pin',
+          launcher,
+          agent: agentId,
+          run: runId,
+          attempts,
+          note:
+            'GET never exposed originalModelName; accepted because POST pinned fast=false for composer-2.5 (pr-review-cost-efficiency.md)',
+          requests: lastReport?.requests || null,
+        }),
+      );
+      return;
+    }
     throw new Error(
       `refusing Cursor launch (${launcher}): could not verify non-fast served model for agent ${agentId} after ${attempts} GET attempt(s) (last keys: ${JSON.stringify(lastReport?.requests || {})}) — fail closed; originalModelName may be delayed on the API — see pr-review-cost-efficiency.md`,
     );
@@ -323,6 +377,8 @@ module.exports = {
   modelHintsIndicateFastSku,
   authoritativeLaunchModelMetadataPresent,
   originalModelNameConfirmsImplementationSku,
+  modelHintsCompatibleWithComposerPin,
+  pinGetRequestsSucceeded,
   evaluateLaunchSkuFromAgentAndRunHints,
   abortLaunchedCursorAgent,
   assertLaunchModelAllowed,

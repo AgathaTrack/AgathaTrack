@@ -42,6 +42,32 @@ test('abortLaunchedCursorAgent cancels run and deletes agent', async () => {
   );
 });
 
+test('abortLaunchedCursorAgent continues to DELETE when cancel returns 409 run finished', async () => {
+  const calls = [];
+  const fetchFn = async (url, options = {}) => {
+    calls.push({ url, method: options.method || 'GET' });
+    if (options.method === 'POST' && url.includes('/cancel')) {
+      return {
+        ok: false,
+        status: 409,
+        text: async () => '{"error":{"code":"run_not_cancellable","message":"Run is already finished"}}',
+      };
+    }
+    return { ok: true, text: async () => '{}' };
+  };
+  const { abortLaunchedCursorAgent } = require('./lib/cursor_fast_model_ban_lib');
+  const result = await abortLaunchedCursorAgent({
+    apiKey: 'k',
+    agentId: 'bc-x',
+    runId: 'run-y',
+    fetchFn,
+    reason: 'test',
+  });
+  assert.equal(result.ok, true);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].method, 'DELETE');
+});
+
 test('abortLaunchedCursorAgent reports failure when DELETE is not ok', async () => {
   const fetchFn = async (url, options = {}) => {
     if (options.method === 'DELETE') {

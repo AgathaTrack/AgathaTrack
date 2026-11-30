@@ -157,6 +157,7 @@ async function launchPlanAgent({
     launched,
     fetchFn,
     launcher: 'execute-plan-launch',
+    modelSelection: body.model,
   });
 
   return { agentId, runId, agentUrl };

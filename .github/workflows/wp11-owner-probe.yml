@@ -1,6 +1,15 @@
 name: WP11 owner probe
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: wp11 env probe (default) or pin-probe (composer fast=false launch verify)
+        type: choice
+        required: true
+        default: wp11
+        options:
+          - wp11
+          - pin-probe
 
 permissions:
   contents: read
@@ -13,10 +22,20 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
-        with: { ref: main }
+        with:
+          ref: ${{ inputs.mode == 'pin-probe' && github.ref || 'main' }}
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
+      - name: Composer pin launch probe
+        if: inputs.mode == 'pin-probe'
+        env:
+          cursor_api_key: ${{ secrets.cursor_api_key }}
+          CURSOR_LAUNCH_AUDIT_ATTEMPTS: '6'
+          CURSOR_LAUNCH_AUDIT_DELAY_MS: '1000'
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node scripts/cursor_composer_pin_launch_probe.js
       - name: Run WP11 owner probe
+        if: inputs.mode == 'wp11'
         env:
           CURSOR_API_KEY: ${{ secrets.cursor_api_key }}
         run: node .github/scripts/wp11-owner-probe.js
