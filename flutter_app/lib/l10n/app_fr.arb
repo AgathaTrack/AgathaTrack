@@ -263,6 +263,10 @@
   "addEventEventsOption": "Événements",
   "addEventWeightEntryOption": "Entrée de poids",
   "selectDate": "Sélectionner la date pour l'entrée de poids",
+  "selectPetDateOfBirth": "Sélectionner la date de naissance",
+  "@selectPetDateOfBirth": {
+    "description": "Texte d'invite pour la date de naissance du profil animal."
+  },
   "date": "Date",
   "weightWithUnit": "Poids ({unit})",
   "notesOptional": "Notes (facultatif)",
@@ -505,7 +509,7 @@
   "carePlanningToggleLabel": "Planification",
   "carePlanningFieldHelper": "Planifiez un soin à venir ou enregistrez un soin déjà effectué.",
   "carePlanningPlanned": "Planifier ce soin",
-  "carePlanningUnplanned": "Enregistrer ce qui s'est passé",
+  "carePlanningUnplanned": "Déjà arrivé",
   "recordHealthEntry": "Enregistrer un soin",
   "completedOnRequired": "Indiquez quand ce soin a été effectué",
   "careSafeguardTitle": "À mentionner à votre vétérinaire",
@@ -662,7 +666,7 @@
   "notes": "Notes",
   "healthIssueOptional": "Problème de santé (facultatif)",
   "none": "Aucun",
-  "addHealthEntry2": "Ajouter un événement de santé",
+  "addHealthEntry2": "Ajouter un soin",
   "editEntry": "Modifier l'entrée",
   "saveEntry": "Enregistrer",
   "deleteEntry": "Supprimer l'entrée",

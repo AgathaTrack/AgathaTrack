@@ -359,7 +359,7 @@ void main() {
     await tester.pump();
 
     expect(find.byType(HealthEntryFormScreen), findsOneWidget);
-    expect(find.text('Add a health event'), findsOneWidget);
+    expect(find.text('Add care'), findsOneWidget);
     // Localized strings from the _PetSelector helper widget.
     expect(find.text('Select Pets'), findsOneWidget);
     expect(find.text('At least one pet must be selected'), findsOneWidget);
@@ -383,7 +383,7 @@ void main() {
     expect(find.text('Does not repeat'), findsOneWidget);
     expect(find.byKey(const Key('care_planning_toggle')), findsOneWidget);
     expect(find.text('Plan this care'), findsOneWidget);
-    expect(find.text('Record what happened'), findsOneWidget);
+    expect(find.text('Already happened'), findsOneWidget);
   });
 
   testWidgets('record mode hides schedule and reminders', (
@@ -434,7 +434,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('Ajouter un événement de santé'), findsOneWidget);
+    expect(find.text('Ajouter un soin'), findsOneWidget);
     expect(find.text('Sélectionner les animaux'), findsOneWidget);
     expect(find.text('Tout sélectionner'), findsOneWidget);
     expect(find.text('Catégorie de soins'), findsOneWidget);

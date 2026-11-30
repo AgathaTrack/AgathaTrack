@@ -292,6 +292,10 @@
   "addEventEventsOption": "Events",
   "addEventWeightEntryOption": "Weight entry",
   "selectDate": "Select date for weight entry",
+  "selectPetDateOfBirth": "Select date of birth",
+  "@selectPetDateOfBirth": {
+    "description": "Placeholder when no date of birth is chosen on the pet profile form."
+  },
   "date": "Date",
   "weightWithUnit": "Weight ({unit})",
   "@weightWithUnit": { "placeholders": { "unit": { "type": "String" } } },
@@ -517,7 +521,7 @@
   "carePlanningToggleLabel": "Planning",
   "carePlanningFieldHelper": "Plan upcoming care or record something that already happened.",
   "carePlanningPlanned": "Plan this care",
-  "carePlanningUnplanned": "Record what happened",
+  "carePlanningUnplanned": "Already happened",
   "recordHealthEntry": "Record care",
   "completedOnRequired": "Enter when this care was completed",
   "careSourceGuardianDefined": "Added by you",
@@ -743,7 +747,7 @@
   "notes": "Notes",
   "healthIssueOptional": "Health Issue (optional)",
   "none": "None",
-  "addHealthEntry2": "Add a health event",
+  "addHealthEntry2": "Add care",
   "editEntry": "Edit Entry",
   "saveEntry": "Save",
   "deleteEntry": "Delete Entry",

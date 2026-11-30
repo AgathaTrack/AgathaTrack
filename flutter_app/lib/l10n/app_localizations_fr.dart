@@ -689,6 +689,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get selectDate => 'Sélectionner la date pour l\'entrée de poids';
 
   @override
+  String get selectPetDateOfBirth => 'Sélectionner la date de naissance';
+
+  @override
   String get date => 'Date';
 
   @override
@@ -1202,7 +1205,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get carePlanningPlanned => 'Planifier ce soin';
 
   @override
-  String get carePlanningUnplanned => 'Enregistrer ce qui s\'est passé';
+  String get carePlanningUnplanned => 'Déjà arrivé';
 
   @override
   String get recordHealthEntry => 'Enregistrer un soin';
@@ -1774,7 +1777,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get none => 'Aucun';
 
   @override
-  String get addHealthEntry2 => 'Ajouter un événement de santé';
+  String get addHealthEntry2 => 'Ajouter un soin';
 
   @override
   String get editEntry => 'Modifier l\'entrée';

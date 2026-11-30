@@ -24,7 +24,7 @@ void main() {
 
     expect(find.byKey(const Key('care_planning_toggle')), findsOneWidget);
     expect(find.text('Plan this care'), findsOneWidget);
-    expect(find.text('Record what happened'), findsOneWidget);
+    expect(find.text('Already happened'), findsOneWidget);
   });
 
   testWidgets('invokes callback when record segment selected', (
@@ -46,7 +46,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Record what happened'));
+    await tester.tap(find.text('Already happened'));
     await tester.pumpAndSettle();
 
     expect(selected, CarePlanningMode.unplanned);
