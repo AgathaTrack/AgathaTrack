@@ -54,8 +54,12 @@ function main() {
   const metrics = collectMetrics();
 
   if (args.has('--write-scorecard')) {
-    writeScorecardBlock(metrics);
-    console.log('generate-scorecard-metrics: updated docs/quality/scorecard.md metrics block');
+    const changed = writeScorecardBlock(metrics);
+    console.log(
+      changed
+        ? 'generate-scorecard-metrics: updated docs/quality/scorecard.md metrics block'
+        : 'generate-scorecard-metrics: metrics unchanged, docs/quality/scorecard.md left as is',
+    );
   }
 
   if (args.has('--check')) {
