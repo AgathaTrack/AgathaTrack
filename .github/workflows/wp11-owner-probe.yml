@@ -19,7 +19,7 @@ jobs:
     name: wp11-owner-probe
     runs-on: ubuntu-latest
     environment: automation
-    timeout-minutes: ${{ inputs.mode == 'pin-probe' && 5 || 20 }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
         with:
