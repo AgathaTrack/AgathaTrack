@@ -45,7 +45,7 @@ jobs:
       trigger_source: ${{ steps.resolve.outputs.trigger_source }}
       promote_run_id: ${{ steps.resolve.outputs.promote_run_id }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           sparse-checkout: |
             scripts/ci/resolve-uat-deploy-trigger.sh
@@ -93,7 +93,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           sparse-checkout: |
             scripts/ci/assert-uat-tag.sh
@@ -150,7 +150,7 @@ jobs:
       migrate_pending_count: ${{ steps.uat_deploy_state.outputs.migrate_pending_count || 'unknown' }}
       migrate_auto_applied: ${{ steps.uat_deploy_state.outputs.migrate_auto_applied || 'false' }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ needs.resolve-trigger.outputs.deploy_ref }}
 
@@ -202,7 +202,7 @@ jobs:
             "source_value=${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.run_clean) || vars.UAT_FLUTTER_CLEAN || 'unset' }}"
 
       - name: Download built web artifact
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
         with:
           name: ${{ needs.build-web.outputs.artifact_name }}
           path: .ci-web-download
@@ -215,7 +215,7 @@ jobs:
             --dest flutter_app/build/web
 
       - name: Deploy frontend to uat.agathatrack.com
-        uses: SamKirkland/FTP-Deploy-Action@v4.4.0
+        uses: SamKirkland/FTP-Deploy-Action@110f9186c050f71550953127052e77650219c287 # v4.4.0
         with:
           server: ${{ secrets.UAT_FTP_SERVER }}
           username: ${{ secrets.UAT_FTP_USERNAME }}
@@ -234,7 +234,7 @@ jobs:
         run: bash scripts/ci/stage-backend-deploy.sh --target uat
 
       - name: Deploy backend to uat.agathatrack.com/backend/
-        uses: SamKirkland/FTP-Deploy-Action@v4.4.0
+        uses: SamKirkland/FTP-Deploy-Action@110f9186c050f71550953127052e77650219c287 # v4.4.0
         with:
           server: ${{ secrets.UAT_FTP_SERVER }}
           username: ${{ secrets.UAT_FTP_USERNAME }}
@@ -594,7 +594,7 @@ jobs:
     outputs:
       smoke_failure_kind: ${{ steps.classify.outputs.failure_kind }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Begin job timing
         run: echo "JOB_START_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
@@ -662,7 +662,7 @@ jobs:
     outputs:
       gate_failure_class: ${{ steps.gates.outputs.gate_failure_class }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Verify all UAT gates passed
         id: gates
@@ -690,9 +690,9 @@ jobs:
     permissions:
       issues: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '22'
 
@@ -726,7 +726,7 @@ jobs:
       actions: write
       contents: read
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           sparse-checkout: scripts/ci/trigger-prod-promotion.sh
           sparse-checkout-cone-mode: false

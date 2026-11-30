@@ -53,7 +53,7 @@ jobs:
     timeout-minutes: 45
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ inputs.ref != '' && inputs.ref || github.sha }}
 
@@ -64,7 +64,7 @@ jobs:
         run: bash scripts/ci/start-postgres-ci.sh
 
       - name: Set up Node.js
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 22
           cache: npm
@@ -90,7 +90,7 @@ jobs:
 
       - name: Download pre-built web artifact
         if: inputs.web_artifact_name != ''
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
         with:
           name: ${{ inputs.web_artifact_name }}
           path: .ci-web-download
@@ -171,7 +171,7 @@ jobs:
 
       - name: Upload Playwright report
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: >-
             ${{ inputs.test_suite == 'smoke-ci' && 'playwright-report-localhost-smoke-ci' || inputs.test_suite == 'org-journey' && 'playwright-report-localhost-org-journey' || inputs.test_suite == 'specs' && format('playwright-report-localhost-specs-{0}', inputs.report_name_suffix) || format('playwright-report-localhost-shard-{0}-of-{1}', inputs.shard_index, inputs.shard_total) }}

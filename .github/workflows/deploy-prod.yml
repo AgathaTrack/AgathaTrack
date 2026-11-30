@@ -43,7 +43,7 @@ jobs:
       target_ref: ${{ steps.resolve.outputs.target_ref }}
       trigger_source: ${{ steps.resolve.outputs.trigger_source }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           # Always run trigger validation from main so dispatch cannot bypass guards
           # by pointing inputs.ref at an older tag/branch missing this script.
@@ -208,7 +208,7 @@ jobs:
     timeout-minutes: 45
     environment: PROD
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ needs.resolve-trigger.outputs.commit_sha }}
 
@@ -268,7 +268,7 @@ jobs:
           steps.promote.outcome == 'failure' &&
           github.event_name == 'workflow_dispatch' &&
           inputs.rebuild_if_missing == true
-        uses: actions/cache@v5
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: |
             ~/.pub-cache
@@ -336,7 +336,7 @@ jobs:
 
       - name: Deploy Flutter frontend to agathatrack.com
         if: steps.public_mode.outputs.public_mode == 'app'
-        uses: SamKirkland/FTP-Deploy-Action@v4.4.0
+        uses: SamKirkland/FTP-Deploy-Action@110f9186c050f71550953127052e77650219c287 # v4.4.0
         with:
           server: ${{ secrets.PROD_FTP_SERVER }}
           username: ${{ secrets.PROD_FTP_USERNAME }}
@@ -351,7 +351,7 @@ jobs:
 
       - name: Deploy coming-soon teaser to agathatrack.com
         if: steps.public_mode.outputs.public_mode == 'coming_soon'
-        uses: SamKirkland/FTP-Deploy-Action@v4.4.0
+        uses: SamKirkland/FTP-Deploy-Action@110f9186c050f71550953127052e77650219c287 # v4.4.0
         with:
           server: ${{ secrets.PROD_FTP_SERVER }}
           username: ${{ secrets.PROD_FTP_USERNAME }}
@@ -369,7 +369,7 @@ jobs:
         run: bash scripts/ci/stage-backend-deploy.sh --target prod
 
       - name: Deploy backend to agathatrack.com/backend/
-        uses: SamKirkland/FTP-Deploy-Action@v4.4.0
+        uses: SamKirkland/FTP-Deploy-Action@110f9186c050f71550953127052e77650219c287 # v4.4.0
         with:
           server: ${{ secrets.PROD_FTP_SERVER }}
           username: ${{ secrets.PROD_FTP_USERNAME }}
@@ -596,7 +596,7 @@ jobs:
       promotion_status: ${{ steps.promote.outputs.promotion_status }}
       already_released: ${{ steps.promote.outputs.already_released }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ needs.resolve-trigger.outputs.commit_sha }}
           fetch-depth: 1
@@ -647,7 +647,7 @@ jobs:
     # Same PROD environment as gate/deploy so vars.PROD_PUBLIC_MODE resolves.
     environment: PROD
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Begin job timing
         run: echo "JOB_START_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
@@ -698,9 +698,9 @@ jobs:
       issues: write
     steps:
       # Full checkout: the handler requires modules under scripts/ as well as .github/scripts/.
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '22'
 
