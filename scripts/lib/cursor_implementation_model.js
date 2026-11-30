@@ -61,6 +61,24 @@ function logLaunchModel(modelId, context = {}) {
   );
 }
 
+/** Cursor Create-Agent API defaults omitted `fast` to true for composer-2.5 (bills composer-2.5-fast). */
+const COMPOSER_25_MODEL_ID = /^composer-2\.5$/i;
+
+/**
+ * `model` object for POST /v1/agents. Pins `fast=false` on Composer 2.5 so the API does not
+ * resolve to the fast billing variant when only the id is sent (Cursor forum + Cloud Agents API docs).
+ * @param {string} modelId
+ * @returns {{ id: string, params?: Array<{ id: string, value: string }> }}
+ */
+function buildCursorApiModelSelection(modelId) {
+  const id = String(modelId);
+  const selection = { id };
+  if (COMPOSER_25_MODEL_ID.test(id)) {
+    selection.params = [{ id: 'fast', value: 'false' }];
+  }
+  return selection;
+}
+
 module.exports = {
   IMPLEMENTATION_MODEL,
   FAST_MODEL_PATTERN,
@@ -68,4 +86,5 @@ module.exports = {
   resolveImplementationLaunchModel,
   assertImplementationModelNotFast,
   logLaunchModel,
+  buildCursorApiModelSelection,
 };
