@@ -31,7 +31,11 @@ class ContextualMissingRecordState extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.pets_outlined, size: 40, color: scheme.onSurfaceVariant),
+              Icon(
+                Icons.pets_outlined,
+                size: 40,
+                color: scheme.onSurfaceVariant,
+              ),
               const SizedBox(height: 16),
               Semantics(
                 header: true,

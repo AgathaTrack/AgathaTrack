@@ -4,7 +4,9 @@ import 'package:pet_profile_app/core/theme/app_theme.dart';
 import 'package:pet_profile_app/core/widgets/async_state/contextual_missing_record_state.dart';
 
 void main() {
-  testWidgets('uses primary recovery control with 48dp minimum', (tester) async {
+  testWidgets('uses primary recovery control with 48dp minimum', (
+    tester,
+  ) async {
     var tapped = false;
     await tester.pumpWidget(
       MaterialApp(
