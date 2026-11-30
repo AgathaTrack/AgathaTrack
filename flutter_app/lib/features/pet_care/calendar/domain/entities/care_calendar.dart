@@ -10,6 +10,21 @@ class CareCalendarAsOf {
   final String timezone;
 }
 
+/// The care item's cadence as the agenda row needs it ("Every Day").
+/// [frequency] is the wire vocabulary (`once`, `daily`, …); the presentation
+/// layer maps it to the enum for labels.
+class CareCalendarRecurrence {
+  const CareCalendarRecurrence({
+    required this.frequency,
+    required this.interval,
+    this.repeatEndDate,
+  });
+
+  final String frequency;
+  final int interval;
+  final DateTime? repeatEndDate;
+}
+
 class CareCalendarItem {
   const CareCalendarItem({
     required this.healthEntryId,
@@ -21,6 +36,7 @@ class CareCalendarItem {
     required this.name,
     this.type,
     this.careFamily,
+    this.recurrence,
   });
 
   final String healthEntryId;
@@ -32,6 +48,7 @@ class CareCalendarItem {
   final String name;
   final String? type;
   final String? careFamily;
+  final CareCalendarRecurrence? recurrence;
 
   bool get isProjected => source == 'projected';
   bool get isMaterialised => occurrenceId != null;

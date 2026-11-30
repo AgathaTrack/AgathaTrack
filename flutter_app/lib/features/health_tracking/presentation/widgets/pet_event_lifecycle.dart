@@ -32,19 +32,34 @@ String healthEntryEditRoute(HealthEntry entry, String petId) {
 }
 
 String formatRecurrenceSummary(AppLocalizations l, HealthEntry entry) {
-  if (entry.frequency == HealthFrequency.once) {
+  return formatRecurrenceSummaryFor(
+    l,
+    frequency: entry.frequency,
+    interval: entry.frequencyInterval,
+    repeatEndDate: entry.repeatEndDate,
+  );
+}
+
+/// The cadence line ("Every Day") for any surface that holds the cadence
+/// without the full [HealthEntry] (e.g. the calendar day sheet).
+String formatRecurrenceSummaryFor(
+  AppLocalizations l, {
+  required HealthFrequency frequency,
+  required int interval,
+  DateTime? repeatEndDate,
+}) {
+  if (frequency == HealthFrequency.once) {
     return l.doesNotRepeat;
   }
-  final interval = entry.frequencyInterval;
-  final period = healthEntryPeriodLabel(l, entry.frequency, interval);
+  final period = healthEntryPeriodLabel(l, frequency, interval);
   if (interval == 1) {
     return l.everyPeriod(period);
   }
-  if (entry.repeatEndDate != null) {
+  if (repeatEndDate != null) {
     return l.recurrenceRepeatsEveryUntil(
       interval,
       period,
-      formatHealthEntryCalendarDate(entry.repeatEndDate!),
+      formatHealthEntryCalendarDate(repeatEndDate),
     );
   }
   return l.everyNPeriods(interval, period);

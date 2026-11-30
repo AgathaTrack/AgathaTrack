@@ -13,7 +13,14 @@ import '../domain/occurrence_detail.dart';
 import 'care_command_outcome.dart';
 
 /// Where a command started, for audit metadata (§18.10). Fixed values only.
-enum CareCommandSource { agenda, careItem, occurrence, dashboard, notification }
+enum CareCommandSource {
+  agenda,
+  careItem,
+  occurrence,
+  dashboard,
+  notification,
+  careCalendar,
+}
 
 /// How it was sent.
 enum CareCommandPath { oneTap, dateSheet, earlyDialog, occurrenceScreen, stack }

@@ -37,4 +37,75 @@ describe('mapCareCalendarResponse', () => {
     expect(payload.before_month.items[0].display_status).toBe('overdue');
     expect(payload.days.find((d) => d.date === '2026-11-10').items).toHaveLength(0);
   });
+
+  it('carries the care item cadence on each day item for the day sheet', () => {
+    const payload = mapCareCalendarResponse({
+      petId: 'pet-1',
+      startsOn: '2026-11-01',
+      endsOn: '2026-11-28',
+      entries: [
+        {
+          id: 'entry-2',
+          status: 'active',
+          frequency: 'monthly',
+          frequency_interval: 2,
+          repeat_end_date: '2026-12-31',
+        },
+      ],
+      projection: {
+        projection_status: 'complete',
+        items: [
+          {
+            health_entry_id: 'entry-2',
+            scheduled_date: '2026-11-20',
+            scheduled_time: '09:00',
+            source: 'projected',
+            name: 'Monthly tablet',
+            status: 'pending',
+          },
+        ],
+        uncertainties: [],
+      },
+      asOf,
+    });
+
+    const item = payload.days.find((d) => d.date === '2026-11-20').items[0];
+    expect(item.display_status).toBe('coming_up');
+    expect(item.recurrence).toEqual({
+      frequency: 'monthly',
+      frequency_interval: 2,
+      repeat_end_date: '2026-12-31',
+    });
+  });
+
+  it('defaults the cadence to a one-time item with no end date', () => {
+    const payload = mapCareCalendarResponse({
+      petId: 'pet-1',
+      startsOn: '2026-11-01',
+      endsOn: '2026-11-28',
+      entries: [{ id: 'entry-3', status: 'active' }],
+      projection: {
+        projection_status: 'complete',
+        items: [
+          {
+            health_entry_id: 'entry-3',
+            scheduled_date: '2026-11-21',
+            scheduled_time: null,
+            source: 'projected',
+            name: 'Once',
+            status: 'pending',
+          },
+        ],
+        uncertainties: [],
+      },
+      asOf,
+    });
+
+    const item = payload.days.find((d) => d.date === '2026-11-21').items[0];
+    expect(item.recurrence).toEqual({
+      frequency: 'once',
+      frequency_interval: 1,
+      repeat_end_date: null,
+    });
+  });
 });

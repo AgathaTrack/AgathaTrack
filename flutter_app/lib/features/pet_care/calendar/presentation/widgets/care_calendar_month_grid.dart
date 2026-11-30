@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:pet_profile_app/core/router/shell_return_navigation.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 import '../../domain/entities/care_calendar.dart';
+import 'care_calendar_day_sheet.dart';
 
 class CareCalendarMonthGrid extends StatelessWidget {
   const CareCalendarMonthGrid({
@@ -227,54 +228,6 @@ class CareCalendarDayCell extends StatelessWidget {
       showDragHandle: true,
       builder: (ctx) =>
           CareCalendarDaySheet(date: iso, rows: rows, fallbackPetId: petId),
-    );
-  }
-}
-
-class CareCalendarDaySheet extends StatelessWidget {
-  const CareCalendarDaySheet({
-    super.key,
-    required this.date,
-    required this.rows,
-    this.fallbackPetId,
-  });
-
-  final String date;
-  final List<({String petId, String petName, CareCalendarItem item})> rows;
-  final String? fallbackPetId;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context)!;
-    return SafeArea(
-      child: ListView(
-        shrinkWrap: true,
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(l.careCalendarDaySheetTitle(date)),
-          ),
-          for (final row in rows)
-            ListTile(
-              title: Text(row.item.name),
-              subtitle: Text(
-                row.petName.isEmpty ? row.item.displayStatus : row.petName,
-              ),
-              onTap: row.item.isMaterialised
-                  ? () {
-                      Navigator.of(context).pop();
-                      openOccurrenceScreen(
-                        context,
-                        petId: fallbackPetId ?? row.petId,
-                        entryId: row.item.healthEntryId,
-                        occurrenceId: row.item.occurrenceId!,
-                        source: 'care_calendar',
-                      );
-                    }
-                  : null,
-            ),
-        ],
-      ),
     );
   }
 }
