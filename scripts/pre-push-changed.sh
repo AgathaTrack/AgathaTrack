@@ -4,7 +4,7 @@
 #
 # Usage:
 #   ./scripts/pre-push-changed.sh           # vs origin/main
-#   ./scripts/pre-push-changed.sh --full    # delegate to pre-push.sh
+#   ./scripts/pre-push-changed.sh --full    # delegate to pre-push.sh (same flock as pre-push.sh)
 #   ./scripts/pre-push-changed.sh --e2e-shards 3,8   # run listed pre-UAT shards (stack must be up)
 #   ./scripts/pre-push-changed.sh --e2e-specs playwright/tests/foo.spec.ts  # PR-leg repro (stack up)
 #   ./scripts/pre-push-changed.sh --ci-loop-override "reproduced vet locally"
@@ -12,6 +12,11 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
+PREPUSH_REPO_ROOT="$ROOT"
+# shellcheck disable=SC1091
+source "$ROOT/scripts/lib/prepush-lock.sh"
+prepush_acquire_lock
+trap prepush_release_lock EXIT
 # shellcheck disable=SC1091
 source "$ROOT/scripts/flutter-sdk.sh"
 agatha_flutter_use
@@ -270,6 +275,21 @@ run_governance() {
   bash scripts/ci/assert-prod-deploy-db-commands.sh
 }
 
+# True when every changed path is a dependency manifest (weekly batch / Dependabot).
+changed_paths_manifest_only_deps() {
+  local f
+  while IFS= read -r f; do
+    [[ -z "$f" ]] && continue
+    case "$f" in
+      flutter_app/pubspec.yaml | flutter_app/pubspec.lock) ;;
+      server/package.json | server/package-lock.json) ;;
+      e2e/package.json | e2e/package-lock.json) ;;
+      *) return 1 ;;
+    esac
+  done <<< "$CHANGED"
+  return 0
+}
+
 run_server() {
   echo "==> Server tests"
   (
@@ -311,6 +331,10 @@ run_flutter() {
       dart run build_runner build --delete-conflicting-outputs
     fi
     flutter analyze --no-fatal-warnings --no-fatal-infos
+    if changed_paths_manifest_only_deps; then
+      echo "    manifest-only dependency bump — skip flutter test (PR CI + ./scripts/pre-push.sh before merge)"
+      return 0
+    fi
     # Target feature test dirs when possible
     local test_dirs=()
     while IFS= read -r f; do
