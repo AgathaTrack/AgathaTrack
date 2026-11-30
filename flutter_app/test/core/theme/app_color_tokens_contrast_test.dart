@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pet_profile_app/core/theme/app_color_tokens.dart';
+import 'package:pet_profile_app/core/theme/app_theme.dart';
 
 void main() {
   group('AppColorTokens.danger contrast', () {
@@ -23,6 +24,15 @@ void main() {
         );
       });
     }
+
+    test('ColorScheme error container pair meets WCAG AA', () {
+      final scheme = AppTheme.lightTheme.colorScheme;
+      final ratio = _contrastRatio(
+        scheme.onErrorContainer,
+        scheme.errorContainer,
+      );
+      expect(ratio, greaterThanOrEqualTo(minRatio));
+    });
   });
 }
 
