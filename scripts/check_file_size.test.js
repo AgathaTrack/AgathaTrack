@@ -116,3 +116,68 @@ test('Flutter size summary includes classification buckets', () => {
   assert.match(res.out, /widgets:/);
   assert.match(res.out, /data:/);
 });
+
+test('a 501-line .js under scripts/ fails when not allowlisted (S13 root)', () => {
+  const res = run(repoWith({ 'scripts/big_tool.js': 501 }));
+  assert.equal(res.code, 1);
+  assert.match(res.out, /\[501 lines\] scripts\/big_tool\.js/);
+});
+
+test('a 501-line .js under .github/scripts/ fails when not allowlisted (S13 root)', () => {
+  const res = run(repoWith({ '.github/scripts/big-handler.js': 501 }));
+  assert.equal(res.code, 1);
+  assert.match(res.out, /\[501 lines\] \.github\/scripts\/big-handler\.js/);
+});
+
+test('a nested 501-line .js under scripts/test/ fails when not allowlisted', () => {
+  const res = run(repoWith({ 'scripts/test/big.test.js': 501 }));
+  assert.equal(res.code, 1);
+  assert.match(res.out, /scripts\/test\/big\.test\.js/);
+});
+
+test('an allowlisted script over 500 lines passes at its ratchet ceiling', () => {
+  const root = repoWith(
+    { 'scripts/legacy_tool.js': 540 },
+    {
+      'scripts/legacy_tool.js': {
+        maxLines: 540,
+        owner: 'test',
+        reason: 'fixture',
+        review_date: '2099-01-01',
+      },
+    },
+  );
+  const res = run(root);
+  assert.equal(res.code, 0);
+  assert.match(res.out, /Grandfathered files: 1/);
+  assert.match(res.out, /540 \/ 540 max\s+scripts\/legacy_tool\.js/);
+});
+
+test('allowlisted script growing past its maxLines fails', () => {
+  const root = repoWith(
+    { 'scripts/legacy_tool.js': 541 },
+    {
+      'scripts/legacy_tool.js': {
+        maxLines: 540,
+        owner: 'test',
+        reason: 'fixture',
+        review_date: '2099-01-01',
+      },
+    },
+  );
+  const res = run(root);
+  assert.equal(res.code, 1);
+  assert.match(res.out, /scripts\/legacy_tool\.js.*grew beyond ratchet ceiling 540/);
+});
+
+test('.mjs under scripts/ is not scanned by the file-size gate', () => {
+  const res = run(repoWith({ 'scripts/ci/big-steps.mjs': 900 }));
+  assert.equal(res.code, 0);
+  assert.doesNotMatch(res.out, /big-steps\.mjs/);
+});
+
+test('the gate header names the scan roots including scripts/ and .github/scripts', () => {
+  const res = run(repoWith({ 'scripts/small.js': 10 }));
+  assert.equal(res.code, 0);
+  assert.match(res.out, /scripts, \.github\/scripts\)/);
+});

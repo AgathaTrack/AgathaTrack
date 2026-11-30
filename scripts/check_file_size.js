@@ -2,7 +2,8 @@
 /**
  * Enforce hand-written file size limits (default 500 lines).
  *
- * Blocking roots: flutter_app/lib, server/routes, server/lib, server/services (D7 ratchet).
+ * Blocking roots: flutter_app/lib, server/routes, server/lib, server/services (D7 ratchet),
+ * plus hand-written .js under scripts/ and .github/scripts/ (S13 ratchet; .mjs is not scanned).
  * Allowlist entries in scripts/file-size-allowlist.json carry maxLines, owner, reason and
  * review_date; growth past maxLines fails; expired review_date emits a warning.
  *
@@ -21,7 +22,14 @@ const path = require('path');
 const { listActiveServerFiles, loadManifest, expandFrozenServerRoots, isFrozenServerFile } =
   require('./lib/active-server-universe.js');
 
-const SCAN_ROOTS = ['flutter_app/lib', 'server/routes', 'server/lib', 'server/services'];
+const SCAN_ROOTS = [
+  'flutter_app/lib',
+  'server/routes',
+  'server/lib',
+  'server/services',
+  'scripts',
+  '.github/scripts',
+];
 
 const EXCLUDE_DIR_NAMES = new Set(['l10n']);
 const EXCLUDE_SUFFIXES = ['.g.dart', '.mocks.dart', '.freezed.dart'];
