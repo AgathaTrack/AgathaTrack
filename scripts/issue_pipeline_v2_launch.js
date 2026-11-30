@@ -312,12 +312,13 @@ const STAGE_PROMPTS = {
   'In analysis':
     'Stage task: ADVERSARIAL REVIEW (the engine assigned you this issue; do not implement it). Review the issue body as a spec: ' +
     'challenge intent, scope, delivery method, acceptance criteria and risks. Run `node scripts/pipeline_verdict.js read` first. ' +
-    'If the body needs changes, make them with `node scripts/pipeline_verdict.js edit --from <hash> --file <path>` and say what changed in a comment. ' +
+    'Post one review comment with **Blocking:** (must fix before up; you may edit once) and **Nits:** (implementer or a later PR); use `- (none)` when empty (PIPE-V2-D-REV5-001). ' +
+    'Edit the body only for Blocking items you can fix in one pass: `node scripts/pipeline_verdict.js edit --from <hash> --file <path>`. Do not edit for Nits alone. ' +
     'An edit is your approval of the new version: it closes your round, another run reviews the new hash, and you post NO verdict after an edit. ' +
-    'If you did not edit and the version is sound as written, record `node scripts/pipeline_verdict.js review up --hash <hash>`. ' +
-    'If it is not sound and you did not edit, record `node scripts/pipeline_verdict.js review down --hash <hash>` and explain why in a comment. ' +
+    'If you did not edit and Blocking is empty, record `node scripts/pipeline_verdict.js review up --hash <hash>` even when Nits remain. ' +
+    'If Blocking is non-empty and you did not edit, record `node scripts/pipeline_verdict.js review down --hash <hash>`. ' +
     'Post at most one verdict, as your last action; it reveals your run nonce, which the CLI reads from `PIPELINE_RUN_NONCE`; never type or print it. ' +
-    'Reactions are not votes. Follow `docs/agent-efficiency/github-issue-workflow.md` §Pipeline v2.',
+    'Reactions are not votes. Follow `.cursor/skills/review-agent/SKILL.md`.',
   'In Main':
     'Stage task: INTENT REVIEW (the engine assigned you this issue; do not implement or edit it). Follow ' +
     '`.cursor/skills/intent-review-agent/SKILL.md`: review what shipped (the merged PRs named in the engine\'s latest ' +
