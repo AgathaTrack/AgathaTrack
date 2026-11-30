@@ -674,6 +674,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get selectDate => 'Select date for weight entry';
 
   @override
+  String get selectPetDateOfBirth => 'Select date of birth';
+
+  @override
   String get date => 'Date';
 
   @override
@@ -1184,7 +1187,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get carePlanningPlanned => 'Plan this care';
 
   @override
-  String get carePlanningUnplanned => 'Record what happened';
+  String get carePlanningUnplanned => 'Already happened';
 
   @override
   String get recordHealthEntry => 'Record care';
@@ -1751,7 +1754,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get none => 'None';
 
   @override
-  String get addHealthEntry2 => 'Add a health event';
+  String get addHealthEntry2 => 'Add care';
 
   @override
   String get editEntry => 'Edit Entry';

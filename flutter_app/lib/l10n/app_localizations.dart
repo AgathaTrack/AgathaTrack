@@ -1262,6 +1262,12 @@ abstract class AppLocalizations {
   /// **'Select date for weight entry'**
   String get selectDate;
 
+  /// Placeholder when no date of birth is chosen on the pet profile form.
+  ///
+  /// In en, this message translates to:
+  /// **'Select date of birth'**
+  String get selectPetDateOfBirth;
+
   /// No description provided for @date.
   ///
   /// In en, this message translates to:
@@ -2129,7 +2135,7 @@ abstract class AppLocalizations {
   /// No description provided for @carePlanningUnplanned.
   ///
   /// In en, this message translates to:
-  /// **'Record what happened'**
+  /// **'Already happened'**
   String get carePlanningUnplanned;
 
   /// No description provided for @recordHealthEntry.
@@ -3070,7 +3076,7 @@ abstract class AppLocalizations {
   /// No description provided for @addHealthEntry2.
   ///
   /// In en, this message translates to:
-  /// **'Add a health event'**
+  /// **'Add care'**
   String get addHealthEntry2;
 
   /// No description provided for @editEntry.
