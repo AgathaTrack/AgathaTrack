@@ -602,8 +602,11 @@ GitHub blocks `pull_request_target` in public repositories from **2026-12-02** u
 | Owner review on guard rails (R2) | `.github/CODEOWNERS` — `.github/`, forbidden paths aligned with `agent-safety-lib.js`, `scripts/lib/execute_plan_*`, `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/`, `docs/agent-efficiency/autonomous-pr-policy.md`. Effective when the Guard-rail ruleset (Phase 0 Step 1) is Active with `require_code_owner_review`. |
 | Least-privilege workflows (R5) | Every workflow YAML declares top-level `permissions:` before `jobs:`. |
 | Permissions lint | `actionlint.yml` runs `node scripts/ci/check_workflow_top_level_permissions.js` after stock actionlint. A `pull_request_target` ban is added in Phase 3 with the last trigger removal. |
+| Action SHA pins (R6) | Deploy and secret-consumer workflows (manifest in `scripts/ci/workflow_deploy_secret_consumers.js`) must reference third-party actions with a full commit SHA. Enforced by `node scripts/ci/check_workflow_action_sha_pins.js` in `actionlint.yml`. Remaining workflows may keep version tags until a later hardening pass. |
 
 **Decision:** CI-GATE-D-014 — Phase 1 enforces missing top-level `permissions:` only; banning `pull_request_target` in actionlint waits until Phase 3 so open migration PRs do not fail lint while five workflows still use the event ([#2478](https://github.com/AgathaTrack/AgathaTrack/issues/2478)).
+
+**Decision:** CI-GATE-D-015 — Phase 1b pins third-party actions to commit SHAs on deploy and secret-consumer workflows only; `appleboy/ssh-action` pins (including `script_path` guards) remain on the UAT deploy shellcheck script as an additional deploy safety check ([#2478](https://github.com/AgathaTrack/AgathaTrack/issues/2478)).
 
 ---
 

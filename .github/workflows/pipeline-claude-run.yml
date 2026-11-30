@@ -63,11 +63,11 @@ jobs:
     environment: automation
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: main
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '22'
 
@@ -102,7 +102,7 @@ jobs:
         run: node scripts/pipeline_claude_prepare.js
 
       - name: Run Claude Code
-        uses: anthropics/claude-code-action@v1
+        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1
         env:
           PIPELINE_AGENT_ID: ${{ env.PIPELINE_AGENT_ID }}
           PIPELINE_RUN_NONCE: ${{ env.PIPELINE_RUN_NONCE }}

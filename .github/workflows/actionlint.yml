@@ -6,6 +6,8 @@ on:
       - '.github/workflows/**'
       - '.github/actions/**'
       - 'scripts/ci/check_workflow_top_level_permissions.js'
+      - 'scripts/ci/check_workflow_action_sha_pins.js'
+      - 'scripts/ci/workflow_deploy_secret_consumers.js'
 
 permissions:
   contents: read
@@ -28,6 +30,11 @@ jobs:
         run: |
           node scripts/ci/check_workflow_top_level_permissions.js
           node --test scripts/ci/check_workflow_top_level_permissions.test.js
+
+      - name: Require SHA pins on deploy/secret-consumer workflows
+        run: |
+          node scripts/ci/check_workflow_action_sha_pins.js
+          node --test scripts/ci/check_workflow_action_sha_pins.test.js
 
       - name: Install shellcheck
         run: sudo apt-get update && sudo apt-get install -y shellcheck

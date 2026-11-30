@@ -43,7 +43,7 @@ jobs:
       promotion_status: ${{ steps.guard.outputs.promotion_status }}
       promotion_block_reason: ${{ steps.guard.outputs.promotion_block_reason }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           sparse-checkout: |
             scripts/ci/resolve-merge-pr.sh
@@ -112,7 +112,7 @@ jobs:
       promotion_status: ${{ steps.validate.outputs.promotion_status }}
       promotion_block_reason: ${{ steps.validate.outputs.promotion_block_reason }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 1
 
@@ -188,7 +188,7 @@ jobs:
       COMMIT_SHA: ${{ needs.resolve-pr.outputs.commit_sha || needs.validate-inputs.outputs.commit_sha }}
       PR_NUMBER: ${{ needs.resolve-pr.outputs.pr_number || needs.validate-inputs.outputs.pr_number }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ env.COMMIT_SHA }}
           fetch-depth: 1
@@ -211,7 +211,7 @@ jobs:
         run: bash scripts/ci/write-promotion-manifest.sh promotion-manifest.json
 
       - name: Upload promotion manifest
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: promotion-manifest-${{ steps.promote.outputs.uat_tag }}
           path: promotion-manifest.json
