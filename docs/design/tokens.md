@@ -85,6 +85,22 @@ Use the serif face for emotional orientation and major statements, not for
 forms or operational labels. Uppercase labels are compact, bold, and
 letter-spaced; avoid applying that treatment to paragraphs or error messages.
 
+#### Flutter `TextTheme` mapping (authenticated UI)
+
+Implemented in `flutter_app/lib/core/theme/app_product_typography.dart` and wired through `AppTheme.lightTheme`.
+
+| Design token (`system.md` §2.2) | Material role | px / line | Weight |
+|---------------------------------|---------------|-----------|--------|
+| `font-size-2xl` page title | `headlineLarge` | 24 / 32 | 600 |
+| `font-size-xl` card title | `headlineMedium` | 20 / 28 | 600 |
+| `font-size-lg` emphasis | `headlineSmall`, `titleLarge` | 18 / 26 | 500–600 |
+| `font-size-base` body, inputs | `bodyLarge`, `labelLarge` | 16 / 24 | 400–500 |
+| `font-size-sm` secondary body | `bodyMedium` | 14 / 20 | 400 |
+| `font-size-xs` metadata, helper | `bodySmall`, `labelSmall` | 12 / 16 | 500 |
+| Landing/auth display | `displayLarge` / `Medium` / `Small` | 40–56 | 400 (Instrument Serif) |
+
+Display roles use Instrument Serif; all other roles use DM Sans. Prefer these theme styles over literal `fontSize` on audited Pet Care surfaces.
+
 ### Landing layout and shape
 
 - Desktop composition: story panel plus auth panel, approximately `1.05fr /
