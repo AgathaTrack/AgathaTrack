@@ -275,6 +275,40 @@ test('assertCursorLaunchServedNotFast accepts composer-2.5 when fast=false pin a
   }
 });
 
+test('assertCursorLaunchServedNotFast still refuses fast GET when fast=false pin is set', async () => {
+  const { buildCursorApiModelSelection } = require('./cursor_implementation_model');
+  const prevAttempts = process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS;
+  const prevDelay = process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS;
+  process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS = '2';
+  process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS = '0';
+  try {
+    const fetchFn = async (url) => {
+      const path = url.replace('https://api.cursor.com', '');
+      const body =
+        path.includes('/runs/')
+          ? JSON.stringify({ status: 'RUNNING' })
+          : JSON.stringify({ id: 'bc-a', originalModelName: 'composer-2.5-fast' });
+      return { ok: true, text: async () => body };
+    };
+    await assert.rejects(
+      () =>
+        assertCursorLaunchServedNotFast({
+          apiKey: 'k',
+          launched: { agent: { id: 'bc-a' }, run: { id: 'run-b' } },
+          fetchFn,
+          launcher: 'test',
+          modelSelection: buildCursorApiModelSelection('composer-2.5'),
+        }),
+      /composer-2\.5-fast/,
+    );
+  } finally {
+    if (prevAttempts === undefined) delete process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS;
+    else process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS = prevAttempts;
+    if (prevDelay === undefined) delete process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS;
+    else process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS = prevDelay;
+  }
+});
+
 test('auditCursorLaunchModel exit path when no model fields', async () => {
   const fetchFn = async () => ({
     ok: true,
