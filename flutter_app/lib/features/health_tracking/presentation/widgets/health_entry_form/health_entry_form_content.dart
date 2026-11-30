@@ -15,6 +15,7 @@ import '../entry_due_completed_row.dart';
 import 'health_entry_document_handler.dart';
 import 'health_entry_frequency_section.dart';
 import 'health_entry_health_issue_dropdown.dart';
+import 'health_entry_eligible_pets.dart';
 import 'health_entry_pet_selector.dart';
 import 'health_entry_remind_field.dart';
 import 'health_entry_schedule_times_section.dart';
@@ -68,7 +69,8 @@ class HealthEntryFormContent extends ConsumerWidget {
                 loading: () => const LinearProgressIndicator(),
                 error: (e, _) => Text(l.failedToLoadPets('$e')),
                 data: (pets) {
-                  if (pets.isEmpty) {
+                  final eligiblePets = healthEntryEligiblePets(pets);
+                  if (eligiblePets.isEmpty) {
                     return Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
@@ -82,7 +84,7 @@ class HealthEntryFormContent extends ConsumerWidget {
                     );
                   }
                   return HealthEntryPetSelector(
-                    pets: pets,
+                    pets: form.isEdit ? pets : eligiblePets,
                     selectedPetIds: form.selectedPetIds,
                     isEdit: form.isEdit,
                     onChanged: controller.setSelectedPetIds,

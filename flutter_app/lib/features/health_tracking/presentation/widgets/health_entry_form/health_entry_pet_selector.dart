@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../pet_profile/pet_profile.dart';
+import 'health_entry_pet_selector_labels.dart';
 
 class HealthEntryPetSelector extends StatelessWidget {
   const HealthEntryPetSelector({
@@ -23,9 +24,26 @@ class HealthEntryPetSelector extends StatelessWidget {
 
     if (isEdit) {
       final pet = pets.where((p) => selectedPetIds.contains(p.id)).firstOrNull;
+      final relationship = pet != null
+          ? healthEntryPetRelationshipLabel(l, pet)
+          : null;
       return InputDecorator(
         decoration: InputDecoration(labelText: l.petLabel),
-        child: Text(pet?.name ?? l.unknownPet),
+        child: relationship == null
+            ? Text(pet?.name ?? l.unknownPet)
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(pet?.name ?? l.unknownPet),
+                  Text(
+                    relationship,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
       );
     }
 
@@ -78,7 +96,7 @@ class HealthEntryPetSelector extends StatelessWidget {
                         ),
                       ),
                     ),
-              label: Text(pet.name),
+              label: _petChipLabel(context, pet),
               selected: isSelected,
               onSelected: (selected) {
                 final newSet = Set<String>.from(selectedPetIds);
@@ -109,6 +127,28 @@ class HealthEntryPetSelector extends StatelessWidget {
             ],
           ),
         ],
+      ],
+    );
+  }
+
+  Widget _petChipLabel(BuildContext context, Pet pet) {
+    final theme = Theme.of(context);
+    final l = AppLocalizations.of(context)!;
+    final relationship = healthEntryPetRelationshipLabel(l, pet);
+    if (relationship == null) {
+      return Text(pet.name);
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(pet.name),
+        Text(
+          relationship,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
       ],
     );
   }
