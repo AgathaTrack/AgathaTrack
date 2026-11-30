@@ -93,12 +93,13 @@ Issues with fail markers but no `reason=` (10, reported for completeness and not
 - **`Acceptance=Failed` org-field transitions: not enumerated.** Agent tokens cannot read Projects field history, so this census cannot list which issues were moved to `Acceptance=Failed`.
 - **Input the flip decision still needs:** the owner's Projects `Acceptance` field export (dated), attached to #2702. Until then the census is a lower bound.
 - **Marker attribution:** the `merge=` value on an AAT marker is the commit that run tested. For #1653 the `2148c411` verdict was posted against a docs-only commit that was the latest `main` merge at the time. The owner should confirm whether that verdict belongs to the docs-only diff or to the wider programme. This affects the auto-skip count above.
+- **Later pass on the same merge:** #1653 also has `verdict=pass` on `f487683d` (2026-11-25T16:53Z), posted after its `scope` fail on the same merge (2026-11-25T15:48Z). The per-issue table lists fail markers only, so this pass is not shown. The owner should read it alongside the `scope` fail when reviewing #1653.
 - **Search completeness:** GitHub search results can omit items. A repo-wide re-run before the flip decision is recommended.
 
 ## Date
 
 - Census run: 2026-11-30 (queries above).
-- P3 implementation PR: 2026-11-27 (placeholder replaced by this census).
+- P3 implementation PR (#2703): opened 2026-11-28, merged 2026-11-28 (placeholder replaced by this census).
 
 ## Recommendation
 
