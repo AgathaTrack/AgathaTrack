@@ -15,7 +15,9 @@ import 'package:pet_profile_app/features/experience/presentation/screens/pet_car
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/pet_care_my_pets_section.dart';
 import 'package:pet_profile_app/features/care_intelligence/domain/entities/care_recommendation.dart';
 import 'package:pet_profile_app/features/care_intelligence/domain/entities/care_safeguard.dart';
+import 'package:pet_profile_app/features/pet_care/presentation/providers/pet_care_presentation_providers.dart';
 import 'package:pet_profile_app/features/pet_care/progression/domain/entities/care_pending_moment.dart';
+import 'package:pet_profile_app/features/pet_care/progression/domain/repositories/care_progression_moments_repository.dart';
 import 'package:pet_profile_app/features/pet_profile/domain/entities/care_family.dart';
 import 'package:pet_profile_app/features/pet_care/context/presentation/away_planning_dashboard_tile_state.dart';
 import 'package:pet_profile_app/features/pet_care/context/presentation/providers/care_context_providers.dart';
@@ -25,6 +27,19 @@ import 'package:pet_profile_app/features/people/domain/entities/roster.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 
 import '../../../../helpers/fakes.dart';
+
+/// Stub so milestone-card tests never reach the real acknowledgement endpoint.
+class _NoopMomentsRepository implements CareProgressionMomentsRepository {
+  @override
+  Future<CarePendingMomentsResponse> getPendingMoments(String petId) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> acknowledgePresented({
+    required String petId,
+    required String bundleId,
+  }) async {}
+}
 
 void main() {
   final pets = List.generate(
@@ -38,6 +53,7 @@ void main() {
     Locale? locale,
     TextScaler textScaler = TextScaler.noScaling,
     AsyncValue<PetCareDashboardContextualSlot?>? contextualSlot,
+    CareProgressionMomentsRepository? momentsRepository,
   }) {
     final list = petList ?? pets;
     final resolvedHealthNotifier =
@@ -59,6 +75,10 @@ void main() {
         awayPlanningDashboardTileProvider.overrideWith(
           (ref) async => AwayPlanningDashboardTileState.prompt,
         ),
+        if (momentsRepository != null)
+          careProgressionMomentsRepositoryProvider.overrideWithValue(
+            momentsRepository,
+          ),
         if (contextualSlot != null)
           petDashboardCareContextualSlotProvider.overrideWith(
             (ref, petIds) => contextualSlot,
@@ -202,6 +222,7 @@ void main() {
     final achievedAt = DateTime.utc(2026, 11, 1);
     await tester.pumpWidget(
       buildDashboard(
+        momentsRepository: _NoopMomentsRepository(),
         contextualSlot: AsyncData(
           PetCareDashboardMilestoneSlot(
             petName: 'Pet 0',
