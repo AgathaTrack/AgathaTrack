@@ -1,0 +1,296 @@
+/**
+ * Script test reachability registry (S11 R2). Every `.test.js` file under `scripts/`
+ * (recursive) and directly under `.github/scripts/` sits in exactly one bucket:
+ *
+ *   - manifest:  the issue-pipeline runner owns it (`pipeline-test-manifest.mjs`);
+ *   - ci:        a named CI workflow step runs it (`needle` must appear in `workflow`
+ *                and must name each file it covers, literally or by a `*` glob);
+ *   - allowlist: an explicit gap with a reason (>= 10 chars) and a tracking issue.
+ *
+ * New pipeline tests belong in the manifest, not the allowlist. Checked by
+ * `scripts/test/script-test-reachability.test.js`.
+ */
+
+/** @type {ReadonlyArray<{ workflow: string, needle: string, covers: readonly string[] }>} */
+export const CI_REACHED = Object.freeze([
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/babysit_sync_base.test.js',
+    covers: Object.freeze([
+      'scripts/babysit_sync_base.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/check_analyse_issue_skill.test.js',
+    covers: Object.freeze([
+      'scripts/check_analyse_issue_skill.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/check_babysit_skill_family.test.js',
+    covers: Object.freeze([
+      'scripts/check_babysit_skill_family.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/check_coverage_threshold_consistency.test.js',
+    covers: Object.freeze([
+      'scripts/check_coverage_threshold_consistency.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-pr-startup-smoke.yml',
+    needle: 'scripts/check_cpanel_startup_entry.test.js',
+    covers: Object.freeze([
+      'scripts/check_cpanel_startup_entry.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/check_docs_canonical.test.js',
+    covers: Object.freeze([
+      'scripts/check_docs_canonical.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/check_docs_canonical_instructions.test.js',
+    covers: Object.freeze([
+      'scripts/check_docs_canonical_instructions.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/check_feature_imports.test.js',
+    covers: Object.freeze([
+      'scripts/check_feature_imports.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/check_file_size.test.js',
+    covers: Object.freeze([
+      'scripts/check_file_size.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/check_migration_sql_transactions.test.js',
+    covers: Object.freeze([
+      'scripts/check_migration_sql_transactions.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/check_ship_issue_skill.test.js',
+    covers: Object.freeze([
+      'scripts/check_ship_issue_skill.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/ci/assert-ci-gate.test.js',
+    covers: Object.freeze([
+      'scripts/ci/assert-ci-gate.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/ci/ci-scope.test.js',
+    covers: Object.freeze([
+      'scripts/ci/ci-scope.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/ci/classify-uat-smoke-failure.test.js',
+    covers: Object.freeze([
+      'scripts/ci/classify-uat-smoke-failure.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/ci/evaluate-uat-queue-recovery.test.js',
+    covers: Object.freeze([
+      'scripts/ci/evaluate-uat-queue-recovery.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/ci/uat-post-deploy-smoke.test.js',
+    covers: Object.freeze([
+      'scripts/ci/uat-post-deploy-smoke.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/ci/uat-promote-tag-job-skipped.test.js',
+    covers: Object.freeze([
+      'scripts/ci/uat-promote-tag-job-skipped.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/cursor_launch_model_audit.test.js',
+    covers: Object.freeze([
+      'scripts/cursor_launch_model_audit.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/execute_plan_runtime.test.js',
+    covers: Object.freeze([
+      'scripts/execute_plan_runtime.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/lib/aat_autoskip_eligibility.test.js',
+    covers: Object.freeze([
+      'scripts/lib/aat_autoskip_eligibility.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/lib/aat_prod_gate.test.js',
+    covers: Object.freeze([
+      'scripts/lib/aat_prod_gate.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/lib/auto_babysit_scope.test.js',
+    covers: Object.freeze([
+      'scripts/lib/auto_babysit_scope.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/lib/cursor_implementation_model.test.js',
+    covers: Object.freeze([
+      'scripts/lib/cursor_implementation_model.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/lib/cursor_launch_model_audit_lib.test.js',
+    covers: Object.freeze([
+      'scripts/lib/cursor_launch_model_audit_lib.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/lib/dependabot_batch_payload.test.js',
+    covers: Object.freeze([
+      'scripts/lib/dependabot_batch_payload.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/test/execute_plan_*.test.js',
+    covers: Object.freeze([
+      'scripts/test/execute_plan_ack.test.js',
+      'scripts/test/execute_plan_approval.test.js',
+      'scripts/test/execute_plan_approve.test.js',
+      'scripts/test/execute_plan_driver_actions.test.js',
+      'scripts/test/execute_plan_driver_workflow.test.js',
+      'scripts/test/execute_plan_github.test.js',
+      'scripts/test/execute_plan_github_ccr.test.js',
+      'scripts/test/execute_plan_launch.test.js',
+      'scripts/test/execute_plan_observe.test.js',
+      'scripts/test/execute_plan_own_files.test.js',
+      'scripts/test/execute_plan_pipeline_approve.test.js',
+      'scripts/test/execute_plan_plan_warnings.test.js',
+      'scripts/test/execute_plan_scenarios.test.js',
+      'scripts/test/execute_plan_scope.test.js',
+      'scripts/test/execute_plan_scope_ack.test.js',
+      'scripts/test/execute_plan_scope_nonplan.test.js',
+      'scripts/test/execute_plan_scope_run.test.js',
+      'scripts/test/execute_plan_scope_status.test.js',
+      'scripts/test/execute_plan_snapshot_hashes.test.js',
+      'scripts/test/execute_plan_snapshot_v2.test.js',
+      'scripts/test/execute_plan_status.test.js',
+      'scripts/test/execute_plan_tick.test.js',
+      'scripts/test/execute_plan_uat.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/test/launch_cursor_agent_bot_env.test.js',
+    covers: Object.freeze([
+      'scripts/test/launch_cursor_agent_bot_env.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/test/main_ancestry.test.js',
+    covers: Object.freeze([
+      'scripts/test/main_ancestry.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/test/resolve_prod_dispatch_guard.test.js',
+    covers: Object.freeze([
+      'scripts/test/resolve_prod_dispatch_guard.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/uat_coordinator_bootstrap.test.js',
+    covers: Object.freeze([
+      'scripts/uat_coordinator_bootstrap.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/uat_deploy_run_resolve.test.js',
+    covers: Object.freeze([
+      'scripts/uat_deploy_run_resolve.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/uat_queue_apply.test.js',
+    covers: Object.freeze([
+      'scripts/uat_queue_apply.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/validate_eslint.test.js',
+    covers: Object.freeze([
+      'scripts/validate_eslint.test.js',
+    ]),
+  },
+]);
+
+const PREPUSH_ONLY =
+  'Runs in pre-push only (pre-push-changed.sh or pre-push.sh); no CI step reaches it. CI wiring tracked by #2750.';
+
+/** @type {ReadonlyArray<{ path: string, reason: string, issue: number }>} */
+export const ALLOWLIST = Object.freeze([
+  { path: 'scripts/babysit_merge_preflight.test.js', reason: PREPUSH_ONLY, issue: 2750 },
+  { path: 'scripts/babysit_pr_reviews.test.js', reason: PREPUSH_ONLY, issue: 2750 },
+  { path: 'scripts/ccr_gh_shim.test.js', reason: PREPUSH_ONLY, issue: 2750 },
+  { path: 'scripts/check_cursor_fast_model_ban.test.js', reason: PREPUSH_ONLY, issue: 2750 },
+  { path: 'scripts/ci/detect-deploy-package-changed.test.js', reason: PREPUSH_ONLY, issue: 2750 },
+  { path: 'scripts/ci/evaluate-uat-promote-hold.test.js', reason: PREPUSH_ONLY, issue: 2750 },
+  { path: 'scripts/ci/prod-post-deploy-smoke.test.js', reason: PREPUSH_ONLY, issue: 2750 },
+  { path: 'scripts/ci/public-access-smoke-lib.test.js', reason: PREPUSH_ONLY, issue: 2750 },
+  { path: 'scripts/ci/resolve-promote-commit-sha.test.js', reason: PREPUSH_ONLY, issue: 2750 },
+  { path: 'scripts/db/migration-governance-lib.test.js', reason: PREPUSH_ONLY, issue: 2750 },
+  { path: 'scripts/db/normalize-schema-dump.test.js', reason: PREPUSH_ONLY, issue: 2750 },
+  { path: 'scripts/db/regenerate-canonical.test.js', reason: PREPUSH_ONLY, issue: 2750 },
+  { path: 'scripts/lib/env_proxy_agent_clis.test.js', reason: PREPUSH_ONLY, issue: 2750 },
+  { path: 'scripts/lib/env_proxy_reexec.test.js', reason: PREPUSH_ONLY, issue: 2750 },
+  { path: 'scripts/lib/pr_review_request_lib.test.js', reason: PREPUSH_ONLY, issue: 2750 },
+  { path: 'scripts/pr_review_request.test.js', reason: PREPUSH_ONLY, issue: 2750 },
+  { path: 'scripts/uat_coordinator_payload.test.js', reason: PREPUSH_ONLY, issue: 2750 },
+  { path: 'scripts/uat_queue_runtime.test.js', reason: PREPUSH_ONLY, issue: 2750 },
+  { path: 'scripts/uat_queue_sync.test.js', reason: PREPUSH_ONLY, issue: 2750 },
+  { path: 'scripts/validate_openapi.test.js', reason: PREPUSH_ONLY, issue: 2750 },
+]);

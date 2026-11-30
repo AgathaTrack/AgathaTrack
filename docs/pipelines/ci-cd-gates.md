@@ -189,7 +189,11 @@ Refs: [#2436](https://github.com/AgathaTrack/AgathaTrack/issues/2436) · owner a
 
 #### Issue pipeline v2 offline suite (convention-discovered)
 
-Governance job step `Issue pipeline v2 offline tests` runs `node scripts/ci/run-issue-pipeline-v2-tests.mjs`. It runs every `scripts/issue_pipeline_v2*.test.js` file (no list to edit), prints one summary line (`suite=issue-pipeline-v2 files=N tests=T pass=P fail=F skipped=S exit=E result=…`), and fails on any test failure, on zero test files, or on zero tests run. Registry id `issue-pipeline-v2-tests` (`scripts/ci/governance-blocking-steps.mjs`) is the same command used by `pre-push-changed.sh` (governance scope), so pre-push and CI share one gate. Changes under `scripts/pipeline_runners/`, `.github/pipeline-agents.json` and `.github/workflows/issue-pipeline-v2.yml` set the governance scope explicitly.
+Governance job step `Issue pipeline v2 offline tests` runs `node scripts/ci/run-issue-pipeline-v2-tests.mjs`. The files come from the shared glob manifest `scripts/ci/pipeline-test-manifest.mjs` (`PIPELINE_TEST_GLOBS`), so no list is edited by hand. The manifest covers `scripts/issue_pipeline*.test.js`, `scripts/pipeline_*.test.js`, `scripts/pipeline_runners/*.test.js`, `scripts/github_issue_workflow*.test.js`, `scripts/issue_busy_watchdog*.test.js`, `scripts/check_delivery_issue_skill*.test.js`, `scripts/lib/pipeline_*.test.js`, `scripts/lib/execute_plan_*.test.js`, `scripts/test/deploy_prod_*.test.js`, `.github/scripts/*.test.js` and the registry test `scripts/test/script-test-reachability.test.js`. Globs are single-directory (`*` within one segment; no `**`). The runner prints one summary line (`suite=issue-pipeline-v2 files=N tests=T pass=P fail=F skipped=S exit=E result=…`) and fails on any test failure, on zero test files, or on zero tests run. Registry id `issue-pipeline-v2-tests` (`scripts/ci/governance-blocking-steps.mjs`) is the same command used by `pre-push-changed.sh` (governance scope), so pre-push and CI share one gate. `run_governance()` no longer hand-lists manifest-owned files; `scripts/test/script-test-reachability.test.js` fails if it does. Changes under `scripts/pipeline_runners/`, `.github/pipeline-agents.json` and `.github/workflows/issue-pipeline-v2.yml` set the governance scope explicitly.
+
+#### Script test reachability registry (S11, #2750)
+
+`scripts/ci/script-test-reachability.mjs` puts every `.test.js` under `scripts/` (recursive) and directly under `.github/scripts/` in exactly one bucket: **manifest** (the runner above), **ci** (`CI_REACHED`: a named workflow step whose `needle` appears in the workflow and names each covered file, literally or by a `*` glob), or **allowlist** (`ALLOWLIST`: an explicit gap with a reason of at least 10 characters and a tracking issue). The registry test fails on a file in zero or two buckets, a stale or duplicated entry, a needle missing from its workflow, or a manifest glob that matches nothing. A new pipeline test goes in the manifest, not the allowlist. The allowlist currently holds the pre-push-only suites (`pre-push-changed.sh` or `pre-push.sh`); moving them into CI is tracked by #2750.
 
 #### Unreached script tests (#2784)
 
@@ -199,7 +203,7 @@ Nineteen `scripts/**/*.test.js` files were reached by no CI step before. They no
 - **Changed-file pre-push:** `pre-push-changed.sh` (governance scope) runs all 19.
 - **Full pre-push:** the `pre-push.sh` section `Script test files unreached by other gates (#2784)` runs 16. The other three (`check_analyse_issue_skill`, `check_ship_issue_skill`, `cursor_implementation_model`) already run earlier in the same script, so they are left out of that section to avoid running them twice.
 
-The S11 ownership registry (#2750) is not on `main` yet; when it lands, move these files into its manifest.
+These files are listed in the reachability registry (`scripts/ci/script-test-reachability.mjs`, #2750): as CI-reached, not as pipeline-owned manifest files.
 #### Accepted trade-off: no CI re-run on merge to `main`
 
 Auto-promotion (`promote-uat.yml`) does **not** re-run CI on the merge commit.

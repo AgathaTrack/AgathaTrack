@@ -6,41 +6,81 @@ import test from 'node:test';
 
 import {
   REPO_ROOT,
+  discoverPipelineTests,
+} from './pipeline-test-manifest.mjs';
+import {
   discoverIssuePipelineV2Tests,
   parseTapTotals,
 } from './run-issue-pipeline-v2-tests.mjs';
 
-function tempScriptsDir(names) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'v2-discovery-'));
-  for (const name of names) fs.writeFileSync(path.join(dir, name), '');
-  return dir;
+function tempRepoWith(files) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-manifest-'));
+  fs.mkdirSync(path.join(root, 'scripts', 'lib'), { recursive: true });
+  for (const rel of files) fs.writeFileSync(path.join(root, rel), '');
+  return root;
 }
 
-test('discovery matches issue_pipeline_v2*.test.js by convention only', () => {
-  const dir = tempScriptsDir([
-    'issue_pipeline_v2.test.js',
-    'issue_pipeline_v2_brand_new.test.js',
-    'issue_pipeline_v2.js',
-    'issue_pipeline_v2_helper.js',
-    'issue_pipeline_legacy.test.js',
-    'other_issue_pipeline_v2.test.js',
+test('manifest globs match by convention, one directory per glob', () => {
+  const root = tempRepoWith([
+    'scripts/issue_pipeline_v2.test.js',
+    'scripts/issue_pipeline_v2_brand_new.test.js',
+    'scripts/issue_pipeline_v2.js',
+    'scripts/issue_pipeline_legacy.test.js',
+    'scripts/other_issue_pipeline_v2.test.js',
+    'scripts/lib/pipeline_busy_activity.test.js',
+    'scripts/lib/pipeline_busy_activity.js',
   ]);
   try {
-    const names = discoverIssuePipelineV2Tests(dir).map((f) => path.basename(f));
-    assert.deepEqual(names, ['issue_pipeline_v2.test.js', 'issue_pipeline_v2_brand_new.test.js']);
+    const found = discoverPipelineTests({
+      root,
+      globs: ['scripts/issue_pipeline*.test.js', 'scripts/lib/pipeline_*.test.js'],
+    });
+    assert.deepEqual(found, [
+      'scripts/issue_pipeline_legacy.test.js',
+      'scripts/issue_pipeline_v2.test.js',
+      'scripts/issue_pipeline_v2_brand_new.test.js',
+      'scripts/lib/pipeline_busy_activity.test.js',
+    ]);
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(root, { recursive: true, force: true });
   }
 });
 
-test('discovery on the repo finds every v2 test file on disk', () => {
-  const onDisk = fs
-    .readdirSync(path.join(REPO_ROOT, 'scripts'))
-    .filter((n) => /^issue_pipeline_v2.*\.test\.js$/.test(n))
-    .sort();
-  const found = discoverIssuePipelineV2Tests().map((f) => path.basename(f));
-  assert.ok(onDisk.length > 0, 'expected at least one v2 test file');
-  assert.deepEqual(found, onDisk);
+test('overlapping globs dedupe and a wildcard directory is refused', () => {
+  const root = tempRepoWith(['scripts/issue_pipeline_v2.test.js']);
+  try {
+    const found = discoverPipelineTests({
+      root,
+      globs: ['scripts/issue_pipeline*.test.js', 'scripts/issue_pipeline_v2.test.js'],
+    });
+    assert.deepEqual(found, ['scripts/issue_pipeline_v2.test.js']);
+    assert.throws(
+      () => discoverPipelineTests({ root, globs: ['scripts/*/x.test.js'] }),
+      /wildcard directory/,
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('the real manifest includes the pipeline-adjacent suites that used to run only in pre-push', () => {
+  const found = discoverIssuePipelineV2Tests();
+  for (const expected of [
+    'scripts/issue_pipeline_v2.test.js',
+    'scripts/issue_busy_watchdog.test.js',
+    'scripts/lib/pipeline_busy_activity.test.js',
+    'scripts/test/deploy_prod_sparse_checkout.test.js',
+    'scripts/github_issue_workflow.test.js',
+    'scripts/pipeline_runners/claude.test.js',
+    '.github/scripts/pipeline-v2-owner.test.js',
+    'scripts/test/script-test-reachability.test.js',
+  ]) {
+    assert.ok(found.includes(expected), `manifest must include ${expected}`);
+  }
+  for (const file of found) {
+    assert.ok(fs.existsSync(path.join(REPO_ROOT, file)), `manifest names a missing file: ${file}`);
+  }
+  assert.deepEqual(found, [...found].sort(), 'discovery is sorted');
 });
 
 test('parseTapTotals reads node --test summary lines', () => {
@@ -71,7 +111,7 @@ test('parseTapTotals returns null for missing totals so a parse failure is not a
   assert.equal(totals.fail, null);
 });
 
-test('CI and pre-push run the convention runner and no hand-written v2 test list', () => {
+test('CI and pre-push run the manifest runner and no hand-written v2 test list', () => {
   const ci = fs.readFileSync(path.join(REPO_ROOT, '.github/workflows/_reusable-test.yml'), 'utf8');
   const prepush = fs.readFileSync(path.join(REPO_ROOT, 'scripts/pre-push-changed.sh'), 'utf8');
   assert.match(ci, /node scripts\/ci\/run-issue-pipeline-v2-tests\.mjs/);
