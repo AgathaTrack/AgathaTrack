@@ -8,10 +8,14 @@ import '../../../../pet_profile/pet_profile.dart';
 import '../../../../../core/widgets/care_mark_done_button.dart';
 import '../care_agenda/care_agenda_row_tile.dart';
 
-/// Compact care card for global All care (CARE-ITEM-R-024, CARE-ITEM-R-027).
+/// Compact care card for the Today list (CARE-ITEM-R-024, CARE-ITEM-R-027).
 ///
-/// Line 1: name, then the last date and time the item was due. Red when missed.
-/// Line 2: subtitle, then the missed count when two or more are open.
+/// Used on All care, the guardian dashboard and the pet profile.
+///
+/// Line 1: name, then the date and time of the lead slot. Red when that slot is
+/// missed. Line 2: subtitle, then the missed text (for example "1 overdue" or
+/// "2 not recorded") in red whenever any slot is missed. The text, not the
+/// colour alone, carries the status.
 class CareListTodayCard extends StatelessWidget {
   const CareListTodayCard({
     super.key,
@@ -40,15 +44,17 @@ class CareListTodayCard extends StatelessWidget {
       formatRecurrenceSummary(l, entry),
     ].join(' · ');
     final lead = content.leadLine;
-    final when = lead == null ? null : _whenText(lead.occurrence);
-    final missed = lead != null && _isMissed(lead.status);
-    final count = content.missedCount >= 2
-        ? l.careStackCount(content.missedCount)
-        : null;
+    final leadId = lead?.occurrence.id;
+    final leadWhen = lead == null ? null : _whenText(lead.occurrence);
+    final leadMissed = lead != null && _isMissed(lead.status);
+    final missedText = _missedText(l, content);
 
     final titleStyle = theme.textTheme.titleSmall;
     final subtitleStyle = theme.textTheme.bodySmall?.copyWith(
       color: colorScheme.onSurfaceVariant,
+    );
+    final missedStyle = theme.textTheme.bodySmall?.copyWith(
+      color: AppColorTokens.danger,
     );
 
     return Semantics(
@@ -56,7 +62,7 @@ class CareListTodayCard extends StatelessWidget {
           ? 'care_list_stack_${entry.id}'
           : 'care_list_card_${entry.id}',
       container: true,
-      label: [?petName, entry.name, ?when, ?count].join(', '),
+      label: [?petName, entry.name, ?leadWhen, ?missedText].join(', '),
       child: InkWell(
         onTap: onOpen,
         child: Padding(
@@ -84,16 +90,16 @@ class CareListTodayCard extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                            if (lead != null) ...[
+                            if (leadWhen != null) ...[
                               const SizedBox(width: 8),
                               Semantics(
-                                identifier:
-                                    'care_list_line_${lead.occurrence.id}',
+                                identifier: 'care_list_line_$leadId',
+                                label: leadWhen,
                                 child: Text(
-                                  _whenText(lead.occurrence),
+                                  leadWhen,
                                   style: titleStyle?.copyWith(
                                     fontWeight: FontWeight.w400,
-                                    color: missed
+                                    color: leadMissed
                                         ? AppColorTokens.danger
                                         : null,
                                   ),
@@ -104,19 +110,23 @@ class CareListTodayCard extends StatelessWidget {
                         ),
                         Row(
                           children: [
-                            Expanded(
-                              child: Text(
-                                subtitle,
-                                style: subtitleStyle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            if (count != null) ...[
+                            if (subtitle.isNotEmpty)
+                              Expanded(
+                                child: Text(
+                                  subtitle,
+                                  style: subtitleStyle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              )
+                            else
+                              const Spacer(),
+                            if (missedText != null) ...[
                               const SizedBox(width: 8),
                               Semantics(
                                 identifier: 'care_list_stack_line',
-                                child: Text(count, style: subtitleStyle),
+                                label: missedText,
+                                child: Text(missedText, style: missedStyle),
                               ),
                             ],
                           ],
@@ -158,6 +168,18 @@ class CareListTodayCard extends StatelessWidget {
   static bool _isMissed(CareOccurrenceStatus status) =>
       status == CareOccurrenceStatus.overdue ||
       status == CareOccurrenceStatus.notRecorded;
+
+  /// Line 2 text for the missed slots, or null when none are missed.
+  static String? _missedText(AppLocalizations l, CareListTodayContent c) {
+    final overdue = c.overdueCount;
+    final notRecorded = c.notRecordedCount;
+    if (overdue > 0 && notRecorded > 0) {
+      return l.careMissedMixed(overdue, notRecorded);
+    }
+    if (overdue > 0) return l.careOverdueCount(overdue);
+    if (notRecorded > 0) return l.careStackCount(notRecorded);
+    return null;
+  }
 }
 
 class CareListUpcomingCard extends StatelessWidget {

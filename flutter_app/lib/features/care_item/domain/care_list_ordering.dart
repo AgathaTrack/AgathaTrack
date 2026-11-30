@@ -74,16 +74,15 @@ class CareListSlotLine {
 class CareListTodayContent {
   const CareListTodayContent({
     required this.isStack,
-    required this.stackCount,
     required this.openLines,
     required this.quietDone,
     required this.showMarkDone,
     this.leadLine,
-    this.missedCount = 0,
+    this.overdueCount = 0,
+    this.notRecordedCount = 0,
   });
 
   final bool isStack;
-  final int stackCount;
   final List<CareListSlotLine> openLines;
   final List<CompletionToday> quietDone;
   final bool showMarkDone;
@@ -93,9 +92,14 @@ class CareListTodayContent {
   /// later today when nothing has started. Null when nothing is open.
   final CareListSlotLine? leadLine;
 
-  /// Started slots still open (overdue or not recorded). Counted on line 2
-  /// once there are two or more.
-  final int missedCount;
+  /// Open slots whose live status is Overdue. Counted on line 2 as text.
+  final int overdueCount;
+
+  /// Open slots whose live status is Not recorded.
+  final int notRecordedCount;
+
+  /// Overdue plus not recorded. Due-now and later-today slots are not missed.
+  int get missedCount => overdueCount + notRecordedCount;
 }
 
 CareListTodayContent buildCareListTodayContent(
@@ -103,7 +107,6 @@ CareListTodayContent buildCareListTodayContent(
   Duration elapsed = Duration.zero,
 }) {
   final now = liveAsOf(schedule.asOf, elapsed);
-  final started = startedOccurrences(schedule, asOf: now);
   final groups = partitionOpenOccurrences(schedule, asOf: now);
   final openLines = <CareListSlotLine>[
     for (final occ in groups.started)
@@ -127,28 +130,28 @@ CareListTodayContent buildCareListTodayContent(
     );
   });
 
-  final leadLine = openLines.isEmpty ? null : openLines.first;
-  if (isStack(schedule, asOf: now)) {
-    return CareListTodayContent(
-      isStack: true,
-      stackCount: started.length,
-      openLines: const [],
-      quietDone: schedule.completionsToday,
-      showMarkDone: true,
-      leadLine: leadLine,
-      missedCount: started.length,
-    );
+  var overdueCount = 0;
+  var notRecordedCount = 0;
+  for (final line in openLines) {
+    switch (line.status) {
+      case CareOccurrenceStatus.overdue:
+        overdueCount++;
+      case CareOccurrenceStatus.notRecorded:
+        notRecordedCount++;
+      default:
+        break;
+    }
   }
 
-  final hasOpen = openLines.isNotEmpty;
+  final stacked = isStack(schedule, asOf: now);
   return CareListTodayContent(
-    isStack: false,
-    stackCount: 0,
-    openLines: openLines,
+    isStack: stacked,
+    openLines: stacked ? const [] : openLines,
     quietDone: schedule.completionsToday,
-    showMarkDone: hasOpen,
-    leadLine: leadLine,
-    missedCount: started.length,
+    showMarkDone: stacked || openLines.isNotEmpty,
+    leadLine: openLines.isEmpty ? null : openLines.first,
+    overdueCount: overdueCount,
+    notRecordedCount: notRecordedCount,
   );
 }
 

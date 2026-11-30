@@ -9517,6 +9517,22 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String careOverdueCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count overdue',
+      one: '1 overdue',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String careMissedMixed(int overdue, int notRecorded) {
+    return '$overdue overdue · $notRecorded not recorded';
+  }
+
+  @override
   String careDoneAt(String time) {
     return 'Done · $time';
   }
