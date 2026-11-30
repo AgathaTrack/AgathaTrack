@@ -11,7 +11,6 @@ import '../../../people/people.dart';
 import '../screens/pet_care/pet_care_planned_absence_section.dart';
 import '../screens/pet_care/pet_care_upcoming_events_section.dart';
 import '../screens/pet_care/pet_care_dashboard_contextual_slot_section.dart';
-import '../../../pet_care/pet_care.dart';
 import 'pet_care_operations_desk_layout.dart';
 
 /// Guardian dashboard body: My Pets, Care Actions, Away Planning, My Vets.
@@ -81,16 +80,16 @@ class PetCareShellHomeContent extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  PetCareDashboardContextualSlotSection(
-                    pets: shellPets,
-                    petIds: shellPetIds,
-                    petAvatarBuilder: (pet, petName) =>
-                        CareEventRowPetAvatar(pet: pet, petName: petName),
-                  ),
                   PetCareOperationsDeskLayout(
                     useWideLayout:
                         constraints.maxWidth >=
                         PetCareOperationsDeskLayout.wideBreakpoint,
+                    contextualSection: PetCareDashboardContextualSlotSection(
+                      pets: shellPets,
+                      petIds: shellPetIds,
+                      petAvatarBuilder: (pet, petName) =>
+                          CareEventRowPetAvatar(pet: pet, petName: petName),
+                    ),
                     absenceSection: shellPetIds.isNotEmpty
                         ? const PetCarePlannedAbsenceSection()
                         : null,

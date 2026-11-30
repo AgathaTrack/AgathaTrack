@@ -33,11 +33,16 @@ class PetCareDashboardContextualSlotSection extends ConsumerWidget {
       data: (slot) {
         if (slot == null) return const SizedBox.shrink();
 
+        // Horizontal edges come from PetCareOperationsDeskLayout so the card
+        // lines up with the pet rail and sections below it.
+        const cardMargin = EdgeInsets.symmetric(vertical: 8);
+
         return switch (slot) {
           PetCareDashboardSafeguardSlot() => CareSafeguardCard(
             petId: slot.petId,
             petName: _petName(pets, slot.petId),
             safeguard: slot.safeguard,
+            margin: cardMargin,
           ),
           PetCareDashboardSuggestionSlot() => CareSuggestionCard(
             petId: slot.petId,
@@ -47,11 +52,13 @@ class PetCareDashboardContextualSlotSection extends ConsumerWidget {
               pets.where((pet) => pet.id == slot.petId).firstOrNull,
               _petName(pets, slot.petId),
             ),
+            margin: cardMargin,
           ),
           PetCareDashboardMilestoneSlot() => CareMilestoneMomentCard(
             petId: slot.moment.petId,
             petName: _petName(pets, slot.moment.petId),
             moment: slot.moment,
+            margin: cardMargin,
           ),
         };
       },

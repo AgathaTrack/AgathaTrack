@@ -14,11 +14,15 @@ class CareMilestoneMomentCard extends ConsumerStatefulWidget {
     required this.petId,
     required this.petName,
     required this.moment,
+    this.margin = const EdgeInsets.fromLTRB(16, 8, 16, 8),
   });
 
   final String petId;
   final String petName;
   final CarePendingMoment moment;
+
+  /// Outer spacing; the dashboard passes a vertical-only margin.
+  final EdgeInsetsGeometry margin;
 
   @override
   ConsumerState<CareMilestoneMomentCard> createState() =>
@@ -58,7 +62,7 @@ class _CareMilestoneMomentCardState
 
     return Card(
       key: Key('care_milestone_moment_card_${widget.moment.bundleId}'),
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      margin: widget.margin,
       color: AppColorTokens.petCareLight,
       child: Padding(
         padding: const EdgeInsets.all(16),
