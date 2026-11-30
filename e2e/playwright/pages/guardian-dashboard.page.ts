@@ -3,7 +3,6 @@ import { expect } from '@playwright/test';
 import {
   dashboardSectionGroup,
   escapeRegExp,
-  PEOPLE_HUB_SECTION_NAME,
   flutterGotoUrl,
   petCardByName,
   petCardHiddenLocator,
@@ -39,9 +38,6 @@ export class GuardianDashboardPage {
   async expectTodayCareRegions(): Promise<void> {
     await expect(this.section(/My Pets|Mes animaux/i)).toBeVisible();
     await expect(this.section(/CARE ACTIONS|SOINS/i)).toBeVisible();
-    const people = this.section(PEOPLE_HUB_SECTION_NAME);
-    await people.scrollIntoViewIfNeeded();
-    await expect(people).toBeVisible();
     await expect(this.section(/Fostering Sessions|Sessions d'accueil/i)).not.toBeVisible();
   }
 
@@ -127,48 +123,6 @@ export class GuardianDashboardPage {
     await expect(this.section(/My Pets|Mes animaux/i)).toBeVisible();
     await expect(this.section(/CARE ACTIONS|SOINS/i)).toBeVisible();
     await expect(this.page.getByRole('group', { name: /^Contacts$/i })).not.toBeVisible();
-  }
-
-  async expectVetVisible(name: string): Promise<void> {
-    await expect(
-      this.section(PEOPLE_HUB_SECTION_NAME)
-        .getByRole('button', { name: new RegExp(name, 'i') })
-        .or(semanticsByName(this.page, new RegExp(name, 'i')))
-        .first(),
-    ).toBeVisible();
-  }
-
-  async openVet(name: string): Promise<void> {
-    const namePattern = new RegExp(name, 'i');
-    await refreshFlutterAccessibility(this.page);
-
-    const people = this.section(PEOPLE_HUB_SECTION_NAME);
-    const buttonInSection = people.getByRole('button', { name: namePattern });
-    const bySemanticsName = semanticsByName(this.page, namePattern);
-    const card = this.page
-      .locator('[flt-semantics-identifier^="people_directory_card_"]')
-      .filter({ hasText: namePattern });
-
-    // Directory rows are semantics buttons — do not block on People section group scroll (desktop home).
-    let target: Locator;
-    if (await buttonInSection.first().isVisible({ timeout: 8_000 }).catch(() => false)) {
-      target = buttonInSection.first();
-    } else if (await card.first().isVisible({ timeout: 8_000 }).catch(() => false)) {
-      target = card.first();
-    } else {
-      target = bySemanticsName.first();
-    }
-
-    await expect(target).toBeVisible({ timeout: 60_000 });
-    await target.scrollIntoViewIfNeeded();
-    await target.click();
-    await expect(async () => {
-      await refreshFlutterAccessibility(this.page);
-      await waitForFlutterRoutePattern(this.page, /\/pc\/people\/[^/?]+/, 30_000);
-    }).toPass({ timeout: 45_000 });
-    await expect(this.page.getByText(new RegExp(name, 'i')).first()).toBeVisible({
-      timeout: 15_000,
-    });
   }
 
   async expectNoHorizontalOverflow(): Promise<void> {

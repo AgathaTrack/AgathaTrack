@@ -689,7 +689,6 @@ export const PEOPLE_HUB_SCREEN_TITLE =
 export const DASHBOARD_SECTION_NAMES = {
   myPets: /My Pets|Mes animaux/i,
   dueAndOverdue: /CARE ACTIONS|SOINS/i,
-  myVets: PEOPLE_HUB_SECTION_NAME,
 } as const;
 
 export function dashboardSectionGroup(

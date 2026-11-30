@@ -194,6 +194,21 @@ test.describe('Guardian dashboard', () => {
     await expect(agenda.doneButton(entry.id)).toBeVisible();
   });
 
+  test('Dashboard shows My Pets and Care Actions without a Contacts section', async ({ page, testUser }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const vet = await createVetFull(baseURL(), testUser.accessToken, { name: 'Dr. Dashboard' });
+    const pet = await createPet(baseURL(), testUser.accessToken, 'SectionsPet');
+    await updatePetVet(baseURL(), testUser.accessToken, pet.id, {
+      name: pet.name,
+      species: 'Dog',
+      vetId: vet.id,
+    });
+    await loginGuardian(page, testUser.email, testUser.password);
+    const dashboard = new GuardianDashboardPage(page);
+    await dashboard.open();
+    await dashboard.expectMyPetsAndCareWithoutContacts();
+  });
+
   test('Contacts are reachable from navigation rather than the dashboard', async ({ page, testUser }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     const vet = await createVetFull(baseURL(), testUser.accessToken, { name: 'Dr. Desk' });
