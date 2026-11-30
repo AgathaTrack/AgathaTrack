@@ -25,7 +25,7 @@ dependencies:
   purchases_flutter: ^11.0.4
   purchases_ui_flutter: ^11.0.4
   flutter_secure_storage: ^11.2.0
-  file_picker: ^13.3.3
+  file_picker: ^13.4.1
   flutter_markdown: ^0.7.7+1
   url_launcher: ^6.3.3
   posthog_flutter: ^5.39.0
