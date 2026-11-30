@@ -260,7 +260,7 @@ with `head_ref` / `base_ref` (same ref resolution; [#2823](https://github.com/Ag
 plans of `workflow_run.pull_requests[]` (all active plans when empty); other `workflow_run`,
 `schedule`, `workflow_dispatch` without `plan_id` and without either ref set → `listActivePlans`;
 `workflow_dispatch` with `plan_id` → that plan (`plan_id` first); `issues` → the plan from the issue's
-`plan:<id>` label. Fork PRs are ignored. *(Relay YAML wiring: follow-up PR for #2823.)*
+`plan:<id>` label. Fork PRs are ignored.
 
 **`.github/workflows/execute-plan-approve.yml`**
 ```yaml
