@@ -1,5 +1,5 @@
 {
-  "_comment": "Grandfather list for scripts/check_file_size.js. Remove a path when split below 500 lines. maxLines is a ratchet ceiling — CI fails if the file grows beyond it. owner, reason and review_date are required for server/lib and server/services entries.",
+  "_comment": "Grandfather list for scripts/check_file_size.js. Remove a path when split below 500 lines. maxLines is a ratchet ceiling — CI fails if the file grows beyond it. owner, reason and review_date are required for every entry (server/lib, server/services, scripts and .github/scripts).",
   "server/lib/orgPeople.js": {
     "maxLines": 538,
     "owner": "Engineering",
@@ -29,5 +29,83 @@
     "owner": "Engineering",
     "reason": "Share invite orchestration includes delivery metadata and retries",
     "review_date": "2026-12-28"
+  },
+  "scripts/issue_pipeline_v2.test.js": {
+    "maxLines": 1065,
+    "owner": "Engineering",
+    "reason": "S13 follow-up (#2776): grandfathered when scripts/** and .github/scripts/** joined the file-size gate; split in a separate hygiene issue",
+    "review_date": "2027-02-28"
+  },
+  "scripts/issue_pipeline_v2_apply.test.js": {
+    "maxLines": 1028,
+    "owner": "Engineering",
+    "reason": "S13 follow-up (#2776): grandfathered when scripts/** and .github/scripts/** joined the file-size gate; split in a separate hygiene issue",
+    "review_date": "2027-02-28"
+  },
+  "scripts/issue_pipeline_v2_decide.js": {
+    "maxLines": 913,
+    "owner": "Engineering",
+    "reason": "S13 follow-up (#2776): grandfathered when scripts/** and .github/scripts/** joined the file-size gate; split in a separate hygiene issue",
+    "review_date": "2027-02-28"
+  },
+  "scripts/issue_pipeline_v2_acceptance.test.js": {
+    "maxLines": 895,
+    "owner": "Engineering",
+    "reason": "S13 follow-up (#2776): grandfathered when scripts/** and .github/scripts/** joined the file-size gate; split in a separate hygiene issue",
+    "review_date": "2027-02-28"
+  },
+  "scripts/issue_pipeline_v2_release.test.js": {
+    "maxLines": 880,
+    "owner": "Engineering",
+    "reason": "S13 follow-up (#2776): grandfathered when scripts/** and .github/scripts/** joined the file-size gate; split in a separate hygiene issue",
+    "review_date": "2027-02-28"
+  },
+  "scripts/issue_pipeline_v2.js": {
+    "maxLines": 773,
+    "owner": "Engineering",
+    "reason": "S13 follow-up (#2776): grandfathered when scripts/** and .github/scripts/** joined the file-size gate; split in a separate hygiene issue",
+    "review_date": "2027-02-28"
+  },
+  "scripts/issue_pipeline_v2_apply.js": {
+    "maxLines": 767,
+    "owner": "Engineering",
+    "reason": "S13 follow-up (#2776): grandfathered when scripts/** and .github/scripts/** joined the file-size gate; split in a separate hygiene issue",
+    "review_date": "2027-02-28"
+  },
+  "scripts/test/execute_plan_scope_run.test.js": {
+    "maxLines": 717,
+    "owner": "Engineering",
+    "reason": "S13 follow-up (#2776): grandfathered when scripts/** and .github/scripts/** joined the file-size gate; split in a separate hygiene issue",
+    "review_date": "2027-02-28"
+  },
+  ".github/scripts/issue-agent-handlers.test.js": {
+    "maxLines": 707,
+    "owner": "Engineering",
+    "reason": "S13 follow-up (#2776): grandfathered when scripts/** and .github/scripts/** joined the file-size gate; split in a separate hygiene issue",
+    "review_date": "2027-02-28"
+  },
+  "scripts/check_docs_canonical.test.js": {
+    "maxLines": 577,
+    "owner": "Engineering",
+    "reason": "S13 follow-up (#2776): grandfathered when scripts/** and .github/scripts/** joined the file-size gate; split in a separate hygiene issue",
+    "review_date": "2027-02-28"
+  },
+  ".github/scripts/github-project-lib.js": {
+    "maxLines": 532,
+    "owner": "Engineering",
+    "reason": "S13 follow-up (#2776): grandfathered when scripts/** and .github/scripts/** joined the file-size gate; split in a separate hygiene issue",
+    "review_date": "2027-02-28"
+  },
+  "scripts/issue_pipeline_v2_launch.test.js": {
+    "maxLines": 516,
+    "owner": "Engineering",
+    "reason": "S13 follow-up (#2776): grandfathered when scripts/** and .github/scripts/** joined the file-size gate; split in a separate hygiene issue",
+    "review_date": "2027-02-28"
+  },
+  "scripts/issue_pipeline_v2_acceptance.js": {
+    "maxLines": 508,
+    "owner": "Engineering",
+    "reason": "S13 follow-up (#2776): grandfathered when scripts/** and .github/scripts/** joined the file-size gate; split in a separate hygiene issue",
+    "review_date": "2027-02-28"
   }
 }

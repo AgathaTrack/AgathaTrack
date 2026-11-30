@@ -2,7 +2,8 @@
 /**
  * Enforce hand-written file size limits (default 500 lines).
  *
- * Blocking roots: flutter_app/lib, server/routes, server/lib, server/services (D7 ratchet).
+ * Blocking roots: flutter_app/lib, server/routes, server/lib, server/services (D7 ratchet),
+ * plus hand-written .js under scripts/ and .github/scripts/ (S13 ratchet; .mjs is not scanned).
  * Allowlist entries in scripts/file-size-allowlist.json carry maxLines, owner, reason and
  * review_date; growth past maxLines fails; expired review_date emits a warning.
  *
@@ -21,7 +22,14 @@ const path = require('path');
 const { listActiveServerFiles, loadManifest, expandFrozenServerRoots, isFrozenServerFile } =
   require('./lib/active-server-universe.js');
 
-const SCAN_ROOTS = ['flutter_app/lib', 'server/routes', 'server/lib', 'server/services'];
+const SCAN_ROOTS = [
+  'flutter_app/lib',
+  'server/routes',
+  'server/lib',
+  'server/services',
+  'scripts',
+  '.github/scripts',
+];
 
 const EXCLUDE_DIR_NAMES = new Set(['l10n']);
 const EXCLUDE_SUFFIXES = ['.g.dart', '.mocks.dart', '.freezed.dart'];
@@ -75,26 +83,31 @@ function shouldSkip(relPath) {
   return EXCLUDE_SUFFIXES.some((suf) => relPath.endsWith(suf));
 }
 
+/** Dart is scanned only under flutter_app/lib; every other root is hand-written .js only. */
+function extensionPatternFor(root) {
+  return root.startsWith('flutter_app/') ? /\.(dart|js)$/ : /\.js$/;
+}
+
 function collectFiles(repoRoot, scanRoots) {
   const files = [];
   for (const root of scanRoots) {
     const absRoot = path.join(repoRoot, root);
     if (!fs.existsSync(absRoot)) continue;
-    walk(absRoot, root);
+    walk(absRoot, root, extensionPatternFor(root));
   }
   return files;
 
-  function walk(absDir, relDir) {
+  function walk(absDir, relDir, extPattern) {
     for (const entry of fs.readdirSync(absDir, { withFileTypes: true })) {
       const rel = path.posix.join(relDir, entry.name);
       if (entry.isDirectory()) {
         if (!EXCLUDE_DIR_NAMES.has(entry.name)) {
-          walk(path.join(absDir, entry.name), rel);
+          walk(path.join(absDir, entry.name), rel, extPattern);
         }
         continue;
       }
       if (!entry.isFile()) continue;
-      if (!/\.(dart|js)$/.test(entry.name)) continue;
+      if (!extPattern.test(entry.name)) continue;
       if (shouldSkip(rel)) continue;
       files.push(rel);
     }
