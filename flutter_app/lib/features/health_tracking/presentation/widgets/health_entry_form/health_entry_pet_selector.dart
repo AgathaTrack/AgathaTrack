@@ -24,8 +24,9 @@ class HealthEntryPetSelector extends StatelessWidget {
 
     if (isEdit) {
       final pet = pets.where((p) => selectedPetIds.contains(p.id)).firstOrNull;
-      final relationship =
-          pet != null ? healthEntryPetRelationshipLabel(l, pet) : null;
+      final relationship = pet != null
+          ? healthEntryPetRelationshipLabel(l, pet)
+          : null;
       return InputDecorator(
         decoration: InputDecoration(labelText: l.petLabel),
         child: relationship == null
