@@ -11,6 +11,7 @@ const BLANKED_LAUNCH_KEYS = Object.freeze(['OWNER_GH_TOKEN', 'BOT_GH_TOKEN']);
 const {
   resolveImplementationLaunchModel,
   logLaunchModel,
+  buildCursorApiModelSelection,
 } = require('../../scripts/lib/cursor_implementation_model');
 const { assertCursorLaunchServedNotFast } = require('../../scripts/lib/cursor_fast_model_ban_lib');
 
@@ -135,7 +136,7 @@ async function launchPlanAgent({
 
   const modelId = resolveImplementationLaunchModel(model);
   logLaunchModel(modelId, { launcher: 'execute-plan-launch' });
-  body.model = { id: modelId };
+  body.model = buildCursorApiModelSelection(modelId);
   const launchEnv = envVarsForCursorLaunch(envVars);
   if (launchEnv) {
     body.envVars = launchEnv;

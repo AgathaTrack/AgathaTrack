@@ -18,6 +18,7 @@ const { workerLaunchEnvVars, envVarsForCursorLaunch } = require('./execute-plan-
 const {
   resolveImplementationLaunchModel,
   logLaunchModel,
+  buildCursorApiModelSelection,
 } = require('../../scripts/lib/cursor_implementation_model');
 const { assertCursorLaunchServedNotFast } = require('../../scripts/lib/cursor_fast_model_ban_lib');
 
@@ -68,7 +69,7 @@ async function launchAgent({ apiKey, repoUrl, promptText, model, envVars, autoCr
 
   const modelId = resolveImplementationLaunchModel(model);
   logLaunchModel(modelId, { launcher: 'launch-cursor-agent' });
-  body.model = { id: modelId };
+  body.model = buildCursorApiModelSelection(modelId);
 
   const launchEnv = envVarsForCursorLaunch(envVars ?? botLaunchEnvVars());
   if (launchEnv) {
