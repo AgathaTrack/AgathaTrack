@@ -12463,6 +12463,12 @@ abstract class AppLocalizations {
   /// **'Account'**
   String get accountTitle;
 
+  /// Sub-screen back affordance from Help or Subscription to the account hub.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to account'**
+  String get backToAccount;
+
   /// No description provided for @accountProfileSection.
   ///
   /// In en, this message translates to:

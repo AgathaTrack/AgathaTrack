@@ -7255,6 +7255,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get accountTitle => 'Compte';
 
   @override
+  String get backToAccount => 'Retour au compte';
+
+  @override
   String get accountProfileSection => 'Profil';
 
   @override

@@ -7139,6 +7139,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountTitle => 'Account';
 
   @override
+  String get backToAccount => 'Back to account';
+
+  @override
   String get accountProfileSection => 'Profile';
 
   @override
