@@ -14,6 +14,10 @@
 # Execute-plan scope / driver gate scripts
 /scripts/lib/execute_plan_* @AgathaTrack/maintainers
 
+# Workflow hardening CI gates (#2478 R2 — actionlint consumers run PR revision)
+/scripts/ci/check_workflow_*.js @AgathaTrack/maintainers
+/scripts/ci/workflow_deploy_secret_consumers.js @AgathaTrack/maintainers
+
 # Agent operating policy
 /AGENTS.md @AgathaTrack/maintainers
 /CLAUDE.md @AgathaTrack/maintainers

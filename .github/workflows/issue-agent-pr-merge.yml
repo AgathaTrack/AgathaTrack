@@ -45,11 +45,11 @@ jobs:
         run: |
           set -euo pipefail
           PR_JSON=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")
-          merged=$(echo "$PR_JSON" | jq -r .merged)
+          merged_at=$(echo "$PR_JSON" | jq -r .merged_at)
           head_repo=$(echo "$PR_JSON" | jq -r .head.repo.full_name)
           base_ref=$(echo "$PR_JSON" | jq -r .base.ref)
-          if [ "$merged" != "true" ] || [ "$head_repo" != "$GITHUB_REPOSITORY" ] || [ "$base_ref" != "main" ]; then
-            echo "Merge handler skipped (merged=$merged head=$head_repo base=$base_ref)"
+          if [ "$merged_at" = "null" ] || [ -z "$merged_at" ] || [ "$head_repo" != "$GITHUB_REPOSITORY" ] || [ "$base_ref" != "main" ]; then
+            echo "Merge handler skipped (merged_at=$merged_at head=$head_repo base=$base_ref)"
             exit 0
           fi
           PR_TITLE=$(echo "$PR_JSON" | jq -r .title)

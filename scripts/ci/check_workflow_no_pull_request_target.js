@@ -11,11 +11,14 @@ const path = require('path');
 
 const WORKFLOWS_DIR = path.join(__dirname, '..', '..', '.github', 'workflows');
 
+/** @param {string} text */
 function declaresPullRequestTarget(text) {
+  const keyPattern = /^['"]?pull_request_target['"]?\s*:/;
   for (const line of text.split('\n')) {
     const trimmed = line.trim();
-    if (trimmed.startsWith('#')) continue;
-    if (/^pull_request_target:\s*$/.test(trimmed)) return true;
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const beforeComment = trimmed.split(/\s#/)[0].trim();
+    if (keyPattern.test(beforeComment)) return true;
   }
   return false;
 }
@@ -47,4 +50,8 @@ function main() {
   console.log(`OK: ${files.length} workflow file(s) contain no pull_request_target trigger.`);
 }
 
-main();
+module.exports = { declaresPullRequestTarget };
+
+if (require.main === module) {
+  main();
+}
