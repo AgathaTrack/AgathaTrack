@@ -388,4 +388,40 @@ void main() {
       findsOneWidget,
     );
   });
+  testWidgets('an unparseable scheduled date shows no date and no Done tick', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        service: _RecordingService(),
+        entries: [_entryWithSchedule(id: 'entry-1', name: 'Apoquel')],
+        rows: [
+          (
+            petId: 'pet-1',
+            petName: 'Buddy',
+            item: const CareCalendarItem(
+              healthEntryId: 'entry-1',
+              occurrenceId: 'occ-1',
+              scheduledDate: 'not-a-date',
+              scheduledTime: '09:00',
+              displayStatus: 'due',
+              source: 'materialised',
+              name: 'Apoquel',
+            ),
+          ),
+        ],
+      ),
+    );
+    await _openSheet(tester);
+
+    final row = find.byKey(const Key('care_calendar_day_row_entry-1'));
+    expect(
+      find.descendant(of: row, matching: find.text('Due · 09:00')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('care_calendar_day_done_entry-1')),
+      findsNothing,
+    );
+  });
 }

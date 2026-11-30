@@ -33,7 +33,7 @@ String careAgendaStatusText(
 String careOccurrenceStatusText(
   AppLocalizations l, {
   required CareOccurrenceStatus? status,
-  required DateTime date,
+  required DateTime? date,
   String? time,
   required DateTime? today,
   required String Function(DateTime date) formatDate,
@@ -45,10 +45,23 @@ String careOccurrenceStatusText(
     _ => l.careStatusComingUp,
   };
   // Without a known as-of day the date is always shown, never guessed.
-  final isToday = today != null && date == today;
-  final when = [if (!isToday) formatDate(date), ?time].join(' · ');
+  final isToday = date != null && today != null && date == today;
+  // An unknown date is left out, never guessed.
+  final when = [
+    if (date != null && !isToday) formatDate(date),
+    ?time,
+  ].join(' · ');
   return when.isEmpty ? word : '$word · $when';
 }
+
+/// The subtitle line on every care row, e.g. "Buddy · Medication · Every Day".
+/// The agenda row and the calendar day sheet both build it here.
+String careRowSubtitle(
+  AppLocalizations l, {
+  required CareFamily family,
+  String? petName,
+  String? cadence,
+}) => [?petName, careFamilyLabel(l, family), ?cadence].join(' · ');
 
 HealthEntryStatusTreatment careAgendaStatusTreatment(
   CareAgendaRow<HealthEntry> row,
@@ -109,11 +122,12 @@ class CareAgendaRowTile extends StatelessWidget {
       formatDate: formatHealthEntryStatusDate,
     );
     final family = entry.careFamily ?? inferCareFamily(entry);
-    final subtitle = [
-      ?petName,
-      careFamilyLabel(l, family),
-      formatRecurrenceSummary(l, entry),
-    ].join(' · ');
+    final subtitle = careRowSubtitle(
+      l,
+      family: family,
+      petName: petName,
+      cadence: formatRecurrenceSummary(l, entry),
+    );
     final label = [?petName, entry.name, status].join(', ');
     final done = row.section == CareAgendaSection.doneToday ? null : onDone;
 
