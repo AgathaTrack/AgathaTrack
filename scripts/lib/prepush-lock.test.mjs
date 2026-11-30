@@ -10,17 +10,6 @@ import { fileURLToPath } from 'node:url';
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const LOCK_HELPER = path.join(REPO_ROOT, 'scripts/lib/prepush-lock.sh');
 
-function runHolder(lockDir, holdMs) {
-  return spawnSync(
-    'bash',
-    [
-      '-c',
-      `source "${LOCK_HELPER}"; PREPUSH_REPO_ROOT="${REPO_ROOT}" PREPUSH_LOCK_DIR="${lockDir}" prepush_acquire_lock; sleep ${holdMs}`,
-    ],
-    { encoding: 'utf8', timeout: holdMs + 15_000 },
-  );
-}
-
 function tryAcquire(lockDir) {
   return spawnSync(
     'bash',
@@ -28,8 +17,29 @@ function tryAcquire(lockDir) {
       '-c',
       `source "${LOCK_HELPER}"; PREPUSH_REPO_ROOT="${REPO_ROOT}" PREPUSH_LOCK_DIR="${lockDir}" prepush_acquire_lock`,
     ],
-    { encoding: 'utf8', timeout: 10_000 },
+    { encoding: 'utf8',
+      timeout: 10_000 },
   );
+}
+
+async function waitForPidFile(lockDir, timeoutMs = 5000) {
+  const pidFile = path.join(lockDir, 'pid');
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (fs.existsSync(pidFile)) {
+      const pid = Number(fs.readFileSync(pidFile, 'utf8').trim());
+      if (Number.isInteger(pid) && pid > 0) {
+        try {
+          process.kill(pid, 0);
+          return pid;
+        } catch {
+          /* holder not ready yet */
+        }
+      }
+    }
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw new Error(`pid file not ready under ${lockDir} within ${timeoutMs}ms`);
 }
 
 test('prepush lock rejects a second concurrent holder', async () => {
@@ -41,14 +51,20 @@ test('prepush lock rejects a second concurrent holder', async () => {
       '-c',
       `source "${LOCK_HELPER}"; PREPUSH_REPO_ROOT="${REPO_ROOT}" PREPUSH_LOCK_DIR="${lockDir}" prepush_acquire_lock; sleep ${holdSecs}`,
     ],
-    { stdio: 'ignore' },
+    { stdio: 'ignore', detached: true },
   );
-  await new Promise((r) => setTimeout(r, 300));
+  holder.unref();
+
+  await waitForPidFile(lockDir);
 
   const second = tryAcquire(lockDir);
   assert.equal(second.status, 2, second.stdout + second.stderr);
   assert.match(second.stderr, /already running|lock busy/i);
 
-  holder.kill('SIGTERM');
+  try {
+    process.kill(holder.pid, 'SIGTERM');
+  } catch {
+    /* already exited */
+  }
   await new Promise((r) => setTimeout(r, 100));
 });

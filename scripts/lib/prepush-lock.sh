@@ -10,8 +10,15 @@ prepush_lock_dir() {
     printf '%s\n' "$PREPUSH_LOCK_DIR"
     return
   fi
-  local root="${PREPUSH_REPO_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
-  printf '%s\n' "${root}/.git/prepush.lock.d"
+  local root git_common
+  root="${PREPUSH_REPO_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
+  git_common="$(git -C "$root" rev-parse --git-common-dir 2>/dev/null || true)"
+  if [[ -z "$git_common" ]]; then
+    git_common="${root}/.git"
+  elif [[ "$git_common" != /* ]]; then
+    git_common="${root}/${git_common}"
+  fi
+  printf '%s\n' "${git_common}/prepush.lock.d"
 }
 
 prepush_lock_paths() {

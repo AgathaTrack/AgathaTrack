@@ -12,11 +12,6 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
-PREPUSH_REPO_ROOT="$ROOT"
-# shellcheck disable=SC1091
-source "$ROOT/scripts/lib/prepush-lock.sh"
-prepush_acquire_lock
-trap prepush_release_lock EXIT
 # shellcheck disable=SC1091
 source "$ROOT/scripts/flutter-sdk.sh"
 agatha_flutter_use
@@ -62,6 +57,12 @@ if $RUN_FULL; then
   node "$ROOT/scripts/ci/check-ci-loop-label.mjs" "${CI_LOOP_EXTRA[@]}"
   exec "$ROOT/scripts/pre-push.sh"
 fi
+
+PREPUSH_REPO_ROOT="$ROOT"
+# shellcheck disable=SC1091
+source "$ROOT/scripts/lib/prepush-lock.sh"
+prepush_acquire_lock
+trap prepush_release_lock EXIT
 
 PREPUSH_PARITY_RUN=0
 
@@ -275,6 +276,24 @@ run_governance() {
   bash scripts/ci/assert-prod-deploy-db-commands.sh
 }
 
+# pubspec.yaml: allow only dependency/dev_dependency version lines (not SDK, assets, flutter:, …).
+pubspec_yaml_dependency_only_diff() {
+  local diff line
+  diff="$(git diff "$MERGE_BASE" HEAD -- flutter_app/pubspec.yaml 2>/dev/null || true)"
+  diff+="$(git diff -- flutter_app/pubspec.yaml 2>/dev/null || true)"
+  diff+="$(git diff --cached -- flutter_app/pubspec.yaml 2>/dev/null || true)"
+  [[ -n "$diff" ]] || return 0
+  while IFS= read -r line; do
+    [[ "$line" =~ ^[+-] ]] || continue
+    [[ "$line" =~ ^[+-]{3} ]] && continue
+    [[ "$line" =~ ^[+-][[:space:]]+(dependencies|dev_dependencies|dependency_overrides):[[:space:]]*$ ]] && continue
+    # Indented package pins: "  foo: ^1.2.3" or "  foo:"
+    [[ "$line" =~ ^[+-][[:space:]]+[a-zA-Z0-9_]+:[[:space:]] ]] && continue
+    return 1
+  done <<< "$diff"
+  return 0
+}
+
 # True when every changed path is a dependency manifest (weekly batch / Dependabot).
 changed_paths_manifest_only_deps() {
   local f
@@ -287,6 +306,9 @@ changed_paths_manifest_only_deps() {
       *) return 1 ;;
     esac
   done <<< "$CHANGED"
+  if echo "$CHANGED" | grep -q '^flutter_app/pubspec.yaml$'; then
+    pubspec_yaml_dependency_only_diff || return 1
+  fi
   return 0
 }
 
