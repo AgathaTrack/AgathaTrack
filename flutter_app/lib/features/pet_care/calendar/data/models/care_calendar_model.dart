@@ -1,3 +1,4 @@
+import '../../../../../core/utils/calendar_date.dart';
 import '../../domain/entities/care_calendar.dart';
 
 class CareCalendarModel {
@@ -75,8 +76,18 @@ class CareCalendarModel {
             name: item['name'] as String? ?? '',
             type: item['type'] as String?,
             careFamily: item['care_family'] as String?,
+            recurrence: _recurrence(item['recurrence']),
           ),
         )
         .toList(growable: false);
+  }
+
+  static CareCalendarRecurrence? _recurrence(dynamic raw) {
+    if (raw is! Map<String, dynamic>) return null;
+    return CareCalendarRecurrence(
+      frequency: raw['frequency'] as String? ?? 'once',
+      interval: (raw['frequency_interval'] as num?)?.toInt() ?? 1,
+      repeatEndDate: parseCalendarDate(raw['repeat_end_date']),
+    );
   }
 }

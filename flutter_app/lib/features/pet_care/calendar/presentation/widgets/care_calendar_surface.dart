@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import 'package:pet_profile_app/core/utils/calendar_date.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 import '../../domain/care_calendar_overlay_days.dart';
 import '../../domain/entities/care_calendar.dart';
@@ -117,6 +118,10 @@ class CareCalendarSurface extends StatelessWidget {
               month: month,
               itemsByDate: itemsByDate,
               overlayByDay: overlayByDay,
+              asOfByPetId: {
+                if (parseCalendarDate(result.asOf.date) case final asOf?)
+                  petId: asOf,
+              },
             ),
         ],
       ),
@@ -194,6 +199,14 @@ class CareCalendarMultiPetSurface extends StatelessWidget {
       }
     }
 
+    // Each pet's as-of day, so the day sheet's "today" matches the calendar.
+    final asOfByPetId = <String, DateTime>{};
+    for (final row in rows) {
+      final data = row.data;
+      final asOf = data == null ? null : parseCalendarDate(data.asOf.date);
+      if (asOf != null) asOfByPetId[row.petId] = asOf;
+    }
+
     final errors = rows.where((r) => r.error != null).toList();
     final beforeMonth =
         <({String petId, String petName, CareCalendarItem item})>[
@@ -251,6 +264,7 @@ class CareCalendarMultiPetSurface extends StatelessWidget {
             month: month,
             markers: merged,
             overlayByDay: overlayByDay,
+            asOfByPetId: asOfByPetId,
           ),
         ],
       ),

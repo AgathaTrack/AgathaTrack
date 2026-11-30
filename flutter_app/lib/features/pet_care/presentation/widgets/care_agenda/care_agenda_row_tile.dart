@@ -18,14 +18,35 @@ String careAgendaStatusText(
   if (row.isStack) return l.careStackCount(row.stackCount);
   final occ = row.occurrence;
   if (occ == null) return '';
-  final word = switch (row.status) {
+  return careOccurrenceStatusText(
+    l,
+    status: row.status,
+    date: occ.date,
+    time: occ.time,
+    today: row.schedule.asOf.date,
+    formatDate: formatDate,
+  );
+}
+
+/// Status words for one occurrence: "Overdue · 29 Nov 26 · 09:00". Shared by
+/// the agenda rows and the calendar day sheet so both read the same.
+String careOccurrenceStatusText(
+  AppLocalizations l, {
+  required CareOccurrenceStatus? status,
+  required DateTime date,
+  String? time,
+  required DateTime? today,
+  required String Function(DateTime date) formatDate,
+}) {
+  final word = switch (status) {
     CareOccurrenceStatus.overdue ||
     CareOccurrenceStatus.notRecorded => l.urgencyOverdue,
     CareOccurrenceStatus.due => l.careStatusDue,
     _ => l.careStatusComingUp,
   };
-  final isToday = occ.date == row.schedule.asOf.date;
-  final when = [if (!isToday) formatDate(occ.date), ?occ.time].join(' · ');
+  // Without a known as-of day the date is always shown, never guessed.
+  final isToday = today != null && date == today;
+  final when = [if (!isToday) formatDate(date), ?time].join(' · ');
   return when.isEmpty ? word : '$word · $when';
 }
 
@@ -37,7 +58,15 @@ HealthEntryStatusTreatment careAgendaStatusTreatment(
     return completedStatusTreatment();
   }
   if (row.isStack) return overdueStatusTreatment(colorScheme);
-  return switch (row.status) {
+  return careOccurrenceStatusTreatment(row.status, colorScheme);
+}
+
+/// Pill treatment for one occurrence status (shared with the day sheet).
+HealthEntryStatusTreatment careOccurrenceStatusTreatment(
+  CareOccurrenceStatus? status,
+  ColorScheme colorScheme,
+) {
+  return switch (status) {
     CareOccurrenceStatus.overdue ||
     CareOccurrenceStatus.notRecorded => overdueStatusTreatment(colorScheme),
     CareOccurrenceStatus.due => dueTodayStatusTreatment(),

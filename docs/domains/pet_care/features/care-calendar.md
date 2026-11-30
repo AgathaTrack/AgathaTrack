@@ -5,7 +5,7 @@ feature_id: care_calendar
 status: active
 related_prs: [2610]
 related_bdd: []
-last_updated: 2026-11-27
+last_updated: 2026-11-30
 tags: [pet_care, care, calendar]
 ---
 
@@ -25,7 +25,7 @@ EN **Care calendar** / FR **Calendrier de soins** — read-only month view. **Be
 
 | ID | Rule | Status |
 |----|------|--------|
-| CARE-CALENDAR-R-001 | Read-only calendar beside agenda; agenda unchanged as action hub | Live |
+| CARE-CALENDAR-R-001 | Calendar grid is read-only and sits beside the agenda; the agenda stays the main action hub. Day-sheet rows may complete a materialised occurrence (R-022) | Live |
 | CARE-CALENDAR-R-002 | `GET /api/pets/:petId/care-calendar` with inclusive window ≤ 42 days; `starts_on ≥ account_today − 70`; `ends_on ≤ account_today + 366` | Live |
 | CARE-CALENDAR-R-003 | Projection via `projectSchedule` path; statuses via `occurrenceDto` / `occurrenceStatus`; retain `uncertainties` for notices | Live |
 | CARE-CALENDAR-R-004 | Materialised open rows may open Care date; projected rows informational only | Live |
@@ -41,6 +41,9 @@ EN **Care calendar** / FR **Calendrier de soins** — read-only month view. **Be
 | CARE-CALENDAR-R-018 | Overlay layer distinct from care badges; mixed days keep care tap / day-sheet behaviour | Live |
 | CARE-CALENDAR-R-019 | Absence-only semantics via `careCalendarAbsenceOverlayDay`; overlay does not increment badge counts | Live |
 | CARE-CALENDAR-R-020 | When `can_open_away_plan`, absence-only day opens pet away plan; mixed days remain informational | Live |
+| CARE-CALENDAR-R-021 | Day-sheet rows use the agenda row skin (`CareActionRow` + shared `careOccurrenceStatusText` / `careOccurrenceStatusTreatment`): family icon, title, `pet · family · cadence` line, status pill. Status is the tapped day's occurrence, not the agenda's leading occurrence; the date is omitted when it is the pet's as-of day (same rule as the agenda) | Live |
+| CARE-CALENDAR-R-022 | On the multi-item day sheet, materialised rows show a Done tick that runs the agenda completion flow on that occurrence (`CareCommandSource.careCalendar`, same `decideDone` decision as the agenda). A Done whose decision opens another screen (the item needs input, or the care item is the next step) closes the sheet first and opens that screen. Otherwise the calendar reloads after any outcome and the sheet closes only on success, so a failed Done keeps the sheet open. A day with one materialised item opens the Care date directly (R-004) and has no sheet or tick. Projected rows, and rows whose care item is not loaded, show no tick and no opens hint | Live |
+| CARE-CALENDAR-R-023 | Each day item carries `recurrence` (`frequency`, `frequency_interval`, `repeat_end_date`) from its care item; additive to the wire | Live |
 
 ## Acceptance criteria
 
@@ -56,6 +59,12 @@ EN **Care calendar** / FR **Calendrier de soins** — read-only month view. **Be
 | Given `can_open_away_plan` on an absence-only day When the day is activated Then the app navigates to the pet away plan route | CARE-CALENDAR-R-020 | test: flutter_app/test/features/pet_care/calendar/care_calendar_absence_overlay_test.dart |
 | Given absence-only grid days When overlay renders Then luggage marker + semantics; care badges unchanged on mixed days | CARE-CALENDAR-R-018 | test: flutter_app/test/features/pet_care/calendar/care_calendar_absence_overlay_test.dart |
 | Given absence-only grid days When overlay renders Then semantics include away-plan window copy | CARE-CALENDAR-R-019 | test: flutter_app/test/features/pet_care/calendar/care_calendar_absence_overlay_test.dart |
+| Given a multi-item day When the day sheet opens Then each materialised row shows the agenda skin with cadence and status, and a projected row has no Done tick | CARE-CALENDAR-R-021, CARE-CALENDAR-R-022 | test: flutter_app/test/features/pet_care/calendar/care_calendar_day_sheet_test.dart |
+| Given a materialised row with a loaded schedule When Done is tapped Then the real completion flow runs as a one-tap completion with `careCalendar` and the sheet closes | CARE-CALENDAR-R-022 | test: flutter_app/test/features/pet_care/calendar/care_calendar_day_sheet_test.dart |
+| Given a row whose family needs input When Done is tapped Then the sheet closes, the Care date opens, and nothing is completed | CARE-CALENDAR-R-022 | test: flutter_app/test/features/pet_care/calendar/care_calendar_day_sheet_test.dart |
+| Given a row whose Done fails When the outcome arrives Then the sheet stays open with its retry context | CARE-CALENDAR-R-022 | test: flutter_app/test/features/pet_care/calendar/care_calendar_day_sheet_test.dart |
+| Given a day item from the care-calendar wire When the client parses it Then `recurrence` is read as sent and an unrecognised `frequency` is kept as sent; the day sheet leaves the cadence out rather than showing one-time | CARE-CALENDAR-R-023 | test: flutter_app/test/features/pet_care/calendar/care_calendar_model_test.dart |
+| Given a projected item with a cadence When `GET care-calendar` maps it Then the day item carries `recurrence`, defaulting to `once` with interval 1 and no end date | CARE-CALENDAR-R-023 | test: server/test/care/mapCareCalendarResponse.test.js |
 ## States & data
 
 Wire shape (indicative):
@@ -84,17 +93,17 @@ Wire shape (indicative):
 }
 ```
 
-Day `items[]` include `display_status` (`coming_up`|`due`|`overdue`|`not_recorded`), `source` (`materialised`|`projected`), `scheduled_date`, `scheduled_time`, care metadata.
+Day `items[]` include `display_status` (`coming_up`|`due`|`overdue`|`not_recorded`), `source` (`materialised`|`projected`), `scheduled_date`, `scheduled_time`, care metadata, and `recurrence` `{ frequency, frequency_interval, repeat_end_date }` (R-023).
 
 ## UX surfaces
 
 - Pet Care dashboard care block: Agenda | Calendar segmented control (D-CAL-001).
 - Pet profile care section: same pattern, single pet.
-- Day sheet bottom sheet for multi-item / stack days (D-CAL-011).
+- Day sheet bottom sheet for multi-item days (D-CAL-011). Rows use the agenda row skin (R-021); materialised rows have a Done tick (R-022).
 
 ## Out of scope (v1)
 
-Cross-pet route; new GoRoute; `loadAwayPlanProjection` / away-plan JSON passthrough on this route; v1 forward estimator for `from_completion`; done/skipped on grid.
+Cross-pet route; new GoRoute; `loadAwayPlanProjection` / away-plan JSON passthrough on this route; v1 forward estimator for `from_completion`; done/skipped on grid cells (Done is on the day sheet only, R-022).
 
 ## Release note (accepted product risk)
 
@@ -122,6 +131,8 @@ Cross-pet route; new GoRoute; `loadAwayPlanProjection` / away-plan JSON passthro
 | D-CAL-014 | Merge pet A→Z; within day earliest instant first; cells upcoming-only | Dashboard merge | Live | 2026-11-17 | — |
 | D-CAL-015 | Concurrency 4; cancel; per-pet chip | Dashboard | Live | 2026-11-17 | — |
 | D-CAL-016 | Empty/sparse copy + release note | Product risk | Live | 2026-11-17 | — |
+| D-CAL-017 | Day-sheet rows reuse the agenda row skin and offer Done on materialised occurrences; the grid itself stays read-only | Owner decision 2026-11-30 (mockup) supersedes the read-only sheet in D-CAL-011 | Live | 2026-11-30 | — |
+| D-CAL-018 | Cadence travels on the wire (`recurrence`) instead of a client lookup; stack count is not shown on day cells because overdue items sit in `before_month`, not in days | Additive contract; the day sheet only holds non-overdue items | Live | 2026-11-30 | — |
 
 ## Related
 

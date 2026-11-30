@@ -437,3 +437,12 @@ enum HealthFrequency {
     }
   }
 }
+
+/// The frequency for a wire value (`once`, `daily`, …); null when the value is
+/// not a known frequency, so callers choose how to show it.
+HealthFrequency? healthFrequencyFromWire(String? value) {
+  for (final frequency in HealthFrequency.values) {
+    if (frequency.name == value) return frequency;
+  }
+  return null;
+}

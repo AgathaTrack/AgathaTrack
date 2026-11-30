@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:pet_profile_app/core/router/shell_return_navigation.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 import '../../domain/entities/care_calendar.dart';
+import 'care_calendar_day_sheet.dart';
 
 class CareCalendarMonthGrid extends StatelessWidget {
   const CareCalendarMonthGrid({
@@ -12,12 +13,14 @@ class CareCalendarMonthGrid extends StatelessWidget {
     required this.month,
     required this.itemsByDate,
     required this.overlayByDay,
+    this.asOfByPetId = const {},
   });
 
   final String petId;
   final DateTime month;
   final Map<String, List<CareCalendarItem>> itemsByDate;
   final Map<String, List<CareCalendarDayAbsenceOverlay>> overlayByDay;
+  final Map<String, DateTime> asOfByPetId;
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +37,7 @@ class CareCalendarMonthGrid extends StatelessWidget {
       markers: markers,
       petId: petId,
       overlayByDay: overlayByDay,
+      asOfByPetId: asOfByPetId,
     );
   }
 }
@@ -45,6 +49,7 @@ class CareCalendarMonthGridMarkers extends StatelessWidget {
     required this.markers,
     this.petId,
     this.overlayByDay = const {},
+    this.asOfByPetId = const {},
   });
 
   final DateTime month;
@@ -55,6 +60,7 @@ class CareCalendarMonthGridMarkers extends StatelessWidget {
   markers;
   final String? petId;
   final Map<String, List<CareCalendarDayAbsenceOverlay>> overlayByDay;
+  final Map<String, DateTime> asOfByPetId;
 
   @override
   Widget build(BuildContext context) {
@@ -97,6 +103,7 @@ class CareCalendarMonthGridMarkers extends StatelessWidget {
                         )] ??
                         const [],
                     petId: petId,
+                    asOfByPetId: asOfByPetId,
                   ),
                 ),
             ],
@@ -113,12 +120,14 @@ class CareCalendarDayCell extends StatelessWidget {
     required this.markers,
     required this.absenceOverlays,
     this.petId,
+    this.asOfByPetId = const {},
   });
 
   final DateTime date;
   final List<({String petId, String petName, CareCalendarItem item})> markers;
   final List<CareCalendarDayAbsenceOverlay> absenceOverlays;
   final String? petId;
+  final Map<String, DateTime> asOfByPetId;
 
   @override
   Widget build(BuildContext context) {
@@ -206,11 +215,11 @@ class CareCalendarDayCell extends StatelessWidget {
     );
   }
 
-  void _onTap(
+  Future<void> _onTap(
     BuildContext context,
     String iso,
     List<({String petId, String petName, CareCalendarItem item})> rows,
-  ) {
+  ) async {
     if (rows.length == 1 && rows.first.item.isMaterialised) {
       final item = rows.first.item;
       openOccurrenceScreen(
@@ -222,59 +231,21 @@ class CareCalendarDayCell extends StatelessWidget {
       );
       return;
     }
-    showModalBottomSheet<void>(
+    final succeeded = await showModalBottomSheet<bool>(
       context: context,
       showDragHandle: true,
-      builder: (ctx) =>
-          CareCalendarDaySheet(date: iso, rows: rows, fallbackPetId: petId),
-    );
-  }
-}
-
-class CareCalendarDaySheet extends StatelessWidget {
-  const CareCalendarDaySheet({
-    super.key,
-    required this.date,
-    required this.rows,
-    this.fallbackPetId,
-  });
-
-  final String date;
-  final List<({String petId, String petName, CareCalendarItem item})> rows;
-  final String? fallbackPetId;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context)!;
-    return SafeArea(
-      child: ListView(
-        shrinkWrap: true,
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(l.careCalendarDaySheetTitle(date)),
-          ),
-          for (final row in rows)
-            ListTile(
-              title: Text(row.item.name),
-              subtitle: Text(
-                row.petName.isEmpty ? row.item.displayStatus : row.petName,
-              ),
-              onTap: row.item.isMaterialised
-                  ? () {
-                      Navigator.of(context).pop();
-                      openOccurrenceScreen(
-                        context,
-                        petId: fallbackPetId ?? row.petId,
-                        entryId: row.item.healthEntryId,
-                        occurrenceId: row.item.occurrenceId!,
-                        source: 'care_calendar',
-                      );
-                    }
-                  : null,
-            ),
-        ],
+      builder: (ctx) => CareCalendarDaySheet(
+        date: iso,
+        rows: rows,
+        fallbackPetId: petId,
+        asOfByPetId: asOfByPetId,
+        returnContext: context,
       ),
     );
+    // A failure snackbar offers Retry, which needs the sheet. Once the sheet
+    // closes without a success, drop that offer rather than leave it dead.
+    if (succeeded != true && context.mounted) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    }
   }
 }

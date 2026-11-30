@@ -62,6 +62,7 @@ class CareCompletionFlow {
     CompletionInputs inputs = const CompletionInputs(),
     DateTime? completedOn,
     WidgetRef? ref,
+    CareChanged? onSucceeded,
   }) async {
     if (_busy.contains(schedule.entryId)) return;
     final props = <String, Object>{
@@ -170,6 +171,7 @@ class CareCompletionFlow {
             result: value,
           );
         }
+        await onSucceeded?.call();
       case CareFailed(:final failure):
         _track('care_done_failed', {
           ...props,
@@ -188,6 +190,7 @@ class CareCompletionFlow {
             inputs: inputs,
             completedOn: date,
             ref: ref,
+            onSucceeded: onSucceeded,
           ),
         );
     }

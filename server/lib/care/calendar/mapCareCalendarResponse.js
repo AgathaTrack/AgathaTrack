@@ -6,6 +6,7 @@ import { isEntrySeriesClosed } from '../item/seriesLifecycle.js';
 import { isItemClosed, CARE_ITEM_STATUS_PAUSED } from '../item/itemStatus.js';
 import { occurrenceStatus, OCCURRENCE_STATUS_OVERDUE } from '../schedule/occurrenceStatus.js';
 import { asOfToWire } from '../occurrence/careAsOf.js';
+import { dateToIsoDate } from '../../calendarDate.js';
 import {
   UNCERTAINTY_REASON_FROM_COMPLETION_CHAIN,
   UNCERTAINTY_REASON_FROM_COMPLETION_PENDING,
@@ -71,6 +72,20 @@ function wireCalendarItem(rawItem, entry, asOf) {
     name: rawItem.name,
     type: rawItem.type,
     care_family: rawItem.care_family,
+    recurrence: wireRecurrence(entry),
+  };
+}
+
+/**
+ * Recurrence facts the client needs for the same "Every Day" line as the
+ * agenda row (formatRecurrenceSummary). Only the care item's own cadence.
+ * @param {object} entry
+ */
+function wireRecurrence(entry) {
+  return {
+    frequency: entry.frequency || 'once',
+    frequency_interval: entry.frequency_interval ?? 1,
+    repeat_end_date: entry.repeat_end_date ? dateToIsoDate(entry.repeat_end_date) : null,
   };
 }
 
