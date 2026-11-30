@@ -134,6 +134,7 @@ test('launches the Cursor review agent on the PR head when Copilot never starts'
   assert.ok(calls.some((c) => c.method === 'DELETE' && c.path.endsWith('/requested_reviewers')));
   const launch = calls.find((c) => c.hostname === 'api.cursor.com');
   assert.equal(launch.body.model.id, 'composer-2.5');
+  assert.deepEqual(launch.body.model.params, [{ id: 'fast', value: 'false' }]);
   assert.equal(launch.body.repos[0].startingRef, 'cursor/x-44e7');
   assert.equal(launch.body.workOnCurrentBranch, false);
   assert.equal(launch.body.envVars.GH_TOKEN, 'bot-token');

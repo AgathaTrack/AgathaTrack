@@ -72,7 +72,10 @@ test('launch request body matches the contract', async () => {
   assert.deepEqual(capturedBody.repos, [{ url: REPO_URL, startingRef: STARTING_REF }]);
   assert.equal(capturedBody.autoCreatePR, false);
   assert.equal(capturedBody.workOnCurrentBranch, true);
-  assert.deepEqual(capturedBody.model, { id: 'composer-2.5' });
+  assert.deepEqual(capturedBody.model, {
+    id: 'composer-2.5',
+    params: [{ id: 'fast', value: 'false' }],
+  });
 });
 
 test('launch sends envVars in the request body when given, and omits them otherwise', async () => {
@@ -119,7 +122,10 @@ test('launch always sends the default implementation model when not provided', a
     fetchImpl,
   });
 
-  assert.deepEqual(capturedBody.model, { id: 'composer-2.5' });
+  assert.deepEqual(capturedBody.model, {
+    id: 'composer-2.5',
+    params: [{ id: 'fast', value: 'false' }],
+  });
 });
 
 test('launch returns ids from the response', async () => {
