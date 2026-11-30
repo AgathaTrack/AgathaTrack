@@ -32,6 +32,30 @@ function discoverScriptTests() {
   return found.sort();
 }
 
+/**
+ * The executable text of a workflow: every `run:` command or block, without YAML
+ * comments. A needle must appear here, so a path in a name, comment or other field does not count.
+ */
+function runCommandText(wf) {
+  const lines = wf.split('\n');
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(/^(\s*)(?:- )?run:\s*(.*)$/);
+    if (!m) continue;
+    const indent = m[1].length;
+    if (m[2] && !m[2].startsWith('|') && !m[2].startsWith('>')) {
+      out.push(m[2]);
+      continue;
+    }
+    for (let j = i + 1; j < lines.length; j++) {
+      const line = lines[j];
+      if (line.trim() !== '' && line.match(/^\s*/)[0].length <= indent) break;
+      out.push(line);
+    }
+  }
+  return out.map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).join('\n');
+}
+
 function bucketsOf() {
   const manifest = new Set(discoverPipelineTests());
   const ci = new Map();
@@ -42,8 +66,6 @@ function bucketsOf() {
   for (const entry of ALLOWLIST) allow.set(entry.path, (allow.get(entry.path) ?? 0) + 1);
   return { manifest, ci, allow };
 }
-
-const readRepo = (rel) => fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
 
 test('every script test file is in exactly one reachability bucket', () => {
   const { manifest, ci, allow } = bucketsOf();
@@ -89,7 +111,7 @@ test('each CI group names a workflow step that really runs the files it covers',
     const wfPath = path.join(REPO_ROOT, group.workflow);
     assert.ok(fs.existsSync(wfPath), `missing workflow for ${group.needle}: ${group.workflow}`);
     const wf = fs.readFileSync(wfPath, 'utf8');
-    assert.ok(wf.includes(group.needle), `${group.needle} not found in ${group.workflow}`);
+    assert.ok(runCommandText(wf).includes(group.needle), `${group.needle} is not in a run: command of ${group.workflow}`);
     const needleDir = path.posix.dirname(group.needle);
     const needleRe = group.needle.includes('*')
       ? segmentGlobToRegExp(path.posix.basename(group.needle))
