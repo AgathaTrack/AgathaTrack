@@ -225,11 +225,13 @@ class AppTheme {
   }
 
   static TextTheme _productTextTheme() {
-    final base = Typography.material2021(platform: TargetPlatform.android).black;
+    final base = Typography.material2021(
+      platform: TargetPlatform.android,
+    ).black;
     TextStyle? withDisplay(TextStyle? style) => style?.copyWith(
-          fontFamily: AppFontFamilies.display,
-          fontWeight: FontWeight.w400,
-        );
+      fontFamily: AppFontFamilies.display,
+      fontWeight: FontWeight.w400,
+    );
 
     return base
         .apply(

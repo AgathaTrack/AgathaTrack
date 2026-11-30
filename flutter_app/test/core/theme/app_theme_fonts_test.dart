@@ -4,7 +4,9 @@ import 'package:pet_profile_app/core/theme/app_font_families.dart';
 import 'package:pet_profile_app/core/theme/app_theme.dart';
 
 void main() {
-  testWidgets('AppTheme applies bundled sans and display fonts', (tester) async {
+  testWidgets('AppTheme applies bundled sans and display fonts', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(theme: AppTheme.lightTheme, home: const SizedBox()),
     );
