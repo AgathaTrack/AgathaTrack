@@ -24,8 +24,12 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const TESTS_DIR = path.join(here, '..', 'playwright', 'tests');
 const DURATIONS = JSON.parse(fs.readFileSync(path.join(here, 'spec-durations.json'), 'utf8'));
 
-/** Specs never run by Pre-UAT localhost shards. */
-export const NON_SHARD_SPECS = new Set(['uat-auth-warmup.spec.ts', ...FROZEN_E2E_SPECS]);
+/** Specs never run by Pre-UAT localhost shards or PR affected legs. */
+export const NON_SHARD_SPECS = new Set([
+  'uat-auth-warmup.spec.ts',
+  'security.csp-prod.spec.ts', // run via e2e/scripts/run-csp-prod-smoke.sh (CSP on; PR CI uses E2E=1 on server)
+  ...FROZEN_E2E_SPECS,
+]);
 
 export function activeSpecs(testsDir = TESTS_DIR) {
   return fs
