@@ -194,7 +194,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.bySemanticsIdentifier('care_list_stack_pill'), findsOneWidget);
-    expect(find.text('2 not recorded'), findsOneWidget);
+    // Only the yesterday slot is missed; the slot due today is not.
+    expect(find.text('1 not recorded'), findsOneWidget);
     await tester.tap(find.byKey(const Key('pet_care_action_done_pill')));
     await tester.pumpAndSettle();
     expect(requests, isEmpty);

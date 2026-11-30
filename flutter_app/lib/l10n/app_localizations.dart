@@ -16448,6 +16448,18 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 not recorded} other{{count} not recorded}}'**
   String careStackCount(int count);
 
+  /// No description provided for @careOverdueCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 overdue} other{{count} overdue}}'**
+  String careOverdueCount(int count);
+
+  /// No description provided for @careMissedMixed.
+  ///
+  /// In en, this message translates to:
+  /// **'{overdue} overdue · {notRecorded} not recorded'**
+  String careMissedMixed(int overdue, int notRecorded);
+
   /// No description provided for @careDoneAt.
   ///
   /// In en, this message translates to:

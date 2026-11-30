@@ -74,17 +74,32 @@ class CareListSlotLine {
 class CareListTodayContent {
   const CareListTodayContent({
     required this.isStack,
-    required this.stackCount,
     required this.openLines,
     required this.quietDone,
     required this.showMarkDone,
+    this.leadLine,
+    this.overdueCount = 0,
+    this.notRecordedCount = 0,
   });
 
   final bool isStack;
-  final int stackCount;
   final List<CareListSlotLine> openLines;
   final List<CompletionToday> quietDone;
   final bool showMarkDone;
+
+  /// The slot whose date and time the card shows on its title line: the most
+  /// recent started slot (overdue, not recorded, due-now), or the next slot
+  /// later today when nothing has started. Null when nothing is open.
+  final CareListSlotLine? leadLine;
+
+  /// Open slots whose live status is Overdue. Counted on line 2 as text.
+  final int overdueCount;
+
+  /// Open slots whose live status is Not recorded.
+  final int notRecordedCount;
+
+  /// Overdue plus not recorded. Due-now and later-today slots are not missed.
+  int get missedCount => overdueCount + notRecordedCount;
 }
 
 CareListTodayContent buildCareListTodayContent(
@@ -92,17 +107,6 @@ CareListTodayContent buildCareListTodayContent(
   Duration elapsed = Duration.zero,
 }) {
   final now = liveAsOf(schedule.asOf, elapsed);
-  final started = startedOccurrences(schedule, asOf: now);
-  if (isStack(schedule, asOf: now)) {
-    return CareListTodayContent(
-      isStack: true,
-      stackCount: started.length,
-      openLines: const [],
-      quietDone: schedule.completionsToday,
-      showMarkDone: true,
-    );
-  }
-
   final groups = partitionOpenOccurrences(schedule, asOf: now);
   final openLines = <CareListSlotLine>[
     for (final occ in groups.started)
@@ -126,13 +130,28 @@ CareListTodayContent buildCareListTodayContent(
     );
   });
 
-  final hasOpen = openLines.isNotEmpty;
+  var overdueCount = 0;
+  var notRecordedCount = 0;
+  for (final line in openLines) {
+    switch (line.status) {
+      case CareOccurrenceStatus.overdue:
+        overdueCount++;
+      case CareOccurrenceStatus.notRecorded:
+        notRecordedCount++;
+      default:
+        break;
+    }
+  }
+
+  final stacked = isStack(schedule, asOf: now);
   return CareListTodayContent(
-    isStack: false,
-    stackCount: 0,
-    openLines: openLines,
+    isStack: stacked,
+    openLines: stacked ? const [] : openLines,
     quietDone: schedule.completionsToday,
-    showMarkDone: hasOpen,
+    showMarkDone: stacked || openLines.isNotEmpty,
+    leadLine: openLines.isEmpty ? null : openLines.first,
+    overdueCount: overdueCount,
+    notRecordedCount: notRecordedCount,
   );
 }
 
