@@ -86,7 +86,7 @@ void main() {
     );
     expect(find.text('CARE ACTIONS'), findsOneWidget);
     expect(find.text('AWAY PLANNING'), findsOneWidget);
-    expect(find.text('CONTACTS'), findsOneWidget);
+    expect(find.text('CONTACTS'), findsNothing);
     expect(find.text('All absences'), findsOneWidget);
     expect(find.byKey(const Key('planned_absence_entry_tile')), findsOneWidget);
     expect(find.text("I'll be away"), findsOneWidget);
@@ -96,7 +96,7 @@ void main() {
       find.byKey(const Key('pet_care_dashboard_empty_care_action')),
       findsOneWidget,
     );
-    expect(find.text('See all'), findsOneWidget);
+    expect(find.text('See all'), findsNothing);
     expect(
       find.byKey(const Key('pet_care_dashboard_care_section')),
       findsOneWidget,
@@ -141,108 +141,46 @@ void main() {
     expect(find.byKey(const Key('planned_absence_entry_tile')), findsNothing);
   });
 
-  testWidgets(
-    'places away planning between care actions and people on narrow',
-    (tester) async {
-      await tester.binding.setSurfaceSize(const Size(375, 900));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-
-      await tester.pumpWidget(buildDashboard());
-      await tester.pumpAndSettle();
-
-      final careY = tester.getTopLeft(find.text('CARE ACTIONS')).dy;
-      final awayY = tester.getTopLeft(find.text('AWAY PLANNING')).dy;
-      final peopleY = tester.getTopLeft(find.text('CONTACTS')).dy;
-
-      expect(careY, lessThan(awayY));
-      expect(awayY, lessThan(peopleY));
-    },
-  );
-
-  testWidgets('renders away planning full width below desk row on wide', (
+  testWidgets('places away planning below care actions on narrow', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(1280, 900);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
-
-    await tester.pumpWidget(buildDashboard());
-    await tester.pumpAndSettle();
-
-    expect(
-      find.byKey(const Key('pet_care_desk_secondary_sections_wide')),
-      findsOneWidget,
-    );
-
-    final rowBottom = tester
-        .getBottomLeft(
-          find.byKey(const Key('pet_care_desk_secondary_sections_wide')),
-        )
-        .dy;
-    final awayY = tester.getTopLeft(find.text('AWAY PLANNING')).dy;
-    final wideRow = find.byKey(
-      const Key('pet_care_desk_secondary_sections_wide'),
-    );
-    final careY = tester
-        .getTopLeft(
-          find.descendant(of: wideRow, matching: find.text('CARE ACTIONS')),
-        )
-        .dy;
-    final peopleY = tester
-        .getTopLeft(
-          find.descendant(of: wideRow, matching: find.text('CONTACTS')),
-        )
-        .dy;
-
-    expect(careY, peopleY);
-    expect(awayY, greaterThan(rowBottom));
-  });
-
-  testWidgets('uses a two-column desk layout on wide screens', (tester) async {
-    tester.view.physicalSize = const Size(1280, 900);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
-
-    await tester.pumpWidget(buildDashboard());
-    await tester.pumpAndSettle();
-
-    expect(
-      find.byKey(const Key('pet_care_desk_secondary_sections_wide')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const Key('pet_care_desk_primary_section_card')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const Key('pet_care_desk_secondary_sections_narrow')),
-      findsNothing,
-    );
-  });
-
-  testWidgets('uses a single-column desk layout on narrow screens', (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(899, 844));
+    await tester.binding.setSurfaceSize(const Size(375, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     await tester.pumpWidget(buildDashboard());
     await tester.pumpAndSettle();
 
+    final careY = tester.getTopLeft(find.text('CARE ACTIONS')).dy;
+    final awayY = tester.getTopLeft(find.text('AWAY PLANNING')).dy;
+
+    expect(careY, lessThan(awayY));
+  });
+
+  testWidgets('stacks all desk sections in one column on wide screens', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(buildDashboard());
+    await tester.pumpAndSettle();
+
     expect(
-      find.byKey(const Key('pet_care_desk_secondary_sections_narrow')),
+      find.byKey(const Key('pet_care_desk_primary_section_card')),
       findsOneWidget,
     );
-    expect(
-      find.byKey(const Key('pet_care_desk_secondary_sections_wide')),
-      findsNothing,
-    );
+
+    final careLeft = tester.getTopLeft(find.text('CARE ACTIONS')).dx;
+    final awayLeft = tester.getTopLeft(find.text('AWAY PLANNING')).dx;
+    final awayY = tester.getTopLeft(find.text('AWAY PLANNING')).dy;
+    final careY = tester.getTopLeft(find.text('CARE ACTIONS')).dy;
+
+    expect(awayY, greaterThan(careY));
+    expect(awayLeft, closeTo(careLeft, 0.5));
   });
 
   testWidgets('keeps loading and error states within Care', (tester) async {
@@ -283,16 +221,8 @@ void main() {
 
         expect(find.byType(SingleChildScrollView), findsOneWidget);
         expect(
-          find.byKey(const Key('pet_care_desk_secondary_sections_wide')),
-          width >= PetCareOperationsDeskLayout.wideBreakpoint
-              ? findsOneWidget
-              : findsNothing,
-        );
-        expect(
-          find.byKey(const Key('pet_care_desk_secondary_sections_narrow')),
-          width < PetCareOperationsDeskLayout.wideBreakpoint
-              ? findsOneWidget
-              : findsNothing,
+          find.byKey(const Key('pet_care_operations_desk_content')),
+          findsOneWidget,
         );
         expect(tester.takeException(), isNull);
       }
@@ -313,6 +243,13 @@ void main() {
             .width,
         lessThanOrEqualTo(PetCareOperationsDeskLayout.maxContentWidth),
       );
+      // Floats to the start edge: content begins at the 32px desktop gutter.
+      expect(
+        tester
+            .getTopLeft(find.byKey(const Key('pet_care_operations_desk_content')))
+            .dx,
+        closeTo(32, 0.5),
+      );
 
       await tester.binding.setSurfaceSize(const Size(320, 700));
       await tester.pumpWidget(
@@ -323,7 +260,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
-        find.text('Tout voir'),
+        find.text('Tous les animaux'),
         120,
         scrollable: find.byWidgetPredicate(
           (widget) =>
@@ -336,7 +273,7 @@ void main() {
         find.byKey(const Key('pet_care_dashboard_add_care')),
         findsNothing,
       );
-      expect(find.text('Tout voir'), findsOneWidget);
+      expect(find.text('Tous les animaux'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

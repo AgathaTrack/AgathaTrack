@@ -5,7 +5,8 @@
  * Scenario: My Pets preview is capped at four with an All Pets destination
  * Scenario: Care preview row opens Care details
  * Scenario: Care preview supports completion and undo
- * Scenario: Veterinary team preview reaches linked vet details
+ * Scenario: Dashboard shows My Pets and Care Actions without a Contacts section
+ * Scenario: Contacts are reachable from navigation rather than the dashboard
  * Scenario: Empty Pet Care dashboard shows first-use guidance without false alerts
  * Scenario: Global events screen shows unified list without tabs
  */
@@ -13,6 +14,8 @@ import { test, expect } from '../fixtures/auth.fixture';
 import { LandingPage } from '../pages/landing.page';
 import { GuardianDashboardPage } from '../pages/guardian-dashboard.page';
 import { NotificationsPage } from '../pages/notifications.page';
+import { PeoplePage } from '../pages/people.page';
+import { PetListPage } from '../pages/pet-list.page';
 import {
   createHealthEntry,
   createPet,
@@ -191,7 +194,7 @@ test.describe('Guardian dashboard', () => {
     await expect(agenda.doneButton(entry.id)).toBeVisible();
   });
 
-  test('People desk preview opens person detail from vet card', async ({ page, testUser }) => {
+  test('Contacts are reachable from navigation rather than the dashboard', async ({ page, testUser }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     const vet = await createVetFull(baseURL(), testUser.accessToken, { name: 'Dr. Desk' });
     const pet = await createPet(baseURL(), testUser.accessToken, 'VetLinkedPet');
@@ -203,9 +206,11 @@ test.describe('Guardian dashboard', () => {
     await loginGuardian(page, testUser.email, testUser.password);
     const dashboard = new GuardianDashboardPage(page);
     await dashboard.open();
-    await dashboard.expectVetVisible('Dr. Desk');
-    await dashboard.openVet('Dr. Desk');
-    await dashboard.goBackToDashboard();
+    await dashboard.expectMyPetsAndCareWithoutContacts();
+    await new PetListPage(page).openVets();
+    const people = new PeoplePage(page);
+    await people.expectLoaded();
+    await people.expectVetVisible('Dr. Desk');
   });
 
   test('Empty Pet Care dashboard gives a truthful Care state without false alerts', async ({ page, testUser }) => {

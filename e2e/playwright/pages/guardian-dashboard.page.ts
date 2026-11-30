@@ -122,6 +122,13 @@ export class GuardianDashboardPage {
     await expect(semanticsByName(this.page, new RegExp(name, 'i')).first()).toBeVisible();
   }
 
+  /** Dashboard shows My Pets and Care Actions; Contacts is reached from navigation. */
+  async expectMyPetsAndCareWithoutContacts(): Promise<void> {
+    await expect(this.section(/My Pets|Mes animaux/i)).toBeVisible();
+    await expect(this.section(/CARE ACTIONS|SOINS/i)).toBeVisible();
+    await expect(this.page.getByRole('group', { name: /^Contacts$/i })).not.toBeVisible();
+  }
+
   async expectVetVisible(name: string): Promise<void> {
     await expect(
       this.section(PEOPLE_HUB_SECTION_NAME)

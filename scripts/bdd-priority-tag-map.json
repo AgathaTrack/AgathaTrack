@@ -357,13 +357,13 @@
     "Org super-admin completes onboarding with inventory pet and reminder": "P1"
   },
   "guardian_dashboard.feature": {
-    "Dashboard shows exactly three sections": "P0",
+    "Dashboard shows My Pets and Care Actions without a Contacts section": "P0",
     "Today orientation prioritises attention above the management sections": "P0",
     "My Pets preview is capped at four with an All Pets destination": "P0",
     "Care preview orders overdue, due today, and upcoming items": "P0",
     "Care preview supports completion and undo": "P0",
     "Care preview row opens Care details": "P1",
-    "Veterinary team preview reaches linked vet details": "P1",
+    "Contacts are reachable from navigation rather than the dashboard": "P1",
     "Empty Pet Care dashboard shows first-use guidance without false alerts": "P1",
     "Pending foster placement surfaces as a notification, not a dashboard banner": "P1",
     "Global events screen shows unified list without tabs": "P1",

@@ -74,15 +74,12 @@ class PetCareDeskPreviewScreen extends StatelessWidget {
           ),
         ),
         body: LayoutBuilder(
-          builder: (context, constraints) {
+          builder: (context, _) {
             return ColoredBox(
               color: AppColorTokens.operationsDeskCanvas,
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(20),
                 child: PetCareOperationsDeskLayout(
-                  useWideLayout:
-                      constraints.maxWidth >=
-                      PetCareOperationsDeskLayout.wideBreakpoint,
                   petsSection: PetCareMyPetsSection(
                     allPets: _previewPets,
                     controller: PetListController(),

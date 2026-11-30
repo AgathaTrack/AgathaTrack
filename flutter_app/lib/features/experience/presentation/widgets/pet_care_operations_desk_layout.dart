@@ -2,92 +2,69 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_color_tokens.dart';
 
-/// Responsive presentation shell for the guardian's three dashboard sections.
+/// Presentation shell for the guardian's dashboard sections.
+///
+/// Sections stack in a single column at every viewport width. The content box
+/// is capped at [maxContentWidth] and floats to the start edge, so the gutter
+/// next to the navigation is supplied by the parent page padding.
 ///
 /// It only changes layout and surface hierarchy; data, actions, and section
 /// semantics remain owned by the existing Guardian dashboard widgets.
 class PetCareOperationsDeskLayout extends StatelessWidget {
   const PetCareOperationsDeskLayout({
     super.key,
-    required this.useWideLayout,
     required this.petsSection,
     required this.eventsSection,
-    required this.vetsSection,
+    this.leadingSection,
     this.absenceSection,
+    this.vetsSection,
     this.fosteringSection,
   });
 
   /// Canonical max width for the guardian dashboard content grid (D-desk-7).
   static const maxContentWidth = 1120.0;
 
-  /// The viewport breakpoint is evaluated by the parent before page padding.
-  static const wideBreakpoint = 900.0;
-
-  final bool useWideLayout;
+  /// Rendered inside the content box, above the pets section.
+  final Widget? leadingSection;
   final Widget petsSection;
   final Widget eventsSection;
-  final Widget vetsSection;
   final Widget? absenceSection;
+  final Widget? vetsSection;
   final Widget? fosteringSection;
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, _) {
-        final isWide = useWideLayout;
-
-        return Center(
-          child: ConstrainedBox(
-            key: const Key('pet_care_operations_desk_content'),
-            constraints: const BoxConstraints(maxWidth: maxContentWidth),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                PetCareDeskSectionCard(
-                  key: const Key('pet_care_desk_primary_section_card'),
-                  showSurface: false,
-                  child: petsSection,
-                ),
-                const SizedBox(height: 28),
-                if (isWide)
-                  IntrinsicHeight(
-                    child: Row(
-                      key: const Key('pet_care_desk_secondary_sections_wide'),
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(flex: 3, child: eventsSection),
-                        const SizedBox(width: 20),
-                        Expanded(flex: 2, child: vetsSection),
-                      ],
-                    ),
-                  )
-                else
-                  Column(
-                    key: const Key('pet_care_desk_secondary_sections_narrow'),
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      eventsSection,
-                      if (absenceSection != null) ...[
-                        const SizedBox(height: 28),
-                        absenceSection!,
-                      ],
-                      const SizedBox(height: 28),
-                      vetsSection,
-                    ],
-                  ),
-                if (isWide && absenceSection != null) ...[
-                  const SizedBox(height: 28),
-                  absenceSection!,
-                ],
-                if (fosteringSection != null) ...[
-                  const SizedBox(height: 28),
-                  fosteringSection!,
-                ],
-              ],
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: ConstrainedBox(
+        key: const Key('pet_care_operations_desk_content'),
+        constraints: const BoxConstraints(maxWidth: maxContentWidth),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (leadingSection != null) leadingSection!,
+            PetCareDeskSectionCard(
+              key: const Key('pet_care_desk_primary_section_card'),
+              showSurface: false,
+              child: petsSection,
             ),
-          ),
-        );
-      },
+            const SizedBox(height: 28),
+            eventsSection,
+            if (absenceSection != null) ...[
+              const SizedBox(height: 28),
+              absenceSection!,
+            ],
+            if (vetsSection != null) ...[
+              const SizedBox(height: 28),
+              vetsSection!,
+            ],
+            if (fosteringSection != null) ...[
+              const SizedBox(height: 28),
+              fosteringSection!,
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
