@@ -87,7 +87,8 @@ permissions are determined after authentication.
 ### Landing typography
 
 Runtime fonts are bundled under `flutter_app/assets/fonts/` (DM Sans variable, Instrument Serif
-regular) and applied via `AppTheme` — not fetched from Google CDN at runtime.
+regular, Roboto symbol fallback for CanvasKit) and applied via `AppTheme` — not fetched from
+Google CDN at runtime.
 
 | Role | Typeface | Reference |
 |------|----------|-----------|

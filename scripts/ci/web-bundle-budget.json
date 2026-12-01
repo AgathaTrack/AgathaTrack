@@ -1,6 +1,11 @@
 {
   "version": 1,
   "description": "Ratchet for flutter_app/build/web total bytes (uncompressed). CI fails when size exceeds maxTotalBytes.",
+<<<<<<< HEAD
   "maxTotalBytes": 66000000,
   "maxMainDartJsBytes": 7185000
+=======
+  "maxTotalBytes": 66500000,
+  "maxMainDartJsBytes": 7180000
+>>>>>>> origin/main
 }

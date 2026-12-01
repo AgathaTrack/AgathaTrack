@@ -5,6 +5,11 @@
 import { test, expect, loginAs } from '../fixtures/auth.fixture';
 import { waitForFlutter } from '../support/flutter';
 
+/** CSP console noise that must not block UI rendering (analytics / billing SDKs). */
+function isNonBlockingCspError(message: string): boolean {
+  return /revenue\.cat|revenuecat|posthog|analytics/i.test(message);
+}
+
 function trackCspConsoleErrors(page: import('@playwright/test').Page) {
   const cspErrors: string[] = [];
   page.on('console', (msg) => {
@@ -42,9 +47,7 @@ test.describe('Production CSP smoke', () => {
       timeout: 30_000,
     });
 
-    const blockedRequired = cspErrors.filter(
-      (e) => !/revenuecat|posthog|analytics/i.test(e),
-    );
+    const blockedRequired = cspErrors.filter((e) => !isNonBlockingCspError(e));
     expect(blockedRequired, `CSP blocked required resources: ${blockedRequired.join('; ')}`).toEqual([]);
   });
 });
