@@ -26,7 +26,9 @@ class ConsentBannerSurface extends StatelessWidget {
   final bool saveFailed;
   final String? savingLabel;
 
-  static const double _compactBreakpoint = 400;
+  static const double _actionGap = 8;
+  static const double _stackedGap = 12;
+  static const double _buttonHorizontalPadding = 24;
 
   @override
   Widget build(BuildContext context) {
@@ -103,31 +105,16 @@ class ConsentBannerSurface extends StatelessWidget {
               else
                 LayoutBuilder(
                   builder: (context, constraints) {
-                    final manage = _manageButton();
-                    final reject = _rejectButton();
-                    final accept = _acceptButton();
-
-                    if (constraints.maxWidth < _compactBreakpoint) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          manage,
-                          const SizedBox(height: 12),
-                          reject,
-                          const SizedBox(height: 12),
-                          accept,
-                        ],
-                      );
-                    }
-
-                    return Row(
-                      children: [
-                        Expanded(child: manage),
-                        const SizedBox(width: 8),
-                        Expanded(child: reject),
-                        const SizedBox(width: 8),
-                        Expanded(child: accept),
-                      ],
+                    return _ConsentBannerActions(
+                      maxWidth: constraints.maxWidth,
+                      textScaler: MediaQuery.textScalerOf(context),
+                      theme: theme,
+                      acceptLabel: l10n.consentAcceptAll,
+                      rejectLabel: l10n.consentRejectOptional,
+                      manageLabel: l10n.consentManagePreferences,
+                      onAcceptAll: onAcceptAll,
+                      onRejectOptional: onRejectOptional,
+                      onManagePreferences: onManagePreferences,
                     );
                   },
                 ),
@@ -137,12 +124,152 @@ class ConsentBannerSurface extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ConsentBannerActions extends StatelessWidget {
+  const _ConsentBannerActions({
+    required this.maxWidth,
+    required this.textScaler,
+    required this.theme,
+    required this.acceptLabel,
+    required this.rejectLabel,
+    required this.manageLabel,
+    required this.onAcceptAll,
+    required this.onRejectOptional,
+    required this.onManagePreferences,
+  });
+
+  final double maxWidth;
+  final TextScaler textScaler;
+  final ThemeData theme;
+  final String acceptLabel;
+  final String rejectLabel;
+  final String manageLabel;
+  final VoidCallback onAcceptAll;
+  final VoidCallback onRejectOptional;
+  final VoidCallback onManagePreferences;
+
+  static const double _actionGap = ConsentBannerSurface._actionGap;
+  static const double _stackedGap = ConsentBannerSurface._stackedGap;
+  static const double _buttonHorizontalPadding =
+      ConsentBannerSurface._buttonHorizontalPadding;
+
+  @override
+  Widget build(BuildContext context) {
+    final labelStyle = theme.textTheme.labelLarge;
+    final accept = _actionButton(
+      label: acceptLabel,
+      onPressed: onAcceptAll,
+      filled: true,
+      labelStyle: labelStyle,
+    );
+    final reject = _actionButton(
+      label: rejectLabel,
+      onPressed: onRejectOptional,
+      filled: false,
+      labelStyle: labelStyle,
+    );
+    final manage = _actionButton(
+      label: manageLabel,
+      onPressed: onManagePreferences,
+      filled: false,
+      labelStyle: labelStyle,
+    );
+
+    if (_preferStacked(labelStyle)) {
+      return _stacked(accept, reject, manage);
+    }
+
+    final widths = [
+      _buttonContentWidth(acceptLabel, labelStyle),
+      _buttonContentWidth(rejectLabel, labelStyle),
+      _buttonContentWidth(manageLabel, labelStyle),
+    ];
+    final total = widths.fold<double>(0, (a, b) => a + b) + _actionGap * 2;
+
+    if (total > maxWidth) {
+      return _stacked(accept, reject, manage);
+    }
+
+    final flexSum = widths
+        .map((w) => (w * 1000).round().clamp(1, 100000))
+        .toList();
+
+    return Row(
+      children: [
+        Expanded(flex: flexSum[0], child: accept),
+        const SizedBox(width: _actionGap),
+        Expanded(flex: flexSum[1], child: reject),
+        const SizedBox(width: _actionGap),
+        Expanded(flex: flexSum[2], child: manage),
+      ],
+    );
+  }
+
+  bool _preferStacked(TextStyle? labelStyle) {
+    if (textScaler.scale(14) > 14.01) {
+      return true;
+    }
+    return false;
+  }
+
+  Widget _stacked(Widget accept, Widget reject, Widget manage) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        accept,
+        const SizedBox(height: _stackedGap),
+        reject,
+        const SizedBox(height: _stackedGap),
+        manage,
+      ],
+    );
+  }
+
+  double _buttonContentWidth(String label, TextStyle? labelStyle) {
+    final textWidth = _measureLabel(label, labelStyle);
+    return (textWidth + _buttonHorizontalPadding * 2).clamp(
+      48,
+      double.infinity,
+    );
+  }
+
+  double _measureLabel(String label, TextStyle? labelStyle) {
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: labelStyle),
+      textDirection: TextDirection.ltr,
+      textScaler: textScaler,
+      maxLines: 1,
+    )..layout();
+    return painter.width;
+  }
+
+  Widget _actionButton({
+    required String label,
+    required VoidCallback onPressed,
+    required bool filled,
+    required TextStyle? labelStyle,
+  }) {
+    final style = filled ? _filledStyle() : _outlinedStyle();
+    final child = Text(
+      label,
+      maxLines: 1,
+      softWrap: false,
+      textAlign: TextAlign.center,
+      style: labelStyle,
+    );
+    if (filled) {
+      return FilledButton(onPressed: onPressed, style: style, child: child);
+    }
+    return OutlinedButton(onPressed: onPressed, style: style, child: child);
+  }
 
   ButtonStyle _outlinedStyle() {
     return OutlinedButton.styleFrom(
       foregroundColor: AppColorTokens.operationsOlive,
       side: const BorderSide(color: AppColorTokens.operationsOlive),
       minimumSize: const Size(48, 48),
+      padding: const EdgeInsets.symmetric(horizontal: _buttonHorizontalPadding),
     );
   }
 
@@ -151,32 +278,7 @@ class ConsentBannerSurface extends StatelessWidget {
       backgroundColor: AppColorTokens.operationsOlive,
       foregroundColor: AppColorTokens.inverse,
       minimumSize: const Size(48, 48),
+      padding: const EdgeInsets.symmetric(horizontal: _buttonHorizontalPadding),
     );
   }
-
-  Widget _manageButton() {
-    return OutlinedButton(
-      onPressed: onManagePreferences,
-      style: _outlinedStyle(),
-      child: Text(l10n.consentManagePreferences),
-    );
-  }
-
-  Widget _rejectButton() {
-    return OutlinedButton(
-      onPressed: onRejectOptional,
-      style: _outlinedStyle(),
-      child: Text(l10n.consentRejectOptional),
-    );
-  }
-
-  Widget _filledAcceptButton() {
-    return FilledButton(
-      onPressed: onAcceptAll,
-      style: _filledStyle(),
-      child: Text(l10n.consentAcceptAll),
-    );
-  }
-
-  Widget _acceptButton() => _filledAcceptButton();
 }

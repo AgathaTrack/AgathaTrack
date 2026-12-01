@@ -676,7 +676,7 @@ For example, a pet-dependent action remains unavailable until the pet list has
 resolved; an actually resolved empty list may then show its appropriate
 no-pets guidance.
 
-**First-use consent (GDPR banner):** **Reject optional** is a one-tap peer of Accept all and Manage preferences. It persists `analytics` and `marketing` off via `savePreferences`, dismisses the banner on success, and keeps the banner visible with a localized retryable error when save fails (never silent ignore). Compact layouts below 400 dp stack actions without layout overflow (A-10.5). Journey coverage: `trust_surfaces.feature` — *Reject optional on the consent banner dismisses and persists the choice*.
+**First-use consent (GDPR banner):** **Reject optional** is a one-tap peer of Accept all and Manage preferences. It persists `analytics` and `marketing` off via `savePreferences`, dismisses the banner on success, and keeps the banner visible with a localized retryable error when save fails (never silent ignore). Action layout: keep Accept all, Reject optional and Manage preferences on one row only when every localized label fits at the measured banner width without wrapping; otherwise stack full-width controls in priority order (Accept all, Reject optional, Manage preferences). Text scale above 100% always stacks. Compact widths and 200% text scale must not clip actions (A-10.5). Journey coverage: `trust_surfaces.feature` — *Reject optional on the consent banner dismisses and persists the choice*.
 
 Shared Flutter widgets for these states live in
 `flutter_app/lib/core/widgets/async_state/` (import `async_state.dart`):
