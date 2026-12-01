@@ -66,37 +66,128 @@ function trimSummaryLines(summaryLines) {
     });
 }
 
+const FALLBACK_FOOTER =
+  'Engine `progress.babysit-*` on a linked `busy` issue remains the unattended fallback.';
+const MAX_REASON_LINE_CHARS = 500;
+
+function fitReasonLines(reasons, maxChars) {
+  if (!reasons?.length || maxChars <= 0) {
+    return [];
+  }
+  const out = [];
+  let used = 0;
+  const list = reasons || [];
+  for (let i = 0; i < list.length; i += 1) {
+    let raw = String(list[i]).replace(/\r/g, '');
+    if (raw.length > MAX_REASON_LINE_CHARS) {
+      raw = `${raw.slice(0, MAX_REASON_LINE_CHARS - 1)}…`;
+    }
+    let line = `- ${raw}`;
+    const next = used + line.length + (out.length ? 1 : 0);
+    if (next > maxChars) {
+      const omitted = list.length - i;
+      if (omitted > 0) {
+        const tail = `- _…${omitted} more reason line(s) omitted._`;
+        if (used + tail.length + 1 <= maxChars) {
+          out.push(tail);
+        }
+      }
+      break;
+    }
+    out.push(line);
+    used = next;
+  }
+  return out;
+}
+
 function buildDryRunVisibilityBody({ prNumber, inScope, liveEnabled, reasons, summaryLines }) {
   const trimmed = trimSummaryLines(summaryLines);
-  const lines = [
+  const header = [
     `<!-- ${VISIBILITY_MARKER} -->`,
     '**Auto babysit (read-only dry-run)**',
     '',
     `PR #${prNumber}: ${inScope ? 'in R1 pipeline scope' : 'outside R1 pipeline scope'}.`,
     `Live \`pipeline-claude-run\` dispatch: ${liveEnabled ? 'enabled' : 'off'} (\`AUTO_BABYSIT_LIVE\`).`,
   ];
-  if (reasons?.length) {
-    lines.push('', '**Why dry-run:**', ...reasons.map((r) => `- ${r}`));
+
+  const assemble = ({ reasonLines, summarySection, notice }) => {
+    const parts = [...header];
+    if (reasonLines.length) {
+      parts.push('', '**Why dry-run:**', ...reasonLines);
+    }
+    if (summarySection) {
+      parts.push('', summarySection);
+    } else if (!trimmed.length) {
+      parts.push('', '_No dry-run script output captured._');
+    }
+    if (notice) {
+      parts.push('', notice);
+    }
+    parts.push('', FALLBACK_FOOTER);
+    return parts.join('\n');
+  };
+
+  const headerLen = header.join('\n').length;
+  const footerBlock = `\n\n${FALLBACK_FOOTER}`;
+  const noticeTemplate = (fromLen) =>
+    `_Dry-run log truncated (${fromLen} chars → ${MAX_COMMENT_CHARS}). See Actions job log for full \`universal_babysit.sh --dry-run\` output._`;
+
+  const maxReasonBudget = Math.min(8_000, Math.max(500, Math.floor((MAX_COMMENT_CHARS - headerLen) * 0.2)));
+
+  function mapReasonLine(r) {
+    let raw = String(r).replace(/\r/g, '');
+    if (raw.length > MAX_REASON_LINE_CHARS) {
+      raw = `${raw.slice(0, MAX_REASON_LINE_CHARS - 1)}…`;
+    }
+    return `- ${raw}`;
   }
+
+  let reasonLines = (reasons || []).map(mapReasonLine);
+
+  let summarySection = '';
   if (trimmed.length) {
-    lines.push('', '**Dry-run summary:**', '```', ...trimmed, '```');
+    summarySection = ['**Dry-run summary:**', '```', ...trimmed, '```'].join('\n');
+  }
+
+  let body = assemble({ reasonLines, summarySection, notice: null });
+  if (body.length <= MAX_COMMENT_CHARS) {
+    return body;
+  }
+
+  const notice = noticeTemplate(body.length);
+  reasonLines = fitReasonLines(reasons, maxReasonBudget);
+
+  const fixedLen = header.join('\n').length + footerBlock.length + 2 + notice.length + 2;
+  let summaryBudget = MAX_COMMENT_CHARS - fixedLen;
+  if (reasonLines.length) {
+    const reasonBlock = ['', '**Why dry-run:**', ...reasonLines].join('\n');
+    summaryBudget -= reasonBlock.length;
+  }
+  summaryBudget = Math.max(0, summaryBudget);
+
+  if (trimmed.length && summaryBudget > '**Dry-run summary:**\n```\n```'.length) {
+    const fenceOverhead = '**Dry-run summary:**\n```\n\n```'.length;
+    const innerBudget = summaryBudget - fenceOverhead;
+    let inner = trimmed.join('\n');
+    if (inner.length > innerBudget) {
+      inner = `${inner.slice(0, Math.max(0, innerBudget - 4))}\n…`;
+    }
+    summarySection = `**Dry-run summary:**\n\`\`\`\n${inner}\n\`\`\``;
+  } else if (trimmed.length) {
+    summarySection = '**Dry-run summary:**\n_(output omitted — comment size limit.)_';
   } else {
-    lines.push('', '_No dry-run script output captured._');
+    summarySection = '';
   }
-  lines.push('', 'Engine `progress.babysit-*` on a linked `busy` issue remains the unattended fallback.');
-  let body = lines.join('\n');
+
+  body = assemble({ reasonLines, summarySection: summarySection || null, notice });
   if (body.length > MAX_COMMENT_CHARS) {
-    const notice = `_Dry-run log truncated (${body.length} chars → ${MAX_COMMENT_CHARS}). See Actions job log for full \`universal_babysit.sh --dry-run\` output._`;
-    const head = lines.slice(0, lines.indexOf('**Dry-run summary:**') + 1);
-    const budget = MAX_COMMENT_CHARS - head.join('\n').length - notice.length - 20;
-    const block = ['```', ...trimmed, '```'].join('\n');
-    const clipped =
-      block.length > budget
-        ? `${block.slice(0, Math.max(0, budget - 4))}\n…\n\`\`\``
-        : block;
-    body = [...head, clipped, '', notice, '', lines[lines.length - 1]].join('\n');
+    reasonLines = fitReasonLines(reasons, Math.max(200, Math.floor(maxReasonBudget / 2)));
+    body = assemble({ reasonLines, summarySection: summarySection || null, notice });
   }
-  return body.slice(0, MAX_COMMENT_CHARS);
+  if (body.length > MAX_COMMENT_CHARS) {
+    body = assemble({ reasonLines: [], summarySection: null, notice });
+  }
+  return body;
 }
 
 module.exports = {

@@ -41,4 +41,20 @@ test('buildDryRunVisibilityBody caps huge dry-run output', () => {
   });
   assert.ok(body.length <= 62_000);
   assert.match(body, /auto-babysit:dry-run/);
+  assert.match(body, /progress\.babysit-\*/);
+});
+
+test('buildDryRunVisibilityBody total cap preserves footer and truncation notice', () => {
+  const reasons = Array.from({ length: 130 }, (_, i) => `Issue ref #${1000 + i}: ${'z'.repeat(4000)}`);
+  const body = buildDryRunVisibilityBody({
+    prNumber: 9,
+    inScope: true,
+    liveEnabled: true,
+    reasons,
+    summaryLines: ['tail'],
+  });
+  assert.ok(body.length <= 62_000);
+  assert.match(body, /Dry-run log truncated/);
+  assert.match(body, /progress\.babysit-\*/);
+  assert.match(body, /more reason line\(s\) omitted/);
 });
