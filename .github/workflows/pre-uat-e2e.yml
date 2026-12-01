@@ -143,7 +143,7 @@ jobs:
           PGDATABASE: agatha_db
         run: |
           node bin/start.js &
-          for attempt in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             curl -sf http://localhost:3000/backend/health && break
             sleep 2
           done
