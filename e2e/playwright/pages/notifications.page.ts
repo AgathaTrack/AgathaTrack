@@ -43,7 +43,7 @@ export class NotificationsPage {
   /** Notification rows — tile semantics include v2 kind, type label, title, and read state. */
   private notificationRowLocator() {
     return this.page.getByRole('button', {
-      name: /(?:Care|Organisation|People|Update|Account security|Suggestion|Soins|Personnes|Mise à jour|Sécurité du compte).*(?:Overdue|Due Soon|Reminder|Completed|General|En retard|Bientôt|Action needed|Unread|Read|Lu|Non lu)/i,
+      name: /(?:Care|Organisation|People|Contacts|Update|Account security|Suggestion|Soins|Mise à jour|Sécurité du compte).*(?:Overdue|Due Soon|Reminder|Completed|General|En retard|Bientôt|Action needed|Unread|Read|Lu|Non lu)/i,
     });
   }
 
@@ -284,7 +284,7 @@ export class NotificationsPage {
   async clickNotification(titleText: string): Promise<void> {
     const escaped = titleText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const rowPattern = new RegExp(
-      `(?:Care|Organisation|People|Update|Account security|Suggestion|Soins|Personnes).*${escaped}`,
+      `(?:Care|Organisation|People|Contacts|Update|Account security|Suggestion|Soins).*${escaped}`,
       'i',
     );
     const careItemRoute = /\/pet\/[^/]+\/events\/[^/?#]+/;

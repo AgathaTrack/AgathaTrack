@@ -172,10 +172,10 @@ export class WeightTrackingPage {
       await this.waitForWeightDataSettled();
       const empty = this.page.getByText(/no weight data yet|aucune donnée de poids/i);
       await expect(empty).toHaveCount(0);
-      const entryTitles = this.page
-        .getByRole('group', { name: /^\d+\.\d+ (kg|lb)$/i })
-        .or(this.page.getByText(/^\d+\.\d+ (kg|lb)$/i));
-      await expect(entryTitles).toHaveCount(count, { timeout: 5_000 });
+      const historyMenus = this.page.getByRole('button', {
+        name: /More actions|Plus d'actions/i,
+      });
+      await expect(historyMenus).toHaveCount(count, { timeout: 5_000 });
     }).toPass({ timeout: 45_000 });
   }
 
