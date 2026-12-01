@@ -12,11 +12,15 @@ function postLoginTimeout(fallback = 60_000): number {
   return isLiveHostingTarget() ? 120_000 : fallback;
 }
 
-/** Effective Flutter route path (hash routes win over pathname on Flutter web). */
+/** Effective Flutter route path (path URLs; legacy hash fallback until links expire). */
 export function flutterRoutePath(url: string): string {
   const parsed = new URL(url);
+  const pathOnly = (value: string) => value.split('?')[0];
+  if (parsed.pathname && parsed.pathname !== '/' && parsed.pathname !== '/landing') {
+    return pathOnly(parsed.pathname);
+  }
   if (parsed.hash.startsWith('#/')) {
-    return parsed.hash.slice(1).split('?')[0];
+    return pathOnly(parsed.hash.slice(1));
   }
   return parsed.pathname;
 }
@@ -81,11 +85,11 @@ export async function navigateWithShellFallback(
   await readyFn();
 }
 
-/** Build a URL that reaches a Flutter hash route on web. */
+/** Build a URL that reaches a Flutter app route on web (path URL strategy). */
 export function flutterGotoUrl(path: string): string {
   if (path === '/landing' || path === '/' || path === '') return '/landing';
   const normalized = path.startsWith('/') ? path : `/${path}`;
-  return `/landing#${normalized}`;
+  return normalized;
 }
 
 /** Wait until the Flutter web canvas is mounted. */
@@ -817,10 +821,10 @@ export function petCardHiddenLocator(page: Page, petName: string) {
 
 /** Care-state tail on guardian full-list cards — legacy or Phase A care foundation labels. */
 const GUARDIAN_PET_LIST_CARE_TAIL =
-  '(?:All [Ss]et|All clear|Worth a Check|Time to Follow Up|Overdue|Due today|Care coming up|Passed away|Tout est en ordre|À vérifier|À suivre|En retard|Aujourd\'hui|Soin à venir|Décédé\\(e\\))';
+  '(?:All [Ss]et|All clear|Worth a Check|Time to Follow Up|Overdue|Due today|Care coming up|No care planned|Passed away|Tout est en ordre|À vérifier|À suivre|En retard|Aujourd\'hui|Soin à venir|Aucun soin planifié|Décédé\\(e\\))';
 
 const GUARDIAN_ACTIVE_PET_LIST_CARE_TAIL =
-  '(?:All [Ss]et|All clear|Worth a Check|Time to Follow Up|Overdue|Due today|Care coming up|Tout est en ordre|À vérifier|À suivre|En retard|Aujourd\'hui|Soin à venir)';
+  '(?:All [Ss]et|All clear|Worth a Check|Time to Follow Up|Overdue|Due today|Care coming up|No care planned|Tout est en ordre|À vérifier|À suivre|En retard|Aujourd\'hui|Soin à venir|Aucun soin planifié)';
 
 /** Legacy guardian full-list card — `{name}, {ownership}, {care}`. */
 const GUARDIAN_FULL_LIST_THREE_PART = new RegExp(

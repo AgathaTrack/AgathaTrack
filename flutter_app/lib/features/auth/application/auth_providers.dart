@@ -74,7 +74,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   final SessionStore _sessionStore;
 
   AuthNotifier(this._authRepository, this._sessionStore)
-    : super(const AuthState()) {
+    : super(kIsWeb ? const AuthState(isLoading: true) : const AuthState()) {
     _loadSavedSession();
   }
 

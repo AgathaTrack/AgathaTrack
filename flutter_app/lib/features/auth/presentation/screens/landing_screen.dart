@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../providers/auth_providers.dart';
 import '../../../../core/router/invite_return.dart';
+import '../../../../core/router/shell_return_navigation.dart';
 import '../../../../core/web/native_login.dart';
 import '../widgets/landing/landing_auth_forms.dart';
 import '../widgets/landing/landing_operations_desk_page.dart';
@@ -55,8 +56,16 @@ class _LandingScreenState extends ConsumerState<LandingScreen>
   }
 
   String _postAuthResolveLocation() {
-    final returnTo = inviteReturnToFromState(GoRouterState.of(context));
-    return appendInviteReturnQuery('/app/resolve', returnTo);
+    final routerState = GoRouterState.of(context);
+    final inviteReturn = inviteReturnToFromState(routerState);
+    if (inviteReturn != null) {
+      return appendInviteReturnQuery('/app/resolve', inviteReturn);
+    }
+    final shellReturn = shellReturnToFromState(routerState);
+    if (shellReturn != null) {
+      return '/app/resolve?returnTo=${encodeShellReturnTo(shellReturn)}';
+    }
+    return '/app/resolve';
   }
 
   Future<void> _submitLogin() async {

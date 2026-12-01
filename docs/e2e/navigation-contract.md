@@ -3,7 +3,7 @@ title: E2E navigation contract
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-06
+last_updated: 2026-12-01
 tags: [documentation]
 ---
 # E2E navigation contract
@@ -13,7 +13,9 @@ Playwright page-object **action methods** (open, navigate, goBack) must not retu
 1. The **expected route pattern** matches (`waitForFlutterRoutePattern`), and
 2. The page-specific **ready locator** is visible (`expectLoaded` or equivalent).
 
-Route wait alone is insufficient: Flutter web can update the hash before the semantics tree and widgets are interactive.
+Route wait alone is insufficient: Flutter web can update the location before the semantics tree and widgets are interactive.
+
+**Path URLs (2026-12):** Flutter web uses path URL strategy (`/pc/home`, not `/landing#/pc/home`). `flutterGotoUrl()` in `support/flutter.ts` navigates to path routes. `flutterRoutePath()` prefers `pathname` and still accepts legacy `#/…` until distributed links expire. Deep-link refresh and signed-out `returnTo` are tracked under #2834 §15.
 
 ## Fallback pattern
 

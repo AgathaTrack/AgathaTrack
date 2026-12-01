@@ -57,6 +57,14 @@ export class PetListPage {
     if (await isExperienceShellVisible(this.page)) {
       await this.page.goto(flutterGotoUrl(dashboardPath));
       await refreshFlutterAccessibility(this.page);
+      if (!dashboardRoutePattern.test(flutterRoutePath(this.page.url()))) {
+        await this.page.evaluate((path) => window.location.assign(path), dashboardPath);
+        await this.page.waitForSelector('flutter-view, flt-glass-pane', {
+          state: 'attached',
+          timeout: 60_000,
+        });
+        await refreshFlutterAccessibility(this.page);
+      }
       if (useOrgHome) {
         await waitForFlutterRoutePattern(
           this.page,
@@ -210,7 +218,7 @@ export class PetListPage {
         await waitForFlutterRoutePattern(this.page, /^\/pc\/pets(?:\?|$)/, 12_000);
       } catch {
         await this.page.evaluate(() => {
-          window.location.hash = '#/pc/pets';
+          window.location.assign('/pc/pets');
         });
         await waitForFlutterRoutePattern(this.page, /^\/pc\/pets(?:\?|$)/, 20_000);
       }
@@ -242,15 +250,15 @@ export class PetListPage {
   }
 
   async expectPetCount(n: number): Promise<void> {
-    let route = flutterRoutePath(this.page.url());
-    if (route === '/pc/home' || route === '/') {
+    await expect(async () => {
       await this.openManagePets();
-      route = flutterRoutePath(this.page.url());
-    }
-    const cards = route.startsWith('/pc/pets')
+      await refreshFlutterAccessibility(this.page);
+      const route = flutterRoutePath(this.page.url());
+      const cards = route.startsWith('/pc/pets')
         ? activePetListCardLocator(this.page)
         : petListCardLocator(this.page);
-    await expect(cards).toHaveCount(n, { timeout: 30_000 });
+      await expect(cards).toHaveCount(n);
+    }).toPass({ timeout: 45_000 });
   }
 
   async openPet(name: string, petId?: string): Promise<void> {
