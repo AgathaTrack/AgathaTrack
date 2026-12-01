@@ -45,4 +45,15 @@ void main() {
     expect(r.upcoming.map((a) => a.id), ['ue', 'ul']);
     expect(r.past.map((a) => a.id), ['pl', 'pe']);
   });
+
+  test('partitionTimeline splits active plans', () {
+    final timeline = PlannedAbsenceHubPartition.partitionTimeline([
+      _a(id: 'live', s: '2026-09-10', e: '2026-09-20'),
+      _a(id: 'next', s: '2026-09-22', e: '2026-09-28'),
+      _a(id: 'done', s: '2026-08-01', e: '2026-08-05'),
+    ], today: DateTime(2026, 9, 15));
+    expect(timeline.inProgress.map((a) => a.id), ['live']);
+    expect(timeline.upcoming.map((a) => a.id), ['next']);
+    expect(timeline.past.map((a) => a.id), ['done']);
+  });
 }

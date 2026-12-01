@@ -812,6 +812,14 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String weightEntryChange(String change) {
+    return '$change';
+  }
+
+  @override
+  String get weightNoChange => 'Aucun changement';
+
+  @override
   String weightRecordedOn(String date) {
     return 'Relevé le $date';
   }
@@ -4770,10 +4778,29 @@ class AppLocalizationsFr extends AppLocalizations {
   String get petTimelineTitle => 'Chronologie';
 
   @override
+  String petTimelineTitleForPet(String petName) {
+    return 'Chronologie de $petName';
+  }
+
+  @override
   String get petTimelineNoData => 'Aucune donnée';
 
   @override
+  String get petTimelineGapTitle => 'Lacune dans la chronologie';
+
+  @override
+  String get petTimelineGapExplanation =>
+      'Aucun événement n\'est enregistré pour cette période.';
+
+  @override
+  String get petTimelineGapAddEvent =>
+      'Ajouter un événement pour cette période';
+
+  @override
   String get petTimelineFillAction => 'Compléter';
+
+  @override
+  String get petTimelineMoreActions => 'Plus d\'actions';
 
   @override
   String get petTimelineLoadError => 'Impossible de charger la chronologie';
@@ -8188,6 +8215,15 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get careContextHubOtherPeoplesAbsences => 'Absences des autres';
+
+  @override
+  String get careContextHubActiveNow => 'En cours';
+
+  @override
+  String get careContextHubUpcoming => 'À venir';
+
+  @override
+  String get careContextHubPast => 'Passées';
 
   @override
   String get careContextPlanAnAbsence => 'Planifier une absence';

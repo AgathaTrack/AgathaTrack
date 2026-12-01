@@ -247,7 +247,7 @@ void main() {
 
     expect(find.byType(WeightChart), findsOneWidget);
     expect(find.byType(LineChart), findsOneWidget);
-    expect(find.byTooltip('Delete weight entry'), findsNWidgets(3));
+    expect(find.byTooltip('More actions'), findsNWidgets(3));
   });
 
   testWidgets('FW-12 unit switch calls setWeightUnitPreferenceProvider', (

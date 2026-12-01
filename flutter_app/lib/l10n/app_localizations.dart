@@ -1460,6 +1460,18 @@ abstract class AppLocalizations {
   /// **'{change} since {date}'**
   String weightSinceChange(String change, String date);
 
+  /// No description provided for @weightEntryChange.
+  ///
+  /// In en, this message translates to:
+  /// **'{change}'**
+  String weightEntryChange(String change);
+
+  /// No description provided for @weightNoChange.
+  ///
+  /// In en, this message translates to:
+  /// **'No change'**
+  String get weightNoChange;
+
   /// No description provided for @weightRecordedOn.
   ///
   /// In en, this message translates to:
@@ -8275,17 +8287,47 @@ abstract class AppLocalizations {
   /// **'Timeline'**
   String get petTimelineTitle;
 
+  /// No description provided for @petTimelineTitleForPet.
+  ///
+  /// In en, this message translates to:
+  /// **'{petName}\'s timeline'**
+  String petTimelineTitleForPet(String petName);
+
   /// No description provided for @petTimelineNoData.
   ///
   /// In en, this message translates to:
   /// **'No data'**
   String get petTimelineNoData;
 
+  /// No description provided for @petTimelineGapTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Timeline gap'**
+  String get petTimelineGapTitle;
+
+  /// No description provided for @petTimelineGapExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'No events are recorded for this period.'**
+  String get petTimelineGapExplanation;
+
+  /// No description provided for @petTimelineGapAddEvent.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an event for this period'**
+  String get petTimelineGapAddEvent;
+
   /// No description provided for @petTimelineFillAction.
   ///
   /// In en, this message translates to:
   /// **'Fill'**
   String get petTimelineFillAction;
+
+  /// No description provided for @petTimelineMoreActions.
+  ///
+  /// In en, this message translates to:
+  /// **'More actions'**
+  String get petTimelineMoreActions;
 
   /// No description provided for @petTimelineLoadError.
   ///
@@ -13996,6 +14038,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Other people\'s absences'**
   String get careContextHubOtherPeoplesAbsences;
+
+  /// No description provided for @careContextHubActiveNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Active now'**
+  String get careContextHubActiveNow;
+
+  /// No description provided for @careContextHubUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming'**
+  String get careContextHubUpcoming;
+
+  /// No description provided for @careContextHubPast.
+  ///
+  /// In en, this message translates to:
+  /// **'Past'**
+  String get careContextHubPast;
 
   /// No description provided for @careContextPlanAnAbsence.
   ///
