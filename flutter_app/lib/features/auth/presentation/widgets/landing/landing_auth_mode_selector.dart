@@ -126,7 +126,11 @@ class LandingAuthModeSelector extends StatelessWidget {
         locale: Localizations.localeOf(context),
         maxLines: 2,
       )..layout(maxWidth: textWidth);
-      return !painter.didExceedMaxLines;
+      if (painter.didExceedMaxLines) return false;
+      for (final line in painter.computeLineMetrics()) {
+        if (line.width > textWidth + 0.5) return false;
+      }
+      return true;
     });
   }
 

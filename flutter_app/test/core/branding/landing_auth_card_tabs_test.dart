@@ -54,8 +54,8 @@ class _HarnessState extends State<_Harness>
         l10n: l10n,
         tabController: _tabController,
         onTabTap: () {},
-        loginForm: const SizedBox.shrink(),
-        signupForm: const SizedBox.shrink(),
+        loginForm: const SizedBox(key: Key('landing_harness_login_form')),
+        signupForm: const SizedBox(key: Key('landing_harness_signup_form')),
       ),
     );
   }
@@ -227,8 +227,14 @@ void main() {
       Tristate.isTrue,
     );
 
+    expect(find.byKey(const Key('landing_harness_login_form')), findsOneWidget);
+    expect(find.byKey(const Key('landing_harness_signup_form')), findsNothing);
+
     await tester.tap(find.byKey(LandingAuthModeSelector.createAccountKey));
     await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('landing_harness_signup_form')), findsOneWidget);
+    expect(find.byKey(const Key('landing_harness_login_form')), findsNothing);
 
     final createAccount = tester.getSemantics(
       find.byKey(LandingAuthModeSelector.createAccountKey),
