@@ -59,11 +59,11 @@ void main() {
     expect(card.color, AppColorTokens.agathaMessageSurface);
 
     final acceptContext = tester.element(
-      find.widgetWithText(OutlinedButton, l.careSuggestionAccept),
+      find.widgetWithText(TextButton, l.careSuggestionAccept),
     );
     final acceptColor = Theme.of(
       acceptContext,
-    ).outlinedButtonTheme.style?.foregroundColor?.resolve({});
+    ).textButtonTheme.style?.foregroundColor?.resolve({});
     expect(acceptColor, AppColorTokens.agathaTealAction);
   });
 
@@ -177,7 +177,9 @@ void main() {
       tester.element(find.byType(NotificationSuggestionCard)),
     )!;
 
-    await tester.tap(find.widgetWithText(OutlinedButton, l.careSuggestionAccept));
+    await tester.tap(
+      find.widgetWithText(OutlinedButton, l.careSuggestionAccept),
+    );
     await tester.pump();
     await tester.pumpAndSettle();
 
