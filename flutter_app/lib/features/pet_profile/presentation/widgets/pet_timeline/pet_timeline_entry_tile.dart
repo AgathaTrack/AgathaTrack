@@ -71,21 +71,37 @@ class _GapFillAction extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-      child: FilledButton.icon(
-        key: Key('timeline_fill_${segment.id}'),
-        onPressed: () => showPetTimelineFillSheet(
-          context,
-          ref,
-          petId: petId,
-          petName: petName,
-          initialStartDate: segment.startDate,
-          initialEndDate: segment.endDate,
-        ),
-        icon: const Icon(Icons.edit_note_outlined),
-        label: Text(l.petTimelineFillAction),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l.petTimelineGapExplanation,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              key: Key('timeline_fill_${segment.id}'),
+              onPressed: () => showPetTimelineFillSheet(
+                context,
+                ref,
+                petId: petId,
+                petName: petName,
+                initialStartDate: segment.startDate,
+                initialEndDate: segment.endDate,
+              ),
+              icon: const Icon(Icons.edit_note_outlined),
+              label: Text(l.petTimelineGapAddEvent),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -105,39 +121,46 @@ class _ManualActions extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context)!;
-    final colorScheme = Theme.of(context).colorScheme;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: OutlinedButton.icon(
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: PopupMenuButton<String>(
+          key: Key('timeline_menu_${segment.id}'),
+          tooltip: l.petTimelineMoreActions,
+          icon: const Icon(Icons.more_horiz),
+          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+          onSelected: (value) {
+            switch (value) {
+              case 'edit':
+                showPetTimelineFillSheet(
+                  context,
+                  ref,
+                  petId: petId,
+                  petName: petName,
+                  existingEntry: segment,
+                );
+              case 'delete':
+                _confirmDelete(context, ref, l);
+            }
+          },
+          itemBuilder: (context) => [
+            PopupMenuItem(
               key: Key('timeline_edit_${segment.id}'),
-              onPressed: () => showPetTimelineFillSheet(
-                context,
-                ref,
-                petId: petId,
-                petName: petName,
-                existingEntry: segment,
-              ),
-              icon: const Icon(Icons.edit_outlined),
-              label: Text(l.edit),
+              value: 'edit',
+              child: Text(l.edit),
             ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: OutlinedButton.icon(
+            PopupMenuItem(
               key: Key('timeline_delete_${segment.id}'),
-              onPressed: () => _confirmDelete(context, ref, l),
-              icon: Icon(Icons.delete_outline, color: colorScheme.error),
-              label: Text(l.delete, style: TextStyle(color: colorScheme.error)),
-              style: OutlinedButton.styleFrom(
-                side: BorderSide(color: colorScheme.error),
+              value: 'delete',
+              child: Text(
+                l.delete,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

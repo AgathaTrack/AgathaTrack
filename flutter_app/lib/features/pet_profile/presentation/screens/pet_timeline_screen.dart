@@ -38,7 +38,9 @@ class PetTimelineScreen extends ConsumerWidget {
     return ExperienceShellScaffold(
       experience: experience,
       currentLocation: GoRouterState.of(context).uri.path,
-      screenTitle: l.petTimelineTitle,
+      screenTitle: petName.isEmpty
+          ? l.petTimelineTitle
+          : l.petTimelineTitleForPet(petName),
       backPath: petDetailBackPath(context, petId),
       contextualActions: [
         IconButton(

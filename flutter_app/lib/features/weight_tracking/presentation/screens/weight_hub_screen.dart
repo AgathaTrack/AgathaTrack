@@ -49,7 +49,6 @@ class WeightHubScreen extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (settingsCard != null) settingsCard!,
             entriesAsync.when(
               loading: () => const Padding(
                 padding: EdgeInsets.all(32),
@@ -92,6 +91,10 @@ class WeightHubScreen extends ConsumerWidget {
                       petId: petId,
                       overviewAsync: overviewAsync,
                     ),
+                    if (settingsCard != null) ...[
+                      const SizedBox(height: 8),
+                      settingsCard!,
+                    ],
                     WeightHubAddFooterButton(
                       onPressed: onRecord,
                       label: l.weightRecordAction,

@@ -98,7 +98,7 @@ void main() {
     GoRouter.of(context).push('/pet/pet-1/timeline');
     await tester.pumpAndSettle();
 
-    expect(find.text('Timeline'), findsOneWidget);
+    expect(find.text("Rex's timeline"), findsOneWidget);
     expect(find.byKey(const Key('pet_timeline_list')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('experience_back_button')));
@@ -196,7 +196,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('No data'), findsOneWidget);
+    expect(find.text('Timeline gap'), findsOneWidget);
     expect(find.text('2023-01-01 – 2023-12-31'), findsOneWidget);
     expect(find.byKey(const Key('timeline_fill_gap-1')), findsOneWidget);
     expect(find.byKey(const Key('timeline_edit_gap-1')), findsNothing);
@@ -223,6 +223,9 @@ void main() {
 
     expect(find.text('First vet visit'), findsOneWidget);
     expect(find.text('Annual checkup'), findsOneWidget);
+    expect(find.byKey(const Key('timeline_menu_manual-1')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('timeline_menu_manual-1')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('timeline_edit_manual-1')), findsOneWidget);
     expect(find.byKey(const Key('timeline_delete_manual-1')), findsOneWidget);
   });

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pet_profile_app/core/widgets/layout/app_content_width.dart';
 import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
 
 import 'package:pet_profile_app/features/pet_care/pet_care.dart';
@@ -7,6 +8,7 @@ import 'package:pet_profile_app/features/care_intelligence/care_intelligence.dar
 import 'package:pet_profile_app/features/pet_tags/pet_tags.dart';
 import '../pet_care_section/pet_care_section.dart';
 import '../pet_profile_care_suggestion_section.dart';
+import 'pet_detail_desktop_glance_column.dart';
 import 'pet_detail_profile_card.dart';
 import 'pet_profile_completeness_section.dart';
 import 'pet_profile_health_history_section.dart';
@@ -65,7 +67,8 @@ class PetDetailScrollBody extends StatelessWidget {
           );
         }
 
-        return Padding(
+        return AppContentWidth(
+          role: AppContentWidthRole.listDetail,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -83,9 +86,11 @@ class PetDetailScrollBody extends StatelessWidget {
                   const SizedBox(width: 16),
                   Expanded(
                     flex: 2,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: secondaryColumn,
+                    child: PetDetailDesktopGlanceColumn(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: secondaryColumn,
+                      ),
                     ),
                   ),
                 ],

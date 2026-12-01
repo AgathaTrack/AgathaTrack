@@ -262,6 +262,8 @@
     }
   },
   "petNotFound": "Pet not found",
+  "petNotFoundDetail": "This pet isn't in your list. It may have been removed or the link is out of date.",
+  "@petNotFoundDetail": {"description": "Context for a missing pet record; not a load or server failure."},
   "errorWithMessage": "Error: {error}",
   "@errorWithMessage": { "placeholders": { "error": { "type": "String" } } },
   "goBack": "Go back",
@@ -352,6 +354,9 @@
       "date": { "type": "String" }
     }
   },
+  "weightEntryChange": "{change}",
+  "@weightEntryChange": { "placeholders": { "change": { "type": "String" } } },
+  "weightNoChange": "No change",
   "weightRecordedOn": "Recorded {date}",
   "@weightRecordedOn": { "placeholders": { "date": { "type": "String" } } },
   "weightTargetLine": "Target {weight} · {authority}",
@@ -453,6 +458,10 @@
   "careWelfareVaccinationRecord": "Record a vaccination",
   "profileCompletenessNotForMyPet": "Not for my pet",
   "petHealthAndHistoryTitle": "Health & history",
+  "petDetailAtAGlanceTitle": "At a glance",
+  "shareUtilitiesSectionTitle": "Links and ownership",
+  "shareLinkUtilitiesSectionTitle": "Share links",
+  "shareOwnershipUtilitiesSectionTitle": "Transfer ownership",
   "weightInsightLastRecorded": "{weight} · last recorded {date}",
   "@weightInsightLastRecorded": {
     "placeholders": {
@@ -919,6 +928,18 @@
   "formUnsavedTitle": "Discard changes?",
   "formUnsavedBody": "You have unsaved changes. Leave without saving?",
   "formDiscard": "Discard",
+  "formSaveBlockedNoChanges": "Make a change to save.",
+  "@formSaveBlockedNoChanges": {
+    "description": "Hint when Save stays disabled because the form has no edits yet."
+  },
+  "formSaveBlockedSelectPet": "Select at least one pet to save.",
+  "@formSaveBlockedSelectPet": {
+    "description": "Hint when Save stays disabled until a pet is selected."
+  },
+  "formSaveBlockedNameRequired": "Enter a name to save.",
+  "@formSaveBlockedNameRequired": {
+    "description": "Hint when Save stays disabled until a required name field is filled."
+  },
   "petFormUnsavedTitle": "Discard changes?",
   "petFormUnsavedBody": "You have unsaved changes to this pet profile.",
   "petFormDiscard": "Discard",
@@ -1798,8 +1819,18 @@
   "orgPet": "Organisation Pet",
 
   "petTimelineTitle": "Timeline",
+  "petTimelineTitleForPet": "{petName}'s timeline",
+  "@petTimelineTitleForPet": {
+    "placeholders": {
+      "petName": { "type": "String" }
+    }
+  },
   "petTimelineNoData": "No data",
+  "petTimelineGapTitle": "Timeline gap",
+  "petTimelineGapExplanation": "No events are recorded for this period.",
+  "petTimelineGapAddEvent": "Add an event for this period",
   "petTimelineFillAction": "Fill",
+  "petTimelineMoreActions": "More actions",
   "petTimelineLoadError": "Could not load timeline",
   "petTimelineManualEntry": "Manual entry",
   "petTimelineUnknownPerson": "Unknown",
@@ -2072,7 +2103,7 @@
   "aboutIntro": "AgathaTrack helps pet guardians and shelters keep their animals' health organised. Track vet visits, medications, weight, and daily care — whether you manage one pet or coordinate across a whole team.",
   "privacyPolicy": "Privacy Notice",
   "termsOfService": "Terms of Use",
-  "legalInformation": "Legal Information",
+  "legalInformation": "Legal information",
   "legalDocumentsIntro": "Review our legal documents for information about how AgathaTrack operates, how we handle personal data, and your rights.",
   "legalNotice": "Legal Notice",
   "dataProcessingAddendum": "Data Processing Addendum",
@@ -2686,6 +2717,16 @@
   "notificationKindAll": "All",
   "notificationKindCare": "Care",
   "notificationKindOrganisation": "Organisation",
+  "notificationKindRelationship": "People",
+  "notificationKindUpdate": "Update",
+  "notificationKindAccountSecurity": "Account security",
+  "notificationKindSuggestion": "Suggestion",
+  "notificationProductAnnouncementsTitle": "Product update",
+  "notificationProductAnnouncementsDismiss": "Dismiss announcements",
+  "notificationProductAnnouncementsSummary": "{count} product updates",
+  "@notificationProductAnnouncementsSummary": {
+    "placeholders": { "count": { "type": "int" } }
+  },
   "notificationInboxTabActivity": "Activity",
   "notificationInboxTabForYou": "For you",
   "notificationNeedsResponse": "Needs your response",
@@ -3149,6 +3190,9 @@
   },
   "careContextHubYourAbsences": "Your absences",
   "careContextHubOtherPeoplesAbsences": "Other people's absences",
+  "careContextHubActiveNow": "Active now",
+  "careContextHubUpcoming": "Upcoming",
+  "careContextHubPast": "Past",
   "careContextPlanAnAbsence": "Plan an absence",
   "careContextAddPetToAbsence": "Add a pet",
   "careContextAddPetToAbsenceTitle": "Add a pet to this absence",

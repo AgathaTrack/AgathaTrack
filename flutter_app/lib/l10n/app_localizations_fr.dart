@@ -603,6 +603,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get petNotFound => 'Animal introuvable';
 
   @override
+  String get petNotFoundDetail =>
+      'Cet animal ne figure pas dans votre liste. Il a peut-être été retiré ou le lien n\'est plus à jour.';
+
+  @override
   String errorWithMessage(String error) {
     return 'Erreur : $error';
   }
@@ -809,6 +813,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String weightSinceChange(String change, String date) {
     return '$change depuis le $date';
   }
+
+  @override
+  String weightEntryChange(String change) {
+    return '$change';
+  }
+
+  @override
+  String get weightNoChange => 'Aucun changement';
 
   @override
   String weightRecordedOn(String date) {
@@ -1062,6 +1074,18 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get petHealthAndHistoryTitle => 'Santé et historique';
+
+  @override
+  String get petDetailAtAGlanceTitle => 'En un coup d\'œil';
+
+  @override
+  String get shareUtilitiesSectionTitle => 'Liens et propriété';
+
+  @override
+  String get shareLinkUtilitiesSectionTitle => 'Liens de partage';
+
+  @override
+  String get shareOwnershipUtilitiesSectionTitle => 'Transfert de propriété';
 
   @override
   String weightInsightLastRecorded(String weight, String date) {
@@ -2243,6 +2267,18 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get formDiscard => 'Abandonner';
+
+  @override
+  String get formSaveBlockedNoChanges =>
+      'Modifiez quelque chose pour enregistrer.';
+
+  @override
+  String get formSaveBlockedSelectPet =>
+      'Sélectionnez au moins un animal pour enregistrer.';
+
+  @override
+  String get formSaveBlockedNameRequired =>
+      'Saisissez un nom pour enregistrer.';
 
   @override
   String get petFormUnsavedTitle => 'Abandonner les modifications ?';
@@ -4772,10 +4808,29 @@ class AppLocalizationsFr extends AppLocalizations {
   String get petTimelineTitle => 'Chronologie';
 
   @override
+  String petTimelineTitleForPet(String petName) {
+    return 'Chronologie de $petName';
+  }
+
+  @override
   String get petTimelineNoData => 'Aucune donnée';
 
   @override
+  String get petTimelineGapTitle => 'Lacune dans la chronologie';
+
+  @override
+  String get petTimelineGapExplanation =>
+      'Aucun événement n\'est enregistré pour cette période.';
+
+  @override
+  String get petTimelineGapAddEvent =>
+      'Ajouter un événement pour cette période';
+
+  @override
   String get petTimelineFillAction => 'Compléter';
+
+  @override
+  String get petTimelineMoreActions => 'Plus d\'actions';
 
   @override
   String get petTimelineLoadError => 'Impossible de charger la chronologie';
@@ -7050,6 +7105,29 @@ class AppLocalizationsFr extends AppLocalizations {
   String get notificationKindOrganisation => 'Organisation';
 
   @override
+  String get notificationKindRelationship => 'Contacts';
+
+  @override
+  String get notificationKindUpdate => 'Mise à jour';
+
+  @override
+  String get notificationKindAccountSecurity => 'Sécurité du compte';
+
+  @override
+  String get notificationKindSuggestion => 'Suggestion';
+
+  @override
+  String get notificationProductAnnouncementsTitle => 'Mise à jour produit';
+
+  @override
+  String get notificationProductAnnouncementsDismiss => 'Fermer les annonces';
+
+  @override
+  String notificationProductAnnouncementsSummary(int count) {
+    return '$count mises à jour produit';
+  }
+
+  @override
   String get notificationInboxTabActivity => 'Activité';
 
   @override
@@ -8193,6 +8271,15 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get careContextHubOtherPeoplesAbsences => 'Absences des autres';
+
+  @override
+  String get careContextHubActiveNow => 'En cours';
+
+  @override
+  String get careContextHubUpcoming => 'À venir';
+
+  @override
+  String get careContextHubPast => 'Passées';
 
   @override
   String get careContextPlanAnAbsence => 'Planifier une absence';

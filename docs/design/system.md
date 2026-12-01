@@ -499,6 +499,14 @@ Expose a tooltip plus an `AlertDialog` on activate; keyboard focus and Enter mus
 the dialog. Place on the field label row via `AppFormLabeledField.labelTrailing` when
 the control below must stay full width (e.g. neutered Yes/No/Unknown).
 
+**Field helper and error:** `AppFormLabeledField` may show optional `helperText`
+(muted body) or `errorText` (error colour) under the control after interaction;
+`errorText` takes precedence over `helperText`.
+
+**Save prerequisites:** When Save stays disabled, `AppFormActionsBar` may show a
+concise `saveBlockedReason` above the action row so prerequisites stay discoverable
+without showing premature field-level errors.
+
 ### 6.4 Selection controls
 
 | Component | Specification |
@@ -737,7 +745,7 @@ For example, a pet-dependent action remains unavailable until the pet list has
 resolved; an actually resolved empty list may then show its appropriate
 no-pets guidance.
 
-**First-use consent (GDPR banner):** **Reject optional** is a one-tap peer of Accept all and Manage preferences. It persists `analytics` and `marketing` off via `savePreferences`, dismisses the banner on success, and keeps the banner visible with a localized retryable error when save fails (never silent ignore). Compact layouts below 400 dp stack actions without layout overflow (A-10.5). Journey coverage: `trust_surfaces.feature` — *Reject optional on the consent banner dismisses and persists the choice*.
+**First-use consent (GDPR banner):** **Reject optional** is a one-tap peer of Accept all and Manage preferences. It persists `analytics` and `marketing` off via `savePreferences`, dismisses the banner on success, and keeps the banner visible with a localized retryable error when save fails (never silent ignore). Action layout: keep Accept all, Reject optional and Manage preferences on one row only when every localized label fits at the measured banner width without wrapping; otherwise stack full-width controls in priority order (Accept all, Reject optional, Manage preferences). Text scale above 100% always stacks. Compact widths and 200% text scale must not clip actions (A-10.5). Journey coverage: `trust_surfaces.feature` — *Reject optional on the consent banner dismisses and persists the choice*.
 
 Shared Flutter widgets for these states live in
 `flutter_app/lib/core/widgets/async_state/` (import `async_state.dart`):
@@ -745,6 +753,7 @@ Shared Flutter widgets for these states live in
 | Widget | Use for |
 |---|---|
 | `AsyncErrorState` | a failed primary load: localized title (defaults to "We couldn't load this") and Retry, with a "check your connection" hint only when Retry is offered (pass your own `detail` otherwise); never pass exception text, log it instead; place it inside the screen shell so title and back stay |
+| `ContextualMissingRecordState` | a confirmed missing record (not a load failure): neutral icon, localized title and optional detail, and one primary recovery action at 48dp (for example "Back to pets"); no error-colour alarm styling |
 | `LabelledProgress` | any wait: a progress indicator whose accessible label names what is loading (defaults to "Loading") |
 | `SupplementalStateCaption` | a dependent query that is loading or unavailable next to content that would otherwise read as "none" or "all set" (tag filters, care status, pet names); shows Retry when unavailable |
 
@@ -785,6 +794,22 @@ Shared Flutter widgets for these states live in
 The landing/auth experience collapses from its split story/form layout to one
 column below `840px`. Auth content has a `430px` max width; story copy has a
 `660px` max width.
+
+**Content width roles (Phase 3 §20):** `AppContentBreakpoints` in
+`flutter_app/lib/core/widgets/layout/app_content_breakpoints.dart` defines task
+caps — form/readers `560px`, list/detail and guardian desk `1120px`, utility hubs
+(Account) `760px`. Wrap scroll regions with `AppContentWidth` rather than ad hoc
+`ConstrainedBox` on individual screens.
+
+**Account and Share IA (Phase 3 §21):** Account lists profile, preferences (tags
+only — not Contacts), support destinations, then a plain log-out action (no
+chevron). Share pet keeps invite-first hierarchy; link creation is visually
+primary over ownership transfer, which sits in its own section with consequence
+copy.
+
+**Dashboard (Phase 3 §22):** Pet Care home has no ambient cat/yarn decorative
+fill beside the pet rail; functional empty-state illustrations under
+`assets/dashboard/pet-care-empty-*` remain.
 
 ### 7.3 App-store readiness checklist
 

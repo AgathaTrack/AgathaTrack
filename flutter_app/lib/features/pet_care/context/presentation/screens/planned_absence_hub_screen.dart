@@ -102,51 +102,102 @@ class _HubList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
+    final children = <Widget>[
+      ..._ownershipBlock(
+        context,
+        l,
+        headingKey: 'planned_absence_hub_your_absences_heading',
+        title: l.careContextHubYourAbsences,
+        absences: yourAbsences,
+      ),
+      ..._ownershipBlock(
+        context,
+        l,
+        headingKey: 'planned_absence_hub_other_absences_heading',
+        title: l.careContextHubOtherPeoplesAbsences,
+        absences: otherPeoplesAbsences,
+        topSpacer: yourAbsences.isNotEmpty,
+      ),
+    ];
+
     return ListView(
       key: const Key('planned_absence_hub_list'),
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
-      children: [
-        if (yourAbsences.isNotEmpty) ...[
-          Semantics(
-            identifier: 'planned_absence_hub_your_absences_heading',
-            label: l.careContextHubYourAbsences,
-            header: true,
-            container: true,
-            child: ExcludeSemantics(
-              child: Text(
-                l.careContextHubYourAbsences,
-                key: const Key('planned_absence_hub_your_absences_heading'),
-                style: Theme.of(
-                  context,
-                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          ..._cards(yourAbsences, false),
-        ],
-        if (otherPeoplesAbsences.isNotEmpty) ...[
-          if (yourAbsences.isNotEmpty) const SizedBox(height: 24),
-          Semantics(
-            identifier: 'planned_absence_hub_other_absences_heading',
-            label: l.careContextHubOtherPeoplesAbsences,
-            header: true,
-            container: true,
-            child: ExcludeSemantics(
-              child: Text(
-                l.careContextHubOtherPeoplesAbsences,
-                key: const Key('planned_absence_hub_other_absences_heading'),
-                style: Theme.of(
-                  context,
-                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          ..._cards(otherPeoplesAbsences, false),
-        ],
-      ],
+      children: children,
     );
+  }
+
+  List<Widget> _ownershipBlock(
+    BuildContext context,
+    AppLocalizations l, {
+    required String headingKey,
+    required String title,
+    required List<PlannedAbsence> absences,
+    bool topSpacer = false,
+  }) {
+    if (absences.isEmpty) return const [];
+    final timeline = PlannedAbsenceHubPartition.partitionTimeline(absences);
+    final blocks = <Widget>[
+      if (topSpacer) const SizedBox(height: 24),
+      Semantics(
+        identifier: headingKey,
+        label: title,
+        header: true,
+        container: true,
+        child: ExcludeSemantics(
+          child: Text(
+            title,
+            key: Key(headingKey),
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+          ),
+        ),
+      ),
+      const SizedBox(height: 8),
+      ..._timelineSection(
+        context,
+        l,
+        label: l.careContextHubActiveNow,
+        absences: timeline.inProgress,
+      ),
+      ..._timelineSection(
+        context,
+        l,
+        label: l.careContextHubUpcoming,
+        absences: timeline.upcoming,
+      ),
+      ..._timelineSection(
+        context,
+        l,
+        label: l.careContextHubPast,
+        absences: timeline.past,
+        subdued: true,
+      ),
+    ];
+    return blocks;
+  }
+
+  List<Widget> _timelineSection(
+    BuildContext context,
+    AppLocalizations l, {
+    required String label,
+    required List<PlannedAbsence> absences,
+    bool subdued = false,
+  }) {
+    if (absences.isEmpty) return const [];
+    return [
+      const SizedBox(height: 4),
+      Text(
+        label,
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+      ),
+      const SizedBox(height: 8),
+      ..._cards(absences, subdued),
+      const SizedBox(height: 8),
+    ];
   }
 
   List<Widget> _cards(List<PlannedAbsence> absences, bool subdued) => [
