@@ -17,6 +17,7 @@ import 'core/providers/pet_care_sync.dart';
 import 'package:go_router/go_router.dart';
 
 import 'core/router/app_router.dart';
+import 'core/router/landing_post_login_navigation.dart';
 import 'core/services/consent_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/utils/constants.dart';
@@ -99,6 +100,7 @@ class PetProfileApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(analyticsCoordinatorProvider);
+    ref.watch(landingPostLoginCorrectionProvider);
     final router = ref.watch(routerProvider);
     final locale = ref.watch(localeProvider);
 
