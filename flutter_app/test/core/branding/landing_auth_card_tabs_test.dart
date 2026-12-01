@@ -233,7 +233,10 @@ void main() {
     await tester.tap(find.byKey(LandingAuthModeSelector.createAccountKey));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('landing_harness_signup_form')), findsOneWidget);
+    expect(
+      find.byKey(const Key('landing_harness_signup_form')),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('landing_harness_login_form')), findsNothing);
 
     final createAccount = tester.getSemantics(
