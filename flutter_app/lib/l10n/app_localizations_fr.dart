@@ -1073,6 +1073,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get petHealthAndHistoryTitle => 'Santé et historique';
 
   @override
+  String get petDetailAtAGlanceTitle => 'En un coup d\'œil';
+
+  @override
+  String get shareUtilitiesSectionTitle => 'Liens et propriété';
+
+  @override
   String weightInsightLastRecorded(String weight, String date) {
     return '$weight · dernier relevé le $date';
   }

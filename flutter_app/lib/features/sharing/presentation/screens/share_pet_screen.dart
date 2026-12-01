@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/widgets/async_state/async_error_state.dart';
+import '../../../../core/widgets/layout/app_content_width.dart';
 import '../../../../core/widgets/async_state/labelled_progress.dart';
 import '../../../../l10n/app_localizations.dart';
 import 'package:pet_profile_app/core/experience/app_experience.dart';
@@ -95,36 +96,42 @@ class _SharePetScreenState extends ConsumerState<SharePetScreen> {
           final accessResolved =
               !shareState.isLoading && shareState.error == null;
 
-          return ListView(
+          return SingleChildScrollView(
             padding: const EdgeInsets.all(16),
-            children: [
-              if (_petIds.length > 1)
-                SharePetSelector(
-                  pets: pets,
-                  selectedPetId: selectedId,
-                  onSelected: (id) => ref
-                      .read(sharePetNotifierProvider(_petIds).notifier)
-                      .selectPet(id),
-                ),
-              _SharePetBody(
-                pet: selectedPet,
-                allPetIds: _petIds,
-                viewerRole: viewerRole,
-                shareNotifier: ref.read(
-                  sharePetNotifierProvider(_petIds).notifier,
-                ),
-                pendingInvites: accessResolved
-                    ? (accessRow?.pendingInvites ?? const [])
-                    : const [],
-                accessList: accessResolved
-                    ? (accessRow?.access ?? const [])
-                    : const [],
-                accessLoading: shareState.isLoading,
-                accessFailed: shareState.error != null,
-                prefillEmail: widget.prefillEmail,
-                contactId: widget.contactId,
+            child: AppContentWidth(
+              role: AppContentWidthRole.formReader,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_petIds.length > 1)
+                    SharePetSelector(
+                      pets: pets,
+                      selectedPetId: selectedId,
+                      onSelected: (id) => ref
+                          .read(sharePetNotifierProvider(_petIds).notifier)
+                          .selectPet(id),
+                    ),
+                  _SharePetBody(
+                    pet: selectedPet,
+                    allPetIds: _petIds,
+                    viewerRole: viewerRole,
+                    shareNotifier: ref.read(
+                      sharePetNotifierProvider(_petIds).notifier,
+                    ),
+                    pendingInvites: accessResolved
+                        ? (accessRow?.pendingInvites ?? const [])
+                        : const [],
+                    accessList: accessResolved
+                        ? (accessRow?.access ?? const [])
+                        : const [],
+                    accessLoading: shareState.isLoading,
+                    accessFailed: shareState.error != null,
+                    prefillEmail: widget.prefillEmail,
+                    contactId: widget.contactId,
+                  ),
+                ],
               ),
-            ],
+            ),
           );
         },
       ),

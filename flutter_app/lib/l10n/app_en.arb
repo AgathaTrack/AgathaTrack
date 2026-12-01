@@ -454,6 +454,8 @@
   "careWelfareVaccinationRecord": "Record a vaccination",
   "profileCompletenessNotForMyPet": "Not for my pet",
   "petHealthAndHistoryTitle": "Health & history",
+  "petDetailAtAGlanceTitle": "At a glance",
+  "shareUtilitiesSectionTitle": "Links and ownership",
   "weightInsightLastRecorded": "{weight} · last recorded {date}",
   "@weightInsightLastRecorded": {
     "placeholders": {

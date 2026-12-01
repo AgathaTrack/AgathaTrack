@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/widgets/dashboard_section.dart';
+import '../../../../core/widgets/layout/app_content_width.dart';
 import '../../../../core/theme/app_color_tokens.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../auth/auth.dart';
@@ -25,99 +26,96 @@ class AccountScreen extends ConsumerWidget {
       experience: experience,
       currentLocation: '/account',
       screenTitle: l.accountTitle,
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _AccountIdentityLeadIn(
-                  user: ref.watch(authProvider).user,
-                  title: l.accountTitle,
+      child: AppContentWidth(
+        role: AppContentWidthRole.utilityHub,
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _AccountIdentityLeadIn(
+                user: ref.watch(authProvider).user,
+                title: l.accountTitle,
+                onTap: () => context.push('/my-details'),
+              ),
+              const SizedBox(height: 24),
+              DashboardSection(
+                title: l.accountProfileSection,
+                accentColor: AppColorTokens.operationsGold,
+                previewBuilder: (context) => _AccountRow(
+                  key: const Key('account_my_details'),
+                  icon: Icons.person_outline,
+                  label: l.myDetails,
                   onTap: () => context.push('/my-details'),
                 ),
-                const SizedBox(height: 24),
-                DashboardSection(
-                  title: l.accountProfileSection,
-                  accentColor: AppColorTokens.operationsGold,
-                  previewBuilder: (context) => _AccountRow(
-                    key: const Key('account_my_details'),
-                    icon: Icons.person_outline,
-                    label: l.myDetails,
-                    onTap: () => context.push('/my-details'),
-                  ),
+              ),
+              DashboardSection(
+                title: l.accountPreferencesSection,
+                accentColor: AppColorTokens.operationsGold,
+                previewBuilder: (context) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _AccountRow(
+                      key: const Key('account_pet_tags'),
+                      icon: Icons.label_outline,
+                      label: l.petTagsTitle,
+                      onTap: () => context.push('/account/pet-tags'),
+                    ),
+                    _AccountRow(
+                      key: const Key('account_people'),
+                      icon: Icons.groups_outlined,
+                      label: l.accountPeopleRow,
+                      onTap: () => context.push('/pc/people'),
+                    ),
+                  ],
                 ),
-                DashboardSection(
-                  title: l.accountPreferencesSection,
-                  accentColor: AppColorTokens.operationsGold,
-                  previewBuilder: (context) => Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _AccountRow(
-                        key: const Key('account_pet_tags'),
-                        icon: Icons.label_outline,
-                        label: l.petTagsTitle,
-                        onTap: () => context.push('/account/pet-tags'),
-                      ),
-                      _AccountRow(
-                        key: const Key('account_people'),
-                        icon: Icons.groups_outlined,
-                        label: l.accountPeopleRow,
-                        onTap: () => context.push('/pc/people'),
-                      ),
-                    ],
-                  ),
+              ),
+              DashboardSection(
+                title: l.accountSupportSection,
+                accentColor: AppColorTokens.operationsGold,
+                previewBuilder: (context) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _AccountRow(
+                      key: const Key('account_help'),
+                      icon: Icons.help_outline,
+                      label: l.helpTitle,
+                      onTap: () => context.push('/help'),
+                    ),
+                    _AccountRow(
+                      key: const Key('account_about'),
+                      icon: Icons.info_outline,
+                      label: l.aboutUs,
+                      onTap: () => context.push('/about'),
+                    ),
+                    _AccountRow(
+                      key: const Key('account_contact'),
+                      icon: Icons.email_outlined,
+                      label: l.contact,
+                      onTap: () => context.push('/contact'),
+                    ),
+                    _AccountRow(
+                      key: const Key('account_legal'),
+                      icon: Icons.gavel_outlined,
+                      label: l.legalInformation,
+                      onTap: () => context.push('/legal'),
+                    ),
+                  ],
                 ),
-                DashboardSection(
-                  title: l.accountSupportSection,
-                  accentColor: AppColorTokens.operationsGold,
-                  previewBuilder: (context) => Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _AccountRow(
-                        key: const Key('account_help'),
-                        icon: Icons.help_outline,
-                        label: l.helpTitle,
-                        onTap: () => context.push('/help'),
-                      ),
-                      _AccountRow(
-                        key: const Key('account_about'),
-                        icon: Icons.info_outline,
-                        label: l.aboutUs,
-                        onTap: () => context.push('/about'),
-                      ),
-                      _AccountRow(
-                        key: const Key('account_contact'),
-                        icon: Icons.email_outlined,
-                        label: l.contact,
-                        onTap: () => context.push('/contact'),
-                      ),
-                      _AccountRow(
-                        key: const Key('account_legal'),
-                        icon: Icons.gavel_outlined,
-                        label: l.legalInformation,
-                        onTap: () => context.push('/legal'),
-                      ),
-                    ],
-                  ),
+              ),
+              const SizedBox(height: 8),
+              DashboardSection(
+                title: l.accountActionsSection,
+                accentColor: Theme.of(context).colorScheme.error,
+                previewBuilder: (context) => _AccountRow(
+                  key: const Key('account_sign_out'),
+                  icon: Icons.logout,
+                  label: l.logOut,
+                  isDestructive: true,
+                  onTap: () => ref.read(authProvider.notifier).logout(),
                 ),
-                const SizedBox(height: 8),
-                DashboardSection(
-                  title: l.accountActionsSection,
-                  accentColor: Theme.of(context).colorScheme.error,
-                  previewBuilder: (context) => _AccountRow(
-                    key: const Key('account_sign_out'),
-                    icon: Icons.logout,
-                    label: l.logOut,
-                    isDestructive: true,
-                    onTap: () => ref.read(authProvider.notifier).logout(),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

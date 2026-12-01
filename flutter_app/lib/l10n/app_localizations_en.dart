@@ -1055,6 +1055,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get petHealthAndHistoryTitle => 'Health & history';
 
   @override
+  String get petDetailAtAGlanceTitle => 'At a glance';
+
+  @override
+  String get shareUtilitiesSectionTitle => 'Links and ownership';
+
+  @override
   String weightInsightLastRecorded(String weight, String date) {
     return '$weight · last recorded $date';
   }

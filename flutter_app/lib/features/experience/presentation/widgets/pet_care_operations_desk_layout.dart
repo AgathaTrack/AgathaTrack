@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_color_tokens.dart';
+import '../../../../core/widgets/layout/app_content_breakpoints.dart';
 
 /// Presentation shell for the guardian's dashboard sections.
 ///
@@ -22,7 +23,7 @@ class PetCareOperationsDeskLayout extends StatelessWidget {
   });
 
   /// Canonical max width for the guardian dashboard content grid (D-desk-7).
-  static const maxContentWidth = 1120.0;
+  static const maxContentWidth = AppContentBreakpoints.listDetailMaxWidth;
 
   /// Agatha / milestone slot rendered above the pets section, inside the same
   /// capped column so it shares the grid's width and edges.

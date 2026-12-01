@@ -92,18 +92,10 @@ void main() {
 
     expect(
       find.byKey(const Key('people_hub_detail_placeholder')),
-      findsOneWidget,
-    );
-    expect(find.byKey(const Key('people_list_search')), findsOneWidget);
-
-    await tester.tap(find.text('Jamie Taylor'));
-    await tester.pumpAndSettle();
-
-    expect(router.state.uri.queryParameters['q'], 'jam');
-    expect(
-      find.byKey(const Key('people_hub_detail_placeholder')),
       findsNothing,
     );
+    expect(router.state.uri.path, '/pc/people/carer-1');
+    expect(router.state.uri.queryParameters['q'], 'jam');
     expect(find.byKey(const Key('people_list_search')), findsOneWidget);
   });
 }

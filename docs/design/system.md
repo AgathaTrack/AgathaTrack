@@ -726,6 +726,12 @@ The landing/auth experience collapses from its split story/form layout to one
 column below `840px`. Auth content has a `430px` max width; story copy has a
 `660px` max width.
 
+**Content width roles (Phase 3 §20):** `AppContentBreakpoints` in
+`flutter_app/lib/core/widgets/layout/app_content_breakpoints.dart` defines task
+caps — form/readers `560px`, list/detail and guardian desk `1120px`, utility hubs
+(Account) `760px`. Wrap scroll regions with `AppContentWidth` rather than ad hoc
+`ConstrainedBox` on individual screens.
+
 ### 7.3 App-store readiness checklist
 
 - All screens work in portrait orientation; landscape is an enhancement.
