@@ -12,6 +12,13 @@ class _EmptyWeightEntriesNotifier extends WeightEntriesNotifier {
   Future<List<WeightEntry>> build(String arg) async => [];
 }
 
+class _ErrorWeightEntriesNotifier extends WeightEntriesNotifier {
+  @override
+  Future<List<WeightEntry>> build(String arg) async {
+    throw StateError('network');
+  }
+}
+
 void main() {
   testWidgets('weight_care_item_section exposes E2E semantics identifier', (
     tester,
@@ -39,5 +46,31 @@ void main() {
       find.bySemanticsIdentifier('weight_care_item_section'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('weight load failure shows retry, not empty-weight copy', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiBaseUrlProvider.overrideWithValue('http://test.local'),
+          weightEntriesNotifierProvider.overrideWith(
+            () => _ErrorWeightEntriesNotifier(),
+          ),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Scaffold(
+            body: WeightCareItemSection(petId: 'pet-1', entryId: 'entry-1'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('No weight data yet'), findsNothing);
+    expect(find.byKey(const Key('weight_care_item_retry')), findsOneWidget);
   });
 }
