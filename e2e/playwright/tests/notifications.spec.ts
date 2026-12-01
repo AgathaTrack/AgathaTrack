@@ -237,7 +237,7 @@ test.describe('Notifications', () => {
     const baseURL = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
     const user = await signupUser(baseURL, { firstName: 'Paige', lastName: 'PetColor' });
 
-    await seedOverdueNotification(baseURL, user.accessToken, {
+    const { notification } = await seedOverdueNotification(baseURL, user.accessToken, {
       petName: 'Bella',
       entryName: 'Tick Prevention',
     });
@@ -248,7 +248,7 @@ test.describe('Notifications', () => {
 
     const notificationsPage = new NotificationsPage(page);
     await notificationsPage.openFromPetList();
-    await notificationsPage.expectPetNameVisible('Bella');
+    await notificationsPage.expectNotificationVisible(notification.title);
   });
 
   // ── Unread badge ──────────────────────────────────────────────────────────
