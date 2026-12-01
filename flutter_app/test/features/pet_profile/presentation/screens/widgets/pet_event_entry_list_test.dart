@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:intl/intl.dart';
-
+import 'package:pet_profile_app/core/utils/care_instant_format.dart';
 import 'package:pet_profile_app/features/health_tracking/domain/entities/health_entry.dart';
 import 'package:pet_profile_app/features/experience/presentation/pet_profile/screens/widgets/pet_event_entry_list.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 
 void main() {
-  final dateFormat = DateFormat('dd MMM yy');
+  String statusDate(DateTime date) =>
+      formatHealthEntryStatusDate(date, locale: 'en');
   final l = lookupAppLocalizations(const Locale('en'));
 
   Widget buildList(List<HealthEntry> entries) {
@@ -51,7 +51,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text(dateFormat.format(overdueEntry.nextDueDate!)),
+      find.text(statusDate(overdueEntry.nextDueDate!)),
       findsOneWidget,
     );
     expect(find.text('Overdue'), findsNothing);
@@ -73,7 +73,10 @@ void main() {
     await tester.pumpWidget(buildList([completedEntry]));
     await tester.pumpAndSettle();
 
-    expect(find.text(l.doneOn(dateFormat.format(completedOn))), findsOneWidget);
+    expect(
+      find.text(l.doneOn(statusDate(completedOn))),
+      findsOneWidget,
+    );
     expect(find.text('Completed'), findsNothing);
   });
 }

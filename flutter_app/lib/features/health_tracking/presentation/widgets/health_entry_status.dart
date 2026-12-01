@@ -1,16 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-
 import '../../../../core/theme/app_color_tokens.dart';
 import '../../../../core/utils/calendar_date.dart';
+import '../../../../core/utils/care_instant_format.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/health_entry.dart';
 
-/// Locale-aware `dd MMM yy` (e.g. `01 Jan 26`) for health entry status lines.
-final DateFormat healthEntryStatusDateFormat = DateFormat('dd MMM yy');
-
-String formatHealthEntryStatusDate(DateTime date) =>
-    healthEntryStatusDateFormat.format(calendarDateOnly(date));
+export '../../../../core/utils/care_instant_format.dart'
+    show formatHealthEntryStatusDate;
 
 /// Date-only status text: [AppLocalizations.doneOn] when completed, otherwise due date.
 String formatHealthEntryStatusLine(HealthEntry entry, AppLocalizations l) {

@@ -65,12 +65,66 @@ String? toCalendarDateString(DateTime? date) {
 /// Strips time from a date-picker value so only the calendar day is kept.
 DateTime calendarDateOnly(DateTime date) => _localCalendarParts(date);
 
-/// User-facing calendar date display (`dd/MM/yyyy`).
-String formatCalendarDateDisplay(DateTime date) {
-  return DateFormat('dd/MM/yyyy').format(calendarDateOnly(date));
+/// Maps app locale codes to Intl date locales (EN product copy uses day/month order).
+String resolvePresentationDateLocale([String? locale]) {
+  final canonical = locale != null && locale.isNotEmpty
+      ? Intl.canonicalizedLocale(locale)
+      : Intl.getCurrentLocale();
+  final language = canonical.split('_').first.split('-').first;
+  return switch (language) {
+    'en' => 'en_GB',
+    'fr' => 'fr_FR',
+    _ => canonical,
+  };
 }
 
-/// Locale-aware medium calendar date (e.g. `18 Dec 2026`).
-String formatCalendarDateMedium(DateTime date) {
-  return DateFormat.yMMMd().format(calendarDateOnly(date));
+/// Locale-aware numeric calendar date for pickers and range labels (four-digit year).
+String formatCalendarDateDisplay(DateTime date, {String? locale}) {
+  final loc = resolvePresentationDateLocale(locale);
+  return DateFormat.yMd(loc).format(calendarDateOnly(date));
 }
+
+/// Full calendar date with four-digit year (e.g. `18 Dec 2026` / `18 déc. 2026`).
+String formatCalendarDateFull(DateTime date, {String? locale}) {
+  final loc = resolvePresentationDateLocale(locale);
+  return DateFormat.yMMMd(loc).format(calendarDateOnly(date));
+}
+
+/// Legacy alias — prefer [formatCalendarDateFull].
+String formatCalendarDateMedium(DateTime date, {String? locale}) =>
+    formatCalendarDateFull(date, locale: locale);
+
+/// Compact care/history label: month+day when [reference] shares the same year,
+/// otherwise [formatCalendarDateFull]. Never uses a two-digit year.
+String formatCalendarDateCompact(
+  DateTime date, {
+  DateTime? reference,
+  String? locale,
+}) {
+  final day = calendarDateOnly(date);
+  final ref = calendarDateOnly(reference ?? DateTime.now());
+  final loc = resolvePresentationDateLocale(locale);
+  if (day.year == ref.year) {
+    return DateFormat('d MMM', loc).format(day);
+  }
+  return formatCalendarDateFull(day, locale: locale);
+}
+
+/// Chart axis label: short month/day in the reference year; four-digit year otherwise.
+String formatCalendarDateChartAxis(
+  DateTime date, {
+  DateTime? reference,
+  String? locale,
+}) {
+  final day = calendarDateOnly(date);
+  final ref = calendarDateOnly(reference ?? DateTime.now());
+  final loc = resolvePresentationDateLocale(locale);
+  if (day.year == ref.year) {
+    return DateFormat('d/MMM', loc).format(day);
+  }
+  return DateFormat('d/MMM/yyyy', loc).format(day);
+}
+
+/// Locale-aware [DateFormat] for PDF/report builders (full calendar, four-digit year).
+DateFormat calendarDatePdfFormat(String locale) =>
+    DateFormat.yMMMd(resolvePresentationDateLocale(locale));

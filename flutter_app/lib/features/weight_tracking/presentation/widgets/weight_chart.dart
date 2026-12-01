@@ -1,7 +1,5 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-
 import '../../../../core/utils/calendar_date.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/weight_entry.dart';
@@ -131,8 +129,8 @@ class WeightChart extends StatelessWidget {
                         return Padding(
                           padding: const EdgeInsets.only(top: 6),
                           child: Text(
-                            DateFormat.Md().format(
-                              calendarDateOnly(sorted[index].date),
+                            formatCalendarDateChartAxis(
+                              sorted[index].date,
                             ),
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: colorScheme.onSurfaceVariant,
@@ -152,7 +150,7 @@ class WeightChart extends StatelessWidget {
                       );
                       return LineTooltipItem(
                         '${spot.y.toStringAsFixed(1)} $unitLabel\n'
-                        '${DateFormat.yMMMd().format(date)}',
+                        '${formatCalendarDateFull(date)}',
                         theme.textTheme.bodySmall?.copyWith(
                               color: colorScheme.onInverseSurface,
                               fontWeight: FontWeight.w600,
