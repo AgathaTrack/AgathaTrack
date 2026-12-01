@@ -13,48 +13,87 @@ class PlannedAbsenceHubOwnershipGroups {
   bool get isEmpty => yourAbsences.isEmpty && otherPeoplesAbsences.isEmpty;
 }
 
+class PlannedAbsenceHubTimeline {
+  const PlannedAbsenceHubTimeline({
+    required this.inProgress,
+    required this.upcoming,
+    required this.past,
+  });
+
+  final List<PlannedAbsence> inProgress;
+  final List<PlannedAbsence> upcoming;
+  final List<PlannedAbsence> past;
+
+  bool get isEmpty =>
+      inProgress.isEmpty && upcoming.isEmpty && past.isEmpty;
+}
+
 class PlannedAbsenceHubPartition {
   const PlannedAbsenceHubPartition._();
   static const cancelledStatus = 'cancelled';
 
-  static ({List<PlannedAbsence> upcoming, List<PlannedAbsence> past}) partition(
+  static PlannedAbsenceHubTimeline partitionTimeline(
     List<PlannedAbsence> absences, {
     DateTime? today,
   }) {
     final todayIso = PlannedAbsenceDateRules.startsOnWire(
       today ?? PlannedAbsenceDateRules.todayCalendar(),
     );
-    if (todayIso == null) return (upcoming: const [], past: const []);
+    if (todayIso == null) {
+      return const PlannedAbsenceHubTimeline(
+        inProgress: [],
+        upcoming: [],
+        past: [],
+      );
+    }
+    final inProgress = <PlannedAbsence>[];
     final upcoming = <PlannedAbsence>[];
     final past = <PlannedAbsence>[];
     for (final absence in absences) {
       if (absence.status == cancelledStatus) continue;
-      if (absence.endsOn.compareTo(todayIso) >= 0) {
+      if (_isInProgress(absence, todayIso)) {
+        inProgress.add(absence);
+      } else if (absence.startsOn.compareTo(todayIso) > 0) {
         upcoming.add(absence);
-      } else {
+      } else if (absence.endsOn.compareTo(todayIso) < 0) {
         past.add(absence);
+      } else {
+        inProgress.add(absence);
       }
     }
+    inProgress.sort((a, b) => a.endsOn.compareTo(b.endsOn));
     upcoming.sort((a, b) => a.startsOn.compareTo(b.startsOn));
     past.sort((a, b) => b.startsOn.compareTo(a.startsOn));
-    return (upcoming: upcoming, past: past);
+    return PlannedAbsenceHubTimeline(
+      inProgress: inProgress,
+      upcoming: upcoming,
+      past: past,
+    );
+  }
+
+  static bool _isInProgress(PlannedAbsence absence, String todayIso) =>
+      absence.startsOn.compareTo(todayIso) <= 0 &&
+      absence.endsOn.compareTo(todayIso) >= 0;
+
+  static ({List<PlannedAbsence> upcoming, List<PlannedAbsence> past}) partition(
+    List<PlannedAbsence> absences, {
+    DateTime? today,
+  }) {
+    final timeline = partitionTimeline(absences, today: today);
+    return (
+      upcoming: [...timeline.inProgress, ...timeline.upcoming],
+      past: timeline.past,
+    );
   }
 
   static PlannedAbsenceHubOwnershipGroups partitionByOwnership(
     List<PlannedAbsence> absences, {
     DateTime? today,
   }) {
-    final timeline = partition(absences, today: today);
     final your = <PlannedAbsence>[];
     final other = <PlannedAbsence>[];
-    for (final absence in timeline.upcoming) {
-      if (_isOwnAbsence(absence)) {
-        your.add(absence);
-      } else {
-        other.add(absence);
-      }
-    }
-    for (final absence in timeline.past) {
+    for (final absence in absences) {
+      if (absence.status == cancelledStatus) continue;
       if (_isOwnAbsence(absence)) {
         your.add(absence);
       } else {

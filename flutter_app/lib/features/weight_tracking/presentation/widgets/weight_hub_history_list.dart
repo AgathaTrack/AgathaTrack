@@ -39,6 +39,15 @@ class WeightHubHistoryList extends ConsumerWidget {
         final dateLabel = DateFormat.yMMMd().format(
           calendarDateOnly(entry.date),
         );
+        final older = index + 1 < entries.length ? entries[index + 1] : null;
+        final deltaLabel = older != null
+            ? formatWeightEntryDelta(
+                l,
+                entry.weight - older.weight,
+                unit,
+              )
+            : null;
+
         final fulfils = entry.fulfils;
         final chipLabel = fulfils != null
             ? l.weightCountsAs(fulfils.entryName)
@@ -73,6 +82,18 @@ class WeightHubHistoryList extends ConsumerWidget {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
+              if (deltaLabel != null) ...[
+                const SizedBox(height: 2),
+                Semantics(
+                  label: deltaLabel,
+                  child: Text(
+                    deltaLabel,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
               if (chipLabel != null) ...[
                 const SizedBox(height: 4),
                 Semantics(
@@ -88,19 +109,31 @@ class WeightHubHistoryList extends ConsumerWidget {
               ],
             ],
           ),
-          trailing: IconButton(
-            icon: Icon(
-              Icons.delete_outline,
-              color: theme.colorScheme.error,
-              size: 20,
-            ),
-            tooltip: l.deleteWeightEntry,
-            onPressed: () => confirmDeleteWeightEntry(
-              context,
-              ref,
-              petId: petId,
-              entry: entry,
-            ),
+          trailing: PopupMenuButton<String>(
+            key: Key('weight_history_menu_${entry.id}'),
+            tooltip: l.moreActions,
+            icon: const Icon(Icons.more_vert),
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+            onSelected: (value) {
+              if (value == 'delete') {
+                confirmDeleteWeightEntry(
+                  context,
+                  ref,
+                  petId: petId,
+                  entry: entry,
+                );
+              }
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                key: Key('weight_delete_${entry.id}'),
+                value: 'delete',
+                child: Text(
+                  l.deleteWeightEntry,
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              ),
+            ],
           ),
         );
       },

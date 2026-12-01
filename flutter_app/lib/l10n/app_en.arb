@@ -350,6 +350,9 @@
       "date": { "type": "String" }
     }
   },
+  "weightEntryChange": "{change}",
+  "@weightEntryChange": { "placeholders": { "change": { "type": "String" } } },
+  "weightNoChange": "No change",
   "weightRecordedOn": "Recorded {date}",
   "@weightRecordedOn": { "placeholders": { "date": { "type": "String" } } },
   "weightTargetLine": "Target {weight} · {authority}",
@@ -1803,8 +1806,18 @@
   "orgPet": "Organisation Pet",
 
   "petTimelineTitle": "Timeline",
+  "petTimelineTitleForPet": "{petName}'s timeline",
+  "@petTimelineTitleForPet": {
+    "placeholders": {
+      "petName": { "type": "String" }
+    }
+  },
   "petTimelineNoData": "No data",
+  "petTimelineGapTitle": "Timeline gap",
+  "petTimelineGapExplanation": "No events are recorded for this period.",
+  "petTimelineGapAddEvent": "Add an event for this period",
   "petTimelineFillAction": "Fill",
+  "petTimelineMoreActions": "More actions",
   "petTimelineLoadError": "Could not load timeline",
   "petTimelineManualEntry": "Manual entry",
   "petTimelineUnknownPerson": "Unknown",
@@ -3150,6 +3163,9 @@
   },
   "careContextHubYourAbsences": "Your absences",
   "careContextHubOtherPeoplesAbsences": "Other people's absences",
+  "careContextHubActiveNow": "Active now",
+  "careContextHubUpcoming": "Upcoming",
+  "careContextHubPast": "Past",
   "careContextPlanAnAbsence": "Plan an absence",
   "careContextAddPetToAbsence": "Add a pet",
   "careContextAddPetToAbsenceTitle": "Add a pet to this absence",

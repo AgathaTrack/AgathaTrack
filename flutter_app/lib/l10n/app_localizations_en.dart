@@ -796,6 +796,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String weightEntryChange(String change) {
+    return '$change';
+  }
+
+  @override
+  String get weightNoChange => 'No change';
+
+  @override
   String weightRecordedOn(String date) {
     return 'Recorded $date';
   }
@@ -4694,10 +4702,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get petTimelineTitle => 'Timeline';
 
   @override
+  String petTimelineTitleForPet(String petName) {
+    return '$petName\'s timeline';
+  }
+
+  @override
   String get petTimelineNoData => 'No data';
 
   @override
+  String get petTimelineGapTitle => 'Timeline gap';
+
+  @override
+  String get petTimelineGapExplanation =>
+      'No events are recorded for this period.';
+
+  @override
+  String get petTimelineGapAddEvent => 'Add an event for this period';
+
+  @override
   String get petTimelineFillAction => 'Fill';
+
+  @override
+  String get petTimelineMoreActions => 'More actions';
 
   @override
   String get petTimelineLoadError => 'Could not load timeline';
@@ -8049,6 +8075,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get careContextHubOtherPeoplesAbsences => 'Other people\'s absences';
+
+  @override
+  String get careContextHubActiveNow => 'Active now';
+
+  @override
+  String get careContextHubUpcoming => 'Upcoming';
+
+  @override
+  String get careContextHubPast => 'Past';
 
   @override
   String get careContextPlanAnAbsence => 'Plan an absence';

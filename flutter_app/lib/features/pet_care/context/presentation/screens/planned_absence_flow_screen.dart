@@ -211,18 +211,6 @@ class _PlannedAbsenceFlowScreenState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextFormField(
-          key: const Key('planned_absence_title'),
-          controller: _titleController,
-          decoration: InputDecoration(
-            labelText: l.careContextAwayTitleLabel,
-            hintText: l.careContextAwayTitleHint,
-            helperText: l.careContextAwayTitleHelper,
-          ),
-          maxLength: 60,
-          textInputAction: TextInputAction.next,
-        ),
-        const SizedBox(height: 16),
         PlannedAbsenceDatesStep(
           startsOn: _startsOn,
           endsOn: _endsOn,
@@ -235,6 +223,18 @@ class _PlannedAbsenceFlowScreenState
               _invalidatePreviewProviders();
             }
           }),
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          key: const Key('planned_absence_title'),
+          controller: _titleController,
+          decoration: InputDecoration(
+            labelText: l.careContextAwayTitleLabel,
+            hintText: l.careContextAwayTitleHint,
+            helperText: l.careContextAwayTitleHelper,
+          ),
+          maxLength: 60,
+          textInputAction: TextInputAction.next,
         ),
         const SizedBox(height: 16),
         PlannedAbsencePetsStep(

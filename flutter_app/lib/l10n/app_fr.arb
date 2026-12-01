@@ -296,6 +296,9 @@
   "weightDeleteLinkedBody": "Il comptait comme {routine} le {date}. Le supprimer marque cette pesée prévue comme non faite.",
   "weightDeletedReopened": "Poids supprimé · {routine} est de nouveau à faire",
   "weightSinceChange": "{change} depuis le {date}",
+  "weightEntryChange": "{change}",
+  "@weightEntryChange": { "placeholders": { "change": { "type": "String" } } },
+  "weightNoChange": "Aucun changement",
   "weightRecordedOn": "Relevé le {date}",
   "weightTargetLine": "Objectif {weight} · {authority}",
   "weightAuthorityVet": "fixé par le vétérinaire",
@@ -1650,8 +1653,18 @@
   "orgPet": "Animal de l'organisation",
 
   "petTimelineTitle": "Chronologie",
+  "petTimelineTitleForPet": "Chronologie de {petName}",
+  "@petTimelineTitleForPet": {
+    "placeholders": {
+      "petName": { "type": "String" }
+    }
+  },
   "petTimelineNoData": "Aucune donnée",
+  "petTimelineGapTitle": "Lacune dans la chronologie",
+  "petTimelineGapExplanation": "Aucun événement n'est enregistré pour cette période.",
+  "petTimelineGapAddEvent": "Ajouter un événement pour cette période",
   "petTimelineFillAction": "Compléter",
+  "petTimelineMoreActions": "Plus d'actions",
   "petTimelineLoadError": "Impossible de charger la chronologie",
   "petTimelineManualEntry": "Entrée manuelle",
   "petTimelineUnknownPerson": "Inconnu",
@@ -2939,6 +2952,9 @@
   },
   "careContextHubYourAbsences": "Vos absences",
   "careContextHubOtherPeoplesAbsences": "Absences des autres",
+  "careContextHubActiveNow": "En cours",
+  "careContextHubUpcoming": "À venir",
+  "careContextHubPast": "Passées",
   "careContextPlanAnAbsence": "Planifier une absence",
   "careContextAddPetToAbsence": "Ajouter un animal",
   "careContextAddPetToAbsenceTitle": "Ajouter un animal à cette absence",
