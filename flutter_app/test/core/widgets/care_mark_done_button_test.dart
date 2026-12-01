@@ -39,7 +39,9 @@ void main() {
       final button = tester.widget<IconButton>(find.byType(IconButton));
       expect(button.style?.foregroundColor?.resolve({}), colorScheme.primary);
 
-      final icon = tester.widget<Icon>(find.byIcon(Icons.check_circle_outlined));
+      final icon = tester.widget<Icon>(
+        find.byIcon(Icons.check_circle_outlined),
+      );
       expect(icon.icon, Icons.check_circle_outlined);
     });
 

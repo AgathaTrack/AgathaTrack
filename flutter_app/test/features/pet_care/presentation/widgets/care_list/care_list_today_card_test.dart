@@ -159,11 +159,9 @@ void main() {
     final entry = scheduledEntry(
       id: 'later',
       name: 'Later dose',
-      open: [
-        _slot('up-1', today, CareOccurrenceStatus.comingUp),
-      ],
+      open: [_slot('up-1', today, CareOccurrenceStatus.comingUp)],
     );
-  final content = buildCareListTodayContent(entry.schedule!);
+    final content = buildCareListTodayContent(entry.schedule!);
     await tester.pumpWidget(
       _host(
         CareListTodayCard(

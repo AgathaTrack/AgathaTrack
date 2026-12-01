@@ -143,7 +143,8 @@ class _CareListCollectionState extends ConsumerState<CareListCollection> {
           row: row,
           petName: widget.petNames?[entry.petId],
           onOpen: () => _open(row.item),
-          onDone: row.status != null &&
+          onDone:
+              row.status != null &&
                   careOccurrenceIsMarkDoneEligible(row.status!)
               ? () => _done(row.item)
               : null,

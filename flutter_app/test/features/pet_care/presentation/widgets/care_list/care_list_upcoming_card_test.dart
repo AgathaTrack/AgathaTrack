@@ -28,7 +28,8 @@ void main() {
           body: CareListUpcomingCard(
             row: row,
             onOpen: () {},
-            onDone: row.status != null &&
+            onDone:
+                row.status != null &&
                     careOccurrenceIsMarkDoneEligible(row.status!)
                 ? () {}
                 : null,
