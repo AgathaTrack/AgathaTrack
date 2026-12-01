@@ -30,3 +30,15 @@ test('buildDryRunVisibilityBody includes marker', () => {
   assert.match(body, /auto-babysit:dry-run/);
   assert.match(body, /PR #9/);
 });
+
+test('buildDryRunVisibilityBody caps huge dry-run output', () => {
+  const body = buildDryRunVisibilityBody({
+    prNumber: 9,
+    inScope: true,
+    liveEnabled: true,
+    reasons: [],
+    summaryLines: Array.from({ length: 50 }, (_, i) => 'x'.repeat(5000) + i),
+  });
+  assert.ok(body.length <= 62_000);
+  assert.match(body, /auto-babysit:dry-run/);
+});
