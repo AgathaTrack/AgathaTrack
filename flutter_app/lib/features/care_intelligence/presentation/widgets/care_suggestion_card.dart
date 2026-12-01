@@ -8,6 +8,7 @@ import '../care_suggestion_navigation.dart';
 import 'agatha_recommendation_eyebrow.dart';
 import 'care_suggestion_respond_actions.dart';
 import 'package:pet_profile_app/core/widgets/agatha_message_card.dart';
+import 'package:pet_profile_app/core/widgets/screen_overflow_actions.dart';
 import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
 import 'suggestion_why_sheet.dart';
 
@@ -182,43 +183,58 @@ class _CareSuggestionCardState extends ConsumerState<CareSuggestionCard> {
               const SizedBox(height: 12),
             ] else
               const SizedBox(height: 8),
-            Tooltip(
-              message: canEditHealth
-                  ? l.careSuggestionAccept
-                  : l.careSuggestionEditForbidden,
-              child: OutlinedButton(
-                key: Key('care_suggestion_accept_${recommendation.id}'),
-                onPressed: _responding || !canEditHealth
-                    ? null
-                    : _openReviewForm,
-                child: Text(l.careSuggestionAccept),
-              ),
-            ),
-            const SizedBox(height: 4),
             Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(
-                  child: TextButton(
-                    key: Key('care_suggestion_later_${recommendation.id}'),
-                    onPressed: _responding || !canEditHealth
-                        ? null
-                        : () => _respond(
-                            CareRecommendationResponseAction.dismiss,
-                          ),
-                    child: Text(l.careSuggestionLater),
+                  child: Tooltip(
+                    message: canEditHealth
+                        ? l.careSuggestionAccept
+                        : l.careSuggestionEditForbidden,
+                    child: OutlinedButton(
+                      key: Key('care_suggestion_accept_${recommendation.id}'),
+                      onPressed: _responding || !canEditHealth
+                          ? null
+                          : _openReviewForm,
+                      child: Text(l.careSuggestionAccept),
+                    ),
                   ),
                 ),
-                Expanded(
-                  child: TextButton(
-                    key: Key('care_suggestion_no_thanks_${recommendation.id}'),
-                    onPressed: _responding || !canEditHealth
-                        ? null
-                        : () => _respond(
-                            CareRecommendationResponseAction.notRelevant,
-                          ),
-                    child: Text(l.careSuggestionNoThanks),
+                if (_responding || !canEditHealth)
+                  IconButton(
+                    onPressed: null,
+                    tooltip: l.moreActions,
+                    icon: const Icon(Icons.more_vert),
+                  )
+                else
+                  ScreenOverflowActions(
+                    menuKey: Key(
+                      'care_suggestion_overflow_${recommendation.id}',
+                    ),
+                    menuSemanticsIdentifier: 'care_suggestion_overflow_menu',
+                    tooltip: l.moreActions,
+                    actions: [
+                      ScreenOverflowAction(
+                        label: l.careSuggestionLater,
+                        icon: Icons.schedule_outlined,
+                        menuItemKey: Key(
+                          'care_suggestion_later_${recommendation.id}',
+                        ),
+                        onPressed: () =>
+                            _respond(CareRecommendationResponseAction.dismiss),
+                      ),
+                      ScreenOverflowAction(
+                        label: l.careSuggestionNoThanks,
+                        icon: Icons.thumb_down_outlined,
+                        menuItemKey: Key(
+                          'care_suggestion_no_thanks_${recommendation.id}',
+                        ),
+                        onPressed: () => _respond(
+                          CareRecommendationResponseAction.notRelevant,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
               ],
             ),
           ],

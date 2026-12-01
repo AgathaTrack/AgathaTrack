@@ -15,6 +15,7 @@ const suggestionGroupRe =
 const addRoutineRe = /^(Add routine|Add rhythm)$|^(Ajouter la routine|Ajouter le rythme)$/i;
 const noThanksRe = /^No thanks$|^Pas merci$/i;
 const laterRe = /^Later$|^Plus tard$/i;
+const moreActionsRe = /^More actions$|^Plus d'actions$/i;
 const whyRe = /^Why this matters$|^Pourquoi c'est utile$/i;
 const saveFormRe =
   /^(Add Health Event|Add health event|Ajouter.*événement)$/i;
@@ -191,12 +192,26 @@ export class CareSuggestionPage {
     }).toPass({ timeout });
   }
 
+  private async openSecondaryActionsMenu(card: ReturnType<CareSuggestionPage['suggestionCardRoot']>) {
+    const overflow = card
+      .locator('[flt-semantics-identifier="care_suggestion_overflow_menu"]')
+      .or(card.locator('[flt-semantics-identifier^="care_suggestion_overflow_"]'))
+      .or(card.getByRole('button', { name: moreActionsRe }));
+    await overflow.first().click();
+  }
+
   async expectAcceptAndNotRelevantVisible(): Promise<void> {
     await refreshFlutterAccessibility(this.page);
     const card = this.suggestionCardRoot();
     await card.getByRole('button', { name: addRoutineRe }).waitFor({ timeout: 15_000 });
     await card.getByRole('button', { name: whyRe }).waitFor({ timeout: 15_000 });
-    await card.getByRole('button', { name: noThanksRe }).waitFor({ timeout: 15_000 });
-    await card.getByRole('button', { name: laterRe }).waitFor({ timeout: 15_000 });
+    await this.openSecondaryActionsMenu(card);
+    const { expect } = await import('@playwright/test');
+    await expect(this.page.getByRole('menuitem', { name: noThanksRe })).toBeVisible({
+      timeout: 10_000,
+    });
+    await expect(this.page.getByRole('menuitem', { name: laterRe })).toBeVisible({
+      timeout: 10_000,
+    });
   }
 }

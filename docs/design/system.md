@@ -3,7 +3,7 @@ title: AgathaTrack design system
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-10
+last_updated: 2026-12-01
 tags: [design, tokens, system]
 ---
 
@@ -646,6 +646,20 @@ Use predictable 56px rows in this exact visible order:
 Permission-restricted destinations are omitted when the user cannot reasonably
 expect them; quiet local gating is used for private actions within an otherwise
 available destination.
+
+### 6.6.1 Guardian dashboard content order
+
+Pet Care `/pc/home` stacks sections in `PetCareOperationsDeskLayout` in this order (audit Phase 2 §11):
+
+| Order | Block |
+|---|---|
+| 1 | **Today** orientation — `PetCareTodayOrientationHeader` (`pet_care_today_orientation`): page title plus factual overdue/due-today counts from authoritative care data; `todayAllClear` when nothing needs attention |
+| 2 | **Care actions** agenda |
+| 3 | **My pets** preview rail |
+| 4 | **Away planning** when the user has active shell pets |
+| 5 | **Contextual slot** — at most one Agatha recommendation, safeguard, or milestone card below core care |
+
+Agatha recommendation cards expose **one** primary action (`Add routine`); **Later** and **No thanks** live in a labelled overflow menu (`ScreenOverflowActions`), not as peer filled buttons competing with overdue care.
 
 ### 6.7 Dashboard section header
 
