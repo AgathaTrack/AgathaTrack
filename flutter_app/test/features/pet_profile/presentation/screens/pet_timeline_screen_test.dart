@@ -307,11 +307,31 @@ void main() {
     expect(find.byKey(const Key('pet_timeline_year_2020')), findsOneWidget);
   });
 
-  testWidgets('add buttons are present in app bar and bottom', (tester) async {
+  testWidgets('add action is labelled in header on expanded width', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(buildApp(initialLocation: '/pet/pet-1/timeline'));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('pet_timeline_add_app_bar')), findsOneWidget);
+    expect(find.byKey(const Key('pet_timeline_add_header')), findsOneWidget);
+    expect(find.byKey(const Key('pet_timeline_add_bottom')), findsNothing);
+  });
+
+  testWidgets('add action is labelled in footer on compact width', (tester) async {
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(buildApp(initialLocation: '/pet/pet-1/timeline'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('pet_timeline_add_header')), findsNothing);
     expect(find.byKey(const Key('pet_timeline_add_bottom')), findsOneWidget);
   });
 }

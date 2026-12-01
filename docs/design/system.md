@@ -753,6 +753,21 @@ Shared Flutter widgets for these states live in
 | `LabelledProgress` | any wait: a progress indicator whose accessible label names what is loading (defaults to "Loading") |
 | `SupplementalStateCaption` | a dependent query that is loading or unavailable next to content that would otherwise read as "none" or "all set" (tag filters, care status, pet names); shows Retry when unavailable |
 
+### 6.11 Primary action placement (Pet Care collections)
+
+Audit Phase 2 §16 — one labelled primary creation action per screen state; secondary work lives in overflow (`ScreenOverflowActions`).
+
+| Viewport | Primary creation action |
+|---|---|
+| Compact (`width` &lt; 600) | One **labelled** sticky footer, bottom action bar, or extended FAB — never icon-only “+” as the only create affordance |
+| Medium / expanded (`width` ≥ 600) | One **labelled** control in the page header (`ExperienceShellScaffold` `contextualActions`); do not duplicate the same action in the footer |
+| App-bar icon-only | Secondary actions only (overflow, notifications bell, back) — each with tooltip and semantics |
+| Overflow | `more_vert` menu with icon **and** text per row (`ScreenOverflowActions`) |
+
+Collection screens in scope: All pets (`PetCareBottomActionBar`), Contacts, Away, Timeline, Weight, All care. Sticky/FAB controls reserve bottom safe-area padding so list tails stay visible (Away hub list uses ≥ 96 px bottom inset when FAB shows).
+
+**Decision:** UI-UX-P2-D-016 (Phase 2 §16 primary-action rule).
+
 ---
 
 ## 7. Mobile and app-store requirements
