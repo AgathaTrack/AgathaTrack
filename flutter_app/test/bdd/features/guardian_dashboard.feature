@@ -98,7 +98,7 @@ Feature: Pet Care dashboard
 
   @implemented
   @P1
-  Scenario: Mobile Pet Care home shows one product brand in the app bar
+  Scenario: Mobile Pet Care home uses light app bar without duplicate product brand
     Given I am signed in as a guardian with pets
     When I view the Pet Care dashboard at compact width
     Then I should see exactly one "AgathaTrack" brand label
