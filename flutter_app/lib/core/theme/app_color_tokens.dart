@@ -8,6 +8,7 @@ abstract final class AppColorTokens {
   static const Color background = Color(0xFFEAE8E8);
   static const Color surface = Color(0xFFFFFDFC);
   static const Color surfaceAlt = Color(0xFFF2ECE6);
+
   /// Quiet separators inside a surface (not interactive control boundaries).
   static const Color border = Color(0xFFE4DDD6);
   static const Color borderStrong = Color(0xFFD6CBC3);
