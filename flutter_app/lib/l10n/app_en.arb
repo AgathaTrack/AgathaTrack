@@ -3893,6 +3893,8 @@
   "careAgendaNothingDueToday": "Nothing due today",
   "careAgendaOrientation": "{overdue} overdue · {today} due today",
   "@careAgendaOrientation": {"placeholders": {"overdue": {"type": "int"}, "today": {"type": "int"}}},
+  "careNavAttentionBadgeSemantics": "{count, plural, =1{Care: 1 item due or overdue today} other{Care: {count} items due or overdue today}}",
+  "@careNavAttentionBadgeSemantics": {"placeholders": {"count": {"type": "int"}}},
   "careAgendaShowUpcoming": "Show upcoming care",
   "careAgendaHideUpcoming": "Hide upcoming care",
   "careAgendaCoordinationMessage": "Each pet's care for {date} is listed separately — open a pet to review.",

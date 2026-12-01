@@ -23,15 +23,15 @@ class CareItemStatusPill extends StatelessWidget {
     final (background, foreground) = switch (tone) {
       CareItemStatusTone.overdue => (
         AppColorTokens.dangerLight,
-        AppColorTokens.danger,
+        AppColorTokens.statusDangerOnTint,
       ),
       CareItemStatusTone.due => (
         AppColorTokens.petCareLight,
-        AppColorTokens.petCarePrimary,
+        AppColorTokens.statusDueOnTint,
       ),
       CareItemStatusTone.notRecorded => (
         AppColorTokens.infoLight,
-        AppColorTokens.info,
+        AppColorTokens.statusInfoOnTint,
       ),
       CareItemStatusTone.notRecordedClosed => (
         theme.colorScheme.surfaceContainerHighest,

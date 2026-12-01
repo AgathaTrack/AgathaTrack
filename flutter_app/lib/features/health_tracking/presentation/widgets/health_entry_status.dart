@@ -64,7 +64,7 @@ HealthEntryStatusTreatment healthEntryStatusTreatment(
       kind: HealthEntryStatusKind.completed,
       icon: Icons.check_circle_outline,
       foregroundColor: AppColorTokens.body,
-      iconColor: AppColorTokens.success,
+      iconColor: AppColorTokens.statusSuccessOnTint,
       backgroundColor: AppColorTokens.successLight,
     );
   }
@@ -73,7 +73,7 @@ HealthEntryStatusTreatment healthEntryStatusTreatment(
       kind: HealthEntryStatusKind.overdue,
       icon: Icons.error_outline,
       foregroundColor: AppColorTokens.body,
-      iconColor: AppColorTokens.danger,
+      iconColor: AppColorTokens.statusDangerOnTint,
       backgroundColor: AppColorTokens.dangerLight,
     );
   }
@@ -82,7 +82,7 @@ HealthEntryStatusTreatment healthEntryStatusTreatment(
       kind: HealthEntryStatusKind.dueToday,
       icon: Icons.today_outlined,
       foregroundColor: AppColorTokens.body,
-      iconColor: AppColorTokens.warning,
+      iconColor: AppColorTokens.statusWarningOnTint,
       backgroundColor: AppColorTokens.warningLight,
     );
   }
@@ -91,7 +91,7 @@ HealthEntryStatusTreatment healthEntryStatusTreatment(
       kind: HealthEntryStatusKind.dueSoon,
       icon: Icons.schedule_outlined,
       foregroundColor: AppColorTokens.body,
-      iconColor: AppColorTokens.warning,
+      iconColor: AppColorTokens.statusWarningOnTint,
       backgroundColor: AppColorTokens.warningLight,
     );
   }
@@ -121,7 +121,7 @@ HealthEntryStatusTreatment overdueStatusTreatment(ColorScheme colorScheme) {
     kind: HealthEntryStatusKind.overdue,
     icon: Icons.error_outline,
     foregroundColor: AppColorTokens.body,
-    iconColor: AppColorTokens.danger,
+    iconColor: AppColorTokens.statusDangerOnTint,
     backgroundColor: AppColorTokens.dangerLight,
   );
 }
@@ -131,7 +131,7 @@ HealthEntryStatusTreatment dueTodayStatusTreatment() {
     kind: HealthEntryStatusKind.dueToday,
     icon: Icons.today_outlined,
     foregroundColor: AppColorTokens.body,
-    iconColor: AppColorTokens.warning,
+    iconColor: AppColorTokens.statusWarningOnTint,
     backgroundColor: AppColorTokens.warningLight,
   );
 }
@@ -161,7 +161,7 @@ HealthEntryStatusTreatment completedStatusTreatment() {
     kind: HealthEntryStatusKind.completed,
     icon: Icons.check_circle_outline,
     foregroundColor: AppColorTokens.body,
-    iconColor: AppColorTokens.success,
+    iconColor: AppColorTokens.statusSuccessOnTint,
     backgroundColor: AppColorTokens.successLight,
   );
 }

@@ -3,7 +3,7 @@ title: Design tokens
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-09-04
+last_updated: 2026-12-01
 tags: [design,ui,ux]
 ---
 # Design tokens
@@ -209,11 +209,30 @@ List/tile surfaces: `Icons.event_busy_outlined` on `awayContextSurface`. Care-it
 
 | Token | Hex | Notes |
 |-------|-----|-------|
-| info | `#5C7EA6` | |
-| success | `#2B7A2E` | S2 — icons/badges/small text; not large fills |
-| successLight | `#E8F5E9` | backgrounds only; verify contrast |
-| warning | `#D6A63A` | prefer icon/badge; validate on light surfaces |
-| danger | `#A74D4A` | errors, destructive (≥4.5:1 on white, surface, background, dangerLight) |
+| info | `#5C7EA6` | icons on white/surface — not normal text on `infoLight` |
+| infoLight | `#E9EFF6` | status tint background |
+| statusInfoOnTint | `#3D5F7C` | normal text/icon on `infoLight` (Not recorded) |
+| success | `#2B7A2E` | |
+| successLight | `#E8F5E9` | status tint background |
+| statusSuccessOnTint | `#2B7A2E` | on `successLight` |
+| warning | `#D6A63A` | icons on white/surface — fails on `warningLight` |
+| warningLight | `#FFF4D8` | status tint background |
+| statusWarningOnTint | `#6B4E14` | on `warningLight` (Due / needs attention) |
+| danger | `#A74D4A` | errors on white/surface |
+| dangerLight | `#FBE9E8` | status tint background |
+| statusDangerOnTint | `#A74D4A` | on `dangerLight` (Overdue) |
+| statusDueOnTint | `#755B68` | on `petCareLight` (Due in Pet Care context) |
+
+Flutter gate: `flutter_app/test/core/theme/app_color_tokens_contrast_test.dart` measures every row above plus body-on-tint pairs used by health entry chips.
+
+### Care navigation attention badge
+
+| Token | Hex | Use |
+|-------|-----|-----|
+| careNavAttentionBadgeFill | `#FFFFFF` | badge fill on plum nav chrome (`inverse`) |
+| careNavAttentionBadgeLabel | `#573F4B` | count text (`petCareActive`) |
+
+Count source: `careActionsAttentionCountProvider` — open **Today** slots that are due today or overdue (not Due soon / Upcoming). Screen-reader label: `careNavAttentionBadgeSemantics` (due **or** overdue, not error semantics).
 
 ## Drawer grouping (v2)
 
