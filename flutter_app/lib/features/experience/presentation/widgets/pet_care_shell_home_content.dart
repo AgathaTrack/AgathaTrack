@@ -97,6 +97,7 @@ class PetCareShellHomeContent extends ConsumerWidget {
                       controller: controller,
                       previewPets: previewPets,
                       careSummary: careSummary,
+                      careEntries: entriesAsync.valueOrNull,
                     ),
                     absenceSection: shellPetIds.isNotEmpty
                         ? const PetCarePlannedAbsenceSection()

@@ -3,7 +3,7 @@ title: Pet profile decisions
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-10
+last_updated: 2026-12-01
 tags: [pet_profile, decisions]
 domain: pet_profile
 feature_id: pet-profile-decisions
@@ -292,6 +292,7 @@ gives the screen two title levels only, matching the dashboard pattern in
 | **PET-PROFILE-DECISIONS-D-002** | Weight is part of **Health & history** on pet detail, not a standalone block between sections. | Live |
 | **PET-PROFILE-DECISIONS-D-003** | Titles inside cards (`Agatha recommends`, `Weight tracking`) are a separate, quieter level and are not unified with section titles. | Live |
 | **PET-PROFILE-DECISIONS-D-004** | Section title typography follows **system.md** §2.3 (weight 700), not the legacy widget values (w800 / 1.2px tracking on `labelLarge`). | Live |
+| **PET-PROFILE-DECISIONS-D-005** | **Unified pet tile** identity and care status (UI/UX §13 #2834 P3): without a photo, show species icon on a neutral surface — not the stock dog-and-cat JPEG; semantics name the pet and species. Line 2 uses actionable copy (`{n} overdue`, **Due today**, **No care planned**, **Up to date**, **Care coming up**) from `PetTileCareSnapshot`, sentence case, up to two lines with ellipsis. Coverage: `test: flutter_app/test/features/pet_profile/presentation/widgets/pet_photo_placeholder_test.dart`, `test: flutter_app/test/features/pet_profile/presentation/widgets/pet_tile_status_line_test.dart` | Live | 2026-12-01 | #2834 P3 |
 
 **Decision log note:** **Live** on a decision row means product-agreed, not necessarily shipped in the app until linked requirements are **Live**.
 

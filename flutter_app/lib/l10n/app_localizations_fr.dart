@@ -992,6 +992,20 @@ class AppLocalizationsFr extends AppLocalizations {
   String get careStatusTimeToFollowUp => 'À suivre';
 
   @override
+  String get petTileStatusNoCarePlanned => 'Aucun soin planifié';
+
+  @override
+  String get petTileStatusUpToDate => 'À jour';
+
+  @override
+  String get petTileStatusDueToday => 'À faire aujourd\'hui';
+
+  @override
+  String petPhotoPlaceholderSemantics(String petName, String species) {
+    return 'Pas de photo pour $petName, $species';
+  }
+
+  @override
   String get careStatusAllSetBody => 'Tout ce que vous suivez est à jour.';
 
   @override
