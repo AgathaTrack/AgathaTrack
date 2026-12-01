@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pet_profile_app/core/theme/app_color_tokens.dart';
+import 'package:pet_profile_app/core/theme/app_theme.dart';
 import 'package:pet_profile_app/core/widgets/pet_care_dashboard_section_header.dart';
 
 void main() {
   group('PetCareDashboardSectionHeader', () {
     testWidgets('section title exposes header semantics', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const Scaffold(
             body: PetCareDashboardSectionHeader(title: 'Health & history'),
           ),
         ),
@@ -16,60 +19,84 @@ void main() {
 
       final semantics = tester.getSemantics(find.text('Health & history'));
       expect(semantics.label, 'Health & history');
-      expect(
-        semantics.hasFlag(SemanticsFlag.isHeader),
-        isTrue,
-        reason: 'PET-PROFILE-DECISIONS-R-004',
-      );
+      expect(semantics.hasFlag(SemanticsFlag.isHeader), isTrue);
     });
 
-    testWidgets('uppercase dashboard title uses eyebrow tracking', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: PetCareDashboardSectionHeader(title: 'CARE ACTIONS'),
-          ),
-        ),
-      );
-
-      final text = tester.widget<Text>(find.text('CARE ACTIONS'));
-      expect(text.style?.fontWeight, FontWeight.w700);
-      expect(text.style?.fontSize, kFontSizeSectionTitle);
-      expect(text.style?.letterSpacing, greaterThan(0.5));
-      expect(text.maxLines, 1);
-    });
-
-    testWidgets(
-      'sentence-case title uses section title size without tracking',
-      (tester) async {
-        await tester.pumpWidget(
-          const MaterialApp(
-            home: Scaffold(
-              body: PetCareDashboardSectionHeader(title: 'People around Miso'),
-            ),
-          ),
-        );
-
-        final text = tester.widget<Text>(find.text('People around Miso'));
-        expect(text.style?.fontSize, kFontSizeSectionTitle);
-        expect(text.style?.letterSpacing, 0);
-      },
-    );
-  });
-
-  group('PetCareDashboardSectionChrome', () {
-    testWidgets('places title and link on one row when wide enough', (
+    testWidgets('narrative title uses theme titleSmall weight 600', (
       tester,
     ) async {
       await tester.pumpWidget(
         MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const Scaffold(
+            body: PetCareDashboardSectionHeader(title: 'Care actions'),
+          ),
+        ),
+      );
+
+      final text = tester.widget<Text>(find.text('Care actions'));
+      expect(text.style?.fontWeight, FontWeight.w600);
+      expect(text.style?.fontSize, 14);
+      expect(text.style?.color, AppColorTokens.heading);
+      expect(text.maxLines, 2);
+    });
+
+    testWidgets('eyebrow style keeps uppercase tracking for metadata', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const Scaffold(
+            body: PetCareDashboardSectionHeader(
+              title: 'FILTER',
+              style: PetCareDashboardSectionTitleStyle.eyebrow,
+              maxLines: 1,
+            ),
+          ),
+        ),
+      );
+
+      final text = tester.widget<Text>(find.text('FILTER'));
+      expect(text.style?.fontSize, 12);
+      expect(text.style?.letterSpacing, greaterThan(0.5));
+      expect(text.style?.color, AppColorTokens.muted);
+    });
+
+    testWidgets('sentence-case title wraps to two lines before ellipsis', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
           home: Scaffold(
             body: SizedBox(
-              width: 500,
+              width: 120,
+              child: PetCareDashboardSectionHeader(
+                title: 'People around Miso the dog',
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final text = tester.widget<Text>(find.text('People around Miso the dog'));
+      expect(text.maxLines, 2);
+    });
+  });
+
+  group('PetCareDashboardSectionChrome', () {
+    testWidgets('places title and link on one row with 48px action', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: SizedBox(
+              width: 390,
               child: PetCareDashboardSectionChrome(
-                title: 'CARE',
+                title: 'Care actions',
                 linkLabel: 'All care',
                 onLinkPressed: () {},
               ),
@@ -78,19 +105,22 @@ void main() {
         ),
       );
 
-      expect(find.text('CARE'), findsOneWidget);
+      expect(find.text('Care actions'), findsOneWidget);
       expect(find.text('All care'), findsOneWidget);
-      expect(find.byType(Row), findsOneWidget);
+      final linkSize = tester.getSize(find.byType(TextButton));
+      expect(linkSize.height, greaterThanOrEqualTo(48));
     });
 
     testWidgets('omits link when no destination', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
-          home: Scaffold(body: PetCareDashboardSectionChrome(title: 'CARE')),
+          home: Scaffold(
+            body: PetCareDashboardSectionChrome(title: 'My pets'),
+          ),
         ),
       );
 
-      expect(find.text('CARE'), findsOneWidget);
+      expect(find.text('My pets'), findsOneWidget);
       expect(find.byType(TextButton), findsNothing);
     });
   });

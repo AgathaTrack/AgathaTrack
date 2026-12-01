@@ -393,7 +393,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get myPets => 'Mes animaux';
 
   @override
-  String get myPetsEyebrow => 'MES ANIMAUX';
+  String get myPetsEyebrow => 'Mes animaux';
 
   @override
   String get workspaceShelter => 'Refuge';
@@ -1403,7 +1403,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get careLoadError => 'Impossible de charger les soins pour le moment.';
 
   @override
-  String get careEyebrow => 'SOINS';
+  String get careEyebrow => 'Actions de soins';
 
   @override
   String get petsEyebrow => 'ANIMAUX';
@@ -7978,7 +7978,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get careContextAwayFlowTitle => 'Planifier une absence';
 
   @override
-  String get awayPlanningEyebrow => 'PLANIFICATION D\'ABSENCE';
+  String get awayPlanningEyebrow => 'Planifier une absence';
 
   @override
   String get careContextAwayDatesStepTitle => 'Quand serez-vous absent ?';

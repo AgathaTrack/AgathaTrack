@@ -153,8 +153,8 @@ Keep these EN/FR labels distinct in copy and l10n:
 |---------|----|----|---------|
 | Workspace | Pet Care | Suivi | `drawerPetCare`, `experiencePetCareView`, … |
 | Dashboard pet rail | My Pets | Mes animaux | `myPets` — **do not repurpose for workspace** |
-| Due-items block | CARE ACTIONS (eyebrow) | SOINS | `careEyebrow` |
-| Away-planning block | AWAY PLANNING (eyebrow) | PLANIFICATION D'ABSENCE | `awayPlanningEyebrow` |
+| Due-items block | Care actions | Actions de soins | `careEyebrow` |
+| Away-planning block | Away planning | Planifier une absence | `awayPlanningEyebrow` |
 | Away-planning hub link | All absences | Toutes les absences | `allAbsences` |
 | Trip screen (no custom title) | Absence | Absence | `careContextAbsenceDefaultTitle` |
 | Per-pet plan screen | {Pet}'s away plan | Plan d'absence de {Pet} | `careContextSeePetAwayPlan`, pet away plan app bar keys |

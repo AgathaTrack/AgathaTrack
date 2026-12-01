@@ -379,10 +379,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get french => 'Français';
 
   @override
-  String get myPets => 'My Pets';
+  String get myPets => 'My pets';
 
   @override
-  String get myPetsEyebrow => 'MY PETS';
+  String get myPetsEyebrow => 'My pets';
 
   @override
   String get workspaceShelter => 'Shelter';
@@ -1385,7 +1385,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get careLoadError => 'We couldn\'t load care right now.';
 
   @override
-  String get careEyebrow => 'CARE ACTIONS';
+  String get careEyebrow => 'Care actions';
 
   @override
   String get petsEyebrow => 'PETS';
@@ -7844,7 +7844,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get careContextAwayFlowTitle => 'Away planning';
 
   @override
-  String get awayPlanningEyebrow => 'AWAY PLANNING';
+  String get awayPlanningEyebrow => 'Away planning';
 
   @override
   String get careContextAwayDatesStepTitle => 'When are you away?';

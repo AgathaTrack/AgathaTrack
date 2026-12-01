@@ -38,12 +38,12 @@ export class GuardianDashboardPage {
 
   async expectTodayCareRegions(): Promise<void> {
     await expect(this.section(/My Pets|Mes animaux/i)).toBeVisible();
-    await expect(this.section(/CARE ACTIONS|SOINS/i)).toBeVisible();
+    await expect(this.section(/Care actions|Actions de soins|CARE ACTIONS|SOINS/i)).toBeVisible();
     await expect(this.section(/Fostering Sessions|Sessions d'accueil/i)).not.toBeVisible();
   }
 
   careRegion(): Locator {
-    return this.section(/CARE ACTIONS|SOINS/i);
+    return this.section(/Care actions|Actions de soins|CARE ACTIONS|SOINS/i);
   }
 
   async expectNoPendingDashboardBanner(): Promise<void> {
@@ -122,7 +122,7 @@ export class GuardianDashboardPage {
   /** Dashboard shows My Pets and Care Actions; Contacts is reached from navigation. */
   async expectMyPetsAndCareWithoutContacts(): Promise<void> {
     await expect(this.section(/My Pets|Mes animaux/i)).toBeVisible();
-    await expect(this.section(/CARE ACTIONS|SOINS/i)).toBeVisible();
+    await expect(this.section(/Care actions|Actions de soins|CARE ACTIONS|SOINS/i)).toBeVisible();
     await expect(this.section(PEOPLE_HUB_SECTION_NAME)).not.toBeVisible();
   }
 

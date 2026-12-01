@@ -797,13 +797,13 @@ abstract class AppLocalizations {
   /// No description provided for @myPets.
   ///
   /// In en, this message translates to:
-  /// **'My Pets'**
+  /// **'My pets'**
   String get myPets;
 
   /// No description provided for @myPetsEyebrow.
   ///
   /// In en, this message translates to:
-  /// **'MY PETS'**
+  /// **'My pets'**
   String get myPetsEyebrow;
 
   /// No description provided for @workspaceShelter.
@@ -2423,7 +2423,7 @@ abstract class AppLocalizations {
   /// No description provided for @careEyebrow.
   ///
   /// In en, this message translates to:
-  /// **'CARE ACTIONS'**
+  /// **'Care actions'**
   String get careEyebrow;
 
   /// No description provided for @petsEyebrow.
@@ -13690,7 +13690,7 @@ abstract class AppLocalizations {
   /// No description provided for @awayPlanningEyebrow.
   ///
   /// In en, this message translates to:
-  /// **'AWAY PLANNING'**
+  /// **'Away planning'**
   String get awayPlanningEyebrow;
 
   /// No description provided for @careContextAwayDatesStepTitle.
