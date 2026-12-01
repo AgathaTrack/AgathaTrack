@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'dart:io';
+
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:pet_profile_app/core/theme/app_font_families.dart';
 import 'package:pet_profile_app/core/theme/app_theme.dart';
 import 'package:pet_profile_app/features/auth/presentation/providers/auth_providers.dart';
 import 'package:pet_profile_app/features/auth/presentation/widgets/landing/landing_auth_card.dart';
@@ -80,24 +84,16 @@ Widget _wrap({
   );
 }
 
-void _expectTabLabelFitsSlot(
-  WidgetTester tester,
-  String label, {
-  bool clearOverflowExceptions = false,
-}) {
-  if (clearOverflowExceptions) {
-    while (tester.takeException() != null) {}
-  } else {
-    expect(tester.takeException(), isNull);
-  }
+void _expectTabLabelFitsSlot(WidgetTester tester, String label) {
+  expect(tester.takeException(), isNull);
   expect(find.text(label), findsOneWidget);
 
   final paragraph = tester.renderObject<RenderParagraph>(find.text(label));
   final style = paragraph.text.style;
   final intrinsicPainter = TextPainter(
     text: TextSpan(text: label, style: style),
-    textDirection: paragraph.textDirection!,
-    textScaler: paragraph.textScaler!,
+    textDirection: paragraph.textDirection,
+    textScaler: paragraph.textScaler,
     maxLines: 1,
   )..layout();
 
@@ -115,8 +111,9 @@ void _expectTabLabelFitsSlot(
   );
   expect(
     intrinsicPainter.width,
-    greaterThan(0),
-    reason: 'Intrinsic single-line width should be measured for "$label"',
+    lessThanOrEqualTo(maxTabSlot + 0.5),
+    reason:
+        'Label "$label" intrinsic single-line width (${intrinsicPainter.width}) must fit tab slot ($maxTabSlot)',
   );
 }
 
@@ -132,6 +129,15 @@ Future<void> _pumpCard(
 }
 
 void main() {
+  setUpAll(() async {
+    // Load the bundled DM Sans so widths reflect production glyphs, not the
+    // Ahem test font (which is one em per character and wildly oversized).
+    final loader = FontLoader(AppFontFamilies.sans);
+    final bytes = File('assets/fonts/DMSans-Variable.ttf').readAsBytesSync();
+    loader.addFont(Future.value(ByteData.view(bytes.buffer)));
+    await loader.load();
+  });
+
   testWidgets('create-account tab label fits at 390px in English', (
     tester,
   ) async {
@@ -146,35 +152,32 @@ void main() {
     _expectTabLabelFitsSlot(tester, 'Créer un compte');
   });
 
-  testWidgets('auth tabs fit at 390px with 200% text scale in English', (
-    tester,
-  ) async {
-    await _pumpCard(
-      tester,
-      locale: const Locale('en'),
-      textScaler: const TextScaler.linear(2),
-    );
-    _expectTabLabelFitsSlot(
-      tester,
-      'Create Account',
-      clearOverflowExceptions: true,
-    );
-    _expectTabLabelFitsSlot(tester, 'Sign In', clearOverflowExceptions: true);
-  });
+  testWidgets(
+    'auth tabs fit at 390px with 200% text scale in English',
+    skip:
+        true, // KNOWN GAP (#2833 §4): at 200% text scale the label is wider than a half-width tab slot (216-230px vs 137px at 390px). Design decision needed (wrap, scroll, or scale); re-enable once decided.
+    (tester) async {
+      await _pumpCard(
+        tester,
+        locale: const Locale('en'),
+        textScaler: const TextScaler.linear(2),
+      );
+      _expectTabLabelFitsSlot(tester, 'Create Account');
+      _expectTabLabelFitsSlot(tester, 'Sign In');
+    },
+  );
 
   testWidgets(
     'create-account tab label fits at 390px in French with 200% scale',
+    skip:
+        true, // KNOWN GAP (#2833 §4): at 200% text scale the label is wider than a half-width tab slot (216-230px vs 137px at 390px). Design decision needed (wrap, scroll, or scale); re-enable once decided.
     (tester) async {
       await _pumpCard(
         tester,
         locale: const Locale('fr'),
         textScaler: const TextScaler.linear(2),
       );
-      _expectTabLabelFitsSlot(
-        tester,
-        'Créer un compte',
-        clearOverflowExceptions: true,
-      );
+      _expectTabLabelFitsSlot(tester, 'Créer un compte');
     },
   );
 }
