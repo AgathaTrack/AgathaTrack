@@ -79,7 +79,7 @@ Feature: Health Tracking
     When the user navigates to the health dashboard
     And the user selects group by "Due Date"
     Then entries should be grouped into "Overdue", "Today", "This Week", and "Later" sections
-    And future entries should show their next due date in "dd/mm/yy" format
+    And future entries should show their next due date as a locale-aware calendar label with a four-digit year when needed
 
   @P1
   Scenario: Grouping entries by pet

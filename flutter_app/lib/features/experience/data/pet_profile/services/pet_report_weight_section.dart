@@ -1,11 +1,13 @@
 import 'package:pet_profile_app/core/theme/pdf_report_tokens.dart';
+import 'package:pet_profile_app/core/utils/calendar_date.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:intl/intl.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 import 'package:pet_profile_app/features/weight_tracking/weight_tracking.dart';
 
 class PetWeightSectionBuilder {
-  static final DateFormat _chartDateFormat = DateFormat('dd/MMM/yy');
+  static String _chartAxisLabel(DateTime date, {String? locale}) =>
+      formatCalendarDateChartAxis(date, locale: locale);
 
   static List<pw.Widget> build(
     List<WeightEntry> entries,
@@ -48,8 +50,9 @@ class PetWeightSectionBuilder {
               ),
               yAxis: pw.FixedAxis(
                 _chartDateLabels(sorted),
-                format: (v) => _chartDateFormat.format(
+                format: (v) => _chartAxisLabel(
                   DateTime.fromMillisecondsSinceEpoch(v.toInt()),
+                  locale: l.localeName,
                 ),
                 textStyle: const pw.TextStyle(
                   fontSize: 7,

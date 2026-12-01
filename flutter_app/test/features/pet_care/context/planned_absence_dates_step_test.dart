@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 import 'package:pet_profile_app/features/pet_care/context/presentation/widgets/planned_absence_dates_step.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
@@ -13,6 +14,10 @@ Widget _wrapDatesStep(PlannedAbsenceDatesStep child) {
 }
 
 void main() {
+  setUpAll(() async {
+    await initializeDateFormatting('en_GB');
+  });
+
   test('formatRangeDisplay shows dash when dates are missing', () {
     final l = lookupAppLocalizations(const Locale('en'));
 

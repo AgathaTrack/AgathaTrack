@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:pet_profile_app/core/theme/app_color_tokens.dart';
 import 'package:pet_profile_app/core/theme/app_theme.dart';
 import 'package:pet_profile_app/features/health_tracking/domain/entities/health_entry.dart';
@@ -8,17 +8,23 @@ import 'package:pet_profile_app/features/health_tracking/presentation/widgets/he
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 
 void main() {
+  setUpAll(() async {
+    await initializeDateFormatting('en_GB');
+  });
+
   final l = lookupAppLocalizations(const Locale('en'));
   final date = DateTime(2026, 1, 1);
   final colorScheme = AppTheme.lightTheme.colorScheme;
 
-  test('formatHealthEntryStatusDate uses dd MMM yy', () {
-    expect(
-      formatHealthEntryStatusDate(date),
-      DateFormat('dd MMM yy').format(date),
-    );
-    expect(formatHealthEntryStatusDate(date), '01 Jan 26');
-  });
+  test(
+    'formatHealthEntryStatusDate uses compact calendar without two-digit year',
+    () {
+      expect(
+        formatHealthEntryStatusDate(date, locale: 'en', reference: date),
+        '1 Jan',
+      );
+    },
+  );
 
   test('formatHealthEntryStatusLine shows doneOn for completed entries', () {
     final entry = HealthEntry(
@@ -32,7 +38,12 @@ void main() {
       nextDueDate: DateTime(9999, 12, 31),
     );
 
-    expect(formatHealthEntryStatusLine(entry, l), l.doneOn('01 Jan 26'));
+    expect(
+      formatHealthEntryStatusLine(entry, l),
+      l.doneOn(
+        formatHealthEntryStatusDate(date, locale: 'en', reference: date),
+      ),
+    );
   });
 
   test('formatHealthEntryStatusLine shows due date without labels', () {
@@ -46,7 +57,14 @@ void main() {
       nextDueDate: DateTime(2026, 3, 15),
     );
 
-    expect(formatHealthEntryStatusLine(entry, l), '15 Mar 26');
+    expect(
+      formatHealthEntryStatusLine(entry, l),
+      formatHealthEntryStatusDate(
+        entry.nextDueDate!,
+        locale: 'en',
+        reference: DateTime(2026, 6, 1),
+      ),
+    );
   });
 
   group('healthEntryStatusTreatment', () {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:pet_profile_app/core/theme/app_theme.dart';
 import 'package:pet_profile_app/features/care_item/domain/care_occurrence.dart';
 import 'package:pet_profile_app/features/care_item/domain/occurrence_detail.dart';
@@ -26,6 +27,10 @@ CareOccurrence _occ({
 }
 
 void main() {
+  setUpAll(() async {
+    await initializeDateFormatting('en_GB');
+  });
+
   testWidgets('shows recorded line for done with name', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -44,7 +49,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.textContaining('Recorded 03 Nov 26 at 22:07 by Frederique Prevost'),
+      find.textContaining('Recorded 3 Nov at 22:07 by Frederique Prevost'),
       findsOneWidget,
     );
     expect(

@@ -632,6 +632,19 @@ available destination.
 | Trailing action | `PetCareDashboardSectionLink` — minimum **48×48** logical px; row `crossAxisAlignment: center` for title/action alignment |
 | Pet detail sections | Same chrome; horizontal inset `16px`; title gap `10px` (`kPetDetailSectionTitleGap`) |
 
+### 6.7.1 Calendar date presentation
+
+| Variant | API (`calendar_date.dart` / `care_instant_format.dart`) | When |
+|---|---|---|
+| Wire | `toCalendarDateString` | API only — never presentation copy |
+| Numeric | `formatCalendarDateDisplay` | Pickers, planned-absence ranges, form preview |
+| Full | `formatCalendarDateFull` | Profile medium dates, chart tooltips, PDF tables |
+| Compact | `formatHealthEntryStatusDate`, `formatCalendarDateCompact` | Care due/history lines; four-digit year when not the current year |
+| Chart axis | `formatCalendarDateChartAxis` | Weight chart and PDF sparkline axes |
+| Instant | `formatCarePresentationDateTime` | Recorded attribution (date + 24h time) |
+
+English uses `en_GB` day-first numeric order; French uses `fr_FR`. **Never** show a two-digit year or raw ISO in user-facing care UI.
+
 ### 6.8 Notifications
 
 | Property | Specification |
