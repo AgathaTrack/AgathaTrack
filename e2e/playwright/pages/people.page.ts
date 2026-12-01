@@ -120,8 +120,10 @@ export class PeoplePage {
     await dismissConsentBannerIfPresent(this.page);
     await waitForFlutterRoutePattern(this.page, /\/pc\/people(?:\?|$)/, 30_000);
     await refreshFlutterAccessibility(this.page);
+    // Primary root suppresses duplicate hub title in the app bar (P7).
     await this.page
-      .getByText(/^Contacts$|^People$|^Personnes$|^Autour de vos animaux$/i)
+      .locator('[flt-semantics-identifier="people_hub_search_field"]')
+      .or(this.page.getByRole('searchbox'))
       .first()
       .waitFor({ timeout: 30_000 });
   }
