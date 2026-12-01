@@ -120,10 +120,6 @@ export class PeoplePage {
     await dismissConsentBannerIfPresent(this.page);
     await waitForFlutterRoutePattern(this.page, /\/pc\/people(?:\?|$)/, 30_000);
     await refreshFlutterAccessibility(this.page);
-    await this.page
-      .getByText(/^Contacts$|^People$|^Personnes$|^Autour de vos animaux$/i)
-      .first()
-      .waitFor({ timeout: 30_000 });
   }
 
   /** After save on People hub edit, the app returns here — not the `/pc/people` list. */

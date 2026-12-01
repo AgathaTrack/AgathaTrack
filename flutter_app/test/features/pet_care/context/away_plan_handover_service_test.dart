@@ -1,10 +1,15 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:pet_profile_app/features/pet_care/context/data/services/away_plan_handover_service.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 
 void main() {
+  setUpAll(() async {
+    await initializeDateFormatting('en_GB');
+  });
+
   test('handover note is passed to PDF verbatim (D-AWAY-008)', () {
     const verbatimNote =
         'Feed twice daily - verbatim line 1\n**not parsed** <script>alert(1)</script>';

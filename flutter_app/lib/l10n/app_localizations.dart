@@ -797,13 +797,13 @@ abstract class AppLocalizations {
   /// No description provided for @myPets.
   ///
   /// In en, this message translates to:
-  /// **'My Pets'**
+  /// **'My pets'**
   String get myPets;
 
   /// No description provided for @myPetsEyebrow.
   ///
   /// In en, this message translates to:
-  /// **'MY PETS'**
+  /// **'My pets'**
   String get myPetsEyebrow;
 
   /// No description provided for @workspaceShelter.
@@ -2423,7 +2423,7 @@ abstract class AppLocalizations {
   /// No description provided for @careEyebrow.
   ///
   /// In en, this message translates to:
-  /// **'CARE ACTIONS'**
+  /// **'Care actions'**
   String get careEyebrow;
 
   /// No description provided for @petsEyebrow.
@@ -2516,17 +2516,47 @@ abstract class AppLocalizations {
   /// **'Dashboard'**
   String get dashboardNavLabel;
 
+  /// No description provided for @dashboardNavLabelShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get dashboardNavLabelShort;
+
   /// No description provided for @careNavLabel.
   ///
   /// In en, this message translates to:
   /// **'Care'**
   String get careNavLabel;
 
+  /// No description provided for @careNavLabelShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Care'**
+  String get careNavLabelShort;
+
   /// No description provided for @peopleNavLabel.
   ///
   /// In en, this message translates to:
   /// **'Contacts'**
   String get peopleNavLabel;
+
+  /// No description provided for @peopleNavLabelShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Contacts'**
+  String get peopleNavLabelShort;
+
+  /// No description provided for @petsNavLabelShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Pets'**
+  String get petsNavLabelShort;
+
+  /// No description provided for @accountNavLabelShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get accountNavLabelShort;
 
   /// No description provided for @careDueTab.
   ///
@@ -13690,7 +13720,7 @@ abstract class AppLocalizations {
   /// No description provided for @awayPlanningEyebrow.
   ///
   /// In en, this message translates to:
-  /// **'AWAY PLANNING'**
+  /// **'Away planning'**
   String get awayPlanningEyebrow;
 
   /// No description provided for @careContextAwayDatesStepTitle.
@@ -16429,6 +16459,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{overdue} overdue · {today} due today'**
   String careAgendaOrientation(int overdue, int today);
+
+  /// No description provided for @careNavAttentionBadgeSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Care: 1 item due or overdue today} other{Care: {count} items due or overdue today}}'**
+  String careNavAttentionBadgeSemantics(int count);
 
   /// No description provided for @careAgendaShowUpcoming.
   ///

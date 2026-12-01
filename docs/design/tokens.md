@@ -3,7 +3,7 @@ title: Design tokens
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-09-04
+last_updated: 2026-12-02
 tags: [design,ui,ux]
 ---
 # Design tokens
@@ -21,9 +21,24 @@ Canonical **colour tables** for AgathaTrack. Full component and layout spec: [`s
 | surfaceAlt | `#F2ECE6` | grouped sections (drawer, forms — not Pet Care care UI) |
 | petCareCollection | `#F5F1F2` | Pet Care collection groups (care lists, profile prompts) |
 | petCareCollectionDivider | `#FFFFFF` | hairline dividers inside collection groups |
-| border | `#E4DDD6` | dividers, outlines |
-| borderStrong | `#D6CBC3` | emphasis borders |
+| border | `#E4DDD6` | quiet **separators** inside a surface — not resting input/card boundaries |
+| borderStrong | `#D6CBC3` | legacy emphasis hairlines; prefer boundary tokens for controls |
 | shadow | `rgba(31,41,55,0.08)` | elevation shadows |
+
+### Boundary tokens (control edges, WCAG 3:1)
+
+Measured gate: `flutter_app/test/core/theme/app_color_tokens_contrast_test.dart` (non-text group) + `AppBoundaryBorders` in `app_boundary_borders.dart`.
+
+| Token | Hex | Use |
+|-------|-----|-----|
+| boundaryInputRest | `#8B7B71` | resting input border on `surface` |
+| boundaryInputHover | `#766058` | hover/emphasis control border (`outlineVariant`) |
+| boundaryInputFocus | `#755B68` | 2px focused input border |
+| boundaryInputError | `#A74D4A` | 2px validation border |
+| boundaryCard | `#8B7B71` | standard card / `SurfaceModule` on `background` |
+| boundaryFocusRing | `rgba(117,91,104,0.16)` | 3px halo via `AppFormFieldShell` + `AppBoundaryBorders.focusHalo()` |
+
+Care collection groups (`petCareCollection`) use **surface contrast** plus white inset dividers — no outer card border (see `system.md` §6.5).
 
 ## Approved landing direction
 
@@ -85,6 +100,22 @@ Google CDN at runtime.
 Use the serif face for emotional orientation and major statements, not for
 forms or operational labels. Uppercase labels are compact, bold, and
 letter-spaced; avoid applying that treatment to paragraphs or error messages.
+
+#### Flutter `TextTheme` mapping (authenticated UI)
+
+Implemented in `flutter_app/lib/core/theme/app_product_typography.dart` and wired through `AppTheme.lightTheme`.
+
+| Design token (`system.md` §2.2) | Material role | px / line | Weight |
+|---------------------------------|---------------|-----------|--------|
+| `font-size-2xl` page title | `headlineLarge` | 24 / 32 | 600 |
+| `font-size-xl` card title | `headlineMedium` | 20 / 28 | 600 |
+| `font-size-lg` emphasis | `headlineSmall`, `titleLarge` | 18 / 26 | 500–600 |
+| `font-size-base` body, inputs | `bodyLarge`, `labelLarge` | 16 / 24 | 400–500 |
+| `font-size-sm` secondary body | `bodyMedium` | 14 / 20 | 400 |
+| `font-size-xs` metadata, helper | `bodySmall`, `labelSmall` | 12 / 16 | 500 |
+| Landing/auth display | `displayLarge` / `Medium` / `Small` | 40–56 | 400 (Instrument Serif) |
+
+Display roles use Instrument Serif; all other roles use DM Sans. Prefer these theme styles over literal `fontSize` on audited Pet Care surfaces.
 
 ### Landing layout and shape
 
@@ -177,7 +208,14 @@ Used for “Suggested by Agatha” routine proposals and related guidance — no
 | agathaMessageSurface | `#E6F2F2` | suggestion card fill (= `landingTealSoft`) |
 | agathaMessageBorder | `#D9E5E1` | suggestion card border (= `landingLine`) |
 
-Body copy on suggestion cards uses foundation **body** (`#374151`). Accept, Why, and secondary text actions on Agatha suggestion cards use **agathaTealAction** (not `petCarePrimary` plum).
+Body copy on suggestion cards uses foundation **body** (`#374151`). **Add routine** / record actions use an **outlined** control with **agathaTealAction** border and label on `surface` fill — not a filled button (page plum stays the only filled primary). Why and dismiss actions remain text buttons in **agathaTealAction**.
+
+## Profile fact chips (pet detail metadata)
+
+| Token | Hex | Use |
+|-------|-----|-----|
+| profileFactChipSurface | `#F2ECE6` (= `surfaceAlt`) | breed, sex, age, weight chip fill |
+| profileFactChipInk | `#374151` (= `body`) | chip icon and label |
 
 ## Away planning context (user-declared trip)
 
@@ -194,11 +232,30 @@ List/tile surfaces: `Icons.event_busy_outlined` on `awayContextSurface`. Care-it
 
 | Token | Hex | Notes |
 |-------|-----|-------|
-| info | `#5C7EA6` | |
-| success | `#2B7A2E` | S2 — icons/badges/small text; not large fills |
-| successLight | `#E8F5E9` | backgrounds only; verify contrast |
-| warning | `#D6A63A` | prefer icon/badge; validate on light surfaces |
-| danger | `#A74D4A` | errors, destructive (≥4.5:1 on white, surface, background, dangerLight) |
+| info | `#5C7EA6` | icons on white/surface — not normal text on `infoLight` |
+| infoLight | `#E9EFF6` | status tint background |
+| statusInfoOnTint | `#3D5F7C` | normal text/icon on `infoLight` (Not recorded) |
+| success | `#2B7A2E` | |
+| successLight | `#E8F5E9` | status tint background |
+| statusSuccessOnTint | `#2B7A2E` | on `successLight` |
+| warning | `#D6A63A` | icons on white/surface — fails on `warningLight` |
+| warningLight | `#FFF4D8` | status tint background |
+| statusWarningOnTint | `#6B4E14` | on `warningLight` (Due / needs attention) |
+| danger | `#A74D4A` | errors on white/surface |
+| dangerLight | `#FBE9E8` | status tint background |
+| statusDangerOnTint | `#A74D4A` | on `dangerLight` (Overdue) |
+| statusDueOnTint | `#755B68` | on `petCareLight` (Due in Pet Care context) |
+
+Flutter gate: `flutter_app/test/core/theme/app_color_tokens_contrast_test.dart` measures every row above plus body-on-tint pairs used by health entry chips.
+
+### Care navigation attention badge
+
+| Token | Hex | Use |
+|-------|-----|-----|
+| careNavAttentionBadgeFill | `#FFFFFF` | badge fill on plum nav chrome (`inverse`) |
+| careNavAttentionBadgeLabel | `#573F4B` | count text (`petCareActive`) |
+
+Count source: `careActionsAttentionCountProvider` — open **Today** slots that are due today or overdue (not Due soon / Upcoming). Screen-reader label: `careNavAttentionBadgeSemantics` (due **or** overdue, not error semantics).
 
 ## Drawer grouping (v2)
 

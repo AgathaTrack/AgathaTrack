@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/widgets/form/app_form_field_shell.dart';
 import '../../../../l10n/app_localizations.dart';
 
 class HubSearchField extends StatefulWidget {
@@ -18,11 +19,13 @@ class HubSearchField extends StatefulWidget {
 
 class _HubSearchFieldState extends State<HubSearchField> {
   late final TextEditingController _controller;
+  late final FocusNode _focusNode;
 
   @override
   void initState() {
     super.initState();
     _controller = TextEditingController(text: widget.query);
+    _focusNode = FocusNode();
   }
 
   @override
@@ -35,6 +38,7 @@ class _HubSearchFieldState extends State<HubSearchField> {
 
   @override
   void dispose() {
+    _focusNode.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -44,16 +48,19 @@ class _HubSearchFieldState extends State<HubSearchField> {
     final l = AppLocalizations.of(context)!;
     return Semantics(
       label: l.peopleHubSearchHint,
-      child: TextField(
-        key: const Key('people_list_search'),
-        controller: _controller,
-        decoration: InputDecoration(
-          hintText: l.peopleHubSearchHint,
-          prefixIcon: const Icon(Icons.search),
-          border: const OutlineInputBorder(),
-          isDense: true,
+      child: AppFormFieldShell(
+        focusNode: _focusNode,
+        child: TextField(
+          key: const Key('people_list_search'),
+          focusNode: _focusNode,
+          controller: _controller,
+          decoration: InputDecoration(
+            hintText: l.peopleHubSearchHint,
+            prefixIcon: const Icon(Icons.search),
+            isDense: true,
+          ),
+          onChanged: widget.onQueryChanged,
         ),
-        onChanged: widget.onQueryChanged,
       ),
     );
   }

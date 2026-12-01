@@ -393,7 +393,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get myPets => 'Mes animaux';
 
   @override
-  String get myPetsEyebrow => 'MES ANIMAUX';
+  String get myPetsEyebrow => 'Mes animaux';
 
   @override
   String get workspaceShelter => 'Refuge';
@@ -1403,7 +1403,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get careLoadError => 'Impossible de charger les soins pour le moment.';
 
   @override
-  String get careEyebrow => 'SOINS';
+  String get careEyebrow => 'Actions de soins';
 
   @override
   String get petsEyebrow => 'ANIMAUX';
@@ -1459,10 +1459,25 @@ class AppLocalizationsFr extends AppLocalizations {
   String get dashboardNavLabel => 'Tableau de bord';
 
   @override
+  String get dashboardNavLabelShort => 'Accueil';
+
+  @override
   String get careNavLabel => 'Soins';
 
   @override
+  String get careNavLabelShort => 'Soins';
+
+  @override
   String get peopleNavLabel => 'Personnes';
+
+  @override
+  String get peopleNavLabelShort => 'Contacts';
+
+  @override
+  String get petsNavLabelShort => 'Animaux';
+
+  @override
+  String get accountNavLabelShort => 'Compte';
 
   @override
   String careDueTab(int count) {
@@ -7978,7 +7993,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get careContextAwayFlowTitle => 'Planifier une absence';
 
   @override
-  String get awayPlanningEyebrow => 'PLANIFICATION D\'ABSENCE';
+  String get awayPlanningEyebrow => 'Planifier une absence';
 
   @override
   String get careContextAwayDatesStepTitle => 'Quand serez-vous absent ?';
@@ -9649,6 +9664,17 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String careAgendaOrientation(int overdue, int today) {
     return '$overdue en retard · $today à faire aujourd\'hui';
+  }
+
+  @override
+  String careNavAttentionBadgeSemantics(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Actions : $count soins à faire ou en retard aujourd\'hui',
+      one: 'Actions : 1 soin à faire ou en retard aujourd\'hui',
+    );
+    return '$_temp0';
   }
 
   @override

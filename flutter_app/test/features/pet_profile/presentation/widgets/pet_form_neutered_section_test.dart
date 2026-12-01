@@ -234,7 +234,7 @@ void main() {
       expect(data.flagsCollection.isButton, isTrue);
       expect(data.hasAction(SemanticsAction.tap), isTrue);
       expect(data.label, contains('Date'));
-      expect(data.label, contains('Mar 12, 2024'));
+      expect(data.label, contains('12 Mar 2024'));
       expect(data.label, isNot(contains('Neutered')));
     });
 

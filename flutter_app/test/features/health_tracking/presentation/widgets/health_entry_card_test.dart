@@ -2,9 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:intl/intl.dart';
-
 import 'package:pet_profile_app/core/providers/api_base_url_provider.dart';
+import 'package:pet_profile_app/core/utils/care_instant_format.dart';
 import 'package:pet_profile_app/features/health_tracking/domain/entities/health_entry.dart';
 import 'package:pet_profile_app/features/health_tracking/presentation/widgets/health_entry_card.dart';
 import 'package:pet_profile_app/features/pet_profile/domain/entities/pet.dart';
@@ -12,7 +11,8 @@ import 'package:pet_profile_app/l10n/app_localizations.dart';
 
 void main() {
   group('HealthEntryCard', () {
-    final dateFormat = DateFormat('dd MMM yy');
+    String statusDate(DateTime date) =>
+        formatHealthEntryStatusDate(date, locale: 'en');
 
     Widget buildCard(HealthEntry entry, {VoidCallback? onMarkTaken, Pet? pet}) {
       return ProviderScope(
@@ -91,10 +91,7 @@ void main() {
       await tester.pumpWidget(buildCard(futureEntry));
       await tester.pumpAndSettle();
 
-      expect(
-        find.text(dateFormat.format(futureEntry.nextDueDate!)),
-        findsOneWidget,
-      );
+      expect(find.text(statusDate(futureEntry.nextDueDate!)), findsOneWidget);
       expect(find.textContaining('Due in'), findsNothing);
       expect(find.textContaining('Due '), findsNothing);
     });
@@ -108,10 +105,7 @@ void main() {
       await tester.pumpWidget(buildCard(tomorrowEntry));
       await tester.pumpAndSettle();
 
-      expect(
-        find.text(dateFormat.format(tomorrowEntry.nextDueDate!)),
-        findsOneWidget,
-      );
+      expect(find.text(statusDate(tomorrowEntry.nextDueDate!)), findsOneWidget);
       expect(find.text('Due tomorrow'), findsNothing);
     });
 
@@ -135,10 +129,7 @@ void main() {
       await tester.pumpWidget(buildCard(overdueEntry));
       await tester.pumpAndSettle();
 
-      expect(
-        find.text(dateFormat.format(overdueEntry.nextDueDate!)),
-        findsOneWidget,
-      );
+      expect(find.text(statusDate(overdueEntry.nextDueDate!)), findsOneWidget);
       expect(find.text('Overdue'), findsNothing);
     });
 
@@ -151,10 +142,7 @@ void main() {
       await tester.pumpWidget(buildCard(dueTodayEntry));
       await tester.pumpAndSettle();
 
-      expect(
-        find.text(dateFormat.format(dueTodayEntry.nextDueDate!)),
-        findsOneWidget,
-      );
+      expect(find.text(statusDate(dueTodayEntry.nextDueDate!)), findsOneWidget);
       expect(find.textContaining('Due today'), findsNothing);
     });
 
@@ -174,7 +162,9 @@ void main() {
         nextDueDate: DateTime(9999, 12, 31),
       );
       final l = lookupAppLocalizations(const Locale('en'));
-      final expected = l.doneOn(dateFormat.format(completedOn));
+      final expected = l.doneOn(
+        formatHealthEntryStatusDate(completedOn, locale: 'en'),
+      );
 
       await tester.pumpWidget(buildCard(completedEntry));
       await tester.pumpAndSettle();

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:pet_profile_app/core/utils/calendar_date.dart';
 import 'package:pet_profile_app/features/health_tracking/data/models/health_entry_model.dart';
 import 'package:pet_profile_app/features/health_tracking/data/models/health_history_model.dart';
@@ -11,6 +12,11 @@ import 'package:pet_profile_app/features/weight_tracking/data/models/weight_entr
 import '../../helpers/calendar_date_field_expectations.dart';
 
 void main() {
+  setUpAll(() async {
+    await initializeDateFormatting('en_GB');
+    await initializeDateFormatting('fr_FR');
+  });
+
   group(
     'calendar date field inventory (docs/architecture/calendar-dates.md)',
     () {

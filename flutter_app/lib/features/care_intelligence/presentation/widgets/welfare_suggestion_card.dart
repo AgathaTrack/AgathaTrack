@@ -55,7 +55,7 @@ class _WelfareSuggestionCardState extends ConsumerState<WelfareSuggestionCard> {
             const SizedBox(height: 8),
             Text(copy.title, style: theme.textTheme.titleSmall),
             const SizedBox(height: 12),
-            FilledButton(
+            OutlinedButton(
               key: Key(copy.recordButtonKey),
               onPressed: _loading || !widget.canRecord
                   ? null

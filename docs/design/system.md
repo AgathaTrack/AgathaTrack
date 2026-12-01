@@ -358,8 +358,13 @@ all elevated cards.
 | `shadow-xl` | high-priority floating overlay only |
 | `shadow-inner` | optional read-only inset field / preview |
 
-Cards default to **no shadow** and a 1px border. Use stronger elevation only
-for overlays that must visibly sit above the current task.
+Cards default to **no shadow** and a 1px **boundary** (`color-border` →
+`boundaryCard` in `tokens.md`, ≥3:1 on canvas). Use stronger elevation only for
+overlays that must visibly sit above the current task.
+
+**Care collection groups** (`petCareCollection` inset lists) group rows by fill
+plus spacing — no 1px card border. Standard bordered modules use `SurfaceModule`
+or themed `Card`.
 
 ---
 
@@ -467,16 +472,16 @@ plus accessible label. The persistent notification bell is an allowed example.
 | Background | `color-bg-secondary` |
 | Text | `color-text-body`, `font-size-base` |
 | Placeholder | `color-text-secondary` |
-| Border | `1px color-border` |
+| Border | `1px` resting `boundaryInputRest` (`tokens.md`) |
 | Radius | `radius-lg` |
 | Label gap | `8px` |
 | Helper/error gap | `4px` |
 
 | State | Exact treatment |
 |---|---|
-| Resting | `1px color-border` |
-| Hover | `1px color-border-strong` on pointer devices |
-| Focus | `2px color-primary` border + `3px color-focus-ring` halo |
+| Resting | `1px boundaryInputRest` (theme `InputDecorationTheme`) |
+| Hover | `1px boundaryInputHover` on pointer devices (`outlineVariant`) |
+| Focus | `2px boundaryInputFocus` border + `3px boundaryFocusRing` halo (`AppFormFieldShell` or equivalent) |
 | Filled | same as resting; never remove label |
 | Error | `2px color-error` border; error icon and `font-size-sm` error text |
 | Disabled | `color-bg-tertiary` fill, `color-text-disabled`, no hover |
@@ -501,7 +506,9 @@ the control below must stay full width (e.g. neutered Yes/No/Unknown).
 | Checkbox / radio | 24px visual control inside a 48px target; selected fill is contextual primary |
 | Switch | 52 × 32px visual track inside a 48px high row; selected track is contextual primary |
 | Chips | 32px visual height, 48px target when interactive, `radius-full` |
-| Segmented control | 48px minimum height; selected state uses subtle surface, primary text, and non-colour selection cue |
+| Segmented control | 48px minimum height; selected state uses `surface` on `surfaceAlt` track, `petCareActive` label ink, optional check icon (`AppSegmentedControlTheme` in `AppTheme.segmentedButtonTheme`) — not organisation teal |
+| Profile fact chip | Non-interactive metadata on pet detail: `profileFactChipSurface` + `profileFactChipInk` (`PetInfoChip`) — not `secondaryContainer` |
+| Agatha suggestion primary CTA | Outlined teal action on suggestion cards (`AgathaMessageCardShell.suggestionActionsTheme`) — not a filled competing primary |
 
 Use a label adjacent to each control. Do not use a switch for a decision that
 requires confirmation or has destructive consequences.
@@ -513,7 +520,7 @@ requires confirmation or has destructive consequences.
 | Property | Specification |
 |---|---|
 | Background | `color-bg-secondary` |
-| Border | `1px color-border` |
+| Border | `1px boundaryCard` on canvas; collection fills may omit border |
 | Radius | `radius-xl` |
 | Padding | `spacing-card-padding` (`16px`) |
 | Shadow | none by default |
@@ -540,19 +547,44 @@ what can be tapped.
 
 ### 6.6 Navigation
 
-#### Root app bar
+#### Pet Care responsive shell
+
+Pet Care has **no drawer or hamburger** on the guardian workspace. Five primary
+destinations share the same information architecture at every breakpoint:
+
+| Width | Chrome |
+|---|---|
+| &lt;600px (compact) | Light app bar (`color-bg-primary`) + **labelled** bottom navigation (`navLabelShort` l10n) |
+| 600–839px (medium) | Light content chrome + **labelled** navigation rail (`pet_care_navigation_rail.dart`) |
+| ≥840px (expanded) | Light content chrome + **labelled** sidebar (`pet_care_navigation_sidebar.dart`) |
+
+| Property | Rule |
+|---|---|
+| Primary roots | `/pc/home`, `/pc/pets`, `/pc/events`, `/pc/people`, `/account` — **no Back** |
+| Sub-screens | Back (or Close) + left-aligned title; notification bell persists |
+| Plum | Selection/accent on nav indicators — not full-height chrome fill |
+| Trailing | 48px notification bell on every shell surface |
+
+Implementation: `experience_shell_scaffold.dart`, `pet_care_primary_destinations.dart`.
+
+#### Task / full-screen form app bars
+
+Creation and edit flows use a **plain left-aligned title** (no `AppLogoTitle`):
+Back, contextual overflow when needed, minimum 48px targets.
+
+#### Root app bar (non–Pet Care / legacy)
 
 | Property | Specification |
 |---|---|
 | Height | 64px plus safe-area inset |
 | Background | `color-bg-secondary` |
 | Border | bottom `1px color-border` when content scrolls under |
-| Leading | 48px hamburger target |
+| Leading | 48px hamburger where a section drawer applies |
 | Centre | concise context/brand area |
 | Trailing | 48px notification bell target |
 
-Root surfaces use a hamburger. Sub-screens use a back control. Do not add a
-generic Home control, top-level tab strip, or duplicate notification centre.
+Sub-screens use a back control. Do not add a generic Home control, top-level tab
+strip, or duplicate notification centre.
 
 #### Sub-screen back navigation (`returnTo`)
 
@@ -615,7 +647,30 @@ Permission-restricted destinations are omitted when the user cannot reasonably
 expect them; quiet local gating is used for private actions within an otherwise
 available destination.
 
-### 6.7 Notifications
+### 6.7 Dashboard section header
+
+| Part | Rule |
+|---|---|
+| Component | `PetCareDashboardSectionChrome` + `PetCareDashboardSectionHeader` in `core/widgets/pet_care_dashboard_section_header.dart` |
+| Narrative titles | Sentence case from l10n (`My pets`, `Care actions`, `Away planning`, `People around {pet}`); `AppProductTypography.sectionNarrativeTitle` (`titleSmall` w600, heading colour); wrap to **2 lines** before ellipsis |
+| Eyebrow titles | Uppercase metadata only via `PetCareDashboardSectionTitleStyle.eyebrow` |
+| Trailing action | `PetCareDashboardSectionLink` — minimum **48×48** logical px; row `crossAxisAlignment: center` for title/action alignment |
+| Pet detail sections | Same chrome; horizontal inset `16px`; title gap `10px` (`kPetDetailSectionTitleGap`) |
+
+### 6.7.1 Calendar date presentation
+
+| Variant | API (`calendar_date.dart` / `care_instant_format.dart`) | When |
+|---|---|---|
+| Wire | `toCalendarDateString` | API only — never presentation copy |
+| Numeric | `formatCalendarDateDisplay` | Pickers, planned-absence ranges, form preview |
+| Full | `formatCalendarDateFull` | Profile medium dates, chart tooltips, PDF tables |
+| Compact | `formatHealthEntryStatusDate`, `formatCalendarDateCompact` | Care due/history lines; four-digit year when not the current year |
+| Chart axis | `formatCalendarDateChartAxis` | Weight chart and PDF sparkline axes |
+| Instant | `formatCarePresentationDateTime` | Recorded attribution (date + 24h time) |
+
+English uses `en_GB` day-first numeric order; French uses `fr_FR`. **Never** show a two-digit year or raw ISO in user-facing care UI.
+
+### 6.8 Notifications
 
 | Property | Specification |
 |---|---|
@@ -630,7 +685,7 @@ Care and Organisation are filters within one unified panel. Urgent items use a
 semantic label and icon, not a red badge alone. Preserve focus on open and
 return it to the bell on close.
 
-### 6.8 Status badges and chips
+### 6.9 Status badges and chips
 
 | Status | Background | Text/icon | Required supporting cue |
 |---|---:|---:|---|

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_boundary_borders.dart';
 import '../theme/app_color_tokens.dart';
 
 /// Bordered white module for profile sections (People around {pet}, etc.).
@@ -17,7 +18,7 @@ class SurfaceModule extends StatelessWidget {
   final EdgeInsets margin;
   final String? semanticLabel;
 
-  static const double cornerRadius = 16;
+  static const double cornerRadius = AppBoundaryBorders.cardRadius;
 
   @override
   Widget build(BuildContext context) {
@@ -25,10 +26,7 @@ class SurfaceModule extends StatelessWidget {
       padding: margin,
       child: Material(
         color: AppColorTokens.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(cornerRadius),
-          side: const BorderSide(color: AppColorTokens.border),
-        ),
+        shape: AppBoundaryBorders.cardOnCanvas(),
         clipBehavior: Clip.antiAlias,
         child: Padding(padding: padding, child: child),
       ),

@@ -4,6 +4,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../../../../core/theme/pdf_report_tokens.dart';
+import '../../../../../core/utils/calendar_date.dart';
 import '../../../../../l10n/app_localizations.dart';
 
 class AwayPlanHandoverPetSection {
@@ -68,7 +69,7 @@ class AwayPlanHandoverService {
     required AppLocalizations l,
   }) async {
     final pdf = pw.Document(title: document.title, author: 'AgathaTrack');
-    final dateFormat = DateFormat('MMM d, yyyy');
+    final dateFormat = calendarDatePdfFormat(l.localeName);
     final generatedAt = DateTime.now();
 
     pdf.addPage(

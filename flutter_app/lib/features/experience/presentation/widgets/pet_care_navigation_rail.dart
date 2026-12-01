@@ -45,15 +45,13 @@ class PetCareNavigationRail extends ConsumerWidget {
             color: Theme.of(context).colorScheme.onSurfaceVariant,
             size: 24,
           ),
-          selectedLabelTextStyle: const TextStyle(
-            color: AppColorTokens.petCarePrimary,
-            fontWeight: FontWeight.w700,
-            fontSize: 11,
-          ),
-          unselectedLabelTextStyle: TextStyle(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-            fontSize: 11,
-          ),
+          selectedLabelTextStyle: Theme.of(context).textTheme.labelSmall
+              ?.copyWith(
+                color: AppColorTokens.petCarePrimary,
+                fontWeight: FontWeight.w700,
+              ),
+          unselectedLabelTextStyle: Theme.of(context).textTheme.labelSmall
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
           minWidth: width,
           minExtendedWidth: width,
           useIndicator: true,

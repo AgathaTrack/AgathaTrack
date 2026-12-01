@@ -20,7 +20,7 @@ void main() {
     expect(shape.side.color, AppColorTokens.agathaMessageBorder);
   });
 
-  testWidgets('themeSuggestionActions styles filled and text buttons', (
+  testWidgets('themeSuggestionActions styles outlined and text buttons', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -31,9 +31,8 @@ void main() {
             themeSuggestionActions: true,
             child: Column(
               children: [
-                FilledButton(onPressed: () {}, child: const Text('Accept')),
+                OutlinedButton(onPressed: () {}, child: const Text('Accept')),
                 TextButton(onPressed: () {}, child: const Text('Why')),
-                OutlinedButton(onPressed: () {}, child: const Text('Why')),
               ],
             ),
           ),
@@ -41,25 +40,23 @@ void main() {
       ),
     );
 
-    final filledContext = tester.element(find.byType(FilledButton));
-    expect(
-      Theme.of(
-        filledContext,
-      ).filledButtonTheme.style?.backgroundColor?.resolve({}),
-      AppColorTokens.agathaTealAction,
-    );
-
-    final textContext = tester.element(find.byType(TextButton));
-    expect(
-      Theme.of(textContext).textButtonTheme.style?.foregroundColor?.resolve({}),
-      AppColorTokens.agathaTealAction,
-    );
-
     final outlinedContext = tester.element(find.byType(OutlinedButton));
     expect(
       Theme.of(
         outlinedContext,
       ).outlinedButtonTheme.style?.foregroundColor?.resolve({}),
+      AppColorTokens.agathaTealAction,
+    );
+    expect(
+      Theme.of(
+        outlinedContext,
+      ).outlinedButtonTheme.style?.backgroundColor?.resolve({}),
+      AppColorTokens.surface,
+    );
+
+    final textContext = tester.element(find.byType(TextButton));
+    expect(
+      Theme.of(textContext).textButtonTheme.style?.foregroundColor?.resolve({}),
       AppColorTokens.agathaTealAction,
     );
   });

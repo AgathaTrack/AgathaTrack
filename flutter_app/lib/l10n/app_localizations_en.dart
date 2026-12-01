@@ -379,10 +379,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get french => 'Français';
 
   @override
-  String get myPets => 'My Pets';
+  String get myPets => 'My pets';
 
   @override
-  String get myPetsEyebrow => 'MY PETS';
+  String get myPetsEyebrow => 'My pets';
 
   @override
   String get workspaceShelter => 'Shelter';
@@ -1385,7 +1385,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get careLoadError => 'We couldn\'t load care right now.';
 
   @override
-  String get careEyebrow => 'CARE ACTIONS';
+  String get careEyebrow => 'Care actions';
 
   @override
   String get petsEyebrow => 'PETS';
@@ -1441,10 +1441,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dashboardNavLabel => 'Dashboard';
 
   @override
+  String get dashboardNavLabelShort => 'Home';
+
+  @override
   String get careNavLabel => 'Care';
 
   @override
+  String get careNavLabelShort => 'Care';
+
+  @override
   String get peopleNavLabel => 'Contacts';
+
+  @override
+  String get peopleNavLabelShort => 'Contacts';
+
+  @override
+  String get petsNavLabelShort => 'Pets';
+
+  @override
+  String get accountNavLabelShort => 'Account';
 
   @override
   String careDueTab(int count) {
@@ -7844,7 +7859,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get careContextAwayFlowTitle => 'Away planning';
 
   @override
-  String get awayPlanningEyebrow => 'AWAY PLANNING';
+  String get awayPlanningEyebrow => 'Away planning';
 
   @override
   String get careContextAwayDatesStepTitle => 'When are you away?';
@@ -9493,6 +9508,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String careAgendaOrientation(int overdue, int today) {
     return '$overdue overdue · $today due today';
+  }
+
+  @override
+  String careNavAttentionBadgeSemantics(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Care: $count items due or overdue today',
+      one: 'Care: 1 item due or overdue today',
+    );
+    return '$_temp0';
   }
 
   @override

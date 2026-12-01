@@ -49,7 +49,7 @@ void main() {
     await tester.pumpWidget(buildSection(pets: pets));
     await tester.pumpAndSettle();
 
-    expect(find.text('My Pets'), findsOneWidget);
+    expect(find.text('My pets'), findsOneWidget);
     expect(find.text('Buddy'), findsOneWidget);
     expect(find.text('Whiskers'), findsOneWidget);
     expect(find.byType(Wrap), findsOneWidget);
@@ -144,7 +144,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final myPetsSemantics = tester.getSemantics(
-        find.bySemanticsLabel('My Pets').first,
+        find.bySemanticsLabel('My pets').first,
       );
       expect(
         myPetsSemantics.hasFlag(SemanticsFlag.isHeader),
@@ -168,7 +168,7 @@ void main() {
       );
 
       expect(find.byType(UnifiedPetTile), findsNWidgets(count));
-      expect(find.text('MY PETS'), findsOneWidget);
+      expect(find.text('My pets'), findsOneWidget);
       expect(find.text('All pets'), findsOneWidget);
       expect(find.text('Add Pet'), findsOneWidget);
       expect(tester.takeException(), isNull);
