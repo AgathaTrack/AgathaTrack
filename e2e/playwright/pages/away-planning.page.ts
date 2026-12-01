@@ -286,6 +286,13 @@ export class AwayPlanningPage {
     );
     await expect(async () => {
       await refreshFlutterAccessibility(this.page);
+      const loadError = this.page.getByText(
+        /Could not load this away plan|Impossible de charger ce plan d'absence/i,
+      );
+      if (await loadError.isVisible().catch(() => false)) {
+        await this.page.getByRole('button', { name: /^Retry$|^Réessayer$/i }).click();
+        await refreshFlutterAccessibility(this.page);
+      }
       await expect(semanticsKey(this.page, `away_plan_pet_header_${petId}`).first()).toBeVisible();
     }).toPass({ timeout: 60_000 });
   }
