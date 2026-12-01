@@ -26,8 +26,8 @@ class PlannedAbsenceDatesStep extends StatelessWidget {
   }) {
     if (startsOn == null || endsOn == null) return '—';
     return l.petTimelineDateRange(
-      formatCalendarDateDisplay(startsOn),
-      formatCalendarDateDisplay(endsOn),
+      formatCalendarDateDisplay(startsOn, locale: l.localeName),
+      formatCalendarDateDisplay(endsOn, locale: l.localeName),
     );
   }
 
