@@ -2543,6 +2543,16 @@
   "notificationKindAll": "Tout",
   "notificationKindCare": "Soins",
   "notificationKindOrganisation": "Organisation",
+  "notificationKindRelationship": "Contacts",
+  "notificationKindUpdate": "Mise à jour",
+  "notificationKindAccountSecurity": "Sécurité du compte",
+  "notificationKindSuggestion": "Suggestion",
+  "notificationProductAnnouncementsTitle": "Mise à jour produit",
+  "notificationProductAnnouncementsDismiss": "Fermer les annonces",
+  "notificationProductAnnouncementsSummary": "{count} mises à jour produit",
+  "@notificationProductAnnouncementsSummary": {
+    "placeholders": { "count": { "type": "int" } }
+  },
   "notificationInboxTabActivity": "Activité",
   "notificationInboxTabForYou": "Pour vous",
   "notificationNeedsResponse": "Réponse attendue",

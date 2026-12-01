@@ -12127,6 +12127,48 @@ abstract class AppLocalizations {
   /// **'Organisation'**
   String get notificationKindOrganisation;
 
+  /// No description provided for @notificationKindRelationship.
+  ///
+  /// In en, this message translates to:
+  /// **'People'**
+  String get notificationKindRelationship;
+
+  /// No description provided for @notificationKindUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get notificationKindUpdate;
+
+  /// No description provided for @notificationKindAccountSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Account security'**
+  String get notificationKindAccountSecurity;
+
+  /// No description provided for @notificationKindSuggestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggestion'**
+  String get notificationKindSuggestion;
+
+  /// No description provided for @notificationProductAnnouncementsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Product update'**
+  String get notificationProductAnnouncementsTitle;
+
+  /// No description provided for @notificationProductAnnouncementsDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss announcements'**
+  String get notificationProductAnnouncementsDismiss;
+
+  /// No description provided for @notificationProductAnnouncementsSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} product updates'**
+  String notificationProductAnnouncementsSummary(int count);
+
   /// No description provided for @notificationInboxTabActivity.
   ///
   /// In en, this message translates to:
