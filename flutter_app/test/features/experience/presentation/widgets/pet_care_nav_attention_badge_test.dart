@@ -11,26 +11,22 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: const Scaffold(
-          body: PetCareNavAttentionBadge(
-            count: 0,
-            child: Icon(Icons.event),
-          ),
+          body: PetCareNavAttentionBadge(count: 0, child: Icon(Icons.event)),
         ),
       ),
     );
     expect(find.byKey(const Key('pet_care_nav_attention_badge')), findsNothing);
   });
 
-  testWidgets('shows contextual badge colors when count positive', (tester) async {
+  testWidgets('shows contextual badge colors when count positive', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: const Scaffold(
-          body: PetCareNavAttentionBadge(
-            count: 3,
-            child: Icon(Icons.event),
-          ),
+          body: PetCareNavAttentionBadge(count: 3, child: Icon(Icons.event)),
         ),
       ),
     );

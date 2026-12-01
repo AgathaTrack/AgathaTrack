@@ -72,7 +72,7 @@ void main() {
       expect(treatment.kind, HealthEntryStatusKind.overdue);
       expect(treatment.backgroundColor, AppColorTokens.dangerLight);
       expect(treatment.foregroundColor, AppColorTokens.body);
-      expect(treatment.resolvedIconColor, AppColorTokens.danger);
+      expect(treatment.resolvedIconColor, AppColorTokens.statusDangerOnTint);
     });
 
     test('due today uses warning foreground on subtle warning background', () {
@@ -83,7 +83,7 @@ void main() {
       expect(treatment.kind, HealthEntryStatusKind.dueToday);
       expect(treatment.backgroundColor, AppColorTokens.warningLight);
       expect(treatment.foregroundColor, AppColorTokens.body);
-      expect(treatment.resolvedIconColor, AppColorTokens.warning);
+      expect(treatment.resolvedIconColor, AppColorTokens.statusWarningOnTint);
     });
 
     test('completed uses success foreground on subtle success background', () {
@@ -103,7 +103,7 @@ void main() {
       expect(treatment.kind, HealthEntryStatusKind.completed);
       expect(treatment.backgroundColor, AppColorTokens.successLight);
       expect(treatment.foregroundColor, AppColorTokens.body);
-      expect(treatment.resolvedIconColor, AppColorTokens.success);
+      expect(treatment.resolvedIconColor, AppColorTokens.statusSuccessOnTint);
     });
   });
 

@@ -5,31 +5,19 @@ import 'package:pet_profile_app/core/theme/app_theme.dart';
 
 /// Every documented status text/icon pair on its tint background (tokens.md).
 final _statusTextPairs = <(Color foreground, Color background, String label)>[
-  (
-    AppColorTokens.statusDangerOnTint,
-    AppColorTokens.dangerLight,
-    'overdue',
-  ),
+  (AppColorTokens.statusDangerOnTint, AppColorTokens.dangerLight, 'overdue'),
   (
     AppColorTokens.statusWarningOnTint,
     AppColorTokens.warningLight,
     'due-warning',
   ),
-  (
-    AppColorTokens.statusSuccessOnTint,
-    AppColorTokens.successLight,
-    'success',
-  ),
+  (AppColorTokens.statusSuccessOnTint, AppColorTokens.successLight, 'success'),
   (
     AppColorTokens.statusInfoOnTint,
     AppColorTokens.infoLight,
     'info-not-recorded',
   ),
-  (
-    AppColorTokens.statusDueOnTint,
-    AppColorTokens.petCareLight,
-    'due-pet-care',
-  ),
+  (AppColorTokens.statusDueOnTint, AppColorTokens.petCareLight, 'due-pet-care'),
   (AppColorTokens.body, AppColorTokens.dangerLight, 'body-on-dangerLight'),
   (AppColorTokens.body, AppColorTokens.warningLight, 'body-on-warningLight'),
 ];
