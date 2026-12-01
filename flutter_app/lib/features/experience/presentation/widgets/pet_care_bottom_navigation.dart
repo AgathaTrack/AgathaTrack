@@ -9,9 +9,6 @@ import '../screens/pet_care/care_actions_attention_provider.dart';
 import 'pet_care_nav_attention_badge.dart';
 
 /// Primary Guardian destinations on compact and touch-first screens.
-///
-/// Shelter switching stays in the shared drawer; this bar only exposes the
-/// Guardian work a person performs most often.
 class PetCareBottomNavigation extends ConsumerWidget {
   const PetCareBottomNavigation({super.key, required this.currentLocation});
 
@@ -19,8 +16,8 @@ class PetCareBottomNavigation extends ConsumerWidget {
 
   static const compactBreakpoint = PetCarePrimaryDestinations.compactBreakpoint;
 
-  /// Icon size for compact bottom bar (labels hidden; icons carry the affordance).
-  static const bottomNavIconSize = 28.0;
+  /// Icon size when the bar shows text labels (fits 390px EN/FR).
+  static const bottomNavIconSize = 22.0;
 
   static bool isCompact(double width) =>
       PetCarePrimaryDestinations.isCompact(width);
@@ -33,6 +30,7 @@ class PetCareBottomNavigation extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
     final attentionCount = ref.watch(careActionsAttentionCountProvider);
     final destinations = PetCarePrimaryDestinations.destinations();
     return SafeArea(
@@ -41,18 +39,20 @@ class PetCareBottomNavigation extends ConsumerWidget {
         key: const Key('pet_care_bottom_navigation'),
         type: BottomNavigationBarType.fixed,
         currentIndex: PetCarePrimaryDestinations.indexFor(currentLocation),
-        backgroundColor: AppColorTokens.petCarePrimary,
-        selectedItemColor: AppColorTokens.inverse,
-        unselectedItemColor: AppColorTokens.petCareLight,
-        showSelectedLabels: false,
-        showUnselectedLabels: false,
+        backgroundColor: AppColorTokens.surface,
+        selectedItemColor: AppColorTokens.petCarePrimary,
+        unselectedItemColor: theme.colorScheme.onSurfaceVariant,
+        selectedFontSize: 11,
+        unselectedFontSize: 11,
+        showSelectedLabels: true,
+        showUnselectedLabels: true,
         onTap: (index) => context.go(PetCarePrimaryDestinations.routes[index]),
         items: [
           for (final destination in destinations)
             BottomNavigationBarItem(
               icon: _BottomNavDestinationIcon(
                 destination: destination,
-                label: destination.labelBuilder(l),
+                label: destination.shortLabelBuilder(l),
                 selected: false,
                 attentionCount: destination.route == '/pc/events'
                     ? attentionCount
@@ -60,13 +60,13 @@ class PetCareBottomNavigation extends ConsumerWidget {
               ),
               activeIcon: _BottomNavDestinationIcon(
                 destination: destination,
-                label: destination.labelBuilder(l),
+                label: destination.shortLabelBuilder(l),
                 selected: true,
                 attentionCount: destination.route == '/pc/events'
                     ? attentionCount
                     : 0,
               ),
-              label: destination.labelBuilder(l),
+              label: destination.shortLabelBuilder(l),
             ),
         ],
       ),
@@ -99,7 +99,7 @@ class _BottomNavDestinationIcon extends StatelessWidget {
       label: label,
       child: SizedBox(
         width: 48,
-        height: 48,
+        height: 40,
         child: Center(
           child: PetCareNavAttentionBadge(
             count: attentionCount,

@@ -131,7 +131,12 @@ class _PetFormScreenState extends ConsumerState<PetFormScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: AppLogoTitle(title: _formTitle(l)),
+          title: Text(
+            _formTitle(l),
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             tooltip: l.goBack,

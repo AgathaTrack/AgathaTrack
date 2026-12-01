@@ -2516,17 +2516,47 @@ abstract class AppLocalizations {
   /// **'Dashboard'**
   String get dashboardNavLabel;
 
+  /// No description provided for @dashboardNavLabelShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get dashboardNavLabelShort;
+
   /// No description provided for @careNavLabel.
   ///
   /// In en, this message translates to:
   /// **'Care'**
   String get careNavLabel;
 
+  /// No description provided for @careNavLabelShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Care'**
+  String get careNavLabelShort;
+
   /// No description provided for @peopleNavLabel.
   ///
   /// In en, this message translates to:
   /// **'Contacts'**
   String get peopleNavLabel;
+
+  /// No description provided for @peopleNavLabelShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Contacts'**
+  String get peopleNavLabelShort;
+
+  /// No description provided for @petsNavLabelShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Pets'**
+  String get petsNavLabelShort;
+
+  /// No description provided for @accountNavLabelShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get accountNavLabelShort;
 
   /// No description provided for @careDueTab.
   ///

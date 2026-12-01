@@ -29,11 +29,25 @@ class PetFormEditLoadGate extends ConsumerWidget {
 
     return petAsync.when(
       loading: () => Scaffold(
-        appBar: AppBar(title: AppLogoTitle(title: title)),
+        appBar: AppBar(
+          title: Text(
+            title,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
         body: const Center(child: CircularProgressIndicator()),
       ),
       error: (e, _) => Scaffold(
-        appBar: AppBar(title: AppLogoTitle(title: title)),
+        appBar: AppBar(
+          title: Text(
+            title,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
         body: Center(child: Text(l.petNotFound)),
       ),
       data: (pet) {

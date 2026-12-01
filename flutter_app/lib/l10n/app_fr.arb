@@ -563,8 +563,13 @@
     }
   },
   "dashboardNavLabel": "Tableau de bord",
+  "dashboardNavLabelShort": "Accueil",
   "careNavLabel": "Soins",
+  "careNavLabelShort": "Soins",
   "peopleNavLabel": "Personnes",
+  "peopleNavLabelShort": "Contacts",
+  "petsNavLabelShort": "Animaux",
+  "accountNavLabelShort": "Compte",
   "careDueTab": "À faire {count}",
   "@careDueTab": { "placeholders": { "count": { "type": "int" } } },
   "careSoonTab": "Bientôt",

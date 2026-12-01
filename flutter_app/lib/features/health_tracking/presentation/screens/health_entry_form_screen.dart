@@ -146,6 +146,7 @@ class _HealthEntryFormScreenState extends ConsumerState<HealthEntryFormScreen> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
     final form = ref.watch(healthEntryFormControllerProvider(_params));
     final isPhone =
         AppFormBreakpoints.layoutForWidth(MediaQuery.sizeOf(context).width) ==
@@ -191,10 +192,13 @@ class _HealthEntryFormScreenState extends ConsumerState<HealthEntryFormScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: AppLogoTitle(
-            title: form.isEdit
+          title: Text(
+            form.isEdit
                 ? l.editEntry
                 : (form.isRecordMode ? l.recordHealthEntry : l.addHealthEntry2),
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
           ),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),

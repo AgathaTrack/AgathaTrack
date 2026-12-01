@@ -547,19 +547,44 @@ what can be tapped.
 
 ### 6.6 Navigation
 
-#### Root app bar
+#### Pet Care responsive shell
+
+Pet Care has **no drawer or hamburger** on the guardian workspace. Five primary
+destinations share the same information architecture at every breakpoint:
+
+| Width | Chrome |
+|---|---|
+| &lt;600px (compact) | Light app bar (`color-bg-primary`) + **labelled** bottom navigation (`navLabelShort` l10n) |
+| 600–839px (medium) | Light content chrome + **labelled** navigation rail (`pet_care_navigation_rail.dart`) |
+| ≥840px (expanded) | Light content chrome + **labelled** sidebar (`pet_care_navigation_sidebar.dart`) |
+
+| Property | Rule |
+|---|---|
+| Primary roots | `/pc/home`, `/pc/pets`, `/pc/events`, `/pc/people`, `/account` — **no Back** |
+| Sub-screens | Back (or Close) + left-aligned title; notification bell persists |
+| Plum | Selection/accent on nav indicators — not full-height chrome fill |
+| Trailing | 48px notification bell on every shell surface |
+
+Implementation: `experience_shell_scaffold.dart`, `pet_care_primary_destinations.dart`.
+
+#### Task / full-screen form app bars
+
+Creation and edit flows use a **plain left-aligned title** (no `AppLogoTitle`):
+Back, contextual overflow when needed, minimum 48px targets.
+
+#### Root app bar (non–Pet Care / legacy)
 
 | Property | Specification |
 |---|---|
 | Height | 64px plus safe-area inset |
 | Background | `color-bg-secondary` |
 | Border | bottom `1px color-border` when content scrolls under |
-| Leading | 48px hamburger target |
+| Leading | 48px hamburger where a section drawer applies |
 | Centre | concise context/brand area |
 | Trailing | 48px notification bell target |
 
-Root surfaces use a hamburger. Sub-screens use a back control. Do not add a
-generic Home control, top-level tab strip, or duplicate notification centre.
+Sub-screens use a back control. Do not add a generic Home control, top-level tab
+strip, or duplicate notification centre.
 
 #### Sub-screen back navigation (`returnTo`)
 
