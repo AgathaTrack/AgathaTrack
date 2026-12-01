@@ -79,7 +79,7 @@ Deferred: first-connection tour; `/g/*` legacy removal.
 
 | ID | Decision | Status | Phase |
 |----|----------|--------|-------|
-| **NAV-D-PATH-001** | Flutter web uses **path URL strategy** (`usePathUrlStrategy`) with server `index.html` fallback for app routes. Legacy `/#/…` links are rewritten to canonical paths in `index.html` before bootstrap. Playwright helpers navigate by path (`flutterGotoUrl`). Post-login deep-link preservation and refresh semantics continue in follow-up PRs (#2834 P5). | In delivery | 2026-12-01 · #2834 P5 |
+| **NAV-D-PATH-001** | Flutter web uses **path URL strategy** (`usePathUrlStrategy`) with server `index.html` fallback for app routes. Legacy `/#/…` links are rewritten to canonical paths in `index.html` before bootstrap. Playwright helpers navigate by path (`flutterGotoUrl`). Web session restore starts `isLoading` so deep paths are not dropped before HttpOnly refresh; unsigned protected routes encode `returnTo` on `/landing` and resolve via `shellReturnTo`. | In delivery | 2026-12-01 · #2834 P5 |
 
 ## J — Shelter primary navigation (2026-09)
 
