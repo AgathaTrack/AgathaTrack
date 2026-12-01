@@ -494,6 +494,14 @@ Expose a tooltip plus an `AlertDialog` on activate; keyboard focus and Enter mus
 the dialog. Place on the field label row via `AppFormLabeledField.labelTrailing` when
 the control below must stay full width (e.g. neutered Yes/No/Unknown).
 
+**Field helper and error:** `AppFormLabeledField` may show optional `helperText`
+(muted body) or `errorText` (error colour) under the control after interaction;
+`errorText` takes precedence over `helperText`.
+
+**Save prerequisites:** When Save stays disabled, `AppFormActionsBar` may show a
+concise `saveBlockedReason` above the action row so prerequisites stay discoverable
+without showing premature field-level errors.
+
 ### 6.4 Selection controls
 
 | Component | Specification |

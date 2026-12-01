@@ -2204,6 +2204,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get formDiscard => 'Discard';
 
   @override
+  String get formSaveBlockedNoChanges => 'Make a change to save.';
+
+  @override
+  String get formSaveBlockedSelectPet => 'Select at least one pet to save.';
+
+  @override
+  String get formSaveBlockedNameRequired => 'Enter a name to save.';
+
+  @override
   String get petFormUnsavedTitle => 'Discard changes?';
 
   @override

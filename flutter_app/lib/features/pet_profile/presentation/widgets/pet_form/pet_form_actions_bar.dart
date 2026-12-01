@@ -22,9 +22,15 @@ class PetFormActionsBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
+    final blockedReason = isEditing && !isDirty && !isLoading
+        ? l.formSaveBlockedNoChanges
+        : null;
+
     return AppFormActionsBar(
       isLoading: isLoading,
       isDirty: isDirty,
+      canSave: !isLoading && (!isEditing || isDirty),
+      saveBlockedReason: blockedReason,
       onSave: onSave,
       onCancel: onCancel,
       saveLabel: isEditing ? l.petFormSaveChanges : l.savePet,
@@ -53,10 +59,16 @@ class PetFormStickyActionsBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
+    final blockedReason = isEditing && !isDirty && !isLoading
+        ? l.formSaveBlockedNoChanges
+        : null;
+
     return AppFormStickyActionsBar(
       stickyKey: const Key('pet_form_sticky_actions'),
       isLoading: isLoading,
       isDirty: isDirty,
+      canSave: !isLoading && (!isEditing || isDirty),
+      saveBlockedReason: blockedReason,
       onSave: onSave,
       onCancel: onCancel,
       saveLabel: isEditing ? l.petFormSaveChanges : l.savePet,

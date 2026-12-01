@@ -3889,6 +3889,24 @@ abstract class AppLocalizations {
   /// **'Discard'**
   String get formDiscard;
 
+  /// Hint when Save stays disabled because the form has no edits yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a change to save.'**
+  String get formSaveBlockedNoChanges;
+
+  /// Hint when Save stays disabled until a pet is selected.
+  ///
+  /// In en, this message translates to:
+  /// **'Select at least one pet to save.'**
+  String get formSaveBlockedSelectPet;
+
+  /// Hint when Save stays disabled until a required name field is filled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name to save.'**
+  String get formSaveBlockedNameRequired;
+
   /// No description provided for @petFormUnsavedTitle.
   ///
   /// In en, this message translates to:
