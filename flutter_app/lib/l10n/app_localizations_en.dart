@@ -1441,10 +1441,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dashboardNavLabel => 'Dashboard';
 
   @override
+  String get dashboardNavLabelShort => 'Home';
+
+  @override
   String get careNavLabel => 'Care';
 
   @override
+  String get careNavLabelShort => 'Care';
+
+  @override
   String get peopleNavLabel => 'Contacts';
+
+  @override
+  String get peopleNavLabelShort => 'Contacts';
+
+  @override
+  String get petsNavLabelShort => 'Pets';
+
+  @override
+  String get accountNavLabelShort => 'Account';
 
   @override
   String careDueTab(int count) {

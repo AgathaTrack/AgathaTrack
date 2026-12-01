@@ -638,8 +638,13 @@
     }
   },
   "dashboardNavLabel": "Dashboard",
+  "dashboardNavLabelShort": "Home",
   "careNavLabel": "Care",
+  "careNavLabelShort": "Care",
   "peopleNavLabel": "Contacts",
+  "peopleNavLabelShort": "Contacts",
+  "petsNavLabelShort": "Pets",
+  "accountNavLabelShort": "Account",
   "careDueTab": "Due {count}",
   "@careDueTab": { "placeholders": { "count": { "type": "int" } } },
   "careSoonTab": "Soon",
