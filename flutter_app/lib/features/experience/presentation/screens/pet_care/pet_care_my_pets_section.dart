@@ -274,22 +274,20 @@ class _PetCarePetRail extends StatelessWidget {
     required double tileWidth,
     required double tileHeight,
   }) {
-    final careStatus = careSummary == null
-        ? CareStatus.allSet
-        : petCareStatusFor(pet, careSummary!);
-    final statusLine = resolvePetTileStatusLine(
-      l: l,
-      pet: pet,
-      context: PetTileContext.petCare,
-      careStatus: careStatus,
-      careSnapshot: careSummary != null && careEntries != null
-          ? petTileCareSnapshotForPet(
+    final PetTileStatusLineData? statusLine =
+        careSummary == null || careEntries == null
+        ? const PetTileStatusLineData(label: '')
+        : resolvePetTileStatusLine(
+            l: l,
+            pet: pet,
+            context: PetTileContext.petCare,
+            careStatus: petCareStatusFor(pet, careSummary!),
+            careSnapshot: petTileCareSnapshotForPet(
               pet: pet,
               careSummary: careSummary!,
               entries: careEntries!,
-            )
-          : null,
-    );
+            ),
+          );
     return UnifiedPetTile(
       pet: pet,
       width: tileWidth,
