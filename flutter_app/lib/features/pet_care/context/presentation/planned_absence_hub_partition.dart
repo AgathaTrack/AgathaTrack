@@ -24,8 +24,7 @@ class PlannedAbsenceHubTimeline {
   final List<PlannedAbsence> upcoming;
   final List<PlannedAbsence> past;
 
-  bool get isEmpty =>
-      inProgress.isEmpty && upcoming.isEmpty && past.isEmpty;
+  bool get isEmpty => inProgress.isEmpty && upcoming.isEmpty && past.isEmpty;
 }
 
 class PlannedAbsenceHubPartition {

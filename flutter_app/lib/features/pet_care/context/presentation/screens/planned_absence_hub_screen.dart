@@ -138,43 +138,43 @@ class _HubList extends StatelessWidget {
     if (absences.isEmpty) return const [];
     final timeline = PlannedAbsenceHubPartition.partitionTimeline(absences);
     final blocks = <Widget>[
-    if (topSpacer) const SizedBox(height: 24),
-    Semantics(
-      identifier: headingKey,
-      label: title,
-      header: true,
-      container: true,
-      child: ExcludeSemantics(
-        child: Text(
-          title,
-          key: Key(headingKey),
-          style: Theme.of(
-            context,
-          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+      if (topSpacer) const SizedBox(height: 24),
+      Semantics(
+        identifier: headingKey,
+        label: title,
+        header: true,
+        container: true,
+        child: ExcludeSemantics(
+          child: Text(
+            title,
+            key: Key(headingKey),
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+          ),
         ),
       ),
-    ),
-    const SizedBox(height: 8),
-    ..._timelineSection(
-      context,
-      l,
-      label: l.careContextHubActiveNow,
-      absences: timeline.inProgress,
-    ),
-    ..._timelineSection(
-      context,
-      l,
-      label: l.careContextHubUpcoming,
-      absences: timeline.upcoming,
-    ),
-    ..._timelineSection(
-      context,
-      l,
-      label: l.careContextHubPast,
-      absences: timeline.past,
-      subdued: true,
-    ),
-  ];
+      const SizedBox(height: 8),
+      ..._timelineSection(
+        context,
+        l,
+        label: l.careContextHubActiveNow,
+        absences: timeline.inProgress,
+      ),
+      ..._timelineSection(
+        context,
+        l,
+        label: l.careContextHubUpcoming,
+        absences: timeline.upcoming,
+      ),
+      ..._timelineSection(
+        context,
+        l,
+        label: l.careContextHubPast,
+        absences: timeline.past,
+        subdued: true,
+      ),
+    ];
     return blocks;
   }
 

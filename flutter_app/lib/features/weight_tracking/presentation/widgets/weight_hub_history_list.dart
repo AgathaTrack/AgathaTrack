@@ -41,11 +41,7 @@ class WeightHubHistoryList extends ConsumerWidget {
         );
         final older = index + 1 < entries.length ? entries[index + 1] : null;
         final deltaLabel = older != null
-            ? formatWeightEntryDelta(
-                l,
-                entry.weight - older.weight,
-                unit,
-              )
+            ? formatWeightEntryDelta(l, entry.weight - older.weight, unit)
             : null;
 
         final fulfils = entry.fulfils;
