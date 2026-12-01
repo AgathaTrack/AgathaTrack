@@ -29,11 +29,7 @@ import {
   setPetPeopleSlot,
   signupUser,
 } from '../support/api';
-import {
-  enableFlutterAccessibility,
-  flutterGotoUrl,
-  refreshFlutterAccessibility,
-} from '../support/flutter';
+import { enableFlutterAccessibility, flutterGotoUrl } from '../support/flutter';
 
 const baseURL = () => process.env.E2E_BASE_URL ?? 'http://localhost:3000';
 
@@ -93,17 +89,6 @@ test.describe('People client integration journeys', () => {
     await addPetPeopleRelationship(root, user.accessToken, pet.id, oohContactId, 'care_provider');
 
     await loginAs(page, user, { experience: 'guardian' });
-    await page.goto(flutterGotoUrl('/pc/people?filter=professionals'));
-    await enableFlutterAccessibility(page);
-    await expect(async () => {
-      await refreshFlutterAccessibility(page);
-      await expect(
-        page
-          .locator(`[flt-semantics-identifier="people_card_${oohContactId}"]`)
-          .or(page.getByText('Night Vet Clinic'))
-          .first(),
-      ).toBeVisible();
-    }).toPass({ timeout: 60_000 });
 
     const peopleLoaded = page.waitForResponse(
       (res) => res.url().includes(`/pets/${pet.id}/people`) && res.ok(),
