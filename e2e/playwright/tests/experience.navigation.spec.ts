@@ -238,13 +238,17 @@ test.describe('Experience navigation', () => {
       expect(page.url()).not.toContain('#/pc/pets');
     });
 
-    test('signed-out account deep link resumes after sign-in', async ({ page }) => {
+    test('signed-out account deep link resumes after sign-in', async ({
+      page,
+      testUser,
+    }) => {
       await prepareLiveApiAccess(page, baseURL());
-      const user = await signupUser(baseURL());
+      await loginFromLanding(page, testUser.email, testUser.password);
+      await logOutFromApp(page);
       await page.goto(flutterGotoUrl('/account'));
       await waitForFlutterRoutePattern(page, /\/landing/, 30_000);
       expect(page.url()).toMatch(/returnTo=(%2F|\/)account/);
-      await loginFromLanding(page, user.email, user.password);
+      await loginFromLanding(page, testUser.email, testUser.password);
       await waitForFlutterRoutePattern(page, /\/account(?:\?|$)/, 30_000);
     });
 
