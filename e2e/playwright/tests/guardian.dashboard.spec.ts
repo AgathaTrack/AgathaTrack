@@ -109,7 +109,7 @@ test.describe('Guardian dashboard', () => {
     await dashboard.expectNoHorizontalOverflow();
     await dashboard.expectAllPetsDestination();
     await dashboard.openAllPets();
-    await expect(page).toHaveURL(/#\/pc\/pets/);
+    await expect(page).toHaveURL(/\/pc\/pets(?:\?|$)/);
     await dashboard.goBackToDashboard();
   });
 
@@ -139,7 +139,7 @@ test.describe('Guardian dashboard', () => {
     await careTab.click();
     await refreshFlutterAccessibility(page);
     await waitForFlutterRoutePattern(page, /\/pc\/events(?:\?|$)/, 30_000);
-    await expect(page).toHaveURL(/#\/pc\/events/);
+    await expect(page).toHaveURL(/\/pc\/events(?:\?|$)/);
     const agenda = new CareAgendaPage(page);
     await agenda.showUpcomingCare();
     await agenda.expectRowVisible('Upcoming Care');

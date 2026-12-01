@@ -5,10 +5,12 @@ import {
   escapeRegExp,
   PEOPLE_HUB_SECTION_NAME,
   flutterGotoUrl,
+  flutterRoutePath,
   petCardByName,
   petCardHiddenLocator,
   refreshFlutterAccessibility,
   semanticsByName,
+  skipGuardianOnboardingIfPresent,
   skipOrgOnboardingIfPresent,
   waitForFlutterRoutePattern,
 } from '../support/flutter';
@@ -27,6 +29,12 @@ export class GuardianDashboardPage {
   async open(): Promise<void> {
     await this.page.goto(flutterGotoUrl('/pc/home'));
     await refreshFlutterAccessibility(this.page);
+    await skipGuardianOnboardingIfPresent(this.page);
+    await skipOrgOnboardingIfPresent(this.page);
+    if (!/\/pc\/home(?:\?|$)/.test(flutterRoutePath(this.page.url()))) {
+      await this.page.goto(flutterGotoUrl('/pc/home'));
+      await refreshFlutterAccessibility(this.page);
+    }
     await this.expectLoaded();
   }
 

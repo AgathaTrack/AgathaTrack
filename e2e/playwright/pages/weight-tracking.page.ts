@@ -167,12 +167,16 @@ export class WeightTrackingPage {
 
   /** Count weight entry rows visible on the weight screen. */
   async expectWeightEntryCount(count: number): Promise<void> {
-    await this.openSection();
-    await this.waitForWeightDataSettled();
-    const deleteButtons = this.page.getByRole('button', {
-      name: /Delete weight entry|Supprimer l'entrée de poids/i,
-    });
-    await expect(deleteButtons).toHaveCount(count, { timeout: 15_000 });
+    await expect(async () => {
+      await this.openSection();
+      await this.waitForWeightDataSettled();
+      const empty = this.page.getByText(/no weight data yet|aucune donnée de poids/i);
+      await expect(empty).toHaveCount(0);
+      const historyMenus = this.page.getByRole('button', {
+        name: /More actions|Plus d'actions/i,
+      });
+      await expect(historyMenus).toHaveCount(count, { timeout: 5_000 });
+    }).toPass({ timeout: 45_000 });
   }
 
   /** Expect the kg / lb unit segmented control to be present. */
