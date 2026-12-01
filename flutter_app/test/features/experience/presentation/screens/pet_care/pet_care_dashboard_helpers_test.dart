@@ -407,12 +407,17 @@ void main() {
     final due = DateTime(2026, 6, 1);
     final open = [_entry('e1', 'p1', due)];
     final done = [_entry('e2', 'p1', due).copyWith(status: 'completed')];
+    final closed = [_entry('e3', 'p1', due).copyWith(status: 'closed')];
     expect(
       petCareDashboardHasPlannedCare(entries: open, shellPets: pets),
       isTrue,
     );
     expect(
       petCareDashboardHasPlannedCare(entries: done, shellPets: pets),
+      isFalse,
+    );
+    expect(
+      petCareDashboardHasPlannedCare(entries: closed, shellPets: pets),
       isFalse,
     );
   });

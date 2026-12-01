@@ -29,7 +29,7 @@ class PetCareTodayOrientationHeader extends StatelessWidget {
     return Semantics(
       key: const Key('pet_care_today_orientation'),
       container: true,
-      label: '${l.today}. $summaryLine',
+      label: isLoading ? l.today : '${l.today}. $summaryLine',
       child: Padding(
         padding: const EdgeInsets.only(bottom: 20),
         child: Column(

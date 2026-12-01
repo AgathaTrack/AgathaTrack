@@ -381,15 +381,16 @@ bool petCareDashboardHasAnyPets(
 bool petCareDashboardHasPlannedCare({
   required List<HealthEntry> entries,
   required List<Pet> shellPets,
+  DateTime? now,
 }) {
   final petIds = shellPets
       .where((pet) => !pet.passedAway)
       .map((pet) => pet.id)
       .toSet();
+  final asOf = now ?? DateTime.now();
   return entries.any(
     (entry) =>
         petIds.contains(entry.petId) &&
-        !entry.isCompleted &&
-        entry.status != 'completed',
+        !isHealthEntrySeriesClosedAt(entry, asOf),
   );
 }
