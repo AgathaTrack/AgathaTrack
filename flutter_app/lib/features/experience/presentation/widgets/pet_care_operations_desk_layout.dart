@@ -15,6 +15,7 @@ class PetCareOperationsDeskLayout extends StatelessWidget {
     super.key,
     required this.petsSection,
     required this.eventsSection,
+    this.todayOrientation,
     this.contextualSection,
     this.absenceSection,
     this.vetsSection,
@@ -24,8 +25,10 @@ class PetCareOperationsDeskLayout extends StatelessWidget {
   /// Canonical max width for the guardian dashboard content grid (D-desk-7).
   static const maxContentWidth = 1120.0;
 
-  /// Agatha / milestone slot rendered above the pets section, inside the same
-  /// capped column so it shares the grid's width and edges.
+  /// "Today" title and factual care summary — leads the dashboard.
+  final Widget? todayOrientation;
+
+  /// Agatha / milestone slot below core care sections (§11 hierarchy).
   final Widget? contextualSection;
   final Widget petsSection;
   final Widget eventsSection;
@@ -43,14 +46,14 @@ class PetCareOperationsDeskLayout extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (contextualSection != null) contextualSection!,
+            if (todayOrientation != null) todayOrientation!,
+            eventsSection,
+            const SizedBox(height: 28),
             PetCareDeskSectionCard(
               key: const Key('pet_care_desk_primary_section_card'),
               showSurface: false,
               child: petsSection,
             ),
-            const SizedBox(height: 28),
-            eventsSection,
             if (absenceSection != null) ...[
               const SizedBox(height: 28),
               absenceSection!,
@@ -62,6 +65,10 @@ class PetCareOperationsDeskLayout extends StatelessWidget {
             if (fosteringSection != null) ...[
               const SizedBox(height: 28),
               fosteringSection!,
+            ],
+            if (contextualSection != null) ...[
+              const SizedBox(height: 28),
+              contextualSection!,
             ],
           ],
         ),
