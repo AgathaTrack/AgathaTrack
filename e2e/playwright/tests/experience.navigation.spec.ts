@@ -180,7 +180,13 @@ test.describe('Experience navigation', () => {
     await page.goto(flutterGotoUrl('/pc/pets'));
     await refreshFlutterAccessibility(page);
     await expect(workspaceToggleLocator(page)).not.toBeVisible();
-    await expect(page.getByRole('button', { name: /back/i })).toBeVisible();
+    await waitForFlutterRoutePattern(page, /\/pc\/pets(?:\?|$)/, 30_000);
+    await expect(
+      page
+        .locator('[flt-semantics-identifier="pet_care_nav_pets"]')
+        .or(page.getByRole('button', { name: /^Pets$|^Animaux$/i }))
+        .first(),
+    ).toBeVisible({ timeout: 30_000 });
   });
 
   test.skip('guardian chooser hides organisation option for guardian-only users', async ({
