@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pet_profile_app/features/notifications/domain/entities/app_notification.dart';
-import 'package:pet_profile_app/features/notifications/domain/entities/notification_kind.dart';
 import 'package:pet_profile_app/features/notifications/domain/services/notification_pet_care_inbox_filter.dart';
 
 void main() {
