@@ -43,14 +43,17 @@ class NotificationPanelHeader extends StatelessWidget {
                 identifier: 'notification_panel_open_inbox',
                 button: true,
                 label: l.notificationOpenInbox,
-                child: IconButton(
-                  tooltip: l.notificationOpenInbox,
-                  constraints: const BoxConstraints.tightFor(
-                    width: 48,
-                    height: 48,
+                child: Focus(
+                  autofocus: true,
+                  child: IconButton(
+                    tooltip: l.notificationOpenInbox,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 48,
+                      height: 48,
+                    ),
+                    onPressed: onOpenInbox,
+                    icon: const Icon(Icons.inbox_outlined),
                   ),
-                  onPressed: onOpenInbox,
-                  icon: const Icon(Icons.inbox_outlined),
                 ),
               ),
               Semantics(

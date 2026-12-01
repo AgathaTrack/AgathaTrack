@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../../core/branding/logo_assets.dart';
 import '../../../../../core/theme/app_color_tokens.dart';
+import '../../../../../core/theme/app_font_families.dart';
 import '../../../../../l10n/app_localizations.dart';
 
 /// Photo-led, role-neutral landing story. It deliberately carries product
@@ -29,8 +30,10 @@ class LandingBrandingSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _BrandLockup(text: text),
-          const SizedBox(height: 26),
+          if (!compact) ...[
+            _BrandLockup(text: text),
+            const SizedBox(height: 26),
+          ],
           Stack(
             clipBehavior: Clip.none,
             children: [
@@ -73,8 +76,9 @@ class LandingBrandingSection extends StatelessWidget {
             child: Text(
               l10n.landingDeskHeadline,
               style: text.displaySmall?.copyWith(
+                fontFamily: AppFontFamilies.display,
                 color: AppColorTokens.landingInk,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w400,
                 height: 1.04,
                 letterSpacing: -1.1,
               ),

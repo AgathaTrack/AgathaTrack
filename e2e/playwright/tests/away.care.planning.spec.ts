@@ -161,8 +161,9 @@ test.describe('Away care planning display', () => {
     await careItem.openRescheduleSheet();
     await careItem.pickRescheduleDateInSheet(5);
     await careItem.confirmReschedule();
+    await careItem.goBack();
     await away.openPlan(absence.id, pet.id);
-    await expect(page.getByText(/Overdue|En retard/i)).toHaveCount(0);
+    await away.expectPreAbsenceOverdueActionHidden(pet.id);
   });
 
   test('In-window care shows on the away plan during the absence', async ({

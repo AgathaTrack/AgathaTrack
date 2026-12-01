@@ -149,18 +149,16 @@ export class WeightHubPage {
       `${weight.toFixed(1).replace('.', '\\.')}\\s*${unit}`,
       'i',
     );
-    const row = this.page
-      .getByRole('button', { name: weightPattern })
-      .filter({
-        has: this.page.getByRole('button', {
-          name: /Delete weight entry|Supprimer l'entrée de poids/i,
-        }),
-      })
-      .first();
+    const row = this.page.getByRole('button', { name: weightPattern }).first();
     await row.scrollIntoViewIfNeeded();
-    await row.getByRole('button', {
-      name: /Delete weight entry|Supprimer l'entrée de poids/i,
-    }).click();
+    await row
+      .getByRole('button', { name: /More actions|Plus d'actions/i })
+      .click();
+    await this.page
+      .getByRole('menuitem', {
+        name: /Delete weight entry|Supprimer l'entrée de poids/i,
+      })
+      .click();
   }
 
   async expectLinkedDeleteConfirmation(routineName: string | RegExp): Promise<void> {

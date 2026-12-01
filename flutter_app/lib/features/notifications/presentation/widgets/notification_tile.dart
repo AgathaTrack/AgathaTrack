@@ -9,6 +9,7 @@ import '../../domain/entities/app_notification.dart';
 import '../../domain/entities/notification_kind.dart';
 import '../../domain/entities/notification_scope.dart';
 import '../utils/notification_accent.dart';
+import 'notification_kind_labels.dart';
 
 /// Single notification row in the notifications list.
 class NotificationTile extends ConsumerWidget {
@@ -37,6 +38,7 @@ class NotificationTile extends ConsumerWidget {
     final isUnread = !notification.isRead;
     final isAdministrative =
         notification.kind == NotificationKind.administrative;
+    final kindLabel = notificationKindLabel(l, notification.kind);
     final isUrgent =
         isAdministrative &&
         notification.priority == NotificationPriority.urgent;
@@ -45,9 +47,7 @@ class NotificationTile extends ConsumerWidget {
         ? (isResolved ? l.issueStatusResolved : l.notificationActionNeeded)
         : (isUnread ? l.notificationUnread : l.notificationRead);
     final semantics = <String>[
-      isAdministrative
-          ? l.notificationKindOrganisation
-          : l.notificationKindCare,
+      kindLabel,
       notification.type.label,
       notification.title,
       formatNotificationRelativeTime(notification.createdAt),
@@ -208,9 +208,7 @@ class NotificationTile extends ConsumerWidget {
                                           ),
                                     ),
                                     _KindChip(
-                                      label: isAdministrative
-                                          ? l.notificationKindOrganisation
-                                          : l.notificationKindCare,
+                                      label: kindLabel,
                                       color: accent.primary,
                                     ),
                                     if (!isAdministrative && isUnread)

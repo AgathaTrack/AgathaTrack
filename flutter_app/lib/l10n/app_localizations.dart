@@ -281,7 +281,7 @@ abstract class AppLocalizations {
   /// No description provided for @signIn.
   ///
   /// In en, this message translates to:
-  /// **'Sign In'**
+  /// **'Sign in'**
   String get signIn;
 
   /// No description provided for @signUp.
@@ -293,7 +293,7 @@ abstract class AppLocalizations {
   /// No description provided for @createAccount.
   ///
   /// In en, this message translates to:
-  /// **'Create Account'**
+  /// **'Create account'**
   String get createAccount;
 
   /// No description provided for @signInToAccount.
@@ -1112,6 +1112,12 @@ abstract class AppLocalizations {
   /// **'Pet not found'**
   String get petNotFound;
 
+  /// Context for a missing pet record; not a load or server failure.
+  ///
+  /// In en, this message translates to:
+  /// **'This pet isn\'t in your list. It may have been removed or the link is out of date.'**
+  String get petNotFoundDetail;
+
   /// No description provided for @errorWithMessage.
   ///
   /// In en, this message translates to:
@@ -1459,6 +1465,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{change} since {date}'**
   String weightSinceChange(String change, String date);
+
+  /// No description provided for @weightEntryChange.
+  ///
+  /// In en, this message translates to:
+  /// **'{change}'**
+  String weightEntryChange(String change);
+
+  /// No description provided for @weightNoChange.
+  ///
+  /// In en, this message translates to:
+  /// **'No change'**
+  String get weightNoChange;
 
   /// No description provided for @weightRecordedOn.
   ///
@@ -1903,6 +1921,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Health & history'**
   String get petHealthAndHistoryTitle;
+
+  /// No description provided for @petDetailAtAGlanceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'At a glance'**
+  String get petDetailAtAGlanceTitle;
+
+  /// No description provided for @shareUtilitiesSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Links and ownership'**
+  String get shareUtilitiesSectionTitle;
+
+  /// No description provided for @shareLinkUtilitiesSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share links'**
+  String get shareLinkUtilitiesSectionTitle;
+
+  /// No description provided for @shareOwnershipUtilitiesSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer ownership'**
+  String get shareOwnershipUtilitiesSectionTitle;
 
   /// No description provided for @weightInsightLastRecorded.
   ///
@@ -3942,6 +3984,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Discard'**
   String get formDiscard;
+
+  /// Hint when Save stays disabled because the form has no edits yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a change to save.'**
+  String get formSaveBlockedNoChanges;
+
+  /// Hint when Save stays disabled until a pet is selected.
+  ///
+  /// In en, this message translates to:
+  /// **'Select at least one pet to save.'**
+  String get formSaveBlockedSelectPet;
+
+  /// Hint when Save stays disabled until a required name field is filled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name to save.'**
+  String get formSaveBlockedNameRequired;
 
   /// No description provided for @petFormUnsavedTitle.
   ///
@@ -8311,17 +8371,47 @@ abstract class AppLocalizations {
   /// **'Timeline'**
   String get petTimelineTitle;
 
+  /// No description provided for @petTimelineTitleForPet.
+  ///
+  /// In en, this message translates to:
+  /// **'{petName}\'s timeline'**
+  String petTimelineTitleForPet(String petName);
+
   /// No description provided for @petTimelineNoData.
   ///
   /// In en, this message translates to:
   /// **'No data'**
   String get petTimelineNoData;
 
+  /// No description provided for @petTimelineGapTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Timeline gap'**
+  String get petTimelineGapTitle;
+
+  /// No description provided for @petTimelineGapExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'No events are recorded for this period.'**
+  String get petTimelineGapExplanation;
+
+  /// No description provided for @petTimelineGapAddEvent.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an event for this period'**
+  String get petTimelineGapAddEvent;
+
   /// No description provided for @petTimelineFillAction.
   ///
   /// In en, this message translates to:
   /// **'Fill'**
   String get petTimelineFillAction;
+
+  /// No description provided for @petTimelineMoreActions.
+  ///
+  /// In en, this message translates to:
+  /// **'More actions'**
+  String get petTimelineMoreActions;
 
   /// No description provided for @petTimelineLoadError.
   ///
@@ -9688,7 +9778,7 @@ abstract class AppLocalizations {
   /// No description provided for @legalInformation.
   ///
   /// In en, this message translates to:
-  /// **'Legal Information'**
+  /// **'Legal information'**
   String get legalInformation;
 
   /// No description provided for @legalDocumentsIntro.
@@ -12121,6 +12211,48 @@ abstract class AppLocalizations {
   /// **'Organisation'**
   String get notificationKindOrganisation;
 
+  /// No description provided for @notificationKindRelationship.
+  ///
+  /// In en, this message translates to:
+  /// **'People'**
+  String get notificationKindRelationship;
+
+  /// No description provided for @notificationKindUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get notificationKindUpdate;
+
+  /// No description provided for @notificationKindAccountSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Account security'**
+  String get notificationKindAccountSecurity;
+
+  /// No description provided for @notificationKindSuggestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggestion'**
+  String get notificationKindSuggestion;
+
+  /// No description provided for @notificationProductAnnouncementsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Product update'**
+  String get notificationProductAnnouncementsTitle;
+
+  /// No description provided for @notificationProductAnnouncementsDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss announcements'**
+  String get notificationProductAnnouncementsDismiss;
+
+  /// No description provided for @notificationProductAnnouncementsSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} product updates'**
+  String notificationProductAnnouncementsSummary(int count);
+
   /// No description provided for @notificationInboxTabActivity.
   ///
   /// In en, this message translates to:
@@ -14038,6 +14170,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Other people\'s absences'**
   String get careContextHubOtherPeoplesAbsences;
+
+  /// No description provided for @careContextHubActiveNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Active now'**
+  String get careContextHubActiveNow;
+
+  /// No description provided for @careContextHubUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming'**
+  String get careContextHubUpcoming;
+
+  /// No description provided for @careContextHubPast.
+  ///
+  /// In en, this message translates to:
+  /// **'Past'**
+  String get careContextHubPast;
 
   /// No description provided for @careContextPlanAnAbsence.
   ///

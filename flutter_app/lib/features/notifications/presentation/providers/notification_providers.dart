@@ -9,6 +9,7 @@ import '../../domain/entities/app_notification.dart';
 import '../../domain/entities/notification_bell_indicator.dart';
 import '../../domain/entities/notification_scope.dart';
 import '../../domain/services/notification_inbox_v2_rules.dart';
+import '../../domain/services/notification_pet_care_inbox_filter.dart';
 import '../../domain/services/notification_scope_rules.dart';
 import '../../domain/entities/notification_preferences.dart';
 import '../../domain/repositories/notification_repository.dart';
@@ -101,9 +102,13 @@ final notificationBellIndicatorProvider = Provider<NotificationBellIndicator>((
   final mutedIds = prefs?.mutedPetIds.toSet() ?? {};
   return notifs.when(
     data: (list) {
-      final visible = list.where(
-        (n) =>
-            n.petId == null || n.petId!.isEmpty || !mutedIds.contains(n.petId),
+      final visible = NotificationPetCareInboxFilter.visibleActivityRows(
+        list.where(
+          (n) =>
+              n.petId == null ||
+              n.petId!.isEmpty ||
+              !mutedIds.contains(n.petId),
+        ),
       );
       return NotificationBellIndicator(
         numericCount: NotificationInboxV2Rules.bellNumericCount(visible),

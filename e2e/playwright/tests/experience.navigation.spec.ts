@@ -180,6 +180,13 @@ test.describe('Experience navigation', () => {
     await page.goto(flutterGotoUrl('/pc/pets'));
     await refreshFlutterAccessibility(page);
     await expect(workspaceToggleLocator(page)).not.toBeVisible();
+    await waitForFlutterRoutePattern(page, /\/pc\/pets(?:\?|$)/, 30_000);
+    await expect(
+      page
+        .locator('[flt-semantics-identifier="pet_care_nav_pets"]')
+        .or(page.getByRole('button', { name: /^Pets$|^Animaux$/i }))
+        .first(),
+    ).toBeVisible({ timeout: 30_000 });
     // `/pc/pets` is a primary nav root (Phase 1 §10) — no Back on roots.
     await expect(page.getByRole('button', { name: /back/i })).not.toBeVisible();
 

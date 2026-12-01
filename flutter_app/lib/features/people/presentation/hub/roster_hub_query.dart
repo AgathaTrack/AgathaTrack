@@ -84,6 +84,14 @@ class RosterHubQuery {
     return RosterHubQuery(searchQuery: q, filterSelections: selections);
   }
 
+  /// True when any collection filter chip/legacy `filter=` query is active.
+  bool get hasCollectionFilters {
+    for (final set in filterSelections.values) {
+      if (set.isNotEmpty) return true;
+    }
+    return false;
+  }
+
   Map<String, String> toQueryParameters({Map<String, String> base = const {}}) {
     final out = Map<String, String>.from(base);
     out.remove('filter');

@@ -6,12 +6,14 @@ import '../../domain/entities/app_notification.dart';
 import '../../domain/entities/notification_scope.dart';
 import '../../domain/services/notification_inline_action_support.dart';
 import '../../domain/services/notification_inbox_v2_rules.dart';
+import '../../domain/services/notification_pet_care_inbox_filter.dart';
 import '../providers/notification_providers.dart';
 import '../utils/notification_navigation.dart';
 import 'notification_inbox_row.dart'
     show NotificationInboxRow, NotificationInboxTileTap;
 import 'notification_date_groups.dart';
 import 'notification_for_you_off_state.dart';
+import 'notification_product_announcement_banner.dart';
 import 'notification_suggestion_card.dart';
 import 'notification_tile.dart';
 
@@ -43,17 +45,30 @@ class NotificationInboxList extends ConsumerWidget {
       return const NotificationForYouOffState();
     }
 
-    final filtered = notifications
-        .where(
-          (n) =>
-              n.petId == null ||
-              n.petId!.isEmpty ||
-              !mutedIds.contains(n.petId),
-        )
+    var candidate = notifications.where(
+      (n) => n.petId == null || n.petId!.isEmpty || !mutedIds.contains(n.petId),
+    );
+    if (listScope == NotificationScope.guardian) {
+      candidate = candidate.where(
+        (n) => !NotificationPetCareInboxFilter.isFrozenDomainNotification(n),
+      );
+      if (selectedTab == NotificationInboxTab.activity) {
+        candidate = candidate.where(
+          (n) => !NotificationPetCareInboxFilter.isProductAnnouncement(n),
+        );
+      }
+    }
+    final filtered = candidate
         .where((n) => NotificationInboxV2Rules.belongsToTab(n, selectedTab))
         .toList();
 
-    if (filtered.isEmpty) {
+    final announcements =
+        listScope == NotificationScope.guardian &&
+            selectedTab == NotificationInboxTab.activity
+        ? NotificationPetCareInboxFilter.productAnnouncements(notifications)
+        : const <AppNotification>[];
+
+    if (filtered.isEmpty && announcements.isEmpty) {
       final emptyCopy = selectedTab == NotificationInboxTab.forYou
           ? l.notificationInboxForYouEmpty
           : l.notificationInboxActivityEmpty;
@@ -116,6 +131,8 @@ class NotificationInboxList extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
+          if (announcements.isNotEmpty)
+            NotificationProductAnnouncementBanner(announcements: announcements),
           if (pinnedUrgent.isNotEmpty) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),

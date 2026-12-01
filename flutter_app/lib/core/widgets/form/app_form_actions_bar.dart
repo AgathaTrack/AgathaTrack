@@ -20,6 +20,7 @@ class AppFormActionsBar extends StatelessWidget {
     this.saveKey,
     this.requireDirtyToSave = true,
     this.canSave,
+    this.saveBlockedReason,
   });
 
   final bool isLoading;
@@ -34,44 +35,66 @@ class AppFormActionsBar extends StatelessWidget {
   final Key? saveKey;
   final bool requireDirtyToSave;
 
+  /// Shown when Save is disabled so prerequisites stay discoverable without
+  /// premature field-level errors.
+  final String? saveBlockedReason;
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final canSave =
         this.canSave ?? (!isLoading && (!requireDirtyToSave || isDirty));
+    final blockedReason = saveBlockedReason;
+    final showBlockedHint = !canSave && blockedReason != null;
 
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Expanded(
-          child: OutlinedButton(
-            key: cancelKey,
-            onPressed: isLoading ? null : onCancel,
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
+        if (showBlockedHint) ...[
+          Text(
+            blockedReason,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
-            child: Text(l.cancel),
+            textAlign: TextAlign.center,
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Semantics(
-            identifier: _semanticsIdFromSaveKey(saveKey),
-            child: FilledButton.icon(
-              key: saveKey,
-              onPressed: canSave ? onSave : null,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
+          const SizedBox(height: 8),
+        ],
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                key: cancelKey,
+                onPressed: isLoading ? null : onCancel,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                child: Text(l.cancel),
               ),
-              icon: isLoading
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.save),
-              label: Text(saveLabel),
             ),
-          ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Semantics(
+                identifier: _semanticsIdFromSaveKey(saveKey),
+                child: FilledButton.icon(
+                  key: saveKey,
+                  onPressed: canSave ? onSave : null,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  icon: isLoading
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.save),
+                  label: Text(saveLabel),
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -91,6 +114,8 @@ class AppFormStickyActionsBar extends StatelessWidget {
     this.cancelKey,
     this.saveKey,
     this.requireDirtyToSave = true,
+    this.canSave,
+    this.saveBlockedReason,
   });
 
   final Key stickyKey;
@@ -102,6 +127,8 @@ class AppFormStickyActionsBar extends StatelessWidget {
   final Key? cancelKey;
   final Key? saveKey;
   final bool requireDirtyToSave;
+  final bool? canSave;
+  final String? saveBlockedReason;
 
   @override
   Widget build(BuildContext context) {
@@ -124,6 +151,8 @@ class AppFormStickyActionsBar extends StatelessWidget {
             cancelKey: cancelKey,
             saveKey: saveKey,
             requireDirtyToSave: requireDirtyToSave,
+            canSave: canSave,
+            saveBlockedReason: saveBlockedReason,
           ),
         ),
       ),

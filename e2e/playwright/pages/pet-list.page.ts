@@ -336,7 +336,11 @@ export class PetListPage {
     } else if (await isExperienceShellVisible(this.page)) {
       await this.page.goto(flutterGotoUrl('/pc/people?filter=professionals'));
       await refreshFlutterAccessibility(this.page);
-      await waitForFlutterRoutePattern(this.page, /\/pc\/people(?:\?|$)/, 30_000);
+      await waitForFlutterRoutePattern(
+        this.page,
+        /\/pc\/people(?:\/[^/?]+)?(?:\?|$)/,
+        30_000,
+      );
     } else {
       await waitForFlutterRoute(this.page, '/pc/people');
     }

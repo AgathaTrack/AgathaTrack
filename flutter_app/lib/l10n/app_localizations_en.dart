@@ -111,13 +111,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get landingScreenshotPlaceholder => 'Screenshot coming soon';
 
   @override
-  String get signIn => 'Sign In';
+  String get signIn => 'Sign in';
 
   @override
   String get signUp => 'Sign Up';
 
   @override
-  String get createAccount => 'Create Account';
+  String get createAccount => 'Create account';
 
   @override
   String get signInToAccount => 'Sign in to your account';
@@ -590,6 +590,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get petNotFound => 'Pet not found';
 
   @override
+  String get petNotFoundDetail =>
+      'This pet isn\'t in your list. It may have been removed or the link is out of date.';
+
+  @override
   String errorWithMessage(String error) {
     return 'Error: $error';
   }
@@ -793,6 +797,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String weightSinceChange(String change, String date) {
     return '$change since $date';
   }
+
+  @override
+  String weightEntryChange(String change) {
+    return '$change';
+  }
+
+  @override
+  String get weightNoChange => 'No change';
 
   @override
   String weightRecordedOn(String date) {
@@ -1058,6 +1070,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get petHealthAndHistoryTitle => 'Health & history';
+
+  @override
+  String get petDetailAtAGlanceTitle => 'At a glance';
+
+  @override
+  String get shareUtilitiesSectionTitle => 'Links and ownership';
+
+  @override
+  String get shareLinkUtilitiesSectionTitle => 'Share links';
+
+  @override
+  String get shareOwnershipUtilitiesSectionTitle => 'Transfer ownership';
 
   @override
   String weightInsightLastRecorded(String weight, String date) {
@@ -2230,6 +2254,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get formDiscard => 'Discard';
+
+  @override
+  String get formSaveBlockedNoChanges => 'Make a change to save.';
+
+  @override
+  String get formSaveBlockedSelectPet => 'Select at least one pet to save.';
+
+  @override
+  String get formSaveBlockedNameRequired => 'Enter a name to save.';
 
   @override
   String get petFormUnsavedTitle => 'Discard changes?';
@@ -4713,10 +4746,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get petTimelineTitle => 'Timeline';
 
   @override
+  String petTimelineTitleForPet(String petName) {
+    return '$petName\'s timeline';
+  }
+
+  @override
   String get petTimelineNoData => 'No data';
 
   @override
+  String get petTimelineGapTitle => 'Timeline gap';
+
+  @override
+  String get petTimelineGapExplanation =>
+      'No events are recorded for this period.';
+
+  @override
+  String get petTimelineGapAddEvent => 'Add an event for this period';
+
+  @override
   String get petTimelineFillAction => 'Fill';
+
+  @override
+  String get petTimelineMoreActions => 'More actions';
 
   @override
   String get petTimelineLoadError => 'Could not load timeline';
@@ -5521,7 +5572,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get termsOfService => 'Terms of Use';
 
   @override
-  String get legalInformation => 'Legal Information';
+  String get legalInformation => 'Legal information';
 
   @override
   String get legalDocumentsIntro =>
@@ -6953,6 +7004,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notificationKindOrganisation => 'Organisation';
 
   @override
+  String get notificationKindRelationship => 'People';
+
+  @override
+  String get notificationKindUpdate => 'Update';
+
+  @override
+  String get notificationKindAccountSecurity => 'Account security';
+
+  @override
+  String get notificationKindSuggestion => 'Suggestion';
+
+  @override
+  String get notificationProductAnnouncementsTitle => 'Product update';
+
+  @override
+  String get notificationProductAnnouncementsDismiss => 'Dismiss announcements';
+
+  @override
+  String notificationProductAnnouncementsSummary(int count) {
+    return '$count product updates';
+  }
+
+  @override
   String get notificationInboxTabActivity => 'Activity';
 
   @override
@@ -8071,6 +8145,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get careContextHubOtherPeoplesAbsences => 'Other people\'s absences';
+
+  @override
+  String get careContextHubActiveNow => 'Active now';
+
+  @override
+  String get careContextHubUpcoming => 'Upcoming';
+
+  @override
+  String get careContextHubPast => 'Past';
 
   @override
   String get careContextPlanAnAbsence => 'Plan an absence';
