@@ -8,7 +8,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pet_profile_app/core/layout/pet_care_viewport.dart';
 import 'package:pet_profile_app/core/theme/app_theme.dart';
+import 'package:pet_profile_app/l10n/app_localizations.dart';
 import 'package:pet_profile_app/features/experience/domain/entities/app_experience.dart';
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/add_event_type_picker_sheet.dart';
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/pet_care_due_events_screen.dart';
@@ -144,22 +146,48 @@ Widget buildEventsScreen({
     routes: [
       GoRoute(
         path: '/pc/events',
-        builder: (context, state) => ExperienceShellScaffold(
-          experience: AppExperience.petCare,
-          currentLocation: state.uri.path,
-          screenTitle: 'All care',
-          backPath: '/pc/home',
-          contextualActions: [
-            Builder(
-              builder: (ctx) => IconButton(
-                key: const Key('global_events_add_app_bar'),
-                onPressed: () => showAddEventTypePickerSheet(ctx, pets: pets),
-                icon: const Icon(Icons.add),
-              ),
+        builder: (context, state) {
+          final l = AppLocalizations.of(context)!;
+          final isCompact = PetCareViewport.isCompact(
+            MediaQuery.sizeOf(context).width,
+          );
+          void onAdd() => showAddEventTypePickerSheet(context, pets: pets);
+          return ExperienceShellScaffold(
+            experience: AppExperience.petCare,
+            currentLocation: state.uri.path,
+            screenTitle: 'All care',
+            backPath: '/pc/home',
+            contextualActions: isCompact
+                ? const []
+                : [
+                    FilledButton.icon(
+                      key: const Key('global_events_add_header'),
+                      onPressed: onAdd,
+                      icon: const Icon(Icons.add),
+                      label: Text(l.addAnEvent),
+                    ),
+                  ],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Expanded(child: PetCareDueEventsScreen()),
+                if (isCompact)
+                  SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                      child: FilledButton.icon(
+                        key: const Key('global_events_add_footer'),
+                        onPressed: onAdd,
+                        icon: const Icon(Icons.add),
+                        label: Text(l.addAnEvent),
+                      ),
+                    ),
+                  ),
+              ],
             ),
-          ],
-          child: const PetCareDueEventsScreen(),
-        ),
+          );
+        },
       ),
       GoRoute(
         path: '/care/add',
