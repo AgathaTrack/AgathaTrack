@@ -12,7 +12,7 @@ Feature: Experience navigation
     And the user is on the login screen
     When the user enters email "guardian@example.com"
     And the user enters password "secret123"
-    And the user taps the "Sign In" button
+    And the user taps the "Sign in" button
     Then the user should be navigated to the guardian home screen
 
   @legacy
@@ -24,7 +24,7 @@ Feature: Experience navigation
     And the user is on the login screen
     When the user enters email "dual@example.com"
     And the user enters password "secret123"
-    And the user taps the "Sign In" button
+    And the user taps the "Sign in" button
     Then the user should see the experience chooser screen
 
   @legacy
@@ -60,7 +60,7 @@ Feature: Experience navigation
     And the user is on the login screen
     When the user enters email "dual@example.com"
     And the user enters password "secret123"
-    And the user taps the "Sign In" button
+    And the user taps the "Sign in" button
     Then the user should be navigated to the guardian home screen
 
   @legacy
@@ -98,7 +98,7 @@ Feature: Experience navigation
     And the user is on the login screen
     When the user enters email "dual@example.com"
     And the user enters password "secret123"
-    And the user taps the "Sign In" button
+    And the user taps the "Sign in" button
     Then the user should be navigated to the guardian home screen
 
   @P1

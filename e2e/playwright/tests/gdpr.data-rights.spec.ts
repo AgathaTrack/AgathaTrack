@@ -65,7 +65,7 @@ test.describe('GDPR data rights', () => {
         /account has been deleted.*still being removed|compte a été supprimé.*encore en cours de suppression/i,
       ),
     ).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole('button', { name: 'Sign In', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
     await expectHomeShellHidden(page);
 
     const loginAttempt = await tryLogin(baseURL, testUser.email, testUser.password);

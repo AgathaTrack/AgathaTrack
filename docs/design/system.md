@@ -513,6 +513,15 @@ the control below must stay full width (e.g. neutered Yes/No/Unknown).
 Use a label adjacent to each control. Do not use a switch for a decision that
 requires confirmation or has destructive consequences.
 
+**Landing authentication mode selector:** Keep Sign in and Create account
+simultaneously discoverable as two equal-width tabs when each localized label
+fits in at most two lines. Labels wrap, the control grows to the taller label,
+and both targets remain at least 48px high. If either label cannot fit in two
+lines, stack the two modes at full width. Preserve tab semantics and a
+non-colour selected indicator. Never shrink text, fade/truncate a label, force
+a fixed tab height, or introduce horizontal scrolling to accommodate text
+scaling.
+
 ### 6.5 Cards, rows, and list items
 
 #### Standard card

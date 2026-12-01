@@ -41,7 +41,7 @@ test.describe('Authentication', () => {
     await landingPage.goto();
     await landingPage.login(testUser.email, 'WrongPassword99');
     await page.waitForTimeout(1500);
-    await expect(page.getByRole('button', { name: 'Sign In', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
     await expectHomeShellHidden(page);
   });
 
