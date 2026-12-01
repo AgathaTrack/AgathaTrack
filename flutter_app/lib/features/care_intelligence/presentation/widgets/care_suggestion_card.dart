@@ -186,7 +186,7 @@ class _CareSuggestionCardState extends ConsumerState<CareSuggestionCard> {
               message: canEditHealth
                   ? l.careSuggestionAccept
                   : l.careSuggestionEditForbidden,
-              child: FilledButton(
+              child: OutlinedButton(
                 key: Key('care_suggestion_accept_${recommendation.id}'),
                 onPressed: _responding || !canEditHealth
                     ? null

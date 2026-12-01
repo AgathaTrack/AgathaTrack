@@ -4,6 +4,7 @@ import 'app_boundary_borders.dart';
 import 'app_color_tokens.dart';
 import 'app_font_families.dart';
 import 'app_product_typography.dart';
+import 'app_segmented_control_theme.dart';
 import 'experience_colors.dart';
 
 /// Material 3 theme — warm neutrals, guardian plum default primary.
@@ -214,6 +215,7 @@ class AppTheme {
           return AppColorTokens.border;
         }),
       ),
+      segmentedButtonTheme: AppSegmentedControlTheme.themeData(),
     );
   }
 }

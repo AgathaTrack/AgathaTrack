@@ -506,7 +506,9 @@ the control below must stay full width (e.g. neutered Yes/No/Unknown).
 | Checkbox / radio | 24px visual control inside a 48px target; selected fill is contextual primary |
 | Switch | 52 × 32px visual track inside a 48px high row; selected track is contextual primary |
 | Chips | 32px visual height, 48px target when interactive, `radius-full` |
-| Segmented control | 48px minimum height; selected state uses subtle surface, primary text, and non-colour selection cue |
+| Segmented control | 48px minimum height; selected state uses `surface` on `surfaceAlt` track, `petCareActive` label ink, optional check icon (`AppSegmentedControlTheme` in `AppTheme.segmentedButtonTheme`) — not organisation teal |
+| Profile fact chip | Non-interactive metadata on pet detail: `profileFactChipSurface` + `profileFactChipInk` (`PetInfoChip`) — not `secondaryContainer` |
+| Agatha suggestion primary CTA | Outlined teal action on suggestion cards (`AgathaMessageCardShell.suggestionActionsTheme`) — not a filled competing primary |
 
 Use a label adjacent to each control. Do not use a switch for a decision that
 requires confirmation or has destructive consequences.

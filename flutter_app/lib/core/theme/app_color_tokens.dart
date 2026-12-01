@@ -108,6 +108,10 @@ abstract final class AppColorTokens {
   static const Color warmAccentLight = Color(0xFFF4E4DD);
   static const Color warmAccentText = Color(0xFF8B5E4A);
 
+  /// Non-interactive profile fact chips (breed, age, weight) — not org teal.
+  static const Color profileFactChipSurface = surfaceAlt;
+  static const Color profileFactChipInk = body;
+
   /// Agatha / Care Intelligence suggestion surfaces (not org mode primary).
   static const Color agathaTeal = Color(0xFF15586E);
   static const Color agathaTealAction = landingTealDeep;
