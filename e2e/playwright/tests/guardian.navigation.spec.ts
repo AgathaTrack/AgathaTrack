@@ -3,7 +3,7 @@
  * Scenario: Pet Care compact bottom nav reaches Today, Pets, Care, and Account destinations
  * Scenario: Pet Care leading navigation rail reaches primary destinations at medium width
  * Scenario: Pet Care expanded sidebar reaches primary destinations at wide width
- * Scenario: Mobile Pet Care home shows one product brand in the app bar
+ * Scenario: Mobile Pet Care home uses light app bar without duplicate product brand
  * Scenario: Tablet Pet Care home carries brand in the navigation rail only
  * Scenario: Desktop Pet Care home carries brand in the sidebar only
  */
@@ -124,7 +124,7 @@ test.describe('Guardian navigation', () => {
     await waitForFlutterRoutePattern(page, /\/account(?:\?|$)/, 30_000);
   });
 
-  test('Mobile Pet Care home shows one product brand in the app bar', async ({
+  test('Mobile Pet Care home uses light app bar without duplicate product brand', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
