@@ -89,12 +89,12 @@ test.describe('People client integration journeys', () => {
     await addPetPeopleRelationship(root, user.accessToken, pet.id, oohContactId, 'care_provider');
 
     await loginAs(page, user, { experience: 'guardian' });
-    const contactsLoaded = page.waitForResponse(
-      (res) => res.url().includes('/people/contacts') && res.ok(),
+    const rosterLoaded = page.waitForResponse(
+      (res) => res.url().includes('/people/roster') && res.ok(),
       { timeout: 60_000 },
     );
     await page.goto(flutterGotoUrl('/pc/people?filter=professionals'));
-    await contactsLoaded;
+    await rosterLoaded;
     await enableFlutterAccessibility(page);
     await page
       .locator(`[flt-semantics-identifier="people_card_${oohContactId}"]`)

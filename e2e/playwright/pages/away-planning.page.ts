@@ -45,6 +45,7 @@ export class AwayPlanningPage {
     await expect(tile).toBeVisible({ timeout: 60_000 });
     await tile.click();
     await refreshFlutterAccessibility(this.page);
+    await this.recoverHubLoadError();
     // Shell push may not sync the hash on Flutter web; assert hub chrome instead.
     await this.expectHubLoaded();
   }
@@ -73,15 +74,11 @@ export class AwayPlanningPage {
   }
 
   async openHub(): Promise<void> {
-    const absencesLoaded = this.page
-      .waitForResponse(
-        (res) =>
-          res.url().includes('/planned-absences') &&
-          res.request().method() === 'GET' &&
-          res.ok(),
-        { timeout: 60_000 },
-      )
-      .catch(() => undefined);
+    const absencesLoaded = this.page.waitForResponse(
+      (res) =>
+        res.url().includes('/planned-absences') && res.request().method() === 'GET',
+      { timeout: 60_000 },
+    );
     await this.page.goto(flutterGotoUrl('/pc/away'));
     await absencesLoaded;
     await refreshFlutterAccessibility(this.page);

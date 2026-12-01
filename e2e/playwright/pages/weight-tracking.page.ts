@@ -63,7 +63,7 @@ export class WeightTrackingPage {
       } else if (petMatch) {
         const weightRoute = `/pet/${petMatch[1]}/weight`;
         const weightLoaded = this.page.waitForResponse(
-          (res) => res.url().includes('/weight-entries') && res.ok(),
+          (res) => res.url().includes('/weight-entries'),
           { timeout: 60_000 },
         );
         await this.page.goto(flutterGotoUrl(weightRoute));
@@ -93,19 +93,18 @@ export class WeightTrackingPage {
 
   private async recoverWeightHubErrors(): Promise<void> {
     await refreshFlutterAccessibility(this.page);
-    const retry = this.page
-      .locator('[flt-semantics-identifier="weight_hub_entries_load_retry"]')
-      .or(this.page.getByRole('button', { name: /^Retry$|^Réessayer$/i }));
+    const retry = this.page.locator(
+      '[flt-semantics-identifier="weight_hub_entries_load_retry"]',
+    );
     if ((await retry.count()) === 0) {
       return;
     }
+    const weightLoaded = this.page.waitForResponse(
+      (res) => res.url().includes('/weight-entries'),
+      { timeout: 15_000 },
+    );
     await retry.first().click();
-    await this.page
-      .waitForResponse(
-        (res) => res.url().includes('/weight-entries') && res.ok(),
-        { timeout: 15_000 },
-      )
-      .catch(() => undefined);
+    await weightLoaded.catch(() => undefined);
     await refreshFlutterAccessibility(this.page);
   }
 
@@ -115,7 +114,11 @@ export class WeightTrackingPage {
       .getByRole('group', {
         name: /no weight data yet|aucune donnée de poids|\d+\.\d+ (kg|lb)/i,
       })
-      .or(this.page.getByText(/no weight data yet|aucune donnée de poids|\d+\.\d+ (kg|lb)|error loading weight/i))
+      .or(
+        this.page.getByText(
+          /no weight data yet|aucune donnée de poids|couldn't load weight history|Impossible de charger l'historique de poids|\d+\.\d+ (kg|lb)|error loading weight/i,
+        ),
+      )
       .or(
         this.page.getByRole('button', {
           name: /More actions|Plus d'actions/i,
@@ -204,6 +207,7 @@ export class WeightTrackingPage {
   async expectWeightEntryCount(count: number): Promise<void> {
     await expect(async () => {
       await this.openSection();
+      await this.recoverWeightHubErrors();
       await this.waitForWeightDataSettled();
       const empty = this.page.getByText(/no weight data yet|aucune donnée de poids/i);
       await expect(empty).toHaveCount(0);

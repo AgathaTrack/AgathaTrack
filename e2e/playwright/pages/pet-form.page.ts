@@ -112,7 +112,7 @@ export class PetFormPage {
         this.page
           .getByRole('group', {
             name: new RegExp(
-              `${escapeRegExp(expected.name)}[\\s\\S]*${escapeRegExp(expected.species)}[\\s\\S]*${expected.sex}`,
+              `${escapeRegExp(expected.name)}[\\s\\S]*${escapeRegExp(expected.species)}[\\s\\S]*\\b${escapeRegExp(expected.sex)}\\b`,
               'i',
             ),
           })
