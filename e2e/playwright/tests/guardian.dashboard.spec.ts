@@ -246,6 +246,9 @@ test.describe('Guardian dashboard', () => {
     await expect(
       dueSection.getByRole('button', { name: /mark .*done/i }),
     ).toHaveCount(0);
+    await expect(
+      page.getByText(/Everything is on track|Tout est en ordre/i),
+    ).toHaveCount(0);
   });
 
   test('Pending foster placement surfaces as a notification, not a dashboard banner', async ({ page, testUser }) => {

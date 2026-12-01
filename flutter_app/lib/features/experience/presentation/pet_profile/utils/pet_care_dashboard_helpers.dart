@@ -376,3 +376,20 @@ bool petCareDashboardHasAnyPets(
   final shellPets = controller.guardianShellPets(allPets);
   return shellPets.any((p) => !p.passedAway);
 }
+
+/// True when at least one active shell pet has a non-completed tracked care item.
+bool petCareDashboardHasPlannedCare({
+  required List<HealthEntry> entries,
+  required List<Pet> shellPets,
+}) {
+  final petIds = shellPets
+      .where((pet) => !pet.passedAway)
+      .map((pet) => pet.id)
+      .toSet();
+  return entries.any(
+    (entry) =>
+        petIds.contains(entry.petId) &&
+        !entry.isCompleted &&
+        entry.status != 'completed',
+  );
+}

@@ -39,6 +39,10 @@ class PetCareShellHomeContent extends ConsumerWidget {
             pets: shellPets,
           );
     final previewPets = petCareTodayRailPets(allPets, controller, careSummary);
+    final hasActivePets = shellPets.any((pet) => !pet.passedAway);
+    final entries = entriesAsync.valueOrNull ?? const <HealthEntry>[];
+    final hasPlannedCare = hasActivePets &&
+        petCareDashboardHasPlannedCare(entries: entries, shellPets: shellPets);
     final baseTheme = Theme.of(context);
     final deskTheme = baseTheme.copyWith(
       colorScheme: baseTheme.colorScheme.copyWith(
@@ -86,6 +90,8 @@ class PetCareShellHomeContent extends ConsumerWidget {
                       isLoading:
                           entriesAsync.isLoading && !entriesAsync.hasValue,
                       hasError: entriesAsync.hasError,
+                      hasActivePets: hasActivePets,
+                      hasPlannedCare: hasPlannedCare,
                     ),
                     eventsSection: PetCareUpcomingEventsSection(
                       pets: shellPets,

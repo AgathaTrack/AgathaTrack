@@ -10,11 +10,15 @@ class PetCareTodayOrientationHeader extends StatelessWidget {
     required this.careSummary,
     this.isLoading = false,
     this.hasError = false,
+    this.hasActivePets = true,
+    this.hasPlannedCare = false,
   });
 
   final PetCareTodayCareSummary? careSummary;
   final bool isLoading;
   final bool hasError;
+  final bool hasActivePets;
+  final bool hasPlannedCare;
 
   @override
   Widget build(BuildContext context) {
@@ -54,9 +58,10 @@ class PetCareTodayOrientationHeader extends StatelessWidget {
 
   String _summaryLine(AppLocalizations l) {
     if (hasError) return l.todayLoadError;
+    if (!hasActivePets) return l.petCareEmptyPetsBody;
+    if (!hasPlannedCare) return l.petTileStatusNoCarePlanned;
     final summary = careSummary;
-    if (summary == null) return l.todayAllClear;
-    if (!summary.hasAttention) return l.todayAllClear;
+    if (summary == null || !summary.hasAttention) return l.todayAllClear;
     return l.todayAttentionSummary(summary.overdueCount, summary.dueTodayCount);
   }
 }

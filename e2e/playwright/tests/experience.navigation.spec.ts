@@ -199,6 +199,62 @@ test.describe('Experience navigation', () => {
     ).toBeVisible({ timeout: 15_000 });
   });
 
+  test.describe('Pet Care deep links and refresh', () => {
+    test('browser refresh keeps pets, pet detail, and account routes', async ({
+      page,
+    }) => {
+      await prepareLiveApiAccess(page, baseURL());
+      const user = await signupUser(baseURL());
+      const pet = await createPet(baseURL(), user.accessToken, 'Refresh Pet');
+      await loginFromLanding(page, user.email, user.password);
+
+      await page.goto(flutterGotoUrl('/pc/pets'));
+      await refreshFlutterAccessibility(page);
+      await waitForFlutterRoutePattern(page, /\/pc\/pets(?:\?|$)/, 30_000);
+      await page.reload();
+      await refreshFlutterAccessibility(page);
+      await waitForFlutterRoutePattern(page, /\/pc\/pets(?:\?|$)/, 30_000);
+
+      await page.goto(flutterGotoUrl(`/pet/${pet.id}`));
+      await refreshFlutterAccessibility(page);
+      await waitForFlutterRoutePattern(page, new RegExp(`/pet/${pet.id}(?:\\?|$)`), 30_000);
+      await page.reload();
+      await refreshFlutterAccessibility(page);
+      await waitForFlutterRoutePattern(page, new RegExp(`/pet/${pet.id}(?:\\?|$)`), 30_000);
+
+      await page.goto(flutterGotoUrl('/account'));
+      await refreshFlutterAccessibility(page);
+      await waitForFlutterRoutePattern(page, /\/account(?:\?|$)/, 30_000);
+      await page.reload();
+      await refreshFlutterAccessibility(page);
+      await waitForFlutterRoutePattern(page, /\/account(?:\?|$)/, 30_000);
+    });
+
+    test('legacy hash links redirect to canonical paths', async ({ page, testUser }) => {
+      await loginFromLanding(page, testUser.email, testUser.password);
+      await page.goto(flutterGotoUrl('/#/pc/pets'));
+      await refreshFlutterAccessibility(page);
+      await waitForFlutterRoutePattern(page, /\/pc\/pets(?:\?|$)/, 30_000);
+      expect(page.url()).not.toContain('#/pc/pets');
+    });
+
+    test('signed-out account deep link resumes after sign-in', async ({ page }) => {
+      await prepareLiveApiAccess(page, baseURL());
+      const user = await signupUser(baseURL());
+      await page.goto(flutterGotoUrl('/account'));
+      await waitForFlutterRoutePattern(page, /\/landing/, 30_000);
+      expect(page.url()).toMatch(/returnTo=%2Faccount/);
+      await loginFromLanding(page, user.email, user.password);
+      await waitForFlutterRoutePattern(page, /\/account(?:\?|$)/, 30_000);
+    });
+
+    test('server SPA fallback serves app routes', async ({ request }) => {
+      const response = await request.get(`${baseURL()}/pc/pets`);
+      expect(response.status()).toBe(200);
+      expect(response.headers()['content-type'] ?? '').toContain('text/html');
+    });
+  });
+
   test.skip('guardian chooser hides organisation option for guardian-only users', async ({
     page,
     testUser,

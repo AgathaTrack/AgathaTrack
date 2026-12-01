@@ -670,7 +670,7 @@ Pet Care `/pc/home` stacks sections in `PetCareOperationsDeskLayout` in this ord
 
 | Order | Block |
 |---|---|
-| 1 | **Today** orientation — `PetCareTodayOrientationHeader` (`pet_care_today_orientation`): page title plus factual overdue/due-today counts from authoritative care data; `todayAllClear` when nothing needs attention |
+| 1 | **Today** orientation — `PetCareTodayOrientationHeader` (`pet_care_today_orientation`): page title plus a factual summary — first-use body when there are no pets, `petTileStatusNoCarePlanned` when pets exist but none have open tracked care, attention counts when overdue or due today need action, and `todayAllClear` only when planned care exists and nothing needs attention today |
 | 2 | **Care actions** agenda |
 | 3 | **My pets** preview rail |
 | 4 | **Away planning** when the user has active shell pets |

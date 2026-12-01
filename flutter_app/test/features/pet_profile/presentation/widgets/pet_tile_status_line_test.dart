@@ -61,6 +61,18 @@ void main() {
     expect(data.label, l.petTileStatusUpToDate);
   });
 
+  test('legacy follow-up fallback does not invent overdue count', () {
+    final data = resolvePetTileStatusLine(
+      l: l,
+      pet: const Pet(id: '1', name: 'Miso', species: 'Cat'),
+      context: PetTileContext.petCare,
+      careStatus: CareStatus.timeToFollowUp,
+    );
+
+    expect(data.label, l.careStatusUnavailable);
+    expect(data.label, isNot(contains('1 overdue')));
+  });
+
   test('passed away suppresses care status', () {
     final data = resolvePetTileStatusLine(
       l: l,
