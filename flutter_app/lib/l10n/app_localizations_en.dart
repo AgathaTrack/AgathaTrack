@@ -6960,6 +6960,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notificationKindOrganisation => 'Organisation';
 
   @override
+  String get notificationKindRelationship => 'People';
+
+  @override
+  String get notificationKindUpdate => 'Update';
+
+  @override
+  String get notificationKindAccountSecurity => 'Account security';
+
+  @override
+  String get notificationKindSuggestion => 'Suggestion';
+
+  @override
+  String get notificationProductAnnouncementsTitle => 'Product update';
+
+  @override
+  String get notificationProductAnnouncementsDismiss => 'Dismiss announcements';
+
+  @override
+  String notificationProductAnnouncementsSummary(int count) {
+    return '$count product updates';
+  }
+
+  @override
   String get notificationInboxTabActivity => 'Activity';
 
   @override

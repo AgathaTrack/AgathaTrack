@@ -5,10 +5,12 @@ import 'package:go_router/go_router.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/app_notification.dart';
 import '../../domain/services/notification_inbox_v2_rules.dart';
+import '../../domain/services/notification_pet_care_inbox_filter.dart';
 import '../providers/notification_inbox_session.dart';
 import '../providers/notification_providers.dart';
 import '../utils/mark_all_read_action.dart';
 import '../utils/mark_all_read_eligibility.dart';
+import '../../../../core/widgets/notification_drawer_focus.dart';
 import '../utils/notification_navigation.dart';
 import 'notification_inbox_list.dart';
 import 'notification_inbox_tab_bar.dart';
@@ -37,6 +39,14 @@ class _NotificationPanelState extends ConsumerState<NotificationPanel> {
   }
 
   @override
+  void dispose() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      NotificationDrawerFocus.requestBellFocus();
+    });
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
@@ -44,16 +54,16 @@ class _NotificationPanelState extends ConsumerState<NotificationPanel> {
     final selectedTab = ref.watch(notificationInboxSessionTabProvider);
     final prefs = ref.watch(notificationPreferencesProvider).valueOrNull;
     final mutedIds = prefs?.mutedPetIds.toSet() ?? {};
-    final visible =
-        notificationsAsync.valueOrNull
-            ?.where(
+    final visible = notificationsAsync.valueOrNull == null
+        ? const <AppNotification>[]
+        : NotificationPetCareInboxFilter.visibleActivityRows(
+            notificationsAsync.valueOrNull!.where(
               (n) =>
                   n.petId == null ||
                   n.petId!.isEmpty ||
                   !mutedIds.contains(n.petId),
-            )
-            .toList() ??
-        const <AppNotification>[];
+            ),
+          );
 
     final markAllEligible = MarkAllReadEligibility.isEligible(
       isLoading: notificationsAsync.isLoading,
@@ -65,6 +75,7 @@ class _NotificationPanelState extends ConsumerState<NotificationPanel> {
       width: _panelWidth(context),
       child: SafeArea(
         child: FocusTraversalGroup(
+          policy: OrderedTraversalPolicy(),
           child: Column(
             children: [
               NotificationPanelHeader(

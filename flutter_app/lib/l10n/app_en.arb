@@ -2704,6 +2704,16 @@
   "notificationKindAll": "All",
   "notificationKindCare": "Care",
   "notificationKindOrganisation": "Organisation",
+  "notificationKindRelationship": "People",
+  "notificationKindUpdate": "Update",
+  "notificationKindAccountSecurity": "Account security",
+  "notificationKindSuggestion": "Suggestion",
+  "notificationProductAnnouncementsTitle": "Product update",
+  "notificationProductAnnouncementsDismiss": "Dismiss announcements",
+  "notificationProductAnnouncementsSummary": "{count} product updates",
+  "@notificationProductAnnouncementsSummary": {
+    "placeholders": { "count": { "type": "int" } }
+  },
   "notificationInboxTabActivity": "Activity",
   "notificationInboxTabForYou": "For you",
   "notificationNeedsResponse": "Needs your response",
