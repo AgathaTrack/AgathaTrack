@@ -113,7 +113,8 @@ class LandingAuthModeSelector extends StatelessWidget {
     required TextStyle style,
   }) {
     if (!maxWidth.isFinite) return true;
-    const horizontalTextPadding = 12.0;
+    // Match `TextButton` horizontal padding (4px per side).
+    const horizontalTextPadding = 8.0;
     final textWidth = ((maxWidth - 1) / 2) - horizontalTextPadding;
     if (textWidth <= 0) return false;
 
