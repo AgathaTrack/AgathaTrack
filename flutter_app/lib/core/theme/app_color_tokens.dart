@@ -8,8 +8,18 @@ abstract final class AppColorTokens {
   static const Color background = Color(0xFFEAE8E8);
   static const Color surface = Color(0xFFFFFDFC);
   static const Color surfaceAlt = Color(0xFFF2ECE6);
+
+  /// Quiet separators inside a surface (not interactive control boundaries).
   static const Color border = Color(0xFFE4DDD6);
   static const Color borderStrong = Color(0xFFD6CBC3);
+
+  /// Non-text boundaries ≥3:1 on [surface] / [background] (§7).
+  static const Color boundaryInputRest = Color(0xFF8B7B71);
+  static const Color boundaryInputHover = Color(0xFF766058);
+  static const Color boundaryInputFocus = petCarePrimary;
+  static const Color boundaryInputError = danger;
+  static const Color boundaryCard = boundaryInputRest;
+  static const Color boundaryFocusRing = Color(0x28755B68);
 
   // Typography
   static const Color heading = Color(0xFF1F2937);

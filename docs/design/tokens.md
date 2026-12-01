@@ -3,7 +3,7 @@ title: Design tokens
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-01
+last_updated: 2026-12-02
 tags: [design,ui,ux]
 ---
 # Design tokens
@@ -21,9 +21,24 @@ Canonical **colour tables** for AgathaTrack. Full component and layout spec: [`s
 | surfaceAlt | `#F2ECE6` | grouped sections (drawer, forms — not Pet Care care UI) |
 | petCareCollection | `#F5F1F2` | Pet Care collection groups (care lists, profile prompts) |
 | petCareCollectionDivider | `#FFFFFF` | hairline dividers inside collection groups |
-| border | `#E4DDD6` | dividers, outlines |
-| borderStrong | `#D6CBC3` | emphasis borders |
+| border | `#E4DDD6` | quiet **separators** inside a surface — not resting input/card boundaries |
+| borderStrong | `#D6CBC3` | legacy emphasis hairlines; prefer boundary tokens for controls |
 | shadow | `rgba(31,41,55,0.08)` | elevation shadows |
+
+### Boundary tokens (control edges, WCAG 3:1)
+
+Measured gate: `flutter_app/test/core/theme/app_color_tokens_contrast_test.dart` (non-text group) + `AppBoundaryBorders` in `app_boundary_borders.dart`.
+
+| Token | Hex | Use |
+|-------|-----|-----|
+| boundaryInputRest | `#8B7B71` | resting input border on `surface` |
+| boundaryInputHover | `#766058` | hover/emphasis control border (`outlineVariant`) |
+| boundaryInputFocus | `#755B68` | 2px focused input border |
+| boundaryInputError | `#A74D4A` | 2px validation border |
+| boundaryCard | `#8B7B71` | standard card / `SurfaceModule` on `background` |
+| boundaryFocusRing | `rgba(117,91,104,0.16)` | 3px halo via `AppFormFieldShell` + `AppBoundaryBorders.focusHalo()` |
+
+Care collection groups (`petCareCollection`) use **surface contrast** plus white inset dividers — no outer card border (see `system.md` §6.5).
 
 ## Approved landing direction
 
