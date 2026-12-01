@@ -123,10 +123,10 @@ class LandingAuthCard extends StatelessWidget {
                 ),
                 labelColor: AppColorTokens.petCarePrimary,
                 unselectedLabelColor: AppColorTokens.landingInkSoft,
-                labelStyle: theme.textTheme.labelLarge?.copyWith(
+                labelStyle: theme.textTheme.labelMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
-                unselectedLabelStyle: theme.textTheme.labelLarge?.copyWith(
+                unselectedLabelStyle: theme.textTheme.labelMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
                 dividerColor: Colors.transparent,
