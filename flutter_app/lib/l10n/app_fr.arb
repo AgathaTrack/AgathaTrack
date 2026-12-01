@@ -380,6 +380,8 @@
   "petHealthAndHistoryTitle": "Santé et historique",
   "petDetailAtAGlanceTitle": "En un coup d'œil",
   "shareUtilitiesSectionTitle": "Liens et propriété",
+  "shareLinkUtilitiesSectionTitle": "Liens de partage",
+  "shareOwnershipUtilitiesSectionTitle": "Transfert de propriété",
   "weightInsightLastRecorded": "{weight} · dernier relevé le {date}",
   "@weightInsightLastRecorded": {
     "placeholders": {

@@ -1061,6 +1061,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shareUtilitiesSectionTitle => 'Links and ownership';
 
   @override
+  String get shareLinkUtilitiesSectionTitle => 'Share links';
+
+  @override
+  String get shareOwnershipUtilitiesSectionTitle => 'Transfer ownership';
+
+  @override
   String weightInsightLastRecorded(String weight, String date) {
     return '$weight · last recorded $date';
   }
@@ -5534,7 +5540,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get termsOfService => 'Terms of Use';
 
   @override
-  String get legalInformation => 'Legal Information';
+  String get legalInformation => 'Legal information';
 
   @override
   String get legalDocumentsIntro =>

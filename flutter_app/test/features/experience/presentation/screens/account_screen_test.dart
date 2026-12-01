@@ -92,9 +92,18 @@ void main() {
     expect(find.byKey(const Key('account_hamburger')), findsNothing);
     expect(find.byKey(const Key('account_identity_summary')), findsOneWidget);
     expect(find.byKey(const Key('account_my_details')), findsOneWidget);
+    expect(find.byKey(const Key('account_people')), findsNothing);
     expect(find.byKey(const Key('account_sign_out')), findsOneWidget);
     expect(find.text('Profile'), findsOneWidget);
     expect(find.text('Support'), findsOneWidget);
+    expect(find.text('Legal information'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('account_sign_out')),
+        matching: find.byIcon(Icons.chevron_right),
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets(

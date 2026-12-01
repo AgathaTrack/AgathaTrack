@@ -41,7 +41,7 @@ class AccountScreen extends ConsumerWidget {
               const SizedBox(height: 24),
               DashboardSection(
                 title: l.accountProfileSection,
-                accentColor: AppColorTokens.operationsGold,
+                accentColor: Theme.of(context).colorScheme.outlineVariant,
                 previewBuilder: (context) => _AccountRow(
                   key: const Key('account_my_details'),
                   icon: Icons.person_outline,
@@ -51,28 +51,17 @@ class AccountScreen extends ConsumerWidget {
               ),
               DashboardSection(
                 title: l.accountPreferencesSection,
-                accentColor: AppColorTokens.operationsGold,
-                previewBuilder: (context) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _AccountRow(
-                      key: const Key('account_pet_tags'),
-                      icon: Icons.label_outline,
-                      label: l.petTagsTitle,
-                      onTap: () => context.push('/account/pet-tags'),
-                    ),
-                    _AccountRow(
-                      key: const Key('account_people'),
-                      icon: Icons.groups_outlined,
-                      label: l.accountPeopleRow,
-                      onTap: () => context.push('/pc/people'),
-                    ),
-                  ],
+                accentColor: Theme.of(context).colorScheme.outlineVariant,
+                previewBuilder: (context) => _AccountRow(
+                  key: const Key('account_pet_tags'),
+                  icon: Icons.label_outline,
+                  label: l.petTagsTitle,
+                  onTap: () => context.push('/account/pet-tags'),
                 ),
               ),
               DashboardSection(
                 title: l.accountSupportSection,
-                accentColor: AppColorTokens.operationsGold,
+                accentColor: Theme.of(context).colorScheme.outlineVariant,
                 previewBuilder: (context) => Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -103,17 +92,20 @@ class AccountScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 8),
-              DashboardSection(
-                title: l.accountActionsSection,
-                accentColor: Theme.of(context).colorScheme.error,
-                previewBuilder: (context) => _AccountRow(
-                  key: const Key('account_sign_out'),
-                  icon: Icons.logout,
-                  label: l.logOut,
-                  isDestructive: true,
-                  onTap: () => ref.read(authProvider.notifier).logout(),
+              const SizedBox(height: 16),
+              Text(
+                l.accountActionsSection,
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
                 ),
+              ),
+              const SizedBox(height: 4),
+              _AccountRow(
+                key: const Key('account_sign_out'),
+                icon: Icons.logout,
+                label: l.logOut,
+                showChevron: false,
+                onTap: () => ref.read(authProvider.notifier).logout(),
               ),
             ],
           ),
@@ -225,12 +217,14 @@ class _AccountRow extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.isDestructive = false,
+    this.showChevron = true,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
   final bool isDestructive;
+  final bool showChevron;
 
   @override
   Widget build(BuildContext context) {
@@ -258,10 +252,11 @@ class _AccountRow extends StatelessWidget {
                       style: theme.textTheme.bodyLarge?.copyWith(color: color),
                     ),
                   ),
-                  Icon(
-                    Icons.chevron_right,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+                  if (showChevron)
+                    Icon(
+                      Icons.chevron_right,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                 ],
               ),
             ),

@@ -133,32 +133,47 @@ class OwnerSharingContent extends ConsumerWidget {
           if (accessList.isNotEmpty) const SizedBox(height: 8),
         ],
         const SizedBox(height: 20),
-        const Divider(height: 1),
-        const SizedBox(height: 16),
         Text(
-          l.shareUtilitiesSectionTitle,
+          l.shareLinkUtilitiesSectionTitle,
           style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         SizedBox(
           width: double.infinity,
-          child: OutlinedButton.icon(
+          child: FilledButton.icon(
             onPressed: () => _generateShareLink(context, ref),
             icon: const Icon(Icons.link),
             label: Text(l.shareLinkTitle),
           ),
         ),
         if (canTransferOwnership) ...[
+          const SizedBox(height: 24),
+          Text(
+            l.shareOwnershipUtilitiesSectionTitle,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
           const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
+          Text(
+            l.transferOwnershipDescription,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
               key: const Key('transfer_ownership_button'),
               onPressed: () => _showTransferDialog(context, ref, l),
-              icon: const Icon(Icons.swap_horiz),
-              label: Text(l.transferOwnership),
+              icon: Icon(Icons.swap_horiz, color: theme.colorScheme.error),
+              label: Text(
+                l.transferOwnership,
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
             ),
           ),
         ],

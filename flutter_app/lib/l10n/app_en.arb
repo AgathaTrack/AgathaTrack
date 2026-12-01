@@ -456,6 +456,8 @@
   "petHealthAndHistoryTitle": "Health & history",
   "petDetailAtAGlanceTitle": "At a glance",
   "shareUtilitiesSectionTitle": "Links and ownership",
+  "shareLinkUtilitiesSectionTitle": "Share links",
+  "shareOwnershipUtilitiesSectionTitle": "Transfer ownership",
   "weightInsightLastRecorded": "{weight} · last recorded {date}",
   "@weightInsightLastRecorded": {
     "placeholders": {
@@ -2092,7 +2094,7 @@
   "aboutIntro": "AgathaTrack helps pet guardians and shelters keep their animals' health organised. Track vet visits, medications, weight, and daily care — whether you manage one pet or coordinate across a whole team.",
   "privacyPolicy": "Privacy Notice",
   "termsOfService": "Terms of Use",
-  "legalInformation": "Legal Information",
+  "legalInformation": "Legal information",
   "legalDocumentsIntro": "Review our legal documents for information about how AgathaTrack operates, how we handle personal data, and your rights.",
   "legalNotice": "Legal Notice",
   "dataProcessingAddendum": "Data Processing Addendum",
