@@ -1,4 +1,4 @@
-# Bundled fonts (OFL)
+# Bundled fonts and licenses
 
 - **DM Sans** — product UI (`DMSans-Variable.ttf`, [OFL](https://openfontlicense.org/))
 - **Instrument Serif** — landing display headline only (`InstrumentSerif-Regular.ttf`, OFL)
