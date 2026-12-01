@@ -3,7 +3,7 @@ title: Authentication specs
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-10-08
+last_updated: 2026-12-01
 tags: [domain,auth,specs]
 domain: auth
 feature_id: authentication
@@ -22,6 +22,7 @@ Sign-up, login, session refresh, password reset, and guardian profile settings (
 | **AUTH-3** | Log out ends the session; subsequent API calls require re-authentication. | delivered |
 | **AUTH-4** | Profile view and update from the account/profile screens. | delivered |
 | **AUTH-5** | Unauthenticated shell links login ↔ sign-up. | delivered |
+| **AUTH-6** | Landing desk Sign In / Create Account tab labels stay fully visible (no horizontal clip) at 390px viewport width in English and French at 100% and 200% system text scale. | delivered |
 
 ## User journeys
 
@@ -44,6 +45,18 @@ View account details and update profile fields from the profile screen.
 ### Navigation between auth screens
 
 Login ↔ sign-up navigation links on the unauthenticated shell.
+
+### Landing desk tab labels (390px, 200% text scale)
+
+Sign-in and create-account tabs on `LandingAuthCard` use `labelMedium` typography. When the scaled intrinsic label width exceeds half the tab bar width, the label is drawn with uniform `Transform.scale` inside the tab slot so the full localized string remains visible without ellipsis (UI/UX Phase 1 §4 acceptance for “no clipping at 200%”; Refs #2833).
+
+**Coverage:** `test: flutter_app/test/core/branding/landing_auth_card_tabs_test.dart`
+
+## Decision log
+
+| ID | Decision | Status | Date | Notes |
+|----|----------|--------|------|-------|
+| AUTH-D-2833-001 | Landing auth tab overflow at large text scale is handled by **scale-to-fit** within each tab (not wrap, scroll, or ellipsis). Chosen over global `labelLarge` shrink because tokens stay canonical and only the landing tabs adapt. | Agreed | 2026-12-01 | Closes Phase 1 §4 “no clipping at 200%” gap left after #2871; aligns with `docs/design/system.md` text-scaling guidance. |
 
 ## Session and tokens
 

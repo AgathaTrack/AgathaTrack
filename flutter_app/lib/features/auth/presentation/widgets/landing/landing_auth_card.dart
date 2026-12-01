@@ -106,36 +106,44 @@ class LandingAuthCard extends StatelessWidget {
               },
             ),
             const SizedBox(height: 20),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border.all(color: AppColorTokens.landingLine),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: TabBar(
-                controller: tabController,
-                indicatorSize: TabBarIndicatorSize.tab,
-                indicator: const UnderlineTabIndicator(
-                  borderSide: BorderSide(
-                    color: AppColorTokens.petCarePrimary,
-                    width: 3,
+            AnimatedBuilder(
+              animation: tabController,
+              builder: (context, _) {
+                final selectedIndex = tabController.index;
+                return DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: Border.all(color: AppColorTokens.landingLine),
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                  insets: EdgeInsets.symmetric(horizontal: 18),
-                ),
-                labelColor: AppColorTokens.petCarePrimary,
-                unselectedLabelColor: AppColorTokens.landingInkSoft,
-                labelStyle: theme.textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-                unselectedLabelStyle: theme.textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-                dividerColor: Colors.transparent,
-                tabs: [
-                  Tab(text: l10n.signIn),
-                  Tab(text: l10n.createAccount),
-                ],
-                onTap: (_) => onTabTap(),
-              ),
+                  child: TabBar(
+                    controller: tabController,
+                    indicatorSize: TabBarIndicatorSize.tab,
+                    indicator: const UnderlineTabIndicator(
+                      borderSide: BorderSide(
+                        color: AppColorTokens.petCarePrimary,
+                        width: 3,
+                      ),
+                      insets: EdgeInsets.symmetric(horizontal: 18),
+                    ),
+                    labelColor: AppColorTokens.petCarePrimary,
+                    unselectedLabelColor: AppColorTokens.landingInkSoft,
+                    dividerColor: Colors.transparent,
+                    tabs: [
+                      LandingAuthTabLabel(
+                        label: l10n.signIn,
+                        theme: theme,
+                        selected: selectedIndex == 0,
+                      ),
+                      LandingAuthTabLabel(
+                        label: l10n.createAccount,
+                        theme: theme,
+                        selected: selectedIndex == 1,
+                      ),
+                    ],
+                    onTap: (_) => onTabTap(),
+                  ),
+                );
+              },
             ),
             const SizedBox(height: 26),
             AnimatedBuilder(
@@ -150,6 +158,54 @@ class LandingAuthCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Sign-in / create-account tabs use [TextTheme.labelMedium] and scale down when
+/// the intrinsic label width exceeds the tab slot (e.g. 200% text scale at 390px).
+class LandingAuthTabLabel extends StatelessWidget {
+  const LandingAuthTabLabel({
+    required this.label,
+    required this.theme,
+    required this.selected,
+  });
+
+  final String label;
+  final ThemeData theme;
+  final bool selected;
+
+  static const _tabHeight = 48.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = (theme.textTheme.labelMedium ?? const TextStyle()).copyWith(
+      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+    );
+    final textScaler = MediaQuery.textScalerOf(context);
+    return Tab(
+      height: _tabHeight,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final painter = TextPainter(
+            text: TextSpan(text: label, style: style),
+            textDirection: Directionality.of(context),
+            textScaler: textScaler,
+            maxLines: 1,
+          )..layout();
+          final intrinsicWidth = painter.width;
+          final scale = intrinsicWidth <= 0
+              ? 1.0
+              : (constraints.maxWidth / intrinsicWidth).clamp(0.0, 1.0);
+          return Center(
+            child: Transform.scale(
+              scale: scale,
+              alignment: Alignment.center,
+              child: Text(label, maxLines: 1, softWrap: false, style: style),
+            ),
+          );
+        },
       ),
     );
   }
