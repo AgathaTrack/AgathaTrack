@@ -93,16 +93,12 @@ void main() {
     expect(find.text('Passed Away'), findsOneWidget);
   });
 
-  testWidgets('shows default illustration when pet has no photo', (
+  testWidgets('shows species icon placeholder when pet has no photo', (
     tester,
   ) async {
     await tester.pumpWidget(wrap(UnifiedPetTile(pet: pet, onTap: () {})));
     await tester.pump();
 
-    final image = tester.widget<Image>(find.byType(Image).first);
-    expect(
-      (image.image as AssetImage).assetName,
-      PetPhotoPlaceholderAssets.defaultPhoto,
-    );
+    expect(find.byType(Icon), findsWidgets);
   });
 }

@@ -149,9 +149,8 @@ class _StatusRow extends StatelessWidget {
         status.label.isEmpty) {
       return Text(
         status.label,
-        maxLines: 2,
+        maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        softWrap: true,
         style: theme.textTheme.bodySmall?.copyWith(
           color: status.color ?? theme.colorScheme.onSurfaceVariant,
           fontWeight: FontWeight.w600,
@@ -167,9 +166,8 @@ class _StatusRow extends StatelessWidget {
         Expanded(
           child: Text(
             status.label,
-            maxLines: 2,
+            maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            softWrap: true,
             style: theme.textTheme.bodySmall?.copyWith(
               color: status.color,
               fontWeight: FontWeight.w600,

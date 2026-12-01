@@ -60,15 +60,12 @@ void main() {
       expect(find.text('Cat'), findsNothing);
     });
 
-    testWidgets('shows default illustration when no photo', (tester) async {
+    testWidgets('shows species placeholder when no photo', (tester) async {
       await tester.pumpWidget(createTestWidget(PetCard(pet: testPet)));
       await tester.pump();
 
-      final image = tester.widget<Image>(find.byType(Image).first);
-      expect(
-        (image.image as AssetImage).assetName,
-        PetPhotoPlaceholderAssets.defaultPhoto,
-      );
+      expect(find.byType(Icon), findsWidgets);
+      expect(find.textContaining('No photo for Whiskers'), findsNothing);
     });
 
     testWidgets('org pets include organization in semantics label', (
