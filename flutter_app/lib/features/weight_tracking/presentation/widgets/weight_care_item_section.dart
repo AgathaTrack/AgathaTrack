@@ -40,8 +40,7 @@ class WeightCareItemSection extends ConsumerWidget {
       error: (_, __) => AsyncErrorState(
         title: l.loadErrorTitle,
         detail: l.loadErrorRetryHint,
-        onRetry: () =>
-            ref.invalidate(weightEntriesNotifierProvider(petId)),
+        onRetry: () => ref.invalidate(weightEntriesNotifierProvider(petId)),
         retryKey: const Key('weight_care_item_retry'),
       ),
       data: (entries) {

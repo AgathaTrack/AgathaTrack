@@ -73,7 +73,11 @@ class PetCareUpcomingEventsSection extends ConsumerWidget {
       return _collection(
         SizedBox(
           height: 56,
-          child: LabelledProgress(label: l.careEyebrow, size: 28, centered: true),
+          child: LabelledProgress(
+            label: l.careEyebrow,
+            size: 28,
+            centered: true,
+          ),
         ),
       );
     }
