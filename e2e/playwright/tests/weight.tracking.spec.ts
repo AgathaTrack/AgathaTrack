@@ -36,6 +36,12 @@ import { PetDetailPage } from '../pages/pet-detail.page';
 import { WeightTrackingPage } from '../pages/weight-tracking.page';
 import { WeightHubPage } from '../pages/weight-hub.page';
 
+const dateOffset = (days: number): string => {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+};
+
 test.describe('Weight tracking', () => {
   // ── Empty state ───────────────────────────────────────────────────────────
 
@@ -84,21 +90,21 @@ test.describe('Weight tracking', () => {
 
     await createWeightEntry(baseURL, testUser.accessToken, pet.id, {
       weight: 24.0,
-      date: '2025-04-01',
+      date: dateOffset(-60),
     });
     await createWeightEntry(baseURL, testUser.accessToken, pet.id, {
       weight: 24.5,
-      date: '2025-05-01',
+      date: dateOffset(-45),
     });
     await createWeightEntry(baseURL, testUser.accessToken, pet.id, {
       weight: 25.0,
-      date: '2025-06-01',
+      date: dateOffset(-30),
     });
 
     const entries = await getWeightEntries(baseURL, testUser.accessToken, pet.id);
     expect(entries).toHaveLength(3);
 
-    await loginAs(page, testUser);
+    await loginAs(page, testUser, { experience: 'guardian' });
     const petList = new PetListPage(page);
     await petList.openPet(pet.name, pet.id);
 
@@ -107,7 +113,7 @@ test.describe('Weight tracking', () => {
 
     const weightPage = new WeightTrackingPage(page);
     await weightPage.openSection();
-    // Each entry title is rendered as "{value} kg"; check one is visible.
+    await weightPage.expectWeightEntryCount(3);
     await weightPage.expectWeightEntryVisible(25.0);
   });
 

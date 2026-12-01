@@ -89,8 +89,18 @@ test.describe('People client integration journeys', () => {
     await addPetPeopleRelationship(root, user.accessToken, pet.id, oohContactId, 'care_provider');
 
     await loginAs(page, user, { experience: 'guardian' });
+    const contactsLoaded = page.waitForResponse(
+      (res) => res.url().includes('/people/contacts') && res.ok(),
+      { timeout: 60_000 },
+    );
     await page.goto(flutterGotoUrl('/pc/people?filter=professionals'));
-    await expect(page.getByText('Night Vet Clinic').first()).toBeVisible({ timeout: 30_000 });
+    await contactsLoaded;
+    await enableFlutterAccessibility(page);
+    await page
+      .locator(`[flt-semantics-identifier="people_card_${oohContactId}"]`)
+      .or(page.getByText('Night Vet Clinic'))
+      .first()
+      .waitFor({ timeout: 30_000 });
 
     const peopleLoaded = page.waitForResponse(
       (res) => res.url().includes(`/pets/${pet.id}/people`) && res.ok(),

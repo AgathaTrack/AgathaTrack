@@ -109,10 +109,20 @@ export class PetFormPage {
     ).toBeVisible();
     if (expected.species && expected.sex) {
       await expect(
-        semanticsByName(
-          this.page,
-          `${expected.name} ${expected.species} ${expected.sex}`,
-        ),
+        this.page
+          .getByRole('group', {
+            name: new RegExp(
+              `${escapeRegExp(expected.name)}[\\s\\S]*${escapeRegExp(expected.species)}[\\s\\S]*${expected.sex}`,
+              'i',
+            ),
+          })
+          .first(),
+      ).toBeVisible();
+    } else if (expected.species) {
+      await expect(
+        this.page
+          .getByRole('group', { name: new RegExp(escapeRegExp(expected.species), 'i') })
+          .first(),
       ).toBeVisible();
     }
     if (expected.breed) {

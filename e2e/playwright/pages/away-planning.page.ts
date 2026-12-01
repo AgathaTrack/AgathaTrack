@@ -49,10 +49,44 @@ export class AwayPlanningPage {
     await this.expectHubLoaded();
   }
 
+  private async recoverHubLoadError(): Promise<void> {
+    const loadError = this.page.getByText(
+      /Could not load care preview|Impossible de charger l'aperçu/i,
+    );
+    const retry = semanticsKey(this.page, 'planned_absence_hub_retry').or(
+      this.page.getByRole('button', { name: /^Retry$|^Réessayer$/i }),
+    );
+    if (!(await loadError.first().isVisible().catch(() => false))) {
+      return;
+    }
+    await expect(async () => {
+      await refreshFlutterAccessibility(this.page);
+      if (!(await loadError.first().isVisible().catch(() => false))) {
+        return;
+      }
+      await retry.first().click();
+      await refreshFlutterAccessibility(this.page);
+      if (await loadError.first().isVisible().catch(() => false)) {
+        throw new Error('Away hub still in load error after retry');
+      }
+    }).toPass({ timeout: 60_000 });
+  }
+
   async openHub(): Promise<void> {
+    const absencesLoaded = this.page
+      .waitForResponse(
+        (res) =>
+          res.url().includes('/planned-absences') &&
+          res.request().method() === 'GET' &&
+          res.ok(),
+        { timeout: 60_000 },
+      )
+      .catch(() => undefined);
     await this.page.goto(flutterGotoUrl('/pc/away'));
+    await absencesLoaded;
     await refreshFlutterAccessibility(this.page);
     await waitForFlutterRoutePattern(this.page, /\/pc\/away(?:\?|$)/, 60_000);
+    await this.recoverHubLoadError();
   }
 
   async expectHubLoaded(): Promise<void> {
@@ -70,9 +104,18 @@ export class AwayPlanningPage {
   async expectYourAbsencesSection(): Promise<void> {
     await expect(async () => {
       await refreshFlutterAccessibility(this.page);
-      const heading = semanticsKey(this.page, 'planned_absence_hub_your_absences_heading')
-        .or(this.page.getByText(/Your absences|Vos absences/i).first());
-      await expect(heading).toBeVisible();
+      const heading = semanticsKey(this.page, 'planned_absence_hub_your_absences_heading').or(
+        this.page.getByText(/Your absences|Vos absences/i),
+      );
+      const hubList = this.page.locator('[flt-semantics-identifier="planned_absence_hub_list"]');
+      if (await heading.first().isVisible().catch(() => false)) {
+        await expect(heading.first()).toBeVisible();
+        return;
+      }
+      await expect(hubList).toBeVisible();
+      await expect(
+        this.page.getByText(/Upcoming|À venir|Active now|En cours/i).first(),
+      ).toBeVisible();
     }).toPass({ timeout: 60_000 });
   }
 

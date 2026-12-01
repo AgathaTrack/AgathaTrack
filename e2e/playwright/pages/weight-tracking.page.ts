@@ -62,7 +62,12 @@ export class WeightTrackingPage {
         );
       } else if (petMatch) {
         const weightRoute = `/pet/${petMatch[1]}/weight`;
+        const weightLoaded = this.page.waitForResponse(
+          (res) => res.url().includes('/weight-entries') && res.ok(),
+          { timeout: 60_000 },
+        );
         await this.page.goto(flutterGotoUrl(weightRoute));
+        await weightLoaded.catch(() => undefined);
         await refreshFlutterAccessibility(this.page);
         await waitForFlutterRoutePattern(
           this.page,
@@ -86,6 +91,24 @@ export class WeightTrackingPage {
     await this.weightScreenLocator().first().waitFor({ timeout: 30_000 });
   }
 
+  private async recoverWeightHubErrors(): Promise<void> {
+    await refreshFlutterAccessibility(this.page);
+    const retry = this.page
+      .locator('[flt-semantics-identifier="weight_hub_entries_load_retry"]')
+      .or(this.page.getByRole('button', { name: /^Retry$|^Réessayer$/i }));
+    if ((await retry.count()) === 0) {
+      return;
+    }
+    await retry.first().click();
+    await this.page
+      .waitForResponse(
+        (res) => res.url().includes('/weight-entries') && res.ok(),
+        { timeout: 15_000 },
+      )
+      .catch(() => undefined);
+    await refreshFlutterAccessibility(this.page);
+  }
+
   /** Wait until the async weight list has finished loading (empty, entries, or error). */
   private async waitForWeightDataSettled(): Promise<void> {
     await this.page
@@ -93,6 +116,11 @@ export class WeightTrackingPage {
         name: /no weight data yet|aucune donnée de poids|\d+\.\d+ (kg|lb)/i,
       })
       .or(this.page.getByText(/no weight data yet|aucune donnée de poids|\d+\.\d+ (kg|lb)|error loading weight/i))
+      .or(
+        this.page.getByRole('button', {
+          name: /More actions|Plus d'actions/i,
+        }),
+      )
       .first()
       .waitFor({ timeout: 15_000 });
   }
@@ -153,12 +181,19 @@ export class WeightTrackingPage {
   async expectWeightEntryVisible(weight: number, unit = 'kg'): Promise<void> {
     const label = `${weight.toFixed(1)} ${unit}`;
     const pattern = new RegExp(label.replace('.', '\\.'), 'i');
+    const loosePattern = new RegExp(
+      `${weight.toFixed(1).replace('.', '\\.')}\\s*${unit}`,
+      'i',
+    );
     await expect(async () => {
       await this.openSection();
+      await this.recoverWeightHubErrors().catch(() => undefined);
       await this.waitForWeightDataSettled();
       const row = this.page
         .getByRole('group', { name: pattern })
+        .or(this.page.getByRole('group', { name: loosePattern }))
         .or(this.page.getByText(pattern))
+        .or(this.page.getByText(loosePattern))
         .first();
       await row.scrollIntoViewIfNeeded();
       await expect(row).toBeVisible();

@@ -94,13 +94,16 @@ export class CareSuggestionPage {
   async expectCareRhythmVisible(rhythmPattern: RegExp, timeout = 30_000): Promise<void> {
     const { expect } = await import('@playwright/test');
     const agenda = new CareAgendaPage(this.page);
-    const petId = this.page.url().match(/\/pet\/([^/?]+)/)?.[1];
+    const petId =
+      this.page.url().match(/\/pet\/([^/?]+)/)?.[1] ??
+      new URL(this.page.url()).searchParams.get('pet')?.split(',')[0] ??
+      null;
     if (!petId) {
       throw new Error(`Could not resolve pet id from URL: ${this.page.url()}`);
     }
     await enableFlutterAccessibility(this.page);
-    await this.page.goto(flutterGotoUrl(`/pet/${petId}/events`));
-    await waitForFlutterRoutePattern(this.page, new RegExp(`/pet/${petId}/events`), 30_000);
+    await this.page.goto(flutterGotoUrl(`/pc/events?pet=${encodeURIComponent(petId)}`));
+    await waitForFlutterRoutePattern(this.page, /\/pc\/events/, 30_000);
     await expect(async () => {
       await refreshFlutterAccessibility(this.page);
       await agenda.showUpcomingCare();
