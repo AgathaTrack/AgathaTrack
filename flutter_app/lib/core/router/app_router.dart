@@ -24,6 +24,8 @@ import 'experience_routes.dart';
 import 'frozen_domain_route_stubs.dart';
 import 'invite_return.dart';
 import 'occurrence_screen_route.dart';
+import 'auth_change_notifier.dart';
+import 'post_login_resolve.dart';
 import 'router_initial_location.dart';
 import 'shell_return_navigation.dart';
 import 'vet_routes.dart';
@@ -33,25 +35,6 @@ bool get _designReviewEnabled {
   return host == '127.0.0.1' ||
       host == 'localhost' ||
       host.endsWith('.replit.dev');
-}
-
-class AuthChangeNotifier extends ChangeNotifier {
-  AuthState _authState;
-
-  AuthChangeNotifier(this._authState);
-
-  void update(AuthState newState) {
-    final wasLoggedIn = _authState.isLoggedIn;
-    final isNowLoggedIn = newState.isLoggedIn;
-    _authState = newState;
-    if (wasLoggedIn != isNowLoggedIn) {
-      notifyListeners();
-    }
-  }
-
-  bool get isLoggedIn => _authState.isLoggedIn;
-  bool get isLoading => _authState.isLoading;
-  bool get hasToken => _authState.accessToken != null;
 }
 
 HealthEntryFormScreen _buildCareAddScreen(
@@ -126,10 +109,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
 
       if (isLoggedIn && path == '/landing') {
-        return appendInviteReturnQuery(
-          '/app/resolve',
-          state.uri.queryParameters['returnTo'],
-        );
+        return postLoginResolveLocation(state);
       }
 
       if (isLoggedIn && path == '/') {
