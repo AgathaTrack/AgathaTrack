@@ -58,7 +58,7 @@ void main() {
     final segmented = tester.widget<SegmentedButton<PetNeuterSelection>>(
       find.byKey(const Key('pet_neuter_segmented')),
     );
-    expect(segmented.showSelectedIcon, isTrue);
+    expect(segmented.showSelectedIcon, isFalse);
 
     final segmentRect = tester.getRect(
       find.byKey(const Key('pet_neuter_segmented')),
@@ -149,7 +149,7 @@ void main() {
       tester,
     ) async {
       await pumpYesWithDate(tester, date: neuteredOn);
-      expect(find.bySemanticsLabel('Neutered or spayed?'), findsOneWidget);
+      expect(find.bySemanticsLabel('Neutered or spayed?'), findsNWidgets(2));
     });
 
     semanticsTest('localises the group name in French', (tester) async {
@@ -158,7 +158,7 @@ void main() {
         locale: const Locale('fr'),
         date: neuteredOn,
       );
-      expect(find.bySemanticsLabel('Animal stérilisé ?'), findsOneWidget);
+      expect(find.bySemanticsLabel('Animal stérilisé ?'), findsNWidgets(2));
     });
 
     semanticsTest('exposes three toggle buttons inside the group', (
@@ -167,7 +167,7 @@ void main() {
       await pumpYesWithDate(tester, date: neuteredOn);
 
       final group = tester.getSemantics(
-        find.bySemanticsLabel('Neutered or spayed?'),
+        find.byKey(const Key('pet_neuter_segmented')),
       );
       final segments = <SemanticsNode>[];
       void collect(SemanticsNode node) {
@@ -211,8 +211,8 @@ void main() {
 
       final combined = allNodes(tester).where((n) {
         final label = n.getSemanticsData().label;
-        return label.contains('Neutered / Spayed Date. ') ||
-            label.contains('Neutered / Spayed Date.\n');
+        return label.contains('Neutered or spayed?. ') ||
+            label.contains('Neutered or spayed?.\n');
       });
       expect(combined, isEmpty);
       expect(
@@ -222,7 +222,7 @@ void main() {
         isEmpty,
       );
       // The visible field label is still announced on its own.
-      expect(find.bySemanticsLabel('Neutered / Spayed Date'), findsOneWidget);
+      expect(find.bySemanticsLabel('Neutered or spayed?'), findsNWidgets(2));
     });
 
     semanticsTest('date picker is a labelled button', (tester) async {
@@ -234,7 +234,7 @@ void main() {
       expect(data.flagsCollection.isButton, isTrue);
       expect(data.hasAction(SemanticsAction.tap), isTrue);
       expect(data.label, contains('Date'));
-      expect(data.label, contains('Mar 12, 2024'));
+      expect(data.label, contains('12 Mar 2024'));
       expect(data.label, isNot(contains('Neutered')));
     });
 

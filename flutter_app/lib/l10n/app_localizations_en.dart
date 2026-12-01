@@ -111,13 +111,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get landingScreenshotPlaceholder => 'Screenshot coming soon';
 
   @override
-  String get signIn => 'Sign In';
+  String get signIn => 'Sign in';
 
   @override
   String get signUp => 'Sign Up';
 
   @override
-  String get createAccount => 'Create Account';
+  String get createAccount => 'Create account';
 
   @override
   String get signInToAccount => 'Sign in to your account';
@@ -379,10 +379,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get french => 'Français';
 
   @override
-  String get myPets => 'My Pets';
+  String get myPets => 'My pets';
 
   @override
-  String get myPetsEyebrow => 'MY PETS';
+  String get myPetsEyebrow => 'My pets';
 
   @override
   String get workspaceShelter => 'Shelter';
@@ -676,6 +676,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get selectDate => 'Select date for weight entry';
+
+  @override
+  String get selectPetDateOfBirth => 'Select date of birth';
 
   @override
   String get date => 'Date';
@@ -1208,7 +1211,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get carePlanningPlanned => 'Plan this care';
 
   @override
-  String get carePlanningUnplanned => 'Record what happened';
+  String get carePlanningUnplanned => 'Already happened';
 
   @override
   String get recordHealthEntry => 'Record care';
@@ -1406,7 +1409,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get careLoadError => 'We couldn\'t load care right now.';
 
   @override
-  String get careEyebrow => 'CARE ACTIONS';
+  String get careEyebrow => 'Care actions';
 
   @override
   String get petsEyebrow => 'PETS';
@@ -1462,10 +1465,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dashboardNavLabel => 'Dashboard';
 
   @override
+  String get dashboardNavLabelShort => 'Home';
+
+  @override
   String get careNavLabel => 'Care';
 
   @override
+  String get careNavLabelShort => 'Care';
+
+  @override
   String get peopleNavLabel => 'Contacts';
+
+  @override
+  String get peopleNavLabelShort => 'Contacts';
+
+  @override
+  String get petsNavLabelShort => 'Pets';
+
+  @override
+  String get accountNavLabelShort => 'Account';
 
   @override
   String careDueTab(int count) {
@@ -1775,7 +1793,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get none => 'None';
 
   @override
-  String get addHealthEntry2 => 'Add a health event';
+  String get addHealthEntry2 => 'Add care';
 
   @override
   String get editEntry => 'Edit Entry';
@@ -7213,6 +7231,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountTitle => 'Account';
 
   @override
+  String get backToAccount => 'Back to account';
+
+  @override
   String get accountProfileSection => 'Profile';
 
   @override
@@ -7912,7 +7933,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get careContextAwayFlowTitle => 'Away planning';
 
   @override
-  String get awayPlanningEyebrow => 'AWAY PLANNING';
+  String get awayPlanningEyebrow => 'Away planning';
 
   @override
   String get careContextAwayDatesStepTitle => 'When are you away?';
@@ -9573,6 +9594,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String careNavAttentionBadgeSemantics(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Care: $count items due or overdue today',
+      one: 'Care: 1 item due or overdue today',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get careAgendaShowUpcoming => 'Show upcoming care';
 
   @override
@@ -9597,6 +9629,22 @@ class AppLocalizationsEn extends AppLocalizations {
       one: '1 not recorded',
     );
     return '$_temp0';
+  }
+
+  @override
+  String careOverdueCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count overdue',
+      one: '1 overdue',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String careMissedMixed(int overdue, int notRecorded) {
+    return '$overdue overdue · $notRecorded not recorded';
   }
 
   @override

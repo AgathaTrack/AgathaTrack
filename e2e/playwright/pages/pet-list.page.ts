@@ -336,10 +336,7 @@ export class PetListPage {
     } else {
       await waitForFlutterRoute(this.page, '/pc/people');
     }
-    await this.page
-      .getByText(/^People$|^Contacts$|^Personnes$|^Autour de vos animaux$/i)
-      .first()
-      .waitFor({ timeout: 30_000 });
+    await waitForFlutterRoutePattern(this.page, /\/pc\/people(?:\?|$)/, 30_000);
   }
 
   /**

@@ -19,7 +19,7 @@ test.describe('Authentication – profile and session', () => {
 
     const landing = new LandingPage(page);
     await landing.goto();
-    await expect(page.getByRole('button', { name: 'Sign In', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
     await expectHomeShellHidden(page);
   });
 

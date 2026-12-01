@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'app_boundary_borders.dart';
 import 'app_color_tokens.dart';
 import 'app_font_families.dart';
+import 'app_product_typography.dart';
+import 'app_segmented_control_theme.dart';
 import 'experience_colors.dart';
 
 /// Material 3 theme — warm neutrals, guardian plum default primary.
@@ -49,8 +52,8 @@ class AppTheme {
       surface: AppColorTokens.surface,
       onSurface: AppColorTokens.body,
       onSurfaceVariant: AppColorTokens.muted,
-      outline: AppColorTokens.border,
-      outlineVariant: AppColorTokens.borderStrong,
+      outline: AppColorTokens.boundaryInputRest,
+      outlineVariant: AppColorTokens.boundaryInputHover,
       shadow: AppColorTokens.shadow,
       surfaceContainerHighest: AppColorTokens.surfaceAlt,
       surfaceContainerHigh: AppColorTokens.surfaceAlt,
@@ -59,55 +62,44 @@ class AppTheme {
       surfaceContainerLowest: AppColorTokens.background,
     );
 
-    final textTheme = _productTextTheme();
+    final textTheme = AppProductTypography.build();
 
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
       fontFamily: AppFontFamilies.sans,
+      fontFamilyFallback: const [AppFontFamilies.symbolFallback],
       textTheme: textTheme,
       primaryTextTheme: textTheme,
       scaffoldBackgroundColor: AppColorTokens.background,
       extensions: const [ExperienceColors.light],
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         centerTitle: true,
         elevation: 0,
         scrolledUnderElevation: 1,
         backgroundColor: AppColorTokens.surface,
         foregroundColor: AppColorTokens.heading,
+        titleTextStyle: textTheme.titleLarge?.copyWith(
+          color: AppColorTokens.heading,
+        ),
       ),
       cardTheme: CardThemeData(
         elevation: 0,
         color: AppColorTokens.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: AppColorTokens.border),
-        ),
+        shape: AppBoundaryBorders.cardOnCanvas(),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColorTokens.surface,
-        labelStyle: const TextStyle(color: AppColorTokens.body),
-        hintStyle: const TextStyle(color: AppColorTokens.muted),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColorTokens.border),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColorTokens.border),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(
-            color: AppColorTokens.petCarePrimary,
-            width: 2,
-          ),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColorTokens.danger),
-        ),
+        labelStyle: textTheme.labelLarge,
+        hintStyle: textTheme.bodyMedium?.copyWith(color: AppColorTokens.muted),
+        helperStyle: textTheme.bodySmall,
+        errorStyle: textTheme.bodySmall?.copyWith(color: AppColorTokens.danger),
+        border: AppBoundaryBorders.inputRest(),
+        enabledBorder: AppBoundaryBorders.inputRest(),
+        focusedBorder: AppBoundaryBorders.inputFocused(),
+        focusedErrorBorder: AppBoundaryBorders.inputError(),
+        errorBorder: AppBoundaryBorders.inputError(),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 14,
@@ -154,21 +146,22 @@ class AppTheme {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColorTokens.snackBarSurface,
-        contentTextStyle: const TextStyle(color: AppColorTokens.inverse),
+        contentTextStyle: textTheme.bodyMedium?.copyWith(
+          color: AppColorTokens.inverse,
+        ),
         actionTextColor: AppColorTokens.inverse,
         closeIconColor: AppColorTokens.inverse,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
-      dialogTheme: const DialogThemeData(
+      dialogTheme: DialogThemeData(
         backgroundColor: AppColorTokens.surface,
-        shape: RoundedRectangleBorder(
+        shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(20)),
         ),
-        titleTextStyle: TextStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.w600,
+        titleTextStyle: textTheme.headlineMedium?.copyWith(
           color: AppColorTokens.heading,
         ),
+        contentTextStyle: textTheme.bodyLarge,
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: AppColorTokens.surface,
@@ -187,7 +180,7 @@ class AppTheme {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: AppColorTokens.surfaceAlt,
-        labelStyle: const TextStyle(color: AppColorTokens.body),
+        labelStyle: textTheme.labelMedium,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
       progressIndicatorTheme: const ProgressIndicatorThemeData(
@@ -223,30 +216,7 @@ class AppTheme {
           return AppColorTokens.border;
         }),
       ),
+      segmentedButtonTheme: AppSegmentedControlTheme.themeData(),
     );
-  }
-
-  static TextTheme _productTextTheme() {
-    final base = Typography.material2021(
-      platform: TargetPlatform.android,
-    ).black;
-    TextStyle? withDisplay(TextStyle? style) => style?.copyWith(
-      fontFamily: AppFontFamilies.display,
-      fontWeight: FontWeight.w400,
-    );
-
-    return base
-        .apply(
-          fontFamily: AppFontFamilies.sans,
-          bodyColor: AppColorTokens.body,
-          displayColor: AppColorTokens.heading,
-        )
-        .copyWith(
-          displayLarge: withDisplay(base.displayLarge),
-          displayMedium: withDisplay(base.displayMedium),
-          displaySmall: withDisplay(base.displaySmall),
-          headlineLarge: withDisplay(base.headlineLarge),
-          headlineMedium: withDisplay(base.headlineMedium),
-        );
   }
 }

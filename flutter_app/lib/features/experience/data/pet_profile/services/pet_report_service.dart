@@ -8,6 +8,8 @@ import 'package:pet_profile_app/core/theme/pdf_report_tokens.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:intl/intl.dart';
 
+import 'package:pet_profile_app/core/utils/calendar_date.dart';
+
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 import 'package:pet_profile_app/features/health_tracking/health_tracking.dart';
 import 'package:pet_profile_app/features/notifications/notifications.dart';
@@ -84,7 +86,7 @@ class PetReportService {
       author: 'AgathaTrack',
     );
 
-    final dateFormat = DateFormat('MMM d, yyyy');
+    final dateFormat = calendarDatePdfFormat(l.localeName);
     final now = DateTime.now();
 
     pw.ImageProvider? logoImage;

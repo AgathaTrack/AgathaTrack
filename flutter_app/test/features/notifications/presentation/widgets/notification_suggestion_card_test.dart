@@ -177,7 +177,9 @@ void main() {
       tester.element(find.byType(NotificationSuggestionCard)),
     )!;
 
-    await tester.tap(find.widgetWithText(FilledButton, l.careSuggestionAccept));
+    await tester.tap(
+      find.widgetWithText(OutlinedButton, l.careSuggestionAccept),
+    );
     await tester.pump();
     await tester.pumpAndSettle();
 

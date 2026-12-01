@@ -216,8 +216,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final recordButtons = tester.widgetList<FilledButton>(
-      find.byType(FilledButton),
+    final recordButtons = tester.widgetList<OutlinedButton>(
+      find.byType(OutlinedButton),
     );
     expect(recordButtons.every((b) => b.onPressed == null), isTrue);
   });

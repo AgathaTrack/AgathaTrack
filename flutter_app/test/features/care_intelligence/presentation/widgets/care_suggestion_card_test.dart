@@ -193,7 +193,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final button = tester.widget<FilledButton>(
+    final button = tester.widget<OutlinedButton>(
       find.byKey(const Key('care_suggestion_accept_rec-1')),
     );
     expect(button.onPressed, isNull);
@@ -436,7 +436,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      var accept = tester.widget<FilledButton>(
+      var accept = tester.widget<OutlinedButton>(
         find.byKey(const Key('care_suggestion_accept_rec-1')),
       );
       expect(accept.onPressed, isNull);
@@ -444,7 +444,7 @@ void main() {
       container.read(policyResolved.notifier).state = true;
       await tester.pumpAndSettle();
 
-      accept = tester.widget<FilledButton>(
+      accept = tester.widget<OutlinedButton>(
         find.byKey(const Key('care_suggestion_accept_rec-1')),
       );
       expect(accept.onPressed, isNotNull);

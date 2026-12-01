@@ -255,10 +255,12 @@ status from GitHub Actions, required on `main` and integration branches after WP
 4. One action per plan per pass; the next event or heartbeat continues.
 
 **`.github/scripts/execute-plan-driver.js` — `plansForEvent`:** `pull_request` / `pull_request_target` /
-`pull_request_review` → plan from the PR refs (PR events now arrive as a relayed `workflow_dispatch`, see above) (`planIdFromRefs`); `workflow_run` of `CI` → the
+`pull_request_review` → plan from the PR refs (`planIdFromRefs`); relayed PR events → `workflow_dispatch`
+with `head_ref` / `base_ref` (same ref resolution; [#2823](https://github.com/AgathaTrack/AgathaTrack/issues/2823)); `workflow_run` of `CI` → the
 plans of `workflow_run.pull_requests[]` (all active plans when empty); other `workflow_run`,
-`schedule`, `workflow_dispatch` without `plan_id` → `listActivePlans`; `workflow_dispatch` with
-`plan_id` → that plan; `issues` → the plan from the issue's `plan:<id>` label. Fork PRs are ignored.
+`schedule`, `workflow_dispatch` without `plan_id` and without either ref set → `listActivePlans`;
+`workflow_dispatch` with `plan_id` → that plan (`plan_id` first); `issues` → the plan from the issue's
+`plan:<id>` label. Fork PRs are ignored.
 
 **`.github/workflows/execute-plan-approve.yml`**
 ```yaml

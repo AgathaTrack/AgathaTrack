@@ -160,7 +160,7 @@ export class NotificationPanelPage {
     await passwordField.fill('');
     await passwordField.pressSequentially(password, { delay: 25 });
 
-    await this.page.getByRole('button', { name: 'Sign In', exact: true }).click();
+    await this.page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await reachAuthenticatedHome(this.page);
   }
 }

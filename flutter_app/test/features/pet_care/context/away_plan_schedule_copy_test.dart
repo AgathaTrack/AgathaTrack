@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:pet_profile_app/core/utils/calendar_date.dart';
 import 'package:pet_profile_app/features/pet_care/context/domain/entities/care_period_coverage.dart';
 import 'package:pet_profile_app/features/pet_care/context/presentation/away_plan_schedule_copy.dart';
@@ -50,9 +51,10 @@ void main() {
   late ColorScheme colorScheme;
 
   String displayDate(String iso) =>
-      formatCalendarDateDisplay(parseCalendarDate(iso)!);
+      formatCalendarDateDisplay(parseCalendarDate(iso)!, locale: 'en');
 
   setUpAll(() async {
+    await initializeDateFormatting('en_GB');
     l = await AppLocalizations.delegate.load(const Locale('en'));
     colorScheme = ThemeData.light().colorScheme;
   });

@@ -306,7 +306,7 @@ test.describe('Guardian dashboard', () => {
     );
     await moreTrigger.click();
     await refreshFlutterAccessibility(page);
-    for (const label of ['My Pets', 'My Fostered Pets']) {
+    for (const label of ['My pets', 'My Fostered Pets']) {
       await expect(page.getByRole('checkbox', { name: label, exact: true })).toBeVisible();
     }
   });

@@ -52,5 +52,5 @@ abstract final class CareSurfaceTokens {
   static Color collectionDivider() => AppColorTokens.petCareCollectionDivider;
 
   static Color moduleBackground() => AppColorTokens.surface;
-  static Color moduleBorder() => AppColorTokens.border;
+  static Color moduleBorder() => AppColorTokens.boundaryCard;
 }

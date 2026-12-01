@@ -29,6 +29,19 @@ test('P2: both Claude identities get the one signed-verdict prompt set; no promp
   assert.match(STAGE_PROMPTS['In analysis'], /review up --hash[\s\S]*review down --hash/);
 });
 
+test('REV5: In analysis prompt and review request use Blocking and Nits buckets', () => {
+  const { buildReviewRequest } = require('./issue_pipeline_v2_review');
+  const prompt = STAGE_PROMPTS['In analysis'];
+  assert.match(prompt, /\*\*Blocking:\*\*/);
+  assert.match(prompt, /\*\*Nits:\*\*/);
+  assert.match(prompt, /Blocking is empty[\s\S]*even when Nits remain/);
+  assert.match(prompt, /Do not edit for Nits alone/);
+  const body = buildReviewRequest({ hash: 'h', assigned: 'cursor-a', config });
+  assert.match(body, /\*\*Blocking:\*\*/);
+  assert.match(body, /\*\*Nits:\*\*/);
+  assert.match(body, /PIPE-V2-D-REV5-001/);
+});
+
 test('P2: a 👍 from a shared login is not a vote; only signed verdicts name the voter', () => {
   const votes = votesOnRequest({
     request,

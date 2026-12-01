@@ -24,6 +24,8 @@ function buildReviewRequest({ hash, assigned, history = [], config }) {
     '',
     'Listed agents vote with a signed verdict only: `node scripts/pipeline_verdict.js review up|down --hash <hash>`, ' +
     'as the last action of a run. An edit to the body is that run\'s approval and takes no verdict. ' +
+    'Post a review comment with **Blocking:** and **Nits:** before a verdict or body edit (PIPE-V2-D-REV5-001). `review up` when **Blocking** is empty; **Nits** may remain. ' +
+    'Edit the body only for **Blocking** (at most once per round); do not edit for **Nits** alone. ' +
     'Reactions are not votes, from anyone, and the owner\'s reactions are not votes either.',
   ].join('\n');
 }

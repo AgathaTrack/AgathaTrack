@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pet_profile_app/core/widgets/app_logo_title.dart';
 import 'package:pet_profile_app/features/people/application/people_providers.dart';
 
 import 'people_hub_test_support.dart';
@@ -29,12 +28,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(BottomNavigationBar), findsOneWidget);
-    expect(
-      find.byWidgetPredicate(
-        (w) => w is AppLogoTitle && w.title == 'Jamie Taylor',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('Jamie Taylor'), findsOneWidget);
   });
 
   testWidgets('compact detail back keeps roster search query', (tester) async {

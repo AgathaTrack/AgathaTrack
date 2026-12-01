@@ -193,7 +193,7 @@ void main() {
               data: const MediaQueryData(size: Size(390, 844)),
               child: ExperienceShellScaffold(
                 experience: AppExperience.petCare,
-                currentLocation: '/pc/home',
+                currentLocation: '/pet/pet-1',
                 screenTitle: 'My Pets dashboard',
                 child: const SizedBox.shrink(),
               ),
@@ -208,11 +208,11 @@ void main() {
       final appBar = tester.widget<AppBar>(find.byType(AppBar));
       expect(appBar.centerTitle, isFalse);
 
-      final logo = tester.getRect(find.byType(Image).first);
-      final text = tester.getRect(find.text('My Pets dashboard'));
-      expect(logo.left, lessThan(80));
-      expect(logo.left, lessThan(text.left));
-      expect(text.width, greaterThan(40));
+      expect(find.byType(Image), findsNothing);
+      expect(
+        tester.getRect(find.text('My Pets dashboard')).width,
+        greaterThan(40),
+      );
     },
   );
 
@@ -363,6 +363,23 @@ void main() {
     },
   );
 
+  testWidgets('primary section root omits back on compact', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      _buildApp(
+        prefs: prefs,
+        experience: AppExperience.petCare,
+        currentLocation: '/pc/events',
+        viewport: const Size(390, 844),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('experience_back_button')), findsNothing);
+  });
+
   testWidgets('non-root path shows back arrow without workspace toggle', (
     tester,
   ) async {
@@ -373,7 +390,7 @@ void main() {
       _buildApp(
         prefs: prefs,
         experience: AppExperience.petCare,
-        currentLocation: '/pc/events',
+        currentLocation: '/pet/pet-1',
         viewport: const Size(390, 844),
       ),
     );
@@ -528,6 +545,27 @@ void main() {
   });
 
   group('Guardian navigation rail (600–839px)', () {
+    testWidgets('shows rail and hides bottom nav at 820px width', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(820, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        _buildApp(
+          prefs: prefs,
+          experience: AppExperience.petCare,
+          currentLocation: '/pc/home',
+          viewport: const Size(820, 900),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('pet_care_navigation_rail')), findsOneWidget);
+      expect(find.byKey(const Key('pet_care_bottom_navigation')), findsNothing);
+      expect(find.text('Dashboard'), findsOneWidget);
+    });
+
     testWidgets('shows rail and hides bottom nav at 720px width', (
       tester,
     ) async {
@@ -634,7 +672,7 @@ void main() {
       );
     });
 
-    testWidgets('keeps drawer available below 600px width', (tester) async {
+    testWidgets('hides drawer on Pet Care compact widths', (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -649,7 +687,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-      expect(scaffold.drawer, isNotNull);
+      expect(scaffold.drawer, isNull);
     });
 
     testWidgets(
@@ -945,7 +983,7 @@ void main() {
           _buildApp(
             prefs: prefs,
             experience: AppExperience.petCare,
-            currentLocation: '/pc/events',
+            currentLocation: '/pet/pet-1',
             viewport: const Size(1024, 900),
           ),
         );
@@ -994,7 +1032,7 @@ void main() {
                 data: const MediaQueryData(size: Size(1024, 900)),
                 child: ExperienceShellScaffold(
                   experience: AppExperience.petCare,
-                  currentLocation: '/pc/pets',
+                  currentLocation: '/pet/pet-1',
                   screenTitle: 'All pets',
                   child: const SizedBox.shrink(),
                 ),
@@ -1066,5 +1104,83 @@ void main() {
       expect(find.text('Sidebar content'), findsOneWidget);
       expect(find.byType(PetCareNavigationSidebar), findsOneWidget);
     });
+
+    testWidgets('shows sidebar at 1440px with labelled destinations', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(1440, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        _buildApp(
+          prefs: prefs,
+          experience: AppExperience.petCare,
+          currentLocation: '/pc/home',
+          viewport: const Size(1440, 900),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('pet_care_navigation_sidebar')),
+        findsOneWidget,
+      );
+      expect(find.text('Dashboard'), findsOneWidget);
+      expect(find.text('Pets'), findsOneWidget);
+      expect(
+        find.byKey(const Key('experience_notification_bell')),
+        findsOneWidget,
+      );
+    });
+  });
+
+  testWidgets('compact bottom navigation shows localized short labels (FR)', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          experienceEligibilityProvider.overrideWith(
+            (ref) => AsyncValue.data(
+              ExperienceEligibilityRules.compute(
+                pets: const [Pet(id: '1', name: 'A', species: 'Cat')],
+                orgMembershipCount: 0,
+              ),
+            ),
+          ),
+          combinedUnreadNotificationCountProvider.overrideWith((ref) => 0),
+          guardianUnreadNotificationCountProvider.overrideWith((ref) => 0),
+          orgUnreadNotificationCountProvider.overrideWith((ref) => 0),
+          authProvider.overrideWith((ref) => FakeAuthNotifier()),
+          careActionsAttentionCountProvider.overrideWith((ref) => 0),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('fr'),
+          home: MediaQuery(
+            data: const MediaQueryData(size: Size(390, 844)),
+            child: ExperienceShellScaffold(
+              experience: AppExperience.petCare,
+              currentLocation: '/pc/home',
+              child: const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Accueil'), findsWidgets);
+    expect(find.text('Animaux'), findsWidgets);
   });
 }

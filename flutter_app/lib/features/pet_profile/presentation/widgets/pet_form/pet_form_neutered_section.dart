@@ -56,7 +56,7 @@ class PetFormNeuteredSection extends StatelessWidget {
 
     if (_notApplicable) {
       return PetFormLabeledField(
-        label: l.neuteredSpayedDate,
+        label: l.petNeuterQuestionA11y,
         child: Container(
           key: const Key('pet_neuter_not_applicable'),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
@@ -80,7 +80,7 @@ class PetFormNeuteredSection extends StatelessWidget {
     );
 
     return PetFormLabeledField(
-      label: l.neuteredSpayedDate,
+      label: l.petNeuterQuestionA11y,
       subtitle: l.petNeuterSubtitle,
       labelTrailing: AppFormInfoButton(
         message: l.petNeuterTooltip,
@@ -96,31 +96,47 @@ class PetFormNeuteredSection extends StatelessWidget {
             container: true,
             explicitChildNodes: true,
             label: l.petNeuterQuestionA11y,
-            child: SegmentedButton<PetNeuterSelection>(
-              key: const Key('pet_neuter_segmented'),
-              showSelectedIcon: true,
-              style: const ButtonStyle(
-                padding: WidgetStatePropertyAll(
-                  EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-                ),
-              ),
-              segments: [
-                ButtonSegment(
-                  value: PetNeuterSelection.yes,
-                  label: Text(l.petNeuterYes),
-                ),
-                ButtonSegment(
-                  value: PetNeuterSelection.no,
-                  label: Text(l.petNeuterNo),
-                ),
-                ButtonSegment(
-                  value: PetNeuterSelection.unknown,
-                  label: Text(l.petNeuterUnknown),
-                ),
-              ],
-              selected: {selection ?? PetNeuterSelection.unknown},
-              onSelectionChanged: (values) {
-                _onSelectionChanged(values.first);
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final narrow = constraints.maxWidth < 390;
+                final segmentStyle = ButtonStyle(
+                  padding: WidgetStatePropertyAll(
+                    EdgeInsets.symmetric(
+                      horizontal: narrow ? 4 : 8,
+                      vertical: 12,
+                    ),
+                  ),
+                );
+                Text segmentLabel(String text) => Text(
+                  text,
+                  softWrap: true,
+                  textAlign: TextAlign.center,
+                  maxLines: narrow ? 2 : 1,
+                );
+
+                return SegmentedButton<PetNeuterSelection>(
+                  key: const Key('pet_neuter_segmented'),
+                  showSelectedIcon: !narrow,
+                  style: segmentStyle,
+                  segments: [
+                    ButtonSegment(
+                      value: PetNeuterSelection.yes,
+                      label: segmentLabel(l.petNeuterYes),
+                    ),
+                    ButtonSegment(
+                      value: PetNeuterSelection.no,
+                      label: segmentLabel(l.petNeuterNo),
+                    ),
+                    ButtonSegment(
+                      value: PetNeuterSelection.unknown,
+                      label: segmentLabel(l.petNeuterUnknown),
+                    ),
+                  ],
+                  selected: {selection ?? PetNeuterSelection.unknown},
+                  onSelectionChanged: (values) {
+                    _onSelectionChanged(values.first);
+                  },
+                );
               },
             ),
           ),

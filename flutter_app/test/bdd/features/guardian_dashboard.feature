@@ -8,7 +8,7 @@ Feature: Pet Care dashboard
   Scenario: Dashboard shows My Pets and Care Actions without a Contacts section
     Given I am signed in as a guardian with pets, due health entries, and vets
     When I view the Pet Care dashboard
-    Then I should see "MY PETS" and "CARE ACTIONS" sections
+    Then I should see "My pets" and "Care actions" sections
     And I should not see a "CONTACTS" section on the dashboard
 
   @implemented
@@ -32,7 +32,7 @@ Feature: Pet Care dashboard
   Scenario: Care preview orders overdue, due today, and upcoming items
     Given I am signed in as a guardian with overdue, due-today, and upcoming care
     When I view the Pet Care dashboard
-    Then the CARE ACTIONS preview should show those priorities in urgency order
+    Then the Care actions preview should show those priorities in urgency order
     And I should be able to open the full Events screen
 
   @implemented
@@ -98,7 +98,7 @@ Feature: Pet Care dashboard
 
   @implemented
   @P1
-  Scenario: Mobile Pet Care home shows one product brand in the app bar
+  Scenario: Mobile Pet Care home uses light app bar without duplicate product brand
     Given I am signed in as a guardian with pets
     When I view the Pet Care dashboard at compact width
     Then I should see exactly one "AgathaTrack" brand label

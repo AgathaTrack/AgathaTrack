@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:pet_profile_app/core/providers/shared_preferences_provider.dart';
 import 'package:pet_profile_app/features/auth/presentation/providers/auth_providers.dart';
 import 'package:pet_profile_app/features/subscription/presentation/providers/subscription_providers.dart';
@@ -20,10 +21,18 @@ void main() {
           authProvider.overrideWith((ref) => FakeAuthNotifier()),
           revenueCatServiceProvider.overrideWithValue(FakeRevenueCatService()),
         ],
-        child: MaterialApp(
+        child: MaterialApp.router(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: const PaywallScreen(),
+          routerConfig: GoRouter(
+            routes: [
+              GoRoute(
+                path: '/subscription',
+                builder: (context, state) => const PaywallScreen(),
+              ),
+            ],
+            initialLocation: '/subscription',
+          ),
         ),
       ),
     );

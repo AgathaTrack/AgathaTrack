@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:pet_profile_app/core/theme/app_theme.dart';
 import 'package:pet_profile_app/core/weight/weight_unit.dart';
 import 'package:pet_profile_app/core/weight/weight_unit_preference.dart';
@@ -24,6 +25,10 @@ Widget _pillHarness(Widget child) {
 }
 
 void main() {
+  setUpAll(() async {
+    await initializeDateFormatting('en_GB');
+  });
+
   testWidgets('done pill hides same-day close date but keeps icon', (
     tester,
   ) async {
@@ -43,15 +48,15 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining('07 Nov 26 at 09:00'), findsOneWidget);
-    expect(find.text(' 07 Nov 26'), findsNothing);
+    expect(find.textContaining('7 Nov at 09:00'), findsOneWidget);
+    expect(find.text(' 7 Nov'), findsNothing);
     expect(find.text('Done'), findsNothing);
     expect(find.textContaining('Skipped'), findsNothing);
     expect(find.byIcon(Icons.check_circle), findsOneWidget);
     final semantics = tester.getSemantics(
       find.byType(PastOccurrenceHistoryPill),
     );
-    expect(semantics.label, contains('done 07 Nov 26'));
+    expect(semantics.label, contains('done 7 Nov'));
   });
 
   testWidgets('done pill shows close date when the day differs', (
@@ -73,7 +78,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining('09 Nov 26'), findsOneWidget);
+    expect(find.textContaining('9 Nov'), findsOneWidget);
   });
 
   testWidgets('done pill shows linked weight in leading text and a11y', (
@@ -120,7 +125,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining('07 Nov 26'), findsOneWidget);
+    expect(find.textContaining('7 Nov'), findsOneWidget);
   });
 
   testWidgets('tappable pill fits 320px wide without overflow', (tester) async {

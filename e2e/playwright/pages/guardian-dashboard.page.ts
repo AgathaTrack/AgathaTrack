@@ -33,17 +33,17 @@ export class GuardianDashboardPage {
   /** Pet Care home desk visible — use after login when already on `/pc/home`. */
   async expectLoaded(): Promise<void> {
     await waitForFlutterRoutePattern(this.page, /\/pc\/home(?:\?|$)/, 60_000);
-    await this.section(/My Pets|Mes animaux/i).waitFor({ state: 'visible', timeout: 60_000 });
+    await this.section(/My pets|My Pets|Mes animaux/i).waitFor({ state: 'visible', timeout: 60_000 });
   }
 
   async expectTodayCareRegions(): Promise<void> {
-    await expect(this.section(/My Pets|Mes animaux/i)).toBeVisible();
-    await expect(this.section(/CARE ACTIONS|SOINS/i)).toBeVisible();
+    await expect(this.section(/My pets|My Pets|Mes animaux/i)).toBeVisible();
+    await expect(this.section(/Care actions|Actions de soins|CARE ACTIONS|SOINS/i)).toBeVisible();
     await expect(this.section(/Fostering Sessions|Sessions d'accueil/i)).not.toBeVisible();
   }
 
   careRegion(): Locator {
-    return this.section(/CARE ACTIONS|SOINS/i);
+    return this.section(/Care actions|Actions de soins|CARE ACTIONS|SOINS/i);
   }
 
   async expectNoPendingDashboardBanner(): Promise<void> {
@@ -121,8 +121,8 @@ export class GuardianDashboardPage {
 
   /** Dashboard shows My Pets and Care Actions; Contacts is reached from navigation. */
   async expectMyPetsAndCareWithoutContacts(): Promise<void> {
-    await expect(this.section(/My Pets|Mes animaux/i)).toBeVisible();
-    await expect(this.section(/CARE ACTIONS|SOINS/i)).toBeVisible();
+    await expect(this.section(/My pets|My Pets|Mes animaux/i)).toBeVisible();
+    await expect(this.section(/Care actions|Actions de soins|CARE ACTIONS|SOINS/i)).toBeVisible();
     await expect(this.section(PEOPLE_HUB_SECTION_NAME)).not.toBeVisible();
   }
 
@@ -164,11 +164,11 @@ export class GuardianDashboardPage {
 
   private destinationNamePattern(label: string): RegExp {
     return label === 'Actions' || label === 'Care'
-      ? /^Actions$|^Soins$/i
+      ? /^Actions$|^Care$|^Soins$/i
       : label === 'Pets'
         ? /^Pets$|^Animaux$/i
         : label === 'Dashboard'
-          ? /^Dashboard$|^Tableau de bord$/i
+          ? /^Dashboard$|^Home$|^Tableau de bord$/i
           : label === 'Fostering'
             ? /^Fostering$|^Accueil$/i
             : label === 'Account'
@@ -179,7 +179,14 @@ export class GuardianDashboardPage {
   }
 
   private bottomNavTabPattern(label: string): RegExp {
-    const normalized = label === 'Care' ? 'Actions' : label;
+    const normalized =
+      label === 'Care' || label === 'Actions'
+        ? 'Care'
+        : label === 'Dashboard'
+          ? 'Home'
+          : label === 'People'
+            ? 'Contacts'
+            : label;
     return new RegExp(
       `^${escapeRegExp(normalized)}(?:\\s+Tab\\s+\\d+\\s+of\\s+\\d+)?$`,
       'i',
@@ -316,11 +323,11 @@ export class GuardianDashboardPage {
     await expect(this.bottomNavigation()).toBeVisible();
     await expect(this.leadingNavRail()).not.toBeVisible();
     await expect(this.leadingNavSidebar()).not.toBeVisible();
-    // Compact chrome exposes logo + title on the app bar banner (not flat text nodes).
-    await expect(this.mobileAppBarBrand()).toBeVisible();
+    // P7: primary-root compact chrome is a light app bar (brand lives on labelled bottom nav only).
+    await expect(this.mobileAppBarBrand()).not.toBeVisible();
     await expect(
       this.page.getByRole('img', { name: /AgathaTrack logo/i }),
-    ).toBeVisible();
+    ).not.toBeVisible();
     await expect(this.brandGroups()).toHaveCount(0);
   }
 

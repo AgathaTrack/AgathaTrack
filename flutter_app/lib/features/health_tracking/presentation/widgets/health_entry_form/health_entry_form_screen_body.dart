@@ -5,6 +5,7 @@ import '../../../../../core/widgets/form/app_form_breakpoints.dart';
 import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
 import '../../controllers/health_entry_form_controller.dart';
 import 'health_entry_document_handler.dart';
+import 'health_entry_eligible_pets.dart';
 import 'health_entry_form_content.dart';
 import 'health_entry_form_preview_card.dart';
 
@@ -36,10 +37,13 @@ class HealthEntryFormScreenBody extends ConsumerWidget {
       builder: (context, constraints) {
         final layout = AppFormBreakpoints.layoutForWidth(constraints.maxWidth);
         final petNames = petsAsync.maybeWhen(
-          data: (pets) => pets
-              .where((p) => form.selectedPetIds.contains(p.id))
-              .map((p) => p.name)
-              .toList(),
+          data: (pets) {
+            final pool = form.isEdit ? pets : healthEntryEligiblePets(pets);
+            return pool
+                .where((p) => form.selectedPetIds.contains(p.id))
+                .map((p) => p.name)
+                .toList();
+          },
           orElse: () => <String>[],
         );
 

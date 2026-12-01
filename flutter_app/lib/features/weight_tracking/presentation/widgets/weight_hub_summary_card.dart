@@ -122,15 +122,13 @@ class WeightHubSummaryCard extends ConsumerWidget {
                   ),
                 ),
                 SegmentedButton<WeightUnit>(
+                  showSelectedIcon: true,
                   segments: const [
                     ButtonSegment(value: WeightUnit.kg, label: Text('kg')),
                     ButtonSegment(value: WeightUnit.lb, label: Text('lb')),
                   ],
                   selected: {unit},
                   onSelectionChanged: (sel) => setUnit(sel.first),
-                  style: SegmentedButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                  ),
                 ),
               ],
             ),
