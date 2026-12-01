@@ -77,7 +77,55 @@ void main() {
     expect(rejected, isTrue);
   });
 
-  for (final width in [320.0, 360.0, 399.0, 400.0, 480.0]) {
+  for (final locale in [const Locale('en'), const Locale('fr')]) {
+    testWidgets(
+      'at 390 dp ${locale.languageCode} action labels stay single-line',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(390, 900));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(_bannerAtWidth(width: 390, locale: locale));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        for (final text in tester.widgetList<Text>(find.byType(Text))) {
+          if (text.maxLines == 1 &&
+              text.data != null &&
+              text.data!.length > 4) {
+            final hasConsentKeyword = [
+              'Accept',
+              'Reject',
+              'Manage',
+              'Tout',
+              'Refuser',
+              'Gérer',
+            ].any((k) => text.data!.contains(k));
+            if (hasConsentKeyword) {
+              expect(text.softWrap, isFalse);
+            }
+          }
+        }
+      },
+    );
+  }
+
+  testWidgets('stacked layout lists accept before manage vertically', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(360, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    late AppLocalizations l;
+    await tester.pumpWidget(_bannerAtWidth(width: 360));
+    await tester.pumpAndSettle();
+    l = AppLocalizations.of(tester.element(find.byType(ConsentBannerSurface)))!;
+
+    final acceptY = tester.getTopLeft(find.text(l.consentAcceptAll)).dy;
+    final manageY = tester.getTopLeft(find.text(l.consentManagePreferences)).dy;
+    expect(acceptY, lessThan(manageY));
+  });
+
+  for (final width in [320.0, 360.0, 399.0, 400.0, 480.0, 600.0, 900.0]) {
     testWidgets('layouts without flex exception at ${width.toInt()} dp', (
       tester,
     ) async {

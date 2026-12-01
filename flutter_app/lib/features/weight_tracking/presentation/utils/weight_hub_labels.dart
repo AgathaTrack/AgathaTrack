@@ -56,3 +56,16 @@ String formatWeightChange(
   final dateLabel = DateFormat.yMMMd().format(calendarDateOnly(sinceDate));
   return l.weightSinceChange('$sign$display', dateLabel);
 }
+
+String formatWeightEntryDelta(
+  AppLocalizations l,
+  double deltaKg,
+  WeightUnit unit,
+) {
+  if (deltaKg.abs() < 0.05) {
+    return l.weightNoChange;
+  }
+  final sign = deltaKg >= 0 ? '+' : '−';
+  final display = formatWeight(deltaKg.abs(), unit);
+  return l.weightEntryChange('$sign$display');
+}

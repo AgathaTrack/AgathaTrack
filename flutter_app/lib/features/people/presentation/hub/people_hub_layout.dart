@@ -9,6 +9,7 @@ import '../../application/people_providers.dart';
 import 'people_hub_placeholder.dart';
 import 'people_hub_route.dart';
 import 'people_hub_shell_chrome.dart';
+import 'people_hub_wide_autoselect.dart';
 import 'roster_list.dart';
 
 /// Adaptive People hub: experience shell wraps list–detail (B4).
@@ -89,23 +90,25 @@ class PeopleHubLayout extends ConsumerWidget {
       }
     }
 
-    return ExperienceShellScaffold(
-      experience: AppExperience.petCare,
-      currentLocation: peopleHubShellLocation(state),
-      screenTitle: screenTitle,
-      contextualActions: contextualActions,
-      backPath: backPath,
-      forceBackPath: forceBackPath,
-      onBackPressed: onShellBack,
-      child: body,
-      floatingActionButton: showCompactFab
-          ? FloatingActionButton.extended(
-              key: const Key('people_hub_fab_add'),
-              onPressed: () => context.push('/pc/people/new'),
-              icon: const Icon(Icons.person_add_outlined),
-              label: Text(l.peopleAddPerson),
-            )
-          : null,
+    return PeopleHubWideAutoselect(
+      child: ExperienceShellScaffold(
+        experience: AppExperience.petCare,
+        currentLocation: peopleHubShellLocation(state),
+        screenTitle: screenTitle,
+        contextualActions: contextualActions,
+        backPath: backPath,
+        forceBackPath: forceBackPath,
+        onBackPressed: onShellBack,
+        child: body,
+        floatingActionButton: showCompactFab
+            ? FloatingActionButton.extended(
+                key: const Key('people_hub_fab_add'),
+                onPressed: () => context.push('/pc/people/new'),
+                icon: const Icon(Icons.person_add_outlined),
+                label: Text(l.peopleAddPerson),
+              )
+            : null,
+      ),
     );
   }
 }

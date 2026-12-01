@@ -73,12 +73,16 @@ function runDryRunBabysit(repoRoot, prNumber) {
     const output = execFileSync(script, ['--pr', String(prNumber), '--dry-run'], {
       cwd: repoRoot,
       encoding: 'utf8',
-      maxBuffer: 2 * 1024 * 1024,
+      maxBuffer: 512 * 1024,
+      timeout: 120_000,
     });
-    return output.split('\n').slice(-40);
+    return output.split('\n').slice(-20);
   } catch (error) {
-    const stdout = error.stdout ? String(error.stdout).split('\n').slice(-40) : [];
-    const stderr = error.stderr ? String(error.stderr).split('\n').slice(-20) : [];
+    if (error.killed || error.signal === 'SIGTERM') {
+      return ['(dry-run timed out after 120s; see Actions log)'];
+    }
+    const stdout = error.stdout ? String(error.stdout).split('\n').slice(-15) : [];
+    const stderr = error.stderr ? String(error.stderr).split('\n').slice(-10) : [];
     return [...stdout, ...stderr, `exit ${error.status ?? 1}`];
   }
 }
@@ -90,6 +94,30 @@ async function postPrComment({ owner, repo, number, token, body }) {
     token,
     { body },
   );
+}
+
+async function postDryRunVisibility({ owner, repo, number, token, payload }) {
+  const body = buildDryRunVisibilityBody(payload);
+  try {
+    await postPrComment({ owner, repo, number, token, body });
+    return { posted: true, truncated: body.length >= 61_000 };
+  } catch (error) {
+    const minimal = buildDryRunVisibilityBody({ ...payload, summaryLines: [`(comment post failed: ${error.message})`] });
+    try {
+      await postPrComment({ owner, repo, number, token, body: minimal });
+      return { posted: true, fallback: true, error: error.message };
+    } catch (fallbackError) {
+      console.log(
+        JSON.stringify({
+          event: 'auto_babysit_comment_failed',
+          pr: number,
+          error: error.message,
+          fallbackError: fallbackError.message,
+        }),
+      );
+      return { posted: false, error: fallbackError.message };
+    }
+  }
 }
 
 async function postIssueComment({ owner, repo, number, token, body }) {
@@ -198,14 +226,19 @@ async function main() {
       console.log(JSON.stringify({ event: 'auto_babysit_skip', reason: 'fork_no_token', pr: prNumber }));
       return;
     }
-    const body = buildDryRunVisibilityBody({
-      prNumber,
-      inScope: false,
-      liveEnabled,
-      reasons: ['Fork PRs are out of scope (no live dispatch; dry-run visibility only).'],
-      summaryLines: [],
+    await postDryRunVisibility({
+      owner,
+      repo,
+      number: prNumber,
+      token,
+      payload: {
+        prNumber,
+        inScope: false,
+        liveEnabled,
+        reasons: ['Fork PRs are out of scope (no live dispatch; dry-run visibility only).'],
+        summaryLines: [],
+      },
     });
-    await postPrComment({ owner, repo, number: prNumber, token, body });
     console.log(JSON.stringify({ event: 'auto_babysit_skip', reason: 'fork', pr: prNumber }));
     return;
   }
@@ -257,15 +290,21 @@ async function main() {
   }
 
   const dryRunLines = runDryRunBabysit(repoRoot, prNumber);
-  const body = buildDryRunVisibilityBody({
-    prNumber,
-    inScope,
-    liveEnabled,
-    reasons,
-    summaryLines: dryRunLines,
+  const comment = await postDryRunVisibility({
+    owner,
+    repo,
+    number: prNumber,
+    token,
+    payload: { prNumber, inScope, liveEnabled, reasons, summaryLines: dryRunLines },
   });
-  await postPrComment({ owner, repo, number: prNumber, token, body });
-  console.log(JSON.stringify({ event: 'auto_babysit_dry_run_visibility', pr: prNumber, reasons }));
+  console.log(
+    JSON.stringify({
+      event: 'auto_babysit_dry_run_visibility',
+      pr: prNumber,
+      reasons,
+      ...comment,
+    }),
+  );
 }
 
 main().catch((error) => {

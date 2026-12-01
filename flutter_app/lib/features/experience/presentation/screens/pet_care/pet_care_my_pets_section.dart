@@ -9,7 +9,6 @@ import '../../../../../l10n/app_localizations.dart';
 import '../../../experience.dart';
 import 'package:pet_profile_app/features/health_tracking/health_tracking.dart';
 import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
-import '../../widgets/pet_care_dashboard_ambient_deco.dart';
 import 'package:pet_profile_app/core/widgets/pet_care_dashboard_section_header.dart';
 import '../../widgets/horizontal_carousel_controls.dart';
 import 'package:pet_profile_app/core/widgets/pet_care_illustrated_empty_state.dart';
@@ -201,69 +200,32 @@ class _PetCarePetRail extends StatelessWidget {
               actionKey: const Key('pet_care_dashboard_add_pet'),
               onAction: onAddPet,
             )
-          : LayoutBuilder(
-              builder: (context, constraints) {
-                final contentWidth = petCarePetRailContentWidth(
-                  petCount: pets.length,
-                  cardWidth: tileWidth,
-                  addTileWidth: addTileWidth,
-                );
-                final railScrolls = contentWidth > constraints.maxWidth;
-                final leftover = constraints.maxWidth - contentWidth;
-                const decoGap = 8.0;
-                final usableLeftover = leftover - decoGap;
-                final decoMode =
-                    !railScrolls &&
-                        usableLeftover > 0 &&
-                        petCareDashboardDecoAllowedForWidth(viewportWidth)
-                    ? petCarePetRailDecoModeForLeftover(usableLeftover)
-                    : null;
-
-                return Stack(
-                  clipBehavior: Clip.hardEdge,
-                  children: [
-                    HorizontalCarouselControls(
+          : HorizontalCarouselControls(
+              height: railHeight,
+              scrollStep: tileWidth + 12,
+              builder: (scrollController) => ListView.separated(
+                controller: scrollController,
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.only(bottom: 4),
+                itemCount: pets.length + 1,
+                separatorBuilder: (_, __) => const SizedBox(width: 12),
+                itemBuilder: (context, index) {
+                  if (index == pets.length) {
+                    return _AddPetTile(
+                      onPressed: onAddPet,
+                      l: l,
+                      width: addTileWidth,
                       height: railHeight,
-                      scrollStep: tileWidth + 12,
-                      builder: (scrollController) => ListView.separated(
-                        controller: scrollController,
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.only(bottom: 4),
-                        itemCount: pets.length + 1,
-                        separatorBuilder: (_, __) => const SizedBox(width: 12),
-                        itemBuilder: (context, index) {
-                          if (index == pets.length) {
-                            return _AddPetTile(
-                              onPressed: onAddPet,
-                              l: l,
-                              width: addTileWidth,
-                              height: railHeight,
-                            );
-                          }
-                          return _cardFor(
-                            context,
-                            pets[index],
-                            tileWidth: tileWidth,
-                            tileHeight: railHeight,
-                          );
-                        },
-                      ),
-                    ),
-                    if (decoMode != null)
-                      Positioned(
-                        left: contentWidth + decoGap,
-                        top: 0,
-                        bottom: 4,
-                        right: 0,
-                        child: PetCarePetRailYarnDeco(
-                          mode: decoMode,
-                          width: usableLeftover,
-                          height: railHeight - 4,
-                        ),
-                      ),
-                  ],
-                );
-              },
+                    );
+                  }
+                  return _cardFor(
+                    context,
+                    pets[index],
+                    tileWidth: tileWidth,
+                    tileHeight: railHeight,
+                  );
+                },
+              ),
             ),
     );
   }

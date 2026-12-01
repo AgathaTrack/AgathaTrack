@@ -38,8 +38,8 @@ test.describe('Production CSP smoke', () => {
     expect(String(cspHeader)).not.toContain('fonts.gstatic.com');
 
     await waitForFlutter(page);
-    await expect(page.getByRole('tab', { name: 'Sign In' })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'Create Account' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Sign in' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Create account' })).toBeVisible();
 
     await loginAs(page, testUser);
     await waitForFlutter(page);

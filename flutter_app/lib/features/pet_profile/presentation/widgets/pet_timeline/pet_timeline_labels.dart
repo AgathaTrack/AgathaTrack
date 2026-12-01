@@ -32,7 +32,7 @@ String petTimelineHeadline(PetTimelineSegment segment, AppLocalizations l) {
     }
     return l.petTimelineCustodySegment(guardian);
   }
-  if (segment.isGap) return l.petTimelineNoData;
+  if (segment.isGap) return l.petTimelineGapTitle;
   if (segment.isCareMilestone) return l.careProgressionMilestoneTitle;
   return segment.title.isNotEmpty ? segment.title : l.petTimelineManualEntry;
 }

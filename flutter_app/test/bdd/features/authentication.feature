@@ -13,7 +13,7 @@ Feature: Authentication
     And the user enters email "alice@example.com"
     And the user enters password "secret123"
     And the user confirms password "secret123"
-    And the user taps the "Create Account" button
+    And the user taps the "Create account" button
     Then the user should be logged in
     And the user should be navigated to the guardian home screen
 
@@ -22,21 +22,21 @@ Feature: Authentication
     Given the user is on the signup screen
     When the user enters password "secret123"
     And the user confirms password "different456"
-    And the user taps the "Create Account" button
+    And the user taps the "Create account" button
     Then an error should indicate that passwords do not match
 
   @P1
   Scenario: Signing up without an email
     Given the user is on the signup screen
     When the user leaves the email field empty
-    And the user taps the "Create Account" button
+    And the user taps the "Create account" button
     Then an error should indicate that email is required
 
   @P1
   Scenario: Signing up with an invalid email
     Given the user is on the signup screen
     When the user enters email "not-an-email"
-    And the user taps the "Create Account" button
+    And the user taps the "Create account" button
     Then an error should indicate that the email is invalid
 
   @P1
@@ -44,7 +44,7 @@ Feature: Authentication
     Given the user is on the signup screen
     When the user enters password "abc"
     And the user confirms password "abc"
-    And the user taps the "Create Account" button
+    And the user taps the "Create account" button
     Then an error should indicate that the password must be at least 6 characters
 
   @P1
@@ -54,7 +54,7 @@ Feature: Authentication
     When the user enters email "alice@example.com"
     And the user enters password "secret123"
     And the user confirms password "secret123"
-    And the user taps the "Create Account" button
+    And the user taps the "Create account" button
     Then an error should indicate that the email is already in use
 
   # ── Log In ───────────────────────────────────────────────────
@@ -65,7 +65,7 @@ Feature: Authentication
     And the user is on the login screen
     When the user enters email "alice@example.com"
     And the user enters password "secret123"
-    And the user taps the "Sign In" button
+    And the user taps the "Sign in" button
     Then the user should be logged in
     And the user should be navigated to the guardian home screen
 
@@ -75,7 +75,7 @@ Feature: Authentication
     And the user is on the login screen
     When the user enters email "alice@example.com"
     And the user enters password "wrongpassword"
-    And the user taps the "Sign In" button
+    And the user taps the "Sign in" button
     Then an error should indicate invalid credentials
 
   @P2
@@ -83,14 +83,14 @@ Feature: Authentication
     Given the user is on the login screen
     When the user enters email "nobody@example.com"
     And the user enters password "secret123"
-    And the user taps the "Sign In" button
+    And the user taps the "Sign in" button
     Then an error should indicate invalid credentials
 
   @P2
   Scenario: Logging in without an email
     Given the user is on the login screen
     When the user leaves the email field empty
-    And the user taps the "Sign In" button
+    And the user taps the "Sign in" button
     Then an error should indicate that email is required
 
   @P2
@@ -98,7 +98,7 @@ Feature: Authentication
     Given the user is on the login screen
     When the user enters email "alice@example.com"
     And the user leaves the password field empty
-    And the user taps the "Sign In" button
+    And the user taps the "Sign in" button
     Then an error should indicate that password is required
 
   # ── Password Visibility ─────────────────────────────────────
@@ -151,5 +151,5 @@ Feature: Authentication
   @P2
   Scenario: Navigating from signup to login
     Given the user is on the signup screen
-    When the user taps the "Sign In" link
+    When the user taps the "Sign in" link
     Then the user should be navigated to the login screen

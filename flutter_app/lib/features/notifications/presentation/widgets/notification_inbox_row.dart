@@ -128,47 +128,64 @@ class _NotificationInboxRowState extends ConsumerState<NotificationInboxRow> {
       widget.notification,
     );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        NotificationTile(
-          notification: widget.notification,
-          listScope: widget.listScope,
-          showActionNeeded: needsResponse && !_showInline,
-          onTap: _onTap,
+    final inlineSemantics = _showInline
+        ? '${labels.decline}, ${labels.accept}'
+        : '';
+
+    return MergeSemantics(
+      child: Semantics(
+        container: true,
+        button: !_showInline,
+        label: [
+          widget.notification.title,
+          widget.notification.message,
+          if (needsResponse) l.notificationActionNeeded,
+          inlineSemantics,
+        ].where((s) => s.isNotEmpty).join(', '),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            NotificationTile(
+              notification: widget.notification,
+              listScope: widget.listScope,
+              showActionNeeded: needsResponse && !_showInline,
+              onTap: _onTap,
+            ),
+            if (_showInline)
+              NotificationInlineActionsBar(
+                busy: _busy,
+                errorMessage: _errorMessage,
+                declineLabel: labels.decline,
+                acceptLabel: labels.accept,
+                showDeclineButton: _showDeclineInline,
+                onAccept: () => _runInline(() {
+                  if (kind == NotificationInlineActionKind.accountNewSignIn ||
+                      kind ==
+                          NotificationInlineActionKind.accountPasswordChanged) {
+                    return runner.startSecureAccountFlow(
+                      context,
+                      widget.notification,
+                    );
+                  }
+                  return runner.accept(context, widget.notification);
+                }),
+                onDecline: () => _runInline(() {
+                  if (kind == NotificationInlineActionKind.accountNewSignIn) {
+                    return runner.confirmAccountSignInWasMe(
+                      context,
+                      widget.notification,
+                    );
+                  }
+                  return runner.declineWithUndoSnackBar(
+                    context,
+                    widget.notification,
+                  );
+                }),
+                onRetry: () => setState(() => _errorMessage = null),
+              ),
+          ],
         ),
-        if (_showInline)
-          NotificationInlineActionsBar(
-            busy: _busy,
-            errorMessage: _errorMessage,
-            declineLabel: labels.decline,
-            acceptLabel: labels.accept,
-            showDeclineButton: _showDeclineInline,
-            onAccept: () => _runInline(() {
-              if (kind == NotificationInlineActionKind.accountNewSignIn ||
-                  kind == NotificationInlineActionKind.accountPasswordChanged) {
-                return runner.startSecureAccountFlow(
-                  context,
-                  widget.notification,
-                );
-              }
-              return runner.accept(context, widget.notification);
-            }),
-            onDecline: () => _runInline(() {
-              if (kind == NotificationInlineActionKind.accountNewSignIn) {
-                return runner.confirmAccountSignInWasMe(
-                  context,
-                  widget.notification,
-                );
-              }
-              return runner.declineWithUndoSnackBar(
-                context,
-                widget.notification,
-              );
-            }),
-            onRetry: () => setState(() => _errorMessage = null),
-          ),
-      ],
+      ),
     );
   }
 }

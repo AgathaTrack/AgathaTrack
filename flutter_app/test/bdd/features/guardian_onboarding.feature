@@ -11,7 +11,7 @@ Feature: Guardian onboarding
     And the user is on the login screen
     When the user enters email "newguardian@example.com"
     And the user enters password "secret123"
-    And the user taps the "Sign In" button
+    And the user taps the "Sign in" button
     Then the user should see the guardian onboarding wizard
 
   @P1

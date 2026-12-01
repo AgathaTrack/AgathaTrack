@@ -369,13 +369,30 @@ export class PeoplePage {
   }
 
   async goBack(): Promise<void> {
-    const home = this.page.getByRole('button', { name: /^Home$/i });
-    if (await home.isVisible({ timeout: 2_000 }).catch(() => false)) {
-      await home.click();
+    await refreshFlutterAccessibility(this.page);
+    const shellBack = this.page
+      .locator('[flt-semantics-identifier="experience_back_button"]')
+      .or(this.page.getByRole('button', { name: /go back|Back|Retour/i }));
+    if (await shellBack.first().isVisible({ timeout: 2_000 }).catch(() => false)) {
+      await shellBack.first().click();
     } else {
-      await this.page.getByRole('button', { name: /go back/i }).click();
+      const petsNav = this.page
+        .locator('[flt-semantics-identifier="pet_care_nav_pets"]')
+        .or(this.page.getByRole('button', { name: /^Pets$|^Animaux$/i }))
+        .or(this.page.getByRole('tab', { name: /^Pets$|^Animaux$/i }));
+      const dashboardNav = this.page
+        .locator('[flt-semantics-identifier="pet_care_nav_dashboard"]')
+        .or(this.page.getByRole('button', { name: /^Home$|^Dashboard$|^Tableau de bord$/i }))
+        .or(this.page.getByRole('tab', { name: /^Home$|^Dashboard$|^Tableau de bord$/i }));
+      if (await dashboardNav.first().isVisible({ timeout: 3_000 }).catch(() => false)) {
+        await dashboardNav.first().click();
+      } else if (await petsNav.first().isVisible({ timeout: 2_000 }).catch(() => false)) {
+        await petsNav.first().click();
+      } else {
+        await this.page.getByRole('button', { name: /^Home$/i }).click();
+      }
     }
-    await this.page.waitForTimeout(500);
+    await refreshFlutterAccessibility(this.page);
   }
 
   private async openPetsAccessTabIfPresent(): Promise<void> {

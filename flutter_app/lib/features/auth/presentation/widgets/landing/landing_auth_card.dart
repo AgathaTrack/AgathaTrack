@@ -4,6 +4,7 @@ import '../../../../../core/branding/logo_assets.dart';
 import '../../../../../core/theme/app_color_tokens.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../providers/auth_providers.dart';
+import 'landing_auth_mode_selector.dart';
 
 class LandingAuthCard extends StatelessWidget {
   const LandingAuthCard({
@@ -40,7 +41,10 @@ class LandingAuthCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Container(
                   height: 40,
@@ -55,7 +59,6 @@ class LandingAuthCard extends StatelessWidget {
                     excludeFromSemantics: true,
                   ),
                 ),
-                const SizedBox(width: 10),
                 Text(
                   l10n.appTitle,
                   style: theme.textTheme.titleMedium?.copyWith(
@@ -106,36 +109,11 @@ class LandingAuthCard extends StatelessWidget {
               },
             ),
             const SizedBox(height: 20),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border.all(color: AppColorTokens.landingLine),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: TabBar(
-                controller: tabController,
-                indicatorSize: TabBarIndicatorSize.tab,
-                indicator: const UnderlineTabIndicator(
-                  borderSide: BorderSide(
-                    color: AppColorTokens.petCarePrimary,
-                    width: 3,
-                  ),
-                  insets: EdgeInsets.symmetric(horizontal: 18),
-                ),
-                labelColor: AppColorTokens.petCarePrimary,
-                unselectedLabelColor: AppColorTokens.landingInkSoft,
-                labelStyle: theme.textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-                unselectedLabelStyle: theme.textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-                dividerColor: Colors.transparent,
-                tabs: [
-                  Tab(text: l10n.signIn),
-                  Tab(text: l10n.createAccount),
-                ],
-                onTap: (_) => onTabTap(),
-              ),
+            LandingAuthModeSelector(
+              controller: tabController,
+              signInLabel: l10n.signIn,
+              createAccountLabel: l10n.createAccount,
+              onChanged: onTabTap,
             ),
             const SizedBox(height: 26),
             AnimatedBuilder(

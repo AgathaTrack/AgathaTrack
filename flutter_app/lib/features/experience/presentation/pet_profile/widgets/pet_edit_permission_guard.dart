@@ -53,16 +53,12 @@ class PetEditPermissionGuard extends ConsumerWidget {
     final pet = petsAsync.value?.where((p) => p.id == petId).firstOrNull;
     if (pet == null) {
       return shell(
-        body: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            AsyncErrorState(title: l.petNotFound, detail: null),
-            TextButton(
-              key: const Key('pet_edit_guard_back_to_pets'),
-              onPressed: () => context.go('/pc/pets'),
-              child: Text(l.backToPets),
-            ),
-          ],
+        body: ContextualMissingRecordState(
+          title: l.petNotFound,
+          detail: l.petNotFoundDetail,
+          recoveryLabel: l.backToPets,
+          recoveryKey: const Key('pet_edit_guard_back_to_pets'),
+          onRecovery: () => context.go('/pc/pets'),
         ),
       );
     }
