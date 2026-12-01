@@ -114,9 +114,7 @@ void main() {
     testWidgets('omits link when no destination', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
-          home: Scaffold(
-            body: PetCareDashboardSectionChrome(title: 'My pets'),
-          ),
+          home: Scaffold(body: PetCareDashboardSectionChrome(title: 'My pets')),
         ),
       );
 

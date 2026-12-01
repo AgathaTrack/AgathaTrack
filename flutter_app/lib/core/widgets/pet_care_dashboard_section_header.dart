@@ -104,11 +104,7 @@ class PetCareDashboardSectionChrome extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Expanded(child: titleWidget),
-          if (showLink)
-            Flexible(
-              fit: FlexFit.loose,
-              child: linkWidget,
-            ),
+          if (showLink) Flexible(fit: FlexFit.loose, child: linkWidget),
         ],
       );
     }
