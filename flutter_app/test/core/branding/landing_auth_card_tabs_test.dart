@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
 import 'dart:io';
+import 'dart:ui' show Tristate;
 
+import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import 'package:pet_profile_app/core/theme/app_font_families.dart';
 import 'package:pet_profile_app/core/theme/app_theme.dart';
 import 'package:pet_profile_app/features/auth/presentation/providers/auth_providers.dart';
 import 'package:pet_profile_app/features/auth/presentation/widgets/landing/landing_auth_card.dart';
+import 'package:pet_profile_app/features/auth/presentation/widgets/landing/landing_auth_mode_selector.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 
 class _Harness extends StatefulWidget {
@@ -84,36 +86,53 @@ Widget _wrap({
   );
 }
 
-void _expectTabLabelFitsSlot(WidgetTester tester, String label) {
+void _expectLabelIsNotClipped(WidgetTester tester, String label) {
   expect(tester.takeException(), isNull);
   expect(find.text(label), findsOneWidget);
 
   final paragraph = tester.renderObject<RenderParagraph>(find.text(label));
-  final style = paragraph.text.style;
-  final intrinsicPainter = TextPainter(
-    text: TextSpan(text: label, style: style),
+  final expectedLayout = TextPainter(
+    text: TextSpan(text: label, style: paragraph.text.style),
     textDirection: paragraph.textDirection,
     textScaler: paragraph.textScaler,
-    maxLines: 1,
-  )..layout();
-
-  final tabBar = tester.renderObject<RenderBox>(find.byType(TabBar));
-  final maxTabSlot = tabBar.size.width / 2;
-
-  final transform = paragraph.getTransformTo(tabBar);
-  final visualWidth = paragraph.size.width * transform.getMaxScaleOnAxis();
+    locale: paragraph.locale,
+    textAlign: paragraph.textAlign,
+  )..layout(maxWidth: paragraph.size.width);
 
   expect(
-    visualWidth,
-    lessThanOrEqualTo(maxTabSlot + 0.5),
+    expectedLayout.height,
+    lessThanOrEqualTo(paragraph.size.height + 0.5),
     reason:
-        'Label "$label" visual width ($visualWidth) must fit tab slot ($maxTabSlot)',
+        'Label "$label" needs ${expectedLayout.height}px but its rendered '
+        'paragraph is only ${paragraph.size.height}px high',
+  );
+
+  final boxes = paragraph.getBoxesForSelection(
+    TextSelection(baseOffset: 0, extentOffset: label.length),
+  );
+  expect(boxes, isNotEmpty);
+  final button = tester.renderObject<RenderBox>(
+    find.ancestor(of: find.text(label), matching: find.byType(TextButton)),
+  );
+  final paragraphToButton = paragraph.getTransformTo(button);
+  final paintedBoxes = boxes.map(
+    (box) => MatrixUtils.transformRect(
+      paragraphToButton,
+      Rect.fromLTRB(box.left, box.top, box.right, box.bottom),
+    ),
   );
   expect(
-    intrinsicPainter.width,
-    lessThanOrEqualTo(maxTabSlot + 0.5),
+    paintedBoxes.every(
+      (box) =>
+          box.left >= -0.5 &&
+          box.top >= -0.5 &&
+          box.right <= button.size.width + 0.5 &&
+          box.bottom <= button.size.height + 0.5,
+    ),
+    isTrue,
     reason:
-        'Label "$label" intrinsic single-line width (${intrinsicPainter.width}) must fit tab slot ($maxTabSlot)',
+        'Every painted glyph box for "$label" must stay inside the '
+        '${button.size} mode button; boxes: $paintedBoxes',
   );
 }
 
@@ -121,8 +140,9 @@ Future<void> _pumpCard(
   WidgetTester tester, {
   required Locale locale,
   TextScaler textScaler = TextScaler.noScaling,
+  Size surfaceSize = const Size(390, 844),
 }) async {
-  await tester.binding.setSurfaceSize(const Size(390, 844));
+  await tester.binding.setSurfaceSize(surfaceSize);
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(_wrap(locale: locale, textScaler: textScaler));
   await tester.pumpAndSettle();
@@ -138,46 +158,86 @@ void main() {
     await loader.load();
   });
 
-  testWidgets('create-account tab label fits at 390px in English', (
-    tester,
-  ) async {
+  testWidgets('auth mode labels fit at 390px in English', (tester) async {
     await _pumpCard(tester, locale: const Locale('en'));
-    _expectTabLabelFitsSlot(tester, 'Create Account');
+    expect(find.byKey(LandingAuthModeSelector.horizontalKey), findsOneWidget);
+    _expectLabelIsNotClipped(tester, 'Sign in');
+    _expectLabelIsNotClipped(tester, 'Create account');
   });
 
-  testWidgets('create-account tab label fits at 390px in French', (
+  testWidgets('auth mode labels fit at 390px in French', (tester) async {
+    await _pumpCard(tester, locale: const Locale('fr'));
+    expect(find.byKey(LandingAuthModeSelector.horizontalKey), findsOneWidget);
+    _expectLabelIsNotClipped(tester, 'Se connecter');
+    _expectLabelIsNotClipped(tester, 'Créer un compte');
+  });
+
+  testWidgets('auth mode labels wrap at 390px and 200% in English', (
     tester,
   ) async {
-    await _pumpCard(tester, locale: const Locale('fr'));
-    _expectTabLabelFitsSlot(tester, 'Créer un compte');
+    await _pumpCard(
+      tester,
+      locale: const Locale('en'),
+      textScaler: const TextScaler.linear(2),
+    );
+    expect(find.byKey(LandingAuthModeSelector.horizontalKey), findsOneWidget);
+    _expectLabelIsNotClipped(tester, 'Sign in');
+    _expectLabelIsNotClipped(tester, 'Create account');
   });
 
-  testWidgets(
-    'auth tabs fit at 390px with 200% text scale in English',
-    skip:
-        true, // KNOWN GAP (#2833 §4): at 200% text scale the label is wider than a half-width tab slot (216-230px vs 137px at 390px). Design decision needed (wrap, scroll, or scale); re-enable once decided.
-    (tester) async {
-      await _pumpCard(
-        tester,
-        locale: const Locale('en'),
-        textScaler: const TextScaler.linear(2),
-      );
-      _expectTabLabelFitsSlot(tester, 'Create Account');
-      _expectTabLabelFitsSlot(tester, 'Sign In');
-    },
-  );
+  testWidgets('auth mode labels wrap at 390px and 200% in French', (
+    tester,
+  ) async {
+    await _pumpCard(
+      tester,
+      locale: const Locale('fr'),
+      textScaler: const TextScaler.linear(2),
+    );
+    expect(find.byKey(LandingAuthModeSelector.horizontalKey), findsOneWidget);
+    _expectLabelIsNotClipped(tester, 'Se connecter');
+    _expectLabelIsNotClipped(tester, 'Créer un compte');
+  });
 
-  testWidgets(
-    'create-account tab label fits at 390px in French with 200% scale',
-    skip:
-        true, // KNOWN GAP (#2833 §4): at 200% text scale the label is wider than a half-width tab slot (216-230px vs 137px at 390px). Design decision needed (wrap, scroll, or scale); re-enable once decided.
-    (tester) async {
-      await _pumpCard(
-        tester,
-        locale: const Locale('fr'),
-        textScaler: const TextScaler.linear(2),
-      );
-      _expectTabLabelFitsSlot(tester, 'Créer un compte');
-    },
-  );
+  testWidgets('auth modes stack when labels cannot fit two lines', (
+    tester,
+  ) async {
+    await _pumpCard(
+      tester,
+      locale: const Locale('fr'),
+      textScaler: const TextScaler.linear(2),
+      surfaceSize: const Size(320, 568),
+    );
+    expect(find.byKey(LandingAuthModeSelector.stackedKey), findsOneWidget);
+    _expectLabelIsNotClipped(tester, 'Se connecter');
+    _expectLabelIsNotClipped(tester, 'Créer un compte');
+  });
+
+  testWidgets('auth mode controls expose tab selection and switch forms', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await _pumpCard(tester, locale: const Locale('en'));
+
+    final signIn = tester.getSemantics(
+      find.byKey(LandingAuthModeSelector.signInKey),
+    );
+    expect(signIn.getSemanticsData().role, SemanticsRole.tab);
+    expect(
+      signIn.getSemanticsData().flagsCollection.isSelected,
+      Tristate.isTrue,
+    );
+
+    await tester.tap(find.byKey(LandingAuthModeSelector.createAccountKey));
+    await tester.pumpAndSettle();
+
+    final createAccount = tester.getSemantics(
+      find.byKey(LandingAuthModeSelector.createAccountKey),
+    );
+    expect(createAccount.getSemanticsData().role, SemanticsRole.tab);
+    expect(
+      createAccount.getSemanticsData().flagsCollection.isSelected,
+      Tristate.isTrue,
+    );
+    semantics.dispose();
+  });
 }

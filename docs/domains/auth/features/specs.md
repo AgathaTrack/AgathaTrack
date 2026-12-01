@@ -3,7 +3,7 @@ title: Authentication specs
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-10-08
+last_updated: 2026-12-01
 tags: [domain,auth,specs]
 domain: auth
 feature_id: authentication
@@ -22,6 +22,16 @@ Sign-up, login, session refresh, password reset, and guardian profile settings (
 | **AUTH-3** | Log out ends the session; subsequent API calls require re-authentication. | delivered |
 | **AUTH-4** | Profile view and update from the account/profile screens. | delivered |
 | **AUTH-5** | Unauthenticated shell links login ↔ sign-up. | delivered |
+| AUTHENTICATION-R-001 | The role-neutral landing keeps Sign in and Create account simultaneously discoverable. At 200% text scale, localized mode labels wrap and grow without clipping; when two lines cannot fit, the modes stack instead of shrinking, truncating, or scrolling. | Live |
+
+## Acceptance criteria
+
+| Given / When / Then | Requirement | Coverage |
+|---------------------|-------------|----------|
+| Given a 390px landing viewport in English, when text is scaled to 200%, then both authentication mode labels are fully painted and remain selectable. | AUTHENTICATION-R-001 | test: flutter_app/test/core/branding/landing_auth_card_tabs_test.dart#auth mode labels wrap at 390px and 200% in English |
+| Given a 390px landing viewport in French, when text is scaled to 200%, then both authentication mode labels are fully painted and remain selectable. | AUTHENTICATION-R-001 | test: flutter_app/test/core/branding/landing_auth_card_tabs_test.dart#auth mode labels wrap at 390px and 200% in French |
+| Given a compact viewport where either localized mode label cannot fit in two lines, when the selector lays out, then both modes stack at full width without clipping. | AUTHENTICATION-R-001 | test: flutter_app/test/core/branding/landing_auth_card_tabs_test.dart#auth modes stack when labels cannot fit two lines |
+| Given the landing mode selector, when a user changes mode with an interactive control, then the selected tab semantic state follows the active form. | AUTHENTICATION-R-001 | test: flutter_app/test/core/branding/landing_auth_card_tabs_test.dart#auth mode controls expose tab selection and switch forms |
 
 ## User journeys
 
@@ -62,3 +72,9 @@ Session expiry surfaces as `SessionExpiredException` → login redirect with Sna
 
 - All authenticated HTTP must use `authHttpClientProvider`; multipart uploads must use `client.send()` — see [.agents/memory/auth-token-refresh.md](/.agents/memory/auth-token-refresh.md).
 - Non-prod `default_secret` JWT fallback is load-bearing for Jest/CI — do not throw unconditionally when unset — see [.agents/memory/jwt-secret-dev-fallback.md](/.agents/memory/jwt-secret-dev-fallback.md).
+
+## Decision log
+
+| ID | Decision | Rationale | Status | Date | PR |
+|----|----------|-----------|--------|------|----|
+| AUTHENTICATION-D-001 | Landing authentication modes use a naturally sized two-choice selector: labels wrap to two lines in equal-width tabs and stack only when two lines cannot fit. | Preserves dynamic type and simultaneous discoverability without fixed-height Material tabs, text scale-down, clipping, or horizontal scrolling. | Live | 2026-12-01 | — |

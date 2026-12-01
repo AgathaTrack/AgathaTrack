@@ -22,8 +22,8 @@ export class LandingPage {
   }
 
   async openSignupTab(): Promise<void> {
-    await this.page.getByRole('tab', { name: 'Create Account' }).click();
-    await this.page.getByRole('button', { name: 'Create Account', exact: true }).waitFor();
+    await this.page.getByRole('tab', { name: 'Create account' }).click();
+    await this.page.getByRole('button', { name: 'Create account', exact: true }).waitFor();
   }
 
   async signup(details: SignupDetails): Promise<void> {
@@ -60,7 +60,7 @@ export class LandingPage {
     // Dismiss consent banner before submitting — on live UAT the banner can
     // appear over the button and intercept the click.
     await dismissConsentBannerIfPresent(this.page);
-    await this.page.getByRole('button', { name: 'Create Account', exact: true }).click();
+    await this.page.getByRole('button', { name: 'Create account', exact: true }).click();
     await refreshFlutterAccessibility(this.page);
   }
 
@@ -71,7 +71,7 @@ export class LandingPage {
   }
 
   async submitSignupForm(): Promise<void> {
-    await this.page.getByRole('button', { name: 'Create Account', exact: true }).click();
+    await this.page.getByRole('button', { name: 'Create account', exact: true }).click();
     await this.page.waitForTimeout(500);
   }
 
@@ -163,7 +163,7 @@ export class LandingPage {
       await refreshFlutterAccessibility(this.page);
       return;
     }
-    await this.page.getByRole('button', { name: 'Sign In', exact: true }).click();
+    await this.page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await refreshFlutterAccessibility(this.page);
   }
 
@@ -186,31 +186,31 @@ export class LandingPage {
   }
 
   async openCreateAccountTab(): Promise<void> {
-    await this.page.getByRole('tab', { name: 'Create Account' }).click();
-    await this.page.getByRole('button', { name: 'Create Account', exact: true }).waitFor();
+    await this.page.getByRole('tab', { name: 'Create account' }).click();
+    await this.page.getByRole('button', { name: 'Create account', exact: true }).waitFor();
   }
 
   async openSignInTab(): Promise<void> {
-    await this.page.getByRole('tab', { name: 'Sign In' }).click();
-    await this.page.getByRole('button', { name: 'Sign In', exact: true }).waitFor();
+    await this.page.getByRole('tab', { name: 'Sign in' }).click();
+    await this.page.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
   }
 
   async expectCreateAccountHeading(): Promise<void> {
-    await expect(this.page.getByRole('tab', { name: 'Create Account' })).toHaveAttribute(
+    await expect(this.page.getByRole('tab', { name: 'Create account' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
-    await this.page.getByRole('button', { name: 'Create Account', exact: true }).waitFor({
+    await this.page.getByRole('button', { name: 'Create account', exact: true }).waitFor({
       timeout: 15_000,
     });
   }
 
   async expectSignInHeading(): Promise<void> {
-    await expect(this.page.getByRole('tab', { name: 'Sign In' })).toHaveAttribute(
+    await expect(this.page.getByRole('tab', { name: 'Sign in' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
-    await this.page.getByRole('button', { name: 'Sign In', exact: true }).waitFor({
+    await this.page.getByRole('button', { name: 'Sign in', exact: true }).waitFor({
       timeout: 15_000,
     });
   }

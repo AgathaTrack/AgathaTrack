@@ -111,13 +111,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get landingScreenshotPlaceholder => 'Screenshot coming soon';
 
   @override
-  String get signIn => 'Sign In';
+  String get signIn => 'Sign in';
 
   @override
   String get signUp => 'Sign Up';
 
   @override
-  String get createAccount => 'Create Account';
+  String get createAccount => 'Create account';
 
   @override
   String get signInToAccount => 'Sign in to your account';
