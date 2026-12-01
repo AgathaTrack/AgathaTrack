@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:pet_profile_app/features/health_tracking/domain/entities/health_entry.dart';
+import 'package:pet_profile_app/features/health_tracking/health_tracking.dart';
 import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
 
 import 'package:pet_profile_app/core/router/shell_return_navigation.dart';

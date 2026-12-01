@@ -1,6 +1,5 @@
 import 'package:pet_profile_app/features/health_tracking/health_tracking.dart';
 import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
-import 'package:pet_profile_app/features/pet_profile/presentation/widgets/pet_tile_care_snapshot.dart';
 import 'package:pet_profile_app/features/pet_care/pet_care.dart';
 import 'package:pet_profile_app/features/sharing/sharing.dart';
 
