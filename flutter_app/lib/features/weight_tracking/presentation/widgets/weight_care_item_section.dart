@@ -6,6 +6,8 @@ import 'package:intl/intl.dart';
 import '../../../../core/utils/calendar_date.dart';
 import '../../../../core/weight/weight_unit.dart';
 import '../../../../core/weight/weight_unit_preference.dart';
+import '../../../../core/widgets/async_state/async_error_state.dart';
+import '../../../../core/widgets/async_state/labelled_progress.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/weight_entry_sort.dart';
 import '../providers/weight_providers.dart';
@@ -31,16 +33,16 @@ class WeightCareItemSection extends ConsumerWidget {
     final entriesAsync = ref.watch(weightEntriesNotifierProvider(petId));
 
     return entriesAsync.when(
-      loading: () => const Padding(
-        padding: EdgeInsets.symmetric(vertical: 24),
-        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+      loading: () => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        child: LabelledProgress(label: l.weightTracking, size: 28),
       ),
-      error: (_, __) => _Body(
-        l: l,
-        summary: l.noWeightDataYet,
-        sparklineValues: const [],
-        sparklineSemanticLabel: l.weightChartLabel(0),
-        petId: petId,
+      error: (_, __) => AsyncErrorState(
+        title: l.loadErrorTitle,
+        detail: l.loadErrorRetryHint,
+        onRetry: () =>
+            ref.invalidate(weightEntriesNotifierProvider(petId)),
+        retryKey: const Key('weight_care_item_retry'),
       ),
       data: (entries) {
         final sorted = sortWeightEntriesNewestFirst(entries);

@@ -8,6 +8,7 @@ import '../../../../care_item/care_item.dart';
 import '../../../../health_tracking/health_tracking.dart';
 import '../../../../pet_care/pet_care.dart';
 import '../../../../pet_profile/pet_profile.dart';
+import 'package:pet_profile_app/core/widgets/async_state/labelled_progress.dart';
 import 'package:pet_profile_app/core/widgets/pet_care_dashboard_section_header.dart';
 import 'package:pet_profile_app/core/widgets/pet_care_illustrated_empty_state.dart';
 
@@ -70,9 +71,9 @@ class PetCareUpcomingEventsSection extends ConsumerWidget {
     if (entries == null) {
       if (entriesAsync.hasError) return _error(ref, l);
       return _collection(
-        const SizedBox(
+        SizedBox(
           height: 56,
-          child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          child: LabelledProgress(label: l.careEyebrow, size: 28, centered: true),
         ),
       );
     }
@@ -97,9 +98,6 @@ class PetCareUpcomingEventsSection extends ConsumerWidget {
         key: const Key('pet_care_dashboard_empty_care_clear'),
         title: l.petCareEmptyCareClearTitle,
         body: l.noCareDue,
-        actionLabel: l.allCare,
-        actionIcon: Icons.calendar_month_outlined,
-        onAction: () => context.go('/pc/events'),
       ),
     );
   }
