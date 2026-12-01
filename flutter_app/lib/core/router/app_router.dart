@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -31,6 +32,25 @@ bool get _designReviewEnabled {
   return host == '127.0.0.1' ||
       host == 'localhost' ||
       host.endsWith('.replit.dev');
+}
+
+/// Web deep links and refresh: honour the browser path (path URL strategy).
+String resolveRouterInitialLocation() {
+  if (_designReviewEnabled && Uri.base.path == '/preview/guardian-desk') {
+    return '/preview/guardian-desk';
+  }
+  if (kIsWeb) {
+    final path = Uri.base.path;
+    if (path.isNotEmpty && path != '/') {
+      final query = Uri.base.query;
+      return query.isEmpty ? path : '$path?$query';
+    }
+    final fragment = Uri.base.fragment;
+    if (fragment.startsWith('/')) {
+      return fragment;
+    }
+  }
+  return '/';
 }
 
 class AuthChangeNotifier extends ChangeNotifier {
@@ -95,13 +115,8 @@ final authChangeNotifierProvider = Provider<AuthChangeNotifier>((ref) {
 final routerProvider = Provider<GoRouter>((ref) {
   final authNotifier = ref.watch(authChangeNotifierProvider);
   final analyticsObserver = ref.watch(analyticsRouteObserverProvider);
-  final initialLocation =
-      _designReviewEnabled && Uri.base.path == '/preview/guardian-desk'
-      ? '/preview/guardian-desk'
-      : '/';
-
   return GoRouter(
-    initialLocation: initialLocation,
+    initialLocation: resolveRouterInitialLocation(),
     refreshListenable: authNotifier,
     observers: [analyticsObserver],
     redirect: (context, state) {
