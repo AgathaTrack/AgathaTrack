@@ -267,16 +267,12 @@ test.describe('Weight hub', () => {
     await updateUserProfile(baseURL, testUser.accessToken, { weight_unit: 'lb' });
 
     const pet = await createPet(baseURL, testUser.accessToken, 'Bella');
-    await createWeightEntry(baseURL, testUser.accessToken, pet.id, {
-      weight: 22.0,
-      unit: 'lb',
-      date: careDueDateToday(),
-    });
 
     const hub = await openPetWeight(page, testUser, pet);
+    await hub.openRecordWeightSheet();
+    await hub.fillWeight('22.0');
+    await hub.saveSheet();
     await hub.expectWeightDisplayed(22.0, 'lb');
-
-    await updateUserProfile(baseURL, testUser.accessToken, { weight_unit: 'kg' });
   });
 
   test('Weight screen suggests a weigh-in routine when there is none', async ({

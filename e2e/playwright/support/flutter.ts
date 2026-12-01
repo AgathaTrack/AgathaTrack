@@ -821,10 +821,10 @@ export function petCardHiddenLocator(page: Page, petName: string) {
 
 /** Care-state tail on guardian full-list cards — legacy or Phase A care foundation labels. */
 const GUARDIAN_PET_LIST_CARE_TAIL =
-  '(?:All [Ss]et|All clear|Worth a Check|Time to Follow Up|Overdue|Due today|Care coming up|Passed away|Tout est en ordre|À vérifier|À suivre|En retard|Aujourd\'hui|Soin à venir|Décédé\\(e\\))';
+  '(?:All [Ss]et|All clear|Worth a Check|Time to Follow Up|Overdue|Due today|Care coming up|No care planned|Passed away|Tout est en ordre|À vérifier|À suivre|En retard|Aujourd\'hui|Soin à venir|Aucun soin planifié|Décédé\\(e\\))';
 
 const GUARDIAN_ACTIVE_PET_LIST_CARE_TAIL =
-  '(?:All [Ss]et|All clear|Worth a Check|Time to Follow Up|Overdue|Due today|Care coming up|Tout est en ordre|À vérifier|À suivre|En retard|Aujourd\'hui|Soin à venir)';
+  '(?:All [Ss]et|All clear|Worth a Check|Time to Follow Up|Overdue|Due today|Care coming up|No care planned|Tout est en ordre|À vérifier|À suivre|En retard|Aujourd\'hui|Soin à venir|Aucun soin planifié)';
 
 /** Legacy guardian full-list card — `{name}, {ownership}, {care}`. */
 const GUARDIAN_FULL_LIST_THREE_PART = new RegExp(

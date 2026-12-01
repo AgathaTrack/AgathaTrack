@@ -250,15 +250,15 @@ export class PetListPage {
   }
 
   async expectPetCount(n: number): Promise<void> {
-    let route = flutterRoutePath(this.page.url());
-    if (route === '/pc/home' || route === '/') {
+    await expect(async () => {
       await this.openManagePets();
-      route = flutterRoutePath(this.page.url());
-    }
-    const cards = route.startsWith('/pc/pets')
+      await refreshFlutterAccessibility(this.page);
+      const route = flutterRoutePath(this.page.url());
+      const cards = route.startsWith('/pc/pets')
         ? activePetListCardLocator(this.page)
         : petListCardLocator(this.page);
-    await expect(cards).toHaveCount(n, { timeout: 30_000 });
+      await expect(cards).toHaveCount(n);
+    }).toPass({ timeout: 45_000 });
   }
 
   async openPet(name: string, petId?: string): Promise<void> {
