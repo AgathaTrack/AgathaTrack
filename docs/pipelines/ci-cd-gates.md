@@ -3,7 +3,7 @@ title: CI/CD gates
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-30
+last_updated: 2026-12-01
 tags: [ci, gates, pipeline]
 ---
 # CI/CD gate contract
@@ -415,6 +415,7 @@ Pre-UAT does **not** block merge — it runs post-merge only. Manual replay:
 |-------------|-----------|---------|
 | Pre-UAT E2E (`pre-uat-e2e.yml`) | **No** (post-merge async) | Full localhost Playwright on `origin/main` HEAD |
 | Pre-UAT `csp-prod-smoke` (`csp-prod-smoke` job) | **No** for merge; **Yes** for promotion (required by `gate-summary`) | `security.csp-prod.spec.ts` (`--grep @csp-prod`) on a server started **without** `E2E=1` (production CSP). Needs `resolve-commit` and `build-web`; CI-GATE-D-019 |
+| `Pre-UAT E2E gate` (`gate-summary`) | **No** for merge; **Yes** for promotion | Aggregates `build-web`, all `e2e-full` shards, and `csp-prod-smoke`; requires all three green plus `test_sha == origin/main` so Pre-UAT E2E ends `success` and the automatic UAT tag path in `promote-uat.yml` can run (`workflow_run` still fires on failed Pre-UAT runs, but tagging jobs are skipped unless conclusion is `success`) |
 | Promote UAT (`promote-uat.yml`) | **Yes** (implicit) | Create `uat-*` tag after green Pre-UAT at HEAD |
 | `Build Flutter web` (`build-web`) | **Yes** | Web build + artifact for UAT deploy |
 | `Build and deploy to UAT` (`deploy`) | **Yes** | FTP/SSH deploy |
