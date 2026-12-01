@@ -68,6 +68,7 @@ class AppTheme {
       useMaterial3: true,
       colorScheme: colorScheme,
       fontFamily: AppFontFamilies.sans,
+      fontFamilyFallback: const [AppFontFamilies.symbolFallback],
       textTheme: textTheme,
       primaryTextTheme: textTheme,
       scaffoldBackgroundColor: AppColorTokens.background,
