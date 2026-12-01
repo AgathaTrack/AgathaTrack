@@ -3,7 +3,7 @@ title: Notifications — Activity, account & Agatha Suggestions
 owner: Product
 audience: both
 status: accepted (rev 2.5.1)
-last_updated: 2026-11-26
+last_updated: 2026-12-01
 tags: [domain,notifications,spec,suggestions,sharing]
 domain: notifications
 feature_id: notifications
@@ -41,6 +41,7 @@ Decision IDs **D12–D16** are already taken (roles and permissions), so new dec
 | **N12** | Subscription notices only cover **what the app store or billing provider doesn't already tell the user**: entitlement changes and payment problems that affect Agatha. No receipts. The design is independent of the billing provider (RevenueCat today, possibly an EU provider later). |
 | **N13** | "New device" detection stores only a coarse device label (OS + browser/app) and the first-seen time, with no IP and no location. Location is deferred pending a DPIA. |
 | **N14** | `suggestion_expires_at` means "active suggestion TTL" on live rows and "quiet window ends at" on archived rows (`dismissed`, `not_relevant`, `expired`). Scheduler expiry overwrites the prior TTL on archive — intentional single column (no `suggestion_suppress_until`). Constant: `SUGGESTION_EXPIRY_QUIET_WINDOW_DAYS` (30) in `server/lib/suggestions/suggestionConstants.js`. |
+| **N15** | In active Pet Care, the inbox and bell hide Shelter/Fostering wire types (`NotificationPetCareInboxFilter`). Product announcements (`adminMessageReceived`) collapse to one dismissible banner; row chips use v2 kind labels (People, Update, Account security). |
 
 Accepting this spec includes the documentation checklist in AC-MG-5.
 

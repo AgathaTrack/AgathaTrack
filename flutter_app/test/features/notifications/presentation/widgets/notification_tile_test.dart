@@ -82,6 +82,43 @@ void main() {
     },
   );
 
+  testWidgets('account security notifications use account category label', (
+    tester,
+  ) async {
+    final notification = AppNotification(
+      id: 'acct',
+      userId: 'user-1',
+      title: 'New sign-in',
+      message: 'We noticed a sign-in.',
+      type: NotificationType.general,
+      kind: NotificationKind.account,
+      wireType: 'accountNewSignIn',
+      isRead: false,
+      createdAt: DateTime(2026, 7, 24, 10),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: NotificationTile(
+              notification: notification,
+              listScope: NotificationScope.guardian,
+              onTap: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Account security'), findsOneWidget);
+    expect(find.text('Care'), findsNothing);
+  });
+
   testWidgets('shows resolved administrative state and wraps at large text', (
     tester,
   ) async {

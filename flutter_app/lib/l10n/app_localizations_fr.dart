@@ -7075,6 +7075,29 @@ class AppLocalizationsFr extends AppLocalizations {
   String get notificationKindOrganisation => 'Organisation';
 
   @override
+  String get notificationKindRelationship => 'Contacts';
+
+  @override
+  String get notificationKindUpdate => 'Mise à jour';
+
+  @override
+  String get notificationKindAccountSecurity => 'Sécurité du compte';
+
+  @override
+  String get notificationKindSuggestion => 'Suggestion';
+
+  @override
+  String get notificationProductAnnouncementsTitle => 'Mise à jour produit';
+
+  @override
+  String get notificationProductAnnouncementsDismiss => 'Fermer les annonces';
+
+  @override
+  String notificationProductAnnouncementsSummary(int count) {
+    return '$count mises à jour produit';
+  }
+
+  @override
   String get notificationInboxTabActivity => 'Activité';
 
   @override
