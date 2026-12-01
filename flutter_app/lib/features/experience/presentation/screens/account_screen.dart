@@ -95,9 +95,9 @@ class AccountScreen extends ConsumerWidget {
               const SizedBox(height: 16),
               Text(
                 l.accountActionsSection,
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 4),
               _AccountRow(
