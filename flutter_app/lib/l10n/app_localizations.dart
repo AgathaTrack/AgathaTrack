@@ -1892,6 +1892,18 @@ abstract class AppLocalizations {
   /// **'Health & history'**
   String get petHealthAndHistoryTitle;
 
+  /// No description provided for @petDetailAtAGlanceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'At a glance'**
+  String get petDetailAtAGlanceTitle;
+
+  /// No description provided for @shareUtilitiesSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Links and ownership'**
+  String get shareUtilitiesSectionTitle;
+
   /// No description provided for @weightInsightLastRecorded.
   ///
   /// In en, this message translates to:

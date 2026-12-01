@@ -378,6 +378,8 @@
   "careWelfareVaccinationRecord": "Enregistrer une vaccination",
   "profileCompletenessNotForMyPet": "Pas pour mon animal",
   "petHealthAndHistoryTitle": "Santé et historique",
+  "petDetailAtAGlanceTitle": "En un coup d'œil",
+  "shareUtilitiesSectionTitle": "Liens et propriété",
   "weightInsightLastRecorded": "{weight} · dernier relevé le {date}",
   "@weightInsightLastRecorded": {
     "placeholders": {

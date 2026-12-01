@@ -132,6 +132,16 @@ class OwnerSharingContent extends ConsumerWidget {
               .map((access) => AccessTile(petId: petId, access: access)),
           if (accessList.isNotEmpty) const SizedBox(height: 8),
         ],
+        const SizedBox(height: 20),
+        const Divider(height: 1),
+        const SizedBox(height: 16),
+        Text(
+          l.shareUtilitiesSectionTitle,
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 12),
         SizedBox(
           width: double.infinity,
           child: OutlinedButton.icon(
