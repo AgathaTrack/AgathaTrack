@@ -41,9 +41,7 @@ class _HarnessState extends State<_Harness>
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
     return MediaQuery(
-      data: MediaQuery.of(context).copyWith(
-        textScaler: widget.textScaler,
-      ),
+      data: MediaQuery.of(context).copyWith(textScaler: widget.textScaler),
       child: LandingAuthCard(
         theme: theme,
         auth: const AuthState(),
@@ -164,18 +162,19 @@ void main() {
     _expectTabLabelFitsSlot(tester, 'Sign In', clearOverflowExceptions: true);
   });
 
-  testWidgets('create-account tab label fits at 390px in French with 200% scale', (
-    tester,
-  ) async {
-    await _pumpCard(
-      tester,
-      locale: const Locale('fr'),
-      textScaler: const TextScaler.linear(2),
-    );
-    _expectTabLabelFitsSlot(
-      tester,
-      'Créer un compte',
-      clearOverflowExceptions: true,
-    );
-  });
+  testWidgets(
+    'create-account tab label fits at 390px in French with 200% scale',
+    (tester) async {
+      await _pumpCard(
+        tester,
+        locale: const Locale('fr'),
+        textScaler: const TextScaler.linear(2),
+      );
+      _expectTabLabelFitsSlot(
+        tester,
+        'Créer un compte',
+        clearOverflowExceptions: true,
+      );
+    },
+  );
 }
