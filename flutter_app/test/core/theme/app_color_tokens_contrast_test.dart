@@ -68,6 +68,49 @@ void main() {
     });
   });
 
+  group('AppColorTokens boundary pairs (non-text UI)', () {
+    const minRatio = 3.0;
+
+    final pairs = <(Color foreground, Color background, String label)>[
+      (
+        AppColorTokens.boundaryInputRest,
+        AppColorTokens.surface,
+        'input-rest-on-surface',
+      ),
+      (
+        AppColorTokens.boundaryInputRest,
+        AppColorTokens.background,
+        'input-rest-on-background',
+      ),
+      (
+        AppColorTokens.boundaryInputFocus,
+        AppColorTokens.surface,
+        'input-focus-on-surface',
+      ),
+      (
+        AppColorTokens.boundaryInputError,
+        AppColorTokens.surface,
+        'input-error-on-surface',
+      ),
+      (
+        AppColorTokens.boundaryCard,
+        AppColorTokens.background,
+        'card-on-canvas',
+      ),
+    ];
+
+    for (final (foreground, background, label) in pairs) {
+      test('$label meets WCAG 3:1', () {
+        final ratio = _contrastRatio(foreground, background);
+        expect(
+          ratio,
+          greaterThanOrEqualTo(minRatio),
+          reason: '$label: ${ratio.toStringAsFixed(2)}:1',
+        );
+      });
+    }
+  });
+
   group('Care nav attention badge', () {
     test('badge label on fill meets AA', () {
       final ratio = _contrastRatio(

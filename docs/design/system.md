@@ -358,8 +358,13 @@ all elevated cards.
 | `shadow-xl` | high-priority floating overlay only |
 | `shadow-inner` | optional read-only inset field / preview |
 
-Cards default to **no shadow** and a 1px border. Use stronger elevation only
-for overlays that must visibly sit above the current task.
+Cards default to **no shadow** and a 1px **boundary** (`color-border` →
+`boundaryCard` in `tokens.md`, ≥3:1 on canvas). Use stronger elevation only for
+overlays that must visibly sit above the current task.
+
+**Care collection groups** (`petCareCollection` inset lists) group rows by fill
+plus spacing — no 1px card border. Standard bordered modules use `SurfaceModule`
+or themed `Card`.
 
 ---
 
@@ -467,16 +472,16 @@ plus accessible label. The persistent notification bell is an allowed example.
 | Background | `color-bg-secondary` |
 | Text | `color-text-body`, `font-size-base` |
 | Placeholder | `color-text-secondary` |
-| Border | `1px color-border` |
+| Border | `1px` resting `boundaryInputRest` (`tokens.md`) |
 | Radius | `radius-lg` |
 | Label gap | `8px` |
 | Helper/error gap | `4px` |
 
 | State | Exact treatment |
 |---|---|
-| Resting | `1px color-border` |
-| Hover | `1px color-border-strong` on pointer devices |
-| Focus | `2px color-primary` border + `3px color-focus-ring` halo |
+| Resting | `1px boundaryInputRest` (theme `InputDecorationTheme`) |
+| Hover | `1px boundaryInputHover` on pointer devices (`outlineVariant`) |
+| Focus | `2px boundaryInputFocus` border + `3px boundaryFocusRing` halo (`AppFormFieldShell` or equivalent) |
 | Filled | same as resting; never remove label |
 | Error | `2px color-error` border; error icon and `font-size-sm` error text |
 | Disabled | `color-bg-tertiary` fill, `color-text-disabled`, no hover |
@@ -513,7 +518,7 @@ requires confirmation or has destructive consequences.
 | Property | Specification |
 |---|---|
 | Background | `color-bg-secondary` |
-| Border | `1px color-border` |
+| Border | `1px boundaryCard` on canvas; collection fills may omit border |
 | Radius | `radius-xl` |
 | Padding | `spacing-card-padding` (`16px`) |
 | Shadow | none by default |

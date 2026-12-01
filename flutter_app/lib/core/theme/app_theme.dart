@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'app_boundary_borders.dart';
 import 'app_color_tokens.dart';
 import 'app_font_families.dart';
 import 'app_product_typography.dart';
@@ -50,8 +51,8 @@ class AppTheme {
       surface: AppColorTokens.surface,
       onSurface: AppColorTokens.body,
       onSurfaceVariant: AppColorTokens.muted,
-      outline: AppColorTokens.border,
-      outlineVariant: AppColorTokens.borderStrong,
+      outline: AppColorTokens.boundaryInputRest,
+      outlineVariant: AppColorTokens.boundaryInputHover,
       shadow: AppColorTokens.shadow,
       surfaceContainerHighest: AppColorTokens.surfaceAlt,
       surfaceContainerHigh: AppColorTokens.surfaceAlt,
@@ -83,10 +84,7 @@ class AppTheme {
       cardTheme: CardThemeData(
         elevation: 0,
         color: AppColorTokens.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: AppColorTokens.border),
-        ),
+        shape: AppBoundaryBorders.cardOnCanvas(),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -95,25 +93,11 @@ class AppTheme {
         hintStyle: textTheme.bodyMedium?.copyWith(color: AppColorTokens.muted),
         helperStyle: textTheme.bodySmall,
         errorStyle: textTheme.bodySmall?.copyWith(color: AppColorTokens.danger),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColorTokens.border),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColorTokens.border),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(
-            color: AppColorTokens.petCarePrimary,
-            width: 2,
-          ),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColorTokens.danger),
-        ),
+        border: AppBoundaryBorders.inputRest(),
+        enabledBorder: AppBoundaryBorders.inputRest(),
+        focusedBorder: AppBoundaryBorders.inputFocused(),
+        focusedErrorBorder: AppBoundaryBorders.inputError(),
+        errorBorder: AppBoundaryBorders.inputError(),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 14,
