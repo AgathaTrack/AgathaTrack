@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pet_profile_app/features/care_item/care_item.dart';
 import 'package:pet_profile_app/features/health_tracking/health_tracking.dart';
@@ -168,6 +169,9 @@ _DayRow _materialised({
 );
 
 void main() {
+  setUpAll(() async {
+    await initializeDateFormatting('en_GB');
+  });
   testWidgets(
     'a materialised day row uses the agenda row skin: family, cadence, status',
     (tester) async {
@@ -224,7 +228,7 @@ void main() {
 
     final row = find.byKey(const Key('care_calendar_day_row_entry-1'));
     expect(
-      find.descendant(of: row, matching: find.text('Due · 30 Nov 26 · 09:00')),
+      find.descendant(of: row, matching: find.text('Due · 30 Nov · 09:00')),
       findsOneWidget,
     );
   });
@@ -278,7 +282,7 @@ void main() {
     final row = find.byKey(const Key('care_calendar_day_row_entry-2'));
     expect(row, findsOneWidget);
     expect(
-      find.descendant(of: row, matching: find.text('Coming up · 02 Dec 26')),
+      find.descendant(of: row, matching: find.text('Coming up · 2 Dec')),
       findsOneWidget,
     );
     expect(
