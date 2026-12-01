@@ -75,7 +75,11 @@ Source: experience-program analysis + Q&A, 2026-07-25. Master brief: [navigation
 | **D-v5-WORKSPACE-4** | Workspace toggle on every authenticated screen (extends D-v4-3). | locked | workspace-nav-simplify |
 | **D-v5-WORKSPACE-5** | Fostering dashboard invite/thank-you copy + illustrations (`guardian-foster-invite.png`, `guardian-foster-thanks.png`). | locked | workspace-nav-simplify |
 
-Deferred: hash→path URL migration; first-connection tour; `/g/*` legacy removal.
+Deferred: first-connection tour; `/g/*` legacy removal.
+
+| ID | Decision | Status | Phase |
+|----|----------|--------|-------|
+| **NAV-D-PATH-001** | Flutter web uses **path URL strategy** (`usePathUrlStrategy`) with server `index.html` fallback for app routes. Legacy `/#/…` links are rewritten to canonical paths in `index.html` before bootstrap. Playwright helpers navigate by path (`flutterGotoUrl`). Post-login deep-link preservation and refresh semantics continue in follow-up PRs (#2834 P5). | In delivery | 2026-12-01 · #2834 P5 |
 
 ## J — Shelter primary navigation (2026-09)
 

@@ -5,7 +5,7 @@ import { isLiveHostingTarget } from '../support/hosting';
 import { passHostingWaf } from '../support/waf';
 
 /**
- * Public shared-pet preview (`/#/shared/:code`).
+ * Public shared-pet preview (`/shared/:code`).
  * Maps to: flutter_app/test/bdd/features/sharing.feature
  */
 export class SharedPetPage {
@@ -16,7 +16,7 @@ export class SharedPetPage {
     if (isLiveHostingTarget(baseURL)) {
       await passHostingWaf(this.page, baseURL);
     }
-    await this.page.goto(`/#/shared/${shareCode}`, {
+    await this.page.goto(`/shared/${shareCode}`, {
       waitUntil: 'domcontentloaded',
       timeout: 60_000,
     });

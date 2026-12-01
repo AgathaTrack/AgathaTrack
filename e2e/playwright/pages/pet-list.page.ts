@@ -210,7 +210,7 @@ export class PetListPage {
         await waitForFlutterRoutePattern(this.page, /^\/pc\/pets(?:\?|$)/, 12_000);
       } catch {
         await this.page.evaluate(() => {
-          window.location.hash = '#/pc/pets';
+          window.location.assign('/pc/pets');
         });
         await waitForFlutterRoutePattern(this.page, /^\/pc\/pets(?:\?|$)/, 20_000);
       }
