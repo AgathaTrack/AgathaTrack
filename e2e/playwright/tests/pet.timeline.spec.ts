@@ -11,6 +11,7 @@ import {
   seedRescueHearts,
   signupUser,
   createPet,
+  updatePetProfile,
 } from '../support/api';
 import {
   flutterGotoUrl,
@@ -57,13 +58,21 @@ test.describe('Pet timeline', () => {
       email: `timeline-dob-${Date.now()}@example.com`,
     });
     const pet = await createPet(baseURL(), user.accessToken, 'Max', 'dog');
+    await updatePetProfile(baseURL(), user.accessToken, pet.id, {
+      name: pet.name,
+      species: 'Dog',
+      dateOfBirth: '2020-03-15',
+    });
 
     await loginAs(page, user);
     await page.goto(flutterGotoUrl(`/pet/${pet.id}/timeline`));
     await refreshFlutterAccessibility(page);
     await waitForFlutterRoutePattern(page, new RegExp(`/pet/${pet.id}/timeline`), 60_000);
     await expectAppBarTitle(page, /Timeline|Chronologie/i);
-    await expect(page.getByText(/No data|Aucune donnée/i).first()).toBeVisible({
+    await expect(page.getByText(/Date of Birth|Date de naissance/i).first()).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(page.getByText(/Joined AgathaTrack|Rejoint AgathaTrack/i).first()).toBeVisible({
       timeout: 30_000,
     });
   });

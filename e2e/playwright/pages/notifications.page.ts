@@ -40,17 +40,25 @@ export class NotificationsPage {
       );
   }
 
-  /** Notification rows — tile semantics include kind, type label, and title. */
+  /** Notification rows — tile semantics include v2 kind, type label, title, and read state. */
   private notificationRowLocator() {
     return this.page.getByRole('button', {
-      name: /(?:Care|Organisation|Soins).*(?:Overdue|Due Soon|Reminder|Completed|General|En retard|Bientôt|Action needed|Unread|Lu|Read)/i,
+      name: /(?:Care|Organisation|People|Update|Account security|Suggestion|Soins|Personnes|Mise à jour|Sécurité du compte).*(?:Overdue|Due Soon|Reminder|Completed|General|En retard|Bientôt|Action needed|Unread|Read|Lu|Non lu)/i,
     });
   }
 
-  /** Panel list settled: empty state, notification rows, or error retry. */
+  /** Activity tab product-announcement banner when the inbox list is otherwise empty. */
+  private productAnnouncementLocator() {
+    return this.page
+      .getByText(/Product update|Mise à jour produit/i)
+      .or(this.page.getByRole('button', { name: /Dismiss announcements/i }));
+  }
+
+  /** Panel list settled: empty state, notification rows, announcements, or error retry. */
   private listBodyLocator() {
     return this.emptyStateLocator()
       .or(this.notificationRowLocator())
+      .or(this.productAnnouncementLocator())
       .or(this.page.getByRole('button', { name: /retry|try again|réessayer/i }));
   }
 
@@ -198,10 +206,17 @@ export class NotificationsPage {
   async expectInlineShareInviteActions(): Promise<void> {
     await this.waitForNotificationListSettled();
     await refreshFlutterAccessibility(this.page);
-    const accept = this.page.getByRole('button', { name: /^Accept$|^Accepter$/i }).first();
-    const decline = this.page.getByRole('button', { name: /^Decline$|^Refuser$/i }).first();
-    await expect(accept).toBeVisible({ timeout: 20_000 });
-    await expect(decline).toBeVisible({ timeout: 20_000 });
+    // Flutter web merges inline actions into the invite row semantics on some builds.
+    const inviteRow = this.page.getByRole('button', {
+      name: /Pet sharing invitation|Invitation de partage|invited you to follow|vous a invité/i,
+    });
+    await expect(inviteRow.first()).toBeVisible({ timeout: 20_000 });
+    await expect(
+      inviteRow.filter({ hasText: /\bAccept\b|\bAccepter\b/i }).first(),
+    ).toBeVisible();
+    await expect(
+      inviteRow.filter({ hasText: /\bDecline\b|\bRefuser\b/i }).first(),
+    ).toBeVisible();
   }
 
   /** Assert date-group section headers (e.g. Today, Yesterday). */
@@ -260,7 +275,10 @@ export class NotificationsPage {
 
   async clickNotification(titleText: string): Promise<void> {
     const escaped = titleText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const rowPattern = new RegExp(`(?:Care|Organisation|Soins).*${escaped}`, 'i');
+    const rowPattern = new RegExp(
+      `(?:Care|Organisation|People|Update|Account security|Suggestion|Soins|Personnes).*${escaped}`,
+      'i',
+    );
     const careItemRoute = /\/pet\/[^/]+\/events\/[^/?#]+/;
 
     await expect(async () => {
