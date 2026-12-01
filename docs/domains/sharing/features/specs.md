@@ -3,7 +3,7 @@ title: Sharing specs
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-10-13
+last_updated: 2026-12-01
 tags: [domain,sharing,specs]
 domain: sharing
 feature_id: sharing
@@ -130,6 +130,7 @@ Effective access is the highest of household membership, direct share and absenc
 |----|----------|--------|
 | **SH-D-001** | Invite-create `delivery` must not expose `notification` or per-channel email status (review follow-ups programme item 10). | Live |
 | **SH-D-002** | `isInvitee` is strict AND: normalized invite email equals the user's stored email; when `invitee_user_id` is non-null it must equal the authenticated user id (item 11). | Live |
+| **SH-D-003** | Share pet screen: invite form is primary; share-link generation is a filled action under “Share links”; transfer ownership is a separate section with consequence copy and a destructive text action (not equal weight to everyday sharing). | Live |
 
 ## Deferred
 

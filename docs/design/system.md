@@ -732,6 +732,12 @@ caps — form/readers `560px`, list/detail and guardian desk `1120px`, utility h
 (Account) `760px`. Wrap scroll regions with `AppContentWidth` rather than ad hoc
 `ConstrainedBox` on individual screens.
 
+**Account and Share IA (Phase 3 §21):** Account lists profile, preferences (tags
+only — not Contacts), support destinations, then a plain log-out action (no
+chevron). Share pet keeps invite-first hierarchy; link creation is visually
+primary over ownership transfer, which sits in its own section with consequence
+copy.
+
 ### 7.3 App-store readiness checklist
 
 - All screens work in portrait orientation; landscape is an enhancement.

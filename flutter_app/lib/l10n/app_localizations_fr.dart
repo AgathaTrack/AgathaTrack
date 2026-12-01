@@ -1079,6 +1079,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get shareUtilitiesSectionTitle => 'Liens et propriété';
 
   @override
+  String get shareLinkUtilitiesSectionTitle => 'Liens de partage';
+
+  @override
+  String get shareOwnershipUtilitiesSectionTitle => 'Transfert de propriété';
+
+  @override
   String weightInsightLastRecorded(String weight, String date) {
     return '$weight · dernier relevé le $date';
   }

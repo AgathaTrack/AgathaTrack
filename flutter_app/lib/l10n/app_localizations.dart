@@ -1904,6 +1904,18 @@ abstract class AppLocalizations {
   /// **'Links and ownership'**
   String get shareUtilitiesSectionTitle;
 
+  /// No description provided for @shareLinkUtilitiesSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share links'**
+  String get shareLinkUtilitiesSectionTitle;
+
+  /// No description provided for @shareOwnershipUtilitiesSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer ownership'**
+  String get shareOwnershipUtilitiesSectionTitle;
+
   /// No description provided for @weightInsightLastRecorded.
   ///
   /// In en, this message translates to:
@@ -9706,7 +9718,7 @@ abstract class AppLocalizations {
   /// No description provided for @legalInformation.
   ///
   /// In en, this message translates to:
-  /// **'Legal Information'**
+  /// **'Legal information'**
   String get legalInformation;
 
   /// No description provided for @legalDocumentsIntro.
