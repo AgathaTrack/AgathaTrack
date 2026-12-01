@@ -10,6 +10,7 @@ import 'share_pet_route_args.dart';
 import '../../features/sharing/sharing.dart';
 import '../../features/pet_tags/pet_tags.dart';
 import '../../features/pet_profile/pet_profile.dart';
+import '../layout/pet_care_viewport.dart';
 
 /// Maps legacy `/g/*` paths to `/pc/*` equivalents.
 String? legacyPetCareRedirectForPath(String path) {
@@ -204,22 +205,48 @@ class _PetCareEventsScreen extends ConsumerWidget {
     final petsAsync = ref.watch(petListProvider);
     final allPets = petsAsync.valueOrNull ?? const <Pet>[];
     final shellPets = PetListController().guardianShellPets(allPets);
+    final isCompact = PetCareViewport.isCompact(
+      MediaQuery.sizeOf(context).width,
+    );
+    void onAdd() {
+      if (!petsAsync.hasValue) return;
+      showAddEventTypePickerSheet(context, pets: shellPets);
+    }
+
     return ExperienceShellScaffold(
       experience: AppExperience.petCare,
       currentLocation: GoRouterState.of(context).uri.path,
       screenTitle: l.allCare,
       backPath: '/pc/home',
-      contextualActions: [
-        IconButton(
-          key: const Key('global_events_add_app_bar'),
-          tooltip: l.addAnEvent,
-          icon: const Icon(Icons.add),
-          onPressed: petsAsync.hasValue
-              ? () => showAddEventTypePickerSheet(context, pets: shellPets)
-              : null,
-        ),
-      ],
-      child: const PetCareDueEventsScreen(),
+      contextualActions: isCompact
+          ? const []
+          : [
+              FilledButton.icon(
+                key: const Key('global_events_add_header'),
+                onPressed: petsAsync.hasValue ? onAdd : null,
+                icon: const Icon(Icons.add),
+                label: Text(l.addAnEvent),
+              ),
+            ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Expanded(child: PetCareDueEventsScreen()),
+          if (isCompact)
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: FilledButton.icon(
+                  key: const Key('global_events_add_footer'),
+                  onPressed: petsAsync.hasValue ? onAdd : null,
+                  icon: const Icon(Icons.add),
+                  label: Text(l.addAnEvent),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

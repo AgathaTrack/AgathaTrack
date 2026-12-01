@@ -108,6 +108,11 @@ void main() {
   // ---------------------------------------------------------------------------
 
   testWidgets('shows unified All care list without tabs', (tester) async {
+    tester.view.physicalSize = const Size(800, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(buildEventsScreen());
     await tester.pumpAndSettle();
 
@@ -117,29 +122,39 @@ void main() {
     expect(find.text('Flea treatment'), findsOneWidget);
     expect(find.text('Heartgard'), findsNothing);
     expect(find.text('Grooming'), findsNothing);
-    expect(find.byKey(const Key('global_events_add_app_bar')), findsOneWidget);
+    expect(find.byKey(const Key('global_events_add_header')), findsOneWidget);
   });
 
   testWidgets('add app bar button opens Events and Weight entry picker sheet', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(800, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(buildEventsScreen());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const Key('global_events_add_app_bar')));
+    await tester.tap(find.byKey(const Key('global_events_add_header')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Add an event'), findsOneWidget);
+    expect(find.text('Add an event'), findsWidgets);
     expect(find.byIcon(Icons.medical_services_outlined), findsOneWidget);
     expect(find.text('Events'), findsWidgets);
     expect(find.text('Weight entry'), findsOneWidget);
   });
 
   testWidgets('add picker: tapping Events routes to /care/add', (tester) async {
+    tester.view.physicalSize = const Size(800, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(buildEventsScreen());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const Key('global_events_add_app_bar')));
+    await tester.tap(find.byKey(const Key('global_events_add_header')));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.medical_services_outlined));
     await tester.pumpAndSettle();

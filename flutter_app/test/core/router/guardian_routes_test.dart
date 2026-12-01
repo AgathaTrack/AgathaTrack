@@ -458,27 +458,34 @@ void main() {
     });
 
     testWidgets('add button is present in app bar', (tester) async {
+      tester.view.physicalSize = const Size(800, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       final router = _buildStubRouter(initialLocation: '/pc/events');
       await tester.pumpWidget(_app(router: router, prefs: prefs));
       await _settle(tester);
 
-      expect(
-        find.byKey(const Key('global_events_add_app_bar')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const Key('global_events_add_header')), findsOneWidget);
     });
 
     testWidgets('add button is disabled while pets are loading', (
       tester,
     ) async {
+      tester.view.physicalSize = const Size(800, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       final router = _buildStubRouter(initialLocation: '/pc/events');
       await tester.pumpWidget(
         _app(router: router, prefs: prefs, petsLoading: true),
       );
       await _settle(tester);
 
-      final addButton = tester.widget<IconButton>(
-        find.byKey(const Key('global_events_add_app_bar')),
+      final addButton = tester.widget<FilledButton>(
+        find.byKey(const Key('global_events_add_header')),
       );
       expect(addButton.onPressed, isNull);
       expect(find.byIcon(Icons.medical_services_outlined), findsNothing);
@@ -612,11 +619,16 @@ void main() {
     });
 
     testWidgets('Events tile navigates to /care/add', (tester) async {
+      tester.view.physicalSize = const Size(800, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       final router = _buildStubRouter(initialLocation: '/pc/events');
       await tester.pumpWidget(_app(router: router, prefs: prefs));
       await _settle(tester);
 
-      await tester.tap(find.byKey(const Key('global_events_add_app_bar')));
+      await tester.tap(find.byKey(const Key('global_events_add_header')));
       await tester.pumpAndSettle();
 
       expect(find.widgetWithText(ListTile, 'Events'), findsOneWidget);
@@ -640,11 +652,16 @@ void main() {
         colorValue: 0xFF7E57C2,
         passedAway: false,
       );
+      tester.view.physicalSize = const Size(800, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       final router = _buildStubRouter(initialLocation: '/pc/events');
       await tester.pumpWidget(_app(router: router, prefs: prefs, pets: [pet]));
       await _settle(tester);
 
-      await tester.tap(find.byKey(const Key('global_events_add_app_bar')));
+      await tester.tap(find.byKey(const Key('global_events_add_header')));
       await tester.pumpAndSettle();
 
       expect(find.byIcon(Icons.monitor_weight_outlined), findsOneWidget);
@@ -657,11 +674,16 @@ void main() {
     testWidgets(
       'Weight tile with no active pets stays on /g/events (snackbar shown)',
       (tester) async {
+        tester.view.physicalSize = const Size(800, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
         final router = _buildStubRouter(initialLocation: '/pc/events');
         await tester.pumpWidget(_app(router: router, prefs: prefs, pets: []));
         await _settle(tester);
 
-        await tester.tap(find.byKey(const Key('global_events_add_app_bar')));
+        await tester.tap(find.byKey(const Key('global_events_add_header')));
         await tester.pumpAndSettle();
 
         await tester.tap(find.byIcon(Icons.monitor_weight_outlined));
