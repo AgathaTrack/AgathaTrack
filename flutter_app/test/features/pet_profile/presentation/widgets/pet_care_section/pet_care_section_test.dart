@@ -131,12 +131,33 @@ void main() {
     expect(find.text('Later 5'), findsOneWidget);
   });
 
-  testWidgets('shows the empty state when there is no care', (tester) async {
+  testWidgets('shows no-plan empty state when there is no tracked care', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       _wrap(notifier: _FakeHealthEntriesNotifier([]), requests: []),
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('pet_care_section_empty')), findsOneWidget);
+    expect(find.text('Start their care routine'), findsOneWidget);
+    expect(find.text('All caught up'), findsNothing);
+    expect(find.byKey(const Key('pet_care_view_all')), findsNothing);
+  });
+
+  testWidgets('shows one View all care link when the agenda has items', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(
+        notifier: _FakeHealthEntriesNotifier([
+          scheduledEntry(id: 'today', name: 'Brush', dueInDays: 0),
+        ]),
+        requests: [],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('View all care'), findsOneWidget);
+    expect(find.byKey(const Key('pet_care_view_all')), findsOneWidget);
   });
 
   testWidgets('Done completes today in one request and refreshes (DN-5)', (

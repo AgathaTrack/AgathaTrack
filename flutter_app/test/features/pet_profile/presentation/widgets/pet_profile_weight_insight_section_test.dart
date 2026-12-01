@@ -72,4 +72,37 @@ void main() {
 
     expect(find.textContaining('11.0 kg'), findsOneWidget);
   });
+
+  testWidgets('empty weight entries do not show profile weight fallback', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          weightEntriesNotifierProvider.overrideWith(
+            () => _FakeWeightEntriesNotifier(const []),
+          ),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: PetProfileWeightInsightSection(
+              petId: 'pet-1',
+              pet: const Pet(
+                id: 'pet-1',
+                name: 'Rex',
+                species: 'Dog',
+                weight: 18.5,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('No weight data yet'), findsOneWidget);
+    expect(find.textContaining('18.5'), findsNothing);
+  });
 }

@@ -46,10 +46,19 @@ class PetProfileWeightInsightSection extends ConsumerWidget {
           onTap: () => context.push('/pet/$petId/weight'),
         ),
         data: (entries) {
+          if (entries.isEmpty) {
+            return CareInsightTile(
+              key: const Key('pet_profile_weight_insight'),
+              title: l.weightTracking,
+              summary: l.noWeightDataYet,
+              semanticLabel: '${l.weightTracking}, ${l.noWeightDataYet}',
+              onTap: () => context.push('/pet/$petId/weight'),
+            );
+          }
           final sorted = sortWeightEntriesNewestFirst(entries);
           final latestKg = PetProfileSectionBuilder.currentWeightFromEntries(
             sorted,
-            pet.weight,
+            null,
           );
           final sparklineValues = sortWeightEntriesChronological(
             sorted.take(8).toList(),
@@ -59,11 +68,9 @@ class PetProfileWeightInsightSection extends ConsumerWidget {
               ? l.noWeightDataYet
               : l.weightInsightLastRecorded(
                   '${toDisplay(latestKg, unit).toStringAsFixed(1)} $unitText',
-                  sorted.isNotEmpty
-                      ? DateFormat.yMMMd().format(
-                          calendarDateOnly(sorted.first.date),
-                        )
-                      : '—',
+                  DateFormat.yMMMd().format(
+                    calendarDateOnly(sorted.first.date),
+                  ),
                 );
 
           return CareInsightTile(
