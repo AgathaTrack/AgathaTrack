@@ -73,9 +73,90 @@ jobs:
       web_artifact_name: ${{ needs.build-web.outputs.artifact_name }}
       ref: ${{ needs.resolve-commit.outputs.test_sha }}
 
+  csp-prod-smoke:
+    name: Production CSP smoke
+    needs: [resolve-commit, build-web]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ needs.resolve-commit.outputs.test_sha }}
+
+      - name: Start PostgreSQL
+        run: bash scripts/ci/start-postgres-ci.sh
+
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            e2e/package-lock.json
+
+      - name: Install server dependencies
+        working-directory: server
+        run: npm ci
+
+      - name: Bootstrap database
+        env:
+          PGUSER: user
+          PGPASSWORD: password
+          PGHOST: localhost
+          PGPORT: 5432
+          PGDATABASE: agatha_db
+          APP_ENV: ci
+        run: |
+          chmod +x e2e/scripts/bootstrap-db.sh
+          ./e2e/scripts/bootstrap-db.sh
+
+      - name: Download pre-built web artifact
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: ${{ needs.build-web.outputs.artifact_name }}
+          path: .ci-web-download
+
+      - name: Materialize web root from artifact
+        run: |
+          bash scripts/ci/materialize-web-artifact.sh \
+            --source .ci-web-download \
+            --artifact-name "${{ needs.build-web.outputs.artifact_name }}" \
+            --dest flutter_app/build/web
+
+      - name: Install E2E dependencies
+        working-directory: e2e
+        run: npm ci
+
+      - name: Set up Playwright browsers
+        uses: ./.github/actions/setup-playwright
+        with:
+          working-directory: e2e
+
+      - name: Start server (production CSP — E2E unset)
+        working-directory: server
+        env:
+          PGUSER: user
+          PGPASSWORD: password
+          PGHOST: localhost
+          PGPORT: 5432
+          PGDATABASE: agatha_db
+        run: |
+          node bin/start.js &
+          for _ in $(seq 1 30); do
+            curl -sf http://localhost:3000/backend/health && break
+            sleep 2
+          done
+
+      - name: Run @csp-prod Playwright smoke
+        working-directory: e2e
+        env:
+          E2E_BASE_URL: http://localhost:3000
+        run: npx playwright test playwright/tests/security.csp-prod.spec.ts --grep @csp-prod
+
   gate-summary:
     name: Pre-UAT E2E gate
-    needs: [resolve-commit, build-web, e2e-full]
+    needs: [resolve-commit, build-web, e2e-full, csp-prod-smoke]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -88,6 +169,7 @@ jobs:
         env:
           BUILD_RESULT: ${{ needs.build-web.result }}
           E2E_RESULT: ${{ needs.e2e-full.result }}
+          CSP_RESULT: ${{ needs.csp-prod-smoke.result }}
           TEST_SHA: ${{ needs.resolve-commit.outputs.test_sha }}
         run: |
           {
@@ -98,9 +180,10 @@ jobs:
             echo "| test_sha | \`${TEST_SHA}\` |"
             echo "| build-web | \`${BUILD_RESULT}\` |"
             echo "| e2e-full | \`${E2E_RESULT}\` |"
+            echo "| csp-prod-smoke | \`${CSP_RESULT}\` |"
           } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
 
-          if [[ "$BUILD_RESULT" != "success" || "$E2E_RESULT" != "success" ]]; then
+          if [[ "$BUILD_RESULT" != "success" || "$E2E_RESULT" != "success" || "$CSP_RESULT" != "success" ]]; then
             echo "::error::Pre-UAT E2E failed — UAT promotion will not run."
             exit 1
           fi
