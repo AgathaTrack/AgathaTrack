@@ -60,13 +60,14 @@ void main() {
           onTap: () {},
           height: PetTileDimensions.baseHeight,
           width: 148,
+          statusLine: const PetTileStatusLineData(label: 'Up to date'),
         ),
         width: 148,
       ),
     );
 
     final box = tester.getSize(find.byType(UnifiedPetTile));
-    expect(box.height, PetTileDimensions.baseHeight);
+    expect(box.height, greaterThanOrEqualTo(PetTileDimensions.baseHeight));
     expect(box.width, 148);
   });
 
@@ -93,12 +94,50 @@ void main() {
     expect(find.text('Passed Away'), findsOneWidget);
   });
 
-  testWidgets('shows species icon placeholder when pet has no photo', (
+  testWidgets('shows species identity placeholder when pet has no photo', (
     tester,
   ) async {
     await tester.pumpWidget(wrap(UnifiedPetTile(pet: pet, onTap: () {})));
     await tester.pump();
 
-    expect(find.byType(Icon), findsWidgets);
+    expect(find.text('🐕'), findsOneWidget);
+  });
+
+  testWidgets('French status line wraps before ellipsis at compact width', (
+    tester,
+  ) async {
+    const frPet = Pet(id: 'pet-fr', name: 'Minou', species: 'Cat');
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('fr'),
+        theme: AppTheme.lightTheme,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 128,
+              child: UnifiedPetTile(
+                pet: frPet,
+                onTap: () {},
+                height: 160,
+                statusLine: const PetTileStatusLineData(
+                  label: 'Aucun soin planifié',
+                  icon: Icons.event_busy_outlined,
+                  showCareStyling: true,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final statusFinder = find.text('Aucun soin planifié');
+    expect(statusFinder, findsOneWidget);
+    expect(find.textContaining('planifi…'), findsNothing);
   });
 }

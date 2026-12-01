@@ -117,17 +117,17 @@ PetTileStatusLineData _resolvePetCareLine(
   final label = switch (status) {
     CareStatus.allSet => l.petTileStatusUpToDate,
     CareStatus.worthACheck => l.careStatusUpcoming,
-    CareStatus.timeToFollowUp => l.careOverdueCount(1),
+    CareStatus.timeToFollowUp => l.careStatusUnavailable,
   };
   final color = switch (status) {
     CareStatus.allSet => AppColorTokens.success,
     CareStatus.worthACheck => AppColorTokens.info,
-    CareStatus.timeToFollowUp => AppColorTokens.petCarePrimary,
+    CareStatus.timeToFollowUp => null,
   };
   final icon = switch (status) {
     CareStatus.allSet => Icons.check_circle_outline,
     CareStatus.worthACheck => Icons.info_outline,
-    CareStatus.timeToFollowUp => Icons.schedule_outlined,
+    CareStatus.timeToFollowUp => null,
   };
   return PetTileStatusLineData(
     label: label,

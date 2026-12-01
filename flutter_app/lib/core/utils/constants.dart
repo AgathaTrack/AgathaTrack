@@ -36,7 +36,7 @@ class AppConstants {
       case 'dog':
         return Icons.pets;
       case 'cat':
-        return Icons.pets;
+        return Icons.catching_pokemon;
       case 'bird':
         return Icons.flutter_dash;
       case 'fish':
@@ -54,24 +54,34 @@ class AppConstants {
     }
   }
 
+  static Widget _speciesEmojiWidget(String emoji, {required double size}) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Center(
+        child: Text(
+          emoji,
+          style: TextStyle(fontSize: size * 0.75, height: 1),
+          textAlign: TextAlign.center,
+        ),
+      ),
+    );
+  }
+
   static Widget speciesIconWidget(
     String species, {
     double size = 32,
     Color? color,
   }) {
-    if (species.toLowerCase() == 'horse / poney') {
-      return SizedBox(
-        width: size,
-        height: size,
-        child: Center(
-          child: Text(
-            '🐴',
-            style: TextStyle(fontSize: size * 0.75, height: 1),
-            textAlign: TextAlign.center,
-          ),
-        ),
-      );
+    switch (species.toLowerCase()) {
+      case 'dog':
+        return _speciesEmojiWidget('🐕', size: size);
+      case 'cat':
+        return _speciesEmojiWidget('🐱', size: size);
+      case 'horse / poney':
+        return _speciesEmojiWidget('🐴', size: size);
+      default:
+        return Icon(speciesIcon(species), size: size, color: color);
     }
-    return Icon(speciesIcon(species), size: size, color: color);
   }
 }

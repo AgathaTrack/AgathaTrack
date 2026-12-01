@@ -21,9 +21,10 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
 
     expect(find.byType(Image), findsNothing);
-    expect(find.byType(Icon), findsOneWidget);
+    expect(find.text('🐱'), findsOneWidget);
     expect(find.bySemanticsLabel('No photo for Miso, Cat'), findsOneWidget);
   });
 

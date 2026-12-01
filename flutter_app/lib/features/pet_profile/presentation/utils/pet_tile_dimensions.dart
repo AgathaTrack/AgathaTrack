@@ -25,12 +25,21 @@ class PetTileDimensions {
     final ratio = scaled14 / 14;
     final extra = ((scaled14 - 14).clamp(0.0, 20.0)) * 3.5;
     final largeTextBump = ratio >= 1.75 ? 16.0 : 0.0;
-    return baseHeight + extra + largeTextBump;
+    final narrowWidthBump = MediaQuery.sizeOf(context).width < 420 ? 12.0 : 0.0;
+    final wrappedStatusBump = ratio >= 2.0 ? 28.0 : 0.0;
+    const twoLineStatusBump = 4.0;
+    return baseHeight +
+        extra +
+        largeTextBump +
+        narrowWidthBump +
+        wrappedStatusBump +
+        twoLineStatusBump;
   }
 
   /// Photo vs text flex weights — give text more room when scaled up.
   static ({int photo, int text}) flexFor(BuildContext context) {
     final ratio = MediaQuery.textScalerOf(context).scale(14) / 14;
+    if (ratio >= 2.0) return (photo: 2, text: 3);
     if (ratio >= 1.75) return (photo: 3, text: 2);
     if (ratio >= 1.3) return (photo: 5, text: 3);
     return (photo: 3, text: 2);
