@@ -118,7 +118,10 @@ class UnifiedPetTile extends StatelessWidget {
                               ),
                               if (resolvedStatus.label.isNotEmpty) ...[
                                 const SizedBox(height: 2),
-                                _StatusRow(status: resolvedStatus),
+                                _StatusRow(
+                                  status: resolvedStatus,
+                                  tileWidth: tileWidth,
+                                ),
                               ],
                             ],
                           ),
@@ -137,19 +140,27 @@ class UnifiedPetTile extends StatelessWidget {
 }
 
 class _StatusRow extends StatelessWidget {
-  const _StatusRow({required this.status});
+  const _StatusRow({required this.status, required this.tileWidth});
 
   final PetTileStatusLineData status;
+  final double tileWidth;
+
+  int _statusMaxLines(BuildContext context) {
+    final scaled = MediaQuery.textScalerOf(context).scale(14);
+    if (tileWidth < 140 || scaled > 14.5) return 2;
+    return 1;
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final maxLines = _statusMaxLines(context);
     if (!status.showCareStyling ||
         status.icon == null ||
         status.label.isEmpty) {
       return Text(
         status.label,
-        maxLines: 2,
+        maxLines: maxLines,
         overflow: TextOverflow.ellipsis,
         style: theme.textTheme.bodySmall?.copyWith(
           color: status.color ?? theme.colorScheme.onSurfaceVariant,
@@ -166,7 +177,7 @@ class _StatusRow extends StatelessWidget {
         Expanded(
           child: Text(
             status.label,
-            maxLines: 2,
+            maxLines: maxLines,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall?.copyWith(
               color: status.color,

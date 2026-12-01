@@ -64,7 +64,7 @@ void main() {
       await tester.pumpWidget(createTestWidget(PetCard(pet: testPet)));
       await tester.pump();
 
-      expect(find.byType(Icon), findsWidgets);
+      expect(find.text('🐕'), findsOneWidget);
       expect(find.textContaining('No photo for Whiskers'), findsNothing);
     });
 

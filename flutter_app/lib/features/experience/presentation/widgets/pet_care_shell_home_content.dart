@@ -41,7 +41,8 @@ class PetCareShellHomeContent extends ConsumerWidget {
     final previewPets = petCareTodayRailPets(allPets, controller, careSummary);
     final hasActivePets = shellPets.any((pet) => !pet.passedAway);
     final entries = entriesAsync.valueOrNull ?? const <HealthEntry>[];
-    final hasPlannedCare = hasActivePets &&
+    final hasPlannedCare =
+        hasActivePets &&
         petCareDashboardHasPlannedCare(entries: entries, shellPets: shellPets);
     final baseTheme = Theme.of(context);
     final deskTheme = baseTheme.copyWith(

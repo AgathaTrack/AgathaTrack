@@ -32,19 +32,19 @@ void main() {
     );
   }
 
-  PetCareTodayCareSummary summaryWith({
-    int overdue = 0,
-    int dueToday = 0,
-  }) {
+  PetCareTodayCareSummary summaryWith({int overdue = 0, int dueToday = 0}) {
     final now = DateTime(2026, 6, 15);
-    final pets = [
-      const Pet(id: 'p1', name: 'Miso', species: 'Cat'),
-    ];
+    final pets = [const Pet(id: 'p1', name: 'Miso', species: 'Cat')];
     final entries = <HealthEntry>[
-      if (overdue > 0) _entry('e-overdue', 'p1', now.subtract(const Duration(days: 2))),
+      if (overdue > 0)
+        _entry('e-overdue', 'p1', now.subtract(const Duration(days: 2))),
       if (dueToday > 0) _entry('e-today', 'p1', now),
     ];
-    return PetCareTodayCareSummary.forPets(entries: entries, pets: pets, now: now);
+    return PetCareTodayCareSummary.forPets(
+      entries: entries,
+      pets: pets,
+      now: now,
+    );
   }
 
   testWidgets('no pets uses first-use copy, not all clear', (tester) async {

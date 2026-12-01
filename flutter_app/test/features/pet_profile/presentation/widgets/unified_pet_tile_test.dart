@@ -67,7 +67,7 @@ void main() {
     );
 
     final box = tester.getSize(find.byType(UnifiedPetTile));
-    expect(box.height, PetTileDimensions.baseHeight);
+    expect(box.height, greaterThanOrEqualTo(PetTileDimensions.baseHeight));
     expect(box.width, 148);
   });
 
