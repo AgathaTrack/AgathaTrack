@@ -16430,6 +16430,12 @@ abstract class AppLocalizations {
   /// **'{overdue} overdue · {today} due today'**
   String careAgendaOrientation(int overdue, int today);
 
+  /// No description provided for @careNavAttentionBadgeSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Care: 1 item due or overdue today} other{Care: {count} items due or overdue today}}'**
+  String careNavAttentionBadgeSemantics(int count);
+
   /// No description provided for @careAgendaShowUpcoming.
   ///
   /// In en, this message translates to:

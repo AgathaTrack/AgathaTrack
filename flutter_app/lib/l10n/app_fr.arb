@@ -3628,6 +3628,8 @@
   "careAgendaAnytime": "À tout moment",
   "careAgendaNothingDueToday": "Rien à faire aujourd'hui",
   "careAgendaOrientation": "{overdue} en retard · {today} à faire aujourd'hui",
+  "careNavAttentionBadgeSemantics": "{count, plural, =1{Actions : 1 soin à faire ou en retard aujourd'hui} other{Actions : {count} soins à faire ou en retard aujourd'hui}}",
+  "@careNavAttentionBadgeSemantics": {"placeholders": {"count": {"type": "int"}}},
   "careAgendaShowUpcoming": "Afficher les soins à venir",
   "careAgendaHideUpcoming": "Masquer les soins à venir",
   "careAgendaCoordinationMessage": "Les soins de chaque animal pour le {date} sont listés séparément — ouvrez un animal pour les consulter.",

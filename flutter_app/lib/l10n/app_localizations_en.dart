@@ -9496,6 +9496,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String careNavAttentionBadgeSemantics(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Care: $count items due or overdue today',
+      one: 'Care: 1 item due or overdue today',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get careAgendaShowUpcoming => 'Show upcoming care';
 
   @override

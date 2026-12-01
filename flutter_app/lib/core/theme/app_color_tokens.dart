@@ -104,7 +104,7 @@ abstract final class AppColorTokens {
   static const Color agathaMessageSurface = landingTealSoft;
   static const Color agathaMessageBorder = landingLine;
 
-  // Semantic
+  // Semantic primitives (icons on white/surface, borders, non-tint fills).
   static const Color info = Color(0xFF5C7EA6);
   static const Color infoLight = Color(0xFFE9EFF6);
   static const Color success = Color(0xFF2B7A2E);
@@ -113,6 +113,18 @@ abstract final class AppColorTokens {
   static const Color warningLight = Color(0xFFFFF4D8);
   static const Color danger = Color(0xFFA74D4A);
   static const Color dangerLight = Color(0xFFFBE9E8);
+
+  /// Normal-text foreground on matching `*Light` status tints (WCAG AA 4.5:1).
+  /// Do not use [warning] or [info] on their light fills — contrast fails.
+  static const Color statusDangerOnTint = danger;
+  static const Color statusWarningOnTint = Color(0xFF6B4E14);
+  static const Color statusSuccessOnTint = success;
+  static const Color statusInfoOnTint = Color(0xFF3D5F7C);
+  static const Color statusDueOnTint = petCarePrimary;
+
+  /// Care nav attention badge (due today + overdue Today slots, not error semantics).
+  static const Color careNavAttentionBadgeFill = inverse;
+  static const Color careNavAttentionBadgeLabel = petCareActive;
 
   /// Memorial overlay on passed-away pet photos (lighten blend).
   static const Color passedAwayPhotoOverlay = Color(0xDDFFFFFF);
