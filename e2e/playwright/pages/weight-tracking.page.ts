@@ -62,12 +62,7 @@ export class WeightTrackingPage {
         );
       } else if (petMatch) {
         const weightRoute = `/pet/${petMatch[1]}/weight`;
-        const weightLoaded = this.page.waitForResponse(
-          (res) => res.url().includes('/weight-entries'),
-          { timeout: 60_000 },
-        );
         await this.page.goto(flutterGotoUrl(weightRoute));
-        await weightLoaded.catch(() => undefined);
         await refreshFlutterAccessibility(this.page);
         await waitForFlutterRoutePattern(
           this.page,
@@ -114,11 +109,7 @@ export class WeightTrackingPage {
       .getByRole('group', {
         name: /no weight data yet|aucune donnée de poids|\d+\.\d+ (kg|lb)/i,
       })
-      .or(
-        this.page.getByText(
-          /no weight data yet|aucune donnée de poids|couldn't load weight history|Impossible de charger l'historique de poids|\d+\.\d+ (kg|lb)|error loading weight/i,
-        ),
-      )
+      .or(this.page.getByText(/no weight data yet|aucune donnée de poids|\d+\.\d+ (kg|lb)|error loading weight/i))
       .or(
         this.page.getByRole('button', {
           name: /More actions|Plus d'actions/i,
@@ -134,7 +125,7 @@ export class WeightTrackingPage {
     const timeout = isLiveHostingTarget(baseURL) ? 45_000 : 20_000;
     await expect(async () => {
       await this.openSection();
-      await this.waitForWeightDataSettled();
+      await this.recoverWeightHubErrors();
       await expect(
         this.page
           .getByText(/no weight data yet|aucune donnée de poids/i)
