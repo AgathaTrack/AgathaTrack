@@ -42,14 +42,16 @@ class PetPhotoPlaceholder extends StatelessWidget {
         label:
             label ??
             l.petPhotoPlaceholderSemantics(petName ?? '', speciesLabel),
-        image: true,
+        container: true,
         child: ColoredBox(
           color: theme.colorScheme.surfaceContainerHighest,
           child: Center(
-            child: AppConstants.speciesIconWidget(
-              species!,
-              size: 48,
-              color: theme.colorScheme.primary,
+            child: ExcludeSemantics(
+              child: AppConstants.speciesIconWidget(
+                species!,
+                size: 48,
+                color: theme.colorScheme.primary,
+              ),
             ),
           ),
         ),

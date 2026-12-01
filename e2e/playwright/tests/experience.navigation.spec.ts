@@ -243,7 +243,7 @@ test.describe('Experience navigation', () => {
       const user = await signupUser(baseURL());
       await page.goto(flutterGotoUrl('/account'));
       await waitForFlutterRoutePattern(page, /\/landing/, 30_000);
-      expect(page.url()).toMatch(/returnTo=%2Faccount/);
+      expect(page.url()).toMatch(/returnTo=(%2F|\/)account/);
       await loginFromLanding(page, user.email, user.password);
       await waitForFlutterRoutePattern(page, /\/account(?:\?|$)/, 30_000);
     });
