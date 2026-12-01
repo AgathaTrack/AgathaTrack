@@ -431,6 +431,18 @@ export class AwayPlanningPage {
     }).toPass({ timeout: 45_000 });
   }
 
+  async expectPreAbsenceOverdueActionHidden(petId: string): Promise<void> {
+    await expect(async () => {
+      await refreshFlutterAccessibility(this.page);
+      await expect(semanticsKey(this.page, `away_plan_pre_absence_overdue_${petId}`)).toHaveCount(0);
+      await expect(
+        this.page.getByRole('button', {
+          name: /Review overdue care|Voir les soins en retard/i,
+        }),
+      ).toHaveCount(0);
+    }).toPass({ timeout: 45_000 });
+  }
+
   async expectPlannedCareItemRowHidden(entryId: string, entryName?: string): Promise<void> {
     await expect(async () => {
       await refreshFlutterAccessibility(this.page);
