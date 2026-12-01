@@ -133,9 +133,9 @@ class _PetFormScreenState extends ConsumerState<PetFormScreen> {
         appBar: AppBar(
           title: Text(
             _formTitle(l),
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
           ),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),

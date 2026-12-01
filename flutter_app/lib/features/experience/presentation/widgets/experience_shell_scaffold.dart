@@ -170,9 +170,7 @@ class ExperienceShellScaffold extends ConsumerWidget {
                 title: titleWidget,
                 actions: trailingActions,
               ),
-        drawer: usesLightPetCareChrome
-            ? null
-            : const ExperienceSectionDrawer(),
+        drawer: usesLightPetCareChrome ? null : const ExperienceSectionDrawer(),
         endDrawer: Consumer(
           builder: (context, ref, _) => ProviderScope(
             overrides: [

@@ -32,9 +32,9 @@ class PetFormEditLoadGate extends ConsumerWidget {
         appBar: AppBar(
           title: Text(
             title,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
           ),
         ),
         body: const Center(child: CircularProgressIndicator()),
@@ -43,9 +43,9 @@ class PetFormEditLoadGate extends ConsumerWidget {
         appBar: AppBar(
           title: Text(
             title,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
           ),
         ),
         body: Center(child: Text(l.petNotFound)),

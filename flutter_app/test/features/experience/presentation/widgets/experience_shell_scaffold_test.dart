@@ -209,7 +209,10 @@ void main() {
       expect(appBar.centerTitle, isFalse);
 
       expect(find.byType(Image), findsNothing);
-      expect(tester.getRect(find.text('My Pets dashboard')).width, greaterThan(40));
+      expect(
+        tester.getRect(find.text('My Pets dashboard')).width,
+        greaterThan(40),
+      );
     },
   );
 

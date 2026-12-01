@@ -143,7 +143,8 @@ class PetCarePrimaryDestinations {
   static String _peopleLabel(AppLocalizations l) => l.peopleNavLabel;
   static String _peopleShortLabel(AppLocalizations l) => l.peopleNavLabelShort;
   static String _accountLabel(AppLocalizations l) => l.accountTitle;
-  static String _accountShortLabel(AppLocalizations l) => l.accountNavLabelShort;
+  static String _accountShortLabel(AppLocalizations l) =>
+      l.accountNavLabelShort;
 
   /// Stable semantics identifier for E2E (`flt-semantics-identifier` on web).
   static String semanticsIdentifier(String route) {
