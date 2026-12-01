@@ -7,12 +7,16 @@ class AppFormLabeledField extends StatelessWidget {
     required this.label,
     required this.child,
     this.subtitle,
+    this.helperText,
+    this.errorText,
     this.labelTrailing,
     this.isTextField = true,
   });
 
   final String label;
   final String? subtitle;
+  final String? helperText;
+  final String? errorText;
   final Widget? labelTrailing;
   final Widget child;
 
@@ -60,6 +64,23 @@ class AppFormLabeledField extends StatelessWidget {
           )
         else
           child,
+        if (errorText != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            errorText!,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.error,
+            ),
+          ),
+        ] else if (helperText != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            helperText!,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
       ],
     );
   }

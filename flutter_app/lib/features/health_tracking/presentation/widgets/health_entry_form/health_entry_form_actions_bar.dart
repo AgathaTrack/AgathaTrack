@@ -33,9 +33,25 @@ class HealthEntryFormActionsBar extends ConsumerWidget {
         ? l.addEntryForPets(form.selectedPetIds.length)
         : l.addEntry;
 
+    final editDirty = form.isEdit ? controller.isDirty : true;
+    final hasPets = form.selectedPetIds.isNotEmpty;
+    final hasName = form.name.trim().isNotEmpty;
+    final allowedToSave = !isLoading && editDirty && hasPets && hasName;
+    final String? blockedReason = isLoading
+        ? null
+        : (form.isEdit && !controller.isDirty)
+        ? l.formSaveBlockedNoChanges
+        : !hasPets
+        ? l.formSaveBlockedSelectPet
+        : !hasName
+        ? l.formSaveBlockedNameRequired
+        : null;
+
     return AppFormActionsBar(
       isLoading: isLoading,
       isDirty: form.isEdit ? controller.isDirty : true,
+      canSave: allowedToSave,
+      saveBlockedReason: blockedReason,
       onSave: onSave,
       onCancel: onCancel,
       saveLabel: saveLabel,
@@ -74,10 +90,26 @@ class HealthEntryFormStickyActionsBar extends ConsumerWidget {
         ? l.addEntryForPets(form.selectedPetIds.length)
         : l.addEntry;
 
+    final editDirty = form.isEdit ? controller.isDirty : true;
+    final hasPets = form.selectedPetIds.isNotEmpty;
+    final hasName = form.name.trim().isNotEmpty;
+    final allowedToSave = !isLoading && editDirty && hasPets && hasName;
+    final String? blockedReason = isLoading
+        ? null
+        : (form.isEdit && !controller.isDirty)
+        ? l.formSaveBlockedNoChanges
+        : !hasPets
+        ? l.formSaveBlockedSelectPet
+        : !hasName
+        ? l.formSaveBlockedNameRequired
+        : null;
+
     return AppFormStickyActionsBar(
       stickyKey: const Key('health_entry_form_sticky_actions'),
       isLoading: isLoading,
       isDirty: form.isEdit ? controller.isDirty : true,
+      canSave: allowedToSave,
+      saveBlockedReason: blockedReason,
       onSave: onSave,
       onCancel: onCancel,
       saveLabel: saveLabel,

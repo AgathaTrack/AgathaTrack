@@ -912,6 +912,18 @@
   "formUnsavedTitle": "Discard changes?",
   "formUnsavedBody": "You have unsaved changes. Leave without saving?",
   "formDiscard": "Discard",
+  "formSaveBlockedNoChanges": "Make a change to save.",
+  "@formSaveBlockedNoChanges": {
+    "description": "Hint when Save stays disabled because the form has no edits yet."
+  },
+  "formSaveBlockedSelectPet": "Select at least one pet to save.",
+  "@formSaveBlockedSelectPet": {
+    "description": "Hint when Save stays disabled until a pet is selected."
+  },
+  "formSaveBlockedNameRequired": "Enter a name to save.",
+  "@formSaveBlockedNameRequired": {
+    "description": "Hint when Save stays disabled until a required name field is filled."
+  },
   "petFormUnsavedTitle": "Discard changes?",
   "petFormUnsavedBody": "You have unsaved changes to this pet profile.",
   "petFormDiscard": "Discard",
