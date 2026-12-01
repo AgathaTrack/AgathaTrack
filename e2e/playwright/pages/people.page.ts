@@ -120,13 +120,6 @@ export class PeoplePage {
     await dismissConsentBannerIfPresent(this.page);
     await waitForFlutterRoutePattern(this.page, /\/pc\/people(?:\?|$)/, 30_000);
     await refreshFlutterAccessibility(this.page);
-    // Primary root suppresses duplicate hub title in the app bar (P7).
-    await this.page
-      .locator('[flt-semantics-identifier="people_list_search"]')
-      .or(this.page.getByRole('searchbox'))
-      .or(this.page.locator('[data-semantics-role="tab"]'))
-      .first()
-      .waitFor({ timeout: 30_000 });
   }
 
   /** After save on People hub edit, the app returns here — not the `/pc/people` list. */
