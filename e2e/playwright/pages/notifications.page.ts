@@ -196,10 +196,18 @@ export class NotificationsPage {
   }
 
   async expectNotificationVisible(titleText: string): Promise<void> {
-    await this.page
-      .getByText(titleText, { exact: false })
-      .first()
-      .waitFor({ timeout: 15_000 });
+    const escaped = titleText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pattern = new RegExp(escaped, 'i');
+    await expect(async () => {
+      await refreshFlutterAccessibility(this.page);
+      await this.waitForNotificationListSettled();
+      await expect(
+        this.page
+          .getByText(pattern)
+          .or(this.page.getByRole('group', { name: pattern }))
+          .first(),
+      ).toBeVisible({ timeout: 5_000 });
+    }).toPass({ timeout: 30_000 });
   }
 
   /** FR-IA-1 share invite row shows Accept / Decline without opening the row. */
