@@ -51,6 +51,8 @@ class _PeopleHubWideAutoselectState
     if (peoplePersonIdFromState(state) != null) return;
 
     final hubQuery = RosterHubQuery.fromUri(state.uri);
+    if (hubQuery.hasCollectionFilters) return;
+
     final firstId = firstPeopleHubContactId(roster, hubQuery);
     if (firstId == null) return;
 
