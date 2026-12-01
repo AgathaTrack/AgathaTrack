@@ -113,8 +113,8 @@ class AppProductTypography {
         color: AppColorTokens.muted,
       ),
       labelLarge: sans(
-        size: 16,
-        height: 24,
+        size: 14,
+        height: 20,
         weight: FontWeight.w500,
         color: AppColorTokens.body,
       ),
