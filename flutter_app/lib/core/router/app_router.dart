@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -25,6 +24,7 @@ import 'experience_routes.dart';
 import 'frozen_domain_route_stubs.dart';
 import 'invite_return.dart';
 import 'occurrence_screen_route.dart';
+import 'router_initial_location.dart';
 import 'vet_routes.dart';
 
 bool get _designReviewEnabled {
@@ -32,25 +32,6 @@ bool get _designReviewEnabled {
   return host == '127.0.0.1' ||
       host == 'localhost' ||
       host.endsWith('.replit.dev');
-}
-
-/// Web deep links and refresh: honour the browser path (path URL strategy).
-String resolveRouterInitialLocation() {
-  if (_designReviewEnabled && Uri.base.path == '/preview/guardian-desk') {
-    return '/preview/guardian-desk';
-  }
-  if (kIsWeb) {
-    final path = Uri.base.path;
-    if (path.isNotEmpty && path != '/') {
-      final query = Uri.base.query;
-      return query.isEmpty ? path : '$path?$query';
-    }
-    final fragment = Uri.base.fragment;
-    if (fragment.startsWith('/')) {
-      return fragment;
-    }
-  }
-  return '/';
 }
 
 class AuthChangeNotifier extends ChangeNotifier {

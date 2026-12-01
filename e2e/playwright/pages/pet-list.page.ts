@@ -57,6 +57,14 @@ export class PetListPage {
     if (await isExperienceShellVisible(this.page)) {
       await this.page.goto(flutterGotoUrl(dashboardPath));
       await refreshFlutterAccessibility(this.page);
+      if (!dashboardRoutePattern.test(flutterRoutePath(this.page.url()))) {
+        await this.page.evaluate((path) => window.location.assign(path), dashboardPath);
+        await this.page.waitForSelector('flutter-view, flt-glass-pane', {
+          state: 'attached',
+          timeout: 60_000,
+        });
+        await refreshFlutterAccessibility(this.page);
+      }
       if (useOrgHome) {
         await waitForFlutterRoutePattern(
           this.page,
