@@ -16,6 +16,22 @@
   -->
   <base href="$FLUTTER_BASE_HREF">
 
+  <script>
+    // Legacy hash links (#/route) → path URLs before Flutter boots (UI/UX §15 #2834 P5).
+    (function () {
+      var hash = window.location.hash;
+      if (hash.length > 2 && hash.charAt(1) === '/') {
+        var target = hash.substring(1);
+        var search = window.location.search || '';
+        if (target.indexOf('?') < 0 && search) {
+          target += search;
+        }
+        window.history.replaceState(null, '', target);
+        window.location.hash = '';
+      }
+    })();
+  </script>
+
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="AgathaTrack — calm care coordination for pet parents and the people who help with their pets.">

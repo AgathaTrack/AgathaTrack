@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,7 +14,10 @@ import 'core/care/care_item_observation_section.dart';
 import 'core/providers/analytics_providers.dart';
 import 'core/providers/locale_provider.dart';
 import 'core/providers/pet_care_sync.dart';
+import 'package:go_router/go_router.dart';
+
 import 'core/router/app_router.dart';
+import 'core/router/landing_post_login_navigation.dart';
 import 'core/services/consent_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/utils/constants.dart';
@@ -32,6 +37,10 @@ final GlobalKey<ScaffoldMessengerState> rootScaffoldMessengerKey =
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (kIsWeb) {
+    usePathUrlStrategy();
+    GoRouter.optionURLReflectsImperativeAPIs = true;
+  }
   final prefs = await SharedPreferences.getInstance();
 
   await initializeSubscriptionSdk();
@@ -91,6 +100,7 @@ class PetProfileApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(analyticsCoordinatorProvider);
+    ref.watch(landingPostLoginCorrectionProvider);
     final router = ref.watch(routerProvider);
     final locale = ref.watch(localeProvider);
 

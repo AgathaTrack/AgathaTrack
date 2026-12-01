@@ -11,6 +11,7 @@ import '../screens/pet_care/pet_care_planned_absence_section.dart';
 import '../screens/pet_care/pet_care_upcoming_events_section.dart';
 import '../screens/pet_care/pet_care_dashboard_contextual_slot_section.dart';
 import 'pet_care_operations_desk_layout.dart';
+import 'pet_care_today_orientation_header.dart';
 
 /// Guardian dashboard body: My Pets, Care Actions, Away Planning.
 class PetCareShellHomeContent extends ConsumerWidget {
@@ -80,25 +81,32 @@ class PetCareShellHomeContent extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   PetCareOperationsDeskLayout(
-                    contextualSection: PetCareDashboardContextualSlotSection(
-                      pets: shellPets,
-                      petIds: shellPetIds,
-                      petAvatarBuilder: (pet, petName) =>
-                          CareEventRowPetAvatar(pet: pet, petName: petName),
-                    ),
-                    absenceSection: shellPetIds.isNotEmpty
-                        ? const PetCarePlannedAbsenceSection()
-                        : null,
-                    petsSection: PetCareMyPetsSection(
-                      allPets: allPets,
-                      controller: controller,
-                      previewPets: previewPets,
+                    todayOrientation: PetCareTodayOrientationHeader(
                       careSummary: careSummary,
+                      isLoading:
+                          entriesAsync.isLoading && !entriesAsync.hasValue,
+                      hasError: entriesAsync.hasError,
                     ),
                     eventsSection: PetCareUpcomingEventsSection(
                       pets: shellPets,
                       onAddEvent: () =>
                           showAddEventTypePickerSheet(context, pets: shellPets),
+                    ),
+                    petsSection: PetCareMyPetsSection(
+                      allPets: allPets,
+                      controller: controller,
+                      previewPets: previewPets,
+                      careSummary: careSummary,
+                      careEntries: entriesAsync.valueOrNull,
+                    ),
+                    absenceSection: shellPetIds.isNotEmpty
+                        ? const PetCarePlannedAbsenceSection()
+                        : null,
+                    contextualSection: PetCareDashboardContextualSlotSection(
+                      pets: shellPets,
+                      petIds: shellPetIds,
+                      petAvatarBuilder: (pet, petName) =>
+                          CareEventRowPetAvatar(pet: pet, petName: petName),
                     ),
                   ),
                 ],

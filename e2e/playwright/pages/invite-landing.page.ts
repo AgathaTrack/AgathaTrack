@@ -9,7 +9,7 @@ import { isLiveHostingTarget } from '../support/hosting';
 import { passHostingWaf } from '../support/waf';
 
 /**
- * Email share invite landing (`/#/invite/:code`).
+ * Email share invite landing (`/invite/:code`).
  */
 export class InviteLandingPage {
   constructor(private readonly page: Page) {}
@@ -19,7 +19,7 @@ export class InviteLandingPage {
     if (isLiveHostingTarget(baseURL)) {
       await passHostingWaf(this.page, baseURL);
     }
-    await this.page.goto(`/#/invite/${inviteCode}`, {
+    await this.page.goto(`/invite/${inviteCode}`, {
       waitUntil: 'domcontentloaded',
       timeout: 60_000,
     });

@@ -43,7 +43,7 @@ class _AllCareListState extends ConsumerState<AllCareList> {
         );
 
     return entriesAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => LabelledProgress(label: l.allCare),
       error: (_, __) => AsyncErrorState(
         title: l.loadErrorCareEntries,
         onRetry: () {

@@ -54,7 +54,7 @@ class CareListTodayCard extends StatelessWidget {
       color: colorScheme.onSurfaceVariant,
     );
     final missedStyle = theme.textTheme.bodySmall?.copyWith(
-      color: AppColorTokens.danger,
+      color: AppColorTokens.statusDangerOnTint,
     );
 
     return Semantics(
@@ -100,7 +100,7 @@ class CareListTodayCard extends StatelessWidget {
                                   style: titleStyle?.copyWith(
                                     fontWeight: FontWeight.w400,
                                     color: leadMissed
-                                        ? AppColorTokens.danger
+                                        ? AppColorTokens.statusDangerOnTint
                                         : null,
                                   ),
                                 ),
@@ -193,7 +193,7 @@ class CareListUpcomingCard extends StatelessWidget {
 
   final CareAgendaRow<HealthEntry> row;
   final VoidCallback onOpen;
-  final VoidCallback onDone;
+  final VoidCallback? onDone;
   final String? petName;
 
   @override
@@ -261,13 +261,15 @@ class CareListUpcomingCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                CareMarkDoneButton(
-                  key: Key('pet_care_action_done_${entry.id}'),
-                  onPressed: onDone,
-                  semanticLabel: l.careMarkDoneLabel(entry.name),
-                  semanticsIdentifier: 'pet_care_action_done_${entry.id}',
-                ),
+                if (onDone != null) ...[
+                  const SizedBox(width: 8),
+                  CareMarkDoneButton(
+                    key: Key('pet_care_action_done_${entry.id}'),
+                    onPressed: onDone,
+                    semanticLabel: l.careMarkDoneLabel(entry.name),
+                    semanticsIdentifier: 'pet_care_action_done_${entry.id}',
+                  ),
+                ],
               ],
             ),
           ),

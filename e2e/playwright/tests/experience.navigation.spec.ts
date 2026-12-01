@@ -187,6 +187,16 @@ test.describe('Experience navigation', () => {
         .or(page.getByRole('button', { name: /^Pets$|^Animaux$/i }))
         .first(),
     ).toBeVisible({ timeout: 30_000 });
+    // `/pc/pets` is a primary nav root (Phase 1 §10) — no Back on roots.
+    await expect(page.getByRole('button', { name: /back/i })).not.toBeVisible();
+
+    await page.goto(flutterGotoUrl('/add'));
+    await refreshFlutterAccessibility(page);
+    await expect(
+      page
+        .locator('[flt-semantics-identifier="experience_back_button"]')
+        .or(page.getByRole('button', { name: /go back|back|retour/i })),
+    ).toBeVisible({ timeout: 15_000 });
   });
 
   test.skip('guardian chooser hides organisation option for guardian-only users', async ({

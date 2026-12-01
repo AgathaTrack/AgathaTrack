@@ -151,16 +151,18 @@ export class WeightTrackingPage {
    * The entry is rendered as a ListTile with text "25.5 kg".
    */
   async expectWeightEntryVisible(weight: number, unit = 'kg'): Promise<void> {
-    await this.openSection();
-    await this.waitForWeightDataSettled();
     const label = `${weight.toFixed(1)} ${unit}`;
     const pattern = new RegExp(label.replace('.', '\\.'), 'i');
-    const row = this.page
-      .getByRole('group', { name: pattern })
-      .or(this.page.getByText(pattern))
-      .first();
-    await row.scrollIntoViewIfNeeded();
-    await row.waitFor({ timeout: 15_000 });
+    await expect(async () => {
+      await this.openSection();
+      await this.waitForWeightDataSettled();
+      const row = this.page
+        .getByRole('group', { name: pattern })
+        .or(this.page.getByText(pattern))
+        .first();
+      await row.scrollIntoViewIfNeeded();
+      await expect(row).toBeVisible();
+    }).toPass({ timeout: 45_000 });
   }
 
   /** Count weight entry rows visible on the weight screen. */

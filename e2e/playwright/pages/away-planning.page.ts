@@ -279,15 +279,22 @@ export class AwayPlanningPage {
 
   async openPetAwayPlan(absenceId: string, petId: string): Promise<void> {
     await this.page.goto(flutterGotoUrl(`/pc/away/${absenceId}/pets/${petId}`));
-    await refreshFlutterAccessibility(this.page);
     await waitForFlutterRoutePattern(
       this.page,
       new RegExp(`/pc/away/${absenceId}/pets/${petId}`),
       60_000,
     );
-    await expect(semanticsKey(this.page, `away_plan_pet_header_${petId}`).first()).toBeVisible({
-      timeout: 60_000,
-    });
+    await expect(async () => {
+      await refreshFlutterAccessibility(this.page);
+      const loadError = this.page.getByText(
+        /Could not load this away plan|Impossible de charger ce plan d'absence/i,
+      );
+      if (await loadError.isVisible().catch(() => false)) {
+        await this.page.getByRole('button', { name: /^Retry$|^Réessayer$/i }).click();
+        await refreshFlutterAccessibility(this.page);
+      }
+      await expect(semanticsKey(this.page, `away_plan_pet_header_${petId}`).first()).toBeVisible();
+    }).toPass({ timeout: 60_000 });
   }
 
   /** Trip summary at `/pc/away/:id`; pass `petId` for per-pet care/carer UI. */

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:pet_profile_app/core/widgets/async_state/async_state.dart';
 import 'package:pet_profile_app/features/health_tracking/health_tracking.dart';
 import 'package:pet_profile_app/features/pet_care/pet_care.dart';
 import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
@@ -36,8 +37,15 @@ class ClosedCareListBody extends ConsumerWidget {
         );
 
     return entriesAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, _) => Center(child: Text(l.errorWithMessage('$error'))),
+      loading: () => LabelledProgress(label: l.allCareClosedCareTitle),
+      error: (_, __) => AsyncErrorState(
+        title: l.loadErrorCareEntries,
+        onRetry: () {
+          ref.invalidate(petHealthEntriesByIdProvider(petId));
+          ref.read(healthEntriesNotifierProvider.notifier).refresh();
+        },
+        retryKey: const Key('closed_care_entries_load_retry'),
+      ),
       data: (entries) {
         final closed = partitionClosedCareEntries(entries);
         if (closed.isEmpty) {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pet_profile_app/features/health_tracking/health_tracking.dart';
 import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
 
 import 'package:pet_profile_app/core/router/shell_return_navigation.dart';
@@ -14,6 +15,7 @@ class PetCareEmbeddedPetsList extends StatelessWidget {
     required this.allPets,
     required this.controller,
     required this.careSummary,
+    this.careEntries,
     required this.l,
     required this.theme,
   });
@@ -21,6 +23,7 @@ class PetCareEmbeddedPetsList extends StatelessWidget {
   final List<Pet> allPets;
   final PetListController controller;
   final PetCareTodayCareSummary? careSummary;
+  final List<HealthEntry>? careEntries;
   final AppLocalizations l;
   final ThemeData theme;
 
@@ -47,6 +50,7 @@ class PetCareEmbeddedPetsList extends StatelessWidget {
           PetCarePetsTileGrid(
             pets: owned,
             careSummary: careSummary,
+            careEntries: careEntries,
             onPetTap: openPet,
           ),
           const SizedBox(height: 16),
@@ -60,6 +64,7 @@ class PetCareEmbeddedPetsList extends StatelessWidget {
           PetCarePetsTileGrid(
             pets: carerPets,
             careSummary: careSummary,
+            careEntries: careEntries,
             onPetTap: openPet,
           ),
           const SizedBox(height: 16),

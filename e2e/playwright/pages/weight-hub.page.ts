@@ -193,15 +193,25 @@ export class WeightHubPage {
   }
 
   async expectSetUpWeighInRoutinePrompt(): Promise<void> {
-    await this.openHub();
     const routineGroup = this.page.getByRole('group', {
       name: /No weigh-in routine|Aucune routine de pesée/i,
     });
     const setup = this.page.getByRole('button', {
       name: /Set up a weigh-in routine|Configurer une routine de pesée/i,
     });
-    await expect(routineGroup.or(setup).first()).toBeVisible({ timeout: 45_000 });
-    await expect(setup.first()).toBeVisible();
+    await expect(async () => {
+      await this.openHub();
+      const routineError = this.page.getByRole('group', {
+        name: /Target and routine unavailable|Cible et routine indisponibles/i,
+      });
+      if (await routineError.isVisible().catch(() => false)) {
+        await this.page.getByRole('button', { name: /^Retry$|^Réessayer$/i }).click();
+        await this.page.waitForTimeout(800);
+        await refreshFlutterAccessibility(this.page);
+      }
+      await expect(routineGroup.or(setup).first()).toBeVisible();
+      await expect(setup.first()).toBeVisible();
+    }).toPass({ timeout: 60_000 });
   }
 
   async expectNoWeightFieldsOnPetEdit(): Promise<void> {

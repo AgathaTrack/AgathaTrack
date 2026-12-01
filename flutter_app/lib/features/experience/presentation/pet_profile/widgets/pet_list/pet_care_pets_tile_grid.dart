@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pet_profile_app/features/health_tracking/health_tracking.dart';
 import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
 
 import 'package:pet_profile_app/l10n/app_localizations.dart';
@@ -23,6 +24,7 @@ class PetCarePetsTileGrid extends StatelessWidget {
     required this.pets,
     required this.careSummary,
     required this.onPetTap,
+    this.careEntries,
     this.careSummaryResolution = CareSummaryResolution.ready,
     this.selectionMode = false,
     this.selectedPetIds = const {},
@@ -31,6 +33,7 @@ class PetCarePetsTileGrid extends StatelessWidget {
 
   final List<Pet> pets;
   final PetCareTodayCareSummary? careSummary;
+  final List<HealthEntry>? careEntries;
   final CareSummaryResolution careSummaryResolution;
   final ValueChanged<Pet> onPetTap;
   final bool selectionMode;
@@ -95,14 +98,22 @@ class PetCarePetsTileGrid extends StatelessWidget {
     final PetTileStatusLineData? statusLine = switch (careSummaryResolution) {
       CareSummaryResolution.loading || CareSummaryResolution.unavailable =>
         const PetTileStatusLineData(label: ''),
-      CareSummaryResolution.ready => resolvePetTileStatusLine(
-        l: l,
-        pet: pet,
-        context: PetTileContext.petCare,
-        careStatus: careSummary == null
-            ? CareStatus.allSet
-            : petCareStatusFor(pet, careSummary!),
-      ),
+      CareSummaryResolution.ready =>
+        careSummary == null
+            ? const PetTileStatusLineData(label: '')
+            : resolvePetTileStatusLine(
+                l: l,
+                pet: pet,
+                context: PetTileContext.petCare,
+                careStatus: petCareStatusFor(pet, careSummary!),
+                careSnapshot: careEntries != null
+                    ? petTileCareSnapshotForPet(
+                        pet: pet,
+                        careSummary: careSummary!,
+                        entries: careEntries!,
+                      )
+                    : null,
+              ),
     };
     final selected = selectedPetIds.contains(pet.id);
 

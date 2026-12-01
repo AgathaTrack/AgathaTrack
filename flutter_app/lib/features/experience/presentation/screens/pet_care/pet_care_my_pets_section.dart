@@ -7,6 +7,7 @@ import '../../../../../core/theme/app_color_tokens.dart';
 import '../../../../../core/widgets/dashboard_section.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../../experience.dart';
+import 'package:pet_profile_app/features/health_tracking/health_tracking.dart';
 import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
 import 'package:pet_profile_app/core/widgets/pet_care_dashboard_section_header.dart';
 import '../../widgets/horizontal_carousel_controls.dart';
@@ -22,6 +23,7 @@ class PetCareMyPetsSection extends ConsumerWidget {
     this.previewPets,
     this.previewOverflowCount,
     this.careSummary,
+    this.careEntries,
   });
 
   final List<Pet> allPets;
@@ -36,6 +38,7 @@ class PetCareMyPetsSection extends ConsumerWidget {
   /// integration slice passes the foundation value directly.
   final int? previewOverflowCount;
   final PetCareTodayCareSummary? careSummary;
+  final List<HealthEntry>? careEntries;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -69,6 +72,7 @@ class PetCareMyPetsSection extends ConsumerWidget {
             _PetCarePetRail(
               pets: personalPreview,
               careSummary: careSummary,
+              careEntries: careEntries,
               l: l,
               theme: theme,
               ref: ref,
@@ -157,6 +161,7 @@ class _PetCarePetRail extends StatelessWidget {
   const _PetCarePetRail({
     required this.pets,
     required this.careSummary,
+    this.careEntries,
     required this.l,
     required this.theme,
     required this.ref,
@@ -166,6 +171,7 @@ class _PetCarePetRail extends StatelessWidget {
 
   final List<Pet> pets;
   final PetCareTodayCareSummary? careSummary;
+  final List<HealthEntry>? careEntries;
   final AppLocalizations l;
   final ThemeData theme;
   final WidgetRef ref;
@@ -230,15 +236,20 @@ class _PetCarePetRail extends StatelessWidget {
     required double tileWidth,
     required double tileHeight,
   }) {
-    final careStatus = careSummary == null
-        ? CareStatus.allSet
-        : petCareStatusFor(pet, careSummary!);
-    final statusLine = resolvePetTileStatusLine(
-      l: l,
-      pet: pet,
-      context: PetTileContext.petCare,
-      careStatus: careStatus,
-    );
+    final PetTileStatusLineData? statusLine =
+        careSummary == null || careEntries == null
+        ? const PetTileStatusLineData(label: '')
+        : resolvePetTileStatusLine(
+            l: l,
+            pet: pet,
+            context: PetTileContext.petCare,
+            careStatus: petCareStatusFor(pet, careSummary!),
+            careSnapshot: petTileCareSnapshotForPet(
+              pet: pet,
+              careSummary: careSummary!,
+              entries: careEntries!,
+            ),
+          );
     return UnifiedPetTile(
       pet: pet,
       width: tileWidth,

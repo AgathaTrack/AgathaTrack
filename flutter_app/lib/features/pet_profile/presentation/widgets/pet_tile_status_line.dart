@@ -4,6 +4,7 @@ import '../../../../core/theme/app_color_tokens.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/care_status.dart';
 import '../../domain/entities/pet.dart';
+import 'pet_tile_care_snapshot.dart';
 
 /// Which status rules apply when resolving line 2 on a [UnifiedPetTile].
 enum PetTileContext { petCare, shelter }
@@ -28,13 +29,70 @@ class PetTileStatusLineData {
   final bool showCareStyling;
 }
 
+/// Concrete care copy for dashboard tiles (UI/UX §13).
+PetTileStatusLineData resolvePetTileCareSnapshotLine({
+  required AppLocalizations l,
+  required Pet pet,
+  required PetTileCareSnapshot snapshot,
+}) {
+  if (pet.passedAway) {
+    return PetTileStatusLineData(label: l.passedAway);
+  }
+  if (!snapshot.hasPlannedCare) {
+    return PetTileStatusLineData(
+      label: l.petTileStatusNoCarePlanned,
+      icon: Icons.event_busy_outlined,
+      color: null,
+      showCareStyling: true,
+    );
+  }
+  if (snapshot.overdueCount > 0) {
+    return PetTileStatusLineData(
+      label: l.careOverdueCount(snapshot.overdueCount),
+      icon: Icons.schedule_outlined,
+      color: AppColorTokens.statusDangerOnTint,
+      showCareStyling: true,
+    );
+  }
+  if (snapshot.dueTodayCount > 0) {
+    return PetTileStatusLineData(
+      label: l.petTileStatusDueToday,
+      icon: Icons.today_outlined,
+      color: AppColorTokens.petCarePrimary,
+      showCareStyling: true,
+    );
+  }
+  if (snapshot.upcomingCount > 0) {
+    return PetTileStatusLineData(
+      label: l.careStatusUpcoming,
+      icon: Icons.info_outline,
+      color: AppColorTokens.info,
+      showCareStyling: true,
+    );
+  }
+  return PetTileStatusLineData(
+    label: l.petTileStatusUpToDate,
+    icon: Icons.check_circle_outline,
+    color: AppColorTokens.success,
+    showCareStyling: true,
+  );
+}
+
 PetTileStatusLineData resolvePetTileStatusLine({
   required AppLocalizations l,
   required Pet pet,
   required PetTileContext context,
   CareStatus? careStatus,
   PetTileAttentionReason? attentionReason,
+  PetTileCareSnapshot? careSnapshot,
 }) {
+  if (careSnapshot != null && context == PetTileContext.petCare) {
+    return resolvePetTileCareSnapshotLine(
+      l: l,
+      pet: pet,
+      snapshot: careSnapshot,
+    );
+  }
   if (pet.passedAway) {
     return PetTileStatusLineData(label: l.passedAway);
   }
@@ -57,9 +115,9 @@ PetTileStatusLineData _resolvePetCareLine(
   CareStatus status,
 ) {
   final label = switch (status) {
-    CareStatus.allSet => l.careStatusAllSet,
-    CareStatus.worthACheck => l.careStatusWorthACheck,
-    CareStatus.timeToFollowUp => l.careStatusTimeToFollowUp,
+    CareStatus.allSet => l.petTileStatusUpToDate,
+    CareStatus.worthACheck => l.careStatusUpcoming,
+    CareStatus.timeToFollowUp => l.careOverdueCount(1),
   };
   final color = switch (status) {
     CareStatus.allSet => AppColorTokens.success,

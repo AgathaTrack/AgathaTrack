@@ -3,7 +3,7 @@ title: Pet profile decisions
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-10
+last_updated: 2026-12-01
 tags: [pet_profile, decisions]
 domain: pet_profile
 feature_id: pet-profile-decisions
@@ -292,6 +292,8 @@ gives the screen two title levels only, matching the dashboard pattern in
 | **PET-PROFILE-DECISIONS-D-002** | Weight is part of **Health & history** on pet detail, not a standalone block between sections. | Live |
 | **PET-PROFILE-DECISIONS-D-003** | Titles inside cards (`Agatha recommends`, `Weight tracking`) are a separate, quieter level and are not unified with section titles. | Live |
 | **PET-PROFILE-DECISIONS-D-004** | Section title typography follows **system.md** §2.3 (weight 700), not the legacy widget values (w800 / 1.2px tracking on `labelLarge`). | Live |
+| **PET-PROFILE-DECISIONS-D-005** | **Unified pet tile** identity and care status (UI/UX §13 #2834 P3): without a photo, show species icon on a neutral surface — not the stock dog-and-cat JPEG; semantics name the pet and species. Line 2 uses actionable copy (`{n} overdue`, **Due today**, **No care planned**, **Up to date**, **Care coming up**) from `PetTileCareSnapshot`, sentence case, up to two lines with ellipsis. Coverage: `test: flutter_app/test/features/pet_profile/presentation/widgets/pet_photo_placeholder_test.dart`, `test: flutter_app/test/features/pet_profile/presentation/widgets/pet_tile_status_line_test.dart` | Live | 2026-12-01 | #2834 P3 |
+| **PET-PROFILE-DECISIONS-D-006** | **Honest async and empty states** (UI/UX §14 #2834 P4): no tracked care → **Start their care routine** (not **All caught up**); caught-up chrome uses **Nothing needs care today** with one navigation affordance (dashboard **All care** header link only — no second button in empty illustration). Weight surfaces (profile insight, care-item observation slot) use tracked entries only; load failures use `AsyncErrorState` + retry, not empty-weight copy; loading uses `LabelledProgress`. My-pets rail omits tile status until care data resolves. **All care** (`PetCareDueEventsScreen`) and pet **Closed care** list use the same load/error chrome (not a bare spinner or raw exception text). Coverage: `pet_care_section_test.dart`, `pet_profile_weight_insight_section_test.dart`, `weight_care_item_section_semantics_test.dart`, `pet_care_upcoming_events_section_test.dart`, `pet_care_due_events_screen_test.dart`, `all_care_list_test.dart`, `closed_care_list_body_test.dart` | Live | 2026-12-01 | #2834 P4 |
 
 **Decision log note:** **Live** on a decision row means product-agreed, not necessarily shipped in the app until linked requirements are **Live**.
 

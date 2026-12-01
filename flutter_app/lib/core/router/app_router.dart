@@ -24,6 +24,10 @@ import 'experience_routes.dart';
 import 'frozen_domain_route_stubs.dart';
 import 'invite_return.dart';
 import 'occurrence_screen_route.dart';
+import 'auth_change_notifier.dart';
+import 'post_login_resolve.dart';
+import 'router_initial_location.dart';
+import 'shell_return_navigation.dart';
 import 'vet_routes.dart';
 
 bool get _designReviewEnabled {
@@ -31,25 +35,6 @@ bool get _designReviewEnabled {
   return host == '127.0.0.1' ||
       host == 'localhost' ||
       host.endsWith('.replit.dev');
-}
-
-class AuthChangeNotifier extends ChangeNotifier {
-  AuthState _authState;
-
-  AuthChangeNotifier(this._authState);
-
-  void update(AuthState newState) {
-    final wasLoggedIn = _authState.isLoggedIn;
-    final isNowLoggedIn = newState.isLoggedIn;
-    _authState = newState;
-    if (wasLoggedIn != isNowLoggedIn) {
-      notifyListeners();
-    }
-  }
-
-  bool get isLoggedIn => _authState.isLoggedIn;
-  bool get isLoading => _authState.isLoading;
-  bool get hasToken => _authState.accessToken != null;
 }
 
 HealthEntryFormScreen _buildCareAddScreen(
@@ -95,20 +80,15 @@ final authChangeNotifierProvider = Provider<AuthChangeNotifier>((ref) {
 final routerProvider = Provider<GoRouter>((ref) {
   final authNotifier = ref.watch(authChangeNotifierProvider);
   final analyticsObserver = ref.watch(analyticsRouteObserverProvider);
-  final initialLocation =
-      _designReviewEnabled && Uri.base.path == '/preview/guardian-desk'
-      ? '/preview/guardian-desk'
-      : '/';
-
   return GoRouter(
-    initialLocation: initialLocation,
+    initialLocation: resolveRouterInitialLocation(),
     refreshListenable: authNotifier,
     observers: [analyticsObserver],
     redirect: (context, state) {
       final isLoggedIn = authNotifier.isLoggedIn;
       final path = state.uri.path;
 
-      if (authNotifier.isLoading && authNotifier.hasToken) {
+      if (authNotifier.isLoading) {
         return null;
       }
 
@@ -122,14 +102,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         if (isPublicOrganizationProfilePath(path)) return null;
         if (LegalDocumentId.publicRoutes.contains(path)) return null;
         if (path.startsWith('/legal/')) return null;
-        return '/landing';
+        final target = state.uri.query.isEmpty
+            ? path
+            : '$path?${state.uri.query}';
+        return '/landing?returnTo=${encodeShellReturnTo(target)}';
       }
 
       if (isLoggedIn && path == '/landing') {
-        return appendInviteReturnQuery(
-          '/app/resolve',
-          state.uri.queryParameters['returnTo'],
-        );
+        return postLoginResolveLocation(state);
       }
 
       if (isLoggedIn && path == '/') {

@@ -70,6 +70,7 @@ class _PetListScreenState extends ConsumerState<PetListScreen> {
       data: (allPets) => _buildPetListData(
         allPets: allPets,
         careSummary: careSummary,
+        careEntries: entriesAsync?.valueOrNull,
         theme: theme,
         l: l,
       ),
@@ -98,6 +99,7 @@ class _PetListScreenState extends ConsumerState<PetListScreen> {
   Widget _buildPetListData({
     required List<Pet> allPets,
     required PetCareTodayCareSummary? careSummary,
+    required List<HealthEntry>? careEntries,
     required ThemeData theme,
     required AppLocalizations l,
   }) {
@@ -120,6 +122,7 @@ class _PetListScreenState extends ConsumerState<PetListScreen> {
         allPets: scopedPets,
         controller: _controller,
         careSummary: careSummary,
+        careEntries: careEntries,
         l: l,
         theme: theme,
       );

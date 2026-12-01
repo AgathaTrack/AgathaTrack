@@ -1766,6 +1766,30 @@ abstract class AppLocalizations {
   /// **'Time to Follow Up'**
   String get careStatusTimeToFollowUp;
 
+  /// No description provided for @petTileStatusNoCarePlanned.
+  ///
+  /// In en, this message translates to:
+  /// **'No care planned'**
+  String get petTileStatusNoCarePlanned;
+
+  /// No description provided for @petTileStatusUpToDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to date'**
+  String get petTileStatusUpToDate;
+
+  /// No description provided for @petTileStatusDueToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Due today'**
+  String get petTileStatusDueToday;
+
+  /// No description provided for @petPhotoPlaceholderSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'No photo for {petName}, {species}'**
+  String petPhotoPlaceholderSemantics(String petName, String species);
+
   /// No description provided for @careStatusAllSetBody.
   ///
   /// In en, this message translates to:

@@ -102,7 +102,7 @@ class UnifiedPetTile extends StatelessWidget {
                       Expanded(
                         flex: flex.text,
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(8, 2, 8, 4),
+                          padding: const EdgeInsets.fromLTRB(8, 2, 8, 2),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -159,6 +159,7 @@ class _StatusRow extends StatelessWidget {
     }
 
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(status.icon, size: 14, color: status.color),
         const SizedBox(width: 4),
@@ -190,7 +191,8 @@ class _PhotoArea extends StatelessWidget {
       photoPath: pet.photoPath,
       apiBaseUrl: apiBaseUrl,
       fit: BoxFit.cover,
-      semanticLabel: 'Photo of ${pet.name}',
+      species: pet.species,
+      petName: pet.name,
     );
 
     if (pet.passedAway) {

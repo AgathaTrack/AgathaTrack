@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../../core/widgets/async_state/async_error_state.dart';
+import '../../../../../core/widgets/async_state/labelled_progress.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../health_tracking/health_tracking.dart';
 import '../../../../pet_profile/pet_profile.dart';
@@ -102,51 +104,16 @@ class PetCareDueEventsScreen extends ConsumerWidget {
     final petsAsync = ref.watch(petListProvider);
 
     return petsAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (_, __) => _PetLoadErrorView(
-        message: l.careLoadError,
+      loading: () => LabelledProgress(label: l.allCare),
+      error: (_, __) => AsyncErrorState(
+        title: l.careLoadError,
         onRetry: () => ref.invalidate(petListProvider),
+        retryKey: const Key('pet_load_error_retry'),
       ),
       data: (allPets) {
         final shellPets = PetListController().guardianShellPets(allPets);
         return GlobalEventsList(shellPets: shellPets);
       },
-    );
-  }
-}
-
-class _PetLoadErrorView extends StatelessWidget {
-  const _PetLoadErrorView({required this.message, required this.onRetry});
-
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context)!;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.error_outline,
-              color: Theme.of(context).colorScheme.error,
-              size: 40,
-            ),
-            const SizedBox(height: 12),
-            Text(message, textAlign: TextAlign.center),
-            const SizedBox(height: 8),
-            TextButton.icon(
-              key: const Key('pet_load_error_retry'),
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh, size: 18),
-              label: Text(l.retry),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

@@ -133,7 +133,8 @@ void main() {
     );
     expect(find.text('Pending foster placements'), findsNothing);
     expect(find.text('Pending Shares'), findsNothing);
-    expect(find.byKey(const Key('pet_care_today_orientation')), findsNothing);
+    expect(find.byKey(const Key('pet_care_today_orientation')), findsOneWidget);
+    expect(find.text('Today'), findsOneWidget);
   });
 
   /// Each slot card must sit inside the capped desk column and share its left
@@ -148,6 +149,40 @@ void main() {
     );
     expect(tester.getTopLeft(card).dx, tester.getTopLeft(columnFinder).dx);
   }
+
+  testWidgets('care agenda sits above Agatha suggestion on the dashboard', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildDashboard(
+        contextualSlot: AsyncData(
+          PetCareDashboardSuggestionSlot(
+            petId: 'pet-0',
+            recommendation: const CareRecommendation(
+              id: 'rec-order',
+              petId: 'pet-0',
+              careFamily: CareFamily.weightMonitoring,
+              suggestionKey: 'weight_monitoring_rhythm',
+              status: CareRecommendationStatus.pending,
+              engineVersion: '1.0.0',
+              knowledgeVersion: '1.0.0',
+              suggestedName: 'Weight check',
+              suggestedFrequency: 'yearly',
+              suggestedFrequencyInterval: 1,
+              rationaleKey: 'careSuggestionWeightMonitoringWhy',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final careY = tester.getTopLeft(find.text('Care actions')).dy;
+    final suggestionY = tester
+        .getTopLeft(find.byKey(const Key('care_suggestion_card_rec-order')))
+        .dy;
+    expect(careY, lessThan(suggestionY));
+  });
 
   testWidgets(
     'Agatha suggestion card is boxed to the desk column, not the viewport',

@@ -219,6 +219,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const Key('care_suggestion_overflow_rec-1')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('care_suggestion_later_rec-1')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
@@ -267,6 +269,9 @@ void main() {
         acceptSemantics.getSemanticsData().hasAction(SemanticsAction.tap),
         isTrue,
       );
+
+      await tester.tap(find.byKey(const Key('care_suggestion_overflow_rec-1')));
+      await tester.pumpAndSettle();
 
       expect(
         tester.getSemantics(find.text('Later')).getSemanticsData().label,

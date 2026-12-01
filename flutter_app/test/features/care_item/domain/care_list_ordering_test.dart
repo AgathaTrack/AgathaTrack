@@ -19,6 +19,26 @@ void main() {
     expect(partition.upcoming.map((e) => e.id), ['later']);
   });
 
+  test('showMarkDone is false when only coming-up slots are open', () {
+    final today = careToday();
+    final entry = scheduledEntry(
+      id: 'later',
+      name: 'Later dose',
+      open: [
+        OpenOccurrence(
+          id: 'up-1',
+          date: today,
+          time: '18:00',
+          status: CareOccurrenceStatus.comingUp,
+          origin: CareOccurrenceOrigin.schedule,
+        ),
+      ],
+    );
+    final content = buildCareListTodayContent(entry.schedule!);
+    expect(content.showMarkDone, isFalse);
+    expect(content.openLines, hasLength(1));
+  });
+
   test('buildCareListTodayContent exposes quiet done lines', () {
     final entry = scheduledEntry(id: 'meds', name: 'meds', dueInDays: 0);
     final schedule = entry.schedule!;

@@ -5,7 +5,7 @@ audience: both
 domain: pet_care
 feature_id: care_item
 status: active
-last_updated: 2026-11-27
+last_updated: 2026-12-01
 related_prs: [1797, 1805, 1812, 1817, 2129, 2145, 2420, 2056, 1541, 2689]
 ---
 
@@ -130,6 +130,7 @@ Four principles:
 | D-BULK-001 | Started group heading stays **Needs attention** | Row pills show Overdue / Not recorded / Due | Live | — | — |
 | D-BULK-002 | One started row: row controls only; no bulk block (FR-12a) | Plan another date moves to app-bar ⋯ | Live | — | — |
 | D-BULK-003 | `CareMarkDoneButton` shared round `check_circle` everywhere | — | Live | — | — |
+| D-BULK-006 | List-row **Mark done** is outlined `check_circle_outline` | 48×48 touch target on Today and Upcoming cards; filled plum remains for full-width Care item primaries (UI/UX §12 #2834 P2). Coverage: `test: flutter_app/test/core/widgets/care_mark_done_button_test.dart` | Live | 2026-12-01 | #2834 P2 |
 | D-BULK-004 | Coming up cap **3** rows then "Show {n} more" | — | Live | — | — |
 | D-BULK-005 | Bulk Mark/Skip success with undo uses shared undo snackbar (5 s, close control, `snackBarSurface`) | Same helper as single Done (regression guard after #1671) | Live | 2026-10-08 | — |
 | D-CIE-039 | Vet visit completion is not bulk occurrence completion | Visit records group care done at the clinic; each occurrence still uses CSM Mark as done / Skip (AC-FB-02) | Live | 2026-10-13 | PR-14 |
@@ -146,6 +147,7 @@ Four principles:
 | D-CIE-050 | Planned vet **completion** prompt on `CareCompletionFlow` | After server-confirmed **Done**, eligible items (`care_setting=vet`, `care_planning=planned`, no `health_issue_id`) show the §10.2 sheet (add, link, no, plan next visit). Unplanned vet save unchanged (§10.1). v1 gate: vet setting only ([#2419](https://github.com/AgathaTrack/AgathaTrack/issues/2419)). | Live | 2026-11-27 | #2419 |
 | D-CIE-051 | Status tints use paired foreground tokens; Care nav badge is contextual | `status*OnTint` in `app_color_tokens.dart` for WCAG AA on `*Light` fills. Primary nav badge counts due-today plus overdue Today slots (`careActionsAttentionCountProvider`); plum-on-white badge with `careNavAttentionBadgeSemantics`, not error red, because the count is not overdue-only. Coverage: `test: flutter_app/test/core/theme/app_color_tokens_contrast_test.dart` | Live | 2026-12-01 | #2833 P2 |
 | D-CIE-051 | **Today card** shows the last due date on its title line, and the missed status as text | Line 1: the name, then the date and time of the lead slot: the most recent started slot (overdue, not recorded, or due with its time reached), or the next slot later today when nothing has started. Red text, no pill, when the lead slot is overdue or not recorded. Line 2: the subtitle, then the missed text in red: overdue and not-recorded counts by live status, so a due-today slot is never counted as missed. Status is always text, not colour alone. The family icon is centred on the text block. Applies to Today cards on All care, the dashboard and the pet profile; agenda rows and the Care item view keep the Overdue pill (D-CIE-006) | Live | 2026-11-30 | — |
+| D-CIE-052 | Care list rows: compliant missed text and gated Mark done (UI/UX §12) | Today missed date/time and line-2 counts use `statusDangerOnTint`. Trailing **Mark done** on Today and Upcoming list cards only when `careOccurrenceIsMarkDoneEligible` (overdue, not recorded, due-now) — not **Coming up**. Coverage: `test: flutter_app/test/features/pet_care/presentation/widgets/care_list/care_list_today_card_test.dart`, `test: flutter_app/test/features/pet_care/presentation/widgets/care_list/care_list_upcoming_card_test.dart`, `test: flutter_app/test/features/care_item/domain/care_list_ordering_test.dart` | Live | 2026-12-01 | #2834 P2 |
 
 ## Vet visit schema (API slice — PR-14)
 

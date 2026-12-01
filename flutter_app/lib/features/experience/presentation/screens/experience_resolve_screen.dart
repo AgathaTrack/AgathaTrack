@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/invite_return.dart';
+import '../../../../core/router/shell_return_navigation.dart';
 import '../../../../core/widgets/invite_recipient_block.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/services/experience_eligibility.dart';
@@ -34,7 +35,10 @@ class _ExperienceResolveScreenState
     final petCareOnboardingCompleted = ref.read(
       petCareOnboardingCompletedProvider,
     );
-    final returnTo = inviteReturnToFromState(GoRouterState.of(context));
+    final routerState = GoRouterState.of(context);
+    final returnTo =
+        inviteReturnToFromState(routerState) ??
+        shellReturnToFromState(routerState);
     var path = resolvePostLoginPath(
       eligibility: eligibility,
       pets: pets,

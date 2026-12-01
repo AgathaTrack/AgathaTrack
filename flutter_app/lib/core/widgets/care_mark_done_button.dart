@@ -4,7 +4,7 @@ import '../../l10n/app_localizations.dart';
 
 /// Shared Mark done action for care rows (care-item-bulk-scope-spec FR-18).
 ///
-/// Round filled control with [Icons.check_circle], 40dp visual inside 48dp touch.
+/// Round outlined control with [Icons.check_circle_outline], 40dp visual inside 48dp touch.
 class CareMarkDoneButton extends StatelessWidget {
   const CareMarkDoneButton({
     super.key,
@@ -39,19 +39,20 @@ class CareMarkDoneButton extends StatelessWidget {
       onTap: onPressed,
       child: Tooltip(
         message: semanticLabel ?? l.markAsDone,
-        child: IconButton.filled(
+        child: IconButton.outlined(
           onPressed: onPressed,
-          icon: const Icon(Icons.check_circle),
+          icon: const Icon(Icons.check_circle_outlined),
           iconSize: iconSize,
           padding: EdgeInsets.zero,
           style: IconButton.styleFrom(
-            backgroundColor: colorScheme.primary,
-            foregroundColor: colorScheme.onPrimary,
-            disabledBackgroundColor: colorScheme.onSurface.withValues(
-              alpha: 0.12,
-            ),
+            foregroundColor: colorScheme.primary,
             disabledForegroundColor: colorScheme.onSurface.withValues(
               alpha: 0.38,
+            ),
+            side: BorderSide(
+              color: onPressed != null
+                  ? colorScheme.primary
+                  : colorScheme.onSurface.withValues(alpha: 0.12),
             ),
             fixedSize: const Size.square(visualSize),
             minimumSize: const Size.square(visualSize),
