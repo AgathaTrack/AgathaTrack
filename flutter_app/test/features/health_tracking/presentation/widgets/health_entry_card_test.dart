@@ -91,10 +91,7 @@ void main() {
       await tester.pumpWidget(buildCard(futureEntry));
       await tester.pumpAndSettle();
 
-      expect(
-        find.text(statusDate(futureEntry.nextDueDate!)),
-        findsOneWidget,
-      );
+      expect(find.text(statusDate(futureEntry.nextDueDate!)), findsOneWidget);
       expect(find.textContaining('Due in'), findsNothing);
       expect(find.textContaining('Due '), findsNothing);
     });
@@ -108,10 +105,7 @@ void main() {
       await tester.pumpWidget(buildCard(tomorrowEntry));
       await tester.pumpAndSettle();
 
-      expect(
-        find.text(statusDate(tomorrowEntry.nextDueDate!)),
-        findsOneWidget,
-      );
+      expect(find.text(statusDate(tomorrowEntry.nextDueDate!)), findsOneWidget);
       expect(find.text('Due tomorrow'), findsNothing);
     });
 
@@ -135,10 +129,7 @@ void main() {
       await tester.pumpWidget(buildCard(overdueEntry));
       await tester.pumpAndSettle();
 
-      expect(
-        find.text(statusDate(overdueEntry.nextDueDate!)),
-        findsOneWidget,
-      );
+      expect(find.text(statusDate(overdueEntry.nextDueDate!)), findsOneWidget);
       expect(find.text('Overdue'), findsNothing);
     });
 
@@ -151,10 +142,7 @@ void main() {
       await tester.pumpWidget(buildCard(dueTodayEntry));
       await tester.pumpAndSettle();
 
-      expect(
-        find.text(statusDate(dueTodayEntry.nextDueDate!)),
-        findsOneWidget,
-      );
+      expect(find.text(statusDate(dueTodayEntry.nextDueDate!)), findsOneWidget);
       expect(find.textContaining('Due today'), findsNothing);
     });
 

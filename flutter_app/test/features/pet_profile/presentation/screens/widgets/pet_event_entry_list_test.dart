@@ -50,10 +50,7 @@ void main() {
     await tester.pumpWidget(buildList([overdueEntry]));
     await tester.pumpAndSettle();
 
-    expect(
-      find.text(statusDate(overdueEntry.nextDueDate!)),
-      findsOneWidget,
-    );
+    expect(find.text(statusDate(overdueEntry.nextDueDate!)), findsOneWidget);
     expect(find.text('Overdue'), findsNothing);
   });
 
@@ -73,10 +70,7 @@ void main() {
     await tester.pumpWidget(buildList([completedEntry]));
     await tester.pumpAndSettle();
 
-    expect(
-      find.text(l.doneOn(statusDate(completedOn))),
-      findsOneWidget,
-    );
+    expect(find.text(l.doneOn(statusDate(completedOn))), findsOneWidget);
     expect(find.text('Completed'), findsNothing);
   });
 }

@@ -129,9 +129,7 @@ class WeightChart extends StatelessWidget {
                         return Padding(
                           padding: const EdgeInsets.only(top: 6),
                           child: Text(
-                            formatCalendarDateChartAxis(
-                              sorted[index].date,
-                            ),
+                            formatCalendarDateChartAxis(sorted[index].date),
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),

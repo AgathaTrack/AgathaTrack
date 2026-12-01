@@ -16,16 +16,15 @@ void main() {
   final date = DateTime(2026, 1, 1);
   final colorScheme = AppTheme.lightTheme.colorScheme;
 
-  test('formatHealthEntryStatusDate uses compact calendar without two-digit year', () {
-    expect(
-      formatHealthEntryStatusDate(
-        date,
-        locale: 'en',
-        reference: date,
-      ),
-      '1 Jan',
-    );
-  });
+  test(
+    'formatHealthEntryStatusDate uses compact calendar without two-digit year',
+    () {
+      expect(
+        formatHealthEntryStatusDate(date, locale: 'en', reference: date),
+        '1 Jan',
+      );
+    },
+  );
 
   test('formatHealthEntryStatusLine shows doneOn for completed entries', () {
     final entry = HealthEntry(

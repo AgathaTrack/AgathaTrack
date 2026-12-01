@@ -50,10 +50,8 @@ void main() {
   late AppLocalizations l;
   late ColorScheme colorScheme;
 
-  String displayDate(String iso) => formatCalendarDateDisplay(
-    parseCalendarDate(iso)!,
-    locale: 'en',
-  );
+  String displayDate(String iso) =>
+      formatCalendarDateDisplay(parseCalendarDate(iso)!, locale: 'en');
 
   setUpAll(() async {
     await initializeDateFormatting('en_GB');
