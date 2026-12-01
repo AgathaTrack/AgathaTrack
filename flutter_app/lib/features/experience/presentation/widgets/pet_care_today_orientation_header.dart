@@ -57,9 +57,6 @@ class PetCareTodayOrientationHeader extends StatelessWidget {
     final summary = careSummary;
     if (summary == null) return l.todayAllClear;
     if (!summary.hasAttention) return l.todayAllClear;
-    return l.todayAttentionSummary(
-      summary.overdueCount,
-      summary.dueTodayCount,
-    );
+    return l.todayAttentionSummary(summary.overdueCount, summary.dueTodayCount);
   }
 }

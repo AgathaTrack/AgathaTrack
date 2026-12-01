@@ -220,9 +220,8 @@ class _CareSuggestionCardState extends ConsumerState<CareSuggestionCard> {
                         menuItemKey: Key(
                           'care_suggestion_later_${recommendation.id}',
                         ),
-                        onPressed: () => _respond(
-                          CareRecommendationResponseAction.dismiss,
-                        ),
+                        onPressed: () =>
+                            _respond(CareRecommendationResponseAction.dismiss),
                       ),
                       ScreenOverflowAction(
                         label: l.careSuggestionNoThanks,
