@@ -178,9 +178,9 @@ void main() {
     await tester.pumpAndSettle();
 
     final careY = tester.getTopLeft(find.text('Care actions')).dy;
-    final suggestionY =
-        tester.getTopLeft(find.byKey(const Key('care_suggestion_card_rec-order')))
-            .dy;
+    final suggestionY = tester
+        .getTopLeft(find.byKey(const Key('care_suggestion_card_rec-order')))
+        .dy;
     expect(careY, lessThan(suggestionY));
   });
 
