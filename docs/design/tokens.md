@@ -207,7 +207,14 @@ Used for “Suggested by Agatha” routine proposals and related guidance — no
 | agathaMessageSurface | `#E6F2F2` | suggestion card fill (= `landingTealSoft`) |
 | agathaMessageBorder | `#D9E5E1` | suggestion card border (= `landingLine`) |
 
-Body copy on suggestion cards uses foundation **body** (`#374151`). Accept, Why, and secondary text actions on Agatha suggestion cards use **agathaTealAction** (not `petCarePrimary` plum).
+Body copy on suggestion cards uses foundation **body** (`#374151`). **Add routine** / record actions use an **outlined** control with **agathaTealAction** border and label on `surface` fill — not a filled button (page plum stays the only filled primary). Why and dismiss actions remain text buttons in **agathaTealAction**.
+
+## Profile fact chips (pet detail metadata)
+
+| Token | Hex | Use |
+|-------|-----|-----|
+| profileFactChipSurface | `#F2ECE6` (= `surfaceAlt`) | breed, sex, age, weight chip fill |
+| profileFactChipInk | `#374151` (= `body`) | chip icon and label |
 
 ## Away planning context (user-declared trip)
 

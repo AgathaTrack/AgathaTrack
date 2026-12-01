@@ -14,28 +14,27 @@ abstract final class AgathaMessageCardShell {
     );
   }
 
-  /// Plum primary CTAs clash on Agatha message cards — use darker teal actions.
+  /// Restrained teal actions — outlined primary CTA, not plum-competing fills.
   static ThemeData suggestionActionsTheme(ThemeData base) {
     final action = AppColorTokens.agathaTealAction;
     return base.copyWith(
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          backgroundColor: action,
-          foregroundColor: AppColorTokens.inverse,
-          disabledBackgroundColor: action.withValues(alpha: 0.38),
-          disabledForegroundColor: AppColorTokens.inverse.withValues(
-            alpha: 0.6,
-          ),
-        ),
-      ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: action,
+          backgroundColor: AppColorTokens.surface,
+          disabledForegroundColor: action.withValues(alpha: 0.38),
+          minimumSize: const Size(48, 48),
           side: BorderSide(color: action),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: action),
+        style: TextButton.styleFrom(
+          foregroundColor: action,
+          minimumSize: const Size(48, 48),
+        ),
       ),
     );
   }

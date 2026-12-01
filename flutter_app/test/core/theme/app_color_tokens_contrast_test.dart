@@ -68,6 +68,16 @@ void main() {
     });
   });
 
+  group('AppColorTokens profile fact chip pair', () {
+    test('profileFactChipInk on profileFactChipSurface meets WCAG AA', () {
+      final ratio = _contrastRatio(
+        AppColorTokens.profileFactChipInk,
+        AppColorTokens.profileFactChipSurface,
+      );
+      expect(ratio, greaterThanOrEqualTo(4.5));
+    });
+  });
+
   group('AppColorTokens boundary pairs (non-text UI)', () {
     const minRatio = 3.0;
 

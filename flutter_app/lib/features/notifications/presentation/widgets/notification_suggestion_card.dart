@@ -393,7 +393,7 @@ class _CareFamilySuggestionCardState
               const SizedBox(height: 12),
             ] else
               const SizedBox(height: 8),
-            FilledButton(
+            OutlinedButton(
               onPressed: () => _onAccept(context, l),
               child: Text(l.careSuggestionAccept),
             ),
