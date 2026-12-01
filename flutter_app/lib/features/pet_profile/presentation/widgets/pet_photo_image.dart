@@ -57,10 +57,14 @@ Widget buildPetPhotoOrPlaceholder({
   required String apiBaseUrl,
   required BoxFit fit,
   String? semanticLabel,
+  String? species,
+  String? petName,
 }) {
   final placeholder = PetPhotoPlaceholder(
     fit: fit,
     semanticLabel: semanticLabel,
+    species: species,
+    petName: petName,
   );
   final image = buildPetPhotoImage(
     photoPath: photoPath,

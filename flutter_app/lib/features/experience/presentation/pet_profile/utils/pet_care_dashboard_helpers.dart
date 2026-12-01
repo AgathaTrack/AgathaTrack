@@ -1,5 +1,6 @@
 import 'package:pet_profile_app/features/health_tracking/health_tracking.dart';
 import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
+import 'package:pet_profile_app/features/pet_profile/presentation/widgets/pet_tile_care_snapshot.dart';
 import 'package:pet_profile_app/features/pet_care/pet_care.dart';
 import 'package:pet_profile_app/features/sharing/sharing.dart';
 
@@ -237,6 +238,37 @@ PetCareTodayPetPreview petCareTodayPetPreview(
 }
 
 /// Returns the Care Status for a pet in the dashboard preview.
+PetTileCareSnapshot petTileCareSnapshotForPet({
+  required Pet pet,
+  required PetCareTodayCareSummary careSummary,
+  required List<HealthEntry> entries,
+}) {
+  final tracked = entries
+      .where(
+        (e) => e.petId == pet.id && !e.isCompleted && e.status != 'completed',
+      )
+      .length;
+  final priorities = careSummary.priorities;
+  var overdue = 0;
+  var dueToday = 0;
+  var upcoming = 0;
+  for (final entry in priorities.overdue) {
+    if (entry.petId == pet.id) overdue++;
+  }
+  for (final entry in priorities.dueToday) {
+    if (entry.petId == pet.id) dueToday++;
+  }
+  for (final entry in priorities.upcoming) {
+    if (entry.petId == pet.id) upcoming++;
+  }
+  return PetTileCareSnapshot(
+    overdueCount: overdue,
+    dueTodayCount: dueToday,
+    upcomingCount: upcoming,
+    trackedEntryCount: tracked,
+  );
+}
+
 CareStatus petCareStatusFor(
   Pet pet,
   PetCareTodayCareSummary careSummary, {
