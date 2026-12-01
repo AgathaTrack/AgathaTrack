@@ -207,6 +207,11 @@ void main() {
   });
 
   testWidgets('shows title, back navigation, and empty state', (tester) async {
+    tester.view.physicalSize = const Size(800, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(
       buildApp(entries: const [], initialLocation: '/pet/pet-1'),
     );
@@ -219,11 +224,8 @@ void main() {
     expect(find.text('Weight tracking'), findsOneWidget);
     expect(find.text('No weight data yet'), findsOneWidget);
     expect(find.byType(WeightChart), findsNothing);
-    expect(
-      find.byKey(const Key('weight_tracking_add_app_bar')),
-      findsOneWidget,
-    );
-    expect(find.byKey(const Key('weight_tracking_add_footer')), findsOneWidget);
+    expect(find.byKey(const Key('weight_tracking_add_header')), findsOneWidget);
+    expect(find.byKey(const Key('weight_tracking_add_footer')), findsNothing);
 
     await tester.tap(find.byKey(const Key('experience_back_button')));
     await tester.pumpAndSettle();
@@ -278,6 +280,11 @@ void main() {
   });
 
   testWidgets('footer opens record weight sheet', (tester) async {
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(
       buildApp(entries: const [], initialLocation: '/pet/pet-1/weight'),
     );

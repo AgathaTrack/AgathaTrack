@@ -8,6 +8,7 @@ import '../../../../core/widgets/async_state/async_state.dart';
 import '../../../../l10n/app_localizations.dart';
 import 'package:pet_profile_app/core/experience/app_experience.dart';
 import 'package:pet_profile_app/core/router/experience_shell_scaffold.dart';
+import 'package:pet_profile_app/core/layout/pet_care_viewport.dart';
 import '../../domain/weight_entry_sort.dart';
 import '../providers/weight_providers.dart';
 import '../sheets/record_weight_sheet.dart';
@@ -32,19 +33,25 @@ class WeightHubScreen extends ConsumerWidget {
 
     void onRecord() => showRecordWeightSheet(context, ref, petId: petId);
 
+    final isCompact = PetCareViewport.isCompact(
+      MediaQuery.sizeOf(context).width,
+    );
+
     return ExperienceShellScaffold(
       experience: AppExperience.petCare,
       currentLocation: GoRouterState.of(context).uri.path,
       screenTitle: l.weightTracking,
       backPath: petDetailBackPath(context, petId),
-      contextualActions: [
-        IconButton(
-          key: const Key('weight_tracking_add_app_bar'),
-          tooltip: l.weightRecordAction,
-          icon: const Icon(Icons.add),
-          onPressed: onRecord,
-        ),
-      ],
+      contextualActions: isCompact
+          ? const []
+          : [
+              FilledButton.icon(
+                key: const Key('weight_tracking_add_header'),
+                onPressed: onRecord,
+                icon: const Icon(Icons.add),
+                label: Text(l.weightRecordAction),
+              ),
+            ],
       child: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -92,10 +99,11 @@ class WeightHubScreen extends ConsumerWidget {
                       petId: petId,
                       overviewAsync: overviewAsync,
                     ),
-                    WeightHubAddFooterButton(
-                      onPressed: onRecord,
-                      label: l.weightRecordAction,
-                    ),
+                    if (isCompact)
+                      WeightHubAddFooterButton(
+                        onPressed: onRecord,
+                        label: l.weightRecordAction,
+                      ),
                   ],
                 );
               },

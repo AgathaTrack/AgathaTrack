@@ -6,6 +6,7 @@ import '../../../../core/router/shell_return_navigation.dart';
 import '../../../../core/widgets/async_state/async_state.dart';
 import '../../../../l10n/app_localizations.dart';
 import 'package:pet_profile_app/core/router/experience_shell_scaffold.dart';
+import 'package:pet_profile_app/core/layout/pet_care_viewport.dart';
 import '../providers/pet_providers.dart';
 import '../providers/pet_timeline_providers.dart';
 import '../widgets/pet_timeline/pet_timeline_view.dart';
@@ -35,19 +36,26 @@ class PetTimelineScreen extends ConsumerWidget {
       showPetTimelineFillSheet(context, ref, petId: petId, petName: petName);
     }
 
+    final isCompact = PetCareViewport.isCompact(
+      MediaQuery.sizeOf(context).width,
+    );
+    final addEnabled = petName.isNotEmpty;
+
     return ExperienceShellScaffold(
       experience: experience,
       currentLocation: GoRouterState.of(context).uri.path,
       screenTitle: l.petTimelineTitle,
       backPath: petDetailBackPath(context, petId),
-      contextualActions: [
-        IconButton(
-          key: const Key('pet_timeline_add_app_bar'),
-          icon: const Icon(Icons.add),
-          tooltip: l.addAnEvent,
-          onPressed: petName.isEmpty ? null : openAddSheet,
-        ),
-      ],
+      contextualActions: isCompact
+          ? const []
+          : [
+              FilledButton.icon(
+                key: const Key('pet_timeline_add_header'),
+                onPressed: addEnabled ? openAddSheet : null,
+                icon: const Icon(Icons.add),
+                label: Text(l.addAnEvent),
+              ),
+            ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -83,18 +91,19 @@ class PetTimelineScreen extends ConsumerWidget {
               },
             ),
           ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: FilledButton.icon(
-                key: const Key('pet_timeline_add_bottom'),
-                onPressed: petName.isEmpty ? null : openAddSheet,
-                icon: const Icon(Icons.add),
-                label: Text(l.addAnEvent),
+          if (isCompact)
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: FilledButton.icon(
+                  key: const Key('pet_timeline_add_bottom'),
+                  onPressed: addEnabled ? openAddSheet : null,
+                  icon: const Icon(Icons.add),
+                  label: Text(l.addAnEvent),
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
