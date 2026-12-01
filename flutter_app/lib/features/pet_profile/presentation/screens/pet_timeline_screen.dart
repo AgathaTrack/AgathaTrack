@@ -36,7 +36,9 @@ class PetTimelineScreen extends ConsumerWidget {
       showPetTimelineFillSheet(context, ref, petId: petId, petName: petName);
     }
 
-    final isCompact = PetCareViewport.isCompact(MediaQuery.sizeOf(context).width);
+    final isCompact = PetCareViewport.isCompact(
+      MediaQuery.sizeOf(context).width,
+    );
     final addEnabled = petName.isNotEmpty;
 
     return ExperienceShellScaffold(

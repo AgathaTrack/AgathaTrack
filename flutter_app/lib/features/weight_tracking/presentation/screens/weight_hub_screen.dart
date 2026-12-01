@@ -33,7 +33,9 @@ class WeightHubScreen extends ConsumerWidget {
 
     void onRecord() => showRecordWeightSheet(context, ref, petId: petId);
 
-    final isCompact = PetCareViewport.isCompact(MediaQuery.sizeOf(context).width);
+    final isCompact = PetCareViewport.isCompact(
+      MediaQuery.sizeOf(context).width,
+    );
 
     return ExperienceShellScaffold(
       experience: AppExperience.petCare,
