@@ -18,6 +18,13 @@ class CareListPartition<T> {
 
 /// Splits active planned items into Today and Upcoming (due soon merges into
 /// Upcoming on global All care — CARE-ITEM-R-024).
+/// Whether the occurrence can show an immediate Mark done affordance (§12, D-CIE).
+bool careOccurrenceIsMarkDoneEligible(CareOccurrenceStatus status) {
+  return status == CareOccurrenceStatus.overdue ||
+      status == CareOccurrenceStatus.notRecorded ||
+      status == CareOccurrenceStatus.due;
+}
+
 CareListPartition<T> partitionCareList<T>(
   Iterable<T> items,
   CareItemSchedule? Function(T item) scheduleOf, {
@@ -144,11 +151,16 @@ CareListTodayContent buildCareListTodayContent(
   }
 
   final stacked = isStack(schedule, asOf: now);
+  final hasActionableOpen = openLines.any(
+    (line) => careOccurrenceIsMarkDoneEligible(line.status),
+  );
   return CareListTodayContent(
     isStack: stacked,
     openLines: stacked ? const [] : openLines,
     quietDone: schedule.completionsToday,
-    showMarkDone: stacked || openLines.isNotEmpty,
+    showMarkDone: stacked
+        ? (overdueCount + notRecordedCount) > 0
+        : hasActionableOpen,
     leadLine: openLines.isEmpty ? null : openLines.first,
     overdueCount: overdueCount,
     notRecordedCount: notRecordedCount,

@@ -185,7 +185,10 @@ class _CareListSurfaceCollectionState
         row: row,
         petName: widget.petNames?[entry.petId],
         onOpen: () => _open(row.item),
-        onDone: () => _done(row.item),
+        onDone:
+            row.status != null && careOccurrenceIsMarkDoneEligible(row.status!)
+            ? () => _done(row.item)
+            : null,
       );
     }
 

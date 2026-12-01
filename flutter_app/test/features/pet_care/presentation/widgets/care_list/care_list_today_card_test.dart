@@ -6,6 +6,7 @@ import 'package:pet_profile_app/features/care_item/care_item.dart';
 import 'package:pet_profile_app/features/health_tracking/domain/entities/health_entry.dart';
 import 'package:pet_profile_app/features/health_tracking/presentation/widgets/care_family/care_family_icon.dart';
 import 'package:pet_profile_app/features/health_tracking/presentation/widgets/health_entry_status.dart';
+import 'package:pet_profile_app/core/widgets/care_mark_done_button.dart';
 import 'package:pet_profile_app/features/pet_care/presentation/widgets/care_list/care_list_card.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 
@@ -50,7 +51,7 @@ void main() {
       final date = find.text(formatHealthEntryStatusDate(yesterday));
       expect(date, findsOneWidget);
       final style = tester.widget<Text>(date).style;
-      expect(style?.color, AppColorTokens.danger);
+      expect(style?.color, AppColorTokens.statusDangerOnTint);
       expect(style?.fontWeight, FontWeight.w400);
       expect(
         tester.getCenter(date).dy,
@@ -60,7 +61,10 @@ void main() {
       // Status is carried by text, not colour alone (WCAG 1.4.1).
       final overdue = find.text('1 overdue');
       expect(overdue, findsOneWidget);
-      expect(tester.widget<Text>(overdue).style?.color, AppColorTokens.danger);
+      expect(
+        tester.widget<Text>(overdue).style?.color,
+        AppColorTokens.statusDangerOnTint,
+      );
       expect(
         find.bySemanticsLabel(RegExp('NexGard.*1 overdue')),
         findsOneWidget,
@@ -89,11 +93,17 @@ void main() {
 
     final date = find.text(formatHealthEntryStatusDate(yesterday));
     expect(date, findsOneWidget);
-    expect(tester.widget<Text>(date).style?.color, AppColorTokens.danger);
+    expect(
+      tester.widget<Text>(date).style?.color,
+      AppColorTokens.statusDangerOnTint,
+    );
 
     final count = find.text('1 overdue · 3 not recorded');
     expect(count, findsOneWidget);
-    expect(tester.widget<Text>(count).style?.color, AppColorTokens.danger);
+    expect(
+      tester.widget<Text>(count).style?.color,
+      AppColorTokens.statusDangerOnTint,
+    );
     expect(
       tester.getTopRight(count).dx,
       closeTo(tester.getTopRight(date).dx, 1),
@@ -137,13 +147,98 @@ void main() {
       expect(todayDate, findsOneWidget);
       expect(
         tester.widget<Text>(todayDate).style?.color,
-        isNot(AppColorTokens.danger),
+        isNot(AppColorTokens.statusDangerOnTint),
       );
       expect(find.text('1 overdue'), findsOneWidget);
       expect(find.text('2 not recorded'), findsNothing);
       expect(find.bySemanticsLabel(RegExp('1 overdue')), findsWidgets);
     },
   );
+
+  testWidgets('coming up only: no Mark done affordance', (tester) async {
+    final entry = scheduledEntry(
+      id: 'later',
+      name: 'Later dose',
+      open: [_slot('up-1', today, CareOccurrenceStatus.comingUp)],
+    );
+    final content = buildCareListTodayContent(entry.schedule!);
+    await tester.pumpWidget(
+      _host(
+        CareListTodayCard(
+          entry: entry,
+          content: content,
+          onOpen: () {},
+          onDone: content.showMarkDone ? () {} : null,
+        ),
+      ),
+    );
+
+    expect(find.byType(CareMarkDoneButton), findsNothing);
+  });
+
+  testWidgets('completed earlier today: quiet done line under open slot', (
+    tester,
+  ) async {
+    final entry = scheduledEntry(id: 'meds', name: 'Meds', dueInDays: 0);
+    final schedule = entry.schedule!;
+    final patched = CareItemSchedule(
+      entryId: schedule.entryId,
+      petId: schedule.petId,
+      name: schedule.name,
+      careFamily: schedule.careFamily,
+      isFixedSchedule: schedule.isFixedSchedule,
+      status: schedule.status,
+      openOccurrences: schedule.openOccurrences,
+      asOf: schedule.asOf,
+      completionsToday: [
+        CompletionToday(
+          occurrenceId: 'done-1',
+          scheduledDate: schedule.asOf.date,
+          completedOn: schedule.asOf.date,
+          time: '08:05',
+        ),
+      ],
+    );
+    final content = buildCareListTodayContent(patched);
+    await tester.pumpWidget(
+      _host(
+        CareListTodayCard(
+          entry: entry,
+          content: content,
+          onOpen: () {},
+          onDone: () {},
+        ),
+      ),
+    );
+
+    expect(find.textContaining('08:05'), findsOneWidget);
+    expect(find.byType(CareMarkDoneButton), findsOneWidget);
+  });
+
+  testWidgets('French long label at 390px width does not overflow', (
+    tester,
+  ) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    final entry = scheduledEntry(
+      id: 'long',
+      name: 'Traitement antiparasitaire mensuel très long',
+      dueInDays: -1,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        locale: const Locale('fr'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: _card(entry)),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('en retard'), findsWidgets);
+  });
 
   testWidgets('icon is centred on the title and subtitle block', (
     tester,

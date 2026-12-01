@@ -30,21 +30,19 @@ Color? _fillColor(WidgetTester tester) {
 
 void main() {
   group('CareMarkDoneButton', () {
-    testWidgets('renders dark filled background with white tick', (
+    testWidgets('renders outlined primary control with check icon', (
       tester,
     ) async {
       await tester.pumpWidget(_host(CareMarkDoneButton(onPressed: () {})));
 
       final colorScheme = AppTheme.lightTheme.colorScheme;
-      expect(_fillColor(tester), colorScheme.primary);
+      final button = tester.widget<IconButton>(find.byType(IconButton));
+      expect(button.style?.foregroundColor?.resolve({}), colorScheme.primary);
 
-      final icon = tester.widget<Icon>(find.byIcon(Icons.check_circle));
-      expect(icon.icon, Icons.check_circle);
-      final iconColor = IconTheme.of(
-        tester.element(find.byIcon(Icons.check_circle)),
-      ).color;
-      expect(iconColor, colorScheme.onPrimary);
-      expect(colorScheme.onPrimary, Colors.white);
+      final icon = tester.widget<Icon>(
+        find.byIcon(Icons.check_circle_outlined),
+      );
+      expect(icon.icon, Icons.check_circle_outlined);
     });
 
     testWidgets('has a 40dp visual inside a 48dp touch target', (tester) async {
