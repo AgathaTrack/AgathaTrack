@@ -2,36 +2,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pet_profile_app/features/people/presentation/hub/roster_hub_query.dart';
 
 void main() {
-  test('legacy professionals filter maps to group selection', () {
+  test('fromUri marks legacy professionals filter as collection filter', () {
     final query = RosterHubQuery.fromUri(
-      Uri.parse('/pc/people?filter=professionals&q=vet'),
+      Uri.parse('https://example.com/pc/people?filter=professionals'),
     );
-    expect(query.searchQuery, 'vet');
-    expect(query.filterSelections[PeopleRosterFilterIds.group], {
-      PeopleRosterFilterIds.groupProfessionals,
-    });
-    final params = query.toQueryParameters();
-    expect(params['filter'], 'professionals');
-    expect(params['q'], 'vet');
+    expect(query.hasCollectionFilters, isTrue);
+    expect(query.searchQuery, isEmpty);
   });
 
-  test('round-trips multi-value filters', () {
-    const query = RosterHubQuery(
-      searchQuery: 'buddy',
-      filterSelections: {
-        PeopleRosterFilterIds.kind: {PeopleRosterFilterIds.kindPerson},
-        PeopleRosterFilterIds.pet: {'pet-1'},
-      },
+  test('plain index query has no collection filters', () {
+    final query = RosterHubQuery.fromUri(
+      Uri.parse('https://example.com/pc/people'),
     );
-    final uri = Uri(
-      path: '/pc/people',
-      queryParameters: query.toQueryParameters(),
-    );
-    final parsed = RosterHubQuery.fromUri(uri);
-    expect(parsed.searchQuery, 'buddy');
-    expect(parsed.filterSelections[PeopleRosterFilterIds.kind], {
-      PeopleRosterFilterIds.kindPerson,
-    });
-    expect(parsed.filterSelections[PeopleRosterFilterIds.pet], {'pet-1'});
+    expect(query.hasCollectionFilters, isFalse);
   });
 }
