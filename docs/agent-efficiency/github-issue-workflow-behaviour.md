@@ -3,7 +3,7 @@ title: GitHub issue workflow — behaviour
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-29
+last_updated: 2026-11-30
 tags: [documentation, github-issues, automation, pipeline-v2]
 ---
 # Issue pipeline — behaviour
@@ -59,7 +59,7 @@ rule (PIPE-V2-D-TICK-001). The planned tick changes are in
 |-------|-----------|--------|
 | To do | spec requested from the next tier-a agent in the round robin (`cursor-a`, `claude-a`; tier b waits for the challenge tier); the agent drafts the sections and the Definition of Ready passes (a signed `spec up` verdict on the body; reactions are not votes) | → In analysis |
 | To do | no spec result after every agent timed out once (30 min each) | stays, `Blocked=stalled` |
-| In analysis | one verified green on the current body hash from a pool identity, from a run other than the one that wrote the hash (PIPE-V2-D-REV3-003, live with REV3-012) | → Ready |
+| In analysis | one verified green on the current body hash from a pool identity, from a run other than the one that wrote the hash (PIPE-V2-D-REV3-003, live with REV3-012). Reviewers use **Blocking** / **Nits** comment buckets; **`review up` when Blocking is empty** even if Nits remain (PIPE-V2-D-REV5-001) | → Ready |
 | In analysis | 6 signed verdicts and agent body edits without convergence | stays, `Blocked=no-convergence` |
 | In analysis | no vote after every eligible reviewer timed out | stays, `Blocked=stalled` |
 | Ready | a WIP slot is free (WIP is a slot count, not the Stage column: each issue counts once, as an In progress issue the engine launched, or as a Ready issue with a delivery launch in flight (`busy`, or started inside the ack window); hand-driven and `manual-only` work takes no slot, and an unreadable issue holds one): the engine starts a run for the agreed method | → In progress once the issue is `busy` |
@@ -143,6 +143,7 @@ immediately after opening the PR while it stays open is a contract violation (R3
 | Unlinked spin-off babysit | Engine `progress.babysit-unlinked` | Open pipeline PR mentioned on the issue without `Refs #n` on the PR, no open **linked** PR, same idle gate → `purpose=babysit` launch |
 | Review-debt babysit | Engine `progress.babysit-review-debt` | Open linked PR, `busy`, no live delivery `v2:launch`, review debt ≥ `babysitFallbackHours`, no fresh `v2:ship` lease → `purpose=babysit` launch |
 | Event babysit | `pull-request-relay.yml` → `auto-babysit.yml` (`workflow_dispatch` on `main`) | R1-scope pipeline PR with exactly one `Refs #n` and `AUTO_BABYSIT_LIVE=on` → `pipeline-claude-run` `purpose=babysit` plus engine `v2:launch-pending` / `v2:launch` on the issue; otherwise dry-run + PR comment (`<!-- auto-babysit:dry-run -->`) |
+| Execute-plan driver (PR) | `pull-request-relay.yml` → `execute-plan-driver.yml` (`workflow_dispatch` on `main`) | Same-repo plan PR events relay with `head_ref` / `base_ref` so `plansForEvent` runs one matching active plan ([#2823](https://github.com/AgathaTrack/AgathaTrack/issues/2823)); schedule, CI `workflow_run` without PRs, and dispatches without refs still use all active plans |
 | `/ship-issue` park | Orchestrator (owner-invoked) | Hidden `<!-- v2:ship lease=… at=… next=… -->` on one comment, refreshed before each turn ends; fresh lease suppresses idle watchdog and babysit fallback |
 | Human resume | Owner or engine | `continue delivery #n` or babysit launch with same `METHOD_PROMPTS.PR` text |
 

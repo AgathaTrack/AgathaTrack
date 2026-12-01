@@ -3,7 +3,7 @@ title: Health tracking specs
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-08
+last_updated: 2026-11-30
 tags: [domain,health_tracking,specs]
 domain: health_tracking
 feature_id: health-tracking
@@ -25,6 +25,7 @@ Medication and treatment entries, health issues, completion semantics, and remin
 | **HT-6** | Collapsed list cards show title, up to five description lines, date, and document icon without duplicating the full description in the header when expanded. | Live |
 | **HT-7** | Health Issues list uses Pet Care collection canvas and actionable empty state. | Live |
 | **HT-8** | Collapsed rows may show open/resolved status at a glance (product change from initial W13 wireframe). | Planned |
+| **HT-9** | Care entry add form lists only active Pet Care shell pets (`guardianShellPets`, excluding passed-away); organisation inventory pets are excluded; shared and co-parent pets show a relationship label in the picker. | Live |
 
 ## User journeys
 
@@ -78,6 +79,7 @@ Dedicated UI: `PetHealthIssuesScreen`, entry from pet profile **Health & history
 | **HT-D-003** | Document strip delete controls use a shared ≥48dp overlay (`HealthDocumentStripDeleteButton`). | Live |
 | **HT-D-004** | Max attachment snackbar for health issues uses health-issue-specific copy (not “per event”). | Live |
 | **HT-D-005** | Collapsed visible status pill — pending; see HT-8. | Planned |
+| **HT-D-006** | Care entry pet picker eligibility matches away-plan pet selection (`guardianShellPets` ∧ ¬passed-away); relationship subtitles reuse shared/co-parent l10n. | Live |
 
 ## Org family events alignment
 

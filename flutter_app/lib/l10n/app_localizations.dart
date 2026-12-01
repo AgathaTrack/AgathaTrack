@@ -281,7 +281,7 @@ abstract class AppLocalizations {
   /// No description provided for @signIn.
   ///
   /// In en, this message translates to:
-  /// **'Sign In'**
+  /// **'Sign in'**
   String get signIn;
 
   /// No description provided for @signUp.
@@ -293,7 +293,7 @@ abstract class AppLocalizations {
   /// No description provided for @createAccount.
   ///
   /// In en, this message translates to:
-  /// **'Create Account'**
+  /// **'Create account'**
   String get createAccount;
 
   /// No description provided for @signInToAccount.
@@ -797,13 +797,13 @@ abstract class AppLocalizations {
   /// No description provided for @myPets.
   ///
   /// In en, this message translates to:
-  /// **'My Pets'**
+  /// **'My pets'**
   String get myPets;
 
   /// No description provided for @myPetsEyebrow.
   ///
   /// In en, this message translates to:
-  /// **'MY PETS'**
+  /// **'My pets'**
   String get myPetsEyebrow;
 
   /// No description provided for @workspaceShelter.
@@ -1267,6 +1267,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Select date for weight entry'**
   String get selectDate;
+
+  /// Placeholder when no date of birth is chosen on the pet profile form.
+  ///
+  /// In en, this message translates to:
+  /// **'Select date of birth'**
+  String get selectPetDateOfBirth;
 
   /// No description provided for @date.
   ///
@@ -2171,7 +2177,7 @@ abstract class AppLocalizations {
   /// No description provided for @carePlanningUnplanned.
   ///
   /// In en, this message translates to:
-  /// **'Record what happened'**
+  /// **'Already happened'**
   String get carePlanningUnplanned;
 
   /// No description provided for @recordHealthEntry.
@@ -2459,7 +2465,7 @@ abstract class AppLocalizations {
   /// No description provided for @careEyebrow.
   ///
   /// In en, this message translates to:
-  /// **'CARE ACTIONS'**
+  /// **'Care actions'**
   String get careEyebrow;
 
   /// No description provided for @petsEyebrow.
@@ -2552,17 +2558,47 @@ abstract class AppLocalizations {
   /// **'Dashboard'**
   String get dashboardNavLabel;
 
+  /// No description provided for @dashboardNavLabelShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get dashboardNavLabelShort;
+
   /// No description provided for @careNavLabel.
   ///
   /// In en, this message translates to:
   /// **'Care'**
   String get careNavLabel;
 
+  /// No description provided for @careNavLabelShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Care'**
+  String get careNavLabelShort;
+
   /// No description provided for @peopleNavLabel.
   ///
   /// In en, this message translates to:
   /// **'Contacts'**
   String get peopleNavLabel;
+
+  /// No description provided for @peopleNavLabelShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Contacts'**
+  String get peopleNavLabelShort;
+
+  /// No description provided for @petsNavLabelShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Pets'**
+  String get petsNavLabelShort;
+
+  /// No description provided for @accountNavLabelShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get accountNavLabelShort;
 
   /// No description provided for @careDueTab.
   ///
@@ -3112,7 +3148,7 @@ abstract class AppLocalizations {
   /// No description provided for @addHealthEntry2.
   ///
   /// In en, this message translates to:
-  /// **'Add a health event'**
+  /// **'Add care'**
   String get addHealthEntry2;
 
   /// No description provided for @editEntry.
@@ -12595,6 +12631,12 @@ abstract class AppLocalizations {
   /// **'Account'**
   String get accountTitle;
 
+  /// Sub-screen back affordance from Help or Subscription to the account hub.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to account'**
+  String get backToAccount;
+
   /// No description provided for @accountProfileSection.
   ///
   /// In en, this message translates to:
@@ -13810,7 +13852,7 @@ abstract class AppLocalizations {
   /// No description provided for @awayPlanningEyebrow.
   ///
   /// In en, this message translates to:
-  /// **'AWAY PLANNING'**
+  /// **'Away planning'**
   String get awayPlanningEyebrow;
 
   /// No description provided for @careContextAwayDatesStepTitle.
@@ -16568,6 +16610,12 @@ abstract class AppLocalizations {
   /// **'{overdue} overdue · {today} due today'**
   String careAgendaOrientation(int overdue, int today);
 
+  /// No description provided for @careNavAttentionBadgeSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Care: 1 item due or overdue today} other{Care: {count} items due or overdue today}}'**
+  String careNavAttentionBadgeSemantics(int count);
+
   /// No description provided for @careAgendaShowUpcoming.
   ///
   /// In en, this message translates to:
@@ -16597,6 +16645,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 not recorded} other{{count} not recorded}}'**
   String careStackCount(int count);
+
+  /// No description provided for @careOverdueCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 overdue} other{{count} overdue}}'**
+  String careOverdueCount(int count);
+
+  /// No description provided for @careMissedMixed.
+  ///
+  /// In en, this message translates to:
+  /// **'{overdue} overdue · {notRecorded} not recorded'**
+  String careMissedMixed(int overdue, int notRecorded);
 
   /// No description provided for @careDoneAt.
   ///

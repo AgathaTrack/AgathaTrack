@@ -59,7 +59,7 @@ class ProfileCompletenessCard extends ConsumerWidget {
             const SizedBox(height: 8),
             Text(title, style: theme.textTheme.titleSmall),
             const SizedBox(height: 12),
-            FilledButton(
+            OutlinedButton(
               key: Key('profile_fact_capture_record_${kind.name}'),
               onPressed: canRecord
                   ? () => showProfileFactCaptureSheet(

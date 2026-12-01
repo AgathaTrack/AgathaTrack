@@ -105,7 +105,7 @@ export class PetFormPage {
     sex?: 'Female' | 'Male' | 'Unknown';
   }): Promise<void> {
     await expect(
-      this.page.getByRole('banner', { name: new RegExp(`Edit ${expected.name}`, 'i') }),
+      this.page.getByText(new RegExp(`^Edit ${escapeRegExp(expected.name)}$`, 'i')),
     ).toBeVisible();
     if (expected.species && expected.sex) {
       await expect(

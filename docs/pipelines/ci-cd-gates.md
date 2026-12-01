@@ -3,7 +3,7 @@ title: CI/CD gates
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-30
+last_updated: 2026-12-01
 tags: [ci, gates, pipeline]
 ---
 # CI/CD gate contract
@@ -414,6 +414,8 @@ Pre-UAT does **not** block merge — it runs post-merge only. Manual replay:
 | Stage / job | Blocking? | Purpose |
 |-------------|-----------|---------|
 | Pre-UAT E2E (`pre-uat-e2e.yml`) | **No** (post-merge async) | Full localhost Playwright on `origin/main` HEAD |
+| Pre-UAT `csp-prod-smoke` (`csp-prod-smoke` job) | **No** for merge; **Yes** for promotion (required by `gate-summary`) | `security.csp-prod.spec.ts` (`--grep @csp-prod`) on a server started **without** `E2E=1` (production CSP). Needs `resolve-commit` and `build-web`; CI-GATE-D-019 |
+| `Pre-UAT E2E gate` (`gate-summary`) | **No** for merge; **Yes** for promotion | Aggregates `build-web`, all `e2e-full` shards, and `csp-prod-smoke`; requires all three green plus `test_sha == origin/main` so Pre-UAT E2E ends `success` and the automatic UAT tag path in `promote-uat.yml` can run (`workflow_run` still fires on failed Pre-UAT runs, but tagging jobs are skipped unless conclusion is `success`) |
 | Promote UAT (`promote-uat.yml`) | **Yes** (implicit) | Create `uat-*` tag after green Pre-UAT at HEAD |
 | `Build Flutter web` (`build-web`) | **Yes** | Web build + artifact for UAT deploy |
 | `Build and deploy to UAT` (`deploy`) | **Yes** | FTP/SSH deploy |
@@ -611,7 +613,11 @@ GitHub blocks `pull_request_target` in public repositories from **2026-12-02** u
 
 **Decision:** CI-GATE-D-016 — Phase 2 consolidates PR-event relays into `pull-request-relay.yml` on `pull_request` (driver, `pr-review-request`, `auto-babysit`, merge handler). Relay jobs hold `actions: write` only; secret-bearing handlers stay on `workflow_dispatch` + `automation` on `main`. `execute-plan-scope` remained on `pull_request_target` until Phase 3 ([#2478](https://github.com/AgathaTrack/AgathaTrack/issues/2478)).
 
+**Decision:** CI-GATE-D-018 — `execute-plan-driver.yml` accepts optional `head_ref` / `base_ref` on `workflow_dispatch`; `plansForEvent` resolves relay dispatches to the matching plan when either ref is non-empty (issue [#2823](https://github.com/AgathaTrack/AgathaTrack/issues/2823)). `pull-request-relay.yml` driver job passes `github.event.pull_request.head.ref` / `base.ref` via env into `gh workflow run -f` so same-repo PR events no longer fan out to every active plan.
+
 **Decision:** CI-GATE-D-017 — Phase 3 moves `execute-plan-scope.yml` to `pull_request` (same PR lifecycle types as before) while keeping `pull_request_review` (`submitted`, `dismissed`) so owner approval still re-evaluates forbidden-path hits without a new push. `actionlint.yml` enforces `check_workflow_no_pull_request_target.js`. Same-repo trust relies on trusted `main` checkout plus Guard-rail owner review on `.github/` ([#2478](https://github.com/AgathaTrack/AgathaTrack/issues/2478)).
+
+**Decision:** CI-GATE-D-019 — `pre-uat-e2e.yml` job `csp-prod-smoke` runs `e2e/playwright/tests/security.csp-prod.spec.ts` (`--grep @csp-prod`) against `bin/start.js` with the production CSP (`E2E` unset). It needs `resolve-commit` and `build-web`, and `gate-summary` requires its `success` result, so a failure blocks UAT promotion. It runs post-merge like the rest of Pre-UAT and does not gate merge to `main`. Landed in #2856 (Refs #2832).
 
 ---
 

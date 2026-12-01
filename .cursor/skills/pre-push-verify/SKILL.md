@@ -53,6 +53,13 @@ When `./scripts/pre-push-changed.sh` detects edits under `flutter_app/lib/featur
 
 Local changed-files run saves time; CI on PR to `main` runs the full reusable test workflow. Do not skip `./scripts/pre-push.sh` before final merge PR.
 
+## Concurrency (agents and parallel shells)
+
+`pre-push.sh` and `pre-push-changed.sh` (including `--full`) share an **exclusive flock** via `scripts/lib/prepush-lock.sh` under `.git/prepush.lock.d`. A second invocation exits `2` with the other PID — **do not retry in a new shell until the first finishes**.
+
+- Run **`./scripts/pre-push.sh` in the foreground** (no `| tail` / no background) so logs stream and the shell exit code matches the script.
+- **`/dependabot-batch`**: see that skill’s **Local verification ladder** — push with `pre-push-changed`, trust PR CI for Flutter shards, run preventive Playwright once, then a single `pre-push.sh` before merge. Manifest-only bumps skip the redundant full `flutter test` inside `pre-push-changed` (analyze still runs; merge gate is `pre-push.sh` + CI).
+
 ## Tool tip
 
 When copying strings for edits, use the `read` tool — grep output may scramble tokens (see `.agents/memory/tool-output-token-scrambling.md`).

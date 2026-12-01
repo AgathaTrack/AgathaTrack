@@ -111,7 +111,8 @@ void main() {
     await tester.pumpWidget(buildEventsScreen());
     await tester.pumpAndSettle();
 
-    expect(find.text('All care'), findsNWidgets(2));
+    // Primary root /pc/events: shell suppresses duplicate app-bar title (P7).
+    expect(find.text('All care'), findsOneWidget);
     expect(find.byType(TabBar), findsNothing);
     expect(find.text('Flea treatment'), findsOneWidget);
     expect(find.text('Heartgard'), findsNothing);

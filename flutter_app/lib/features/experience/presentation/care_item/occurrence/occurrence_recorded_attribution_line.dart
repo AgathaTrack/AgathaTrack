@@ -25,7 +25,10 @@ class OccurrenceRecordedAttributionLine extends StatelessWidget {
     final user = occurrence.markedByName?.trim().isNotEmpty == true
         ? occurrence.markedByName!.trim()
         : l.unknownUser;
-    final date = formatCareRecordedCalendarDate(displayInstant);
+    final date = formatCareRecordedCalendarDate(
+      displayInstant,
+      locale: l.localeName,
+    );
     final time = formatCareWallClockTime24(displayInstant);
     final line = l.occurrenceRecordedAttribution(date, time, user);
 

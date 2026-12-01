@@ -50,7 +50,13 @@ class ExperienceShellScaffold extends ConsumerWidget {
 
   static const _toolbarHeight = 64.0;
 
-  bool _isRoot() => DrawerMenuConfig.sectionRootPaths.contains(currentLocation);
+  bool _isRoot() {
+    if (experience == AppExperience.petCare &&
+        PetCarePrimaryDestinations.isPrimarySectionRoot(currentLocation)) {
+      return true;
+    }
+    return DrawerMenuConfig.sectionRootPaths.contains(currentLocation);
+  }
 
   String _sectionRoot() => AppExperience.petCare.homePath();
 
@@ -73,11 +79,13 @@ class ExperienceShellScaffold extends ConsumerWidget {
     final usesPetCareLeadingNav =
         usesPetCareNavigationRail || usesPetCareNavigationSidebar;
     final usesCompactShellWithoutHamburger = usesPetCarePrimaryNavigation;
-    final appBarColor = usesPetCarePrimaryNavigation
-        ? AppColorTokens.petCarePrimary
+    final usesLightPetCareChrome =
+        usesPetCarePrimaryNavigation || usesPetCareLeadingNav;
+    final appBarColor = usesLightPetCareChrome
+        ? AppColorTokens.background
         : AppColorTokens.background;
-    final appBarForeground = usesPetCarePrimaryNavigation
-        ? AppColorTokens.inverse
+    final appBarForeground = usesLightPetCareChrome
+        ? theme.colorScheme.onSurface
         : null;
     final leadingWidth = usesPetCareLeadingNav
         ? (isRoot ? null : 56.0)
@@ -86,7 +94,8 @@ class ExperienceShellScaffold extends ConsumerWidget {
         isRoot &&
         MediaQuery.sizeOf(context).width < 360 &&
         MediaQuery.textScalerOf(context).scale(14) > 18;
-    final suppressSectionRootAppBarTitle = usesPetCareLeadingNav && isRoot;
+    final suppressSectionRootAppBarTitle =
+        isRoot && (usesPetCareLeadingNav || usesPetCarePrimaryNavigation);
     final usesDesktopContentHeader =
         usesPetCareLeadingNav && !suppressSectionRootAppBarTitle;
     final showTitle =
@@ -109,10 +118,19 @@ class ExperienceShellScaffold extends ConsumerWidget {
               ),
             ),
           )
+        : usesPetCarePrimaryNavigation
+        ? Text(
+            screenTitle!,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: AppColorTokens.heading,
+            ),
+          )
         : AppLogoTitle(
             title: screenTitle!,
             experience: AppExperience.petCare,
-            useShellLogo: usesPetCarePrimaryNavigation,
+            useShellLogo: false,
           );
     final trailingActions = _buildTrailingActions(
       theme: theme,
@@ -152,7 +170,7 @@ class ExperienceShellScaffold extends ConsumerWidget {
                 title: titleWidget,
                 actions: trailingActions,
               ),
-        drawer: usesPetCareLeadingNav ? null : const ExperienceSectionDrawer(),
+        drawer: usesLightPetCareChrome ? null : const ExperienceSectionDrawer(),
         endDrawer: Consumer(
           builder: (context, ref, _) => ProviderScope(
             overrides: [
@@ -215,9 +233,7 @@ class ExperienceShellScaffold extends ConsumerWidget {
           width: 16,
           indent: 18,
           endIndent: 18,
-          color: usesPetCarePrimaryNavigation
-              ? AppColorTokens.petCareLight
-              : theme.colorScheme.outlineVariant,
+          color: theme.colorScheme.outlineVariant,
         ),
       Builder(builder: (ctx) => const ShellNotificationBell()),
     ];

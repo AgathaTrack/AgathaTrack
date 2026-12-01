@@ -42,7 +42,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('AWAY PLANNING'), findsOneWidget);
+    expect(find.text('Away planning'), findsOneWidget);
     expect(find.text("I'll be away"), findsOneWidget);
     expect(find.text('All absences'), findsOneWidget);
 

@@ -11,12 +11,14 @@ class PetCarePrimaryDestination {
     required this.icon,
     required this.selectedIcon,
     required this.labelBuilder,
+    required this.shortLabelBuilder,
   });
 
   final String route;
   final IconData icon;
   final IconData selectedIcon;
   final String Function(AppLocalizations l) labelBuilder;
+  final String Function(AppLocalizations l) shortLabelBuilder;
 }
 
 /// Route detection, breakpoints, and destination metadata for Guardian shell nav.
@@ -59,6 +61,9 @@ class PetCarePrimaryDestinations {
         path.startsWith('/health');
   }
 
+  /// Exact-match primary tab roots (no back control).
+  static bool isPrimarySectionRoot(String path) => routes.contains(path);
+
   static int indexFor(String path) {
     if (path == '/account' ||
         (path.startsWith('/account/') && !_isPeopleLegacyAccountPath(path))) {
@@ -96,38 +101,50 @@ class PetCarePrimaryDestinations {
       icon: Icons.home_outlined,
       selectedIcon: Icons.home,
       labelBuilder: _dashboardLabel,
+      shortLabelBuilder: _dashboardShortLabel,
     ),
     PetCarePrimaryDestination(
       route: '/pc/pets',
       icon: Icons.pets_outlined,
       selectedIcon: Icons.pets,
       labelBuilder: _petsLabel,
+      shortLabelBuilder: _petsShortLabel,
     ),
     PetCarePrimaryDestination(
       route: '/pc/events',
       icon: Icons.favorite_border,
       selectedIcon: Icons.favorite,
       labelBuilder: _careLabel,
+      shortLabelBuilder: _careShortLabel,
     ),
     PetCarePrimaryDestination(
       route: '/pc/people',
       icon: Icons.groups_outlined,
       selectedIcon: Icons.groups,
       labelBuilder: _peopleLabel,
+      shortLabelBuilder: _peopleShortLabel,
     ),
     PetCarePrimaryDestination(
       route: '/account',
       icon: Icons.settings_outlined,
       selectedIcon: Icons.settings,
       labelBuilder: _accountLabel,
+      shortLabelBuilder: _accountShortLabel,
     ),
   ];
 
   static String _dashboardLabel(AppLocalizations l) => l.dashboardNavLabel;
+  static String _dashboardShortLabel(AppLocalizations l) =>
+      l.dashboardNavLabelShort;
   static String _petsLabel(AppLocalizations l) => l.petsNavLabel;
+  static String _petsShortLabel(AppLocalizations l) => l.petsNavLabelShort;
   static String _careLabel(AppLocalizations l) => l.careNavLabel;
+  static String _careShortLabel(AppLocalizations l) => l.careNavLabelShort;
   static String _peopleLabel(AppLocalizations l) => l.peopleNavLabel;
+  static String _peopleShortLabel(AppLocalizations l) => l.peopleNavLabelShort;
   static String _accountLabel(AppLocalizations l) => l.accountTitle;
+  static String _accountShortLabel(AppLocalizations l) =>
+      l.accountNavLabelShort;
 
   /// Stable semantics identifier for E2E (`flt-semantics-identifier` on web).
   static String semanticsIdentifier(String route) {

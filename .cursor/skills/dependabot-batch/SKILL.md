@@ -211,6 +211,19 @@ Recommended snapshot:
 | **Close after merge** | Keep Dependabot PRs open until batch lands |
 | **composer-2.5 only** | Babysit policy |
 
+### Local verification ladder (do not stack)
+
+Run **at most one** of `pre-push-changed.sh` / `pre-push.sh` at a time — both share `scripts/lib/prepush-lock.sh` (fail fast if another agent or shell already holds the lock).
+
+| Step | When | Command |
+|------|------|---------|
+| 1 | Before first push on batch branch | `./scripts/pre-push-changed.sh` — manifest-only diffs skip local `flutter test` (analyze + codegen still run) |
+| 2 | After PR open | **PR CI** — authoritative Flutter shards |
+| 3 | Before merge | **Phase 4** — all Playwright shards (`babysit_uat_run_shard.sh`) |
+| 4 | Immediately before squash | `./scripts/pre-push.sh` **once** — run in foreground (never `\| tail`) |
+
+Do **not** start a second `pre-push.sh` while E2E or CI is enough for diagnosis. Do **not** use `pre-push-changed.sh --full` in the same session unless the lock holder from step 4 has exited. Overlapping runs waste CPU and, when piped through `tail`, can show exit `0` without the full script finishing.
+
 ---
 
 ## Related

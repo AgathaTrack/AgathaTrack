@@ -393,7 +393,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get myPets => 'Mes animaux';
 
   @override
-  String get myPetsEyebrow => 'MES ANIMAUX';
+  String get myPetsEyebrow => 'Mes animaux';
 
   @override
   String get workspaceShelter => 'Refuge';
@@ -691,6 +691,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get selectDate => 'Sélectionner la date pour l\'entrée de poids';
+
+  @override
+  String get selectPetDateOfBirth => 'Sélectionner la date de naissance';
 
   @override
   String get date => 'Date';
@@ -1226,7 +1229,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get carePlanningPlanned => 'Planifier ce soin';
 
   @override
-  String get carePlanningUnplanned => 'Enregistrer ce qui s\'est passé';
+  String get carePlanningUnplanned => 'Déjà arrivé';
 
   @override
   String get recordHealthEntry => 'Enregistrer un soin';
@@ -1424,7 +1427,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get careLoadError => 'Impossible de charger les soins pour le moment.';
 
   @override
-  String get careEyebrow => 'SOINS';
+  String get careEyebrow => 'Actions de soins';
 
   @override
   String get petsEyebrow => 'ANIMAUX';
@@ -1480,10 +1483,25 @@ class AppLocalizationsFr extends AppLocalizations {
   String get dashboardNavLabel => 'Tableau de bord';
 
   @override
+  String get dashboardNavLabelShort => 'Accueil';
+
+  @override
   String get careNavLabel => 'Soins';
 
   @override
+  String get careNavLabelShort => 'Soins';
+
+  @override
   String get peopleNavLabel => 'Personnes';
+
+  @override
+  String get peopleNavLabelShort => 'Contacts';
+
+  @override
+  String get petsNavLabelShort => 'Animaux';
+
+  @override
+  String get accountNavLabelShort => 'Compte';
 
   @override
   String careDueTab(int count) {
@@ -1798,7 +1816,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get none => 'Aucun';
 
   @override
-  String get addHealthEntry2 => 'Ajouter un événement de santé';
+  String get addHealthEntry2 => 'Ajouter un soin';
 
   @override
   String get editEntry => 'Modifier l\'entrée';
@@ -7333,6 +7351,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get accountTitle => 'Compte';
 
   @override
+  String get backToAccount => 'Retour au compte';
+
+  @override
   String get accountProfileSection => 'Profil';
 
   @override
@@ -8050,7 +8071,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get careContextAwayFlowTitle => 'Planifier une absence';
 
   @override
-  String get awayPlanningEyebrow => 'PLANIFICATION D\'ABSENCE';
+  String get awayPlanningEyebrow => 'Planifier une absence';
 
   @override
   String get careContextAwayDatesStepTitle => 'Quand serez-vous absent ?';
@@ -9733,6 +9754,17 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String careNavAttentionBadgeSemantics(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Actions : $count soins à faire ou en retard aujourd\'hui',
+      one: 'Actions : 1 soin à faire ou en retard aujourd\'hui',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get careAgendaShowUpcoming => 'Afficher les soins à venir';
 
   @override
@@ -9757,6 +9789,22 @@ class AppLocalizationsFr extends AppLocalizations {
       one: '1 non enregistré',
     );
     return '$_temp0';
+  }
+
+  @override
+  String careOverdueCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count en retard',
+      one: '1 en retard',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String careMissedMixed(int overdue, int notRecorded) {
+    return '$overdue en retard · $notRecorded non enregistrés';
   }
 
   @override

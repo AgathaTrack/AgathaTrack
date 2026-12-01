@@ -34,7 +34,7 @@ void expectCalendarWire(String? wire) {
 }
 
 void expectCalendarDisplay(DateTime date) {
-  expect(formatCalendarDateDisplay(date), calendarFieldDisplay);
+  expect(formatCalendarDateDisplay(date, locale: 'en'), calendarFieldDisplay);
 }
 
 /// Shared regression checks for any calendar-date field inventory entry.

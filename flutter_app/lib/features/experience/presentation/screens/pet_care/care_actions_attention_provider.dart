@@ -7,7 +7,9 @@ import 'package:pet_profile_app/features/pet_care/pet_care.dart';
 import 'pet_care_due_events_screen.dart';
 
 /// Overdue + due-today open care slots for the Guardian Actions list
-/// (default filters, muted pets excluded). Shared with the Care tab badge.
+/// (default filters, muted pets excluded). Shared with the Care tab badge count.
+/// Badge styling is contextual (plum on white), not error red — see `tokens.md`
+/// §Care navigation attention badge.
 final careActionsAttentionCountProvider = Provider<int>((ref) {
   final petsAsync = ref.watch(petListProvider);
   final entriesAsync = ref.watch(healthEntriesNotifierProvider);

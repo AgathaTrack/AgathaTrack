@@ -372,7 +372,7 @@
     "Pet Care leading navigation rail reaches primary destinations at medium width": "P1",
     "Pet Care expanded sidebar reaches primary destinations at wide width": "P1",
     "Workspace toggle switches between Pet Care and Shelter when available": "P1",
-    "Mobile Pet Care home shows one product brand in the app bar": "P1",
+    "Mobile Pet Care home uses light app bar without duplicate product brand": "P1",
     "Tablet Pet Care home carries brand in the navigation rail only": "P1",
     "Desktop Pet Care home carries brand in the sidebar only": "P1"
   },

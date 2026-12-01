@@ -76,6 +76,9 @@ via `POST /api/pets/:id/family-events`. Both paths normalize writes with
   - `parseCalendarDate` — API → local `DateTime(y, m, d)`
   - `toCalendarDateString` — `DateTime` → `YYYY-MM-DD`
   - `calendarDateOnly` — normalize date-picker values
+  - `formatCalendarDateDisplay` / `formatCalendarDateFull` / `formatCalendarDateCompact` / `formatCalendarDateChartAxis` — locale presentation (see table below)
+- **Flutter care instants:** `flutter_app/lib/core/utils/care_instant_format.dart`
+  - `formatHealthEntryStatusDate`, `formatCareRecordedCalendarDate`, `formatCarePresentationDateTime`
 - **Node:** `server/lib/calendarDate.js`
   - `dateToIsoDate` — DB value → `YYYY-MM-DD` for JSON responses
   - `normalizeCalendarDateInput` — request body → `YYYY-MM-DD` for DB writes
@@ -90,7 +93,9 @@ After `showDatePicker`, always normalize:
 onChanged(calendarDateOnly(picked));
 ```
 
-For user-facing calendar dates, display as **dd/MM/yyyy** via
+For user-facing calendar dates, display via the presentation formatters in
+`calendar_date.dart` and `care_instant_format.dart` (never two-digit years in
+UI). Pickers still show numeric day-first entry via
 `formatCalendarDateDisplay`. Use `showCalendarDatePicker` (from
 `calendar_date_picker.dart`) so manual entry in the picker matches that format;
 it passes a day-first Material locale (`en_GB` / `fr_FR`) without changing app
@@ -101,9 +106,18 @@ language.
 represented as a UTC `DateTime` (e.g. July 8 00:00 CEST → `…T22:00:00.000Z`);
 reading UTC `.day` would shift the stored date back one day east of UTC.
 
-## Display format (`dd MMM yy`)
+## Presentation formatters (Flutter)
 
-Care Item **History** pills and the Care date **Recorded** footer use `DateFormat('dd MMM yy')` with **English month abbreviations** in all app locales (same as existing due-date lines). French UI copy may still use French sentences around those literals. Localised month names are tracked as debt (not changed in History pill work).
+| Variant | API | Use |
+|---------|-----|-----|
+| Wire | `toCalendarDateString` | API `YYYY-MM-DD` only — never show in UI |
+| Numeric | `formatCalendarDateDisplay` | Pickers, ranges, form preview |
+| Full | `formatCalendarDateFull` | Profile facts, tooltips, PDF tables |
+| Compact | `formatCalendarDateCompact` / `formatHealthEntryStatusDate` | Care due lines, history (year shown when not current year) |
+| Chart axis | `formatCalendarDateChartAxis` | Weight charts and PDF sparkline axes |
+| Date + time | `formatCarePresentationDateTime` | Recorded attribution, consent-style labels |
+
+English maps to `en_GB` day-first order; French uses `fr_FR`. Month names follow the active locale.
 
 ## Tests
 
