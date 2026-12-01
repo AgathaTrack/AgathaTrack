@@ -33,17 +33,17 @@ export class GuardianDashboardPage {
   /** Pet Care home desk visible — use after login when already on `/pc/home`. */
   async expectLoaded(): Promise<void> {
     await waitForFlutterRoutePattern(this.page, /\/pc\/home(?:\?|$)/, 60_000);
-    await this.section(/My Pets|Mes animaux/i).waitFor({ state: 'visible', timeout: 60_000 });
+    await this.section(/My pets|My Pets|Mes animaux/i).waitFor({ state: 'visible', timeout: 60_000 });
   }
 
   async expectTodayCareRegions(): Promise<void> {
-    await expect(this.section(/My Pets|Mes animaux/i)).toBeVisible();
-    await expect(this.section(/CARE ACTIONS|SOINS/i)).toBeVisible();
+    await expect(this.section(/My pets|My Pets|Mes animaux/i)).toBeVisible();
+    await expect(this.section(/Care actions|Actions de soins|CARE ACTIONS|SOINS/i)).toBeVisible();
     await expect(this.section(/Fostering Sessions|Sessions d'accueil/i)).not.toBeVisible();
   }
 
   careRegion(): Locator {
-    return this.section(/CARE ACTIONS|SOINS/i);
+    return this.section(/Care actions|Actions de soins|CARE ACTIONS|SOINS/i);
   }
 
   async expectNoPendingDashboardBanner(): Promise<void> {
@@ -121,8 +121,8 @@ export class GuardianDashboardPage {
 
   /** Dashboard shows My Pets and Care Actions; Contacts is reached from navigation. */
   async expectMyPetsAndCareWithoutContacts(): Promise<void> {
-    await expect(this.section(/My Pets|Mes animaux/i)).toBeVisible();
-    await expect(this.section(/CARE ACTIONS|SOINS/i)).toBeVisible();
+    await expect(this.section(/My pets|My Pets|Mes animaux/i)).toBeVisible();
+    await expect(this.section(/Care actions|Actions de soins|CARE ACTIONS|SOINS/i)).toBeVisible();
     await expect(this.section(PEOPLE_HUB_SECTION_NAME)).not.toBeVisible();
   }
 

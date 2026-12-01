@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_color_tokens.dart';
+import '../theme/app_color_tokens.dart';
+import '../theme/app_product_typography.dart';
 
 /// Top inset and title-to-content gap shared by pet detail section blocks.
 const double kPetDetailSectionInsetTop = 16;
@@ -9,51 +10,37 @@ const EdgeInsets kPetDetailSectionHorizontalPadding = EdgeInsets.symmetric(
   horizontal: 16,
 );
 
-/// Matches design token `font-size-section-title` (system.md §2.3).
-const double kFontSizeSectionTitle = 12;
-
-bool _titleUsesUppercaseEyebrowTracking(String title) {
-  if (title.isEmpty) return false;
-  final hasAlpha = RegExp(r'[A-Za-z]').hasMatch(title);
-  return hasAlpha && title == title.toUpperCase();
-}
-
-TextStyle? _sectionTitleTextStyle(
-  TextTheme textTheme,
-  String title,
-  Color titleColor,
-) {
-  final base = textTheme.labelSmall;
-  if (base == null) return null;
-  final letterSpacing = _titleUsesUppercaseEyebrowTracking(title)
-      ? kFontSizeSectionTitle * 0.08
-      : 0.0;
-  return base.copyWith(
-    color: titleColor,
-    fontSize: kFontSizeSectionTitle,
-    fontWeight: FontWeight.w700,
-    letterSpacing: letterSpacing,
-    height: 16 / kFontSizeSectionTitle,
-  );
-}
+/// Narrative titles vs compact uppercase eyebrows (system.md §2.3).
+enum PetCareDashboardSectionTitleStyle { narrative, eyebrow }
 
 /// Eyebrow title for dashboard sections.
 class PetCareDashboardSectionHeader extends StatelessWidget {
   const PetCareDashboardSectionHeader({
     super.key,
     required this.title,
-    this.titleColor = AppColorTokens.petCareActive,
-    this.maxLines = 1,
+    this.style = PetCareDashboardSectionTitleStyle.narrative,
+    this.titleColor,
+    this.maxLines = 2,
   });
 
   final String title;
-  final Color titleColor;
+  final PetCareDashboardSectionTitleStyle style;
+  final Color? titleColor;
   final int maxLines;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final style = _sectionTitleTextStyle(theme.textTheme, title, titleColor);
+    final textStyle = switch (style) {
+      PetCareDashboardSectionTitleStyle.narrative =>
+        AppProductTypography.sectionNarrativeTitle(
+          theme.textTheme,
+        ).copyWith(color: titleColor),
+      PetCareDashboardSectionTitleStyle.eyebrow =>
+        AppProductTypography.sectionEyebrow(
+          theme.textTheme,
+        ).copyWith(color: titleColor ?? AppColorTokens.muted),
+    };
     return Semantics(
       container: true,
       header: true,
@@ -61,28 +48,28 @@ class PetCareDashboardSectionHeader extends StatelessWidget {
         title,
         maxLines: maxLines,
         overflow: TextOverflow.ellipsis,
-        style: style,
+        style: textStyle,
       ),
     );
   }
 }
 
-/// Section header row: eyebrow title (optional) + optional trailing "All …" action.
-///
-/// Use for all dashboard sections with an optional All … action.
+/// Section header row: title + optional trailing "All …" action (48px target).
 class PetCareDashboardSectionChrome extends StatelessWidget {
   const PetCareDashboardSectionChrome({
     super.key,
     this.title,
-    this.titleColor = AppColorTokens.petCareActive,
-    this.titleMaxLines = 1,
+    this.titleStyle = PetCareDashboardSectionTitleStyle.narrative,
+    this.titleColor,
+    this.titleMaxLines = 2,
     this.linkLabel,
     this.onLinkPressed,
     this.linkKey,
   });
 
   final String? title;
-  final Color titleColor;
+  final PetCareDashboardSectionTitleStyle titleStyle;
+  final Color? titleColor;
   final int titleMaxLines;
   final String? linkLabel;
   final VoidCallback? onLinkPressed;
@@ -98,6 +85,7 @@ class PetCareDashboardSectionChrome extends StatelessWidget {
     final titleWidget = showTitle
         ? PetCareDashboardSectionHeader(
             title: title!,
+            style: titleStyle,
             titleColor: titleColor,
             maxLines: titleMaxLines,
           )
@@ -113,10 +101,10 @@ class PetCareDashboardSectionChrome extends StatelessWidget {
 
     if (showTitle) {
       return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Expanded(child: titleWidget),
-          if (showLink) Flexible(child: linkWidget),
+          if (showLink) Flexible(fit: FlexFit.loose, child: linkWidget),
         ],
       );
     }
@@ -151,6 +139,7 @@ class PetCareDashboardSectionLink extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8),
           minimumSize: const Size(48, 48),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.standard,
         ),
         child: Text(
           label,

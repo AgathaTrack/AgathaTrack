@@ -687,8 +687,8 @@ export const PEOPLE_HUB_SCREEN_TITLE =
 
 /** Guardian dashboard [DashboardSection] titles are semantics group labels, not plain text. */
 export const DASHBOARD_SECTION_NAMES = {
-  myPets: /My Pets|Mes animaux/i,
-  dueAndOverdue: /CARE ACTIONS|SOINS/i,
+  myPets: /My pets|My Pets|Mes animaux/i,
+  dueAndOverdue: /Care actions|Actions de soins|CARE ACTIONS|SOINS/i,
 } as const;
 
 export function dashboardSectionGroup(

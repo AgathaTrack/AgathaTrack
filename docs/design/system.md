@@ -622,7 +622,17 @@ Permission-restricted destinations are omitted when the user cannot reasonably
 expect them; quiet local gating is used for private actions within an otherwise
 available destination.
 
-### 6.7 Notifications
+### 6.7 Dashboard section header
+
+| Part | Rule |
+|---|---|
+| Component | `PetCareDashboardSectionChrome` + `PetCareDashboardSectionHeader` in `core/widgets/pet_care_dashboard_section_header.dart` |
+| Narrative titles | Sentence case from l10n (`My pets`, `Care actions`, `Away planning`, `People around {pet}`); `AppProductTypography.sectionNarrativeTitle` (`titleSmall` w600, heading colour); wrap to **2 lines** before ellipsis |
+| Eyebrow titles | Uppercase metadata only via `PetCareDashboardSectionTitleStyle.eyebrow` |
+| Trailing action | `PetCareDashboardSectionLink` — minimum **48×48** logical px; row `crossAxisAlignment: center` for title/action alignment |
+| Pet detail sections | Same chrome; horizontal inset `16px`; title gap `10px` (`kPetDetailSectionTitleGap`) |
+
+### 6.8 Notifications
 
 | Property | Specification |
 |---|---|
@@ -637,7 +647,7 @@ Care and Organisation are filters within one unified panel. Urgent items use a
 semantic label and icon, not a red badge alone. Preserve focus on open and
 return it to the bell on close.
 
-### 6.8 Status badges and chips
+### 6.9 Status badges and chips
 
 | Status | Background | Text/icon | Required supporting cue |
 |---|---:|---:|---|

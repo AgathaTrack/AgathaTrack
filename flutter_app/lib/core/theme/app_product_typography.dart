@@ -133,6 +133,14 @@ class AppProductTypography {
     );
   }
 
+  /// Narrative dashboard / pet-detail section titles (sentence case from l10n).
+  static TextStyle sectionNarrativeTitle(TextTheme textTheme) {
+    return (textTheme.titleSmall ?? const TextStyle()).copyWith(
+      fontWeight: FontWeight.w600,
+      color: AppColorTokens.heading,
+    );
+  }
+
   /// Eyebrow / compact section chrome (uppercase metadata only).
   static TextStyle sectionEyebrow(TextTheme textTheme) {
     return (textTheme.labelSmall ?? const TextStyle()).copyWith(
