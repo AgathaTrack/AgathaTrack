@@ -137,19 +137,24 @@ Pausing execute-plan automation uses **two independent controls**. Use them in t
 | Control | Where | When to use |
 |---------|-------|-------------|
 | Repository variable **`EXECUTE_PLAN_DRIVER`** | Settings → Secrets and variables → Actions → Variables | **Routine** operational suspension (investigation, GitHub incident, soak without launches). |
-| **Disable workflow** on [`execute-plan-driver.yml`](../../../.github/workflows/execute-plan-driver.yml) | Actions → workflows → Execute-plan driver → … → Disable workflow | **Emergency** when the workflow must not be startable at all (for example suspected compromised runner script on `main`). |
+| **Disable workflow** on [`execute-plan-driver.yml`](../../../../.github/workflows/execute-plan-driver.yml) | Actions → workflows → Execute-plan driver → … → Disable workflow | **Emergency** when the workflow must not be startable at all (for example suspected compromised runner script on `main`). |
 
 **Do not** disable the driver workflow for day-to-day pauses. While it is disabled in the UI:
 
-- `gh workflow run execute-plan-driver.yml` and relay dispatches from [`pull-request-relay.yml`](../../../.github/workflows/pull-request-relay.yml) return **HTTP 422** (`Cannot trigger a 'workflow_dispatch' on a disabled workflow`), which marks relay runs failed even when review, babysit, and merge relays would otherwise succeed.
+- `gh workflow run execute-plan-driver.yml` and relay dispatches from [`pull-request-relay.yml`](../../../../.github/workflows/pull-request-relay.yml) return **HTTP 422** (`Cannot trigger a 'workflow_dispatch' on a disabled workflow`), which marks relay runs failed even when review, babysit, and merge relays would otherwise succeed.
 - The scheduled driver (every 30 minutes) and `workflow_run` / issue-label wakes do not enqueue new driver jobs.
-- [`execute-plan-approve.yml`](../../../.github/workflows/execute-plan-approve.yml) may still run for owner comments; after handling, it dispatches the driver workflow — that dispatch fails with the same **422** when the driver workflow is UI-disabled.
+- [`execute-plan-approve.yml`](../../../../.github/workflows/execute-plan-approve.yml) may still run for owner comments; after handling, it dispatches the driver workflow — that dispatch fails with the same **422** when the driver workflow is UI-disabled.
+
+Neither control is a **cancellation** mechanism:
+
+- The kill switch prevents **new** driver and approve handlers from performing automation work once they start and read the current variable value. It does not cancel already running workflow jobs, revoke existing authorizations, or terminate previously launched agents (Cursor cloud runs, Claude pipeline jobs, open PR workers). Inspect and stop in-flight activity separately when required.
+- UI disabling prevents **new** driver workflow executions from starting; it does not cancel jobs already on the runner queue or in progress.
 
 With the workflow **enabled** and **`EXECUTE_PLAN_DRIVER=off`** (kill switch):
 
 - Every driver entry point (`schedule`, `workflow_dispatch`, `workflow_run`, issues, relay dispatch) **starts** the job; `.github/scripts/execute-plan-driver.js` exits immediately with a job summary (`Kill switch is off: nothing done.`).
 - The approve handler (`.github/scripts/execute-plan-approve.js`) applies the same kill switch before writes and before dispatching a driver pass.
-- Relay dispatches **succeed**; only the driver body is a no-op (relay failures from 422 should stop once operators use `off` instead of UI disable; relay skip semantics are follow-up **GH-02**).
+- Relay dispatches no longer fail with the expected **422** from a UI-disabled driver workflow when operators use `off` instead of UI disable; the driver job body is a no-op. Other dispatch failures (permissions, authentication, rate limits) remain possible. Relay skip semantics when `off` are follow-up **GH-02**.
 
 | `EXECUTE_PLAN_DRIVER` | Driver / approve behaviour |
 |-----------------------|----------------------------|
@@ -163,8 +168,19 @@ With the workflow **enabled** and **`EXECUTE_PLAN_DRIVER=off`** (kill switch):
 |----------|------------------|
 | Routine pause | Set `EXECUTE_PLAN_DRIVER=off`; verify the next scheduled driver run summary says kill switch off. |
 | Dry-run soak | `dry-run`; confirm job summaries without launches before setting `on`. |
-| Driver UI-disabled | No new driver jobs; relay / approve dispatches may **fail visibly** with 422 — re-enable the workflow and prefer `off` for pause. |
-| Resume after pause | Set `on` (or `dry-run` first); confirm driver UI is **enabled**; watch one relay + one scheduled run before relying on automation. |
+| Driver UI-disabled | No new driver jobs; relay / approve dispatches may **fail visibly** with 422 — follow **Reactivation after UI disable** below; prefer `off` for pause while enabled. |
+| Resume after pause (workflow already enabled) | Set `dry-run`, confirm job summaries without launches; then `on`. Watch one relay + one scheduled run before relying on automation. |
+
+**Reactivation after UI disable** (order matters — set the kill switch **before** re-enabling the workflow):
+
+1. Set repository variable **`EXECUTE_PLAN_DRIVER=off`** (or confirm it is already `off`).
+2. **Verify** the saved value in Settings → Actions → Variables (or `gh variable get EXECUTE_PLAN_DRIVER --repo AgathaTrack/AgathaTrack`).
+3. **Re-enable** the Execute-plan driver workflow in the GitHub UI.
+4. Wait for the next scheduled or manual driver run; confirm the job summary includes **`Kill switch is off: nothing done.`**
+5. Set **`dry-run`**; confirm observe-only behaviour in job summaries without launches.
+6. Set **`on`** when ready for live automation; watch one relay dispatch and one scheduled driver pass.
+
+Skipping step 1–2 before step 3 can allow a scheduled or event-triggered driver run to perform **live** work while the variable is still `on`.
 
 Owner: repository administrator (variable); workflow enable/disable is the same.
 
