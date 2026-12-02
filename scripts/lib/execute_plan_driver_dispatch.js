@@ -60,17 +60,8 @@ async function dispatchExecutePlanDriver(client, {
 
   let workflowState = 'active';
   if (client.getWorkflow) {
-    try {
-      const wf = await client.getWorkflow(DRIVER_WORKFLOW);
-      workflowState = (wf && wf.state) || 'active';
-    } catch (e) {
-      if (e instanceof GitHubError && e.status === 404) {
-        log(`${DRIVER_WORKFLOW} not found; treating as UI-disabled`);
-        workflowState = 'disabled';
-      } else {
-        throw e;
-      }
-    }
+    const wf = await client.getWorkflow(DRIVER_WORKFLOW);
+    workflowState = (wf && wf.state) || 'active';
   }
 
   if (isWorkflowUiDisabled(workflowState)) {

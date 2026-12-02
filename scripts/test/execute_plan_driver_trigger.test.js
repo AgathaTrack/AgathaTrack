@@ -6,7 +6,6 @@ const { GitHubError } = require('../lib/execute_plan_github');
 const {
   killSwitchAllocatesRunner,
   killSwitchDispatchesDriver,
-  refsConcernExecutePlan,
   issueEventAllocatesDriver,
   workflowRunAllocatesDriver,
   eventAllocatesDriver,
@@ -78,6 +77,14 @@ test('dispatch throws on preflight API failure; skips on disabled_manually', asy
       dispatchWorkflow: async () => {},
     }, { plan_id: 'x', killSwitch: 'on' }),
     (e) => e instanceof GitHubError && e.status === 503,
+  );
+
+  await assert.rejects(
+    () => dispatchExecutePlanDriver({
+      getWorkflow: async () => { throw new GitHubError(404, 'Not Found'); },
+      dispatchWorkflow: async () => {},
+    }, { plan_id: 'x', killSwitch: 'on' }),
+    (e) => e instanceof GitHubError && e.status === 404,
   );
 
   const client = {

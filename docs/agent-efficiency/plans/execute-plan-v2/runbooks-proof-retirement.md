@@ -173,7 +173,7 @@ Relay and approve use `dispatchExecutePlanDriver` on trusted `main`: non-plan PR
 |----------|------------------|
 | Routine pause | Set `EXECUTE_PLAN_DRIVER=off`; verify driver **runners** are not allocated (workflow records for schedule/issues may still appear with skipped jobs). |
 | Dry-run soak | `dry-run`; confirm job summaries without launches before setting `on`. |
-| Driver UI-disabled | No new driver jobs; relay **succeeds** with controlled skip when variable is `on`/`dry-run`; approve may still 422 until hardened — follow **Reactivation after UI disable** below. |
+| Driver UI-disabled | No new driver jobs; relay and approve **succeed** with controlled skip when variable is `on`/`dry-run` (workflow `disabled` / `disabled_manually` or the narrow disabled-workflow **422** race). Follow **Reactivation after UI disable** below. |
 | Resume after pause (workflow already enabled) | Set `dry-run`, confirm job summaries without launches; then `on`. Watch one relay + one scheduled run before relying on automation. |
 
 **Reactivation after UI disable** (order matters — set the kill switch **before** re-enabling the workflow):

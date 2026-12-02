@@ -48,7 +48,12 @@ async function plansForEvent({
     if (run.name !== 'CI') return active();
     const prs = run.pull_requests || [];
     if (prs.length === 0) return active();
-    return fromRefs(prs.map((pr) => ({ head_ref: pr.head.ref, base_ref: pr.base.ref })));
+    const refs = prs.map((pr) => ({
+      head_ref: pr.head && pr.head.ref,
+      base_ref: pr.base && pr.base.ref,
+    }));
+    if (refs.some((r) => !r.head_ref || !r.base_ref)) return active();
+    return fromRefs(refs);
   }
   if (eventName === 'workflow_dispatch' && inputPlanId) {
     const issue = await findControlIssue(client, inputPlanId);
