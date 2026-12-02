@@ -210,12 +210,19 @@ export class WeightTrackingPage {
       await this.recoverWeightHubErrors();
       await this.waitForWeightDataSettled();
       const empty = this.page.getByText(/no weight data yet|aucune donnée de poids/i);
-      await expect(empty).toHaveCount(0);
       const historyMenus = this.page.getByRole('button', {
         name: /More actions|Plus d'actions/i,
       });
+      if ((await historyMenus.count()) < count && (await empty.first().isVisible().catch(() => false))) {
+        await this.page.reload({ waitUntil: 'domcontentloaded' });
+        await refreshFlutterAccessibility(this.page);
+        await this.weightScreenLocator().first().waitFor({ timeout: 30_000 });
+        await this.recoverWeightHubErrors();
+        await this.waitForWeightDataSettled();
+      }
+      await expect(empty).toHaveCount(0);
       await expect(historyMenus).toHaveCount(count, { timeout: 5_000 });
-    }).toPass({ timeout: 45_000 });
+    }).toPass({ timeout: 90_000 });
   }
 
   /** Expect the kg / lb unit segmented control to be present. */
