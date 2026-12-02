@@ -348,7 +348,7 @@ jobs:
     if: always()
     uses: ./.github/workflows/_reusable-ci-gate.yml
     with:
-      event_is_pull_request: ${{ github.event_name == 'pull_request' }}
+      event_is_pull_request: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
       pr_eligibility_result: ${{ needs.pr-eligibility.result }}
       pr_lifecycle_outcome: ${{ needs.pr-eligibility.outputs.outcome || 'proceed' }}
       pr_lifecycle_reason: ${{ needs.pr-eligibility.outputs.reason || '' }}
