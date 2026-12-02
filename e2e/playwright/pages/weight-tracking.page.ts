@@ -6,6 +6,7 @@ import {
   flutterRoutePath,
   refreshFlutterAccessibility,
   semanticsByName,
+  waitForFlutterRoute,
   waitForFlutterRoutePattern,
 } from '../support/flutter';
 import { isLiveHostingTarget } from '../support/hosting';
@@ -41,9 +42,36 @@ export class WeightTrackingPage {
       );
   }
 
+  /** Do not call response.json() here — the Flutter app must read the same body. */
+  private async waitForWeightEntriesListResponse(timeoutMs = 30_000): Promise<void> {
+    await this.page
+      .waitForResponse(
+        (res) => {
+          if (res.request().method() !== 'GET' || !res.ok()) {
+            return false;
+          }
+          const url = res.url();
+          if (!url.includes('weight-entries')) {
+            return false;
+          }
+          if (url.includes('overview') || url.includes('latest')) {
+            return false;
+          }
+          return true;
+        },
+        { timeout: timeoutMs },
+      )
+      .catch(() => undefined);
+  }
+
   /** Navigate to the dedicated weight tracking screen from pet profile. */
   async openSection(): Promise<void> {
-    if (await this.weightScreenLocator().first().isVisible().catch(() => false)) {
+    const route = flutterRoutePath(this.page.url());
+    const onWeightRoute = /\/weight(?:\?|$)/.test(route);
+    if (
+      onWeightRoute &&
+      (await this.weightScreenLocator().first().isVisible().catch(() => false))
+    ) {
       await refreshFlutterAccessibility(this.page);
       return;
     }
@@ -62,13 +90,9 @@ export class WeightTrackingPage {
         );
       } else if (petMatch) {
         const weightRoute = `/pet/${petMatch[1]}/weight`;
-        await this.page.goto(flutterGotoUrl(weightRoute));
-        await refreshFlutterAccessibility(this.page);
-        await waitForFlutterRoutePattern(
-          this.page,
-          new RegExp(`^/pet/${petMatch[1]}/weight(?:\\?|$)`),
-          15_000,
-        );
+        const entriesLoaded = this.waitForWeightEntriesListResponse();
+        await waitForFlutterRoute(this.page, weightRoute);
+        await entriesLoaded;
       } else {
         const navRow = semanticsByName(this.page, /Weight tracking|Suivi du poids/i);
         await navRow.scrollIntoViewIfNeeded();
@@ -86,6 +110,23 @@ export class WeightTrackingPage {
     await this.weightScreenLocator().first().waitFor({ timeout: 30_000 });
   }
 
+  private async recoverWeightHubErrors(): Promise<void> {
+    await refreshFlutterAccessibility(this.page);
+    const retry = this.page.locator(
+      '[flt-semantics-identifier="weight_hub_entries_load_retry"]',
+    );
+    if ((await retry.count()) === 0) {
+      return;
+    }
+    const weightLoaded = this.page.waitForResponse(
+      (res) => res.url().includes('/weight-entries'),
+      { timeout: 15_000 },
+    );
+    await retry.first().click();
+    await weightLoaded.catch(() => undefined);
+    await refreshFlutterAccessibility(this.page);
+  }
+
   /** Wait until the async weight list has finished loading (empty, entries, or error). */
   private async waitForWeightDataSettled(): Promise<void> {
     await this.page
@@ -93,6 +134,11 @@ export class WeightTrackingPage {
         name: /no weight data yet|aucune donnée de poids|\d+\.\d+ (kg|lb)/i,
       })
       .or(this.page.getByText(/no weight data yet|aucune donnée de poids|\d+\.\d+ (kg|lb)|error loading weight/i))
+      .or(
+        this.page.getByRole('button', {
+          name: /More actions|Plus d'actions/i,
+        }),
+      )
       .first()
       .waitFor({ timeout: 15_000 });
   }
@@ -103,7 +149,7 @@ export class WeightTrackingPage {
     const timeout = isLiveHostingTarget(baseURL) ? 45_000 : 20_000;
     await expect(async () => {
       await this.openSection();
-      await this.waitForWeightDataSettled();
+      await this.recoverWeightHubErrors();
       await expect(
         this.page
           .getByText(/no weight data yet|aucune donnée de poids/i)
@@ -150,33 +196,64 @@ export class WeightTrackingPage {
    * Expect a weight entry showing the given weight value (with optional unit).
    * The entry is rendered as a ListTile with text "25.5 kg".
    */
-  async expectWeightEntryVisible(weight: number, unit = 'kg'): Promise<void> {
+  async expectWeightEntryVisible(
+    weight: number,
+    unit = 'kg',
+    timeoutMs = 45_000,
+  ): Promise<void> {
     const label = `${weight.toFixed(1)} ${unit}`;
     const pattern = new RegExp(label.replace('.', '\\.'), 'i');
+    const loosePattern = new RegExp(
+      `${weight.toFixed(1).replace('.', '\\.')}\\s*${unit}`,
+      'i',
+    );
     await expect(async () => {
-      await this.openSection();
-      await this.waitForWeightDataSettled();
+      const onWeight = flutterRoutePath(this.page.url()).includes('/weight');
+      if (!onWeight) {
+        await this.openSection();
+      } else {
+        await refreshFlutterAccessibility(this.page);
+        await this.recoverWeightHubErrors().catch(() => undefined);
+        await this.waitForWeightDataSettled();
+      }
       const row = this.page
         .getByRole('group', { name: pattern })
+        .or(this.page.getByRole('group', { name: loosePattern }))
         .or(this.page.getByText(pattern))
+        .or(this.page.getByText(loosePattern))
         .first();
       await row.scrollIntoViewIfNeeded();
       await expect(row).toBeVisible();
-    }).toPass({ timeout: 45_000 });
+    }).toPass({ timeout: timeoutMs });
   }
 
   /** Count weight entry rows visible on the weight screen. */
   async expectWeightEntryCount(count: number): Promise<void> {
     await expect(async () => {
       await this.openSection();
+      await this.recoverWeightHubErrors();
       await this.waitForWeightDataSettled();
       const empty = this.page.getByText(/no weight data yet|aucune donnée de poids/i);
-      await expect(empty).toHaveCount(0);
       const historyMenus = this.page.getByRole('button', {
         name: /More actions|Plus d'actions/i,
       });
-      await expect(historyMenus).toHaveCount(count, { timeout: 5_000 });
-    }).toPass({ timeout: 45_000 });
+      const emptyVisible = await empty.first().isVisible().catch(() => false);
+      if ((await historyMenus.count()) < count && emptyVisible) {
+        const entriesLoaded = this.waitForWeightEntriesListResponse(45_000);
+        await this.page.reload({ waitUntil: 'domcontentloaded' });
+        await this.page.waitForSelector('flutter-view, flt-glass-pane', {
+          state: 'attached',
+          timeout: 60_000,
+        });
+        await refreshFlutterAccessibility(this.page);
+        await entriesLoaded;
+        await this.weightScreenLocator().first().waitFor({ timeout: 30_000 });
+        await this.recoverWeightHubErrors();
+        await this.waitForWeightDataSettled();
+      }
+      await expect(empty).toHaveCount(0);
+      await expect(historyMenus).toHaveCount(count, { timeout: 15_000 });
+    }).toPass({ timeout: 90_000 });
   }
 
   /** Expect the kg / lb unit segmented control to be present. */

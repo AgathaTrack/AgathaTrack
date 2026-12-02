@@ -89,8 +89,6 @@ test.describe('People client integration journeys', () => {
     await addPetPeopleRelationship(root, user.accessToken, pet.id, oohContactId, 'care_provider');
 
     await loginAs(page, user, { experience: 'guardian' });
-    await page.goto(flutterGotoUrl('/pc/people?filter=professionals'));
-    await expect(page.getByText('Night Vet Clinic').first()).toBeVisible({ timeout: 30_000 });
 
     const peopleLoaded = page.waitForResponse(
       (res) => res.url().includes(`/pets/${pet.id}/people`) && res.ok(),

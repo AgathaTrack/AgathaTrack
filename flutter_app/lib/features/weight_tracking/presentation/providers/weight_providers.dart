@@ -78,8 +78,21 @@ final weightRepositoryProvider = Provider<WeightRepository>((ref) {
 
 class WeightEntriesNotifier
     extends FamilyAsyncNotifier<List<WeightEntry>, String> {
+  void _bindAuthRefetch() {
+    ref.listen<String?>(authProvider.select((auth) => auth.accessToken), (
+      String? previous,
+      String? next,
+    ) {
+      if (previous == next) return;
+      if (next != null && (previous == null || previous.isEmpty)) {
+        ref.invalidateSelf();
+      }
+    });
+  }
+
   @override
   Future<List<WeightEntry>> build(String arg) async {
+    _bindAuthRefetch();
     final repo = ref.read(weightRepositoryProvider);
     final auth = ref.read(authProvider);
     final token = auth.accessToken;

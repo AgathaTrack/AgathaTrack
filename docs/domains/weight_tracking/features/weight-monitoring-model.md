@@ -3,7 +3,7 @@ title: Weight monitoring model
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-08
+last_updated: 2026-12-02
 tags: [domain, weight_tracking, pet_care]
 domain: weight_tracking
 feature_id: weight-monitoring-model
@@ -85,3 +85,10 @@ Weights are still recorded on the hub or via deprecated API fields for legacy cl
 ## Deferred work
 
 Open rows: [/docs/debt/debt.md](/docs/debt/debt.md) (filter **Domain = weight_tracking**).
+
+## Decision log
+
+| ID | Decision |
+|----|----------|
+| WM-D-001 | `weightEntriesNotifierProvider` refetches when `accessToken` becomes available after an initial `token == null` build (same session-guard pattern as health entries). Prevents the weight hub and pet profile insight from sticking on an empty list after login. |
+| WM-D-002 | Weight hub history rows expose `weight_history_entry_<id>` semantics (button + `onTap`) so Playwright can open the edit sheet reliably on Flutter web. |

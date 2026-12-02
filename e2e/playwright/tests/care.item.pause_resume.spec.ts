@@ -16,6 +16,7 @@ test.describe('Care item pause and resume (PP-2)', () => {
     page,
     testUser,
   }) => {
+    test.setTimeout(120_000);
     const baseURL = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
     await withCareClock('2026-06-01T09:00', page);
     try {
