@@ -1,0 +1,43 @@
+name: Cursor API archive agent
+
+on:
+  workflow_dispatch:
+    inputs:
+      agent_id:
+        description: Cloud Agent id (bc-…)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  archive:
+    name: cursor-api-archive-agent
+    runs-on: ubuntu-latest
+    environment: automation
+    timeout-minutes: 5
+    steps:
+      - name: Archive agent (idempotent)
+        env:
+          CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
+          AGENT_ID: ${{ inputs.agent_id }}
+        run: |
+          set -euo pipefail
+          case "$AGENT_ID" in
+            bc-* ) ;;
+            * ) echo "FAIL: agent_id must start with bc-"; exit 1 ;;
+          esac
+          test -n "${CURSOR_API_KEY:-}" || { echo "FAIL: CURSOR_API_KEY empty"; exit 1; }
+          code=$(curl -sS -o /tmp/archive.json -w "%{http_code}" -X POST \
+            "https://api.cursor.com/v1/agents/${AGENT_ID}/archive" \
+            -H "Authorization: Bearer ${CURSOR_API_KEY}" \
+            -H "Content-Type: application/json")
+          echo "HTTP status: ${code}"
+          if [ "${code}" = "200" ] || [ "${code}" = "409" ]; then
+            head -c 500 /tmp/archive.json
+            echo
+            exit 0
+          fi
+          head -c 500 /tmp/archive.json
+          exit 1
