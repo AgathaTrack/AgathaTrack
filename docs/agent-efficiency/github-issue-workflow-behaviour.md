@@ -117,6 +117,10 @@ rule (PIPE-V2-D-TICK-001). The planned tick changes are in
 - **No launchable agent is a board-level error.** Ready, In progress resume, acceptance and scope relaunch report
   `no launchable agent (<row>) for issues #…` once per run and end the run red; nothing is written on the issues.
 
+### Event wakes (PIPE-V2-D-WAKE-001)
+
+A merged PR wakes the board through the completion of the **Agent PR merge handler** (`issue-agent-pr-merge.yml`, dispatched on `main` by `pull-request-relay.yml`), not through a direct `pull_request` trigger on the pipeline. The gate reconciles on `success`, `failure` and `timed_out` for a trusted run (workflow name and path, `workflow_dispatch`, `main`, this repository). It does not wake on `cancelled`, `skipped` or an unknown conclusion, and the scheduled sweeper (:11 and :41) recovers the missed reconciliation. A handler failure stays visible in Actions; the reconciliation itself never treats the handler's result as evidence of delivery. Full wake sources and policy: the workflow paragraph in [github-issue-workflow-operations.md](./github-issue-workflow-operations.md).
+
 ### Delivery contract
 
 A delivery agent, whatever the method, must:
