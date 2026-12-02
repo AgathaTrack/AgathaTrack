@@ -78,10 +78,16 @@ export class PeoplePage {
   }
 
   private async openPeopleEditForVet(name: string): Promise<void> {
-    const vetId = await this.resolveVetIdByName(name);
+    const token = await readAccessTokenFromPage(this.page);
+    const contactId = await getPeopleContactIdForVetName(this.baseURL(), token, name);
     await dismissConsentBannerIfPresent(this.page);
-    await this.openVetEditRoute(vetId);
-    await this.waitForVetFormLoaded();
+    await this.page.goto(flutterGotoUrl(`/pc/people/${contactId}/edit`));
+    await waitForFlutterRoutePattern(
+      this.page,
+      /\/pc\/people\/[^/]+\/edit/,
+      30_000,
+    );
+    await this.expectFormLoaded();
   }
 
   /** Person detail Overview tab: one merged semantics node carries "Phone" and the digits (R-038). */
