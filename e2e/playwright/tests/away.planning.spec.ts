@@ -10,7 +10,6 @@ import { test, loginAs } from '../fixtures/auth.fixture';
 import { AwayPlanningPage } from '../pages/away-planning.page';
 import { GuardianDashboardPage } from '../pages/guardian-dashboard.page';
 import { createPet, createPlannedAbsence, signupUser } from '../support/api';
-import { flutterGotoUrl, refreshFlutterAccessibility } from '../support/flutter';
 
 const baseURL = () => process.env.E2E_BASE_URL ?? 'http://localhost:3000';
 
