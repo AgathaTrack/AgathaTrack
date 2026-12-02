@@ -3,7 +3,7 @@ title: Pr Review Cost Efficiency
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-30
+last_updated: 2026-12-02
 tags: [agent-efficiency, policy, actions-cost]
 ---
 # PR review & cost efficiency
@@ -110,6 +110,65 @@ Automated **implementation** launches (pipeline v2 `cursor-a`, execute-plan work
 
 ---
 
+## Weekly usage report
+
+Agent spend is measured from the Cursor usage export and the repo's PRs for the same window, so every later cost change
+has a baseline. Tokens only: the export has no cost (every row says `Included`).
+
+**Script:** `scripts/agent_usage_report.js` (logic in `scripts/lib/agent_usage_*.js`, facade `scripts/lib/agent_usage_report_lib.js`).
+Tests: `scripts/lib/agent_usage_report_lib.test.js`, run by `./scripts/pre-push-changed.sh` (synthetic data only).
+
+**Inputs**
+
+| Input | Where it comes from |
+|-------|---------------------|
+| Usage CSV (required) | Export the usage events CSV from the Cursor dashboard for the 7-day window. Columns: Date, Cloud Agent ID, Automation ID, Kind, Model, Max Mode, Input (w/ Cache Write), Input (w/o Cache Write), Cache Read, Output Tokens, Total Tokens, Cost. Rows with an empty Cloud Agent ID are IDE/local. The file lists agent IDs: keep it out of git. |
+| PRs (optional) | `--fetch-prs` runs `gh api` REST search for PRs created in the CSV's day range (`--from`/`--to` override it). Or `--prs <file.json>` with a saved search result. No `gh pr` and no GraphQL. |
+| Previous report (optional) | The `--json` output of last week's run. Adds per-metric deltas (section 9). |
+
+**Weekly run** (a human runs this; nothing is scheduled):
+
+```bash
+node scripts/agent_usage_report.js \
+  --csv ~/reports/cursor-usage-2026-12-02.csv \
+  --fetch-prs \
+  --previous ~/reports/usage-2026-11-25.json \
+  --out ~/reports/usage-2026-12-02.md
+```
+
+With `--out`, the JSON goes next to the Markdown (`usage-2026-12-02.json`). Keep it: it is next week's `--previous` input.
+Without `--out`, Markdown goes to stdout and JSON is written only with `--json`.
+
+**Sections:** Flags · 1 Totals (token shares and tokens per day) · 2 By model (fast-SKU hard flag; any other model is flagged) ·
+3 By agent (median gap, cumulative share) · 4 Event size buckets (every event of 10M or more) · 5 Idle wakes (output under
+1,000 tokens; timer pollers) · 6 Launch bursts (4 or more new agents within 15 minutes) · 7 Concurrency (distinct cloud agents per
+UTC hour) · 8 Pull requests (outcomes, tokens per merged PR, categories, near-duplicate titles) · 9 Baseline (metrics table, deltas
+with `--previous`) · Data notes.
+
+**Heuristics:** timer pollers (10 or more idle wakes with a median gap of 25 to 35 minutes), launch bursts, PR categories (title
+keywords) and near-duplicate titles (token Jaccard of 0.6 or more, after dropping `(#123)` and `Refs ...`). The report says so
+where they appear. Treat them as leads, not verdicts.
+
+**Baseline: 26 Nov to 2 Dec 2026** (one-off analysis of the 7-day export. Re-run the script on that CSV to confirm these figures):
+
+| Metric | Value |
+|--------|-------|
+| Events | 775 |
+| Tokens | 1,663,063,599 |
+| Groups | 219: 218 cloud agents plus one empty-ID group |
+| Tokens per day (M) | 11-26 239.5 · 11-27 221.0 · 11-28 76.4 · 11-29 292.2 · 11-30 293.2 · 12-01 481.6 · 12-02 59.1 |
+| `composer-2.5-fast` | 111 events, 256.3M tokens (15.4%); none after 2026-11-30 00:24 UTC |
+| Events of 10M or more | 22 events, 23.3% of tokens |
+| Events of 1M or more | about 88% of tokens |
+| Idle wakes (output under 1k) | 188 events, 59.4M tokens (3.6%) |
+| Cache reads / output | about 83% / about 0.2% of tokens |
+| PRs created | 223 (about 204 merged) |
+
+Compare later weeks with this table and with `--previous`. Cache reads dominate tokens, so a week-on-week change in total
+tokens or in the 10M-or-more share is the number to watch, not output tokens.
+
+---
+
 ## GitHub Actions minutes (Linux runners)
 
 Copilot credits and Actions minutes are separate meters. Levers: batch pushes, integration programmes, merge-lease, ≤4 open `cursor/**` PRs with full CI — autonomous-pr-policy § CI cost.
@@ -131,6 +190,7 @@ Copilot credits and Actions minutes are separate meters. Levers: batch pushes, i
 | AEC-D-011 | Create-Agent API defaults omitted `fast` to true for `composer-2.5`; POST must send `model.params: [{ id: "fast", value: "false" }]` or usage bills `composer-2.5-fast` while GET metadata can still look like non-fast (Cursor forum 2026-06) | Live |
 | AEC-D-012 | After AEC-D-011, fail-closed GET when `originalModelName` never appeared aborted every pipeline v2 Cursor doorbell (`doorbell-failed:cursor-a`, issue #2478). Pin fallback accepts only when both GETs succeeded, POST/GET expose no fast hints, every non-empty model hint equals `composer-2.5`, and `originalModelName` never appeared after polling; refuse wrong SKU, failed GETs, and fast metadata | Live |
 | AEC-D-013 | `execute-plan-scope.yml` runs on `pull_request` + `pull_request_review` (not `pull_request_target`) so forbidden-path gating and owner-ack re-runs survive GitHub's 2026-12-02 public-repo block. Runner still checks out trusted `main`; owner **APPROVING** review remains the ack path. Same-repo integrity relies on Guard-rail CODEOWNERS ruleset on `.github/` ([#2478](https://github.com/AgathaTrack/AgathaTrack/issues/2478) Phase 3) — agents must not weaken scope workflow YAML without owner review | Live |
+| AEC-D-014 | Weekly usage report is tokens-only, run by a human from the Cursor usage CSV plus PRs; no scheduled workflow. Heuristics are labelled in the output. Baseline table: §Weekly usage report | Live |
 
 ---
 

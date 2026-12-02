@@ -225,6 +225,7 @@ run_governance() {
   node --test scripts/validate_eslint.test.js
   node --test scripts/lib/env_proxy_reexec.test.js
   node --test scripts/lib/env_proxy_agent_clis.test.js
+  node --test scripts/lib/agent_usage_report_lib.test.js
   run_prepush_gate issue-pipeline-v2-tests
   node --test scripts/db/normalize-schema-dump.test.js
   node --test scripts/db/regenerate-canonical.test.js
