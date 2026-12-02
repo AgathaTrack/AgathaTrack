@@ -19,6 +19,9 @@ CI_SCOPE_ONLY_DOCS=true
 CI_SCOPE_HAS_PET_PROFILE=false
 CI_SCOPE_SERVER_LOCK_CHANGED=false
 CI_SCOPE_E2E_LOCK_CHANGED=false
+# Fail-closed marker: set when scope evidence is missing or unclassifiable (see ci_scope_mark_unknown).
+CI_SCOPE_UNKNOWN=false
+CI_SCOPE_UNKNOWN_REASON=""
 
 # Flutter CI shards live in flutter_app/test/ci_shards.json (scripts/ci/flutter-shards.mjs).
 # When the Flutter stack runs, every shard runs (batched shards make a full run ~ one shard
@@ -40,6 +43,18 @@ ci_scope_reset() {
   CI_SCOPE_HAS_PET_PROFILE=false
   CI_SCOPE_SERVER_LOCK_CHANGED=false
   CI_SCOPE_E2E_LOCK_CHANGED=false
+  CI_SCOPE_UNKNOWN=false
+  CI_SCOPE_UNKNOWN_REASON=""
+}
+
+# Fail-closed: scope evidence is missing or unclassifiable, so the full stack must run.
+# Never call this to narrow a profile; it only ever adds validation.
+ci_scope_mark_unknown() {
+  CI_SCOPE_FORCE_FULL=true
+  CI_SCOPE_UNKNOWN=true
+  if [[ -z "$CI_SCOPE_UNKNOWN_REASON" ]]; then
+    CI_SCOPE_UNKNOWN_REASON="$1"
+  fi
 }
 
 ci_scope_is_doc_path() {
@@ -50,7 +65,20 @@ ci_scope_is_doc_path() {
     || [[ "$f" == replit.md ]] \
     || [[ "$f" == CONTRIBUTING.md ]] \
     || [[ "$f" == DEPLOYMENT* ]] \
-    || [[ "$f" == .github/pull_request_template.md ]]
+    || [[ "$f" == .github/pull_request_template.md ]] \
+    || [[ "$f" != */* && "$f" == *.md ]]
+}
+
+# Tooling that reaches no application build, test or deploy input. Unlisted paths are unknown
+# and force the full stack (ci_scope_classify_path default arm). Keep this list short and explicit.
+ci_scope_is_tooling_path() {
+  local f="$1"
+  [[ "$f" == scripts/* ]] \
+    || [[ "$f" == .github/scripts/* ]] \
+    || [[ "$f" == .github/ISSUE_TEMPLATE/* ]] \
+    || [[ "$f" == .github/pipeline-agents.json ]] \
+    || [[ "$f" == .github/execute-plan.config.json ]] \
+    || [[ "$f" == .claude/* ]]
 }
 
 ci_scope_classify_path() {
@@ -68,6 +96,11 @@ ci_scope_classify_path() {
     server/config/security.js|server/config/jwtSecret.js|server/config/*)
       CI_SCOPE_FORCE_FULL=true
       CI_SCOPE_HAS_SERVER_CONFIG=true
+      ;;
+    server/package-lock.json)
+      # Must precede server/* (first match wins) — a dependency change always runs the full stack.
+      CI_SCOPE_SERVER_LOCK_CHANGED=true
+      CI_SCOPE_FORCE_FULL=true
       ;;
     server/routes/*)
       CI_SCOPE_HAS_SERVER_ROUTES=true
@@ -128,9 +161,12 @@ ci_scope_classify_path() {
       # ESLint ratchet inputs (F-20) — must keep run_backend=true so the lint job runs
       CI_SCOPE_HAS_SERVER_SCRIPTS=true
       ;;
-    server/package-lock.json)
-      CI_SCOPE_SERVER_LOCK_CHANGED=true
-      CI_SCOPE_FORCE_FULL=true
+    *)
+      # Unclassified path (e.g. flutter_app/web, flutter_app/assets, shared/): not known to be
+      # narrow, so it must not reach a reduced profile. Docs and tooling are known-narrow.
+      if ! ci_scope_is_doc_path "$f" && ! ci_scope_is_tooling_path "$f"; then
+        ci_scope_mark_unknown "unclassified path: $f"
+      fi
       ;;
   esac
 }
