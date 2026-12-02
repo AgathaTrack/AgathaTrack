@@ -10,7 +10,6 @@ import { test, loginAs } from '../fixtures/auth.fixture';
 import { AwayPlanningPage } from '../pages/away-planning.page';
 import { GuardianDashboardPage } from '../pages/guardian-dashboard.page';
 import { createPet, createPlannedAbsence, signupUser } from '../support/api';
-import { flutterGotoUrl, refreshFlutterAccessibility } from '../support/flutter';
 
 const baseURL = () => process.env.E2E_BASE_URL ?? 'http://localhost:3000';
 
@@ -83,10 +82,8 @@ test.describe('Away planning', () => {
     await loginAs(page, user, { experience: 'guardian' });
 
     const away = new AwayPlanningPage(page);
-    await page.goto(flutterGotoUrl(`/pc/away/${absence.id}/pets/${pet.id}`));
-    await refreshFlutterAccessibility(page);
-
-    await away.expectPetAwayPlanScreen('PlanPet');
+    await away.openPetAwayPlan(absence.id, pet.id);
+    await away.expectPetAwayPlanScreen('PlanPet', pet.id);
     await away.expectWhoIsCaringSection();
     await away.expectPetCarerRow(pet.id, 'PlanPet', 'No carer assigned');
   });
