@@ -504,8 +504,14 @@ export class PetListPage {
     await dismissConsentBannerIfPresent(this.page);
     await this.page.reload();
     await refreshFlutterAccessibility(this.page);
-    await waitForFlutterRoutePattern(this.page, /^\/pc\/home(?:\?|$)/, 45_000);
+    // Post-reload route may briefly land on `/pc/onboarding` before skip → home (D-GUARDIAN-FTUE).
+    await waitForFlutterRoutePattern(
+      this.page,
+      /^\/pc\/(?:home|onboarding)(?:\?|$)/,
+      45_000,
+    );
     await skipGuardianOnboardingIfPresent(this.page);
+    await waitForFlutterRoutePattern(this.page, /^\/pc\/home(?:\?|$)/, 45_000);
     await this.expectLoaded();
   }
 

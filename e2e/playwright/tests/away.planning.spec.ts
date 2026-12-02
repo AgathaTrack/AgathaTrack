@@ -83,10 +83,8 @@ test.describe('Away planning', () => {
     await loginAs(page, user, { experience: 'guardian' });
 
     const away = new AwayPlanningPage(page);
-    await page.goto(flutterGotoUrl(`/pc/away/${absence.id}/pets/${pet.id}`));
-    await refreshFlutterAccessibility(page);
-
-    await away.expectPetAwayPlanScreen('PlanPet');
+    await away.openPetAwayPlan(absence.id, pet.id);
+    await away.expectPetAwayPlanScreen('PlanPet', pet.id);
     await away.expectWhoIsCaringSection();
     await away.expectPetCarerRow(pet.id, 'PlanPet', 'No carer assigned');
   });

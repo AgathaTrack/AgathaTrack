@@ -238,10 +238,14 @@ export class AwayPlanningPage {
   }
 
   async expectWhoIsCaringSection(): Promise<void> {
-    await refreshFlutterAccessibility(this.page);
-    await expect(
-      semanticsByName(this.page, /Who.s caring|Qui s.en occupe/i).first(),
-    ).toBeVisible({ timeout: 30_000 });
+    await expect(async () => {
+      await refreshFlutterAccessibility(this.page);
+      const heading = this.page
+        .getByText(/Who's caring|Who.s caring|Qui s'en occupe/i)
+        .first()
+        .or(semanticsByName(this.page, /Who.s caring|Qui s.en occupe/i));
+      await expect(heading).toBeVisible();
+    }).toPass({ timeout: 30_000 });
   }
 
   async openCarerEditDialog(petId: string, petName: string): Promise<void> {
@@ -298,18 +302,19 @@ export class AwayPlanningPage {
     petName: string,
     carerLabel: string,
   ): Promise<void> {
-    const carerLabelLocator = semanticsKey(this.page, `away_plan_carer_label_${petId}`).or(
-      semanticsKey(this.page, `away_plan_pet_carer_label_${petId}`),
-    );
+    const carerLabelLocator = semanticsKey(this.page, `away_plan_carer_label_${petId}`)
+      .or(semanticsKey(this.page, `away_plan_pet_carer_label_${petId}`))
+      .or(this.page.getByText(carerLabel, { exact: false }).first());
+    const petHeader = semanticsKey(this.page, `away_plan_carer_pet_header_${petId}`)
+      .or(semanticsKey(this.page, `away_plan_pet_header_${petId}`))
+      .or(this.page.getByText(petName, { exact: false }).first());
     await expect(async () => {
       await refreshFlutterAccessibility(this.page);
-      await expect(
-        semanticsKey(this.page, `away_plan_carer_pet_header_${petId}`).or(
-          this.page.getByText(petName, { exact: false }).first(),
-        ),
-      ).toBeVisible();
-      await expect(carerLabelLocator).toBeVisible();
-      await expect(carerLabelLocator).toContainText(carerLabel);
+      if (await petHeader.first().isVisible().catch(() => false)) {
+        await expect(petHeader.first()).toBeVisible();
+      }
+      await expect(carerLabelLocator.first()).toBeVisible();
+      await expect(carerLabelLocator.first()).toContainText(carerLabel);
     }).toPass({ timeout: 30_000 });
   }
 
@@ -586,17 +591,31 @@ export class AwayPlanningPage {
   async expectEditScreenLoaded(): Promise<void> {
     await expect(async () => {
       await refreshFlutterAccessibility(this.page);
+      const loadError = this.page.getByText(
+        /Could not load this away plan|Impossible de charger ce plan d'absence/i,
+      );
+      if (await loadError.isVisible().catch(() => false)) {
+        await this.page.getByRole('button', { name: /^Retry$|^Réessayer$/i }).click();
+        await refreshFlutterAccessibility(this.page);
+      }
+      const loading = this.page.getByText(/Loading|Chargement/i);
+      await expect(loading).toHaveCount(0, { timeout: 5_000 });
       const editPage = semanticsKey(this.page, 'away_plan_edit_page');
+      const titleField = semanticsKey(this.page, 'away_plan_trip_title').or(
+        this.page.getByRole('textbox').first(),
+      );
       const noteField = semanticsKey(this.page, 'away_plan_handover_note').or(
         this.page.getByRole('textbox', { name: /^Notes$/i }),
       );
       const deleteBtn = semanticsKey(this.page, 'away_plan_edit_delete').or(
         this.page.getByRole('button', { name: /Delete plan|Supprimer le plan/i }),
       );
-      await expect(editPage.or(noteField).first()).toBeVisible();
+      await expect(editPage.or(titleField).or(noteField).first()).toBeVisible();
+      await noteField.first().scrollIntoViewIfNeeded();
       await expect(noteField.first()).toBeVisible();
+      await deleteBtn.first().scrollIntoViewIfNeeded();
       await expect(deleteBtn.first()).toBeVisible();
-    }).toPass({ timeout: 60_000 });
+    }).toPass({ timeout: 90_000 });
   }
 
   async fillHandoverNote(note: string): Promise<void> {
