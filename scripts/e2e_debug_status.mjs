@@ -51,6 +51,18 @@ function ghJson(args) {
   return text ? JSON.parse(text) : null;
 }
 
+/**
+ * List endpoint over every page. `--slurp` returns one array per page; flatten them so a
+ * remedial PR on page 2+ is never missed.
+ */
+function ghPagedArray(path) {
+  const pages = ghJson(['api', '--paginate', '--slurp', path]);
+  if (!Array.isArray(pages)) {
+    return [];
+  }
+  return pages.flatMap((page) => (Array.isArray(page) ? page : []));
+}
+
 function ghTry(args) {
   const result = spawnSync('gh', args, { cwd: repoRoot, encoding: 'utf8' });
   return {
@@ -283,9 +295,12 @@ export function decideRemedialPrAction({ preflight, force = false, join = false 
   if (preflight.reason === 'join_existing_remedial_pr') {
     return { action: 'join', exit_code: 0 };
   }
-  if (join && preflight.safe_to_start) {
-    // --join names a PR to join; with none open there is nothing to join, so refuse rather than create.
-    return { action: 'refuse', exit_code: 2, reason: 'no_open_remedial_pr_to_join' };
+  if (join) {
+    // --join never creates: a forced create would POST with no title or body.
+    if (preflight.safe_to_start) {
+      return { action: 'refuse', exit_code: 2, reason: 'no_open_remedial_pr_to_join' };
+    }
+    return { action: 'refuse', exit_code: 2, reason: preflight.reason };
   }
   if (preflight.safe_to_start || force) {
     return { action: 'create', exit_code: 0 };
@@ -412,8 +427,7 @@ export function evaluatePreflight(input) {
 
 /** Open PRs into main, via REST (gh pr list is GraphQL and refused in Claude Code sessions). */
 function listOpenMainPrs() {
-  const prs = ghJson(['api', `${REPO}/pulls?state=open&base=main&per_page=100`]);
-  return Array.isArray(prs) ? prs.map(toPrSummary) : [];
+  return ghPagedArray(`${REPO}/pulls?state=open&base=main&per_page=100`).map(toPrSummary);
 }
 
 export function findOpenRemedialPrs() {
@@ -426,7 +440,7 @@ function findOpenE2eTouchingPrs() {
     if (isRemedialBranch(pr.headRefName)) {
       continue;
     }
-    const files = ghJson(['api', `${REPO}/pulls/${pr.number}/files?per_page=100`]);
+    const files = ghPagedArray(`${REPO}/pulls/${pr.number}/files?per_page=100`);
     if (prTouchesE2eFiles(files)) {
       touching.push(pr);
     }
@@ -469,18 +483,12 @@ function collectPreflightContext() {
 }
 
 function issueHasSessionStartComment(issueNumber) {
-  const comments = ghJson(['api', `${REPO}/issues/${issueNumber}/comments?per_page=100`]);
-  if (!Array.isArray(comments)) {
-    return false;
-  }
+  const comments = ghPagedArray(`${REPO}/issues/${issueNumber}/comments?per_page=100`);
   return comments.some((comment) => (comment.body || '').includes(SESSION_START_MARKER));
 }
 
 function findBusyE2eDebugIssues() {
-  const issues = ghJson(['api', `${REPO}/issues?state=open&labels=busy&per_page=100`]);
-  if (!Array.isArray(issues)) {
-    return [];
-  }
+  const issues = ghPagedArray(`${REPO}/issues?state=open&labels=busy&per_page=100`);
   return issues
     .filter((issue) => !issue.pull_request)
     .map((issue) => ({

@@ -231,6 +231,19 @@ function decideCreate({ openPrs, remedialBranch, join = false, force = false, bu
 }
 
 {
+  // --join --force with nothing open: still refused, never a create with no title or body.
+  const decision = decideCreate({
+    openPrs: [],
+    remedialBranch: 'cursor/preuat-fix-aaaaaaaa-6bba',
+    join: true,
+    force: true,
+    busyIssues: [],
+  });
+  assert.equal(decision.action, 'refuse');
+  assert.equal(decision.reason, 'no_open_remedial_pr_to_join');
+}
+
+{
   // First failure in a session: nothing open, so a PR is created.
   const decision = decideCreate({
     openPrs: [],
