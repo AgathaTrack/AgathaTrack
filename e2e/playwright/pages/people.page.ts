@@ -862,11 +862,19 @@ export class PeoplePage {
   // ── Add / edit form (from retired vet-form.page.ts) ─────────────────────
 
   async expectFormLoaded(): Promise<void> {
-    await this.page
+    const nameField = this.page
       .getByLabel(/^Name$/i)
-      .or(this.page.getByRole('textbox', { name: 'Name *' }))
-      .first()
-      .waitFor({ timeout: 30_000 });
+      .or(this.page.getByRole('textbox', { name: 'Name *' }));
+    await expect(async () => {
+      await dismissConsentBannerIfPresent(this.page);
+      await waitForFlutterRoutePattern(
+        this.page,
+        /\/pc\/people\/[^/]+\/edit|\/pc\/vets\/edit\//,
+        30_000,
+      );
+      await refreshFlutterAccessibility(this.page);
+      await nameField.first().waitFor({ state: 'visible', timeout: 10_000 });
+    }).toPass({ timeout: 60_000 });
   }
 
   async fillName(name: string): Promise<void> {

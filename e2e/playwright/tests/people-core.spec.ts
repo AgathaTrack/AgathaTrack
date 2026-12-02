@@ -143,7 +143,6 @@ test.describe('People core journeys @people', () => {
     const before = (await getPeopleContacts(baseURL(), user.accessToken)).find(
       (c) => c.id === contactId,
     );
-    await people.openVetDetail('Dr. Before');
     await page.goto(flutterGotoUrl(`/pc/people/${contactId}/edit`));
     await people.expectFormLoaded();
     await people.fillName('Dr. After');
