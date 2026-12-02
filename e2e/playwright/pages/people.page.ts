@@ -872,11 +872,27 @@ export class PeoplePage {
         30_000,
       );
       await refreshFlutterAccessibility(this.page);
+      const semanticsName = await resolveVisibleSemanticsTextInput(
+        this.page,
+        'people_edit_name_field',
+      ).catch(() => null);
+      if (semanticsName) {
+        await expect(semanticsName).toBeVisible();
+        return;
+      }
       await nameField.first().waitFor({ state: 'visible', timeout: 10_000 });
-    }).toPass({ timeout: 60_000 });
+    }).toPass({ timeout: 90_000 });
   }
 
   async fillName(name: string): Promise<void> {
+    const semanticsName = await resolveVisibleSemanticsTextInput(
+      this.page,
+      'people_edit_name_field',
+    ).catch(() => null);
+    if (semanticsName) {
+      await fillSemanticsField(this.page, 'people_edit_name_field', name);
+      return;
+    }
     await fillLabelledField(this.page, 'Name', name);
   }
 

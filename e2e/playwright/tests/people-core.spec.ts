@@ -135,6 +135,7 @@ test.describe('People core journeys @people', () => {
 
     const people = new PeoplePage(page);
     await people.expectLoaded();
+    await people.ensureHubContactListed('Dr. Before');
     const contactId = await getPeopleContactIdForVetName(
       baseURL(),
       user.accessToken,
@@ -143,7 +144,7 @@ test.describe('People core journeys @people', () => {
     const before = (await getPeopleContacts(baseURL(), user.accessToken)).find(
       (c) => c.id === contactId,
     );
-    await page.goto(flutterGotoUrl(`/pc/people/${contactId}/edit`));
+    await people.clickEditVet('Dr. Before');
     await people.expectFormLoaded();
     await people.fillName('Dr. After');
     await people.saveForm();
