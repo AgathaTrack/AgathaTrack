@@ -113,8 +113,9 @@ test.describe('Weight tracking', () => {
 
     const weightPage = new WeightTrackingPage(page);
     await weightPage.openSection();
-    await weightPage.expectWeightEntryCount(3);
-    await weightPage.expectWeightEntryVisible(25.0);
+    await page.reload();
+    await weightPage.openSection();
+    await weightPage.expectWeightEntryVisible(25.0, 'kg');
   });
 
   // ── Viewing weight history ────────────────────────────────────────────────

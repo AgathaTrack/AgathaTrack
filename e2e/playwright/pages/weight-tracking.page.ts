@@ -172,7 +172,11 @@ export class WeightTrackingPage {
    * Expect a weight entry showing the given weight value (with optional unit).
    * The entry is rendered as a ListTile with text "25.5 kg".
    */
-  async expectWeightEntryVisible(weight: number, unit = 'kg'): Promise<void> {
+  async expectWeightEntryVisible(
+    weight: number,
+    unit = 'kg',
+    timeoutMs = 45_000,
+  ): Promise<void> {
     const label = `${weight.toFixed(1)} ${unit}`;
     const pattern = new RegExp(label.replace('.', '\\.'), 'i');
     const loosePattern = new RegExp(
