@@ -129,6 +129,22 @@ psql_pg "select 1 from pg_database where datname='agatha_db'" | grep -q 1 || psq
 if [ -d AgathaTrack ]; then (cd AgathaTrack && APP_ENV=development ./e2e/scripts/bootstrap-db.sh); fi
 ```
 
+## Archive idle Cloud Agents
+
+Stale **IDLE** / **ERROR** agents keep billing on subscription/timer wakes (~200k+ tokens per wake on long transcripts). After a programme reaches **In Main**, remedial handoff, or any **≥ 5M token** turn, archive finished agents instead of leaving them in the list.
+
+Add a **Cursor User API key** (dashboard → API Keys) to **Cloud Agents → Secrets** as `CURSOR_API_KEY` (same name as execute-plan automation).
+
+```bash
+# Preview AgathaTrack idle agents (excludes RUNNING)
+node scripts/cursor_archive_idle_agents.js --dry-run --exclude-bc <current-bc-id>
+
+# Archive (reversible via POST /v1/agents/{id}/unarchive)
+node scripts/cursor_archive_idle_agents.js --apply --exclude-bc <current-bc-id>
+```
+
+Use `--ids-file` when you already have a bc-id list (for example after exporting from the usage investigation). Policy: [`pr-review-cost-efficiency.md`](../agent-efficiency/pr-review-cost-efficiency.md) §Cloud Agent session lifetime.
+
 ## Rebuild after a toolchain bump
 
 The Flutter SDK is baked into the image via `.cursor/Dockerfile` (`FLUTTER_VERSION=3.44.0`). After a toolchain bump,
