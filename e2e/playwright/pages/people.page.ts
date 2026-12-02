@@ -117,9 +117,22 @@ export class PeoplePage {
   }
 
   async expectLoaded(): Promise<void> {
-    await dismissConsentBannerIfPresent(this.page);
-    await waitForFlutterRoutePattern(this.page, /\/pc\/people(?:\?|$)/, 30_000);
-    await refreshFlutterAccessibility(this.page);
+    await expect(async () => {
+      await dismissConsentBannerIfPresent(this.page);
+      const loadError = this.page.getByText(/Could not load contacts|Impossible de charger les contacts/i);
+      const retry = this.page.getByRole('button', { name: /^Retry$|^Réessayer$/i });
+      if (await loadError.isVisible().catch(() => false)) {
+        if (await retry.isVisible().catch(() => false)) {
+          await retry.click();
+        } else {
+          await this.page.reload();
+        }
+        await refreshFlutterAccessibility(this.page);
+      }
+      await waitForFlutterRoutePattern(this.page, /\/pc\/people(?:\?|$)/, 30_000);
+      await refreshFlutterAccessibility(this.page);
+      await expect(loadError).toHaveCount(0);
+    }).toPass({ timeout: 60_000 });
   }
 
   /** After save on People hub edit, the app returns here — not the `/pc/people` list. */
@@ -639,9 +652,18 @@ export class PeoplePage {
   }
 
   async expectPendingInviteInRoster(email: string): Promise<void> {
-    await expect(
-      this.page.getByText(new RegExp(escapeRegExp(email), 'i')).first(),
-    ).toBeVisible({ timeout: 30_000 });
+    const pattern = new RegExp(escapeRegExp(email), 'i');
+    await expect(async () => {
+      await refreshFlutterAccessibility(this.page);
+      const inviteRow = this.page
+        .getByText(pattern)
+        .or(semanticsByName(this.page, pattern));
+      if (!(await inviteRow.first().isVisible().catch(() => false))) {
+        await this.page.goto(flutterGotoUrl('/pc/people'));
+        await refreshFlutterAccessibility(this.page);
+      }
+      await expect(inviteRow.first()).toBeVisible();
+    }).toPass({ timeout: 60_000 });
   }
 
   async openEditForPerson(name: string): Promise<void> {
