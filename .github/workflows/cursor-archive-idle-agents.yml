@@ -1,0 +1,38 @@
+name: Archive idle Cloud Agents
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Archive agents (false = dry-run only)
+        type: boolean
+        default: false
+      exclude_bc:
+        description: bc id to exclude (current run)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  archive-idle:
+    name: cursor-archive-idle-agents
+    runs-on: ubuntu-latest
+    environment: automation
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: { node-version: 22 }
+      - name: Archive idle AgathaTrack agents
+        env:
+          CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
+          ARCHIVE_APPLY: ${{ inputs.apply }}
+          ARCHIVE_EXCLUDE_BC: ${{ inputs.exclude_bc }}
+        run: |
+          set -euo pipefail
+          MODE="--dry-run"
+          if [ "${ARCHIVE_APPLY}" = "true" ]; then
+            MODE="--apply"
+          fi
+          node scripts/cursor_archive_idle_agents.js "$MODE" --exclude-bc "$ARCHIVE_EXCLUDE_BC"
