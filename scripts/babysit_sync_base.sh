@@ -13,13 +13,26 @@
 # With --pr, the script first checks out the PR head branch (fast-forwarding it to origin when it is behind),
 # then checks, rebases and pushes that branch. It never rebases or pushes whichever branch happens to be checked out.
 #
-# Exit codes: 0 up to date (or rebase ok), 1 behind (--check / --no-rebase), 2 usage/error, 3 rebase conflict
+# Exit codes: 0 up to date (or rebase ok), 1 behind (--check / --no-rebase), 2 usage or precondition failure
+#             (dirty tree, wrong branch), 3 rebase conflict (left in progress for a person), 4 transient
+#             infrastructure failure (gh/git fetch or push failed; the caller may retry).
+# Every failure also prints `babysit_sync_base: failure_class=<class>` on stderr so callers can branch on it:
+#   dirty_tree | wrong_branch | rebase_conflict | transient
+# Nothing here aborts a conflicted rebase or discards changes; a person resolves those (GH-04a).
 set -euo pipefail
 
 # Operate on the checkout the caller is in (git toplevel of cwd), not the checkout that holds this script.
 # Before this, a run from another worktree compared the script's own checkout and reported a false "behind".
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
+
+fail() {
+  local class="$1" code="$2"
+  shift 2
+  echo "babysit_sync_base: $*" >&2
+  echo "babysit_sync_base: failure_class=$class" >&2
+  exit "$code"
+}
 
 BASE="main"
 REBASE=true
@@ -82,27 +95,44 @@ if [[ -n "$PR" ]]; then
     echo "babysit_sync_base: gh is required for --pr" >&2
     exit 2
   fi
-  IFS=$'\t' read -r BASE HEAD_BRANCH < <(gh pr view "$PR" --json baseRefName,headRefName --jq '[.baseRefName, .headRefName] | @tsv')
+  if ! PR_META="$(gh pr view "$PR" --json baseRefName,headRefName --jq '[.baseRefName, .headRefName] | @tsv')"; then
+    fail transient 4 "gh pr view failed for $PR"
+  fi
+  IFS=$'\t' read -r BASE HEAD_BRANCH <<<"$PR_META"
 fi
 
 # Switch to the PR head so every later step (compare, rebase, push) acts on the PR's branch.
 # Refuses rather than guessing: a dirty tree, or a local branch with commits origin does not have.
+# Classify a remote branch before fetching: an absent ref is permanent (wrong_branch); a failed
+# ls-remote (network, auth, API) is transient. Without this split, a missing branch fails the
+# fetch and is retried as if the remote were down.
+require_remote_branch() {
+  local branch="$1" rc=0
+  git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1 || rc=$?
+  case "$rc" in
+    0) return 0 ;;
+    2) fail wrong_branch 2 "origin/$branch does not exist on the remote" ;;
+    *) fail transient 4 "could not query origin for $branch (ls-remote exit $rc)" ;;
+  esac
+}
+
 checkout_pr_head() {
   local head="$1"
   local current
   current="$(git branch --show-current)"
   if [[ -n "$(git status --porcelain)" ]]; then
     if [[ "$current" == "$head" ]]; then
-      echo "babysit_sync_base: working tree not clean — cannot sync PR head $head" >&2
+      fail dirty_tree 2 "working tree not clean — cannot sync PR head $head"
     else
-      echo "babysit_sync_base: working tree not clean — cannot switch from ${current:-detached HEAD} to PR head $head" >&2
+      fail dirty_tree 2 "working tree not clean — cannot switch from ${current:-detached HEAD} to PR head $head"
     fi
-    exit 2
   fi
-  git fetch origin "$head" --quiet
+  require_remote_branch "$head"
+  if ! git fetch origin "$head" --quiet; then
+    fail transient 4 "fetch of origin/$head failed"
+  fi
   if ! git rev-parse --verify "origin/$head" >/dev/null 2>&1; then
-    echo "babysit_sync_base: origin/$head not found after fetch" >&2
-    exit 2
+    fail wrong_branch 2 "origin/$head not found after fetch"
   fi
   if [[ "$current" != "$head" ]]; then
     if git rev-parse --verify --quiet "refs/heads/$head" >/dev/null; then
@@ -118,8 +148,7 @@ checkout_pr_head() {
     git merge --ff-only --quiet "origin/$head"
     return 0
   fi
-  echo "babysit_sync_base: local $head has commits that origin/$head does not (or has diverged) — push or reconcile before syncing" >&2
-  exit 2
+  fail wrong_branch 2 "local $head has commits that origin/$head does not (or has diverged) — push or reconcile before syncing"
 }
 
 if [[ -n "$PR" ]]; then
@@ -132,11 +161,13 @@ is_integration_head() {
 }
 
 REMOTE_BASE="origin/$BASE"
-git fetch origin "$BASE" --quiet
+require_remote_branch "$BASE"
+if ! git fetch origin "$BASE" --quiet; then
+  fail transient 4 "fetch of origin/$BASE failed"
+fi
 
 if ! git rev-parse --verify "$REMOTE_BASE" >/dev/null 2>&1; then
-  echo "babysit_sync_base: $REMOTE_BASE not found after fetch" >&2
-  exit 2
+  fail wrong_branch 2 "$REMOTE_BASE not found after fetch"
 fi
 
 BEHIND="$(git rev-list --count HEAD.."$REMOTE_BASE")"
@@ -159,13 +190,15 @@ if is_integration_head "$HEAD_BRANCH"; then
 fi
 
 if [[ -n "$(git status --porcelain)" ]]; then
-  echo "babysit_sync_base: working tree not clean — commit or stash changes before rebase" >&2
-  exit 2
+  fail dirty_tree 2 "working tree not clean — commit or stash changes before rebase"
 fi
 
 if ! git rebase "$REMOTE_BASE"; then
-  echo "babysit_sync_base: rebase conflict — resolve manually, then git rebase --continue" >&2
-  exit 3
+  # REBASE_HEAD exists only while a rebase is stopped (conflict). Anything else is an unexpected Git failure.
+  if git rev-parse -q --verify REBASE_HEAD >/dev/null 2>&1; then
+    fail rebase_conflict 3 "rebase conflict — resolve manually, then git rebase --continue (not aborted)"
+  fi
+  fail unexpected 1 "git rebase failed without a conflict"
 fi
 
 echo "babysit_sync_base: rebased onto $REMOTE_BASE"
@@ -180,7 +213,10 @@ if [[ "$PUSH" == true ]]; then
     echo "babysit_sync_base: checked out $BRANCH, expected $HEAD_BRANCH — refusing to push" >&2
     exit 2
   fi
-  git push --force-with-lease origin "HEAD:refs/heads/$HEAD_BRANCH"
+  if ! git push --force-with-lease origin "HEAD:refs/heads/$HEAD_BRANCH"; then
+    # A rejected lease usually means someone pushed while we rebased; the caller may re-sync.
+    fail transient 4 "push of $HEAD_BRANCH failed"
+  fi
   echo "babysit_sync_base: pushed $HEAD_BRANCH"
 fi
 

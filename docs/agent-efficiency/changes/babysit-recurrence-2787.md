@@ -107,3 +107,18 @@ Pre-PR self-review missed two of the PR's own negative cases, which Copilot then
 ## Immediate action for #2787 (not part of this PR)
 
 The agent that took over the PR needs two things: the two unresolved Copilot threads (`scripts/issue_pipeline_v2_release.js` request binding, and `scripts/issue_pipeline_v2_verdict.js` purpose check), and the base drift from `b9c8c18` to the current `main`.
+
+## GH-04a inspection (2026-12-02)
+
+GH-04a implemented the parts of this proposal that stop wasted work. It did not implement the claim protocol.
+
+| Item | Result |
+|------|--------|
+| **P1** stop failing syncs (G4, G5) | **Partly shipped.** `failure_class=` classification; permanent failures stop at once with one comment; only transient failures retry, twice. The proposed `git rebase --abort` is **not** shipped. A person resolves the conflict, and the message in `babysit_sync_base.sh` says so. Aborting would discard the state they need. |
+| **P2** `behind=N` on the launch comment | Not shipped. Launch-path change, separate PR. |
+| **P3** `v2:babysit-claim` marker | **Not shipped.** The inspection below found no need for it on the automatic path. |
+| **P4**, **P5** | Not in GH-04a scope. |
+
+**Do existing markers and leases already give the guarantee? For the automatic path, yes.** Auto Babysit now checks the existing owners before it launches (policy §Auto Babysit): `busy` on the linked issue, an execute-plan programme PR, a fresh `v2:ship` lease, and a trusted run marker updated within the last hour. The engine fallback (`progress.babysit-*`) already checks the fresh lease. Each of these expires, so a handoff stays possible.
+
+**What remains, documented as follow-up.** A human handoff that sets neither `busy` nor a marker is invisible to the automatic path, so a second driver can still launch on that PR. Closing that gap needs the claim protocol and an answer to open question 4 (must a handoff post a marker?). That is a larger ownership design, so it belongs in a follow-up issue, not in GH-04a.

@@ -8,6 +8,15 @@ on:
       pr_number:
         description: Pull request number
         required: true
+      head_sha:
+        description: Optional head SHA of the event that triggered this run. A moved head makes the run obsolete (manual runs leave it empty).
+        required: false
+        default: ''
+      diagnostic_dry_run:
+        description: Run universal_babysit.sh --dry-run and post its state report (explicit diagnostics only)
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -35,11 +44,12 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Run auto babysit (live or dry-run visibility)
+      - name: Run auto babysit (launch decision; dry-run only when requested)
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
           ENGINE_PAT: ${{ secrets.ENGINE_PAT }}
           GH_TOKEN: ${{ secrets.ENGINE_PAT }}
           AUTO_BABYSIT_LIVE: ${{ vars.AUTO_BABYSIT_LIVE }}
           PR_NUMBER: ${{ inputs.pr_number }}
+          DIAGNOSTIC_DRY_RUN: ${{ inputs.diagnostic_dry_run }}
         run: node .github/scripts/auto_babysit_run.js
