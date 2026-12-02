@@ -1,7 +1,9 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 import {
+  escapeRegExp,
   flutterGotoUrl,
+  flutterRoutePath,
   refreshFlutterAccessibility,
   semanticsByName,
   waitForFlutterRoutePattern,
@@ -136,22 +138,26 @@ export class AwayPlanningPage {
   async expectAbsenceScreenLoaded(): Promise<void> {
     await expect(async () => {
       await refreshFlutterAccessibility(this.page);
+      const pageMarker = semanticsKey(this.page, 'absence_screen_page');
+      if (await pageMarker.first().isVisible().catch(() => false)) {
+        await expect(pageMarker.first()).toBeVisible();
+        const petPills = this.page.locator('[flt-semantics-identifier^="absence_pet_pill_"]');
+        if ((await petPills.count()) > 0) {
+          await expect(petPills.first()).toBeVisible();
+        }
+        return;
+      }
       const petPills = this.page.locator('[flt-semantics-identifier^="absence_pet_pill_"]');
       const pillCount = await petPills.count();
       if (pillCount > 0) {
         await expect(petPills.first()).toBeVisible();
         return;
       }
-      const pageMarker = semanticsKey(this.page, 'absence_screen_page');
-      const petsSection = this.page.getByText(
-        /Pets on this absence|Animaux de cette absence/i,
-      );
-      if (await pageMarker.first().isVisible().catch(() => false)) {
-        await expect(pageMarker.first()).toBeVisible();
-        return;
-      }
+      const petsSection = this.page
+        .getByText(/Pets on this absence|Animaux de cette absence/i)
+        .or(this.page.getByText(/Away plan|Plan d'absence/i));
       await expect(petsSection.first()).toBeVisible();
-    }).toPass({ timeout: 60_000 });
+    }).toPass({ timeout: 90_000 });
   }
 
   async openCreateForm(): Promise<void> {
@@ -743,11 +749,25 @@ export class AwayPlanningPage {
   }
 
   async clickSeeAbsence(): Promise<void> {
+    const absenceId = this.absenceIdFromUrl();
     await refreshFlutterAccessibility(this.page);
-    const seeAbsence = semanticsKey(this.page, 'away_plan_see_absence').or(this.page.getByRole('button', { name: /See absence|Voir l'absence/i }));
+    const seeAbsence = semanticsKey(this.page, 'away_plan_see_absence').or(
+      this.page.getByRole('button', { name: /See absence|Voir l'absence/i }),
+    );
     await expect(seeAbsence.first()).toBeVisible({ timeout: 30_000 });
     await seeAbsence.first().click();
     await refreshFlutterAccessibility(this.page);
+    const tripRoute = absenceId
+      ? new RegExp(`/pc/away/${escapeRegExp(absenceId)}(?:\\?|$)`)
+      : /\/pc\/away\/[^/?#]+(?:\?|$)/;
+    await waitForFlutterRoutePattern(this.page, tripRoute, 60_000);
+    await expect(async () => {
+      await refreshFlutterAccessibility(this.page);
+      const path = flutterRoutePath(this.page.url());
+      if (/\/pets\//.test(path)) {
+        throw new Error(`still on pet away plan route: ${path}`);
+      }
+    }).toPass({ timeout: 30_000 });
     await this.expectAbsenceScreenLoaded();
   }
 

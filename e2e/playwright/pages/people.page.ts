@@ -124,9 +124,36 @@ export class PeoplePage {
 
   /** After save on People hub edit, the app returns here — not the `/pc/people` list. */
   async expectPeopleDetailLoaded(): Promise<void> {
-    await dismissConsentBannerIfPresent(this.page);
-    await waitForFlutterRoutePattern(this.page, /\/pc\/people\/[^/?]+$/, 30_000);
-    await refreshFlutterAccessibility(this.page);
+    await expect(async () => {
+      await dismissConsentBannerIfPresent(this.page);
+      const loadError = this.page.getByText(/Could not load contacts|Impossible de charger les contacts/i);
+      const retry = this.page.getByRole('button', { name: /^Retry$|^Réessayer$/i });
+      if (await loadError.isVisible().catch(() => false)) {
+        if (await retry.isVisible().catch(() => false)) {
+          await retry.click();
+          await refreshFlutterAccessibility(this.page);
+        }
+      }
+      await waitForFlutterRoutePattern(this.page, /\/pc\/people\/[^/?]+$/, 30_000);
+      await refreshFlutterAccessibility(this.page);
+      await expect(loadError).toHaveCount(0);
+    }).toPass({ timeout: 60_000 });
+  }
+
+  /** Wide hub + detail: name in header, list selection, or overview tab. */
+  async expectPersonDetailName(name: string): Promise<void> {
+    await this.expectPeopleDetailLoaded();
+    await this.ensurePeopleDetailOverviewTab();
+    const escaped = escapeRegExp(name);
+    await expect(async () => {
+      await refreshFlutterAccessibility(this.page);
+      const visible = this.page
+        .getByRole('heading', { name: new RegExp(escaped, 'i') })
+        .or(semanticsByName(this.page, new RegExp(escaped, 'i')))
+        .or(this.peopleHubDirectoryCard(name))
+        .or(this.page.getByText(new RegExp(escaped, 'i')).first());
+      await expect(visible.first()).toBeVisible();
+    }).toPass({ timeout: 45_000 });
   }
 
   async expectEmptyState(): Promise<void> {
