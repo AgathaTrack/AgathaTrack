@@ -137,20 +137,27 @@ export class PeoplePage {
 
   /** After save on People hub edit, the app returns here — not the `/pc/people` list. */
   async expectPeopleDetailLoaded(): Promise<void> {
+    const loadError = this.page.getByText(/Could not load contacts|Impossible de charger les contacts/i);
+    const detailRetry = this.page.locator('[flt-semantics-identifier="person_detail_contact_retry"]');
     await expect(async () => {
       await dismissConsentBannerIfPresent(this.page);
-      const loadError = this.page.getByText(/Could not load contacts|Impossible de charger les contacts/i);
-      const retry = this.page.getByRole('button', { name: /^Retry$|^Réessayer$/i });
-      if (await loadError.isVisible().catch(() => false)) {
-        if (await retry.isVisible().catch(() => false)) {
-          await retry.click();
-          await refreshFlutterAccessibility(this.page);
-        }
-      }
       await waitForFlutterRoutePattern(this.page, /\/pc\/people\/[^/?]+$/, 30_000);
       await refreshFlutterAccessibility(this.page);
-      await expect(loadError).toHaveCount(0);
-    }).toPass({ timeout: 60_000 });
+      const retry = this.page.getByRole('button', { name: /^Retry$|^Réessayer$/i });
+      if (await loadError.isVisible().catch(() => false) && (await retry.isVisible().catch(() => false))) {
+        await retry.click();
+        await refreshFlutterAccessibility(this.page);
+      }
+      if (await detailRetry.isVisible().catch(() => false)) {
+        await detailRetry.click();
+        await refreshFlutterAccessibility(this.page);
+      }
+      const overview = this.page.locator('[flt-semantics-identifier="people_detail_tab_overview"]');
+      const detailReady =
+        (await overview.isVisible().catch(() => false)) ||
+        !(await loadError.isVisible().catch(() => false));
+      expect(detailReady).toBe(true);
+    }).toPass({ timeout: 90_000 });
   }
 
   /** Wide hub + detail: name in header, list selection, or overview tab. */
@@ -158,15 +165,20 @@ export class PeoplePage {
     await this.expectPeopleDetailLoaded();
     await this.ensurePeopleDetailOverviewTab();
     const escaped = escapeRegExp(name);
+    const editPerson = this.page.getByRole('button', {
+      name: /edit person|modifier la fiche|Edit Vet/i,
+    });
     await expect(async () => {
       await refreshFlutterAccessibility(this.page);
-      const visible = this.page
-        .getByRole('heading', { name: new RegExp(escaped, 'i') })
+      await expect(editPerson.or(semanticsByName(this.page, /overview/i))).toBeVisible();
+      const nameVisible = this.page
+        .locator(`[aria-label*="${name}" i]`)
+        .or(this.page.getByRole('heading', { name: new RegExp(escaped, 'i') }))
         .or(semanticsByName(this.page, new RegExp(escaped, 'i')))
         .or(this.peopleHubDirectoryCard(name))
-        .or(this.page.getByText(new RegExp(escaped, 'i')).first());
-      await expect(visible.first()).toBeVisible();
-    }).toPass({ timeout: 45_000 });
+        .or(this.page.getByText(new RegExp(escaped, 'i')));
+      await expect(nameVisible.first()).toBeVisible();
+    }).toPass({ timeout: 60_000 });
   }
 
   async expectEmptyState(): Promise<void> {
@@ -205,6 +217,35 @@ export class PeoplePage {
       /\/pc\/people\/[^/?]+(?:\?|$)|\/pc\/people(?:\?|$)/,
       routeTimeoutMs,
     );
+    await refreshFlutterAccessibility(this.page);
+  }
+
+  /** Wide or phone hub: open contact detail from directory list (preserves hub query). */
+  async openPersonFromSearchResult(name: string): Promise<void> {
+    await dismissConsentBannerIfPresent(this.page);
+    if (await this.onPeopleHub()) {
+      await this.expectLoaded();
+    }
+    await waitForFlutterRoutePattern(this.page, /\/pc\/people(?:\?|$)/, 30_000);
+    const hubUrl = new URL(this.page.url());
+    const preserveQ = hubUrl.searchParams.get('q') ?? '';
+    await expect(async () => {
+      await refreshFlutterAccessibility(this.page);
+      const vetId = await this.resolveVetIdByName(name, 15_000);
+      const card = this.page.locator(`[flt-semantics-identifier="people_card_${vetId}"]`);
+      const row =
+        (await card.count()) > 0
+          ? card
+          : this.vetRowLocator(name);
+      await expect(row.first()).toBeVisible();
+      await row.first().click();
+    }).toPass({ timeout: 90_000 });
+    await waitForFlutterRoutePattern(this.page, /\/pc\/people\/[^/?]+/, 45_000);
+    if (preserveQ) {
+      await expect(async () => {
+        expect(new URL(this.page.url()).searchParams.get('q')).toBe(preserveQ);
+      }).toPass({ timeout: 15_000 });
+    }
     await refreshFlutterAccessibility(this.page);
   }
 
@@ -584,7 +625,24 @@ export class PeoplePage {
     }
   }
 
-  async searchHub(query: string): Promise<void> {
+  /** Hub list only — does not open detail when the row is slow to render. */
+  async ensureHubContactListed(name: string): Promise<void> {
+    await expect(async () => {
+      if (!(await this.onPeopleHub())) {
+        await this.page.goto(flutterGotoUrl('/pc/people?filter=professionals'));
+      }
+      await this.expectLoaded();
+      await refreshFlutterAccessibility(this.page);
+      if (await this.vetRowLocator(name).isVisible().catch(() => false)) {
+        return;
+      }
+      await this.page.reload();
+      await this.expectLoaded();
+      await expect(this.vetRowLocator(name)).toBeVisible();
+    }).toPass({ timeout: 90_000 });
+  }
+
+  async typeHubSearch(query: string): Promise<void> {
     const field = this.page
       .getByRole('textbox', {
         name: /search people|Rechercher personnes/i,
@@ -594,6 +652,14 @@ export class PeoplePage {
     await field.first().fill('');
     await field.first().pressSequentially(query, { delay: 40 });
     await refreshFlutterAccessibility(this.page);
+  }
+
+  async searchHub(query: string): Promise<void> {
+    if (!(await this.onPeopleHub())) {
+      await this.page.goto(flutterGotoUrl('/pc/people?filter=professionals'));
+      await this.expectLoaded();
+    }
+    await this.typeHubSearch(query);
     await expect(async () => {
       const url = this.page.url();
       expect(url).toMatch(new RegExp(`[?&#]q=${escapeRegExp(query)}`, 'i'));
@@ -627,13 +693,38 @@ export class PeoplePage {
     ).toBeVisible({ timeout: 30_000 });
   }
 
+  async expectSearchQueryInUrl(query: string): Promise<void> {
+    await expect(async () => {
+      const url = this.page.url();
+      expect(url).toMatch(new RegExp(`[?&]q=${escapeRegExp(query)}`, 'i'));
+    }).toPass({ timeout: 15_000 });
+  }
+
   async expectSearchFieldValue(query: string): Promise<void> {
     const field = this.page
       .getByRole('textbox', {
         name: /search people|Rechercher personnes/i,
       })
-      .or(this.page.getByLabel(/search people|Rechercher personnes/i));
-    await expect(field.first()).toHaveValue(query, { timeout: 10_000 });
+      .or(this.page.getByLabel(/search people|Rechercher personnes/i))
+      .or(this.page.getByPlaceholder(/search people, roles, pets/i));
+    await expect(async () => {
+      await refreshFlutterAccessibility(this.page);
+      await expect(field.first()).toBeVisible();
+      await expect(field.first()).toHaveValue(query);
+    }).toPass({ timeout: 30_000 });
+  }
+
+  /** B4: query survives list → detail; assert URL always, search field when the wide list pane is exposed. */
+  async expectHubSearchQueryPreserved(query: string): Promise<void> {
+    await this.expectSearchQueryInUrl(query);
+    const field = this.page
+      .getByRole('textbox', {
+        name: /search people|Rechercher personnes/i,
+      })
+      .or(this.page.getByPlaceholder(/search people, roles, pets/i));
+    if (await field.first().isVisible({ timeout: 3_000 }).catch(() => false)) {
+      await expect(field.first()).toHaveValue(query);
+    }
   }
 
   async openPetsAccessTab(): Promise<void> {

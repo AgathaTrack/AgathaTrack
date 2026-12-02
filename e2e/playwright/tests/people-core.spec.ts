@@ -80,22 +80,18 @@ test.describe('People core journeys @people', () => {
   });
 
   test('@P1 desktop list-detail keeps search query', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    // Pet Care sidebar (~240px) leaves the hub below 840px at 1280 — need expanded shell.
+    await page.setViewportSize({ width: 1600, height: 900 });
     const user = await signupUser(baseURL());
     await createVetFull(baseURL(), user.accessToken, { name: 'Pane Vet' });
     await loginAs(page, user);
-    const contactId = await getPeopleContactIdForVetName(
-      baseURL(),
-      user.accessToken,
-      'Pane Vet',
-    );
-    await page.goto(flutterGotoUrl(`/pc/people?q=Pane&filter=professionals`));
+    await page.goto(flutterGotoUrl('/pc/people?q=Pane&filter=professionals'));
     const people = new PeoplePage(page);
     await people.expectLoaded();
-    await people.expectVetVisible('Pane Vet');
-    await page.goto(flutterGotoUrl(`/pc/people/${contactId}?q=Pane`));
+    await people.ensureHubContactListed('Pane Vet');
+    await people.openPersonFromSearchResult('Pane Vet');
+    await people.expectHubSearchQueryPreserved('Pane');
     await people.expectPersonDetailName('Pane Vet');
-    expect(page.url()).toMatch(/q=Pane/i);
   });
 
   test("@P1 add professional as Buddy's primary vet", async ({ page }) => {

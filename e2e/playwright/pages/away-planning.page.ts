@@ -153,10 +153,9 @@ export class AwayPlanningPage {
         await expect(petPills.first()).toBeVisible();
         return;
       }
-      const petsSection = this.page
-        .getByText(/Pets on this absence|Animaux de cette absence/i)
-        .or(this.page.getByText(/Away plan|Plan d'absence/i));
-      await expect(petsSection.first()).toBeVisible();
+      await expect(
+        this.page.getByText(/Pets on this absence|Animaux de cette absence/i).first(),
+      ).toBeVisible();
     }).toPass({ timeout: 90_000 });
   }
 
