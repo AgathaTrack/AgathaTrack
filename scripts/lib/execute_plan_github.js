@@ -314,6 +314,7 @@ function createGitHubClient(opts) {
         },
       }),
     getPull: (n) => rest('GET', `/pulls/${n}`),
+    listPullsForCommit: (sha) => rest('GET', `/commits/${encodeURIComponent(sha)}/pulls`),
     listPullCommits: (n, { pages } = {}) => paginate(`/pulls/${n}/commits`, { pages }),
     listPullReviews: (n, { pages } = {}) => paginate(`/pulls/${n}/reviews`, { pages }),
     async listPullFiles(n) {

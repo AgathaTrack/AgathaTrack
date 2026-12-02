@@ -12,6 +12,10 @@ const fs = require('fs');
 const { runDriverPass, normalizeKillSwitch } = require('../../scripts/lib/execute_plan_driver_actions');
 const { eventAllocatesDriver } = require('../../scripts/lib/execute_plan_driver_trigger');
 const { planIdFromRefs, findControlIssue, listActivePlans, labelNames } = require('../../scripts/lib/execute_plan_plans');
+const {
+  classifyPullRequest,
+  shouldIgnoreCiWorkflowRunFailure,
+} = require('../../scripts/lib/ci_pr_eligibility');
 const { makeClients } = require('./execute-plan-approve');
 
 const PLAN_LABEL = 'plan:';
@@ -21,7 +25,7 @@ const PLAN_LABEL = 'plan:';
  * Pull-request-shaped events resolve to the plan of the PR refs; relayed `workflow_dispatch` with
  * `inputHeadRef` / `inputBaseRef` does the same; `workflow_run` of CI to the plans of its
  * pull_requests (all active plans when empty); heartbeats and other workflow runs to every active plan.
- * @param {{ eventName: string, payload: object, inputPlanId?: string, inputHeadRef?: string, inputBaseRef?: string, repo: string, client: object }} opts
+ * @param {{ eventName: string, payload: object, inputPlanId?: string, inputHeadRef?: string, inputBaseRef?: string, repo: string, client: object, resolvePull?: (number: number) => Promise<object> }} opts
  */
 async function plansForEvent({
   eventName,
@@ -31,6 +35,7 @@ async function plansForEvent({
   inputBaseRef = '',
   repo,
   client,
+  resolvePull,
 }) {
   const active = () => listActivePlans(client);
   const fromRefs = async (refs) => {
@@ -46,13 +51,37 @@ async function plansForEvent({
   if (eventName === 'workflow_run') {
     const run = payload.workflow_run || {};
     if (run.name !== 'CI') return active();
-    const prs = run.pull_requests || [];
+    let prs = run.pull_requests || [];
+    if (prs.length === 0 && client.listPullsForCommit && run.head_sha) {
+      try {
+        const linked = await client.listPullsForCommit(run.head_sha);
+        prs = Array.isArray(linked) ? linked : [];
+      } catch {
+        return active();
+      }
+    }
     if (prs.length === 0) return active();
     const refs = prs.map((pr) => ({
       head_ref: pr.head && pr.head.ref,
       base_ref: pr.base && pr.base.ref,
     }));
     if (refs.some((r) => !r.head_ref || !r.base_ref)) return active();
+    if (resolvePull && run.conclusion === 'failure') {
+      const classifications = [];
+      for (const pr of prs) {
+        const number = pr.number;
+        if (!Number.isInteger(number)) return active();
+        try {
+          classifications.push(classifyPullRequest(await resolvePull(number)));
+        } catch {
+          return active();
+        }
+      }
+      if (shouldIgnoreCiWorkflowRunFailure(run, classifications)) return [];
+      const open = prs.filter((_, i) => classifications[i] && classifications[i].outcome === 'proceed');
+      if (!open.length) return [];
+      return fromRefs(open.map((pr) => ({ head_ref: pr.head.ref, base_ref: pr.base.ref })));
+    }
     return fromRefs(refs);
   }
   if (eventName === 'workflow_dispatch' && inputPlanId) {
@@ -104,6 +133,7 @@ async function main(env = process.env) {
       inputBaseRef: env.INPUT_BASE_REF || '',
       repo: env.GITHUB_REPOSITORY,
       client: clients.read,
+      resolvePull: (n) => clients.read.getPull(n),
     });
     if (plans.length === 0) log('No active plan concerned by this event.');
     let failed = false;

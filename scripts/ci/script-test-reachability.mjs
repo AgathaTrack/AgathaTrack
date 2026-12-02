@@ -98,6 +98,20 @@ export const CI_REACHED = Object.freeze([
     ]),
   },
   {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/test/ci_pr_eligibility.test.js',
+    covers: Object.freeze([
+      'scripts/test/ci_pr_eligibility.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/test/ci_lifecycle_integration.test.js',
+    covers: Object.freeze([
+      'scripts/test/ci_lifecycle_integration.test.js',
+    ]),
+  },
+  {
     workflow: '.github/workflows/actionlint.yml',
     needle: 'scripts/ci/check_workflow_top_level_permissions.test.js',
     covers: Object.freeze([
@@ -217,6 +231,7 @@ export const CI_REACHED = Object.freeze([
       'scripts/test/execute_plan_approval.test.js',
       'scripts/test/execute_plan_approve.test.js',
       'scripts/test/execute_plan_driver_actions.test.js',
+      'scripts/test/execute_plan_driver_ci_lifecycle.test.js',
       'scripts/test/execute_plan_driver_plans.test.js',
       'scripts/test/execute_plan_driver_workflow.test.js',
       'scripts/test/execute_plan_driver_trigger.test.js',

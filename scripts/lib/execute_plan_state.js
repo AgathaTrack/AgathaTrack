@@ -199,6 +199,10 @@ function prLadder(pr, rawCtx) {
   const checks = pr.checks || [];
   const budget = snapshot.settings.budgets.ci_per_phase;
 
+  if (pr.state !== 'open') {
+    return finish(ctx, { ...base, action: wait('checks'), looked });
+  }
+
   // PR-ladder 1
   if ((pr.labels || []).includes('do-not-merge')) return stop('pr-blocked', `PR #${pr.number} has the do-not-merge label`);
   // PR-ladder 1b — owner drill hold (no STOP; budgets unchanged)

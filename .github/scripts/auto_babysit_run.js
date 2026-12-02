@@ -25,6 +25,7 @@ const {
   buildLaunchRecord,
 } = require('../../scripts/issue_pipeline_v2_launch');
 const { launch } = require('../../scripts/pipeline_runners/claude');
+const { classifyPullRequest, isLifecycleSkip } = require('../../scripts/lib/ci_pr_eligibility');
 
 function readEventPayload() {
   const file = process.env.GITHUB_EVENT_PATH;
@@ -220,6 +221,19 @@ async function main() {
   const liveEnabled = String(process.env.AUTO_BABYSIT_LIVE || '').trim().toLowerCase() === 'on';
 
   const pull = await fetchPull({ owner, repo, number: prNumber, token: token || 'unused' });
+
+  const eligibility = classifyPullRequest(pull);
+  if (isLifecycleSkip(eligibility.outcome)) {
+    console.log(
+      JSON.stringify({
+        event: 'auto_babysit_skip',
+        reason: eligibility.reason,
+        outcome: eligibility.outcome,
+        pr: prNumber,
+      }),
+    );
+    return;
+  }
 
   if (isForkPull(pull, repoFullName)) {
     if (!token) {

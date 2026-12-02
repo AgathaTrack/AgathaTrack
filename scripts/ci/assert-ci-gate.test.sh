@@ -103,6 +103,50 @@ export CI_E2E_AFFECTED=skipped
 export CI_SCOPE_JSON='{"scope":"FLUTTER_ONLY","skip_jobs":["ci-e2e-affected"]}'
 assert_exit 0 "affected-spec skip ok when not selected"
 
+# Obsolete PR lifecycle skip → gate exits 0 without claiming validation passed
+unset CI_SCOPE_JSON
+export CI_EVENT_IS_PULL_REQUEST=true
+export CI_PR_ELIGIBILITY_RESULT=success
+export CI_PR_LIFECYCLE_OUTCOME=skip_closed
+export CI_PR_LIFECYCLE_REASON=pr_closed
+export CI_PR_LIFECYCLE_PR_NUMBER=2913
+export CI_PR_LIFECYCLE_HEAD_SHA=deadbeef
+export STARTUP_SMOKE=skipped
+export TEST_SUITE=skipped
+export FLUTTER_ANALYZE=skipped
+export FLUTTER_PREP=skipped
+export FLUTTER_TEST=skipped
+export FLUTTER_COVERAGE=skipped
+export FLUTTER_INTEGRATION=skipped
+export FLUTTER_BUILD_WEB=skipped
+export CI_E2E_CANARY=skipped
+export CI_E2E_AFFECTED=skipped
+assert_exit 0 "lifecycle skip does not fail umbrella gate"
+
+# Post-checkout closure wins over proceed at eligibility
+export CI_PR_LIFECYCLE_OUTCOME=proceed
+export CI_SCOPE_LIFECYCLE_OUTCOME=skip_closed
+export CI_SCOPE_LIFECYCLE_REASON=pr_closed_between_checkout
+assert_exit 0 "post-checkout lifecycle skip"
+
+# False validation: lifecycle skip with a success job fails gate
+export CI_PR_LIFECYCLE_OUTCOME=skip_closed
+unset CI_SCOPE_LIFECYCLE_OUTCOME CI_SCOPE_LIFECYCLE_REASON
+export FLUTTER_BUILD_WEB=success
+assert_exit 1 "lifecycle skip rejects success on validation job"
+
+# api_error lifecycle outcome fails gate
+export CI_PR_LIFECYCLE_OUTCOME=api_error
+export FLUTTER_BUILD_WEB=skipped
+assert_exit 1 "api_error lifecycle fails gate"
+
+# Genuine failures on open PRs still fail
+unset CI_PR_LIFECYCLE_OUTCOME CI_PR_LIFECYCLE_REASON CI_PR_LIFECYCLE_PR_NUMBER CI_PR_LIFECYCLE_HEAD_SHA
+all_success_env
+export FLUTTER_BUILD_WEB=failure
+assert_exit 1 "open PR genuine failure still fails gate"
+
 node --test scripts/ci/governance-blocking-steps.test.mjs
+node --test scripts/test/ci_pr_eligibility.test.js
 
 echo "assert-ci-gate tests passed"
