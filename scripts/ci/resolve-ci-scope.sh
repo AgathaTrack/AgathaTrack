@@ -64,7 +64,7 @@ fi
 if [[ -n "$UNKNOWN_REASON" ]]; then
   ci_scope_reset
   ci_scope_mark_unknown "$UNKNOWN_REASON"
-  echo "::warning::CI scope fail-closed, running full stack: $UNKNOWN_REASON" >&2
+  echo "::warning::CI scope fail-closed, running full stack: $(ci_scope_escape_text "$UNKNOWN_REASON")" >&2
 elif ((${#changed[@]} > 400)); then
   ci_scope_reset
   CI_SCOPE_FORCE_FULL=true
@@ -78,7 +78,7 @@ else
     ci_scope_classify_path "$changed_path"
   done
   if [[ "$CI_SCOPE_UNKNOWN" == true ]]; then
-    echo "::warning::CI scope fail-closed, running full stack: $CI_SCOPE_UNKNOWN_REASON" >&2
+    echo "::warning::CI scope fail-closed, running full stack: $(ci_scope_escape_text "$CI_SCOPE_UNKNOWN_REASON")" >&2
   fi
 fi
 
@@ -179,7 +179,7 @@ if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
       echo "- **Escape:** ci-full (label or commit token)"
     fi
     if [[ "$CI_SCOPE_UNKNOWN" == true ]]; then
-      echo "- **Fail-closed:** full stack forced — $CI_SCOPE_UNKNOWN_REASON"
+      echo "- **Fail-closed:** full stack forced — $(ci_scope_escape_text "$CI_SCOPE_UNKNOWN_REASON")"
     fi
   } >>"$GITHUB_STEP_SUMMARY"
 fi

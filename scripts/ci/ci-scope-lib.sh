@@ -47,6 +47,17 @@ ci_scope_reset() {
   CI_SCOPE_UNKNOWN_REASON=""
 }
 
+# Encode text for a GitHub workflow command or step summary line. Paths come from the PR and may
+# contain newlines, so % CR and LF are percent-encoded; otherwise a crafted filename could start
+# a second workflow command.
+ci_scope_escape_text() {
+  local s="$1"
+  s="${s//%/%25}"
+  s="${s//$'\r'/%0D}"
+  s="${s//$'\n'/%0A}"
+  printf '%s' "$s"
+}
+
 # Fail-closed: scope evidence is missing or unclassifiable, so the full stack must run.
 # Never call this to narrow a profile; it only ever adds validation.
 ci_scope_mark_unknown() {

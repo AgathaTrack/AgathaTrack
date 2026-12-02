@@ -296,6 +296,21 @@ fixture_head_commit "$dir"
 resolve_in "$dir" "$(git -C "$dir" rev-parse HEAD~1)" "$(git -C "$dir" rev-parse HEAD)"
 assert_eq "$(json_field scope)" "SERVER_ONLY" "quoted non-ASCII route path is still classified"
 
+# Case 13 — a PR-controlled filename with a newline reaches the fail-closed reason. It must not start
+# a second workflow command in ::warning:: output: LF, CR and % are percent-encoded before emitting.
+dir="$(fixture_repo newline-path)"
+mkdir -p "$dir/flutter_app/web"
+printf '<html>\n' >"$dir/flutter_app/web/"$'a\n::error::pwn.html'
+fixture_head_commit "$dir"
+resolve_in "$dir" "$(git -C "$dir" rev-parse HEAD~1)" "$(git -C "$dir" rev-parse HEAD)"
+assert_eq "$(json_field scope)" "FULL" "newline-bearing unclassified path forces FULL"
+if grep -q '^::error::' <<<"$RESOLVED_ERR"; then
+  echo "FAIL: PR filename injected a workflow command: $RESOLVED_ERR" >&2
+  exit 1
+fi
+[[ "$RESOLVED_ERR" == *"::warning::CI scope fail-closed"*"%0A::error::pwn.html"* ]] \
+  || { echo "FAIL: newline in reason was not percent-encoded: $RESOLVED_ERR" >&2; exit 1; }
+
 # Case 12 — gate: a fail-closed (FULL) scope cannot be accepted with skipped product jobs,
 # and an unreadable scope (no JSON at all) cannot pass either. A genuine docs-only scope still does.
 gate_run() {
