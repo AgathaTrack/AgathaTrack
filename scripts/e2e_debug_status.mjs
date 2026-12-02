@@ -1,31 +1,42 @@
 #!/usr/bin/env node
 /**
- * Preflight guard for /e2e-debug — detect in-progress remedial work before bootstrap.
+ * Preflight guard for /e2e-debug — detect in-progress remedial work before bootstrap,
+ * and the only entry point that opens a remedial PR (--create-pr).
  *
  * Usage:
  *   node scripts/e2e_debug_status.mjs --json
  *   node scripts/e2e_debug_status.mjs --join --remedial-branch cursor/preuat-fix-abc12345-6bba --json
  *   node scripts/e2e_debug_status.mjs --claim --issue <n> --merge-sha <sha> --json
  *   node scripts/e2e_debug_status.mjs --release --issue <n> --json
+ *   node scripts/e2e_debug_status.mjs --create-pr --remedial-branch <branch> --title <t> --body-file <f> [--issue <n>] [--join] --json
+ *   node scripts/e2e_debug_status.mjs ... --force --reason "<why the guard is overridden>"
  *
  * Exit codes:
- *   0 — safe to start (or join when --join matches an open remedial PR)
- *   2 — blocked (another agent busy, or open remedial PR without --join)
- *   1 — error
+ *   0 — safe to start, PR created, or joined an existing remedial PR
+ *   2 — blocked (another agent busy, open remedial PR without --join, or usage error)
+ *   1 — error (GitHub call failed, remedial branch not on origin)
+ *
+ * GitHub access is REST only (gh api). gh pr, gh issue and gh repo view use GraphQL,
+ * which Claude Code sessions refuse with 403.
  */
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// gh fills {owner}/{repo} from the checkout's remote.
+const REPO = 'repos/{owner}/{repo}';
 // Any cloud-agent suffix (4 hex chars), not only the /e2e-debug default -6bba.
 const REMEDIAL_BRANCH_RE = /^cursor\/preuat-fix-[0-9a-f]{6,40}-[0-9a-f]{4}$/i;
+// Branches named for an /e2e-debug session (for example cursor/e2e-debug-solo-remedial-6030).
+const E2E_DEBUG_BRANCH_RE = /^cursor\/e2e-debug-[a-z0-9][a-z0-9._-]*$/i;
 export const SESSION_START_MARKER = '/e2e-debug session start';
 
 function usageError(msg) {
   console.error(`e2e_debug_status: ${msg}`);
   console.error(
-    'usage: node scripts/e2e_debug_status.mjs [--join] [--remedial-branch <branch>] [--claim|--release --issue <n>] [--merge-sha <sha>] [--force] [--json]',
+    'usage: node scripts/e2e_debug_status.mjs [--join] [--remedial-branch <branch>] [--claim|--release --issue <n>] [--create-pr --title <t> --body-file <f>] [--merge-sha <sha>] [--force --reason <text>] [--json]',
   );
   process.exit(2);
 }
@@ -38,15 +49,6 @@ function ghJson(args) {
   }
   const text = (result.stdout || '').trim();
   return text ? JSON.parse(text) : null;
-}
-
-function ghRun(args) {
-  const result = spawnSync('gh', args, { cwd: repoRoot, encoding: 'utf8' });
-  if (result.status !== 0) {
-    console.error(result.stderr || result.stdout);
-    process.exit(1);
-  }
-  return result.stdout || '';
 }
 
 function ghTry(args) {
@@ -72,19 +74,17 @@ function labelCliTry(args) {
   };
 }
 
-function resolveRepo() {
-  const data = ghJson(['repo', 'view', '--json', 'nameWithOwner']);
-  const [owner, repo] = String(data.nameWithOwner).split('/');
-  return { owner, repo };
-}
-
 function parseArgs() {
   const opts = {
     json: false,
     join: false,
     force: false,
+    reason: null,
     claim: false,
     release: false,
+    createPr: false,
+    title: null,
+    bodyFile: null,
     issue: null,
     mergeSha: null,
     remedialBranch: null,
@@ -102,11 +102,26 @@ function parseArgs() {
       case '--force':
         opts.force = true;
         break;
+      case '--reason':
+        opts.reason = argv[++i];
+        if (!opts.reason) usageError('--reason requires a value');
+        break;
       case '--claim':
         opts.claim = true;
         break;
       case '--release':
         opts.release = true;
+        break;
+      case '--create-pr':
+        opts.createPr = true;
+        break;
+      case '--title':
+        opts.title = argv[++i];
+        if (!opts.title) usageError('--title requires a value');
+        break;
+      case '--body-file':
+        opts.bodyFile = argv[++i];
+        if (!opts.bodyFile) usageError('--body-file requires a value');
         break;
       case '--issue':
         opts.issue = Number(argv[++i]);
@@ -129,23 +144,31 @@ function parseArgs() {
   if (opts.claim && opts.release) {
     usageError('--claim and --release are mutually exclusive');
   }
+  if (opts.createPr && (opts.claim || opts.release)) {
+    usageError('--create-pr cannot be combined with --claim or --release');
+  }
   if ((opts.claim || opts.release) && !opts.issue) {
     usageError('--claim/--release require --issue');
+  }
+  const forceError = validateForceArgs(opts);
+  if (forceError) {
+    usageError(forceError);
   }
   return opts;
 }
 
 export function isRemedialBranch(branch) {
-  return REMEDIAL_BRANCH_RE.test(branch || '');
+  const name = branch || '';
+  return REMEDIAL_BRANCH_RE.test(name) || E2E_DEBUG_BRANCH_RE.test(name);
 }
 
-/** True when a PR file list includes changes under e2e/. */
+/** True when a PR file list includes changes under e2e/. Accepts REST (`filename`) or `path`. */
 export function prTouchesE2eFiles(files) {
   if (!Array.isArray(files)) {
     return false;
   }
   return files.some((entry) => {
-    const filePath = typeof entry === 'string' ? entry : entry?.path;
+    const filePath = typeof entry === 'string' ? entry : entry?.filename ?? entry?.path;
     return typeof filePath === 'string' && filePath.startsWith('e2e/');
   });
 }
@@ -193,6 +216,77 @@ export function issueMatchesE2eDebugSession(issue, hasSessionComment = false) {
     return true;
   }
   return hasSessionComment;
+}
+
+/** Map a REST `GET /pulls` entry to the shape the guard uses. */
+export function toPrSummary(pr) {
+  return {
+    number: pr.number,
+    url: pr.html_url,
+    headRefName: pr.head?.ref ?? '',
+    updatedAt: pr.updated_at,
+    title: pr.title,
+    state: pr.state,
+    draft: Boolean(pr.draft),
+  };
+}
+
+/** Open PRs only: a merged or closed remedial PR never blocks a new wave. */
+export function selectOpenRemedialPrs(prs) {
+  return prs.filter((pr) => pr.state === 'open' && isRemedialBranch(pr.headRefName));
+}
+
+/** The caller's own claim (its control issue) must not block its own PR creation. */
+export function excludeOwnClaim(busyIssues, ownIssueNumber) {
+  if (!ownIssueNumber) {
+    return busyIssues;
+  }
+  return busyIssues.filter((issue) => issue.number !== ownIssueNumber);
+}
+
+/** Returns an error message, or null when `--force` is acceptable. */
+export function validateForceArgs({ force, reason }) {
+  if (!force) {
+    return null;
+  }
+  if (typeof reason !== 'string' || reason.trim().length < 10) {
+    return '--force requires --reason "<why the guard is overridden>" (at least 10 characters)';
+  }
+  return null;
+}
+
+/** Markdown record of a forced override, for the PR body and the control issue. */
+export function buildForceRecord({ reason, at, overridden = [] }) {
+  const lines = ['## e2e-debug --force override', `- reason: ${reason.trim()}`, `- forced_at: ${at}`];
+  if (overridden.length > 0) {
+    lines.push(`- overridden_blockers: ${overridden.join(', ')}`);
+  }
+  return lines.join('\n');
+}
+
+/** Returns an error message, or null when the branch is one the guard will see once the PR exists. */
+export function remedialBranchCreateError(branch) {
+  if (!branch) {
+    return '--remedial-branch is required';
+  }
+  if (!isRemedialBranch(branch)) {
+    return `branch ${branch} does not match the remedial pattern; the guard could not see the PR it creates`;
+  }
+  return null;
+}
+
+/**
+ * What --create-pr does, given a preflight result taken immediately before it runs.
+ * @returns {{ action: 'create'|'join'|'refuse', exit_code: number, reason?: string }}
+ */
+export function decideRemedialPrAction({ preflight, force = false }) {
+  if (preflight.reason === 'join_existing_remedial_pr') {
+    return { action: 'join', exit_code: 0 };
+  }
+  if (preflight.safe_to_start || force) {
+    return { action: 'create', exit_code: 0 };
+  }
+  return { action: 'refuse', exit_code: 2, reason: preflight.reason };
 }
 
 /**
@@ -312,48 +406,24 @@ export function evaluatePreflight(input) {
   };
 }
 
-function findOpenRemedialPrs() {
-  const prs = ghJson([
-    'pr',
-    'list',
-    '--state',
-    'open',
-    '--base',
-    'main',
-    '--limit',
-    '30',
-    '--json',
-    'number,url,headRefName,updatedAt,title',
-  ]);
-  if (!Array.isArray(prs)) {
-    return [];
-  }
-  return prs.filter((pr) => isRemedialBranch(pr.headRefName));
+/** Open PRs into main, via REST (gh pr list is GraphQL and refused in Claude Code sessions). */
+function listOpenMainPrs() {
+  const prs = ghJson(['api', `${REPO}/pulls?state=open&base=main&per_page=100`]);
+  return Array.isArray(prs) ? prs.map(toPrSummary) : [];
+}
+
+export function findOpenRemedialPrs() {
+  return selectOpenRemedialPrs(listOpenMainPrs());
 }
 
 function findOpenE2eTouchingPrs() {
-  const prs = ghJson([
-    'pr',
-    'list',
-    '--state',
-    'open',
-    '--base',
-    'main',
-    '--limit',
-    '30',
-    '--json',
-    'number,url,headRefName,updatedAt,title',
-  ]);
-  if (!Array.isArray(prs)) {
-    return [];
-  }
   const touching = [];
-  for (const pr of prs) {
+  for (const pr of listOpenMainPrs()) {
     if (isRemedialBranch(pr.headRefName)) {
       continue;
     }
-    const detail = ghJson(['pr', 'view', String(pr.number), '--json', 'files']);
-    if (prTouchesE2eFiles(detail?.files)) {
+    const files = ghJson(['api', `${REPO}/pulls/${pr.number}/files?per_page=100`]);
+    if (prTouchesE2eFiles(files)) {
       touching.push(pr);
     }
   }
@@ -395,12 +465,7 @@ function collectPreflightContext() {
 }
 
 function issueHasSessionStartComment(issueNumber) {
-  const { owner, repo } = resolveRepo();
-  const comments = ghJson([
-    'api',
-    `repos/${owner}/${repo}/issues/${issueNumber}/comments`,
-    '--paginate',
-  ]);
+  const comments = ghJson(['api', `${REPO}/issues/${issueNumber}/comments?per_page=100`]);
   if (!Array.isArray(comments)) {
     return false;
   }
@@ -408,31 +473,30 @@ function issueHasSessionStartComment(issueNumber) {
 }
 
 function findBusyE2eDebugIssues() {
-  const issues = ghJson([
-    'issue',
-    'list',
-    '--state',
-    'open',
-    '--label',
-    'busy',
-    '--limit',
-    '50',
-    '--json',
-    'number,url,title,updatedAt,labels',
-  ]);
+  const issues = ghJson(['api', `${REPO}/issues?state=open&labels=busy&per_page=100`]);
   if (!Array.isArray(issues)) {
     return [];
   }
-  return issues.filter((issue) => {
-    if (issueMatchesE2eDebugSession(issue)) {
-      return true;
-    }
-    return issueHasSessionStartComment(issue.number);
-  });
+  return issues
+    .filter((issue) => !issue.pull_request)
+    .map((issue) => ({
+      number: issue.number,
+      url: issue.html_url,
+      title: issue.title,
+      updatedAt: issue.updated_at,
+      labels: (issue.labels || []).map((label) => ({ name: label.name })),
+    }))
+    .filter((issue) => issueMatchesE2eDebugSession(issue) || issueHasSessionStartComment(issue.number));
 }
 
 function getIssue(issueNumber) {
-  return ghJson(['issue', 'view', String(issueNumber), '--json', 'number,url,title,labels']);
+  const issue = ghJson(['api', `${REPO}/issues/${issueNumber}`]);
+  return {
+    number: issue.number,
+    url: issue.html_url,
+    title: issue.title,
+    labels: (issue.labels || []).map((label) => ({ name: label.name })),
+  };
 }
 
 function issueHasLabel(issue, label) {
@@ -491,7 +555,7 @@ function claimBlocked(payload) {
   process.exit(2);
 }
 
-function claimWork(issueNumber, mergeSha, { force = false } = {}) {
+function claimWork(issueNumber, mergeSha, { force = false, reason = null } = {}) {
   const context = collectPreflightContext();
   const preflight = evaluatePreflight({
     remedialPrs: context.remedialPrs,
@@ -561,8 +625,12 @@ function claimWork(issueNumber, mergeSha, { force = false } = {}) {
     `- claimed_at: ${new Date().toISOString()}`,
     '',
     'Remedial orchestration in progress — do not start a duplicate `/e2e-debug` until this session releases `busy`.',
+    force
+      ? ['', buildForceRecord({ reason, at: new Date().toISOString(), overridden: describeBlockers(preflight.blockers) })]
+      : null,
   ]
-    .filter(Boolean)
+    .flat()
+    .filter((line) => line !== null)
     .join('\n');
   postIssueComment(issueNumber, body);
 
@@ -577,7 +645,7 @@ function claimWork(issueNumber, mergeSha, { force = false } = {}) {
     });
   }
 
-  return { ok: true, issue: issueNumber, merge_sha: mergeSha ?? null };
+  return { ok: true, issue: issueNumber, merge_sha: mergeSha ?? null, forced: force };
 }
 
 function releaseWork(issueNumber) {
@@ -602,11 +670,125 @@ function releaseWork(issueNumber) {
   return { ok: true, issue: issueNumber };
 }
 
+function describeBlockers(blockers) {
+  return blockers.map((b) => `${b.type}#${b.number ?? b.issue}`);
+}
+
+function emit(payload, json) {
+  if (json) {
+    console.log(JSON.stringify(payload, null, 2));
+    return;
+  }
+  const detail = payload.pr?.url ?? payload.reason ?? '';
+  console.log(`${payload.action}: ${payload.decision} ${detail}`.trim());
+}
+
+/**
+ * The single entry point that opens a remedial PR. Preflight runs here, immediately before
+ * `gh api POST pulls`, so a PR opened earlier in the same session still blocks.
+ */
+function runCreatePr(opts) {
+  const branchError = remedialBranchCreateError(opts.remedialBranch);
+  if (branchError) {
+    usageError(branchError);
+  }
+  if (!opts.join && (!opts.title || !opts.bodyFile)) {
+    usageError('--create-pr requires --title and --body-file (not needed with --join)');
+  }
+
+  const context = collectPreflightContext();
+  const input = {
+    remedialPrs: context.remedialPrs,
+    e2eTouchingPrs: context.e2eTouchingPrs,
+    mainPreUatBlocking: context.mainPreUatBlocking,
+    busyIssues: excludeOwnClaim(context.busyIssues, opts.issue),
+    join: opts.join,
+    remedialBranch: opts.remedialBranch,
+  };
+  const preflight = evaluatePreflight({ ...input, force: opts.force });
+  const decision = decideRemedialPrAction({ preflight, force: opts.force });
+  const base = {
+    action: 'create-pr',
+    remedial_branch: opts.remedialBranch,
+    forced: opts.force,
+  };
+
+  if (decision.action === 'refuse') {
+    emit(
+      {
+        ...base,
+        ok: false,
+        decision: 'refuse',
+        reason: decision.reason,
+        recommended_action: preflight.recommended_action,
+        open_remedial_pr: preflight.open_remedial_pr,
+        blockers: preflight.blockers,
+      },
+      opts.json,
+    );
+    process.exit(decision.exit_code);
+  }
+
+  if (decision.action === 'join') {
+    emit({ ...base, ok: true, decision: 'join', pr: preflight.open_remedial_pr }, opts.json);
+    return;
+  }
+
+  const onOrigin = spawnSync('git', ['ls-remote', '--heads', 'origin', opts.remedialBranch], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+  });
+  if (onOrigin.status !== 0 || !onOrigin.stdout.trim()) {
+    console.error(`e2e_debug_status: branch ${opts.remedialBranch} is not on origin — push it, then rerun --create-pr`);
+    process.exit(1);
+  }
+
+  let body = '';
+  try {
+    body = opts.bodyFile ? fs.readFileSync(opts.bodyFile, 'utf8') : '';
+  } catch (error) {
+    console.error(`e2e_debug_status: cannot read --body-file: ${error.message}`);
+    process.exit(1);
+  }
+
+  let forceRecord = null;
+  if (opts.force) {
+    const wouldBlock = evaluatePreflight({ ...input, force: false }).blockers;
+    forceRecord = buildForceRecord({
+      reason: opts.reason,
+      at: new Date().toISOString(),
+      overridden: describeBlockers(wouldBlock),
+    });
+    body = `${body.trimEnd()}\n\n${forceRecord}\n`;
+  }
+
+  const created = ghJson([
+    'api',
+    '-X',
+    'POST',
+    `${REPO}/pulls`,
+    '-f',
+    `title=${opts.title}`,
+    '-f',
+    `head=${opts.remedialBranch}`,
+    '-f',
+    'base=main',
+    '-f',
+    `body=${body}`,
+  ]);
+
+  if (forceRecord && opts.issue) {
+    postIssueComment(opts.issue, forceRecord);
+  }
+
+  emit({ ...base, ok: true, decision: 'create', pr: { number: created.number, url: created.html_url } }, opts.json);
+}
+
 function main() {
   const opts = parseArgs();
 
   if (opts.claim) {
-    const claim = claimWork(opts.issue, opts.mergeSha, { force: opts.force });
+    const claim = claimWork(opts.issue, opts.mergeSha, { force: opts.force, reason: opts.reason });
     const payload = { action: 'claim', ...claim };
     if (opts.json) {
       console.log(JSON.stringify(payload, null, 2));
@@ -624,6 +806,11 @@ function main() {
     } else {
       console.log(`released issue #${opts.issue}`);
     }
+    return;
+  }
+
+  if (opts.createPr) {
+    runCreatePr(opts);
     return;
   }
 
