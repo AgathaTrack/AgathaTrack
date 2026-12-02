@@ -174,6 +174,7 @@ A hold is live activity from a login or agent other than the caller, in this ord
 
 - **Stale is not a hold.** A `busy` label with no activity inside `limits.stalledInactivityHours` (default 24 h) is treated as stale, so a leftover label cannot block a new start.
 - **Same login, different session.** Pool agents share logins (`cursor-a` and `cursor-b` act as `pawpet-bot`; `claude-a` and `claude-b` act as `pawpet-claude`), so the claim check cannot tell two sessions on one login apart. The duplicate-PR guard below covers that shape.
+- **Check only.** `start-work --issue <n> --check` runs the same check and exits `2` when held, but it writes nothing and sets no `busy` label or assignee. Owner-run and driver skills (`delivery-issue`, `ship-issue`, `babysit-plus`) use it, so looking at an engine-owned issue does not mark it in progress. `--check` cannot be combined with `--force`.
 - **Override.** `start-work --issue <n> --force --reason "<text>"` claims over a hold. The reason is posted in the start comment, with the holder it overrode. `--force` without `--reason` is refused (exit 1) before any GitHub call.
 
 **`scripts/check_duplicate_open_pr.js` (pre-PR, not pre-push, not CI).** Run it before the PR is opened: `node scripts/check_duplicate_open_pr.js --title "<PR title>" [--task <id>]... [--refs <issue>]... [--head <branch>] [--base <branch>]`. It lists OPEN PRs with `gh api` REST and classifies each:

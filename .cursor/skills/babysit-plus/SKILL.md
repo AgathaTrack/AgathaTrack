@@ -44,7 +44,7 @@ Do not end the run while any PR you opened in this session is still open. Snags 
 
 **Profile:** `full` when **implementing** a fix/feature. **`diff-scoped`** when PR already exists (triage/CI/merge only).
 
-1. **Claim** the issue the PR `Refs`, on the first entry only: `node scripts/github_issue_workflow.js start-work --issue <n> --body "Babysit+ on PR #…"`. On exit `2`, stop and report who holds it (nothing was written). Skip when the PR has no linked issue. (#2907) Then read `.cursor/agent-kernel/ROUTER.md` with the matching profile.
+1. **Check** the issue the PR `Refs`, on the first entry only: `node scripts/github_issue_workflow.js start-work --issue <n> --check`. Check-only: it sets no `busy` and assigns nobody. On exit `2`, stop and report who holds it. Skip when the PR has no linked issue. (#2907) Then read `.cursor/agent-kernel/ROUTER.md` with the matching profile.
 2. Resolve risk + protocols; read only listed files under `.cursor/agent-kernel/protocols/`.
 3. Map `verification[]` to `./scripts/pre-push-changed.sh`, Jest, flutter test, etc.
 4. Escalate R2/R3 during work without asking user to restart — split via issues/phases if multiple outcomes.

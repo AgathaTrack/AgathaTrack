@@ -54,6 +54,8 @@ function usage() {
   node scripts/github_issue_workflow.js comment --issue <n> [--body text | --body-file path]
   node scripts/github_issue_workflow.js start-work --issue <n> [--body text | --body-file path] [--force --reason "<text>"]
     exit 0 claimed; exit 2 held by another run or agent (no writes); --force needs --reason (posted on the issue)
+  node scripts/github_issue_workflow.js start-work --issue <n> --check
+    exit 0 free; exit 2 held (no writes; does not set busy or assign)
   node scripts/github_issue_workflow.js finish-work --issue <n>
   node scripts/github_issue_workflow.js clear-queued --issue <n>
   node scripts/github_issue_workflow.js add-label --issue <n> --label <name> [--label <name> ...]
@@ -84,6 +86,15 @@ function makeWorkflowClient() {
 
 /** `--force` needs `--reason <text>`; parseFlags turns a bare `--force` into `true`, and `--force <text>` would swallow the text. */
 function validateStartWorkFlags(flags) {
+  if (flags.check !== undefined) {
+    if (flags.check !== true) {
+      throw new UsageError('start-work: write --check on its own');
+    }
+    if (flags.force !== undefined) {
+      throw new UsageError('start-work --check only reports a hold; it cannot be combined with --force');
+    }
+    return;
+  }
   if (flags.force === undefined) return;
   if (flags.force !== true) {
     throw new UsageError('start-work: write --force on its own, then --reason "<text>"');
@@ -94,12 +105,22 @@ function validateStartWorkFlags(flags) {
   }
 }
 
+function heldMessage(issueNumber, claim) {
+  return (
+    `start-work: issue #${issueNumber} is held by ${claim.holder} (${claim.reason}); not claimed, nothing written. ` +
+    'Use --force --reason "<text>" to override.'
+  );
+}
+
 /**
  * Claim an issue. Every read happens before the first write, so a held issue (exit 2) leaves it untouched.
  * `--force --reason` overrides a hold and posts the reason in the start comment.
+ * `--check` only reports: it exits 2 when held and never sets `busy` or assigns, so owner-run skills
+ * can look before they act without marking an engine-owned issue as in progress.
  */
 async function startWork({ issueNumber, flags, client, config, now = Date.now(), postComment = postIssueComment }) {
   validateStartWorkFlags(flags);
+  const check = flags.check === true;
   const force = flags.force !== undefined;
   const reason = force ? String(flags.reason).trim() : '';
   const me = await client.getAuthenticatedUser();
@@ -108,11 +129,12 @@ async function startWork({ issueNumber, flags, client, config, now = Date.now(),
   const labels = (issue.labels || []).map((label) => (typeof label === 'string' ? label : label.name));
   const current = (issue.assignees || []).map((user) => user.login);
   const claim = evaluateClaim({ labels, assignees: current, comments, me: me.login, config, now });
+  if (check) {
+    if (claim.held) throw new ClaimHeldError(heldMessage(issueNumber, claim));
+    return { checked: true, claim };
+  }
   if (claim.held && !force) {
-    throw new ClaimHeldError(
-      `start-work: issue #${issueNumber} is held by ${claim.holder} (${claim.reason}); not claimed, nothing written. ` +
-        'Use --force --reason "<text>" to override.',
-    );
+    throw new ClaimHeldError(heldMessage(issueNumber, claim));
   }
 
   const body = readBody(flags) || 'Work started.';

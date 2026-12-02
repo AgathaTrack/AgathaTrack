@@ -291,6 +291,52 @@ test('--force value swallowed as the flag value is refused', () => {
   assert.throws(() => validateStartWorkFlags({ force: 'owner handover' }), /on its own/);
 });
 
+test('--check on a free issue reports free and writes nothing (no comment, busy label or assignee)', async () => {
+  const client = fakeClient({ me: 'pawpet-claude', labels: [], assignees: [], comments: [] });
+  const postComment = async () => {
+    client.writes.push(['comment']);
+  };
+  const result = await startWork({ issueNumber: 2907, flags: { check: true }, client, config: CONFIG, now: NOW, postComment });
+  assert.equal(result.checked, true);
+  assert.equal(result.claim.held, false);
+  assert.deepEqual(client.writes, [], 'check-only writes nothing');
+});
+
+test('--check on a held issue exits 2 and writes nothing', async () => {
+  const client = fakeClient({
+    me: 'pawpet-bot',
+    labels: ['busy'],
+    comments: [launchPending(1, 'claude-a', 5 * MIN)],
+  });
+  const postComment = async () => {
+    client.writes.push(['comment']);
+  };
+  await assert.rejects(
+    () => startWork({ issueNumber: 2907, flags: { check: true }, client, config: CONFIG, now: NOW, postComment }),
+    (err) => err instanceof ClaimHeldError && err.exitCode === 2 && /held by pawpet-claude/.test(err.message),
+  );
+  assert.deepEqual(client.writes, [], 'check-only never writes, even when held');
+});
+
+test('--check cannot be combined with --force, and takes no value', () => {
+  assert.throws(() => validateStartWorkFlags({ check: true, force: true, reason: 'x' }), (err) => {
+    assert.ok(err instanceof UsageError);
+    assert.equal(err.exitCode, 1);
+    return true;
+  });
+  assert.throws(() => validateStartWorkFlags({ check: 'yes' }), /on its own/);
+});
+
+test('CLI: start-work --check --force exits 1 before any GitHub call', () => {
+  const script = path.join(__dirname, 'github_issue_workflow.js');
+  const result = spawnSync(process.execPath, [script, 'start-work', '--issue', '2907', '--check', '--force', '--reason', 'x'], {
+    encoding: 'utf8',
+    env: { ...process.env, GH_TOKEN: '', GITHUB_TOKEN: '', EXECUTE_PLAN_TOKEN: '' },
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /only reports a hold/);
+});
+
 test('CLI: start-work --force without --reason exits 1 before any GitHub call', () => {
   const script = path.join(__dirname, 'github_issue_workflow.js');
   const result = spawnSync(process.execPath, [script, 'start-work', '--issue', '2907', '--force'], {
