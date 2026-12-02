@@ -9,7 +9,7 @@ on:
         description: Pull request number
         required: true
       head_sha:
-        description: Head SHA of the event that triggered this run (empty for manual runs). A moved head makes the run obsolete.
+        description: Optional head SHA of the event that triggered this run. A moved head makes the run obsolete (manual runs leave it empty).
         required: false
         default: ''
       diagnostic_dry_run:
