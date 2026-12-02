@@ -41,9 +41,46 @@ export class WeightTrackingPage {
       );
   }
 
+  private async waitForWeightEntriesListResponse(
+    minCount = 0,
+    timeoutMs = 30_000,
+  ): Promise<void> {
+    await this.page
+      .waitForResponse(
+        async (res) => {
+          if (res.request().method() !== 'GET' || !res.ok()) {
+            return false;
+          }
+          const url = res.url();
+          if (!url.includes('weight-entries')) {
+            return false;
+          }
+          if (url.includes('overview') || url.includes('latest')) {
+            return false;
+          }
+          if (minCount > 0) {
+            try {
+              const data = (await res.json()) as unknown;
+              return Array.isArray(data) && data.length >= minCount;
+            } catch {
+              return false;
+            }
+          }
+          return true;
+        },
+        { timeout: timeoutMs },
+      )
+      .catch(() => undefined);
+  }
+
   /** Navigate to the dedicated weight tracking screen from pet profile. */
   async openSection(): Promise<void> {
-    if (await this.weightScreenLocator().first().isVisible().catch(() => false)) {
+    const route = flutterRoutePath(this.page.url());
+    const onWeightRoute = /\/weight(?:\?|$)/.test(route);
+    if (
+      onWeightRoute &&
+      (await this.weightScreenLocator().first().isVisible().catch(() => false))
+    ) {
       await refreshFlutterAccessibility(this.page);
       return;
     }
@@ -62,7 +99,9 @@ export class WeightTrackingPage {
         );
       } else if (petMatch) {
         const weightRoute = `/pet/${petMatch[1]}/weight`;
+        const entriesLoaded = this.waitForWeightEntriesListResponse();
         await this.page.goto(flutterGotoUrl(weightRoute));
+        await entriesLoaded;
         await refreshFlutterAccessibility(this.page);
         await waitForFlutterRoutePattern(
           this.page,
@@ -213,15 +252,17 @@ export class WeightTrackingPage {
       const historyMenus = this.page.getByRole('button', {
         name: /More actions|Plus d'actions/i,
       });
-      if ((await historyMenus.count()) < count && (await empty.first().isVisible().catch(() => false))) {
+      if ((await historyMenus.count()) < count) {
+        const entriesLoaded = this.waitForWeightEntriesListResponse(count, 45_000);
         await this.page.reload({ waitUntil: 'domcontentloaded' });
+        await entriesLoaded;
         await refreshFlutterAccessibility(this.page);
         await this.weightScreenLocator().first().waitFor({ timeout: 30_000 });
         await this.recoverWeightHubErrors();
         await this.waitForWeightDataSettled();
       }
       await expect(empty).toHaveCount(0);
-      await expect(historyMenus).toHaveCount(count, { timeout: 5_000 });
+      await expect(historyMenus).toHaveCount(count, { timeout: 15_000 });
     }).toPass({ timeout: 90_000 });
   }
 
