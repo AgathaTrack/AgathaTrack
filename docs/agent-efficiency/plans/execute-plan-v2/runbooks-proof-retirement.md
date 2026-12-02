@@ -152,9 +152,14 @@ Neither control is a **cancellation** mechanism:
 
 With the workflow **enabled** and **`EXECUTE_PLAN_DRIVER=off`** (kill switch):
 
-- Every driver entry point (`schedule`, `workflow_dispatch`, `workflow_run`, issues, relay dispatch) **starts** the job; `.github/scripts/execute-plan-driver.js` exits immediately with a job summary (`Kill switch is off: nothing done.`).
-- The approve handler (`.github/scripts/execute-plan-approve.js`) applies the same kill switch before writes and before dispatching a driver pass.
-- Relay dispatches no longer fail with the expected **422** from a UI-disabled driver workflow when operators use `off` instead of UI disable; the driver job body is a no-op. Other dispatch failures (permissions, authentication, rate limits) remain possible. Relay skip semantics when `off` are follow-up **GH-02**.
+| Entry | Workflow record created | Driver / approve runner allocated | Relay PR job |
+| ----- | ----------------------- | --------------------------------- | ------------ |
+| Schedule (30m) | Yes (trigger still fires) | No — `preflight` / `drive` job `if` skip | N/A |
+| `workflow_run` / `issues` | Yes | No — same job `if` | N/A |
+| PR relay | No driver dispatch | No — relay job `if` skip | Skipped |
+| Owner approve comment | No (approve job skipped) | No | N/A |
+
+Relay and approve use `dispatchExecutePlanDriver` on trusted `main`: non-plan PR refs and UI-disabled workflows are controlled skips (exit 0), not HTTP **422**. Use `on` or `dry-run` when scheduled reconciliation or dry-run observation should allocate runners.
 
 | `EXECUTE_PLAN_DRIVER` | Driver / approve behaviour |
 |-----------------------|----------------------------|
@@ -166,9 +171,9 @@ With the workflow **enabled** and **`EXECUTE_PLAN_DRIVER=off`** (kill switch):
 
 | Scenario | Expected outcome |
 |----------|------------------|
-| Routine pause | Set `EXECUTE_PLAN_DRIVER=off`; verify the next scheduled driver run summary says kill switch off. |
+| Routine pause | Set `EXECUTE_PLAN_DRIVER=off`; verify driver **runners** are not allocated (workflow records for schedule/issues may still appear with skipped jobs). |
 | Dry-run soak | `dry-run`; confirm job summaries without launches before setting `on`. |
-| Driver UI-disabled | No new driver jobs; relay / approve dispatches may **fail visibly** with 422 — follow **Reactivation after UI disable** below; prefer `off` for pause while enabled. |
+| Driver UI-disabled | No new driver jobs; relay and approve **succeed** with controlled skip when variable is `on`/`dry-run` (workflow `disabled` / `disabled_manually` or the narrow disabled-workflow **422** race). Follow **Reactivation after UI disable** below. |
 | Resume after pause (workflow already enabled) | Set `dry-run`, confirm job summaries without launches; then `on`. Watch one relay + one scheduled run before relying on automation. |
 
 **Reactivation after UI disable** (order matters — set the kill switch **before** re-enabling the workflow):

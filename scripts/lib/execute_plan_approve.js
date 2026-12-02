@@ -20,6 +20,7 @@ const { loadPlanContext, CONFIG_PATH } = require('./execute_plan_observe');
 const { formatStatusComment, STATUS_MARKER, parseStatusComment } = require('./execute_plan_status');
 const { labelNames } = require('./execute_plan_plans');
 const { normalizeKillSwitch, isoNow } = require('./execute_plan_driver_actions');
+const { dispatchExecutePlanDriver } = require('./execute_plan_driver_dispatch');
 const { ownPlanFilePaths, formatInitBranchOnlyPlanFilesMessage, pathsFromCompareFiles } = require('./execute_plan_own_files');
 const { deriveControl, LEASE_TTL_MS } = require('./execute_plan_control');
 const { formatAck, formatIgnoredNote, formatStoppedNote, formatKeyUnavailableNote, acceptedAuthorizationIds } = require('./execute_plan_ack');
@@ -58,7 +59,7 @@ async function rejectPipelineApprove(clients, { issue, snapshot, reason }, { dry
   return done(true, `rejected: pipeline ${reason}`);
 }
 
-async function gateAuthorization(clients, ctx, { issue, comment, parsed, now, log, dry, runId }) {
+async function gateAuthorization(clients, ctx, { issue, comment, parsed, now, log, dry, runId, killSwitch = 'on' }) {
   if (dry) return null;
   if (!runId) throw new Error('authorization gate requires GITHUB_RUN_ID');
   const { read, bot, cursorApiKey, deps } = clients;
@@ -99,7 +100,7 @@ async function gateAuthorization(clients, ctx, { issue, comment, parsed, now, lo
     }
     await bot.addLabels(issue.number, ['needs-owner']);
     await read.createComment(issue.number, formatStoppedNote(parsed.verb, comment.id, agentId));
-    await read.dispatchWorkflow(DRIVER_WORKFLOW, 'main', { plan_id: parsed.plan });
+    await dispatchExecutePlanDriver(read, { plan_id: parsed.plan, killSwitch, log });
     log(`plan ${parsed.plan}: stopped: ${parsed.verb} while worker ${agentId} running`);
     return done(true, 'authorization rejected (worker running)');
   }
@@ -177,7 +178,7 @@ async function handleApprove(clients, { issue, comment, parsed, config }, { now,
     status: status || { lease: null, stop: null },
     acceptedAuthorizations: accepted,
   };
-  const blocked = await gateAuthorization(clients, gateCtx, { issue, comment, parsed, now, log, dry, runId });
+  const blocked = await gateAuthorization(clients, gateCtx, { issue, comment, parsed, now, log, dry, runId, killSwitch });
   if (blocked) return blocked;
 
   if (!existing) await bot.createRef(`refs/heads/${snapshot.integration_branch}`, sha);
@@ -232,7 +233,8 @@ async function handleControlComment(clients, event, { now = isoNow(), killSwitch
   // would race on the status comment and could pick the same action (issue #2005).
   const pass = async (planId) => {
     if (dry) return done(false, `dry-run: would dispatch ${DRIVER_WORKFLOW} for ${planId}`);
-    await clients.read.dispatchWorkflow(DRIVER_WORKFLOW, 'main', { plan_id: planId });
+    const res = await dispatchExecutePlanDriver(clients.read, { plan_id: planId, killSwitch: sw, log });
+    if (res.skipped) return done(false, `driver dispatch skipped (${res.reason})`);
     log(`plan ${planId}: dispatched ${DRIVER_WORKFLOW}`);
     return done(true, 'driver pass dispatched');
   };
@@ -272,7 +274,7 @@ async function handleControlComment(clients, event, { now = isoNow(), killSwitch
     if (!dry) await clients.bot.addLabels(issue.number, ['autonomous-revoked']);
     return pass(parsed.plan);
   }
-  const blocked = await gateAuthorization(clients, ctx, { issue, comment, parsed, now, log, dry, runId });
+  const blocked = await gateAuthorization(clients, ctx, { issue, comment, parsed, now, log, dry, runId, killSwitch: sw });
   if (blocked) return blocked;
   if (parsed.verb === 'resume' && !dry) {
     if (labels.includes('needs-owner')) await clients.bot.removeLabel(issue.number, 'needs-owner');

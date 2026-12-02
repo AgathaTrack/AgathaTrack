@@ -53,6 +53,7 @@ function setup({ files = PLAN_FILES, compareFiles = null, integration = null, is
     },
     compare: async () => ({ files: comparePayload }),
     getBranch: async () => integration,
+    getWorkflow: async () => ({ state: 'active' }),
     dispatchWorkflow: async (file, ref, inputs) => { dispatches.push([file, ref, inputs]); },
     createComment: rec('readComment'),
     listIssueComments: async () => issueComments,

@@ -66,3 +66,20 @@ test('workflow_dispatch with only one non-empty ref uses fromRefs (not all activ
     [active[1]],
   );
 });
+
+test('workflow_run CI with incomplete PR metadata reconciles to all active plans', async () => {
+  assert.deepEqual(
+    await plansForEvent({
+      eventName: 'workflow_run',
+      payload: {
+        workflow_run: {
+          name: 'CI',
+          pull_requests: [{ head: { ref: 'cursor/plan-aaa-p1' } }],
+        },
+      },
+      repo: 'o/r',
+      client,
+    }),
+    active,
+  );
+});

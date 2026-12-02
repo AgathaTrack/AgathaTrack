@@ -20,8 +20,48 @@ permissions:
   statuses: write
   checks: read
 jobs:
+  preflight:
+    name: execute-plan-driver preflight
+    if: >-
+      (vars.EXECUTE_PLAN_DRIVER == 'on' || vars.EXECUTE_PLAN_DRIVER == 'dry-run') &&
+      (
+        github.event_name != 'issues' ||
+        startsWith(github.event.label.name, 'plan:') ||
+        contains(fromJSON('["execute-plan","autonomous-approved","autonomous-revoked","plan:complete","execute-plan-hold","needs-owner"]'), github.event.label.name)
+      ) &&
+      (
+        github.event_name != 'workflow_run' ||
+        github.event.workflow_run.name != 'CI' ||
+        github.event.workflow_run.pull_requests.size == 0
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      proceed: ${{ steps.preflight.outputs.proceed }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { ref: main }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: { node-version: 22 }
+      - name: Event preflight
+        id: preflight
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_PATH: ${{ github.event_path }}
+          INPUT_PLAN_ID: ${{ inputs.plan_id }}
+          INPUT_HEAD_REF: ${{ inputs.head_ref }}
+          INPUT_BASE_REF: ${{ inputs.base_ref }}
+        run: |
+          if [ ! -f .github/scripts/execute-plan-driver-preflight.js ]; then
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            echo "execute-plan-driver preflight: script missing on main; proceeding (bootstrap)"
+            exit 0
+          fi
+          node .github/scripts/execute-plan-driver-preflight.js
   drive:
     name: execute-plan-driver
+    needs: preflight
+    if: needs.preflight.outputs.proceed == 'true'
     runs-on: ubuntu-latest
     environment: automation
     concurrency:
@@ -46,7 +86,6 @@ jobs:
           INPUT_HEAD_REF: ${{ inputs.head_ref }}
           INPUT_BASE_REF: ${{ inputs.base_ref }}
         run: |
-          # Bootstrap: runs on PRs that add the driver check out `main`, which has no script until the merge.
           if [ ! -f .github/scripts/execute-plan-driver.js ]; then
             echo "execute-plan driver script is not on main yet; nothing to do"
             exit 0

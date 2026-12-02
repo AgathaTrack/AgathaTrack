@@ -28,7 +28,7 @@ const STOP_CODES = new Set(['merge-blocked', 'check-missing']);
 const MAX_LISTED_FILES = 100;
 const FENCE_RE = /```json\s*\n[\s\S]*?\n```/;
 const FIX_KINDS = new Set(['fix-ci', 'fix-scope', 'triage-review', 'resolve-conflict', 'remedial']);
-const KILL_SWITCH_VALUES = new Set(['off', 'dry-run', 'on']);
+const { normalizeKillSwitch } = require('./execute_plan_kill_switch');
 
 const isoNow = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
 
@@ -40,12 +40,6 @@ function prObsFromCtx(obs, prNumber) {
   if (obs.release && obs.release.pr && obs.release.pr.number === n) return obs.release.pr;
   if (obs.remedial && obs.remedial.open_pr && obs.remedial.open_pr.number === n) return obs.remedial.open_pr;
   return null;
-}
-
-/** Anything but `on` / `dry-run` (unset, typo) is `off`: the safe reading of the kill switch. */
-function normalizeKillSwitch(value) {
-  const v = String(value == null ? '' : value).trim().toLowerCase();
-  return KILL_SWITCH_VALUES.has(v) ? v : 'off';
 }
 
 function defaultDeps() {

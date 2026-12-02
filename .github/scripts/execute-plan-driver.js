@@ -10,6 +10,7 @@
 
 const fs = require('fs');
 const { runDriverPass, normalizeKillSwitch } = require('../../scripts/lib/execute_plan_driver_actions');
+const { eventAllocatesDriver } = require('../../scripts/lib/execute_plan_driver_trigger');
 const { planIdFromRefs, findControlIssue, listActivePlans, labelNames } = require('../../scripts/lib/execute_plan_plans');
 const { makeClients } = require('./execute-plan-approve');
 
@@ -47,7 +48,12 @@ async function plansForEvent({
     if (run.name !== 'CI') return active();
     const prs = run.pull_requests || [];
     if (prs.length === 0) return active();
-    return fromRefs(prs.map((pr) => ({ head_ref: pr.head.ref, base_ref: pr.base.ref })));
+    const refs = prs.map((pr) => ({
+      head_ref: pr.head && pr.head.ref,
+      base_ref: pr.base && pr.base.ref,
+    }));
+    if (refs.some((r) => !r.head_ref || !r.base_ref)) return active();
+    return fromRefs(refs);
   }
   if (eventName === 'workflow_dispatch' && inputPlanId) {
     const issue = await findControlIssue(client, inputPlanId);
@@ -79,8 +85,17 @@ async function main(env = process.env) {
   const flush = () => env.GITHUB_STEP_SUMMARY && fs.appendFileSync(env.GITHUB_STEP_SUMMARY, `${lines.join('\n')}\n`);
   try {
     if (killSwitch === 'off') return log('Kill switch is off: nothing done.');
-    const clients = makeClients(env, killSwitch);
     const payload = env.EVENT_PATH ? JSON.parse(fs.readFileSync(env.EVENT_PATH, 'utf8')) : {};
+    if (!eventAllocatesDriver({
+      eventName: env.EVENT_NAME,
+      payload,
+      inputPlanId: env.INPUT_PLAN_ID || '',
+      inputHeadRef: env.INPUT_HEAD_REF || '',
+      inputBaseRef: env.INPUT_BASE_REF || '',
+    })) {
+      return log('Event filtered: no execute-plan driver work for this trigger (skipped before API/client init).');
+    }
+    const clients = makeClients(env, killSwitch);
     const plans = await plansForEvent({
       eventName: env.EVENT_NAME,
       payload,
