@@ -24,14 +24,71 @@ concurrency:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
-  ci-scope:
-    name: Resolve CI scope
+  pr-eligibility:
+    name: PR CI eligibility
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      scope_json: ${{ steps.scope.outputs.scope_json }}
+      outcome: ${{ steps.eligibility.outputs.outcome }}
+      reason: ${{ steps.eligibility.outputs.reason }}
+      lifecycle_skip: ${{ steps.eligibility.outputs.lifecycle_skip }}
+      pr_number: ${{ steps.eligibility.outputs.pr_number }}
+      head_sha: ${{ steps.eligibility.outputs.head_sha }}
+    steps:
+      - name: Verify PR still open for CI (checkout-free)
+        id: eligibility
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          PR="${{ github.event.pull_request.number }}"
+          EVENT_SHA="${{ github.event.pull_request.head.sha }}"
+          pull="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}")"
+          state="$(jq -r .state <<<"$pull")"
+          merged_at="$(jq -r .merged_at <<<"$pull")"
+          head_sha="$(jq -r .head.sha <<<"$pull")"
+          write_out() {
+            local outcome="$1" reason="$2" skip="$3"
+            {
+              echo "outcome=${outcome}"
+              echo "reason=${reason}"
+              echo "lifecycle_skip=${skip}"
+              echo "pr_number=${PR}"
+              echo "head_sha=${head_sha}"
+            } >> "$GITHUB_OUTPUT"
+          }
+          if [[ "$merged_at" != "null" ]]; then
+            write_out "skip_merged" "pr_merged" "true"
+            exit 0
+          fi
+          if [[ "$state" != "open" ]]; then
+            write_out "skip_closed" "pr_closed" "true"
+            exit 0
+          fi
+          if [[ -n "$EVENT_SHA" && "$EVENT_SHA" != "$head_sha" ]]; then
+            write_out "skip_superseded" "head_sha_superseded" "true"
+            exit 0
+          fi
+          write_out "proceed" "pr_open" "false"
+          exit 0
+
+  ci-scope:
+    name: Resolve CI scope
+    needs: [pr-eligibility]
+    if: >-
+      always() &&
+      (needs.pr-eligibility.result == 'skipped' ||
+        needs.pr-eligibility.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ci_active: ${{ steps.ci_active.outputs.value }}
+      scope_json: ${{ steps.scope.outputs.scope_json || steps.scope_skip.outputs.scope_json || steps.scope_post_skip.outputs.scope_json }}
       scope_name: ${{ steps.scope.outputs.scope_name }}
       run_flutter_analyze: ${{ steps.scope.outputs.run_flutter_analyze }}
       run_flutter_stack: ${{ steps.scope.outputs.run_flutter_stack }}
@@ -43,12 +100,141 @@ jobs:
       run_backend: ${{ steps.scope.outputs.run_backend }}
       run_e2e_audit: ${{ steps.scope.outputs.run_e2e_audit }}
       run_flutter_integration: ${{ steps.scope.outputs.run_flutter_integration }}
+      lifecycle_outcome: ${{ steps.post_check.outputs.outcome || steps.checkout_fallback.outputs.outcome || steps.eligibility_skip.outputs.outcome || '' }}
+      lifecycle_reason: ${{ steps.post_check.outputs.reason || steps.checkout_fallback.outputs.reason || steps.eligibility_skip.outputs.reason || '' }}
     steps:
+      - name: Fail when eligibility could not classify
+        if: >-
+          github.event_name == 'pull_request' &&
+          needs.pr-eligibility.result != 'success'
+        run: |
+          echo "::error::PR eligibility job did not succeed — failing closed."
+          exit 1
+
+      - name: Record eligibility-only lifecycle skip
+        id: eligibility_skip
+        if: >-
+          github.event_name == 'pull_request' &&
+          needs.pr-eligibility.outputs.lifecycle_skip == 'true'
+        env:
+          OUTCOME: ${{ needs.pr-eligibility.outputs.outcome }}
+          REASON: ${{ needs.pr-eligibility.outputs.reason }}
+        run: |
+          echo "outcome=${OUTCOME}" >> "$GITHUB_OUTPUT"
+          echo "reason=${REASON}" >> "$GITHUB_OUTPUT"
+
+      - name: Set CI inactive (pre-checkout lifecycle)
+        id: ci_inactive_precheckout
+        if: >-
+          github.event_name == 'pull_request' &&
+          needs.pr-eligibility.outputs.lifecycle_skip == 'true'
+        run: echo "value=false" >> "$GITHUB_OUTPUT"
+
+      - name: Set CI inactive placeholder scope
+        if: >-
+          github.event_name == 'pull_request' &&
+          needs.pr-eligibility.outputs.lifecycle_skip == 'true'
+        run: |
+          echo 'scope_json={"scope":"LIFECYCLE_SKIP","skip_jobs":["startup-smoke","test-suite","flutter-analyze","flutter-prep","flutter-test","flutter-coverage","flutter-integration","flutter-build-web","ci-e2e-canary","ci-e2e-affected"]}' >> "$GITHUB_OUTPUT"
+        id: scope_skip
+
       - uses: actions/checkout@v5
+        id: checkout
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
+        if: >-
+          github.event_name != 'pull_request' ||
+          needs.pr-eligibility.outputs.lifecycle_skip != 'true'
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
+      - name: Checkout failure — live PR lifecycle
+        id: checkout_fallback
+        if: >-
+          github.event_name == 'pull_request' &&
+          needs.pr-eligibility.outputs.lifecycle_skip != 'true' &&
+          steps.checkout.outcome != 'success'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          PR="${{ github.event.pull_request.number }}"
+          EVENT_SHA="${{ github.event.pull_request.head.sha }}"
+          pull="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}")"
+          state="$(jq -r .state <<<"$pull")"
+          merged_at="$(jq -r .merged_at <<<"$pull")"
+          head_sha="$(jq -r .head.sha <<<"$pull")"
+          write_out() {
+            local outcome="$1" reason="$2" skip="$3"
+            {
+              echo "outcome=${outcome}"
+              echo "reason=${reason}"
+              echo "lifecycle_skip=${skip}"
+            } >> "$GITHUB_OUTPUT"
+          }
+          if [[ "$merged_at" != "null" ]]; then
+            write_out "skip_merged" "pr_merged" "true"
+            exit 0
+          fi
+          if [[ "$state" != "open" ]]; then
+            write_out "skip_closed" "pr_closed" "true"
+            exit 0
+          fi
+          if [[ -n "$EVENT_SHA" && "$EVENT_SHA" != "$head_sha" ]]; then
+            write_out "skip_superseded" "head_sha_superseded" "true"
+            exit 0
+          fi
+          write_out "proceed" "pr_open" "false"
+          echo "::error::Immutable checkout at github.sha failed for an open PR."
+          exit 1
+
+      - name: Re-verify PR open after immutable checkout
+        id: post_check
+        if: >-
+          github.event_name == 'pull_request' &&
+          needs.pr-eligibility.outputs.lifecycle_skip != 'true' &&
+          steps.checkout.outcome == 'success'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >-
+          bash scripts/ci/classify-pr-via-gh.sh
+          --pr "${{ github.event.pull_request.number }}"
+          --event-sha "${{ github.event.pull_request.head.sha }}"
+
+      - name: Set CI active flag
+        id: ci_active
+        env:
+          PRE_SKIP: ${{ steps.ci_inactive_precheckout.outputs.value }}
+          POST_OUTCOME: ${{ steps.post_check.outputs.outcome || steps.checkout_fallback.outputs.outcome }}
+          POST_SKIP: ${{ steps.post_check.outputs.lifecycle_skip || steps.checkout_fallback.outputs.lifecycle_skip }}
+          CHECKOUT_OK: ${{ steps.checkout.outcome }}
+        run: |
+          if [[ "${PRE_SKIP:-}" == "false" ]]; then
+            echo "value=false" >> "$GITHUB_OUTPUT"
+          elif [[ "${CHECKOUT_OK:-}" != "success" && "${POST_SKIP:-}" == "true" ]]; then
+            echo "value=false" >> "$GITHUB_OUTPUT"
+          elif [[ -n "${POST_OUTCOME:-}" && "${POST_SKIP:-}" == "true" ]]; then
+            echo "value=false" >> "$GITHUB_OUTPUT"
+          elif [[ -n "${POST_OUTCOME:-}" && "${POST_OUTCOME}" == "proceed" && "${CHECKOUT_OK:-}" == "success" ]]; then
+            echo "value=true" >> "$GITHUB_OUTPUT"
+          elif [[ "${{ github.event_name }}" != "pull_request" ]]; then
+            echo "value=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "value=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Record inactive scope after post-checkout closure
+        if: >-
+          github.event_name == 'pull_request' &&
+          steps.post_check.outputs.lifecycle_skip == 'true'
+        run: |
+          echo 'scope_json={"scope":"LIFECYCLE_SKIP","skip_jobs":["startup-smoke","test-suite","flutter-analyze","flutter-prep","flutter-test","flutter-coverage","flutter-integration","flutter-build-web","ci-e2e-canary","ci-e2e-affected"]}' >> "$GITHUB_OUTPUT"
+        id: scope_post_skip
+
       - name: Resolve path scope
+        if: steps.ci_active.outputs.value == 'true'
         id: scope
         env:
           GITHUB_EVENT_PULL_REQUEST_BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -58,10 +244,19 @@ jobs:
         run: bash scripts/ci/resolve-ci-scope.sh
 
   startup-smoke:
+    needs: [pr-eligibility, ci-scope]
+    if: >-
+      always() &&
+      (needs.pr-eligibility.result == 'skipped' ||
+        (needs.pr-eligibility.result == 'success' && needs.ci-scope.outputs.ci_active == 'true'))
     uses: ./.github/workflows/_reusable-pr-startup-smoke.yml
 
   test-suite:
-    needs: ci-scope
+    needs: [pr-eligibility, ci-scope]
+    if: >-
+      always() &&
+      needs.ci-scope.result == 'success' &&
+      needs.ci-scope.outputs.ci_active == 'true'
     uses: ./.github/workflows/_reusable-test.yml
     with:
       run_backend: ${{ needs.ci-scope.outputs.run_backend == 'true' }}
@@ -70,21 +265,32 @@ jobs:
       run_lint: ${{ needs.ci-scope.outputs.run_backend == 'true' }}
 
   flutter-analyze:
-    needs: ci-scope
-    if: needs.ci-scope.outputs.run_flutter_analyze == 'true'
+    needs: [pr-eligibility, ci-scope]
+    if: >-
+      always() &&
+      needs.ci-scope.result == 'success' &&
+      needs.ci-scope.outputs.ci_active == 'true' &&
+      needs.ci-scope.outputs.run_flutter_analyze == 'true'
     uses: ./.github/workflows/_reusable-flutter-analyze.yml
 
   # Canonical codegen (mocks) + legal assets for shards and integration — no dependency on
   # analyze/format so shards start as soon as prep uploads.
   flutter-prep:
-    needs: ci-scope
-    if: needs.ci-scope.outputs.run_flutter_stack == 'true'
+    needs: [pr-eligibility, ci-scope]
+    if: >-
+      always() &&
+      needs.ci-scope.result == 'success' &&
+      needs.ci-scope.outputs.ci_active == 'true' &&
+      needs.ci-scope.outputs.run_flutter_stack == 'true'
     uses: ./.github/workflows/_reusable-flutter-prep.yml
 
   # One matrix leg per shard in flutter_app/test/ci_shards.json (ci-scope emits run_shards).
   flutter-test:
-    needs: [ci-scope, flutter-prep]
+    needs: [pr-eligibility, ci-scope, flutter-prep]
     if: >-
+      always() &&
+      needs.ci-scope.result == 'success' &&
+      needs.ci-scope.outputs.ci_active == 'true' &&
       needs.ci-scope.outputs.run_flutter_stack == 'true' &&
       needs.ci-scope.outputs.run_shards != '[]'
     strategy:
@@ -96,20 +302,32 @@ jobs:
       shard: ${{ matrix.shard }}
 
   flutter-coverage:
-    needs: [ci-scope, flutter-test]
-    if: needs.ci-scope.outputs.run_flutter_coverage == 'true'
+    needs: [pr-eligibility, ci-scope, flutter-test]
+    if: >-
+      always() &&
+      needs.ci-scope.result == 'success' &&
+      needs.ci-scope.outputs.ci_active == 'true' &&
+      needs.ci-scope.outputs.run_flutter_coverage == 'true'
     uses: ./.github/workflows/_reusable-flutter-coverage.yml
 
   flutter-integration:
-    needs: [ci-scope, flutter-prep]
-    if: needs.ci-scope.outputs.run_flutter_integration == 'true'
+    needs: [pr-eligibility, ci-scope, flutter-prep]
+    if: >-
+      always() &&
+      needs.ci-scope.result == 'success' &&
+      needs.ci-scope.outputs.ci_active == 'true' &&
+      needs.ci-scope.outputs.run_flutter_integration == 'true'
     uses: ./.github/workflows/_reusable-flutter-integration.yml
 
   # Web build needs no codegen (build_runner only generates test mocks) and uses the committed
   # legal assets, so it starts right after ci-scope (the canary path is the PR critical path).
   flutter-build-web:
-    needs: ci-scope
-    if: needs.ci-scope.outputs.run_web_build == 'true'
+    needs: [pr-eligibility, ci-scope]
+    if: >-
+      always() &&
+      needs.ci-scope.result == 'success' &&
+      needs.ci-scope.outputs.ci_active == 'true' &&
+      needs.ci-scope.outputs.run_web_build == 'true'
     uses: ./.github/workflows/_reusable-build-web.yml
     with:
       run_codegen: false
@@ -126,8 +344,10 @@ jobs:
     needs: [ci-scope, flutter-build-web]
     if: >-
       always() &&
+      needs.ci-scope.outputs.ci_active == 'true' &&
       needs.ci-scope.outputs.run_web_build == 'true' &&
-      needs.flutter-build-web.result == 'success'
+      needs.flutter-build-web.result == 'success' &&
+      needs.flutter-build-web.outputs.deploy_sha != ''
     uses: ./.github/workflows/_reusable-e2e-local.yml
     with:
       test_suite: smoke-ci
@@ -140,8 +360,10 @@ jobs:
     needs: [ci-scope, flutter-build-web]
     if: >-
       always() &&
+      needs.ci-scope.outputs.ci_active == 'true' &&
       needs.ci-scope.outputs.run_e2e_affected == 'true' &&
-      needs.flutter-build-web.result == 'success'
+      needs.flutter-build-web.result == 'success' &&
+      needs.flutter-build-web.outputs.deploy_sha != ''
     strategy:
       fail-fast: false
       matrix:
@@ -158,6 +380,7 @@ jobs:
   # scripts/ci/assert-ci-gate.sh — see docs/pipelines/ci-cd-gates.md and docs/pipelines/promotion-contract.md.
   ci-gate:
     needs:
+      - pr-eligibility
       - ci-scope
       - startup-smoke
       - test-suite
@@ -172,6 +395,15 @@ jobs:
     if: always()
     uses: ./.github/workflows/_reusable-ci-gate.yml
     with:
+      event_is_pull_request: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
+      pr_eligibility_result: ${{ needs.pr-eligibility.result }}
+      pr_lifecycle_outcome: ${{ needs.pr-eligibility.outputs.outcome || 'proceed' }}
+      pr_lifecycle_reason: ${{ needs.pr-eligibility.outputs.reason || '' }}
+      pr_lifecycle_pr_number: ${{ needs.pr-eligibility.outputs.pr_number || '' }}
+      pr_lifecycle_head_sha: ${{ needs.pr-eligibility.outputs.head_sha || '' }}
+      ci_scope_lifecycle_outcome: ${{ needs.ci-scope.outputs.lifecycle_outcome || '' }}
+      ci_scope_lifecycle_reason: ${{ needs.ci-scope.outputs.lifecycle_reason || '' }}
+      ci_scope_active: ${{ needs.ci-scope.outputs.ci_active || '' }}
       ci_scope_json: ${{ needs.ci-scope.outputs.scope_json }}
       startup_smoke: ${{ needs.startup-smoke.result }}
       test_suite: ${{ needs.test-suite.result }}

@@ -45,6 +45,7 @@ const { launch } = require('../../scripts/pipeline_runners/claude');
 const { planIdFromRefs } = require('../../scripts/lib/execute_plan_plans');
 const { isFreshShipLease } = require('../../scripts/issue_pipeline_v2_ship_lease');
 const { findTrustedRunMarker, isActiveRunMarker } = require('../../scripts/lib/pipeline_run_marker');
+const { OUTCOMES, classifyPullRequest, isLifecycleSkip } = require('../../scripts/lib/ci_pr_eligibility');
 
 const BUSY_LABEL = 'busy';
 /** An active run marker owns the issue for this long after its last update (pipeline-claude-run timeout is 45 min). */
@@ -253,14 +254,12 @@ async function runAutoBabysit({
     return record;
   };
 
-  if (pull.state !== 'open' || pull.merged) {
-    return emit('obsolete_pr', { reason: 'PR is closed or merged; no remediation' });
-  }
-  if (expectedSha && expectedSha !== sha) {
-    return emit('superseded_revision', {
-      expectedSha,
-      reason: 'PR head moved after this event; the newer revision decides',
-    });
+  // Lifecycle classification (GH-03 shared helper): closed/merged PRs are obsolete, and a head that
+  // moved since the triggering event is superseded by the newer revision's own event.
+  const lifecycle = classifyPullRequest(pull, { eventHeadSha: expectedSha || '', eventNumber: prNumber });
+  if (isLifecycleSkip(lifecycle.outcome)) {
+    const outcome = lifecycle.outcome === OUTCOMES.SKIP_SUPERSEDED ? 'superseded_revision' : 'obsolete_pr';
+    return emit(outcome, { reason: lifecycle.reason, expectedSha });
   }
 
   if (isForkPull(pull, repoFullName)) {

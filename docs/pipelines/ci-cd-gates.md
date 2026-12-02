@@ -140,7 +140,9 @@ are no longer gated only by local pre-push (parallel-programmes §6 TEST.2).
 
 **Force full suite:** PR label `ci-full`, commit message token `[ci-full]`, or `workflow_dispatch` with `force_full: true`.
 
-**Never skip (force full):** migrations, `server/config/security.js`, `flutter_app/lib/core/**`, `e2e/package.json`, `e2e/package-lock.json`, `.github/workflows/**`, server/flutter lockfiles, `scripts/ci/**`.
+**Fail-closed scope (CI-GATE-D-022):** a reduced profile is only derived from a diff that was read successfully and is non-empty. The resolver validates base and head as commits, reads the diff NUL-delimited with `--no-renames` (both sides of a rename are classified), and checks the git exit status. A missing or shallow base, a missing merge base, a failed `git diff`, or an empty diff forces the full stack with a `::warning::` and a `Fail-closed` line in the step summary. The reason can contain PR-controlled path names (git allows newlines in filenames), so `%`, CR and LF are percent-encoded before they reach workflow-command output. A path no rule classifies forces the full stack, except docs (`docs/`, `.cursor/`, `.agents/`, root `*.md`, …) and the explicit tooling allowlist in `ci-scope-lib.sh` (`scripts/**`, `.github/scripts/**`, `.github/ISSUE_TEMPLATE/**`, `.claude/**`, two `.github/*.json` pipeline configs). Scope errors can therefore only add validation, and `ci-gate` still rejects any skip the scope did not list.
+
+**Never skip (force full):** migrations, `server/config/security.js`, `flutter_app/lib/core/**`, `e2e/package.json`, `e2e/package-lock.json`, `.github/workflows/**`, server/flutter lockfiles, `scripts/ci/**`, and any unclassified path.
 
 #### Flutter shards (manifest-driven matrix)
 
@@ -617,9 +619,20 @@ GitHub blocks `pull_request_target` in public repositories from **2026-12-02** u
 
 **Decision:** CI-GATE-D-020 — **GH-02** trigger filtering: canonical `scripts/lib/execute_plan_driver_dispatch.js` + `execute_plan_driver_trigger.js` (`planIdFromRefs`, kill switch, `disabled_manually`, strict 422). Relay: `dispatch-execute-plan-driver-relay.js` with trusted-main bootstrap fallback. `execute-plan-driver.yml`: `preflight` job (issues label `if` + `execute-plan-driver-preflight.js`) gates the `automation` `drive` job. Measure workflow records vs runner allocation separately (scheduled triggers still create workflow runs when `off`). Supersedes parallel #2915 relay-only scope.
 
+**Decision:** CI-GATE-D-022 — **GH-05a** fail-closed scope resolution: an unreadable, incomplete or empty diff, or an unclassified path, forces the full stack instead of `DOCS_ONLY`/`SCRIPTS_INFRA` (replayed against the live resolver: invalid base, empty diff and failed `git diff` each returned `DOCS_ONLY` with every product job skipped before this change). Server lockfiles now force full as documented (the `server/*` rule had shadowed them). Automation-profile allowlisting (GH-05c) is not part of this decision.
+
 **Decision:** CI-GATE-D-017 — Phase 3 moves `execute-plan-scope.yml` to `pull_request` (same PR lifecycle types as before) while keeping `pull_request_review` (`submitted`, `dismissed`) so owner approval still re-evaluates forbidden-path hits without a new push. `actionlint.yml` enforces `check_workflow_no_pull_request_target.js`. Same-repo trust relies on trusted `main` checkout plus Guard-rail owner review on `.github/` ([#2478](https://github.com/AgathaTrack/AgathaTrack/issues/2478)).
 
 **Decision:** CI-GATE-D-019 — `pre-uat-e2e.yml` job `csp-prod-smoke` runs `e2e/playwright/tests/security.csp-prod.spec.ts` (`--grep @csp-prod`) against `bin/start.js` with the production CSP (`E2E` unset). It needs `resolve-commit` and `build-web`, and `gate-summary` requires its `success` result, so a failure blocks UAT promotion. It runs post-merge like the rest of Pre-UAT and does not gate merge to `main`. Landed in #2856 (Refs #2832).
+
+**Decision:** CI-GATE-D-021 — **Closed or merged PR lifecycle hardening (GH-03).** `pull_request` CI uses a **checkout-free** live eligibility step (`gh api` in `ci.yml` `pr-eligibility`; `scripts/ci/classify-pr-via-gh.sh` for reuse/tests), then a **single immutable** full checkout at `github.sha` (`ci-scope`, `_reusable-build-web.yml` default `ref`). Post-checkout re-verify propagates closure to `ci-scope` lifecycle outputs and to `ci-gate` via `resolveEffectiveLifecycleOutcome` (`scripts/lib/ci_pr_eligibility.js`, `scripts/ci/assert-ci-gate.sh`). Allowed lifecycle skips are allowlisted; `api_error` and unknown outcomes **fail** the gate. Lifecycle skip exits **0** only when validation jobs did not succeed (no false certification). E2E legs require `flutter-build-web` success and non-empty `deploy_sha`. Trusted `pull-request-relay.yml` babysit/review jobs checkout `main` and dispatch through `.github/scripts/dispatch-pr-handler-relay.js` (inline `gh api` bootstrap when absent). `execute-plan-driver` (rebased on GH-02) ignores failed **CI** `workflow_run` when every linked PR is obsolete; empty `pull_requests` resolves via `listPullsForCommit`; API errors stay conservative (`active()` not silent `[]`). Complements GH-02 ([#2917](https://github.com/AgathaTrack/AgathaTrack/pull/2917)); does not replace it.
+
+| Outcome | Observable behaviour |
+|---------|---------------------|
+| `proceed` | Normal PR CI (`github.sha` checkout) |
+| `skip_closed` / `skip_merged` | Jobs skipped; gate summary says **CI skipped** (not merge-ready) |
+| `skip_superseded` | Event head SHA ≠ current head; skip (no stale validation) |
+| `api_error` | Eligibility or gate fails closed; actionable error |
 
 ---
 

@@ -36,6 +36,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
 
       - name: Begin job timing
         run: echo "JOB_START_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
@@ -149,6 +151,12 @@ jobs:
       - name: CI gate assertion tests
         run: node --test scripts/ci/assert-ci-gate.test.js
 
+      - name: PR lifecycle CI eligibility tests
+        run: node --test scripts/test/ci_pr_eligibility.test.js
+
+      - name: GH-03 PR lifecycle integration scenarios
+        run: node --test scripts/test/ci_lifecycle_integration.test.js
+
       - name: Flutter shard ownership (every active test runs in exactly one shard)
         run: |
           node scripts/ci/flutter-shards.mjs check
@@ -192,6 +200,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
 
       - name: Begin job timing
         run: echo "JOB_START_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
@@ -266,6 +276,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
 
       - name: Begin job timing
         run: echo "JOB_START_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
@@ -323,6 +335,8 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
       - name: Fetch PR base commit (canonical freshness diff)
         if: github.event_name == 'pull_request'
         run: git fetch --depth=1 origin "${{ github.event.pull_request.base.sha }}"
@@ -390,6 +404,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
       - name: Begin job timing
         run: echo "JOB_START_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
       - name: Set up Node.js

@@ -43,6 +43,34 @@ on:
         required: false
         type: string
         default: ''
+      pr_lifecycle_outcome:
+        description: PR CI eligibility outcome from ci.yml pr-eligibility job (proceed or lifecycle skip)
+        type: string
+        default: 'proceed'
+      pr_lifecycle_reason:
+        type: string
+        default: ''
+      pr_lifecycle_pr_number:
+        type: string
+        default: ''
+      pr_lifecycle_head_sha:
+        type: string
+        default: ''
+      event_is_pull_request:
+        type: string
+        default: 'false'
+      pr_eligibility_result:
+        type: string
+        default: ''
+      ci_scope_lifecycle_outcome:
+        type: string
+        default: ''
+      ci_scope_lifecycle_reason:
+        type: string
+        default: ''
+      ci_scope_active:
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -55,12 +83,27 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          ref: ${{ github.sha }}
           sparse-checkout: |
             scripts/ci/assert-ci-gate.sh
+            scripts/lib/ci_pr_eligibility.js
           sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
 
       - name: Verify all CI jobs passed
         env:
+          CI_EVENT_IS_PULL_REQUEST: ${{ inputs.event_is_pull_request }}
+          CI_PR_ELIGIBILITY_RESULT: ${{ inputs.pr_eligibility_result }}
+          CI_PR_LIFECYCLE_OUTCOME: ${{ inputs.pr_lifecycle_outcome }}
+          CI_PR_LIFECYCLE_REASON: ${{ inputs.pr_lifecycle_reason }}
+          CI_PR_LIFECYCLE_PR_NUMBER: ${{ inputs.pr_lifecycle_pr_number }}
+          CI_PR_LIFECYCLE_HEAD_SHA: ${{ inputs.pr_lifecycle_head_sha }}
+          CI_SCOPE_LIFECYCLE_OUTCOME: ${{ inputs.ci_scope_lifecycle_outcome }}
+          CI_SCOPE_LIFECYCLE_REASON: ${{ inputs.ci_scope_lifecycle_reason }}
+          CI_SCOPE_ACTIVE: ${{ inputs.ci_scope_active }}
           CI_SCOPE_JSON: ${{ inputs.ci_scope_json }}
           STARTUP_SMOKE: ${{ inputs.startup_smoke }}
           TEST_SUITE: ${{ inputs.test_suite }}

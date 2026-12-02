@@ -8,6 +8,15 @@ set -euo pipefail
 
 SUMMARY_FILE="${GITHUB_STEP_SUMMARY:-}"
 SCOPE_JSON="${CI_SCOPE_JSON:-}"
+LIFECYCLE_OUTCOME="${CI_PR_LIFECYCLE_OUTCOME:-proceed}"
+LIFECYCLE_REASON="${CI_PR_LIFECYCLE_REASON:-}"
+LIFECYCLE_PR="${CI_PR_LIFECYCLE_PR_NUMBER:-}"
+LIFECYCLE_SHA="${CI_PR_LIFECYCLE_HEAD_SHA:-}"
+SCOPE_LIFECYCLE_OUTCOME="${CI_SCOPE_LIFECYCLE_OUTCOME:-}"
+SCOPE_LIFECYCLE_REASON="${CI_SCOPE_LIFECYCLE_REASON:-}"
+EVENT_IS_PR="${CI_EVENT_IS_PULL_REQUEST:-false}"
+PR_ELIGIBILITY_RESULT="${CI_PR_ELIGIBILITY_RESULT:-}"
+CI_SCOPE_ACTIVE="${CI_SCOPE_ACTIVE:-}"
 
 append_summary() {
   if [[ -n "$SUMMARY_FILE" ]]; then
@@ -76,6 +85,87 @@ failed=0
 scope_label=""
 if [[ -n "$SCOPE_JSON" ]]; then
   scope_label="$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("scope","?"))' <<<"$SCOPE_JSON")"
+fi
+
+LIFECYCLE_DECISION="$(CI_EVENT_IS_PULL_REQUEST="$EVENT_IS_PR" \
+  CI_PR_ELIGIBILITY_RESULT="$PR_ELIGIBILITY_RESULT" \
+  CI_PR_LIFECYCLE_OUTCOME="$LIFECYCLE_OUTCOME" \
+  CI_PR_LIFECYCLE_REASON="$LIFECYCLE_REASON" \
+  CI_SCOPE_LIFECYCLE_OUTCOME="$SCOPE_LIFECYCLE_OUTCOME" \
+  CI_SCOPE_LIFECYCLE_REASON="$SCOPE_LIFECYCLE_REASON" \
+  node -e "
+const {
+  assertLifecycleGateInputs,
+  resolveEffectiveLifecycleOutcome,
+  isAllowedLifecycleSkip,
+  OUTCOMES,
+} = require('./scripts/lib/ci_pr_eligibility');
+const gate = assertLifecycleGateInputs({
+  eventIsPullRequest: process.env.CI_EVENT_IS_PULL_REQUEST === 'true',
+  prEligibilityResult: process.env.CI_PR_ELIGIBILITY_RESULT || '',
+  primaryOutcome: process.env.CI_PR_LIFECYCLE_OUTCOME || '',
+});
+if (!gate.ok) {
+  console.log(JSON.stringify({ ok: false, reason: gate.reason, effective: gate.outcome }));
+  process.exit(0);
+}
+const merged = resolveEffectiveLifecycleOutcome(
+  { outcome: process.env.CI_PR_LIFECYCLE_OUTCOME || OUTCOMES.PROCEED, reason: process.env.CI_PR_LIFECYCLE_REASON || '' },
+  process.env.CI_SCOPE_LIFECYCLE_OUTCOME
+    ? { outcome: process.env.CI_SCOPE_LIFECYCLE_OUTCOME, reason: process.env.CI_SCOPE_LIFECYCLE_REASON || '' }
+    : null,
+);
+const effective = merged.effective;
+if (effective !== OUTCOMES.PROCEED && !isAllowedLifecycleSkip(effective)) {
+  console.log(JSON.stringify({ ok: false, reason: 'unexpected_lifecycle_outcome', effective }));
+  process.exit(0);
+}
+console.log(JSON.stringify({
+  ok: true,
+  effective,
+  reason: merged.reason,
+  source: merged.source,
+  skip: effective !== OUTCOMES.PROCEED,
+}));
+")"
+
+LIFECYCLE_OK="$(python3 -c 'import json,sys; print("yes" if json.load(sys.stdin).get("ok") else "no")' <<<"$LIFECYCLE_DECISION")"
+if [[ "$LIFECYCLE_OK" != "yes" ]]; then
+  REASON="$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("reason","lifecycle_gate_failed"))' <<<"$LIFECYCLE_DECISION")"
+  echo "::error::CI lifecycle gate failed: ${REASON}"
+  exit 1
+fi
+
+LIFECYCLE_SKIP="$(python3 -c 'import json,sys; print("yes" if json.load(sys.stdin).get("skip") else "no")' <<<"$LIFECYCLE_DECISION")"
+if [[ "$LIFECYCLE_SKIP" == "yes" ]]; then
+  EFFECTIVE="$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("effective",""))' <<<"$LIFECYCLE_DECISION")"
+  # Obsolete revision: validation jobs must not report success (no false validation).
+  for job in startup-smoke test-suite flutter-analyze flutter-prep flutter-test \
+    flutter-coverage flutter-integration flutter-build-web ci-e2e-canary ci-e2e-affected; do
+    result="${RESULTS[$job]}"
+    if [[ "$result" == "success" ]]; then
+      echo "::error::CI lifecycle skip but job ${job} succeeded — refusing false validation."
+      exit 1
+    fi
+  done
+  {
+    echo "## CI gate summary"
+    echo
+    echo "**CI skipped** — pull request lifecycle (\`${EFFECTIVE}\`)."
+    echo
+    echo "| Field | Value |"
+    echo "|-------|-------|"
+    [[ -n "$LIFECYCLE_PR" ]] && echo "| PR | #${LIFECYCLE_PR} |"
+    [[ -n "$LIFECYCLE_SHA" ]] && echo "| Head SHA | \`${LIFECYCLE_SHA}\` |"
+    [[ -n "$LIFECYCLE_REASON" ]] && echo "| Reason | \`${LIFECYCLE_REASON}\` |"
+    [[ -n "$SCOPE_LIFECYCLE_OUTCOME" ]] && echo "| Post-checkout | \`${SCOPE_LIFECYCLE_OUTCOME}\` |"
+    echo
+    echo "No merge-result validation was performed for this obsolete revision."
+    echo "Reopening the PR at the same SHA requires a fresh CI run while the PR is open."
+    echo "This job may exit 0 while obsolete; it does not certify merge readiness."
+  } | append_summary
+  echo "CI gate: lifecycle skip (${EFFECTIVE})."
+  exit 0
 fi
 
 # Write summary to a temp file — NOT a pipe. A pipe would run the block in a subshell and
