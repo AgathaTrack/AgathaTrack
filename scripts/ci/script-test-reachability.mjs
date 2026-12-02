@@ -220,6 +220,7 @@ export const CI_REACHED = Object.freeze([
       'scripts/test/execute_plan_driver_plans.test.js',
       'scripts/test/execute_plan_driver_workflow.test.js',
       'scripts/test/execute_plan_driver_trigger.test.js',
+      '.github/scripts/dispatch-execute-plan-driver-relay.test.js',
       'scripts/test/execute_plan_github.test.js',
       'scripts/test/execute_plan_github_ccr.test.js',
       'scripts/test/execute_plan_launch.test.js',

@@ -7,7 +7,7 @@
  */
 
 const { planIdFromRefs } = require('./execute_plan_plans');
-const { normalizeKillSwitch } = require('./execute_plan_driver_actions');
+const { killSwitchAllocatesRunner } = require('./execute_plan_kill_switch');
 
 const DRIVER_ISSUE_WAKE_LABELS = new Set([
   'execute-plan',
@@ -25,16 +25,16 @@ const UAT_DRIVER_WORKFLOWS = new Set([
   'Deploy UAT (uat.agathatrack.com)',
 ]);
 
-const DISPATCH_DISABLED_RE = /Cannot trigger a 'workflow_dispatch' on a disabled workflow/i;
-
-/** `on` and `dry-run` allocate a runner; `off`, unset, and invalid values do not (fail-safe). */
-function killSwitchAllocatesRunner(raw) {
-  return normalizeKillSwitch(raw) !== 'off';
-}
-
 /** Skip relay/approve dispatch when off — avoids workflow_run records that only no-op. */
 function killSwitchDispatchesDriver(raw) {
   return killSwitchAllocatesRunner(raw);
+}
+
+function prRefsMetadataComplete(pr) {
+  if (!pr) return false;
+  const head = pr.head && pr.head.ref;
+  const base = pr.base && pr.base.ref;
+  return Boolean(head && base);
 }
 
 function refsConcernExecutePlan({ head_ref, base_ref }) {
@@ -68,9 +68,10 @@ function workflowRunAllocatesDriver(payload) {
   if (name !== 'CI') return true;
   const prs = run.pull_requests || [];
   if (prs.length === 0) return true;
+  if (prs.some((pr) => !prRefsMetadataComplete(pr))) return true;
   return prs.some((pr) => refsConcernExecutePlan({
-    head_ref: pr.head && pr.head.ref,
-    base_ref: pr.base && pr.base.ref,
+    head_ref: pr.head.ref,
+    base_ref: pr.base.ref,
   }));
 }
 
@@ -103,14 +104,6 @@ function eventAllocatesDriver(opts) {
   return true;
 }
 
-function isControlledWorkflowSkip(error) {
-  if (!error) return false;
-  const msg = String(error.message || error);
-  if (DISPATCH_DISABLED_RE.test(msg)) return true;
-  if (error.status === 422 && /disabled workflow/i.test(msg)) return true;
-  return false;
-}
-
 module.exports = {
   killSwitchAllocatesRunner,
   killSwitchDispatchesDriver,
@@ -119,7 +112,7 @@ module.exports = {
   issueEventAllocatesDriver,
   workflowRunAllocatesDriver,
   eventAllocatesDriver,
-  isControlledWorkflowSkip,
+  prRefsMetadataComplete,
   UAT_DRIVER_WORKFLOWS,
   DRIVER_ISSUE_WAKE_LABELS,
 };

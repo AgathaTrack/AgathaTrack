@@ -22,7 +22,8 @@ jobs:
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
       contains(fromJSON('["opened","ready_for_review","converted_to_draft","synchronize","closed"]'),
-        github.event.action)
+        github.event.action) &&
+      (vars.EXECUTE_PLAN_DRIVER == 'on' || vars.EXECUTE_PLAN_DRIVER == 'dry-run')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -30,11 +31,7 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          ref: main
-          sparse-checkout: |
-            .github/scripts/dispatch-execute-plan-driver.js
-            scripts/lib
+        with: { ref: main }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with: { node-version: 22 }
       - name: Dispatch driver on main when relevant
@@ -44,7 +41,16 @@ jobs:
           EXECUTE_PLAN_DRIVER: ${{ vars.EXECUTE_PLAN_DRIVER }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
-        run: node .github/scripts/dispatch-execute-plan-driver.js
+        run: |
+          set -euo pipefail
+          RELAY_SCRIPT=".github/scripts/dispatch-execute-plan-driver-relay.js"
+          if [ ! -f "$RELAY_SCRIPT" ]; then
+            echo "::warning::$RELAY_SCRIPT not on main yet; using legacy gh workflow run"
+            gh workflow run execute-plan-driver.yml --repo "$GITHUB_REPOSITORY" --ref main \
+              -f head_ref="$HEAD_REF" -f base_ref="$BASE_REF"
+            exit 0
+          fi
+          node "$RELAY_SCRIPT"
 
   pr-review-request:
     name: pr-review-request relay

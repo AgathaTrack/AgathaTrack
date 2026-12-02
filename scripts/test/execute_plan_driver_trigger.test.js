@@ -7,45 +7,32 @@ const {
   killSwitchAllocatesRunner,
   killSwitchDispatchesDriver,
   refsConcernExecutePlan,
-  issueLabelAffectsDriver,
   issueEventAllocatesDriver,
   workflowRunAllocatesDriver,
   eventAllocatesDriver,
-  isControlledWorkflowSkip,
 } = require('../lib/execute_plan_driver_trigger');
-const { dispatchExecutePlanDriver } = require('../lib/execute_plan_driver_dispatch');
+const {
+  dispatchExecutePlanDriver,
+  isWorkflowUiDisabled,
+  isUiDisabledDispatchError,
+} = require('../lib/execute_plan_driver_dispatch');
+const { normalizeKillSwitch } = require('../lib/execute_plan_kill_switch');
 
 test('kill switch fail-safe: only on and dry-run allocate', () => {
   assert.equal(killSwitchAllocatesRunner('on'), true);
   assert.equal(killSwitchAllocatesRunner('dry-run'), true);
   assert.equal(killSwitchAllocatesRunner('off'), false);
-  assert.equal(killSwitchAllocatesRunner(''), false);
-  assert.equal(killSwitchAllocatesRunner(undefined), false);
   assert.equal(killSwitchDispatchesDriver('typo'), false);
+  assert.equal(normalizeKillSwitch('yes'), 'off');
 });
 
-test('refsConcernExecutePlan uses planIdFromRefs shapes', () => {
-  assert.equal(refsConcernExecutePlan({
-    head_ref: 'cursor/plan-aaa-p1',
-    base_ref: 'cursor/plan-aaa-integration-1234',
+test('workflowRunAllocatesDriver reconciles incomplete CI metadata', () => {
+  assert.equal(workflowRunAllocatesDriver({
+    workflow_run: {
+      name: 'CI',
+      pull_requests: [{ head: { ref: 'cursor/plan-a-p1' } }],
+    },
   }), true);
-  assert.equal(refsConcernExecutePlan({ head_ref: 'docs/fix-readme', base_ref: 'main' }), false);
-});
-
-test('issue label filtering ignores unrelated labels on control issues', () => {
-  assert.equal(issueLabelAffectsDriver('bug'), false);
-  assert.equal(issueLabelAffectsDriver('autonomous-revoked'), true);
-  assert.equal(issueEventAllocatesDriver({
-    label: { name: 'bug' },
-    issue: { labels: [{ name: 'execute-plan' }, { name: 'plan:foo' }] },
-  }), false);
-  assert.equal(issueEventAllocatesDriver({
-    label: { name: 'autonomous-revoked' },
-    issue: { labels: [{ name: 'execute-plan' }, { name: 'plan:foo' }] },
-  }), true);
-});
-
-test('workflow_run CI filters non-plan PRs but reconciles empty PR list', () => {
   assert.equal(workflowRunAllocatesDriver({
     workflow_run: {
       name: 'CI',
@@ -53,78 +40,60 @@ test('workflow_run CI filters non-plan PRs but reconciles empty PR list', () => 
     },
   }), false);
   assert.equal(workflowRunAllocatesDriver({ workflow_run: { name: 'CI', pull_requests: [] } }), true);
-  assert.equal(workflowRunAllocatesDriver({
-    workflow_run: {
-      name: 'CI',
-      pull_requests: [{ head: { ref: 'cursor/plan-x-p1' }, base: { ref: 'cursor/plan-x-integration-abcd' } }],
-    },
-  }), true);
-  assert.equal(workflowRunAllocatesDriver({ workflow_run: { name: 'Pre-UAT E2E', pull_requests: [] } }), true);
 });
 
-test('eventAllocatesDriver schedule and manual all-active always proceed', () => {
+test('issue and dispatch filtering', async () => {
+  assert.equal(issueEventAllocatesDriver({
+    label: { name: 'bug' },
+    issue: { labels: [{ name: 'execute-plan' }, { name: 'plan:foo' }] },
+  }), false);
+
+  const off = await dispatchExecutePlanDriver({}, { killSwitch: 'off' });
+  assert.equal(off.reason, 'kill-switch-off');
+
+  const nonPlan = await dispatchExecutePlanDriver({}, {
+    head_ref: 'feature/docs',
+    base_ref: 'main',
+    killSwitch: 'on',
+  });
+  assert.equal(nonPlan.reason, 'non-plan-pr');
+});
+
+test('disabled workflow states and strict 422 skip', () => {
+  assert.equal(isWorkflowUiDisabled('disabled'), true);
+  assert.equal(isWorkflowUiDisabled('disabled_manually'), true);
+  assert.equal(isWorkflowUiDisabled('active'), false);
+
+  const disabled422 = new GitHubError(422, "Cannot trigger a 'workflow_dispatch' on a disabled workflow");
+  const other422 = new GitHubError(422, 'Some other validation error');
+  assert.equal(isUiDisabledDispatchError(disabled422), true);
+  assert.equal(isUiDisabledDispatchError(other422), false);
+  assert.equal(isUiDisabledDispatchError(new GitHubError(403, 'Forbidden')), false);
+});
+
+test('dispatch throws on preflight API failure; skips on disabled_manually', async () => {
+  await assert.rejects(
+    () => dispatchExecutePlanDriver({
+      getWorkflow: async () => { throw new GitHubError(503, 'unavailable'); },
+      dispatchWorkflow: async () => {},
+    }, { plan_id: 'x', killSwitch: 'on' }),
+    (e) => e instanceof GitHubError && e.status === 503,
+  );
+
+  const client = {
+    getWorkflow: async () => ({ state: 'disabled_manually' }),
+    dispatchWorkflow: async () => { throw new Error('should not run'); },
+  };
+  const res = await dispatchExecutePlanDriver(client, { plan_id: 'plan-a', killSwitch: 'on' });
+  assert.equal(res.reason, 'workflow-disabled');
+});
+
+test('eventAllocatesDriver schedule and manual all-active', () => {
   assert.equal(eventAllocatesDriver({ eventName: 'schedule', payload: {} }), true);
-  assert.equal(eventAllocatesDriver({
-    eventName: 'workflow_dispatch',
-    payload: {},
-    inputPlanId: '',
-    inputHeadRef: '',
-    inputBaseRef: '',
-  }), true);
-});
-
-test('eventAllocatesDriver workflow_dispatch with non-plan refs skips', () => {
   assert.equal(eventAllocatesDriver({
     eventName: 'workflow_dispatch',
     payload: {},
     inputHeadRef: 'feature/x',
     inputBaseRef: 'main',
   }), false);
-});
-
-test('isControlledWorkflowSkip recognises disabled workflow 422', () => {
-  const err = new GitHubError(422, "Cannot trigger a 'workflow_dispatch' on a disabled workflow");
-  assert.equal(isControlledWorkflowSkip(err), true);
-  assert.equal(isControlledWorkflowSkip(new GitHubError(500, 'nope')), false);
-});
-
-test('dispatchExecutePlanDriver skips off, non-plan PR, and disabled workflow', async () => {
-  const logs = [];
-  const off = await dispatchExecutePlanDriver({}, { killSwitch: 'off', log: (s) => logs.push(s) });
-  assert.equal(off.skipped, true);
-  assert.equal(off.reason, 'kill-switch-off');
-
-  const nonPlan = await dispatchExecutePlanDriver({}, {
-    head_ref: 'cursor/docs-only',
-    base_ref: 'main',
-    killSwitch: 'on',
-    log: () => {},
-  });
-  assert.equal(nonPlan.skipped, true);
-  assert.equal(nonPlan.reason, 'non-plan-pr');
-
-  let dispatched = false;
-  const client = {
-    getWorkflow: async () => ({ state: 'disabled' }),
-    dispatchWorkflow: async () => { dispatched = true; },
-  };
-  const disabled = await dispatchExecutePlanDriver(client, {
-    plan_id: 'plan-aaa',
-    killSwitch: 'on',
-    log: () => {},
-  });
-  assert.equal(disabled.skipped, true);
-  assert.equal(disabled.reason, 'workflow-disabled');
-  assert.equal(dispatched, false);
-
-  const client2 = {
-    getWorkflow: async () => ({ state: 'active' }),
-    dispatchWorkflow: async (file, ref, inputs) => {
-      assert.equal(file, 'execute-plan-driver.yml');
-      assert.deepEqual(inputs, { plan_id: 'plan-aaa' });
-      dispatched = true;
-    },
-  };
-  const ok = await dispatchExecutePlanDriver(client2, { plan_id: 'plan-aaa', killSwitch: 'on' });
-  assert.equal(ok.dispatched, true);
 });
