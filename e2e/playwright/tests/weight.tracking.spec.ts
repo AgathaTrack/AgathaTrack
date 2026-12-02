@@ -87,23 +87,28 @@ test.describe('Weight tracking', () => {
   test('adding multiple weight entries via API all appear in history', async ({ page, testUser }) => {
     const baseURL = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
     const pet = await createPet(baseURL, testUser.accessToken, 'Bella');
+    const careAsOf = dateOffset(0);
 
     await createWeightEntry(baseURL, testUser.accessToken, pet.id, {
       weight: 24.0,
       date: dateOffset(-60),
+      careAsOf,
     });
     await createWeightEntry(baseURL, testUser.accessToken, pet.id, {
       weight: 24.5,
       date: dateOffset(-45),
+      careAsOf,
     });
     await createWeightEntry(baseURL, testUser.accessToken, pet.id, {
       weight: 25.0,
       date: dateOffset(-30),
+      careAsOf,
     });
 
     const entries = await getWeightEntries(baseURL, testUser.accessToken, pet.id);
     expect(entries).toHaveLength(3);
 
+    await withCareClock(`${careAsOf}T10:00`, page);
     await loginAs(page, testUser, { experience: 'guardian' });
     const petList = new PetListPage(page);
     await petList.openPet(pet.name, pet.id);
