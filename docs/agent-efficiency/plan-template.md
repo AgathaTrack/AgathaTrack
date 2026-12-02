@@ -155,9 +155,9 @@ If a proposal is needed before delivery, use `docs/domains/<domain>/changes/<nam
 | **Hard stop on a PR** | Label **`do-not-merge`** on that PR. |
 | **Revoke programme** | Label **`autonomous-revoked`** or comment **`revoke-autonomous <plan_id>`**. |
 | **Resume after STOP** | Fix cause; remove `needs-owner` and **`autonomous-revoked`** if present; comment **`resume-autonomous <plan_id> sha256:<same> until <ISO≤14d>`**. |
-| **Kill switch** | Set repository variable **`EXECUTE_PLAN_DRIVER=off`**. |
+| **Kill switch** | Set repository variable **`EXECUTE_PLAN_DRIVER=off`** (keep `execute-plan-driver.yml` enabled in GitHub; do not use UI workflow disable for routine pauses). |
 
-Detail: [runbooks-proof-retirement.md §7.5](./plans/execute-plan-v2/runbooks-proof-retirement.md).
+Detail: suspension — [runbooks §7.4 Driver suspension](./plans/execute-plan-v2/runbooks-proof-retirement.md#driver-suspension-operational-controls); day-to-day approve/resume/revoke — [runbooks §7.5](./plans/execute-plan-v2/runbooks-proof-retirement.md).
 
 ---
 

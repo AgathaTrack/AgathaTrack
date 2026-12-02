@@ -81,9 +81,9 @@ Ambiguous → `**Needs you:**` on control issue; do not guess.
 | **`approve-autonomous`** comment | Exact line printed by `init`; starts the programme. |
 | **`resume-autonomous`** comment | After STOP/revoke: valid resume clears **`needs-owner`** and **`autonomous-revoked`** via the approve workflow; same `sha256:` hash, new `until` (≤ 14 days); renews time and budgets. |
 | **`revoke-autonomous`** comment or **`autonomous-revoked`** label | Disables auto-merge; scope check red on open plan PRs. |
-| **`EXECUTE_PLAN_DRIVER`** repo variable | `off` = kill switch (approve + driver workflows stop immediately). |
+| **`EXECUTE_PLAN_DRIVER`** repo variable | `off` = kill switch (driver and approve handlers no-op; keep the driver workflow **enabled** in GitHub — see runbooks). |
 
-Day-to-day detail: [runbooks §7.5](../../../docs/agent-efficiency/plans/execute-plan-v2/runbooks-proof-retirement.md).
+Day-to-day: [runbooks §7.5](../../../docs/agent-efficiency/plans/execute-plan-v2/runbooks-proof-retirement.md) · suspension: [§7.4 Driver suspension](../../../docs/agent-efficiency/plans/execute-plan-v2/runbooks-proof-retirement.md#driver-suspension-operational-controls).
 
 ---
 
