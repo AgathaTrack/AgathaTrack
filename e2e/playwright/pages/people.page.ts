@@ -129,9 +129,15 @@ export class PeoplePage {
         }
         await refreshFlutterAccessibility(this.page);
       }
-      await waitForFlutterRoutePattern(this.page, /\/pc\/people(?:\?|$)/, 30_000);
+      await waitForFlutterRoutePattern(
+        this.page,
+        /^\/pc\/people(?:\/[^/?]+)?(?:\?|$)/,
+        30_000,
+      );
       await refreshFlutterAccessibility(this.page);
-      await expect(loadError).toHaveCount(0);
+      if (await this.onPeopleHub()) {
+        await expect(loadError).toHaveCount(0);
+      }
     }).toPass({ timeout: 60_000 });
   }
 
@@ -211,10 +217,10 @@ export class PeoplePage {
     vetId: string,
     routeTimeoutMs = 30_000,
   ): Promise<void> {
-    await this.page.goto(flutterGotoUrl(`/pc/vets/${vetId}`));
+    await this.page.goto(flutterGotoUrl(`/pc/people/${vetId}`));
     await waitForFlutterRoutePattern(
       this.page,
-      /\/pc\/people\/[^/?]+(?:\?|$)|\/pc\/people(?:\?|$)/,
+      /\/pc\/people\/[^/?]+(?:\?|$)/,
       routeTimeoutMs,
     );
     await refreshFlutterAccessibility(this.page);
