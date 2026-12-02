@@ -91,3 +91,4 @@ Open rows: [/docs/debt/debt.md](/docs/debt/debt.md) (filter **Domain = weight_tr
 | ID | Decision |
 |----|----------|
 | WM-D-001 | `weightEntriesNotifierProvider` refetches when `accessToken` becomes available after an initial `token == null` build (same session-guard pattern as health entries). Prevents the weight hub and pet profile insight from sticking on an empty list after login. |
+| WM-D-002 | Weight hub history rows expose `weight_history_entry_<id>` semantics (button + `onTap`) so Playwright can open the edit sheet reliably on Flutter web. |
