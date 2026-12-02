@@ -17,11 +17,19 @@ import '../../domain/repositories/care_context_repository.dart';
 final careContextRemoteDataSourceProvider =
     Provider<CareContextRemoteDataSource>((ref) {
       final baseUrl = ref.watch(apiBaseUrlProvider);
-      final token = ref.watch(authProvider).accessToken;
-      final ds = CareContextRemoteDataSource(baseUrl: baseUrl);
-      ds.authToken = token;
-      return ds;
+      return CareContextRemoteDataSource(
+        baseUrl: baseUrl,
+        client: ref.watch(authHttpClientProvider),
+      );
     });
+
+/// Waits until persisted-session bootstrap finishes so deep-linked screens do not
+/// fire authenticated API calls before the access token is available.
+final _careContextAuthBootstrapProvider = FutureProvider<void>((ref) async {
+  while (ref.read(authProvider).isLoading) {
+    await Future<void>.delayed(const Duration(milliseconds: 16));
+  }
+});
 
 final careContextRepositoryProvider = Provider<CareContextRepository>(
   (ref) =>
@@ -53,6 +61,13 @@ final carePeriodCoverageProvider =
 final plannedAbsencesListProvider = FutureProvider<List<PlannedAbsence>>((
   ref,
 ) async {
+  final auth = ref.watch(authProvider);
+  if (auth.isLoading) {
+    await ref.watch(_careContextAuthBootstrapProvider.future);
+  }
+  if (ref.read(authProvider).accessToken == null) {
+    return const [];
+  }
   return ref.read(careContextRepositoryProvider).listPlannedAbsences();
 });
 
@@ -123,6 +138,13 @@ final carerCandidatesProvider = FutureProvider.autoDispose
 
 final awayPlanningDashboardTileProvider =
     FutureProvider<AwayPlanningDashboardTileState>((ref) async {
+      final auth = ref.watch(authProvider);
+      if (auth.isLoading) {
+        await ref.watch(_careContextAuthBootstrapProvider.future);
+      }
+      if (ref.read(authProvider).accessToken == null) {
+        return AwayPlanningDashboardTileState.prompt;
+      }
       try {
         final absences = await ref
             .read(careContextRepositoryProvider)

@@ -14,9 +14,11 @@ import {
   seedRescueHearts,
   signupUser,
   createPet,
+  createPlannedAbsence,
   seedOverdueNotification,
   getUnreadNotificationCount,
 } from '../support/api';
+import { AwayPlanningPage } from '../pages/away-planning.page';
 import { NotificationsPage } from '../pages/notifications.page';
 import {
   dismissConsentBannerIfPresent,
@@ -258,6 +260,37 @@ test.describe('Experience navigation', () => {
       const response = await request.get(`${baseURL()}/pc/pets`);
       expect(response.status()).toBe(200);
       expect(response.headers()['content-type'] ?? '').toContain('text/html');
+    });
+
+    test('direct load of Away planning hub lists seeded absence', async ({
+      page,
+    }) => {
+      await prepareLiveApiAccess(page, baseURL());
+      const root = baseURL();
+      const user = await signupUser(root);
+      const pet = await createPet(root, user.accessToken, 'DeepLinkAwayPet');
+      const dateOffset = (days: number): string => {
+        const date = new Date();
+        date.setUTCDate(date.getUTCDate() + days);
+        return date.toISOString().slice(0, 10);
+      };
+      await createPlannedAbsence(root, user.accessToken, {
+        startsOn: dateOffset(10),
+        endsOn: dateOffset(17),
+        petIds: [pet.id],
+      });
+      await loginFromLanding(page, user.email, user.password);
+
+      const away = new AwayPlanningPage(page);
+      await away.openHub();
+      await away.expectYourAbsencesSection();
+      await away.expectUpcomingAbsenceVisible('DeepLinkAwayPet');
+
+      await page.reload();
+      await refreshFlutterAccessibility(page);
+      await waitForFlutterRoutePattern(page, /\/pc\/away(?:\?|$)/, 60_000);
+      await away.expectYourAbsencesSection();
+      await away.expectUpcomingAbsenceVisible('DeepLinkAwayPet');
     });
   });
 
