@@ -103,6 +103,19 @@ fi
 
 # Switch to the PR head so every later step (compare, rebase, push) acts on the PR's branch.
 # Refuses rather than guessing: a dirty tree, or a local branch with commits origin does not have.
+# Classify a remote branch before fetching: an absent ref is permanent (wrong_branch); a failed
+# ls-remote (network, auth, API) is transient. Without this split, a missing branch fails the
+# fetch and is retried as if the remote were down.
+require_remote_branch() {
+  local branch="$1" rc=0
+  git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1 || rc=$?
+  case "$rc" in
+    0) return 0 ;;
+    2) fail wrong_branch 2 "origin/$branch does not exist on the remote" ;;
+    *) fail transient 4 "could not query origin for $branch (ls-remote exit $rc)" ;;
+  esac
+}
+
 checkout_pr_head() {
   local head="$1"
   local current
@@ -114,6 +127,7 @@ checkout_pr_head() {
       fail dirty_tree 2 "working tree not clean — cannot switch from ${current:-detached HEAD} to PR head $head"
     fi
   fi
+  require_remote_branch "$head"
   if ! git fetch origin "$head" --quiet; then
     fail transient 4 "fetch of origin/$head failed"
   fi
@@ -147,6 +161,7 @@ is_integration_head() {
 }
 
 REMOTE_BASE="origin/$BASE"
+require_remote_branch "$BASE"
 if ! git fetch origin "$BASE" --quiet; then
   fail transient 4 "fetch of origin/$BASE failed"
 fi

@@ -163,12 +163,21 @@ outcome_line() {
 }
 
 # Merge slot (autonomous-pr-policy §Merge coordination): while another PR holds merge-lease, wait without rebasing.
-# babysit_merge_preflight.sh with no flags only evaluates (read-only); exit 2 means wait.
-merge_lease_allows_sync() {
+# babysit_merge_preflight.sh with no flags only evaluates (read-only). Documented results: 0 and 1 allow
+# sync; 2 means another PR holds the slot (wait). Anything else (3 halt or evaluation error, 4 integration
+# conflict, unknown) fails closed: no sync, and the run stops with the preflight exit code.
+# Returns 0 = sync allowed, 2 = wait, 3 = stop.
+MERGE_PREFLIGHT_RC=0
+merge_preflight_decision() {
   [[ -f "$REPO_ROOT/scripts/babysit_merge_preflight.sh" ]] || return 0
   local rc=0
   "$REPO_ROOT/scripts/babysit_merge_preflight.sh" --pr "$PR_NUMBER" >/dev/null 2>&1 || rc=$?
-  [[ $rc -ne 2 ]]
+  MERGE_PREFLIGHT_RC=$rc
+  case "$rc" in
+    0|1) return 0 ;;
+    2) return 2 ;;
+    *) return 3 ;;
+  esac
 }
 
 # Terminal stop for a sync failure: one diagnostic comment per revision and class, then exit.
@@ -184,6 +193,7 @@ stop_for_sync_failure() {
       dirty_tree) action="The PR branch checkout has uncommitted changes. Commit or stash them, then re-run. Nothing was discarded." ;;
       rebase_conflict) action='Rebasing onto the base hit a conflict and was left in progress. Resolve it locally, run `git rebase --continue`, and push. Automation does not retry this.' ;;
       wrong_branch) action="The PR head branch is missing on origin or has local commits origin lacks. Push or reconcile it, then re-run." ;;
+      merge_preflight_stop) action="Merge preflight returned exit $SYNC_FAILURE_RC, so the base was not synced. Resolve the merge-coordination state (see the preflight output), then re-run." ;;
       *) action="Unexpected Git failure (exit $SYNC_FAILURE_RC). Not retried; see the Actions log." ;;
     esac
   fi
@@ -227,10 +237,20 @@ sync_with_retry() {
 # Sync with base branch. Returns 0 when synced, 2 when waiting on merge-lease, 1 on failure (class in SYNC_FAILURE_CLASS).
 sync_base() {
   SYNC_FAILURE_CLASS=""
-  if [[ "$DRY_RUN" == false ]] && ! merge_lease_allows_sync; then
-    SYNC_FAILURE_CLASS=merge_lease_wait
-    echo -e "${YELLOW}Another PR holds merge-lease; waiting without rebase${NC}"
-    return 2
+  if [[ "$DRY_RUN" == false ]]; then
+    local gate_rc=0
+    merge_preflight_decision || gate_rc=$?
+    if [[ $gate_rc -eq 2 ]]; then
+      SYNC_FAILURE_CLASS=merge_lease_wait
+      echo -e "${YELLOW}Another PR holds merge-lease; waiting without rebase${NC}"
+      return 2
+    fi
+    if [[ $gate_rc -eq 3 ]]; then
+      SYNC_FAILURE_CLASS=merge_preflight_stop
+      SYNC_FAILURE_RC=$MERGE_PREFLIGHT_RC
+      echo -e "${RED}Merge preflight returned exit $MERGE_PREFLIGHT_RC; not syncing${NC}"
+      return 1
+    fi
   fi
   echo -e "${YELLOW}Syncing with base branch...${NC}"
 

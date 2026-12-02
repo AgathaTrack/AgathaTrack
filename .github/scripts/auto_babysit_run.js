@@ -327,6 +327,19 @@ async function runAutoBabysit({
   if (latest.head?.sha !== sha) {
     return emit('superseded_revision', { liveSha: latest.head?.sha || null, reason: 'head moved before launch' });
   }
+  // Re-check ownership on fresh issue state immediately before launching. This narrows the window in
+  // which another path (issue pipeline, manual handoff) can claim the issue; it is not an atomic claim.
+  // The residual window is recorded as a limitation (the claim protocol is a follow-up, not part of GH-04a).
+  const freshIssue = await api.getIssue(issueNumber);
+  const freshComments = await api.listComments(issueNumber);
+  const lateOwner = findExistingOwner({ pull: latest, issue: freshIssue, comments: freshComments, now });
+  if (lateOwner) {
+    return emit(lateOwner.outcome, {
+      issue: issueNumber,
+      driver: lateOwner.driver,
+      reason: `owner appeared before launch: ${lateOwner.reason}`,
+    });
+  }
 
   const config = loadConfigFn();
   const { runId, agentId } = await dispatchLiveBabysit({

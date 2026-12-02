@@ -249,3 +249,26 @@ test('babysit_sync_base.sh: each failure carries a failure_class token and a dis
     assert.equal(r.status, 4);
     assert.match(r.stderr, /failure_class=transient/);
   }));
+
+test('merge preflight evaluation error (exit 3): no sync attempted, stops with merge_preflight_stop', () =>
+  withRepo('clean', (fx) => {
+    fs.writeFileSync(path.join(fx.work, 'scripts', 'babysit_merge_preflight.sh'), '#!/usr/bin/env bash\nexit 3\n', { mode: 0o755 });
+    // A sync attempt would fail as transient (missing origin), so an attempted rebase would show as retries.
+    git(fx.work, 'remote', 'set-url', 'origin', path.join(fx.root, 'missing.git'));
+    const r = runUniversal(fx);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stdout, /Merge preflight returned exit 3; not syncing/);
+    assert.match(r.stdout, /"outcome":"permanent_sync_failure".*"class":"merge_preflight_stop"/);
+    assert.doesNotMatch(r.stdout, /Transient sync failure/);
+    assert.equal(git(fx.work, 'rev-parse', 'HEAD'), fx.headSha);
+  }));
+
+test('babysit_sync_base.sh: a missing remote head branch is wrong_branch (exit 2), not a retried transient failure', () =>
+  withRepo('clean', (fx) => {
+    const sync = path.join(fx.work, 'scripts', 'babysit_sync_base.sh');
+    git(fx.work, 'push', path.join(fx.root, 'origin.git'), '--delete', 'feature');
+    const r = spawnSync('bash', [sync, '--pr', '2900', '--push'], { cwd: fx.work, encoding: 'utf8', env: { ...process.env, ...GIT_ENV, PATH: `${fx.bin}:${process.env.PATH}`, GH_LOG: fx.ghLog, GH_BODY_DIR: fx.bodyDir, GH_COMMENTS: fx.comments, GH_PR_JSON: fx.prJson } });
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.match(r.stderr, /failure_class=wrong_branch/);
+    assert.doesNotMatch(r.stderr, /failure_class=transient/);
+  }));

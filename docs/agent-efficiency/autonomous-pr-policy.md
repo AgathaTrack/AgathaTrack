@@ -144,7 +144,7 @@ It never runs `universal_babysit.sh` on its own, so it never checks out, rebases
 
 Recovery stays open. An expired lease, a stale run marker or a cleared `busy` label lets the next revision launch. A stale `busy` label blocks automatic launch until the watchdog clears it; the engine's `progress.babysit-*` fallback covers linked open PRs.
 
-**Sync failures in `universal_babysit.sh`.** `babysit_sync_base.sh` tags each failure with `failure_class=`. `dirty_tree`, `wrong_branch`, `rebase_conflict` and `unexpected` stop the run at once with one PR comment and exit `1`. Only `transient` (fetch or push failed, exit `4`) is retried, twice. A conflicted rebase is left in progress for a person. Nothing is aborted or discarded automatically. While another PR holds `merge-lease`, the sync waits (`merge_lease_wait`, exit `0`) and does not rebase.
+**Sync failures in `universal_babysit.sh`.** `babysit_sync_base.sh` tags each failure with `failure_class=`. `dirty_tree`, `wrong_branch`, `rebase_conflict` and `unexpected` stop the run at once with one PR comment and exit `1`. Only `transient` (fetch or push failed, exit `4`) is retried, twice. A conflicted rebase is left in progress for a person. Nothing is aborted or discarded automatically. While another PR holds `merge-lease`, the sync waits (`merge_lease_wait`, exit `0`) and does not rebase. The read-only merge preflight gates the sync fail-closed: exit `0` or `1` allows it, exit `2` waits, and any other result (`3` halt or evaluation error, `4` integration conflict) stops with `merge_preflight_stop` and does not sync. A missing remote head or base branch is `wrong_branch` (permanent), not `transient`.
 
 ---
 
