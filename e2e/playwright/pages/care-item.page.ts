@@ -29,9 +29,12 @@ export class CareItemPage {
       60_000,
     );
     await refreshFlutterAccessibility(this.page);
-    await expect(this.page.getByRole('button', { name: /go back/i })).toBeVisible({
-      timeout: 60_000,
-    });
+    await expect(
+      this.page
+        .locator('[flt-semantics-identifier="experience_back_button"]')
+        .or(this.page.getByRole('button', { name: /go back|Back|Retour/i }))
+        .first(),
+    ).toBeVisible({ timeout: 60_000 });
     await this.expectCareDetailsScreenTitle();
   }
 
