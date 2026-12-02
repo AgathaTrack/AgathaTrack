@@ -242,8 +242,8 @@ export class AwayPlanningPage {
       await refreshFlutterAccessibility(this.page);
       const heading = this.page
         .getByText(/Who's caring|Who.s caring|Qui s'en occupe/i)
-        .first()
-        .or(semanticsByName(this.page, /Who.s caring|Qui s.en occupe/i));
+        .or(semanticsByName(this.page, /Who.s caring|Qui s.en occupe/i))
+        .first();
       await expect(heading).toBeVisible();
     }).toPass({ timeout: 30_000 });
   }
@@ -302,17 +302,15 @@ export class AwayPlanningPage {
     petName: string,
     carerLabel: string,
   ): Promise<void> {
-    const carerLabelLocator = semanticsKey(this.page, `away_plan_carer_label_${petId}`)
-      .or(semanticsKey(this.page, `away_plan_pet_carer_label_${petId}`))
-      .or(this.page.getByText(carerLabel, { exact: false }).first());
-    const petHeader = semanticsKey(this.page, `away_plan_carer_pet_header_${petId}`)
-      .or(semanticsKey(this.page, `away_plan_pet_header_${petId}`))
-      .or(this.page.getByText(petName, { exact: false }).first());
+    const carerLabelLocator = semanticsKey(this.page, `away_plan_carer_label_${petId}`).or(
+      semanticsKey(this.page, `away_plan_pet_carer_label_${petId}`),
+    );
+    const petHeader = semanticsKey(this.page, `away_plan_pet_header_${petId}`).or(
+      semanticsKey(this.page, `away_plan_carer_pet_header_${petId}`),
+    );
     await expect(async () => {
       await refreshFlutterAccessibility(this.page);
-      if (await petHeader.first().isVisible().catch(() => false)) {
-        await expect(petHeader.first()).toBeVisible();
-      }
+      await expect(petHeader.first()).toBeVisible();
       await expect(carerLabelLocator.first()).toBeVisible();
       await expect(carerLabelLocator.first()).toContainText(carerLabel);
     }).toPass({ timeout: 30_000 });
