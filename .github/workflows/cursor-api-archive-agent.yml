@@ -24,17 +24,17 @@ jobs:
           AGENT_ID: ${{ inputs.agent_id }}
         run: |
           set -euo pipefail
-          case "$AGENT_ID" in
-            bc-* ) ;;
-            * ) echo "FAIL: agent_id must start with bc-"; exit 1 ;;
-          esac
+          if ! [[ "${AGENT_ID}" =~ ^bc-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]]; then
+            echo "FAIL: agent_id must be a bc- UUID (no path/query characters)"
+            exit 1
+          fi
           test -n "${CURSOR_API_KEY:-}" || { echo "FAIL: CURSOR_API_KEY empty"; exit 1; }
           code=$(curl -sS -o /tmp/archive.json -w "%{http_code}" -X POST \
             "https://api.cursor.com/v1/agents/${AGENT_ID}/archive" \
             -H "Authorization: Bearer ${CURSOR_API_KEY}" \
             -H "Content-Type: application/json")
           echo "HTTP status: ${code}"
-          if [ "${code}" = "200" ] || [ "${code}" = "409" ]; then
+          if [ "${code}" = "200" ]; then
             head -c 500 /tmp/archive.json
             echo
             exit 0
