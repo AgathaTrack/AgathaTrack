@@ -152,9 +152,13 @@ Neither control is a **cancellation** mechanism:
 
 With the workflow **enabled** and **`EXECUTE_PLAN_DRIVER=off`** (kill switch):
 
-- Every driver entry point (`schedule`, `workflow_dispatch`, `workflow_run`, issues, relay dispatch) **starts** the job; `.github/scripts/execute-plan-driver.js` exits immediately with a job summary (`Kill switch is off: nothing done.`).
+- Every driver entry point (`schedule`, `workflow_dispatch`, `workflow_run`, issues) **starts** the job; `.github/scripts/execute-plan-driver.js` exits immediately with a job summary (`Kill switch is off: nothing done.`).
 - The approve handler (`.github/scripts/execute-plan-approve.js`) applies the same kill switch before writes and before dispatching a driver pass.
-- Relay dispatches no longer fail with the expected **422** from a UI-disabled driver workflow when operators use `off` instead of UI disable; the driver job body is a no-op. Other dispatch failures (permissions, authentication, rate limits) remain possible. Relay skip semantics when `off` are follow-up **GH-02**.
+- The **PR driver relay job** in [`pull-request-relay.yml`](../../../../.github/workflows/pull-request-relay.yml) is **skipped** when the variable is `off` or unset (same fail-safe as `normalizeKillSwitch`); it does not attempt dispatch.
+
+With **`EXECUTE_PLAN_DRIVER` `on` or `dry-run`** and the workflow **enabled**:
+
+- The relay runs trusted code from `main` (`.github/scripts/dispatch-execute-plan-driver-relay.js`): dispatches `execute-plan-driver.yml` with `head_ref` / `base_ref`, or exits **success** with a job summary when the workflow is **UI-disabled** (no HTTP 422 on the relay run). Unexpected API failures (permissions, auth, non-disabled 422) still **fail** the relay job.
 
 | `EXECUTE_PLAN_DRIVER` | Driver / approve behaviour |
 |-----------------------|----------------------------|
@@ -168,7 +172,7 @@ With the workflow **enabled** and **`EXECUTE_PLAN_DRIVER=off`** (kill switch):
 |----------|------------------|
 | Routine pause | Set `EXECUTE_PLAN_DRIVER=off`; verify the next scheduled driver run summary says kill switch off. |
 | Dry-run soak | `dry-run`; confirm job summaries without launches before setting `on`. |
-| Driver UI-disabled | No new driver jobs; relay / approve dispatches may **fail visibly** with 422 — follow **Reactivation after UI disable** below; prefer `off` for pause while enabled. |
+| Driver UI-disabled | No new driver jobs; relay **succeeds** with a controlled skip summary when variable is `on`/`dry-run`; approve dispatches may still **422** until addressed separately — follow **Reactivation after UI disable** below; prefer `off` for pause while enabled. |
 | Resume after pause (workflow already enabled) | Set `dry-run`, confirm job summaries without launches; then `on`. Watch one relay + one scheduled run before relying on automation. |
 
 **Reactivation after UI disable** (order matters — set the kill switch **before** re-enabling the workflow):

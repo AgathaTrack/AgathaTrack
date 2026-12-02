@@ -435,6 +435,7 @@ function createGitHubClient(opts) {
     },
 
     // Actions
+    getWorkflow: (file) => rest('GET', `/actions/workflows/${enc(file)}`),
     listWorkflowRuns: (file, { branch, event, status, per_page = 100, pages } = {}) =>
       paginate(`/actions/workflows/${enc(file)}/runs`, {
         pages,
