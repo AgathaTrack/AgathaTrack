@@ -165,6 +165,24 @@ function assertLifecycleGateInputs({
   return { ok: true, outcome: primaryOutcome, reason: '' };
 }
 
+/** GitHub Actions output values must not contain newlines; lifecycle fields are allowlisted. */
+function sanitizeGitHubActionsOutput(key, value) {
+  const safeKey = String(key || '').replace(/[^\w.-]/g, '');
+  if (!safeKey) return '';
+  const raw = String(value ?? '').replace(/\r?\n/g, ' ').trim();
+  if (safeKey === 'outcome') {
+    const allowed = new Set([...Object.values(OUTCOMES)]);
+    return allowed.has(raw) ? raw : OUTCOMES.API_ERROR;
+  }
+  if (safeKey === 'lifecycle_skip') {
+    return raw === 'true' || raw === 'false' ? raw : 'false';
+  }
+  if (safeKey === 'reason') {
+    return raw.slice(0, 120).replace(/[^a-z0-9_]+/gi, '_');
+  }
+  return raw.slice(0, 256);
+}
+
 function summaryLine(classification) {
   if (!classification) return 'CI eligibility: unknown';
   const { outcome, reason, prNumber, headSha, eventHeadSha } = classification;
@@ -197,5 +215,6 @@ module.exports = {
   hasClassificationApiError,
   resolveEffectiveLifecycleOutcome,
   assertLifecycleGateInputs,
+  sanitizeGitHubActionsOutput,
   summaryLine,
 };

@@ -83,6 +83,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          ref: ${{ github.sha }}
           sparse-checkout: |
             scripts/ci/assert-ci-gate.sh
             scripts/lib/ci_pr_eligibility.js

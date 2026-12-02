@@ -94,7 +94,6 @@ test('10 proceed eligibility with success checkout implied by proceed outcome', 
 });
 
 test('11 empty workflow_run PR metadata resolves via commit pulls', async () => {
-  const active = [{ planId: 'plan-a', issueNumber: 1 }];
   const client = {
     listIssues: async () => [{
       number: 1,

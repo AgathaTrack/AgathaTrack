@@ -100,8 +100,8 @@ jobs:
       run_backend: ${{ steps.scope.outputs.run_backend }}
       run_e2e_audit: ${{ steps.scope.outputs.run_e2e_audit }}
       run_flutter_integration: ${{ steps.scope.outputs.run_flutter_integration }}
-      lifecycle_outcome: ${{ steps.post_check.outputs.outcome || steps.eligibility_skip.outputs.outcome || '' }}
-      lifecycle_reason: ${{ steps.post_check.outputs.reason || steps.eligibility_skip.outputs.reason || '' }}
+      lifecycle_outcome: ${{ steps.post_check.outputs.outcome || steps.checkout_fallback.outputs.outcome || steps.eligibility_skip.outputs.outcome || '' }}
+      lifecycle_reason: ${{ steps.post_check.outputs.reason || steps.checkout_fallback.outputs.reason || steps.eligibility_skip.outputs.reason || '' }}
     steps:
       - name: Fail when eligibility could not classify
         if: >-
@@ -139,6 +139,8 @@ jobs:
         id: scope_skip
 
       - uses: actions/checkout@v5
+        id: checkout
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
         if: >-
           github.event_name != 'pull_request' ||
           needs.pr-eligibility.outputs.lifecycle_skip != 'true'
@@ -146,11 +148,53 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
 
+      - name: Checkout failure — live PR lifecycle
+        id: checkout_fallback
+        if: >-
+          github.event_name == 'pull_request' &&
+          needs.pr-eligibility.outputs.lifecycle_skip != 'true' &&
+          steps.checkout.outcome != 'success'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          PR="${{ github.event.pull_request.number }}"
+          EVENT_SHA="${{ github.event.pull_request.head.sha }}"
+          pull="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}")"
+          state="$(jq -r .state <<<"$pull")"
+          merged_at="$(jq -r .merged_at <<<"$pull")"
+          head_sha="$(jq -r .head.sha <<<"$pull")"
+          write_out() {
+            local outcome="$1" reason="$2" skip="$3"
+            {
+              echo "outcome=${outcome}"
+              echo "reason=${reason}"
+              echo "lifecycle_skip=${skip}"
+            } >> "$GITHUB_OUTPUT"
+          }
+          if [[ "$merged_at" != "null" ]]; then
+            write_out "skip_merged" "pr_merged" "true"
+            exit 0
+          fi
+          if [[ "$state" != "open" ]]; then
+            write_out "skip_closed" "pr_closed" "true"
+            exit 0
+          fi
+          if [[ -n "$EVENT_SHA" && "$EVENT_SHA" != "$head_sha" ]]; then
+            write_out "skip_superseded" "head_sha_superseded" "true"
+            exit 0
+          fi
+          write_out "proceed" "pr_open" "false"
+          echo "::error::Immutable checkout at github.sha failed for an open PR."
+          exit 1
+
       - name: Re-verify PR open after immutable checkout
         id: post_check
         if: >-
           github.event_name == 'pull_request' &&
-          needs.pr-eligibility.outputs.lifecycle_skip != 'true'
+          needs.pr-eligibility.outputs.lifecycle_skip != 'true' &&
+          steps.checkout.outcome == 'success'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -163,14 +207,17 @@ jobs:
         id: ci_active
         env:
           PRE_SKIP: ${{ steps.ci_inactive_precheckout.outputs.value }}
-          POST_OUTCOME: ${{ steps.post_check.outputs.outcome }}
-          POST_SKIP: ${{ steps.post_check.outputs.lifecycle_skip }}
+          POST_OUTCOME: ${{ steps.post_check.outputs.outcome || steps.checkout_fallback.outputs.outcome }}
+          POST_SKIP: ${{ steps.post_check.outputs.lifecycle_skip || steps.checkout_fallback.outputs.lifecycle_skip }}
+          CHECKOUT_OK: ${{ steps.checkout.outcome }}
         run: |
           if [[ "${PRE_SKIP:-}" == "false" ]]; then
             echo "value=false" >> "$GITHUB_OUTPUT"
+          elif [[ "${CHECKOUT_OK:-}" != "success" && "${POST_SKIP:-}" == "true" ]]; then
+            echo "value=false" >> "$GITHUB_OUTPUT"
           elif [[ -n "${POST_OUTCOME:-}" && "${POST_SKIP:-}" == "true" ]]; then
             echo "value=false" >> "$GITHUB_OUTPUT"
-          elif [[ -n "${POST_OUTCOME:-}" && "${POST_OUTCOME}" == "proceed" ]]; then
+          elif [[ -n "${POST_OUTCOME:-}" && "${POST_OUTCOME}" == "proceed" && "${CHECKOUT_OK:-}" == "success" ]]; then
             echo "value=true" >> "$GITHUB_OUTPUT"
           elif [[ "${{ github.event_name }}" != "pull_request" ]]; then
             echo "value=true" >> "$GITHUB_OUTPUT"

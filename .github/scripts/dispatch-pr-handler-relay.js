@@ -7,7 +7,6 @@
  */
 
 const { execFileSync } = require('child_process');
-const path = require('path');
 const { rest } = require('./github-project-lib');
 const { classifyPullRequest, isLifecycleSkip, summaryLine } = require('../../scripts/lib/ci_pr_eligibility');
 

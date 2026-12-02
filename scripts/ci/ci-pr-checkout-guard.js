@@ -15,6 +15,7 @@ const {
   classifyPullRequest,
   isLifecycleSkip,
   pullRequestEventContext,
+  sanitizeGitHubActionsOutput,
   summaryLine,
 } = require('../lib/ci_pr_eligibility');
 
@@ -33,7 +34,8 @@ function parseRepo(full) {
 function appendOutput(key, value) {
   const out = process.env.GITHUB_OUTPUT;
   if (!out) return;
-  fs.appendFileSync(out, `${key}=${String(value ?? '').replace(/\r?\n/g, ' ')}\n`);
+  const safe = sanitizeGitHubActionsOutput(key, value);
+  fs.appendFileSync(out, `${key}=${safe}\n`);
 }
 
 function appendSummary(text) {

@@ -10,7 +10,6 @@
  */
 
 const fs = require('fs');
-const path = require('path');
 const { rest } = require('../../.github/scripts/github-project-lib');
 const {
   OUTCOMES,
@@ -18,6 +17,7 @@ const {
   isLifecycleSkip,
   isActionableError,
   pullRequestEventContext,
+  sanitizeGitHubActionsOutput,
   summaryLine,
 } = require('../lib/ci_pr_eligibility');
 
@@ -27,7 +27,7 @@ function appendOutput(key, value) {
     console.log(`(no GITHUB_OUTPUT) ${key}=${value}`);
     return;
   }
-  const safe = String(value ?? '').replace(/\r?\n/g, ' ');
+  const safe = sanitizeGitHubActionsOutput(key, value);
   fs.appendFileSync(out, `${key}=${safe}\n`);
 }
 
