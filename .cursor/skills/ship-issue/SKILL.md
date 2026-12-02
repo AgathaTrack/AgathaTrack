@@ -12,7 +12,7 @@ disable-model-invocation: true
 
 ## Start (owner-invoked only)
 
-1. Re-read the issue (`Stage`, `Blocked`, labels, comments).
+1. **Claim** on the first invocation: `node scripts/github_issue_workflow.js start-work --issue <n> --body "ship-issue"`. On exit `2`, stop and report who holds the issue (nothing was written). Heartbeat re-entries skip the claim, since `start-work` posts a comment each time. (#2907) Then re-read the issue (`Stage`, `Blocked`, labels, comments).
 2. Ensure the **`ship-issue`** label is present per [github-labels.md](../../../docs/agent-efficiency/github-labels.md) and [operations §Ship](../../../docs/agent-efficiency/github-issue-workflow-operations.md) (owner act; bots and engine ticks never set it).
 3. Run the router below (read and follow the linked leg skill; do not restate its steps).
 

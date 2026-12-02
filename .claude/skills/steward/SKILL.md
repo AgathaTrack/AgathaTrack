@@ -11,7 +11,9 @@ Pointer-only. Do not copy procedures from the files linked here.
 
 `.cursor/rules/pr-hygiene.mdc` §Pre-PR critical self-review:
 correctness → risks → design → better solution → **documentation sync**
-(`/canonical-docs sync`) → verification (`./scripts/pre-push-changed.sh`).
+(`/canonical-docs sync`) → verification (`./scripts/pre-push-changed.sh`) → **duplicate check** before the PR is
+opened (`node scripts/check_duplicate_open_pr.js --title … --task … --refs …`; exit `2` stops it, see
+`github-issue-workflow-behaviour.md` §Claim check and duplicate-PR guard).
 
 ## Before every push
 

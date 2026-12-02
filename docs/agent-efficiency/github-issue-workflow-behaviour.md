@@ -160,6 +160,32 @@ unscoped soak without the label) follows the §Who writes what bootstrap row ins
 `uatContainsLatestMerge` — not on merge alone. Legacy merge/UAT handlers still set **`Stage`** when the engine does not own the
 issue (`ownedByV2Engine` in `issue-agent-handlers.js`).
 
+### Claim check and duplicate-PR guard (#2907)
+
+**`start-work` claims an issue only when nobody else holds it.** `node scripts/github_issue_workflow.js start-work --issue <n>` reads the issue, its comments and its assignees before any write:
+
+| Exit | Meaning | Writes |
+|------|---------|--------|
+| `0` | claimed (comment, `busy`, caller assigned) | yes |
+| `2` | held by another run or agent; one line on stderr names the holder and the reason | **none**: no comment, label or assignee change |
+| `1` | bad flags (`--force` without `--reason`), or GitHub could not be read | none |
+
+A hold is live activity from a login or agent other than the caller, in this order: a fresh `/ship-issue` lease by another login; an active trusted run marker by another login; an engine run (the newest `v2:launch` or `v2:launch-pending` agent, or the holder `deriveLaunchFacts` names) whose `actsAs` login is not the caller's; or a `busy` label with another login assigned and a comment (any author) within `limits.stalledInactivityHours`. An engine run's `actsAs` login is compared with the caller's login, so the launched agent (its own login) always claims successfully. The engine's own launch records are not a new notion of holder; `scripts/lib/github_issue_claim.js` reuses `pipeline_busy_activity.js`, the ship lease and the run marker.
+
+- **Stale is not a hold.** A `busy` label with no activity inside `limits.stalledInactivityHours` (default 24 h) is treated as stale, so a leftover label cannot block a new start.
+- **Same login, different session.** Pool agents share logins (`cursor-a` and `cursor-b` act as `pawpet-bot`; `claude-a` and `claude-b` act as `pawpet-claude`), so the claim check cannot tell two sessions on one login apart. The duplicate-PR guard below covers that shape.
+- **Override.** `start-work --issue <n> --force --reason "<text>"` claims over a hold. The reason is posted in the start comment, with the holder it overrode. `--force` without `--reason` is refused (exit 1) before any GitHub call.
+
+**`scripts/check_duplicate_open_pr.js` (pre-PR, not pre-push, not CI).** Run it before the PR is opened: `node scripts/check_duplicate_open_pr.js --title "<PR title>" [--task <id>]... [--refs <issue>]... [--head <branch>] [--base <branch>]`. It lists OPEN PRs with `gh api` REST and classifies each:
+
+| Verdict | When | Exit |
+|---------|------|------|
+| ignore | the caller's own head and base; or the same non-`main` base as the caller (an integration programme, where light-plan and execute-plan phase PRs legitimately share one `Refs`) | — |
+| block | another open PR shares a task id (`S13`, `D-CAL-010`, `DEBT-D-FAM P0`; whole-token match) in its title or body, or its normalised title has Jaccard similarity ≥ 0.6 with the caller's title | `2` |
+| warn | another open PR only `Refs` the same issue; `Refs` alone never blocks | `0` |
+
+A caller on the same head and base as an open PR is re-checking its own PR, not a duplicate. A PR with the same head but a **different** base is a duplicate (the #2841 / #2852 shape). `--allow-duplicate --reason "<text>"` overrides a block and prints the reason for the PR body. `--allow-duplicate` without `--reason` is refused.
+
 ### Ship lease (`/ship-issue`)
 
 Grammar and helpers: `scripts/issue_pipeline_v2_ship_lease.js`. The orchestrator edits one issue comment in place:

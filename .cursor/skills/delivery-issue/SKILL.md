@@ -12,6 +12,7 @@ disable-model-invocation: true
 
 ## Preconditions
 
+- **Step 1 — claim:** `node scripts/github_issue_workflow.js start-work --issue <n> --body "delivery-issue"`. On exit `2`, stop and report who holds the issue (its stderr line names the holder); nothing was written. (#2907)
 - Org **`Stage`** is **Ready** (or **In progress** for `continue delivery #n`).
 - Pawpet board; `ISSUE_PIPELINE_V2` on; not `manual-only`.
 - **`Method:`** from **`## Delivery plan`** when present (`PR`, `light-plan`, `execute-plan`); absent section or line defaults to **`PR`** (same as `deliveryMethod()`).

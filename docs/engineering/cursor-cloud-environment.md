@@ -69,6 +69,7 @@ The list lives in `scripts/lib/env_proxy_agent_clis.js` (also referenced by that
 | `scripts/pipeline_verdict.js` | `github-project-lib` / `fetch` | agents (spec/review verdict CLI) | **pass** (`reexecWithEnvProxy`) |
 | `scripts/issue_pipeline_wake.js` | none (`gh` subprocess only) | agents (analyse/delivery wake) | **pass** (no `fetch`; proxy not required) |
 | `scripts/babysit_pr_reviews.js` | `gh` subprocess only (imports `execute_plan_project` for `resolveRepository`; no `fetch` at runtime) | agents (babysit-plus / babysit-uat / light-plan review gate) | **pass** (no `fetch`; proxy not required) |
+| `scripts/check_duplicate_open_pr.js` | `gh api` subprocess (REST); imports `execute_plan_project` for `resolveRepository` | agents (pre-PR duplicate check, #2907) | **pass** (`reexecWithEnvProxy`) |
 | `scripts/issue_busy_watchdog.js` | direct `fetch` | Actions / manual ops (not agent skills) | **actions-only** (no sandbox re-exec) |
 | `scripts/issue_pipeline_v2.js` | `github-project-lib` | GitHub Actions (`issue-pipeline-v2.yml`) | **actions-only** |
 | `scripts/issue_pipeline_v2_migrate.js` | `github-project-lib` | GitHub Actions / manual migrate | **actions-only** |

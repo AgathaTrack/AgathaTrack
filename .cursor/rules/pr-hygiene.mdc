@@ -13,6 +13,8 @@ Canonical policy: [`docs/agent-efficiency/pr-review-cost-efficiency.md`](../../d
 
 Checklist (full text): pr-review-cost-efficiency.md §Pre-PR critical self-review. Documentation: `.cursor/rules/documentation.mdc` + `/canonical-docs sync` when behaviour changes. Verification: `./scripts/pre-push-changed.sh` after adjustments.
 
+Duplicate check (#2907): `node scripts/check_duplicate_open_pr.js --title "<PR title>" --task <id> --refs <issue>`. Exit `2` means an open PR from another branch already does this work: stop and continue that PR, or pass `--allow-duplicate --reason "<text>"` and put the reason in the PR body.
+
 Only after this review passes: commit, push, create/update the PR.
 
 ## Automatic review (Copilot-first)
