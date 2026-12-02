@@ -86,7 +86,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: gh workflow run auto-babysit.yml --repo "$GITHUB_REPOSITORY" --ref main -f pr_number="$PR_NUMBER"
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: gh workflow run auto-babysit.yml --repo "$GITHUB_REPOSITORY" --ref main -f pr_number="$PR_NUMBER" -f head_sha="$HEAD_SHA"
 
   merge-handler:
     name: issue-agent-pr-merge relay

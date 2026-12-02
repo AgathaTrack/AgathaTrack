@@ -22,6 +22,13 @@ export const CI_REACHED = Object.freeze([
   },
   {
     workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/universal_babysit.test.js',
+    covers: Object.freeze([
+      'scripts/universal_babysit.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
     needle: 'scripts/check_analyse_issue_skill.test.js',
     covers: Object.freeze([
       'scripts/check_analyse_issue_skill.test.js',

@@ -30,6 +30,11 @@ MODEL="composer-2.5"
 MAX_ITERATIONS=10
 ITERATION=0
 FIXES_APPLIED=0
+# Base sync retry budget (GH-04a): only transient sync failures are retried, this many extra times.
+SYNC_RETRY_BUDGET="${SYNC_RETRY_BUDGET:-2}"
+SYNC_RETRY_SLEEP="${SYNC_RETRY_SLEEP:-20}"
+SYNC_FAILURE_CLASS=""
+SYNC_FAILURE_RC=0
 
 # Color codes
 RED='\033[0;31m'
@@ -97,7 +102,7 @@ echo ""
 
 # Get PR data using gh CLI
 get_pr_data() {
-  PR_DATA=$(gh pr view "$PR_NUMBER" --repo "$GH_REPO" --json number,title,state,isDraft,baseRefName,headRefName,mergeable,mergeStateStatus,labels,statusCheckRollup 2>/dev/null || echo "{}")
+  PR_DATA=$(gh pr view "$PR_NUMBER" --repo "$GH_REPO" --json number,title,state,isDraft,baseRefName,headRefName,headRefOid,mergeable,mergeStateStatus,labels,statusCheckRollup 2>/dev/null || echo "{}")
   
   if [[ -z "$PR_DATA" || "$PR_DATA" == "{}" ]]; then
     echo "${RED}Error: Could not fetch PR data${NC}"
@@ -150,22 +155,101 @@ should_halt() {
   return 1
 }
 
-# Sync with base branch
+# Machine-readable outcome line for the caller (.github/scripts/auto_babysit_run.js reads BABYSIT_OUTCOME).
+outcome_line() {
+  local sha
+  sha=$(echo "$PR_DATA" | jq -r '.headRefOid // ""')
+  echo "BABYSIT_OUTCOME {\"outcome\":\"$1\",\"pr\":$PR_NUMBER,\"sha\":\"$sha\",\"class\":\"$2\",\"attempts\":$3}"
+}
+
+# Merge slot (autonomous-pr-policy §Merge coordination): while another PR holds merge-lease, wait without rebasing.
+# babysit_merge_preflight.sh with no flags only evaluates (read-only); exit 2 means wait.
+merge_lease_allows_sync() {
+  [[ -f "$REPO_ROOT/scripts/babysit_merge_preflight.sh" ]] || return 0
+  local rc=0
+  "$REPO_ROOT/scripts/babysit_merge_preflight.sh" --pr "$PR_NUMBER" >/dev/null 2>&1 || rc=$?
+  [[ $rc -ne 2 ]]
+}
+
+# Terminal stop for a sync failure: one diagnostic comment per revision and class, then exit.
+stop_for_sync_failure() {
+  local attempts="$1" class="$SYNC_FAILURE_CLASS" outcome action sha marker
+  sha=$(echo "$PR_DATA" | jq -r '.headRefOid // ""')
+  if [[ "$class" == transient ]]; then
+    outcome=transient_failure
+    action="Base sync hit infrastructure errors on $attempts attempt(s). Re-run later; this run will not retry again."
+  else
+    outcome=permanent_sync_failure
+    case "$class" in
+      dirty_tree) action="The PR branch checkout has uncommitted changes. Commit or stash them, then re-run. Nothing was discarded." ;;
+      rebase_conflict) action='Rebasing onto the base hit a conflict and was left in progress. Resolve it locally, run `git rebase --continue`, and push. Automation does not retry this.' ;;
+      wrong_branch) action="The PR head branch is missing on origin or has local commits origin lacks. Push or reconcile it, then re-run." ;;
+      *) action="Unexpected Git failure (exit $SYNC_FAILURE_RC). Not retried; see the Actions log." ;;
+    esac
+  fi
+  echo -e "${RED}Sync stopped ($class): $action${NC}"
+  outcome_line "$outcome" "$class" "$attempts"
+  marker="<!-- universal-babysit:stop class=$class sha=$sha -->"
+  if [[ "$DRY_RUN" == false ]]; then
+    if gh pr view "$PR_NUMBER" --repo "$GH_REPO" --json comments --jq '.comments[].body' 2>/dev/null | grep -qF "$marker"; then
+      echo "  Stop already reported for this revision; not posting again"
+    else
+      printf '%s\n' "## Babysit stopped: base sync failed" "" "PR: #$PR_NUMBER  " "Failure: \`$class\`" "" "$action" "" "$marker" \
+        | gh pr comment "$PR_NUMBER" --repo "$GH_REPO" --body-file -
+    fi
+  fi
+  exit 1
+}
+
+# Sync once. Transient failures retry within SYNC_RETRY_BUDGET; anything else stops the run at once (GH-04a).
+sync_with_retry() {
+  local attempt=0 rc
+  while :; do
+    attempt=$((attempt + 1))
+    rc=0
+    sync_base || rc=$?
+    if [[ $rc -eq 0 ]]; then
+      return 0
+    fi
+    if [[ "$SYNC_FAILURE_CLASS" == merge_lease_wait ]]; then
+      outcome_line merge_lease_wait merge_lease_wait 0
+      exit 0
+    fi
+    [[ -n "$SYNC_FAILURE_CLASS" ]] || SYNC_FAILURE_CLASS=unexpected
+    if [[ "$SYNC_FAILURE_CLASS" != transient ]] || (( attempt > SYNC_RETRY_BUDGET )); then
+      stop_for_sync_failure "$attempt"
+    fi
+    echo -e "${YELLOW}  Transient sync failure; retry $attempt/$SYNC_RETRY_BUDGET in ${SYNC_RETRY_SLEEP}s${NC}"
+    sleep "$SYNC_RETRY_SLEEP"
+  done
+}
+
+# Sync with base branch. Returns 0 when synced, 2 when waiting on merge-lease, 1 on failure (class in SYNC_FAILURE_CLASS).
 sync_base() {
+  SYNC_FAILURE_CLASS=""
+  if [[ "$DRY_RUN" == false ]] && ! merge_lease_allows_sync; then
+    SYNC_FAILURE_CLASS=merge_lease_wait
+    echo -e "${YELLOW}Another PR holds merge-lease; waiting without rebase${NC}"
+    return 2
+  fi
   echo -e "${YELLOW}Syncing with base branch...${NC}"
-  
+
   local base_branch=$(echo "$PR_DATA" | jq -r '.baseRefName')
   local head_branch=$(echo "$PR_DATA" | jq -r '.headRefName')
   
   # Use existing babysit sync script (babysit_sync_base skips --push on cursor/*-integration-*)
   if [[ -f "$REPO_ROOT/scripts/babysit_sync_base.sh" ]]; then
-    if ./scripts/babysit_sync_base.sh --pr "$PR_NUMBER" --push; then
+    local sync_out rc=0
+    sync_out=$("$REPO_ROOT/scripts/babysit_sync_base.sh" --pr "$PR_NUMBER" --push 2>&1) || rc=$?
+    echo "$sync_out"
+    if [[ $rc -eq 0 ]]; then
       echo -e "${GREEN}  Synced successfully${NC}"
       return 0
-    else
-      echo -e "${RED}  Sync failed${NC}"
-      return 1
     fi
+    SYNC_FAILURE_RC=$rc
+    SYNC_FAILURE_CLASS=$(echo "$sync_out" | sed -n 's/.*failure_class=\([a-z_]*\).*/\1/p' | tail -1)
+    echo -e "${RED}  Sync failed (exit $rc)${NC}"
+    return 1
   else
     echo -e "${YELLOW}  babysit_sync_base.sh not found, manual sync${NC}"
     if [[ "$head_branch" =~ ^cursor/.+-integration- ]]; then
@@ -545,6 +629,20 @@ merge_pr() {
   fi
 }
 
+# Explicit diagnostic dry-run: report PR state only. Never waits on reviews, syncs or pushes.
+report_dry_run() {
+  local sha mergeable merge_state
+  sha=$(echo "$PR_DATA" | jq -r '.headRefOid // ""')
+  mergeable=$(echo "$PR_DATA" | jq -r '.mergeable // "UNKNOWN"')
+  merge_state=$(echo "$PR_DATA" | jq -r '.mergeStateStatus // "UNKNOWN"')
+  echo "[DRY RUN] PR #$PR_NUMBER head ${sha:-unknown}: mergeable=$mergeable mergeStateStatus=$merge_state"
+  if [[ "$merge_state" == "BEHIND" ]]; then
+    echo "[DRY RUN] Behind base; a live run would sync (rebase and push)."
+  fi
+  echo "[DRY RUN] Skipped: base sync, review gate wait, fixes, pre-push, push and merge."
+  echo "BABYSIT_OUTCOME {\"outcome\":\"dry_run\",\"pr\":$PR_NUMBER,\"sha\":\"$sha\",\"mergeStateStatus\":\"$merge_state\"}"
+}
+
 # Main babysit loop
 main() {
   # Get PR data
@@ -557,6 +655,12 @@ main() {
     exit 0
   fi
   
+  # Dry-run is a read-only diagnostic (GH-04a): no checkout, rebase, review-gate wait, fixes, pre-push or push.
+  if [[ "$DRY_RUN" == true ]]; then
+    report_dry_run
+    exit 0
+  fi
+
   # Mark as ready if draft
   local is_draft=$(echo "$PR_DATA" | jq -r '.isDraft // false')
   if [[ "$is_draft" == "true" ]]; then
@@ -572,11 +676,8 @@ main() {
     echo ""
     echo -e "${GREEN}=== Iteration $ITERATION/$MAX_ITERATIONS ===${NC}"
     
-    # Step 0: Sync with base
-    if ! sync_base; then
-      echo -e "${YELLOW}Sync failed, retrying...${NC}"
-      continue
-    fi
+    # Step 0: Sync with base (permanent failures stop the run; only transient ones retry)
+    sync_with_retry
     
     # Step 1: Collect and triage reviews
     if ! collect_and_triage; then

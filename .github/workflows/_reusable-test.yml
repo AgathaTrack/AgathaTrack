@@ -118,6 +118,7 @@ jobs:
         run: |
           node --test \
             scripts/babysit_sync_base.test.js \
+            scripts/universal_babysit.test.js \
             scripts/check_analyse_issue_skill.test.js \
             scripts/check_docs_canonical.test.js \
             scripts/check_docs_canonical_instructions.test.js \

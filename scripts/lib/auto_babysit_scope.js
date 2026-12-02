@@ -190,11 +190,37 @@ function buildDryRunVisibilityBody({ prNumber, inScope, liveEnabled, reasons, su
   return body;
 }
 
+const ELIGIBILITY_MARKER = 'auto-babysit:eligibility';
+
+/**
+ * Lightweight "not launched" comment (GH-04a). One per PR revision and reason: the marker carries both,
+ * so the caller can skip the post when an identical one already exists.
+ * @param {{ prNumber: number, sha: string, reasonKey: string, reasons: string[] }} params
+ */
+function buildEligibilityBody({ prNumber, sha, reasonKey, reasons }) {
+  const shortSha = String(sha || '').slice(0, 12) || 'unknown';
+  return [
+    `<!-- ${ELIGIBILITY_MARKER} sha=${sha || 'unknown'} reasons=${reasonKey} -->`,
+    '**Auto babysit: not launched**',
+    '',
+    `PR #${prNumber} at \`${shortSha}\` has no authorized driver for automatic babysitting.`,
+    '',
+    '**Why:**',
+    ...fitReasonLines(reasons, MAX_COMMENT_CHARS - 1_000),
+    '',
+    'Posted once per revision and reason. A new push, or a different reason, posts again.',
+    '',
+    FALLBACK_FOOTER,
+  ].join('\n');
+}
+
 module.exports = {
   PIPELINE_LOGINS,
   parseLinkedIssueNumbers,
   isPipelineLogin,
   inAutoBabysitR1Scope,
   VISIBILITY_MARKER,
+  ELIGIBILITY_MARKER,
   buildDryRunVisibilityBody,
+  buildEligibilityBody,
 };

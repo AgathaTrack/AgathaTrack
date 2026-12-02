@@ -125,6 +125,27 @@ Driver per §Driver routing rows 10–11. Plain `/babysit` is not a driver for a
 
 **Busy watchdog.** After long silence on a `busy` issue, `scripts/issue_busy_watchdog.js` comments on the issue. It does not merge anything. Non-light-plan issues are told to resume the owning PR with `/babysit-plus`, or to clear `busy` and record the state on the issue if the run is abandoned. Pipeline and programme drivers still follow §Driver routing rows 10–11 when the agent resumes. Light-plan issues point at `continue light-plan`.
 
+## Auto Babysit (GH-04a)
+
+`auto-babysit.yml` is a launch decision, not a babysit loop. For each relayed PR revision it does one of three things:
+
+- **Launch** one `pipeline-claude-run` `purpose=babysit` when `AUTO_BABYSIT_LIVE=on`, the PR is in R1 scope, it has exactly one `Refs #n`, and no owner holds it (table below).
+- **Stay silent** when the PR is closed or merged, or when its head moved since the event (`superseded_revision`).
+- **Post one note** when the PR is not eligible: one comment per revision and reason, marked `<!-- auto-babysit:eligibility -->`.
+
+It never runs `universal_babysit.sh` on its own, so it never checks out, rebases, pushes or merges. The `diagnostic_dry_run` input runs it as a read-only report (`dry_run`).
+
+| Existing owner | Outcome | Lifts when |
+|----------------|---------|------------|
+| Linked issue is `busy` | `active_driver` | the pipeline run ends, or the watchdog clears `busy` |
+| Programme PR: execute-plan plan branch, light-plan or sprint integration base, or `execute-plan` label on the issue | `active_driver` | never by babysit: the programme driver owns it (§Driver routing rows 1, 5, 7) |
+| Fresh `v2:ship` lease | `ownership_wait` | the lease goes stale (two heartbeats) |
+| Active `cursor-agent-run` marker from a trusted author, updated within the last hour | `active_driver` | the run stops being active, or the marker ages out |
+
+Recovery stays open. An expired lease, a stale run marker or a cleared `busy` label lets the next revision launch. A stale `busy` label blocks automatic launch until the watchdog clears it; the engine's `progress.babysit-*` fallback covers linked open PRs.
+
+**Sync failures in `universal_babysit.sh`.** `babysit_sync_base.sh` tags each failure with `failure_class=`. `dirty_tree`, `wrong_branch`, `rebase_conflict` and `unexpected` stop the run at once with one PR comment and exit `1`. Only `transient` (fetch or push failed, exit `4`) is retried, twice. A conflicted rebase is left in progress for a person. Nothing is aborted or discarded automatically. While another PR holds `merge-lease`, the sync waits (`merge_lease_wait`, exit `0`) and does not rebase.
+
 ---
 
 ## Proactive base sync
