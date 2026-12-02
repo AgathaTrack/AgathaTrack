@@ -72,6 +72,14 @@ When the run cannot complete babysit (e.g. workflow timeout), on **both** the PR
 
 Do not wake `acceptance` or `release` missions. Subscribe to issue comments and PR activity while waiting.
 
+### Session lifetime (token cost)
+
+See [`pr-review-cost-efficiency.md`](../../../docs/agent-efficiency/pr-review-cost-efficiency.md) §Cloud Agent session lifetime.
+
+- After **`finish-work`** when the issue is **In Main**, post a short handoff comment, **cancel subscriptions**, and **archive this Cloud Agent** — the engine owns AAT, UAT, and **Done**; do not timer-wake on monitor-only work.
+- After any agent turn **≥ 5M tokens**, finish the current babysit step if safe, then **start a new agent** for the next phase instead of continuing this transcript.
+- Prefer **`subscribe_github_ci` / `subscribe_github_pr`** on the delivery PR over **`subscribe_timer`** as the primary wait.
+
 ## DoD before `finish-work`
 
 Tick delivery DoD, no open linked `Refs` PRs, merge to `main` when code required, `## Docs` on behaviour PRs, self-review on issue or release PR. Use `finish-work --pr <n>` so the engine records the delivery PR (`v2:delivered`).

@@ -96,6 +96,19 @@ Controls: this section (SSOT), `AGENTS.md` §Cursor model (cost), `.cursor/rules
 
 Automated **implementation** launches (pipeline v2 `cursor-a`, execute-plan workers, dependabot batch) must not pass `composer-2.5-fast` or other fast-variant ids. Sending only `model.id: composer-2.5` without `fast=false` still bills as **`composer-2.5-fast`** on the usage dashboard (Cursor API default). The post-launch GET guard (#2778–#2796) catches mis-resolution when metadata exposes it; the **`fast=false` pin** is the primary cost fix. Escalate to Cursor support if a launch sends `fast=false` but usage still bills fast.
 
+### Cloud Agent session lifetime (Composer context burn)
+
+Dec 2026 usage on this repo showed **~250k tokens per 30‑minute subscription wake** on long-lived ship/babysit sessions and **multi‑million‑token single turns** on marathon `/e2e-debug` drivers (dominant **cache read**, negligible output). That is expected when one Cloud Agent stays open across days of CI/review waits.
+
+| Rule | When | Action |
+|------|------|--------|
+| **Mega-turn handoff** | A billing row or dashboard turn reports **≥ 5M total tokens** in one agent step (or the session has exceeded ~3 full workdays of babysit-only waits) | **Stop** the session after posting handoff notes on the issue/PR. **Start a new Cloud Agent** (fresh transcript) for the next phase, PR, or fix iteration — do not continue the same bc id. |
+| **Monitor-only exit** | `finish-work` landed; issue is **In Main** and the engine owns AAT → UAT → Done; or remedial PR handed to `/babysit-uat` | **Archive** the agent (`node scripts/cursor_archive_idle_agents.js --apply` or dashboard). Cancel `cursor-subscriptions` / timer wakes — do not leave an IDLE agent subscribed. |
+| **Babysit scope** | `/babysit-plus`, `/delivery-issue`, or `/light-plan` on one PR | Prefer a **dedicated babysit session** per open PR or programme leg, not the same agent that implemented every phase. |
+| **Wait choice** | Waiting on CI/reviews | Prefer **`subscribe_github_ci` / `subscribe_github_pr`** on the linked PR. Use **`subscribe_timer`** only as backstop — not as the primary poll loop. |
+
+Programme skills (`.cursor/skills/delivery-issue/SKILL.md`, `light-plan/SKILL.md`, `babysit-plus/SKILL.md`) reference these rows; bulk archive helper: `docs/engineering/cursor-cloud-environment.md` §Archive idle agents.
+
 ---
 
 ## Cost levers (summary)
@@ -107,6 +120,8 @@ Automated **implementation** launches (pipeline v2 `cursor-a`, execute-plan work
 | Copilot once per PR (dashboard) | Automatic review off agent pool |
 | Push batching | Fewer `ci.yml` runs (`AGENTS.md` §Autonomy and merging) |
 | Pre-UAT cancel superseded runs | Stale E2E grids stop when `main` advances |
+| Session rotation after mega-turns | Avoid 10M+ cache replay on the next wake |
+| Archive idle Cloud Agents | Stop timer/subscription billing on finished programmes |
 
 ---
 
@@ -131,6 +146,8 @@ Copilot credits and Actions minutes are separate meters. Levers: batch pushes, i
 | AEC-D-011 | Create-Agent API defaults omitted `fast` to true for `composer-2.5`; POST must send `model.params: [{ id: "fast", value: "false" }]` or usage bills `composer-2.5-fast` while GET metadata can still look like non-fast (Cursor forum 2026-06) | Live |
 | AEC-D-012 | After AEC-D-011, fail-closed GET when `originalModelName` never appeared aborted every pipeline v2 Cursor doorbell (`doorbell-failed:cursor-a`, issue #2478). Pin fallback accepts only when both GETs succeeded, POST/GET expose no fast hints, every non-empty model hint equals `composer-2.5`, and `originalModelName` never appeared after polling; refuse wrong SKU, failed GETs, and fast metadata | Live |
 | AEC-D-013 | `execute-plan-scope.yml` runs on `pull_request` + `pull_request_review` (not `pull_request_target`) so forbidden-path gating and owner-ack re-runs survive GitHub's 2026-12-02 public-repo block. Runner still checks out trusted `main`; owner **APPROVING** review remains the ack path. Same-repo integrity relies on Guard-rail CODEOWNERS ruleset on `.github/` ([#2478](https://github.com/AgathaTrack/AgathaTrack/issues/2478) Phase 3) — agents must not weaken scope workflow YAML without owner review | Live |
+| AEC-D-014 | After any Cloud Agent turn **≥ 5M tokens**, agents must hand off to a **new** agent for the next phase (§Cloud Agent session lifetime) — do not extend the same bc id | Live (2026-12-02) |
+| AEC-D-015 | When delivery reaches **In Main** or remedial work is handed to `/babysit-uat`, drivers **archive** the Cloud Agent and end subscriptions — engine owns downstream gates | Live (2026-12-02) |
 
 ---
 
