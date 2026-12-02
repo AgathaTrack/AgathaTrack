@@ -40,6 +40,10 @@ Do not end the run while any PR you opened in this session is still open. Snags 
 
 ---
 
+## Step 1 — claim (tracking issue)
+
+When this run starts the work for an issue, claim it first with `node scripts/github_issue_workflow.js start-work --issue <n> --body "…"`. Exit `2` means another run or agent holds the issue: stop and write nothing. Before opening a PR, run `node scripts/check_duplicate_open_pr.js --title "…" --branch <head> --base <base>`; exit `2` means a duplicate open PR exists. Rules: [github-labels.md](../../../docs/agent-efficiency/github-labels.md). A run that resumes its own busy issue (already assigned or launched for it) passes the claim without `--force`.
+
 ## Router (babysit+)
 
 **Profile:** `full` when **implementing** a fix/feature. **`diff-scoped`** when PR already exists (triage/CI/merge only).

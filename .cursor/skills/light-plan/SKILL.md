@@ -25,7 +25,7 @@ Minimal sequential programme — tracking issue only; no execute-plan runtime. P
 
 ## Plan (tracking issue)
 
-One GitHub issue with a one-sentence goal and `- [ ] P<n> — <outcome> — scope: <paths>`. The issue is the programme's only state (no runtime). Run `node scripts/github_issue_workflow.js start-work --issue <n> --body "…"`. Apply the **`light-plan`** label; use a `light-plan:` title prefix when the issue is UAT-tracked like a product release ([#2385](https://github.com/AgathaTrack/AgathaTrack/issues/2385)).
+One GitHub issue with a one-sentence goal and `- [ ] P<n> — <outcome> — scope: <paths>`. The issue is the programme's only state (no runtime). Run `node scripts/github_issue_workflow.js start-work --issue <n> --body "…"` as the claim (Step 1): exit `2` means another run holds the issue, so stop; before each phase PR or the release PR, run `node scripts/check_duplicate_open_pr.js` (exit `2` = duplicate open PR, stop). Apply the **`light-plan`** label; use a `light-plan:` title prefix when the issue is UAT-tracked like a product release ([#2385](https://github.com/AgathaTrack/AgathaTrack/issues/2385)).
 
 For pipeline v2, the body must include a **`## Delivery plan`** section with **`Method: light-plan`** (the engine reads this line; the label alone is not enough), planned work, an `agent-paths` block, and a **Definition of Done** checklist distinct from the phase checklist — the engine's **In progress → In Main** transition requires every DoD item `[x]`, a release merge into `main`, no open linked `Refs` PRs, and no `busy`. No `plan:` labels. **Do not** open the release PR early (draft CI re-runs on every integration merge). Then start P1 immediately.
 

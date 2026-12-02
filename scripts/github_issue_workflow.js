@@ -5,7 +5,7 @@
  * GitHub issue hygiene for autonomous agents (execute-plan, babysit-plus).
  *
  *   node scripts/github_issue_workflow.js comment --issue <n> --body "..."
- *   node scripts/github_issue_workflow.js start-work --issue <n> --body "..."
+ *   node scripts/github_issue_workflow.js start-work --issue <n> --body "..."   (exit 2 when another run holds it; --force --reason to override)
  *   node scripts/github_issue_workflow.js finish-work --issue <n> [--pr <m>]
  *   node scripts/github_issue_workflow.js clear-queued --issue <n>
  *   node scripts/github_issue_workflow.js add-label --issue <n> --label <name> [--label <name> ...]
@@ -31,11 +31,12 @@ const { resolveAatMergeSha } = require('./lib/github_issue_workflow_aat_merge');
 const { editIssueLabels } = require('./lib/github_issue_workflow_labels');
 const { loadConfig } = require('./issue_pipeline_v2_config');
 const { unassignPoolAgents } = require('./issue_pipeline_v2_apply');
+const { evaluateClaim, callerAgentIds, describeHold } = require('./lib/issue_claim_lib');
 
 function usage() {
   console.error(`Usage:
   node scripts/github_issue_workflow.js comment --issue <n> [--body text | --body-file path]
-  node scripts/github_issue_workflow.js start-work --issue <n> [--body text | --body-file path]
+  node scripts/github_issue_workflow.js start-work --issue <n> [--body text | --body-file path] [--force --reason "<why>"]
   node scripts/github_issue_workflow.js finish-work --issue <n>
   node scripts/github_issue_workflow.js clear-queued --issue <n>
   node scripts/github_issue_workflow.js add-label --issue <n> --label <name> [--label <name> ...]
@@ -100,6 +101,31 @@ async function aatVerdict({ issueNumber, verdict, flags, reason }) {
   return { mergeSha, comment: commentResult };
 }
 
+/**
+ * `start-work` claim check (#2907 A). Throws with `exitCode` 2 before any write when another run or agent
+ * holds the issue. `--force --reason "<why>"` overrides; the caller posts the reason.
+ */
+async function checkClaim({ client, config, issueNumber, labels, current, me, flags }) {
+  const force = flags.force === true || flags.force === 'true';
+  if (force && (typeof flags.reason !== 'string' || !flags.reason.trim())) {
+    throw Object.assign(new Error('start-work --force requires --reason "<why>"'), { exitCode: 2 });
+  }
+  const comments = labels.includes('busy') ? await client.listIssueComments(issueNumber) : [];
+  const claim = evaluateClaim({
+    labels,
+    assignees: current,
+    comments,
+    callerLogin: me.login,
+    callerIds: callerAgentIds(config, me.login),
+    engineLogins: config?.engine?.logins || [],
+  });
+  if (!claim.held) return { overridden: false };
+  if (!force) {
+    throw Object.assign(new Error(describeHold(issueNumber, claim)), { exitCode: 2 });
+  }
+  return { overridden: true };
+}
+
 async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   const flags = parseFlags(rest);
@@ -121,9 +147,17 @@ async function main() {
       const me = await client.getAuthenticatedUser();
       const issue = await client.getIssue(issueNumber);
       const current = (issue.assignees || []).map((user) => user.login);
+      const labels = (issue.labels || []).map((label) => (typeof label === 'string' ? label : label.name));
+      const claim = await checkClaim({ client, config, issueNumber, labels, current, me, flags });
       const assignees = unassignPoolAgents(current, config);
       if (!assignees.includes(me.login)) {
         assignees.push(me.login);
+      }
+      if (claim.overridden) {
+        await postIssueComment(
+          issueNumber,
+          `Claim override by ${me.login} (\`start-work --force\`): ${flags.reason}`,
+        );
       }
       const commentResult = await postIssueComment(issueNumber, body);
       const labelResult = await editIssueLabels(client, issueNumber, { add: ['busy'] });
@@ -181,7 +215,7 @@ async function main() {
 if (require.main === module) {
   main().catch((err) => {
     console.error(err.message);
-    process.exit(1);
+    process.exit(err.exitCode || 1);
   });
 }
 

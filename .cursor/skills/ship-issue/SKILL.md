@@ -14,7 +14,8 @@ disable-model-invocation: true
 
 1. Re-read the issue (`Stage`, `Blocked`, labels, comments).
 2. Ensure the **`ship-issue`** label is present per [github-labels.md](../../../docs/agent-efficiency/github-labels.md) and [operations §Ship](../../../docs/agent-efficiency/github-issue-workflow-operations.md) (owner act; bots and engine ticks never set it).
-3. Run the router below (read and follow the linked leg skill; do not restate its steps).
+3. Claim the issue: `node scripts/github_issue_workflow.js start-work --issue <n> --body "…"`. Exit `2` means another run holds it: stop and write nothing (override only with the owner's `--force --reason "<why>"`).
+4. Run the router below (read and follow the linked leg skill; do not restate its steps).
 
 Remove **`ship-issue`** at **Done** only. On human or engine holds it stays so the unfinished chain stays visible; the owner re-invokes after answering or diagnosis.
 

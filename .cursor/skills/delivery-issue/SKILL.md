@@ -36,6 +36,10 @@ Multi-phase body with **`Method: PR`** → engine sets **`Blocked=question`** (P
 
 **One driver per issue (PIPE-V2-D-CLOSE-003, D6).** For `Method: PR`, the engine-launched delivery run implements the sole delivery PR and babysits it in-session (§Babysit). This orchestrator (`/delivery-issue` or the `/ship-issue` monitor) **must not** open a delivery PR or a second pipeline PR for the issue. It supervises only: the post-finish monitor, babysit authority, and close-out. Two open pipeline PRs into the same base set `Blocked=question` (`progress.duplicate-delivery`), so a human closes one.
 
+## Claim (Step 1, before any work)
+
+Run `node scripts/github_issue_workflow.js start-work --issue <n> --body "…"` before implementing. Exit `2` means another run or agent holds the issue: stop and write nothing. Only the owner overrides, with `--force --reason "<why>"`. Before opening the delivery PR, run `node scripts/check_duplicate_open_pr.js --title "…" --branch <head> --base <base>`; exit `2` means an open PR already delivers this work, so stop and comment on the issue. Rules: [github-labels.md](../../../docs/agent-efficiency/github-labels.md).
+
 ## Babysit
 
 **`AGENTS.md`** §Autonomy: `/delivery-issue` authorises babysit/merge for pipeline-authored or `prAuthors` PRs (PIPE-V2-D-DELIVER-005). Driver routing: [`autonomous-pr-policy.md`](../../../docs/agent-efficiency/autonomous-pr-policy.md) §Driver routing rows 10–11 (`/babysit-plus` on `main`).

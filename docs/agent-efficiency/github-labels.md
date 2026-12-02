@@ -188,6 +188,8 @@ node scripts/github_issue_workflow.js finish-work --issue <n>   # remove `busy` 
 node scripts/github_issue_workflow.js comment --issue <n> --body "…"
 ```
 
+**Claim check (#2907).** `start-work` is a claim. If the issue carries `busy` and the caller is neither an assignee nor the agent the engine launched for that busy run (`v2:launch` / `v2:resume` from an engine login), it exits `2` and writes nothing. Taking over needs `start-work --issue <n> --force --reason "<why>"`; the reason is posted on the issue. Before opening a PR, `node scripts/check_duplicate_open_pr.js --title "…" --branch <head> --base <base>` exits `2` when an open PR from another branch or base shares a task id or has a normalised-title similarity >= 0.6. A `Refs` overlap alone warns (exit `0`). PRs into the caller's `--integration-branch` are exempt.
+
 Pause/halt/complete: prefer `--post-comment` on `pause`, `halt`, `resume-uat`, and `complete-plan`.
 
 `set-project-status` exists for GitHub Actions / local ops with `GH_PROJECTS_PAT` — agents skip it.
