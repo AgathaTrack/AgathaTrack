@@ -156,4 +156,186 @@ ci_scope_classify_paths $'server/scripts/seed.js'
 json="$(ci_scope_emit_json)"
 python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["run_shards"]==[], d; assert "flutter-test" in d["skip_jobs"], d' <<<"$json"
 
+# ---------------------------------------------------------------------------------------------
+# GH-05a fail-closed resolver: real throw-away git repos (no network). Every case that cannot
+# read a non-empty diff must return the full stack, never a reduced profile. Each case below
+# also covers one required regression: invalid base/head, missing ref, shallow checkout,
+# failed git command, genuinely empty diff, rename out of a classified path, non-ASCII path.
+# ---------------------------------------------------------------------------------------------
+FIXTURE_TMP="$(mktemp -d)"
+trap 'rm -rf "$FIXTURE_TMP"' EXIT
+
+fixture_git() {
+  git -c user.name=ci-scope-test -c user.email=ci-scope-test@invalid -c commit.gpgsign=false "$@"
+}
+
+# Repo with the resolver, its shared lib and the Flutter shard manifest copied in, plus one base commit.
+fixture_repo() {
+  local dir="$FIXTURE_TMP/$1"
+  mkdir -p "$dir/scripts/ci" "$dir/flutter_app/test" "$dir/docs" "$dir/server/routes" "$dir/scripts/lib"
+  cp "$ROOT/scripts/ci/resolve-ci-scope.sh" "$ROOT/scripts/ci/ci-scope-lib.sh" "$ROOT/scripts/ci/flutter-shards.mjs" "$dir/scripts/ci/"
+  cp "$ROOT/flutter_app/test/ci_shards.json" "$dir/flutter_app/test/"
+  echo "# base" >"$dir/docs/base.md"
+  echo "module.exports = 1" >"$dir/server/routes/base.js"
+  echo "// lib" >"$dir/scripts/lib/base.js"
+  fixture_git -C "$dir" init -q
+  fixture_git -C "$dir" add -A
+  fixture_git -C "$dir" commit -q -m base
+  printf '%s\n' "$dir"
+}
+
+# Commit everything currently in the working tree as the head commit.
+fixture_head_commit() {
+  fixture_git -C "$1" add -A
+  fixture_git -C "$1" commit -q -m head
+}
+
+# Runs the resolver for fixture $1 with base $2 and head $3. Sets RESOLVED_JSON and RESOLVED_ERR.
+resolve_in() {
+  local dir="$1" base="$2" head="$3" code
+  set +e
+  RESOLVED_JSON="$(env -u GITHUB_EVENT_PULL_REQUEST_BASE_SHA -u GITHUB_EVENT_PULL_REQUEST_NUMBER \
+    -u CI_SCOPE_E2E_SELECTION -u CI_SCOPE_E2E_SELECTION_FILE -u GITHUB_OUTPUT -u GITHUB_STEP_SUMMARY \
+    CI_SCOPE_BASE_SHA="$base" CI_SCOPE_HEAD_SHA="$head" CI_SCOPE_FORCE_FULL=false \
+    bash "$dir/scripts/ci/resolve-ci-scope.sh" 2>"$FIXTURE_TMP/stderr")"
+  code=$?
+  set -e
+  RESOLVED_ERR="$(cat "$FIXTURE_TMP/stderr")"
+  return "$code"
+}
+
+json_field() { python3 -c 'import json,sys; print(json.load(sys.stdin)[sys.argv[1]])' "$1" <<<"$RESOLVED_JSON"; }
+
+# Lockfile precedence: server/package-lock.json must force FULL (the server/* rule used to shadow it).
+ci_scope_reset
+ci_scope_classify_paths 'server/package-lock.json'
+assert_eq "$(ci_scope_resolve_name)" "FULL" "server lockfile forces full (not shadowed by server/*)"
+
+# Case 1 — valid diff, genuine docs-only change: still DOCS_ONLY (no regression for real docs PRs).
+dir="$(fixture_repo docs-only)"
+echo "docs change" >>"$dir/docs/base.md"
+fixture_head_commit "$dir"
+resolve_in "$dir" "$(git -C "$dir" rev-parse HEAD~1)" "$(git -C "$dir" rev-parse HEAD)" || { echo "FAIL: docs-only resolver exited non-zero" >&2; exit 1; }
+assert_eq "$(json_field scope)" "DOCS_ONLY" "valid docs-only diff keeps DOCS_ONLY"
+assert_eq "$(json_field run_flutter_stack)" "False" "valid docs-only diff skips Flutter"
+[[ -z "$RESOLVED_ERR" ]] || { echo "FAIL: valid diff must not warn fail-closed: $RESOLVED_ERR" >&2; exit 1; }
+
+# Case 2 — genuine tooling-only change keeps its narrow profile (SCRIPTS_INFRA, no backend).
+dir="$(fixture_repo tooling-only)"
+echo "// changed" >>"$dir/scripts/lib/base.js"
+fixture_head_commit "$dir"
+resolve_in "$dir" "$(git -C "$dir" rev-parse HEAD~1)" "$(git -C "$dir" rev-parse HEAD)"
+assert_eq "$(json_field scope)" "SCRIPTS_INFRA" "tooling-only diff keeps SCRIPTS_INFRA"
+assert_eq "$(json_field run_backend)" "False" "tooling-only diff keeps backend skipped"
+
+# Case 3 — unclassified product input (flutter_app/web) fails closed instead of skipping the web build.
+dir="$(fixture_repo unclassified)"
+mkdir -p "$dir/flutter_app/web" && echo "<html>" >"$dir/flutter_app/web/index.html"
+fixture_head_commit "$dir"
+resolve_in "$dir" "$(git -C "$dir" rev-parse HEAD~1)" "$(git -C "$dir" rev-parse HEAD)"
+assert_eq "$(json_field scope)" "FULL" "unclassified flutter_app/web path forces FULL"
+assert_eq "$(json_field run_web_build)" "True" "unclassified path still runs the web build"
+[[ "$RESOLVED_ERR" == *"unclassified path: flutter_app/web/index.html"* ]] || { echo "FAIL: missing fail-closed reason: $RESOLVED_ERR" >&2; exit 1; }
+
+# Case 4 — invalid base SHA (does not exist): FULL, not DOCS_ONLY.
+dir="$(fixture_repo invalid-base)"
+echo "docs change" >>"$dir/docs/base.md"
+fixture_head_commit "$dir"
+resolve_in "$dir" "0000000000000000000000000000000000000001" "$(git -C "$dir" rev-parse HEAD)"
+assert_eq "$(json_field scope)" "FULL" "invalid base SHA forces FULL"
+[[ "$RESOLVED_ERR" == *"does not resolve"* ]] || { echo "FAIL: invalid base not reported: $RESOLVED_ERR" >&2; exit 1; }
+
+# Case 5 — missing ref name as base: FULL.
+resolve_in "$dir" "refs/heads/no-such-branch" "$(git -C "$dir" rev-parse HEAD)"
+assert_eq "$(json_field scope)" "FULL" "missing ref name forces FULL"
+
+# Case 6 — genuinely empty diff (base == head): FULL, and the reason names the empty diff.
+resolve_in "$dir" "$(git -C "$dir" rev-parse HEAD)" "$(git -C "$dir" rev-parse HEAD)"
+assert_eq "$(json_field scope)" "FULL" "empty diff forces FULL"
+[[ "$RESOLVED_ERR" == *"empty diff"* ]] || { echo "FAIL: empty diff not reported: $RESOLVED_ERR" >&2; exit 1; }
+
+# Case 7 — failed git diff with resolvable commits (head root tree object removed): FULL.
+dir="$(fixture_repo failed-diff)"
+echo "docs change" >>"$dir/docs/base.md"
+fixture_head_commit "$dir"
+head_tree="$(git -C "$dir" rev-parse "HEAD^{tree}")"
+rm -f "$dir/.git/objects/${head_tree:0:2}/${head_tree:2}"
+resolve_in "$dir" "$(git -C "$dir" rev-parse HEAD~1)" "$(git -C "$dir" rev-parse HEAD)"
+assert_eq "$(json_field scope)" "FULL" "failed git diff forces FULL"
+[[ "$RESOLVED_ERR" == *"git diff"*"failed"* ]] || { echo "FAIL: failed diff not reported: $RESOLVED_ERR" >&2; exit 1; }
+
+# Case 8 — shallow checkout that lacks the base commit: FULL.
+src="$(fixture_repo shallow-src)"
+echo "docs change" >>"$src/docs/base.md"
+fixture_head_commit "$src"
+shallow="$FIXTURE_TMP/shallow-clone"
+git clone -q --depth 1 "file://$src" "$shallow"
+resolve_in "$shallow" "$(git -C "$src" rev-parse HEAD~1)" "$(git -C "$shallow" rev-parse HEAD)"
+assert_eq "$(json_field scope)" "FULL" "shallow checkout without base forces FULL"
+
+# Case 9 — no base supplied and no origin/main to merge against: FULL (no silent HEAD fallback).
+dir="$(fixture_repo no-merge-base)"
+echo "docs change" >>"$dir/docs/base.md"
+fixture_head_commit "$dir"
+resolve_in "$dir" "" "$(git -C "$dir" rev-parse HEAD)"
+assert_eq "$(json_field scope)" "FULL" "missing merge base forces FULL"
+[[ "$RESOLVED_ERR" == *"no merge base"* ]] || { echo "FAIL: merge-base failure not reported: $RESOLVED_ERR" >&2; exit 1; }
+
+# Case 10 — rename out of a classified path: the old path must still be seen (--no-renames).
+dir="$(fixture_repo rename-out)"
+fixture_git -C "$dir" mv server/routes/base.js docs/moved.md
+fixture_head_commit "$dir"
+resolve_in "$dir" "$(git -C "$dir" rev-parse HEAD~1)" "$(git -C "$dir" rev-parse HEAD)"
+assert_eq "$(json_field run_backend)" "True" "rename out of server/routes keeps backend validation"
+assert_eq "$(json_field scope)" "SERVER_ONLY" "rename out of server/routes is not DOCS_ONLY"
+
+# Case 11 — non-ASCII path under server/routes: raw (-z) names keep it classified as server.
+dir="$(fixture_repo non-ascii)"
+echo "module.exports = 2" >"$dir/server/routes/café.js"
+fixture_head_commit "$dir"
+resolve_in "$dir" "$(git -C "$dir" rev-parse HEAD~1)" "$(git -C "$dir" rev-parse HEAD)"
+assert_eq "$(json_field scope)" "SERVER_ONLY" "quoted non-ASCII route path is still classified"
+
+# Case 13 — a PR-controlled filename with a newline reaches the fail-closed reason. It must not start
+# a second workflow command in ::warning:: output: LF, CR and % are percent-encoded before emitting.
+dir="$(fixture_repo newline-path)"
+mkdir -p "$dir/flutter_app/web"
+printf '<html>\n' >"$dir/flutter_app/web/"$'a\n::error::pwn.html'
+fixture_head_commit "$dir"
+resolve_in "$dir" "$(git -C "$dir" rev-parse HEAD~1)" "$(git -C "$dir" rev-parse HEAD)"
+assert_eq "$(json_field scope)" "FULL" "newline-bearing unclassified path forces FULL"
+if grep -q '^::error::' <<<"$RESOLVED_ERR"; then
+  echo "FAIL: PR filename injected a workflow command: $RESOLVED_ERR" >&2
+  exit 1
+fi
+[[ "$RESOLVED_ERR" == *"::warning::CI scope fail-closed"*"%0A::error::pwn.html"* ]] \
+  || { echo "FAIL: newline in reason was not percent-encoded: $RESOLVED_ERR" >&2; exit 1; }
+
+# Case 12 — gate: a fail-closed (FULL) scope cannot be accepted with skipped product jobs,
+# and an unreadable scope (no JSON at all) cannot pass either. A genuine docs-only scope still does.
+gate_run() {
+  local json="${1:-}" code
+  local -a envs=(STARTUP_SMOKE=success TEST_SUITE=success FLUTTER_ANALYZE=skipped FLUTTER_PREP=skipped \
+    FLUTTER_TEST=skipped FLUTTER_COVERAGE=skipped FLUTTER_INTEGRATION=skipped FLUTTER_BUILD_WEB=skipped \
+    CI_E2E_CANARY=skipped CI_E2E_AFFECTED=skipped GITHUB_STEP_SUMMARY=/dev/null)
+  if [[ -n "$json" ]]; then envs+=("CI_SCOPE_JSON=$json"); fi
+  set +e
+  env -u CI_SCOPE_JSON "${envs[@]}" bash "$ROOT/scripts/ci/assert-ci-gate.sh" >/dev/null 2>&1
+  code=$?
+  set -e
+  return "$code"
+}
+
+dir="$(fixture_repo gate-probe)"
+echo "docs change" >>"$dir/docs/base.md"
+fixture_head_commit "$dir"
+resolve_in "$dir" "0000000000000000000000000000000000000001" "$(git -C "$dir" rev-parse HEAD)"
+fail_closed_json="$RESOLVED_JSON"
+resolve_in "$dir" "$(git -C "$dir" rev-parse HEAD~1)" "$(git -C "$dir" rev-parse HEAD)"
+docs_json="$RESOLVED_JSON"
+
+gate_run "$fail_closed_json" && { echo "FAIL: fail-closed FULL scope accepted skipped product jobs" >&2; exit 1; }
+gate_run "" && { echo "FAIL: unreadable scope (no JSON) accepted skipped product jobs" >&2; exit 1; }
+gate_run "$docs_json" || { echo "FAIL: genuine docs-only scope must still pass with its skips" >&2; exit 1; }
+
 echo "ci-scope tests passed"
