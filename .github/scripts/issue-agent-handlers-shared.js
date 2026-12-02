@@ -316,9 +316,14 @@ async function resolveReference({ owner, repo, number, token, fetchFn = fetch })
     if (repoResponse.ok) {
       return { kind: REFERENCE_KIND.NOT_FOUND, number: Number(number) };
     }
+    // A 404 on the repository itself means the token cannot see it: a permission gap, never "missing".
     throw new ReferenceResolutionError(
       `cannot confirm #${number} is missing: repository read returned ${repoResponse.status}`,
-      { classification: classifyHttpFailure(repoResponse.status, repoResponse.headers), status: repoResponse.status, number },
+      {
+        classification: repoResponse.status === 404 ? 'permission' : classifyHttpFailure(repoResponse.status, repoResponse.headers),
+        status: repoResponse.status,
+        number,
+      },
     );
   }
   if (!response.ok) {

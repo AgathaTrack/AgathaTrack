@@ -158,6 +158,15 @@ test('resolveReference: 404 with an unreadable repository is NOT treated as not_
   );
 });
 
+test('resolveReference: a 404 on the repository itself is a permission failure, not not_found', async () => {
+  const fetchFn = async (url) =>
+    url.endsWith('/issues/9999') ? jsonResponse(404, {}) : jsonResponse(404, { message: 'Not Found' });
+  await assert.rejects(
+    resolveReference({ owner: OWNER, repo: REPO, number: 9999, token: 't', fetchFn }),
+    (error) => error.classification === 'permission' && error.status === 404,
+  );
+});
+
 test('resolveReference: 401 is an authentication failure, not an invalid reference', async () => {
   const fetchFn = async () => jsonResponse(401, { message: 'Bad credentials' });
   await assert.rejects(
