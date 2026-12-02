@@ -59,6 +59,14 @@ async function listAgents(apiKey, opts = {}) {
  * @param {string} apiKey
  * @param {string} agentId
  */
+async function getAgent(apiKey, agentId) {
+  return cursorRequest(apiKey, `/v1/agents/${encodeURIComponent(agentId)}`);
+}
+
+/**
+ * @param {string} apiKey
+ * @param {string} agentId
+ */
 async function archiveAgent(apiKey, agentId) {
   return cursorRequest(apiKey, `/v1/agents/${encodeURIComponent(agentId)}/archive`, {
     method: 'POST',
@@ -70,5 +78,6 @@ module.exports = {
   archiveAgent,
   authHeaders,
   cursorRequest,
+  getAgent,
   listAgents,
 };

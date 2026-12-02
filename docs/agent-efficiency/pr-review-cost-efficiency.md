@@ -96,18 +96,26 @@ Controls: this section (SSOT), `AGENTS.md` §Cursor model (cost), `.cursor/rules
 
 Automated **implementation** launches (pipeline v2 `cursor-a`, execute-plan workers, dependabot batch) must not pass `composer-2.5-fast` or other fast-variant ids. Sending only `model.id: composer-2.5` without `fast=false` still bills as **`composer-2.5-fast`** on the usage dashboard (Cursor API default). The post-launch GET guard (#2778–#2796) catches mis-resolution when metadata exposes it; the **`fast=false` pin** is the primary cost fix. Escalate to Cursor support if a launch sends `fast=false` but usage still bills fast.
 
-### Cloud Agent session lifetime (Composer context burn)
+### Cloud Agent session lifetime
 
-Dec 2026 usage on this repo showed **~250k tokens per 30‑minute subscription wake** on long-lived ship/babysit sessions and **multi‑million‑token single turns** on marathon `/e2e-debug` drivers (dominant **cache read**, negligible output). That is expected when one Cloud Agent stays open across days of CI/review waits.
+**Why.** A 7-day usage export for this repo (26 Nov to 2 Dec 2026) showed **1.66B tokens across 219 Cloud Agents**. Cache reads were **83%** of tokens; output was about **0.2%**. Turns with 1M+ tokens of context held **88%** of the total, and **22 events of 10M+ tokens** held **23%**. Idle wakes (under 1k output tokens) were **3.6%** (about 60M tokens). One ship agent (`bc-daefbb82`, #2834) woke every 30 minutes at 245–270k tokens per wake: 72 such wakes come to about 18–19M tokens over the week. That is a large amount for one agent but a small share of the week, so idle polling is **not** the main cost. The main cost is how much context each turn replays. A session resumed after a long gap re-pays to rebuild that context. This section therefore keeps sessions short on observable milestones and archives finished agents. It does not claim that archiving alone fixes the spend.
 
-| Rule | When | Action |
-|------|------|--------|
-| **Mega-turn handoff** | A billing row or dashboard turn reports **≥ 5M total tokens** in one agent step (or the session has exceeded ~3 full workdays of babysit-only waits) | **Stop** the session after posting handoff notes on the issue/PR. **Start a new Cloud Agent** (fresh transcript) for the next phase, PR, or fix iteration — do not continue the same bc id. |
-| **Monitor-only exit** | `finish-work` landed; issue is **In Main** and the engine owns AAT → UAT → Done; or remedial PR handed to `/babysit-uat` | **Archive** the agent (`node scripts/cursor_archive_idle_agents.js --apply` or dashboard). Cancel `cursor-subscriptions` / timer wakes — do not leave an IDLE agent subscribed. |
-| **Babysit scope** | `/babysit-plus`, `/delivery-issue`, or `/light-plan` on one PR | Prefer a **dedicated babysit session** per open PR or programme leg, not the same agent that implemented every phase. |
-| **Wait choice** | Waiting on CI/reviews | Prefer **`subscribe_github_ci` / `subscribe_github_pr`** on the linked PR. Use **`subscribe_timer`** only as backstop — not as the primary poll loop. |
+**One place for the numbers.** Skills link here and do not repeat them.
 
-Programme skills (`.cursor/skills/delivery-issue/SKILL.md`, `light-plan/SKILL.md`, `babysit-plus/SKILL.md`) reference these rows; bulk archive helper: `docs/engineering/cursor-cloud-environment.md` §Archive idle agents.
+| Trigger (what the agent can observe) | Threshold | Action |
+|--------------------------------------|-----------|--------|
+| **PR merged** | The PR the agent was driving is squash-merged, and no `finish-work` or DoD step is left | Hand off on the issue, then archive. A new agent handles any follow-up. |
+| **Second PR** | The agent opens a second PR in the same session | Hand the second PR to a new agent. Each PR gets one driver session. |
+| **CI cycles watched** | **N = 3** CI runs on the PR's head SHAs (first run, after one triage fix, after a second fix) | Hand off on the PR and the issue (latest CI result, open threads, next step), then start a new agent. **Why 3:** a first pass plus two fixes covers normal triage. After that the transcript is long, and a fresh agent with the PR body and the latest CI log costs less than replaying the whole session. |
+| **Session age** | **X = 12 hours** since the agent's first turn, with work still open | Hand off as above. **Why 12 h:** one PR's CI and review normally finish inside a working day. The export showed babysit agents open for days on 30-minute wakes. |
+| **Monitor-only exit** | `finish-work` recorded and the issue is **In Main** | Post the handoff comment, cancel subscriptions and timers, then **archive** the agent. The engine owns AAT, In UAT and Done (`.cursor/skills/delivery-issue/SKILL.md` §Post-finish-work). |
+| **Idle archive (sweep)** | Idle **≥ 24 hours** (`stalledInactivityHours` in `.github/pipeline-agents.json`), status not RUNNING, not the launch agent of a `busy` issue, activity timestamp present | Run `scripts/cursor_archive_idle_agents.js`. Dry run by default. Manual workflow only (`.github/workflows/cursor-archive-idle-agents.yml`). |
+
+**Status of these rules.** Only the idle-archive sweep is enforced by code (AEC-D-016). The other triggers are skill rules that agents follow. They are not checked by a script.
+
+**Wait choice.** While waiting on CI or review, prefer `subscribe_github_ci` / `subscribe_github_pr` on the linked PR. Use a timer only as a backstop.
+
+Programme skills (`delivery-issue`, `light-plan`, `babysit-plus`, `ship-issue`) link to this table. Helper and operator steps: `docs/engineering/cursor-cloud-environment.md` §Archive idle Cloud Agents.
 
 ---
 
@@ -120,7 +128,7 @@ Programme skills (`.cursor/skills/delivery-issue/SKILL.md`, `light-plan/SKILL.md
 | Copilot once per PR (dashboard) | Automatic review off agent pool |
 | Push batching | Fewer `ci.yml` runs (`AGENTS.md` §Autonomy and merging) |
 | Pre-UAT cancel superseded runs | Stale E2E grids stop when `main` advances |
-| Session rotation after mega-turns | Avoid 10M+ cache replay on the next wake |
+| Session rotation on observable milestones | Keeps replayed context small (§Cloud Agent session lifetime) |
 | Archive idle Cloud Agents | Stop timer/subscription billing on finished programmes |
 
 ---
@@ -146,8 +154,9 @@ Copilot credits and Actions minutes are separate meters. Levers: batch pushes, i
 | AEC-D-011 | Create-Agent API defaults omitted `fast` to true for `composer-2.5`; POST must send `model.params: [{ id: "fast", value: "false" }]` or usage bills `composer-2.5-fast` while GET metadata can still look like non-fast (Cursor forum 2026-06) | Live |
 | AEC-D-012 | After AEC-D-011, fail-closed GET when `originalModelName` never appeared aborted every pipeline v2 Cursor doorbell (`doorbell-failed:cursor-a`, issue #2478). Pin fallback accepts only when both GETs succeeded, POST/GET expose no fast hints, every non-empty model hint equals `composer-2.5`, and `originalModelName` never appeared after polling; refuse wrong SKU, failed GETs, and fast metadata | Live |
 | AEC-D-013 | `execute-plan-scope.yml` runs on `pull_request` + `pull_request_review` (not `pull_request_target`) so forbidden-path gating and owner-ack re-runs survive GitHub's 2026-12-02 public-repo block. Runner still checks out trusted `main`; owner **APPROVING** review remains the ack path. Same-repo integrity relies on Guard-rail CODEOWNERS ruleset on `.github/` ([#2478](https://github.com/AgathaTrack/AgathaTrack/issues/2478) Phase 3) — agents must not weaken scope workflow YAML without owner review | Live |
-| AEC-D-014 | After any Cloud Agent turn **≥ 5M tokens**, agents must hand off to a **new** agent for the next phase (§Cloud Agent session lifetime) — do not extend the same bc id | Live (2026-12-02) |
-| AEC-D-015 | When delivery reaches **In Main** or remedial work is handed to `/babysit-uat`, drivers **archive** the Cloud Agent and end subscriptions — engine owns downstream gates | Live (2026-12-02) |
+| AEC-D-014 | Agents hand off to a **new** Cloud Agent at the §Cloud Agent session lifetime triggers (PR merged, second PR, N = 3 CI cycles, X = 12 h) instead of extending the same bc id. Replaces the earlier "≥ 5M tokens" trigger, which an agent cannot observe | Planned (2026-12-02) |
+| AEC-D-015 | When delivery reaches **In Main**, the delivery agent posts a handoff, cancels subscriptions and timers, and **archives** itself. The engine owns AAT, In UAT and Done; it launches fresh agents when it needs one. Supersedes the monitor-until-Done rule in PIPE-V2-D-SHIP-004 | Planned (2026-12-02) |
+| AEC-D-016 | `scripts/cursor_archive_idle_agents.js` is dry-run unless `--apply`. It archives only agents idle ≥ `--idle-hours` (default 24) with a known activity timestamp, never RUNNING, never the excluded agent, and never a launch agent of a `busy` issue. `--apply` is refused when the busy check cannot run or a busy issue names no agent. The workflow is manual only | Live (2026-12-02) |
 
 ---
 

@@ -25,6 +25,8 @@ export const PIPELINE_TEST_GLOBS = Object.freeze([
   'scripts/check_delivery_issue_skill*.test.js',
   'scripts/lib/pipeline_*.test.js',
   'scripts/lib/execute_plan_*.test.js',
+  'scripts/lib/cursor_archive_*.test.js',
+  'scripts/cursor_archive_*.test.js',
   'scripts/test/deploy_prod_*.test.js',
   '.github/scripts/*.test.js',
   'scripts/test/script-test-reachability.test.js',

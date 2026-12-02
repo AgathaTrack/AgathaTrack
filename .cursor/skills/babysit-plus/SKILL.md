@@ -34,7 +34,7 @@ When the task names **/babysit-plus** on a PR (not lightweight `/babysit` — th
 
 Minimum before final message: `wait` → triage comment if threads → resolve all → `babysit_merge_preflight.sh --claim` → `gate` → merge (or §9). GitHub CI/review subscription events continue §0–§7 while the PR is open.
 
-**Token cost:** Prefer PR-scoped `subscribe_github_ci` / `subscribe_github_pr` over timer wakes. After squash merge, if another programme leg does not immediately need this same session, **archive** the agent ([`pr-review-cost-efficiency.md`](../../../docs/agent-efficiency/pr-review-cost-efficiency.md) §Cloud Agent session lifetime). After any turn **≥ 5M tokens**, open a **new** babysit agent before the next CI/review loop.
+**Token cost:** Prefer PR-scoped `subscribe_github_ci` / `subscribe_github_pr` over timer wakes. After squash merge, if another programme leg does not immediately need this same session, **archive** the agent ([`pr-review-cost-efficiency.md`](../../../docs/agent-efficiency/pr-review-cost-efficiency.md) §Cloud Agent session lifetime). Rotate to a **new** babysit agent at the triggers in the same section (PR merged, second PR, N CI cycles, X hours).
 
 ## Spin-off PRs (same session)
 

@@ -1,6 +1,6 @@
 ---
 name: delivery-issue
-description: Claude Code — engine-first delivery from Ready through finish-work, then monitor until Done. Same procedure as .cursor/skills/delivery-issue/SKILL.md; wait with background watch or PR subscription, never sleep (CLAUDE.md).
+description: Claude Code — engine-first delivery from Ready through finish-work to In Main, then archive (no monitoring after In Main). Same procedure as .cursor/skills/delivery-issue/SKILL.md; wait with background watch or PR subscription, never sleep (CLAUDE.md).
 disable-model-invocation: true
 ---
 

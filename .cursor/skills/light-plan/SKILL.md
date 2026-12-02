@@ -12,8 +12,8 @@ Minimal sequential programme — tracking issue only; no execute-plan runtime. P
 
 - `/light-plan` delivers a release squash-merged to `main`, then DoD ticks and `finish-work`. Pre-UAT runs asynchronously in Actions (autonomous-pr-policy §Driver routing row 6). The release PR uses `Refs #<issue>` (not `Closes`). **Do not** close the tracking issue and **do not** write org **`Stage`**. With **`ISSUE_PIPELINE_V2=on`**, the engine advances **In Main** → (agent acceptance) → **In UAT** → **Done** (§Pipeline v2 below). Legacy merge/UAT handlers apply only when the engine does not own the issue (delivery contract: [`github-issue-workflow.md`](../../../docs/agent-efficiency/github-issue-workflow.md) §Delivery contract).
 - Do not end the turn or ask the owner at a step boundary (setup done, phase merged, checklist tick, sync PR, waiting on CI — `gh pr checks --watch`; waiting on review — `node scripts/babysit_pr_reviews.js wait --pr <url>`).
-- **Session rotation:** if a billing turn hits **≥ 5M tokens** or the programme is in monitor-only mode after release merge + `finish-work` (**In Main**), hand off on the tracking issue and **archive** this agent; continue with a **new** agent for the next phase or engine-owned gates ([`pr-review-cost-efficiency.md`](../../../docs/agent-efficiency/pr-review-cost-efficiency.md) §Cloud Agent session lifetime).
-- End the turn only for stops in §Stop and ask, blocked `./scripts/pre-push.sh` in §Final self-review, or Done (§Release). Leaving merge or issue close for a later session is not an ending.
+- **Session rotation:** rotate to a **new** agent at the triggers in [`pr-review-cost-efficiency.md`](../../../docs/agent-efficiency/pr-review-cost-efficiency.md) §Cloud Agent session lifetime. After `finish-work` (**In Main**), hand off on the tracking issue and **archive** this agent. The engine owns AAT, In UAT and Done.
+- End the turn only for stops in §Stop and ask, blocked `./scripts/pre-push.sh` in §Final self-review, or `finish-work` recorded with the issue In Main (§Release). Leaving merge or issue close for a later session is not an ending.
 - Put status on the tracking issue (checklist ticks with PR links). Never ask for acknowledgement.
 
 ## When to use
@@ -68,7 +68,7 @@ Record under `## Self-review` on the release PR.
 
 Open integration → `main` only now. Body: goal, phase links, `## Self-review`, `## Docs`, `Refs #<issue>` (**not** `Closes`). Run [`/babysit-plus`](../babysit-plus/SKILL.md) through §7 (policy §Driver routing row 6). On this release, do not run `babysit_sync_base.sh --push`: a `MERGEABLE` head squash-merges while `BEHIND`. Programme-owned merges: [`AGENTS.md`](../../../AGENTS.md) §Autonomy and merging.
 
-Re-read this section before opening that PR, and again before any user-facing message while the programme is unfinished. Until Done, take the first matching action. Do not describe it and stop.
+Re-read this section before opening that PR, and again before any user-facing message while the programme is unfinished. Until `finish-work` is recorded (In Main), take the first matching action. Do not describe it and stop.
 
 | Situation | Action |
 |-----------|--------|
@@ -79,7 +79,7 @@ Re-read this section before opening that PR, and again before any user-facing me
 | Release head moved because that conflict PR merged | Watch CI on the new head. |
 | Squash-merged to `main` | Tick the **phase checklist** and every **Definition of Done** item; comment the merge SHA; `node scripts/github_issue_workflow.js finish-work --issue <n>` (not `gh issue edit` alone). **Do not** `gh issue close`. **Do not** invoke [`/AgentAcceptance`](../agent-acceptance/SKILL.md) in this session (author conflict; the engine launches a separate acceptance run). See §Pipeline v2. |
 
-Done when that last row has happened. A later message that only says "merge it" still owes DoD ticks and `finish-work`. Pre-UAT on `main` is asynchronous; a red pre-UAT is handled outside this session ([autonomous-pr-policy](../../../docs/agent-efficiency/autonomous-pr-policy.md) §Post-merge pre-UAT). If this conversation is woken by a CI subscription, the first action is the matching row — the wake is not an owner question.
+The programme ends when that last row has happened (`finish-work` recorded; the issue is In Main). A later message that only says "merge it" still owes DoD ticks and `finish-work`. Pre-UAT on `main` is asynchronous; a red pre-UAT is handled outside this session ([autonomous-pr-policy](../../../docs/agent-efficiency/autonomous-pr-policy.md) §Post-merge pre-UAT). If this conversation is woken by a CI subscription, the first action is the matching row — the wake is not an owner question.
 
 Squash merge to `main` plus `finish-work` ends the **light-plan agent session**. Stage moves, agent acceptance, UAT deploy, and prod close happen on later engine ticks and deploy workflows — do not wait for **In UAT** or issue close in-session.
 

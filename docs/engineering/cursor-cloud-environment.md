@@ -131,19 +131,21 @@ if [ -d AgathaTrack ]; then (cd AgathaTrack && APP_ENV=development ./e2e/scripts
 
 ## Archive idle Cloud Agents
 
-Stale **IDLE** / **ERROR** agents keep billing on subscription/timer wakes (~200k+ tokens per wake on long transcripts). After a programme reaches **In Main**, remedial handoff, or any **≥ 5M token** turn, archive finished agents instead of leaving them in the list.
+Finished agents left in the list keep receiving wakes. Rules, thresholds and their justification: [`pr-review-cost-efficiency.md`](../agent-efficiency/pr-review-cost-efficiency.md) §Cloud Agent session lifetime (the single place for the numbers).
 
-Add a **Cursor User API key** (dashboard → API Keys) to **Cloud Agents → Secrets** as `CURSOR_API_KEY` (same name as execute-plan automation).
+The helper only archives agents that are idle at least `--idle-hours` (default 24), not RUNNING, not the launch agent of a `busy` issue, and have a known activity timestamp. Dry run is the default.
+
+**Secrets.** `CURSOR_API_KEY` (Cursor User API key) for the Cursor API. `GITHUB_TOKEN` with `issues: read` for the busy check. Without the GitHub token the dry run still runs, reports `busy_check.status: unavailable`, and `--apply` refuses.
 
 ```bash
-# Preview AgathaTrack idle agents (excludes RUNNING)
+# Dry run (the default). Read the output before any --apply.
 node scripts/cursor_archive_idle_agents.js --dry-run --exclude-bc <current-bc-id>
 
 # Archive (reversible via POST /v1/agents/{id}/unarchive)
 node scripts/cursor_archive_idle_agents.js --apply --exclude-bc <current-bc-id>
 ```
 
-Use `--ids-file` when you already have a bc-id list (for example after exporting from the usage investigation). Policy: [`pr-review-cost-efficiency.md`](../agent-efficiency/pr-review-cost-efficiency.md) §Cloud Agent session lifetime.
+Other options: `--idle-hours <n>`, `--ids-file <path>` (one bc id per line; each is fetched with `GET /v1/agents/{id}`). The workflow `.github/workflows/cursor-archive-idle-agents.yml` is `workflow_dispatch` only: run it with `apply` unset first, and review the summary before a second run with `apply` set.
 
 ## Rebuild after a toolchain bump
 

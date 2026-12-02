@@ -1,18 +1,24 @@
 name: Archive idle Cloud Agents
 
+# Manual only. Add a schedule only after one dry run has been reviewed (see docs/engineering/cursor-cloud-environment.md §Archive idle Cloud Agents).
 on:
   workflow_dispatch:
     inputs:
       apply:
-        description: Archive agents (false = dry-run only)
+        description: Archive agents (false = dry-run only; the default)
         type: boolean
         default: false
       exclude_bc:
-        description: bc id to exclude (current run)
+        description: bc id of the agent running this workflow (never archived)
         required: true
+      idle_hours:
+        description: Archive only agents idle at least this many hours
+        type: string
+        default: "24"
 
 permissions:
   contents: read
+  issues: read
 
 jobs:
   archive-idle:
@@ -27,10 +33,17 @@ jobs:
       - name: Archive idle AgathaTrack agents
         env:
           CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          INPUT_APPLY: ${{ inputs.apply }}
+          INPUT_EXCLUDE_BC: ${{ inputs.exclude_bc }}
+          INPUT_IDLE_HOURS: ${{ inputs.idle_hours }}
         run: |
           set -euo pipefail
           MODE="--dry-run"
-          if [ "${{ inputs.apply }}" = "true" ]; then
+          if [ "$INPUT_APPLY" = "true" ]; then
             MODE="--apply"
           fi
-          node scripts/cursor_archive_idle_agents.js "$MODE" --exclude-bc "${{ inputs.exclude_bc }}"
+          node scripts/cursor_archive_idle_agents.js "$MODE" \
+            --exclude-bc "$INPUT_EXCLUDE_BC" \
+            --idle-hours "$INPUT_IDLE_HOURS"
