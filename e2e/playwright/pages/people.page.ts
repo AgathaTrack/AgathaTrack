@@ -8,7 +8,6 @@ import {
   deleteVet,
   getAllPets,
   getPeopleContactIdForVetName,
-  getPeopleContacts,
   getVets,
 } from '../support/api';
 import {
