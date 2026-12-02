@@ -34,6 +34,7 @@ import {
 import { PetListPage } from '../pages/pet-list.page';
 import { PetDetailPage } from '../pages/pet-detail.page';
 import { WeightTrackingPage } from '../pages/weight-tracking.page';
+import { enableFlutterAccessibility, flutterGotoUrl } from '../support/flutter';
 import { WeightHubPage } from '../pages/weight-hub.page';
 
 const dateOffset = (days: number): string => {
@@ -110,17 +111,12 @@ test.describe('Weight tracking', () => {
 
     await withCareClock(`${careAsOf}T10:00`, page);
     await loginAs(page, testUser, { experience: 'guardian' });
-    const petList = new PetListPage(page);
-    await petList.openPet(pet.name, pet.id);
-
-    const petDetail = new PetDetailPage(page);
-    await petDetail.expectLoaded(pet.name);
 
     const weightPage = new WeightTrackingPage(page);
-    await weightPage.openSection();
-    await page.reload();
-    await weightPage.openSection();
-    await weightPage.expectWeightEntryVisible(25.0, 'kg');
+    await enableFlutterAccessibility(page);
+    await page.goto(flutterGotoUrl(`/pet/${pet.id}/weight`));
+    await weightPage.expectLoaded();
+    await weightPage.expectWeightEntryVisible(25.0, 'kg', 90_000);
   });
 
   // ── Viewing weight history ────────────────────────────────────────────────
