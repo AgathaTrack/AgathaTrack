@@ -105,6 +105,20 @@ test('the caller\'s own PR (same head and base) is not a duplicate of itself', (
   assert.equal(result.code, 0);
 });
 
+test('a fork PR with the same branch name and base is not the caller\'s own PR (head repository decides)', () => {
+  const fork = {
+    number: 3010,
+    title: P2852.title,
+    body: '',
+    head: { ref: P2852.head.ref, repo: { full_name: 'someone-else/AgathaTrack' } },
+    base: { ref: 'main' },
+  };
+  const sameRepo = { ...fork, number: 3011, head: { ref: P2852.head.ref, repo: { full_name: REPO } } };
+  const caller = { head: P2852.head.ref, base: 'main', headRepo: REPO, title: P2852.title, tasks: ['P8'], issues: [] };
+  assert.equal(classifyPull(fork, caller).verdict, 'block', 'a fork duplicate blocks');
+  assert.equal(classifyPull(sameRepo, caller).verdict, 'ignore', 'the same repository is still the own PR');
+});
+
 test('a second light-plan phase PR on one integration branch with the same Refs does not block', () => {
   const integration = 'cursor/light-plan-x-integration-7a9a';
   const phaseOne = pr(2900, 'light-plan P1: add the guard (S13)', 'cursor/x-p1', integration, 'Refs #2900');

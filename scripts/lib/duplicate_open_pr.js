@@ -78,7 +78,12 @@ function refsIssueNumbers(body) {
 function classifyPull(pr, caller) {
   const headRef = pr.head?.ref;
   const baseRef = pr.base?.ref;
-  if (headRef === caller.head && baseRef === caller.base) {
+  // A fork PR can reuse the same branch name and base; only the caller's own repository is "self".
+  // A missing head repository (deleted fork) or missing caller repository is treated as the same repository.
+  const prRepo = pr.head?.repo?.full_name;
+  const sameHeadRepo =
+    !prRepo || !caller.headRepo || prRepo.toLowerCase() === caller.headRepo.toLowerCase();
+  if (headRef === caller.head && baseRef === caller.base && sameHeadRepo) {
     return { verdict: 'ignore', reasons: ['the caller\'s own branch and base'] };
   }
   if (caller.base !== 'main' && baseRef === caller.base) {

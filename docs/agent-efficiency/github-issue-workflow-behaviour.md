@@ -185,7 +185,7 @@ A hold is live activity from a login or agent other than the caller, in this ord
 | block | another open PR shares a task id (`S13`, `D-CAL-010`, `DEBT-D-FAM P0`; whole-token match) in its title or body, or its normalised title has Jaccard similarity ≥ 0.6 with the caller's title | `2` |
 | warn | another open PR only `Refs` the same issue; `Refs` alone never blocks | `0` |
 
-A caller on the same head and base as an open PR is re-checking its own PR, not a duplicate. A PR with the same head but a **different** base is a duplicate (the #2841 / #2852 shape). `--allow-duplicate --reason "<text>"` overrides a block and prints the reason for the PR body. `--allow-duplicate` without `--reason` is refused.
+A caller on the same head branch, base and repository as an open PR is re-checking its own PR, not a duplicate. A fork PR with the same branch name is still checked. A PR with the same head but a **different** base is a duplicate (the #2841 / #2852 shape). `--allow-duplicate --reason "<text>"` overrides a block and prints the reason for the PR body. `--allow-duplicate` without `--reason` is refused.
 
 ### Ship lease (`/ship-issue`)
 

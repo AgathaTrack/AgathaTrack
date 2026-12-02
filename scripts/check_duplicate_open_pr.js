@@ -69,7 +69,7 @@ function runCheck({ argv, pulls, repoFull, head, base }) {
   }
   if (!head) usage();
 
-  const { blocks, warns } = findDuplicates({ pulls, caller: { head, base, title, tasks, issues } });
+  const { blocks, warns } = findDuplicates({ pulls, caller: { head, base, headRepo: repoFull, title, tasks, issues } });
   const lines = [];
   for (const { pr, reasons } of blocks) {
     lines.push(`BLOCK: PR #${pr.number} (${pr.head?.ref} -> ${pr.base?.ref}) "${pr.title}": ${reasons.join('; ')}`);
