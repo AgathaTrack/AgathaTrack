@@ -90,7 +90,7 @@ Validates `.agents/plans/_example.v2.snapshot.json` only (v1 example removed in 
 
 ## Operational suspension (`EXECUTE_PLAN_DRIVER`)
 
-Routine pauses use the repository variable **`EXECUTE_PLAN_DRIVER`** (`on` \| `dry-run` \| `off`), not the GitHub UI **Disable workflow** toggle on `execute-plan-driver.yml`. UI disable blocks `workflow_dispatch` (relay HTTP 422) while the kill switch keeps dispatches healthy and no-ops inside trusted scripts on `main`.
+Routine pauses use the repository variable **`EXECUTE_PLAN_DRIVER`** (`on` \| `dry-run` \| `off`), not the GitHub UI **Disable workflow** toggle on `execute-plan-driver.yml`. With **GH-02**, `off` skips driver/approve jobs and relay dispatches (no runner allocation). `dry-run` and `on` still run the trusted handlers. Relay filtering uses `planIdFromRefs` before dispatch; UI-disabled workflows are a controlled skip, not an expected HTTP 422.
 
 Full table, consequences, and resume steps: [runbooks §7.4 Driver suspension](./plans/execute-plan-v2/runbooks-proof-retirement.md#driver-suspension-operational-controls).
 

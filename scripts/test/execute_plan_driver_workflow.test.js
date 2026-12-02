@@ -14,6 +14,12 @@ test('execute-plan-driver drive job uses one global concurrency group (issue #20
   assert.doesNotMatch(driveBlock, /group:\s*execute-plan-driver-\$\{\{/);
 });
 
+test('execute-plan-driver drive job skips runner when kill switch is off (GH-02)', () => {
+  const text = fs.readFileSync(WORKFLOW, 'utf8');
+  const driveBlock = text.split('  drive:')[1].split('jobs:')[0] || text.split('  drive:')[1] || '';
+  assert.match(driveBlock, /vars\.EXECUTE_PLAN_DRIVER == 'on' \|\| vars\.EXECUTE_PLAN_DRIVER == 'dry-run'/);
+});
+
 test('execute-plan-driver workflow_dispatch exposes head_ref and base_ref via env (#2823)', () => {
   const text = fs.readFileSync(WORKFLOW, 'utf8');
   assert.match(text, /head_ref:\s*\{/);

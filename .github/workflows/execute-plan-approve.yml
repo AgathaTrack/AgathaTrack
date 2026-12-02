@@ -16,6 +16,7 @@ jobs:
     # Login must stay in sync with config.owners in execute-plan.config.json.
     # pawpet-bot approve-autonomous trigger suspended until issue-pipeline security step 1.2 (AgathaTrackPrivate#4).
     if: >-
+      (vars.EXECUTE_PLAN_DRIVER == 'on' || vars.EXECUTE_PLAN_DRIVER == 'dry-run') &&
       github.event.issue.pull_request == null &&
       github.event.comment.user.login == 'KanopeeKa' &&
       contains(fromJSON('["OWNER","MEMBER"]'), github.event.comment.author_association) &&

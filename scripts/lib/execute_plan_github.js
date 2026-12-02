@@ -459,6 +459,7 @@ function createGitHubClient(opts) {
     async dispatchWorkflow(file, ref, inputs = {}) {
       await rest('POST', `/actions/workflows/${enc(file)}/dispatches`, { body: { ref, inputs } });
     },
+    getWorkflow: (file) => rest('GET', `/actions/workflows/${enc(file)}`),
   };
 }
 

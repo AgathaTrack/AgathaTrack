@@ -189,6 +189,9 @@ run_governance() {
   node --test scripts/test/execute_plan_tick.test.js
   node --test scripts/test/execute_plan_uat.test.js
   node --test scripts/test/execute_plan_driver_actions.test.js
+  node --test scripts/test/execute_plan_driver_plans.test.js
+  node --test scripts/test/execute_plan_driver_workflow.test.js
+  node --test scripts/test/execute_plan_driver_trigger.test.js
   node --test scripts/test/resolve_prod_dispatch_guard.test.js
   node --test scripts/test/main_ancestry.test.js
   node --test scripts/test/launch_cursor_agent_bot_env.test.js

@@ -22,6 +22,8 @@ permissions:
 jobs:
   drive:
     name: execute-plan-driver
+    if: >-
+      vars.EXECUTE_PLAN_DRIVER == 'on' || vars.EXECUTE_PLAN_DRIVER == 'dry-run'
     runs-on: ubuntu-latest
     environment: automation
     concurrency:

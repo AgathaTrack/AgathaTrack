@@ -27,15 +27,24 @@ jobs:
     timeout-minutes: 5
     permissions:
       actions: write
+      contents: read
     steps:
-      - name: Dispatch driver on main
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          sparse-checkout: |
+            .github/scripts/dispatch-execute-plan-driver.js
+            scripts/lib
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: { node-version: 22 }
+      - name: Dispatch driver on main when relevant
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          EXECUTE_PLAN_DRIVER: ${{ vars.EXECUTE_PLAN_DRIVER }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
-        run: >-
-          gh workflow run execute-plan-driver.yml --repo "$GITHUB_REPOSITORY" --ref main
-          -f head_ref="$HEAD_REF" -f base_ref="$BASE_REF"
+        run: node .github/scripts/dispatch-execute-plan-driver.js
 
   pr-review-request:
     name: pr-review-request relay
