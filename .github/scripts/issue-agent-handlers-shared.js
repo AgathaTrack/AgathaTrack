@@ -205,6 +205,7 @@ function ioOr(io) {
       ((o, r, base, head, tok) =>
         rest('GET', `/repos/${o}/${r}/compare/${base}...${head}`, tok)),
     fetchPullRequest: io?.fetchPullRequest || fetchPullRequest,
+    resolveReference: io?.resolveReference || ((args) => resolveReference(args)),
     setLabels: io?.setLabels || setLabels,
     reopenIssue: io?.reopenIssue || reopenIssue,
     setIssueStage: io?.setIssueStage || setIssueStage,
@@ -245,7 +246,162 @@ async function fetchPullRequest(owner, repo, prNumber, token) {
 }
 
 
+/** Typed kinds a linked `#n` can resolve to (GH-03c). */
+const REFERENCE_KIND = Object.freeze({
+  ISSUE: 'issue',
+  PULL_REQUEST: 'pull_request',
+  NOT_FOUND: 'not_found',
+});
+
+/**
+ * An unexpected reference-resolution failure. `classification` says what to do about it:
+ * `authentication` and `permission` need a credential or scope fix, `transient` is a retry
+ * candidate, `malformed` means GitHub answered something the handler cannot read. None of them
+ * is evidence that the reference is invalid.
+ */
+class ReferenceResolutionError extends Error {
+  constructor(message, { classification, status = null, number = null }) {
+    super(message);
+    this.name = 'ReferenceResolutionError';
+    this.classification = classification;
+    this.status = status;
+    this.number = number;
+  }
+}
+
+function classifyHttpFailure(status, headers) {
+  if (status === 401) return 'authentication';
+  if (status === 403) {
+    // A 403 with an exhausted rate limit is a retry, not a missing scope.
+    return headers?.get?.('x-ratelimit-remaining') === '0' ? 'transient' : 'permission';
+  }
+  if (status === 429 || status >= 500) return 'transient';
+  return 'unexpected';
+}
+
+/**
+ * Resolves one same-repository `#n` to a typed kind before any issue-specific call. GitHub's issue
+ * endpoint also answers for pull requests (the object carries `pull_request`), so the kind is read
+ * from the response rather than assumed from the keyword. A 404 is `not_found` only when the
+ * repository itself is readable with the same token; otherwise the 404 may be a visibility or
+ * permission gap and is raised as a failure. Network errors and unreadable bodies also throw.
+ *
+ * Narrow helper by design: the shared `rest()` client is unchanged, because it does not expose
+ * the HTTP status that this classification needs.
+ *
+ * @param {{ owner: string, repo: string, number: number, token: string, fetchFn?: typeof fetch }} args
+ * @returns {Promise<{ kind: string, number: number }>}
+ */
+async function resolveReference({ owner, repo, number, token, fetchFn = fetch }) {
+  const base = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Accept: 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28',
+  };
+  const get = async (url) => {
+    try {
+      return await fetchFn(url, { headers });
+    } catch (error) {
+      throw new ReferenceResolutionError(`network error resolving #${number}: ${error.message}`, {
+        classification: 'transient',
+        number,
+      });
+    }
+  };
+
+  const response = await get(`${base}/issues/${Number(number)}`);
+  if (response.status === 404) {
+    const repoResponse = await get(base);
+    if (repoResponse.ok) {
+      return { kind: REFERENCE_KIND.NOT_FOUND, number: Number(number) };
+    }
+    throw new ReferenceResolutionError(
+      `cannot confirm #${number} is missing: repository read returned ${repoResponse.status}`,
+      { classification: classifyHttpFailure(repoResponse.status, repoResponse.headers), status: repoResponse.status, number },
+    );
+  }
+  if (!response.ok) {
+    throw new ReferenceResolutionError(`resolving #${number} failed with HTTP ${response.status}`, {
+      classification: classifyHttpFailure(response.status, response.headers),
+      status: response.status,
+      number,
+    });
+  }
+
+  let body;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+  if (!body || typeof body !== 'object' || Number(body.number) !== Number(number)) {
+    throw new ReferenceResolutionError(`malformed issue response for #${number}`, {
+      classification: 'malformed',
+      status: response.status,
+      number,
+    });
+  }
+  return {
+    kind: body.pull_request ? REFERENCE_KIND.PULL_REQUEST : REFERENCE_KIND.ISSUE,
+    number: Number(number),
+  };
+}
+
+
+/**
+ * Resolves every candidate number before the caller performs any lifecycle write. Returns one
+ * entry per number, in parse order. The first unexpected failure throws, so nothing downstream runs.
+ * Non-issue outcomes are logged once per resolution with an actionable reason.
+ */
+async function resolveLinkedReferences({ api, owner, repo, numbers, token, source, prNumber }) {
+  const references = [];
+  for (const number of numbers) {
+    const { kind } = await api.resolveReference({ owner, repo, number, token });
+    references.push({ number, kind });
+    if (kind === REFERENCE_KIND.PULL_REQUEST) {
+      logReferenceOutcome({
+        source,
+        prNumber,
+        number,
+        outcome: 'reference_is_pull_request',
+        reason: `#${number} is a pull request, not an issue; it is skipped. Link an issue with Refs/Fixes/Closes/Resolves #<issue>. PR-to-PR context needs no keyword.`,
+      });
+    } else if (kind === REFERENCE_KIND.NOT_FOUND) {
+      logReferenceOutcome({
+        source,
+        prNumber,
+        number,
+        outcome: 'reference_not_found',
+        reason: `#${number} does not exist in ${owner}/${repo}; it is skipped. Check the number in the PR body.`,
+      });
+    }
+  }
+  return references;
+}
+
+
+/** Structured, single-line log for the reference outcome. No PR comments are posted (no repeat noise). */
+function logReferenceOutcome({ source, prNumber, number, outcome, reason }) {
+  console.log(
+    JSON.stringify({ event: 'linked_reference', source: source || 'merge', prNumber: prNumber ?? null, reference: number, outcome, reason }),
+  );
+}
+
+
+/** UAT queue attribution: validated issue numbers only; a PR reference never appears as `issue-N`. */
+function enqueuedByFor(prNumber, issueNumbers) {
+  return issueNumbers.length > 0 ? `issue-${issueNumbers.join(',')}` : `pr-${prNumber}`;
+}
+
+
 module.exports = {
+  REFERENCE_KIND,
+  ReferenceResolutionError,
+  resolveReference,
+  resolveLinkedReferences,
+  logReferenceOutcome,
+  enqueuedByFor,
   ASSIGNEE,
   TRUSTED_UAT_BRANCH_AUTHORS,
   UAT_BRANCH_MARKER,
