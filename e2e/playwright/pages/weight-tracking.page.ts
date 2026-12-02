@@ -184,9 +184,14 @@ export class WeightTrackingPage {
       'i',
     );
     await expect(async () => {
-      await this.openSection();
-      await this.recoverWeightHubErrors().catch(() => undefined);
-      await this.waitForWeightDataSettled();
+      const onWeight = flutterRoutePath(this.page.url()).includes('/weight');
+      if (!onWeight) {
+        await this.openSection();
+      } else {
+        await refreshFlutterAccessibility(this.page);
+        await this.recoverWeightHubErrors().catch(() => undefined);
+        await this.waitForWeightDataSettled();
+      }
       const row = this.page
         .getByRole('group', { name: pattern })
         .or(this.page.getByRole('group', { name: loosePattern }))
@@ -195,7 +200,7 @@ export class WeightTrackingPage {
         .first();
       await row.scrollIntoViewIfNeeded();
       await expect(row).toBeVisible();
-    }).toPass({ timeout: 45_000 });
+    }).toPass({ timeout: timeoutMs });
   }
 
   /** Count weight entry rows visible on the weight screen. */

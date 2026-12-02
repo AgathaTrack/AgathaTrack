@@ -34,14 +34,7 @@ import {
 import { PetListPage } from '../pages/pet-list.page';
 import { PetDetailPage } from '../pages/pet-detail.page';
 import { WeightTrackingPage } from '../pages/weight-tracking.page';
-import { enableFlutterAccessibility, flutterGotoUrl } from '../support/flutter';
 import { WeightHubPage } from '../pages/weight-hub.page';
-
-const dateOffset = (days: number): string => {
-  const date = new Date();
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-};
 
 test.describe('Weight tracking', () => {
   // ── Empty state ───────────────────────────────────────────────────────────
@@ -88,29 +81,24 @@ test.describe('Weight tracking', () => {
   test('adding multiple weight entries via API all appear in history', async ({ page, testUser }) => {
     const baseURL = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
     const pet = await createPet(baseURL, testUser.accessToken, 'Bella');
-    const careAsOf = dateOffset(0);
 
     await createWeightEntry(baseURL, testUser.accessToken, pet.id, {
       weight: 24.0,
-      date: dateOffset(-60),
-      careAsOf,
+      date: '2025-04-01',
     });
     await createWeightEntry(baseURL, testUser.accessToken, pet.id, {
       weight: 24.5,
-      date: dateOffset(-45),
-      careAsOf,
+      date: '2025-05-01',
     });
     await createWeightEntry(baseURL, testUser.accessToken, pet.id, {
       weight: 25.0,
-      date: dateOffset(-30),
-      careAsOf,
+      date: '2025-06-01',
     });
 
     const entries = await getWeightEntries(baseURL, testUser.accessToken, pet.id);
     expect(entries).toHaveLength(3);
 
-    await withCareClock(`${careAsOf}T10:00`, page);
-    await loginAs(page, testUser, { experience: 'guardian' });
+    await loginAs(page, testUser);
     const petList = new PetListPage(page);
     await petList.openPet(pet.name, pet.id);
 
@@ -118,8 +106,7 @@ test.describe('Weight tracking', () => {
     await petDetail.expectLoaded(pet.name);
 
     const weightPage = new WeightTrackingPage(page);
-    await weightPage.openSection();
-    await weightPage.expectWeightEntryVisible(25.0, 'kg', 90_000);
+    await weightPage.expectWeightEntryCount(3);
   });
 
   // ── Viewing weight history ────────────────────────────────────────────────
