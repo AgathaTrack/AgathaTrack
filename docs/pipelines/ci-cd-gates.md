@@ -621,14 +621,14 @@ GitHub blocks `pull_request_target` in public repositories from **2026-12-02** u
 
 **Decision:** CI-GATE-D-019 — `pre-uat-e2e.yml` job `csp-prod-smoke` runs `e2e/playwright/tests/security.csp-prod.spec.ts` (`--grep @csp-prod`) against `bin/start.js` with the production CSP (`E2E` unset). It needs `resolve-commit` and `build-web`, and `gate-summary` requires its `success` result, so a failure blocks UAT promotion. It runs post-merge like the rest of Pre-UAT and does not gate merge to `main`. Landed in #2856 (Refs #2832).
 
-**Decision:** CI-GATE-D-021 — **Closed or merged PR lifecycle hardening (GH-03).** Before expensive `ci.yml` jobs run on `pull_request`, job `pr-eligibility` re-fetches PR state (`scripts/ci/run-pr-eligibility.js`, `scripts/lib/ci_pr_eligibility.js`). Lifecycle outcomes (`skip_closed`, `skip_merged`, `skip_superseded`) skip downstream jobs; `ci-gate` exits **0** with an explicit **CI skipped** summary — not a merge validation pass (`scripts/ci/assert-ci-gate.sh`). Merge-ref checkout failures re-check state via `scripts/ci/ci-pr-checkout-guard.js` (race between eligibility and checkout). Trusted `pull-request-relay.yml` dispatches for `auto-babysit` and `pr-review-request` go through `scripts/ci/relay-dispatch-guard.js` so closed PRs do not allocate babysit/review runners. `execute-plan-driver` ignores failed **CI** `workflow_run` events when every linked PR is lifecycle-obsolete (no `fix-ci` amplification). Manual `workflow_dispatch` on `ci.yml` and branch-only CI are unchanged. Complements GH-02 driver trigger filtering ([#2917](https://github.com/AgathaTrack/AgathaTrack/pull/2917)); does not replace it.
+**Decision:** CI-GATE-D-021 — **Closed or merged PR lifecycle hardening (GH-03).** `pull_request` CI uses a **checkout-free** live eligibility step (`gh api` in `ci.yml` `pr-eligibility`; `scripts/ci/classify-pr-via-gh.sh` for reuse/tests), then a **single immutable** full checkout at `github.sha` (`ci-scope`, `_reusable-build-web.yml` default `ref`). Post-checkout re-verify propagates closure to `ci-scope` lifecycle outputs and to `ci-gate` via `resolveEffectiveLifecycleOutcome` (`scripts/lib/ci_pr_eligibility.js`, `scripts/ci/assert-ci-gate.sh`). Allowed lifecycle skips are allowlisted; `api_error` and unknown outcomes **fail** the gate. Lifecycle skip exits **0** only when validation jobs did not succeed (no false certification). E2E legs require `flutter-build-web` success and non-empty `deploy_sha`. Trusted `pull-request-relay.yml` babysit/review jobs checkout `main` and dispatch through `.github/scripts/dispatch-pr-handler-relay.js` (inline `gh api` bootstrap when absent). `execute-plan-driver` (rebased on GH-02) ignores failed **CI** `workflow_run` when every linked PR is obsolete; empty `pull_requests` resolves via `listPullsForCommit`; API errors stay conservative (`active()` not silent `[]`). Complements GH-02 ([#2917](https://github.com/AgathaTrack/AgathaTrack/pull/2917)); does not replace it.
 
 | Outcome | Observable behaviour |
 |---------|---------------------|
-| `proceed` | Normal PR CI (merge-ref checkout retained) |
-| `skip_closed` / `skip_merged` | Jobs skipped; gate summary says **CI skipped** |
+| `proceed` | Normal PR CI (`github.sha` checkout) |
+| `skip_closed` / `skip_merged` | Jobs skipped; gate summary says **CI skipped** (not merge-ready) |
 | `skip_superseded` | Event head SHA ≠ current head; skip (no stale validation) |
-| `api_error` | Eligibility job fails; actionable error |
+| `api_error` | Eligibility or gate fails closed; actionable error |
 
 ---
 
