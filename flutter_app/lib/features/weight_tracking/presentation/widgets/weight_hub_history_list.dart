@@ -51,10 +51,17 @@ class WeightHubHistoryList extends ConsumerWidget {
                   ? weightSourceChipLabel(l, entry.measurementSource)
                   : null);
 
-        return ListTile(
+        void openEditor() =>
+            showRecordWeightSheet(context, ref, petId: petId, editing: entry);
+
+        return Semantics(
+          identifier: 'weight_history_entry_${entry.id}',
+          button: true,
+          label: displayWeight,
+          onTap: openEditor,
+          child: ListTile(
           contentPadding: EdgeInsets.zero,
-          onTap: () =>
-              showRecordWeightSheet(context, ref, petId: petId, editing: entry),
+          onTap: openEditor,
           leading: CircleAvatar(
             backgroundColor: theme.colorScheme.primaryContainer,
             child: Icon(
@@ -130,6 +137,7 @@ class WeightHubHistoryList extends ConsumerWidget {
                 ),
               ),
             ],
+          ),
           ),
         );
       },
