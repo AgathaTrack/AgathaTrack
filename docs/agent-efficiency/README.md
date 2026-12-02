@@ -16,7 +16,7 @@ Start here for **automation engines**, agent policies, and programme delivery on
 | Engine | Switch | Workflow / code | Canonical doc |
 |--------|--------|-----------------|---------------|
 | **Issue pipeline v2** | `ISSUE_PIPELINE_V2`, `ISSUE_PIPELINE_V2_LABEL`, `WIP_LIMIT` | [`issue-pipeline-v2.yml`](../../.github/workflows/issue-pipeline-v2.yml), `scripts/issue_pipeline_v2*.js` | [github-issue-workflow.md](./github-issue-workflow.md) (entry) — [behaviour](./github-issue-workflow-behaviour.md) · [wire](./github-issue-workflow-wire.md) · [operations](./github-issue-workflow-operations.md) |
-| **Execute-plan v2 driver** | `EXECUTE_PLAN_DRIVER` | [`execute-plan-driver.yml`](../../.github/workflows/execute-plan-driver.yml), `scripts/execute_plan_runtime.js` | [execute-plan-runtime.md](./execute-plan-runtime.md) — spec in [plans/execute-plan-v2.md](./plans/execute-plan-v2.md) |
+| **Execute-plan v2 driver** | `EXECUTE_PLAN_DRIVER` (`on` / `dry-run` / `off`; routine pause = `off`, not UI workflow disable) | [`execute-plan-driver.yml`](../../.github/workflows/execute-plan-driver.yml), `scripts/execute_plan_runtime.js` | [execute-plan-runtime.md](./execute-plan-runtime.md) — suspension: [runbooks §7.4](./plans/execute-plan-v2/runbooks-proof-retirement.md#driver-suspension-operational-controls) |
 | **Cursor dispatch (legacy)** | — | `launch-cursor-agent.js` | [github-issue-workflow.md § Cursor layer](./github-issue-workflow.md#cursor-agent-execution-layer) |
 | **PR / docs babysit** | — | `scripts/universal_babysit.sh`, Copilot review | [autonomous-pr-policy.md](./autonomous-pr-policy.md), [pr-review-cost-efficiency.md](./pr-review-cost-efficiency.md) |
 
