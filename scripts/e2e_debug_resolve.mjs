@@ -12,10 +12,29 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { findOpenRemedialPrs } from './e2e_debug_status.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const RISK_ORDER = { none: 0, low: 1, medium: 2, high: 3 };
+
+/**
+ * Which remedial branch this failure wave uses. An open remedial PR always wins, so a second
+ * wave joins it (--join) instead of proposing a fresh branch that the guard would not match.
+ * @param {{ defaultBranch: string, openRemedialPrs: { number?: number, headRefName: string }[] }} input
+ */
+export function chooseRemedialBranch({ defaultBranch, openRemedialPrs }) {
+  const open = openRemedialPrs.filter((pr) => pr.headRefName);
+  if (open.length === 0) {
+    return { branch: defaultBranch, source: 'new_wave', open_remedial_pr: null, warning: null };
+  }
+  return {
+    branch: open[0].headRefName,
+    source: 'open_remedial_pr',
+    open_remedial_pr: open[0],
+    warning: open.length > 1 ? `multiple open remedial PRs: ${open.map((pr) => pr.number).join(', ')}` : null,
+  };
+}
 
 function usageError(msg) {
   console.error(`e2e_debug_resolve: ${msg}`);
@@ -230,7 +249,11 @@ function main() {
 
   const targetShards = computeTargetShards(failedShards, risk.shards, changedPaths);
 
-  const remedialBranch = `cursor/preuat-fix-${headSha.slice(0, 8)}-6bba`;
+  const remedial = chooseRemedialBranch({
+    defaultBranch: `cursor/preuat-fix-${headSha.slice(0, 8)}-6bba`,
+    openRemedialPrs: findOpenRemedialPrs(),
+  });
+  const remedialBranch = remedial.branch;
 
   const result = {
     mode: opts.proactive ? 'proactive' : failedShards.length ? 'reactive' : 'scope_only',
@@ -248,8 +271,10 @@ function main() {
     risk_shards: risk.shards,
     target_shards: targetShards,
     remedial_branch: remedialBranch,
+    remedial_branch_source: remedial.source,
+    open_remedial_pr: remedial.open_remedial_pr,
     parallel_workers: targetShards.length > 1,
-    warning: baselineWarning,
+    warning: [baselineWarning, remedial.warning].filter(Boolean).join('; ') || null,
   };
 
   if (opts.json) {

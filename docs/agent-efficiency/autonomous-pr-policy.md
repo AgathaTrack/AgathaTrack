@@ -316,6 +316,8 @@ Mechanical labelling (non-blocking workflow) is specified in `docs/agent-efficie
 
 After merge to `main`, **pre-UAT remedial rounds** are capped by `/babysit-uat` (max **3** full `babysit-uat` loops per original feature PR). That budget does not share the PR-head red-push streak counter above.
 
+**One remedial PR per failure wave.** A remedial PR is opened only through `node scripts/e2e_debug_status.mjs --create-pr`, which re-checks for an open remedial PR immediately before it opens one. While a remedial PR is open, further fixes join it (`--join`). A merged or closed remedial PR does not block a new wave. `--force` needs `--reason` and is recorded on the control issue and in the PR body. Each `/e2e-debug` session handles one wave, and the session ends after the `/babysit-uat` handoff.
+
 Then halt. Never weaken CI gates to pass.
 
 ---
