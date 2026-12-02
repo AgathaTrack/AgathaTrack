@@ -4,7 +4,13 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
-import { deleteVet, getAllPets, getPeopleContacts, getVets } from '../support/api';
+import {
+  deleteVet,
+  getAllPets,
+  getPeopleContactIdForVetName,
+  getPeopleContacts,
+  getVets,
+} from '../support/api';
 import {
   dismissConsentBannerIfPresent,
   escapeRegExp,
@@ -214,10 +220,10 @@ export class PeoplePage {
   }
 
   private async openVetDetailRoute(
-    vetId: string,
+    contactId: string,
     routeTimeoutMs = 30_000,
   ): Promise<void> {
-    await this.page.goto(flutterGotoUrl(`/pc/people/${vetId}`));
+    await this.page.goto(flutterGotoUrl(`/pc/people/${contactId}`));
     await waitForFlutterRoutePattern(
       this.page,
       /\/pc\/people\/[^/?]+(?:\?|$)/,
@@ -235,10 +241,15 @@ export class PeoplePage {
     await waitForFlutterRoutePattern(this.page, /\/pc\/people(?:\?|$)/, 30_000);
     const hubUrl = new URL(this.page.url());
     const preserveQ = hubUrl.searchParams.get('q') ?? '';
+    const token = await readAccessTokenFromPage(this.page);
     await expect(async () => {
       await refreshFlutterAccessibility(this.page);
-      const vetId = await this.resolveVetIdByName(name, 15_000);
-      const card = this.page.locator(`[flt-semantics-identifier="people_card_${vetId}"]`);
+      const contactId = await getPeopleContactIdForVetName(
+        this.baseURL(),
+        token,
+        name,
+      );
+      const card = this.page.locator(`[flt-semantics-identifier="people_card_${contactId}"]`);
       const row =
         (await card.count()) > 0
           ? card
@@ -308,8 +319,13 @@ export class PeoplePage {
           throw err;
         }
       }
-      const vetId = await this.resolveVetIdByName(name, recoveryPollMs);
-      await this.openVetDetailRoute(vetId, recoveryRouteMs);
+      const token = await readAccessTokenFromPage(this.page);
+      const contactId = await getPeopleContactIdForVetName(
+        this.baseURL(),
+        token,
+        name,
+      );
+      await this.openVetDetailRoute(contactId, recoveryRouteMs);
       if (await this.onPeopleHub()) {
         await this.openPersonDetailFromHub(name, recoveryRouteMs);
       }
@@ -519,8 +535,13 @@ export class PeoplePage {
       return;
     }
     if (await this.onPeopleHub()) {
-      const vetId = await this.resolveVetIdByName(vetName);
-      await this.openVetDetailRoute(vetId);
+      const token = await readAccessTokenFromPage(this.page);
+      const contactId = await getPeopleContactIdForVetName(
+        this.baseURL(),
+        token,
+        vetName,
+      );
+      await this.openVetDetailRoute(contactId);
       await waitForFlutterRoutePattern(this.page, /\/pc\/people\/[^/?]+$/, 30_000);
       await refreshFlutterAccessibility(this.page);
       return;
