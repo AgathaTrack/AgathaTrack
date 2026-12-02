@@ -6,6 +6,7 @@ import {
   flutterRoutePath,
   refreshFlutterAccessibility,
   semanticsByName,
+  waitForFlutterRoute,
   waitForFlutterRoutePattern,
 } from '../support/flutter';
 import { isLiveHostingTarget } from '../support/hosting';
@@ -41,13 +42,11 @@ export class WeightTrackingPage {
       );
   }
 
-  private async waitForWeightEntriesListResponse(
-    minCount = 0,
-    timeoutMs = 30_000,
-  ): Promise<void> {
+  /** Do not call response.json() here — the Flutter app must read the same body. */
+  private async waitForWeightEntriesListResponse(timeoutMs = 30_000): Promise<void> {
     await this.page
       .waitForResponse(
-        async (res) => {
+        (res) => {
           if (res.request().method() !== 'GET' || !res.ok()) {
             return false;
           }
@@ -57,14 +56,6 @@ export class WeightTrackingPage {
           }
           if (url.includes('overview') || url.includes('latest')) {
             return false;
-          }
-          if (minCount > 0) {
-            try {
-              const data = (await res.json()) as unknown;
-              return Array.isArray(data) && data.length >= minCount;
-            } catch {
-              return false;
-            }
           }
           return true;
         },
@@ -100,14 +91,8 @@ export class WeightTrackingPage {
       } else if (petMatch) {
         const weightRoute = `/pet/${petMatch[1]}/weight`;
         const entriesLoaded = this.waitForWeightEntriesListResponse();
-        await this.page.goto(flutterGotoUrl(weightRoute));
+        await waitForFlutterRoute(this.page, weightRoute);
         await entriesLoaded;
-        await refreshFlutterAccessibility(this.page);
-        await waitForFlutterRoutePattern(
-          this.page,
-          new RegExp(`^/pet/${petMatch[1]}/weight(?:\\?|$)`),
-          15_000,
-        );
       } else {
         const navRow = semanticsByName(this.page, /Weight tracking|Suivi du poids/i);
         await navRow.scrollIntoViewIfNeeded();
@@ -252,11 +237,16 @@ export class WeightTrackingPage {
       const historyMenus = this.page.getByRole('button', {
         name: /More actions|Plus d'actions/i,
       });
-      if ((await historyMenus.count()) < count) {
-        const entriesLoaded = this.waitForWeightEntriesListResponse(count, 45_000);
+      const emptyVisible = await empty.first().isVisible().catch(() => false);
+      if ((await historyMenus.count()) < count && emptyVisible) {
+        const entriesLoaded = this.waitForWeightEntriesListResponse(45_000);
         await this.page.reload({ waitUntil: 'domcontentloaded' });
-        await entriesLoaded;
+        await this.page.waitForSelector('flutter-view, flt-glass-pane', {
+          state: 'attached',
+          timeout: 60_000,
+        });
         await refreshFlutterAccessibility(this.page);
+        await entriesLoaded;
         await this.weightScreenLocator().first().waitFor({ timeout: 30_000 });
         await this.recoverWeightHubErrors();
         await this.waitForWeightDataSettled();
