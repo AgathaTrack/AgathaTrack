@@ -202,7 +202,7 @@ test.describe('Weight tracking', () => {
     const baseURL = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
     const pet = await createPet(baseURL, testUser.accessToken, 'Bella');
 
-    await createWeightEntry(baseURL, testUser.accessToken, pet.id, {
+    const entry = await createWeightEntry(baseURL, testUser.accessToken, pet.id, {
       weight: 25.0,
       date: '2025-06-01',
     });
@@ -215,7 +215,7 @@ test.describe('Weight tracking', () => {
     await petDetail.expectLoaded(pet.name);
 
     const hub = new WeightHubPage(page);
-    await hub.openHistoryEntry(25.0);
+    await hub.openHistoryEntry(25.0, 'kg', entry.id);
     await hub.fillWeight('25.5');
     await hub.saveSheet();
     await hub.expectWeightDisplayed(25.5);

@@ -4,6 +4,7 @@ import {
   expectSingleSemanticsNode,
   fillTextbox,
   refreshFlutterAccessibility,
+  semanticsByName,
 } from '../support/flutter';
 import { WeightTrackingPage } from './weight-tracking.page';
 
@@ -121,26 +122,34 @@ export class WeightHubPage {
     await expect(undo.first()).toBeVisible({ timeout: 10_000 });
   }
 
-  async openHistoryEntry(weight: number, unit = 'kg'): Promise<void> {
+  async openHistoryEntry(
+    weight: number,
+    unit = 'kg',
+    entryId?: string,
+  ): Promise<void> {
     await this.openHub();
     const weightPattern = new RegExp(
-      `${weight.toFixed(1).replace('.', '\\.')}\\s*${unit}`,
+      `${weight.toFixed(1).replace('.', '\\.')}.*${unit}`,
       'i',
     );
-    const row = this.page
-      .getByRole('button', { name: weightPattern })
-      .filter({
-        has: this.page.getByRole('button', {
-          name: /Delete weight entry|Supprimer l'entrée de poids/i,
-        }),
-      })
-      .first();
-    await row.scrollIntoViewIfNeeded();
-    await row.click();
-    await this.page
-      .getByRole('textbox', { name: /Weight|Poids/i })
-      .first()
-      .waitFor({ timeout: 15_000 });
+    await expect(async () => {
+      await refreshFlutterAccessibility(this.page);
+      const row = entryId
+        ? this.page.locator(
+            `[flt-semantics-identifier="weight_history_entry_${entryId}"]`,
+          )
+        : this.page
+            .locator('[flt-semantics-identifier^="weight_history_entry_"]')
+            .filter({ hasText: weightPattern })
+            .or(semanticsByName(this.page, weightPattern));
+      await row.first().scrollIntoViewIfNeeded();
+      await row.first().click();
+      const weightField = this.page
+        .locator('input[aria-label*="Weight"]')
+        .or(this.page.getByRole('textbox', { name: /Weight|Poids/i }))
+        .first();
+      await expect(weightField).toBeVisible({ timeout: 5_000 });
+    }).toPass({ timeout: 45_000 });
   }
 
   async clickDeleteOnEntryRow(weight: number, unit = 'kg'): Promise<void> {
