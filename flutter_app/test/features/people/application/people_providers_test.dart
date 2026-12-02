@@ -257,7 +257,47 @@ class FakeHouseholdsRepository implements HouseholdsRepository {
   }) async {}
 }
 
+class _UnauthenticatedPeopleRepository extends FakePeopleRepository {
+  @override
+  Future<Roster> fetchRoster({bool includeInactive = false}) async =>
+      throw StateError('401 before session restore');
+}
+
 void main() {
+  test(
+    'rosterProvider refetches when the repository changes (token restored)',
+    () async {
+      // Cold web load: the first roster call can run before the access token
+      // is restored. The roster must rebuild once peopleRepositoryProvider
+      // changes, instead of keeping the early 401 error.
+      final repo = StateProvider<PeopleRepository>(
+        (ref) => _UnauthenticatedPeopleRepository(),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          peopleRepositoryProvider.overrideWith((ref) => ref.watch(repo)),
+          householdsRepositoryProvider.overrideWithValue(
+            FakeHouseholdsRepository(),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final sub = container.listen(rosterProvider, (_, __) {});
+      addTearDown(sub.close);
+      await expectLater(
+        container.read(rosterProvider.future),
+        throwsA(isA<StateError>()),
+      );
+      expect(container.read(rosterProvider).hasError, isTrue);
+
+      container.read(repo.notifier).state = FakePeopleRepository();
+
+      final roster = await container.read(rosterProvider.future);
+      expect(roster.contacts.single.id, 'c1');
+    },
+  );
+
   test('personDetailProvider performs a single fetch per open (B1)', () async {
     final fake = FakePeopleRepository();
     final container = ProviderContainer(

@@ -47,7 +47,7 @@ final rosterProvider = AsyncNotifierProvider<RosterNotifier, Roster>(
 class RosterNotifier extends AsyncNotifier<Roster> {
   @override
   Future<Roster> build() async {
-    final repo = ref.read(peopleRepositoryProvider);
+    final repo = ref.watch(peopleRepositoryProvider);
     return repo.fetchRoster(includeInactive: true);
   }
 

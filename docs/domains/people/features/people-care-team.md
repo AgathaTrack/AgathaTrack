@@ -5,7 +5,7 @@ audience: both
 domain: people
 feature_id: people_care_team
 status: implemented
-last_updated: 2026-11-11
+last_updated: 2026-12-02
 related_bdd: [away_planning.feature, away_plan_detail_v2.feature, sharing.feature, veterinarian_management.feature, notifications.feature]
 ---
 
@@ -442,7 +442,7 @@ One **roster** on `/pc/people` backed by a UI aggregate **PersonRosterEntry** (c
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| PEOPLE-CARE-TEAM-R-052 | **Recoverable primary loads:** roster, contact detail, contact edit, households list, household detail, and legacy vet resolver failures show localized `AsyncErrorState` with a working Retry (per provider level); missing person or household after a successful load shows unavailable copy plus Back to contacts or Back to households; while personal pets are unresolved on household detail, known household pet names stay visible without an "owned by another member" subtitle | Live |
+| PEOPLE-CARE-TEAM-R-052 | **Recoverable primary loads:** roster, contact detail, contact edit, households list, household detail, and legacy vet resolver failures show localized `AsyncErrorState` with a working Retry (per provider level); missing person or household after a successful load shows unavailable copy plus Back to contacts or Back to households; while personal pets are unresolved on household detail, known household pet names stay visible without an "owned by another member" subtitle; the roster rebuilds whenever the signed-in session changes, so a roster request that failed before the session was restored on a cold load or browser refresh (for example `/pc/people/:id/edit` opened directly) reloads on its own without Retry | Live |
 
 **Acceptance criteria**
 
@@ -450,6 +450,7 @@ One **roster** on `/pc/people` backed by a UI aggregate **PersonRosterEntry** (c
 - *Given* household detail with a failed personal-pet query, *when* the pets section renders, *then* household pet names remain visible and "Owned by another household member" does not appear solely because the lookup failed (PEOPLE-CARE-TEAM-R-052; test: `people_async_state_test.dart#household detail hides other-owner label while pets fail`).
 - *Given* a failed legacy vet mapping, *when* the resolver errors, *then* the spinner is replaced by error plus Retry (PEOPLE-CARE-TEAM-R-052; test: `people_async_state_test.dart#legacy vet mapping error shows Retry not endless spinner`).
 - *Given* a failed roster on person detail, *when* the user taps Retry, *then* detail can load (PEOPLE-CARE-TEAM-R-052; test: `people_async_state_test.dart#person detail roster error shows Retry`).
+- *Given* the roster request failed because the session was not yet restored, *when* the session token becomes available, *then* the roster refetches and loads without user action (PEOPLE-CARE-TEAM-R-052; test: `flutter_app/test/features/people/application/people_providers_test.dart#rosterProvider refetches when the repository changes (token restored)`).
 
 ### Placement
 
