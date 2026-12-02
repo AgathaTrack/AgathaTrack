@@ -279,9 +279,13 @@ export function remedialBranchCreateError(branch) {
  * What --create-pr does, given a preflight result taken immediately before it runs.
  * @returns {{ action: 'create'|'join'|'refuse', exit_code: number, reason?: string }}
  */
-export function decideRemedialPrAction({ preflight, force = false }) {
+export function decideRemedialPrAction({ preflight, force = false, join = false }) {
   if (preflight.reason === 'join_existing_remedial_pr') {
     return { action: 'join', exit_code: 0 };
+  }
+  if (join && preflight.safe_to_start) {
+    // --join names a PR to join; with none open there is nothing to join, so refuse rather than create.
+    return { action: 'refuse', exit_code: 2, reason: 'no_open_remedial_pr_to_join' };
   }
   if (preflight.safe_to_start || force) {
     return { action: 'create', exit_code: 0 };
@@ -706,7 +710,7 @@ function runCreatePr(opts) {
     remedialBranch: opts.remedialBranch,
   };
   const preflight = evaluatePreflight({ ...input, force: opts.force });
-  const decision = decideRemedialPrAction({ preflight, force: opts.force });
+  const decision = decideRemedialPrAction({ preflight, force: opts.force, join: opts.join });
   const base = {
     action: 'create-pr',
     remedial_branch: opts.remedialBranch,

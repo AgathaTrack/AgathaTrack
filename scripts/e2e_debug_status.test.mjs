@@ -215,7 +215,19 @@ function decideCreate({ openPrs, remedialBranch, join = false, force = false, bu
     force,
     remedialBranch,
   });
-  return decideRemedialPrAction({ preflight, force });
+  return decideRemedialPrAction({ preflight, force, join });
+}
+
+{
+  // --join with nothing open: refused, not silently turned into a create.
+  const decision = decideCreate({
+    openPrs: [],
+    remedialBranch: 'cursor/preuat-fix-aaaaaaaa-6bba',
+    join: true,
+  });
+  assert.equal(decision.action, 'refuse');
+  assert.equal(decision.exit_code, 2);
+  assert.equal(decision.reason, 'no_open_remedial_pr_to_join');
 }
 
 {
