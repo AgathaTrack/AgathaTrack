@@ -64,12 +64,42 @@ jobs:
     timeout-minutes: 5
     permissions:
       actions: write
+      pull-requests: read
+      contents: read
     steps:
-      - name: Dispatch on main
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { ref: main }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: { node-version: '22' }
+      - name: Dispatch on main (trusted helper)
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          WORKFLOW_FILE: pr-review-request.yml
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: gh workflow run pr-review-request.yml --repo "$GITHUB_REPOSITORY" --ref main -f pr_number="$PR_NUMBER"
+          EVENT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          RELAY=".github/scripts/dispatch-pr-handler-relay.js"
+          if [ -f "$RELAY" ]; then
+            node "$RELAY"
+            exit 0
+          fi
+          pull="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}")"
+          state="$(jq -r .state <<<"$pull")"
+          merged_at="$(jq -r .merged_at <<<"$pull")"
+          head_sha="$(jq -r .head.sha <<<"$pull")"
+          if [[ "$merged_at" != "null" || "$state" != "open" ]]; then
+            echo "::notice::Skipping pr-review-request relay — PR not open."
+            exit 0
+          fi
+          if [[ -n "$EVENT_HEAD_SHA" && "$EVENT_HEAD_SHA" != "$head_sha" ]]; then
+            echo "::notice::Skipping pr-review-request relay — superseded head sha."
+            exit 0
+          fi
+          gh workflow run pr-review-request.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f "pr_number=${PR_NUMBER}"
 
   auto-babysit:
     name: auto-babysit relay
@@ -81,12 +111,42 @@ jobs:
     timeout-minutes: 5
     permissions:
       actions: write
+      pull-requests: read
+      contents: read
     steps:
-      - name: Dispatch on main
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { ref: main }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: { node-version: '22' }
+      - name: Dispatch on main (trusted helper)
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          WORKFLOW_FILE: auto-babysit.yml
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: gh workflow run auto-babysit.yml --repo "$GITHUB_REPOSITORY" --ref main -f pr_number="$PR_NUMBER"
+          EVENT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          RELAY=".github/scripts/dispatch-pr-handler-relay.js"
+          if [ -f "$RELAY" ]; then
+            node "$RELAY"
+            exit 0
+          fi
+          pull="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}")"
+          state="$(jq -r .state <<<"$pull")"
+          merged_at="$(jq -r .merged_at <<<"$pull")"
+          head_sha="$(jq -r .head.sha <<<"$pull")"
+          if [[ "$merged_at" != "null" || "$state" != "open" ]]; then
+            echo "::notice::Skipping auto-babysit relay — PR not open."
+            exit 0
+          fi
+          if [[ -n "$EVENT_HEAD_SHA" && "$EVENT_HEAD_SHA" != "$head_sha" ]]; then
+            echo "::notice::Skipping auto-babysit relay — superseded head sha."
+            exit 0
+          fi
+          gh workflow run auto-babysit.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f "pr_number=${PR_NUMBER}"
 
   merge-handler:
     name: issue-agent-pr-merge relay

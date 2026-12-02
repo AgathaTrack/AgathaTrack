@@ -148,6 +148,9 @@ jobs:
       - name: CI gate assertion tests
         run: node --test scripts/ci/assert-ci-gate.test.js
 
+      - name: PR lifecycle CI eligibility tests
+        run: node --test scripts/test/ci_pr_eligibility.test.js
+
       - name: Flutter shard ownership (every active test runs in exactly one shard)
         run: |
           node scripts/ci/flutter-shards.mjs check
