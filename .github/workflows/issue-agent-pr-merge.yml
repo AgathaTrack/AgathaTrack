@@ -12,6 +12,7 @@ permissions:
   contents: write
   issues: write
   pull-requests: read # #2467 review: the merge handler reads linked PRs for the In Main gate
+  actions: write # wake issue-pipeline-v2 after merge (PIPE-V2-D-WAKE-001; GITHUB_TOKEN dispatch does not chain workflow_run)
 
 jobs:
   on-merge:
@@ -29,6 +30,7 @@ jobs:
           node-version: '22'
 
       - name: Handle merged agent PR
+        id: handler
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -49,9 +51,11 @@ jobs:
           head_repo=$(echo "$PR_JSON" | jq -r .head.repo.full_name)
           base_ref=$(echo "$PR_JSON" | jq -r .base.ref)
           if [ "$merged_at" = "null" ] || [ -z "$merged_at" ] || [ "$head_repo" != "$GITHUB_REPOSITORY" ] || [ "$base_ref" != "main" ]; then
+            echo "merge_handler_validated=false" >> "$GITHUB_OUTPUT"
             echo "Merge handler skipped (merged_at=$merged_at head=$head_repo base=$base_ref)"
             exit 0
           fi
+          echo "merge_handler_validated=true" >> "$GITHUB_OUTPUT"
           PR_TITLE=$(echo "$PR_JSON" | jq -r .title)
           export PR_TITLE
           PR_BODY=$(echo "$PR_JSON" | jq -r .body)
@@ -59,3 +63,18 @@ jobs:
           MERGE_SHA=$(echo "$PR_JSON" | jq -r .merge_commit_sha)
           export MERGE_SHA
           node .github/scripts/issue-agent-handlers.js
+
+      - name: Wake issue pipeline v2 after merge
+        if: >-
+          always() &&
+          steps.handler.outputs.merge_handler_validated == 'true' &&
+          (vars.ISSUE_PIPELINE_V2 == 'dry-run' || vars.ISSUE_PIPELINE_V2 == 'on')
+        env:
+          GH_TOKEN: ${{ secrets.EXECUTE_PLAN_BOT_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ "${{ vars.ISSUE_PIPELINE_V2 }}" == "on" ]]; then
+            gh workflow run issue-pipeline-v2.yml --repo "$GITHUB_REPOSITORY" --ref main -f live=true
+          else
+            gh workflow run issue-pipeline-v2.yml --repo "$GITHUB_REPOSITORY" --ref main
+          fi
