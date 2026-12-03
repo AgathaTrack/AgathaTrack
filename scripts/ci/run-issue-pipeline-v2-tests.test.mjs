@@ -1,8 +1,10 @@
+import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 
 import {
   REPO_ROOT,
@@ -10,6 +12,7 @@ import {
 } from './pipeline-test-manifest.mjs';
 import {
   discoverIssuePipelineV2Tests,
+  main,
   parseTapTotals,
 } from './run-issue-pipeline-v2-tests.mjs';
 
@@ -122,5 +125,38 @@ test('CI and pre-push run the manifest runner and no hand-written v2 test list',
       /node --test [^\n]*scripts\/issue_pipeline_v2/,
       `${label} must not hand-list v2 test files`,
     );
+  }
+});
+
+test('a failing suite keeps its full piped output and exits non-zero (no process.exit truncation)', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-exit-'));
+  try {
+    // node's TAP reporter cuts any one error message at 10,000 characters, so the bulk is
+    // spread over many failures. Total stdout then passes the 64 KiB pipe buffer, and the
+    // last failure plus the summary line sit at the tail that process.exit() would drop.
+    const fixture = path.join(dir, 'fails.test.mjs');
+    const cases = Array.from({ length: 30 }, (_, i) =>
+      `test('failure ${i}', () => { assert.fail('${'x'.repeat(5000)} MARK-${i}'); });`,
+    );
+    fs.writeFileSync(
+      fixture,
+      ["import assert from 'node:assert/strict';", "import test from 'node:test';", ...cases, ''].join('\n'),
+    );
+    const runnerUrl = pathToFileURL(path.join(REPO_ROOT, 'scripts/ci/run-issue-pipeline-v2-tests.mjs')).href;
+    const wrapper = path.join(dir, 'run.mjs');
+    fs.writeFileSync(
+      wrapper,
+      `import { main } from ${JSON.stringify(runnerUrl)};\nmain({ argv: [], files: [${JSON.stringify(fixture)}] });\n`,
+    );
+    // Under `node --test`, NODE_TEST_CONTEXT makes child node processes emit a non-TAP format,
+    // so drop it: the child must produce the same TAP output CI produces.
+    const { NODE_TEST_CONTEXT: _testContext, ...env } = process.env;
+    const run = spawnSync(process.execPath, [wrapper], { encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024 });
+    assert.notEqual(run.status, 0, 'a failing suite must exit non-zero');
+    assert.match(run.stdout, /result=FAIL/, 'summary line must reach the pipe');
+    assert.match(run.stdout, /MARK-29\b/, 'the last failing assertion must reach the pipe');
+    assert.ok(run.stdout.length > 65536, `fixture output must exceed the 64 KiB pipe buffer (got ${run.stdout.length})`);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });
