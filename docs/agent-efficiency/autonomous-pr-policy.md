@@ -184,7 +184,7 @@ Serialize merge attempts when several PRs reach the merge step together. This re
 | `0` | Clear, confirmed (a label already on this PR is confirmed, not claimed) | Held; this run releases it only if it added the label |
 | `1` | Behind base, confirmed. Hold through the one rebase. | Held; same ownership rule as `0` |
 | `2` | Another PR holds the lease, FIFO yield, or this claim lost the tie-break (`concurrent_claim_lost`) | This run's label removed |
-| `3` | `claim_unconfirmed` after bounded attempts, or a GitHub or authentication failure during the claim | This run's label removed; never merge |
+| `3` | `claim_unconfirmed` after bounded attempts, `holder_list_truncated` (the open-PR holder list reached its 100-PR limit, so the holder set is incomplete), or a GitHub or authentication failure during the claim | This run's label removed; never merge |
 | `4` | Integration head conflicts with its base | Not claimed |
 
 Ownership: a run removes only a label it added itself. A label already on the PR before the claim is confirmed but not owned (`owned: false`), so the claiming run never removes it. Explicit `--release` on a PR remains unconditional, as before. Release is idempotent, and a label already absent is success.
@@ -205,7 +205,7 @@ Every stop releases a lease this run confirmed. An EXIT, INT or TERM trap does t
 
 **Driver contract.** `/babysit-plus` §7 follows the same contract: `--claim`, one sync when `1`, required CI, review gate, merge pinned to the validated head with `gh pr merge --match-head-commit`, observe `MERGED`, then `--release`. The Execute-plan v2 merge engine does not use this lease (architectural input to #2919).
 
-**Outcomes.** `BABYSIT_OUTCOME` lines from `universal_babysit.sh` and the `outcome`/`reason` fields of preflight JSON use these names: `merge_lease_wait` (`merge_lease_held`, with `holder`), `claim_unconfirmed`, `concurrent_claim_lost`, `fifo_yield`, `integration_conflict`, `obsolete_pr`, `superseded_revision`, `required_ci_failed`, `ci_timeout`, `review_gate_failed`, `merge_api_failed`, `merge_unobserved`, `merge_completed` and `lease_released`.
+**Outcomes.** `BABYSIT_OUTCOME` lines from `universal_babysit.sh` and the `outcome`/`reason` fields of preflight JSON use these names: `merge_lease_wait` (`merge_lease_held`, with `holder`), `claim_unconfirmed`, `concurrent_claim_lost`, `fifo_yield`, `integration_conflict`, `obsolete_pr`, `superseded_revision`, `required_ci_failed`, `ci_timeout`, `review_gate_failed`, `merge_api_failed`, `merge_unobserved`, `merge_completed`, `lease_released`, `holder_list_truncated` and `lease_release_failed` (the PR merged but the `merge-lease` label could not be removed; exit `1`, `merged: true`, remove the label manually).
 
 **Residual limits (cooperative lock).**
 - Labels are not an atomic lock. Two claimants can each see only themselves in the window between a POST and the re-list. The lowest-number rule decides the next evaluation, and the recheck before merge re-evaluates ownership. This narrows the race and does not remove it.
