@@ -3,13 +3,15 @@
  * Scenario: Dashboard away planning tile opens the hub
  * Scenario: Guardian can save a planned absence from the create form
  * Scenario: Away planning hub lists a saved upcoming absence
+ * Scenario: Direct load and refresh keep the away planning hub
  * Scenario: Away plan page shows who is caring for each pet
  * Scenario: Guardian assigns a shared carer on the away plan page
  */
-import { test, loginAs } from '../fixtures/auth.fixture';
+import { expect, test, loginAs } from '../fixtures/auth.fixture';
 import { AwayPlanningPage } from '../pages/away-planning.page';
 import { GuardianDashboardPage } from '../pages/guardian-dashboard.page';
 import { createPet, createPlannedAbsence, signupUser } from '../support/api';
+import { refreshFlutterAccessibility, waitForFlutterRoutePattern } from '../support/flutter';
 
 const baseURL = () => process.env.E2E_BASE_URL ?? 'http://localhost:3000';
 
@@ -68,6 +70,37 @@ test.describe('Away planning', () => {
     await away.expectHubLoaded();
     await away.expectYourAbsencesSection();
     await away.expectUpcomingAbsenceVisible('HubPet');
+  });
+
+  test('Direct load and refresh keep the away planning hub', async ({
+    page,
+    testUser,
+  }) => {
+    const root = baseURL();
+    const pet = await createPet(root, testUser.accessToken, 'DeepLinkAwayPet');
+    await createPlannedAbsence(root, testUser.accessToken, {
+      startsOn: dateOffset(10),
+      endsOn: dateOffset(17),
+      petIds: [pet.id],
+    });
+    await loginAs(page, testUser, { experience: 'guardian' });
+
+    const away = new AwayPlanningPage(page);
+    await away.openHubDirect();
+    await away.expectHubLoaded();
+    await away.expectYourAbsencesSection();
+    await away.expectUpcomingAbsenceVisible('DeepLinkAwayPet');
+    const loadError = page.getByText(
+      /Could not load care preview|Impossible de charger l'aperçu/i,
+    );
+    await expect(loadError).toHaveCount(0);
+
+    await page.reload();
+    await refreshFlutterAccessibility(page);
+    await waitForFlutterRoutePattern(page, /\/pc\/away(?:\?|$)/, 60_000);
+    await away.expectYourAbsencesSection();
+    await away.expectUpcomingAbsenceVisible('DeepLinkAwayPet');
+    await expect(loadError).toHaveCount(0);
   });
 
   test('Away plan page shows who is caring for each pet', async ({ page }) => {

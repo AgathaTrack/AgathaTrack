@@ -74,6 +74,12 @@ export class AwayPlanningPage {
   }
 
   async openHub(): Promise<void> {
+    await this.openHubDirect();
+    await this.recoverHubLoadError();
+  }
+
+  /** Direct navigation to `/pc/away` without clicking Retry on load errors. */
+  async openHubDirect(): Promise<void> {
     const absencesLoaded = this.page.waitForResponse(
       (res) =>
         res.url().includes('/planned-absences') && res.request().method() === 'GET',
@@ -83,7 +89,6 @@ export class AwayPlanningPage {
     await absencesLoaded;
     await refreshFlutterAccessibility(this.page);
     await waitForFlutterRoutePattern(this.page, /\/pc\/away(?:\?|$)/, 60_000);
-    await this.recoverHubLoadError();
   }
 
   async expectHubLoaded(): Promise<void> {

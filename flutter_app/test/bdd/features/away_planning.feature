@@ -37,6 +37,14 @@ Feature: Away Planning
     When I open the away planning hub
     Then I should see the upcoming absence in the hub
 
+  @implemented
+  @P1
+  Scenario: Direct load and refresh keep the away planning hub
+    Given I am signed in as a guardian with a saved planned absence
+    When I open the away planning hub by direct URL
+    And I refresh the browser on the away planning hub
+    Then I should see the upcoming absence in the hub
+
   # ── Plan page ────────────────────────────────────────────────
 
   @implemented
