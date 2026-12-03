@@ -134,6 +134,9 @@ export async function waitForFlutterRoute(page: Page, path: string): Promise<voi
  * The placeholder button is positioned off-screen; click it via the DOM.
  */
 export async function enableFlutterAccessibility(page: Page): Promise<void> {
+  // Before any navigation (about:blank) there is no Flutter view to enable: return at once.
+  // After navigation the body below is unchanged from main, including while Flutter is still mounting.
+  if (page.url() === 'about:blank' || page.url() === '') return;
   const tree = page.locator('flt-semantics-host flt-semantics').first();
   const placeholder = page.locator('flt-semantics-placeholder');
   // On a fresh navigation, Flutter may still be mounting the first route.
@@ -144,6 +147,31 @@ export async function enableFlutterAccessibility(page: Page): Promise<void> {
   });
   await tree.waitFor({ state: 'attached' });
   await page.waitForTimeout(500);
+}
+
+/** Click the off-screen semantics placeholder if Flutter has rendered it (no waiting). */
+async function clickFlutterSemanticsPlaceholder(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const placeholder =
+      document.querySelector('flt-semantics-placeholder') ??
+      document.querySelector('flt-glass-pane')?.shadowRoot?.querySelector('flt-semantics-placeholder');
+    if (placeholder instanceof HTMLElement) {
+      placeholder.click();
+    }
+  });
+}
+
+/**
+ * Explicit readiness wait for assertions after navigation: keeps enabling semantics until the
+ * Flutter semantics tree is attached. Do not call before the Flutter view has mounted.
+ */
+export async function waitForFlutterSemantics(page: Page, timeout = 30_000): Promise<void> {
+  const tree = page.locator('flt-semantics-host flt-semantics').first();
+  await expect(async () => {
+    await clickFlutterSemanticsPlaceholder(page);
+    await expect(tree).toBeAttached({ timeout: 1_000 });
+  }).toPass({ timeout });
+  await page.waitForTimeout(300);
 }
 
 /** Re-enable semantics when Flutter collapses the tree after overlays (dropdowns, dialogs). */

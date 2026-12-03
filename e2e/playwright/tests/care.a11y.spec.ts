@@ -208,7 +208,17 @@ test.describe('Care accessibility', () => {
       await careItem.openCloseCare();
       await page.getByRole('alertdialog').waitFor({ timeout: 15_000 });
       await refreshFlutterAccessibility(page);
-      await page.locator('[flt-semantics-identifier="care_close_confirm_button"]').click();
+      const [close] = await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            new URL(response.url()).pathname === `/backend/api/health-entries/${entry.id}/close`,
+          { timeout: 30_000 },
+        ),
+        page.locator('[flt-semantics-identifier="care_close_confirm_button"]').click(),
+      ]);
+      const closeBody = await close.text();
+      expect(close.status(), `close request failed: ${closeBody}`).toBe(200);
       await refreshFlutterAccessibility(page);
       const item = await getCareItem(baseURL, testUser.accessToken, entry.id);
       expect(item.status).toBe('closed');

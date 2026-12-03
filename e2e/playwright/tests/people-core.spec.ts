@@ -33,6 +33,7 @@ import {
   flutterGotoUrl,
   refreshFlutterAccessibility,
   waitForFlutterRoutePattern,
+  waitForFlutterSemantics,
 } from '../support/flutter';
 import { prepareLiveApiAccess } from '../support/waf';
 
@@ -92,7 +93,7 @@ test.describe('People core journeys @people', () => {
     await page.goto(flutterGotoUrl(`/pc/people?q=Pane&filter=professionals`));
     await page.goto(flutterGotoUrl(`/pc/people/${contactId}?q=Pane`));
 
-    await refreshFlutterAccessibility(page);
+    await waitForFlutterSemantics(page);
     await expect(page.getByText('Pane Vet').first()).toBeVisible({ timeout: 30_000 });
     expect(page.url()).toMatch(/q=Pane/i);
   });

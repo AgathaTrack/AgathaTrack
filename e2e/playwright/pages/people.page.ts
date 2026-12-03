@@ -18,6 +18,7 @@ import {
   resolveVisibleSemanticsTextInput,
   semanticsByName,
   waitForFlutterRoutePattern,
+  waitForFlutterSemantics,
 } from '../support/flutter';
 import { readAccessTokenFromPage } from '../support/ui-auth';
 
@@ -119,7 +120,7 @@ export class PeoplePage {
   async expectLoaded(): Promise<void> {
     await dismissConsentBannerIfPresent(this.page);
     await waitForFlutterRoutePattern(this.page, /\/pc\/people(?:\?|$)/, 30_000);
-    await refreshFlutterAccessibility(this.page);
+    await waitForFlutterSemantics(this.page);
   }
 
   /** After save on People hub edit, the app returns here — not the `/pc/people` list. */
@@ -695,7 +696,7 @@ export class PeoplePage {
   // ── Add / edit form (from retired vet-form.page.ts) ─────────────────────
 
   async expectFormLoaded(): Promise<void> {
-    await refreshFlutterAccessibility(this.page);
+    await waitForFlutterSemantics(this.page);
     await this.page
       .getByLabel(/^Name$/i)
       .or(this.page.getByRole('textbox', { name: 'Name *' }))
