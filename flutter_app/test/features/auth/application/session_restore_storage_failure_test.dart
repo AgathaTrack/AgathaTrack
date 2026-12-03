@@ -30,7 +30,10 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('token-read failure resolves session restore signed out', () async {
-    final notifier = AuthNotifier(FakeAuthRepository(), _ThrowingSessionStore());
+    final notifier = AuthNotifier(
+      FakeAuthRepository(),
+      _ThrowingSessionStore(),
+    );
 
     await expectLater(notifier.sessionRestored, completes);
 
