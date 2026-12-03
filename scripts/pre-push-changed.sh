@@ -274,6 +274,7 @@ run_governance() {
   node --test scripts/e2e_debug_resolve.test.mjs
   node --test scripts/e2e_debug_status.test.mjs
   node --test scripts/babysit_merge_preflight.test.js
+  node --test scripts/babysit_merge_preflight_coordination.test.js scripts/universal_babysit_merge.test.js scripts/babysit_merge_gates_lib.test.js
   bash scripts/ci/check-uat-ssh-action-pin.sh
   bash scripts/ci/shellcheck-uat-deploy-scripts.sh
   bash scripts/ci/assert-prod-deploy-db-commands.sh

@@ -204,8 +204,8 @@ When all merge gates pass (autonomous-pr-policy §Merge gates), **always squash-
 |------|--------|
 | `0` | Proceed. An integration head (`cursor/*-integration-*`) may be `BEHIND` and still `MERGEABLE`; do not rebase it. |
 | `1` | **`--claim` holds the lease** when behind — action `rebase`: `./scripts/babysit_sync_base.sh --pr <url> --push` once, re-run CI, then review gate + merge **without** `--release` until squash. If **required CI is red** after that rebase, `--release` and return to §5; `--claim` again when green (policy §Merge coordination). Action `recheck_mergeable`: fetch `mergeable` again; do not rebase an integration head. |
-| `2` | Another PR holds `merge-lease` or FIFO yield — subscribe and wait; not a halt — **do not rebase**, even when behind on the base |
-| `3` | Halt (`do-not-merge` or error) |
+| `2` | Another PR holds `merge-lease` or FIFO yield, or this claim lost the lowest-number tie-break (its own label was removed) — subscribe and wait; not a halt — **do not rebase**, even when behind on the base |
+| `3` | Halt. `claim_unconfirmed` (the label was written but ownership was not confirmed, or a read failed; this run's own label was removed): re-run `--claim` once; if still `3`, comment and halt. **Never merge on an unconfirmed claim.** Also `do-not-merge` or an error. |
 | `4` | Integration head conflicts. One PR that merges the base into that head and resolves the conflict. Do not rebase. |
 
 Then sync, run the review gate, and merge:
@@ -214,7 +214,7 @@ Then sync, run the review gate, and merge:
 ./scripts/babysit_sync_base.sh --pr <url> --push    # when behind and the head is not an integration branch; skip if up to date (a push → wait for CI green)
 # Required CI red while holding merge-lease → --release, §5 fixes, --claim when green
 node scripts/babysit_pr_reviews.js gate --pr <url>  # last check before merge — after any push; exit 2 → --release, back to §2
-gh pr merge <url> --squash
+gh pr merge <url> --squash --match-head-commit <validated head sha>   # sha from `gh pr view <url> --json headRefOid`, after CI and the gate validated it; GitHub refuses if the head moved
 ./scripts/babysit_merge_preflight.sh --pr <url> --release
 gh pr view <url> --json state,mergedAt,mergeCommit
 ```

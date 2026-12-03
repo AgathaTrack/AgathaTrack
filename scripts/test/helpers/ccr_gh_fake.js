@@ -124,7 +124,7 @@ function buildPreflightFifoRoutes(slug, { subject = 7, competitor = 5, baseRef =
       headSha: shaCompetitor,
       mergeable: true,
     }),
-    [`api repos/${slug}/pulls?state=open&base=${baseRef}&per_page=50`]: [{ number: competitor }, { number: subject }],
+    [`api repos/${slug}/pulls?state=open&base=${baseRef}&per_page=100`]: [{ number: competitor }, { number: subject }],
     ...rollupRoutes(slug, shaSubject),
     ...rollupRoutes(slug, shaCompetitor),
   };
@@ -141,7 +141,8 @@ function buildPreflightClearRoutes(slug, { subject = 7, baseRef = 'release' } = 
       headSha: shaSubject,
       mergeable: true,
     }),
-    [`api repos/${slug}/pulls?state=open&base=${baseRef}&per_page=50`]: [],
+    [`api repos/${slug}/pulls?state=open&base=${baseRef}&per_page=100`]: [],
+    [`api repos/{owner}/{repo}/compare/${baseRef}...feature`]: { behind_by: 0 },
     ...rollupRoutes(slug, shaSubject),
   };
 }

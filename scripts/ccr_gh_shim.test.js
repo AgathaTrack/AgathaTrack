@@ -439,7 +439,7 @@ test('e2e: merge preflight fifo_yield through the CCR gh shim (exit 2, not 3)', 
   const result = runMergePreflight(work, routes, ['--json']);
   assert.notEqual(result.status, 3, result.stderr || result.stdout);
   assert.equal(result.status, 2, result.stderr);
-  const check = parseJsonDocument(result.stdout, 1);
+  const check = parseJsonDocument(result.stdout, 0);
   assert.equal(check.reason, 'fifo_yield');
 });
 
@@ -449,14 +449,27 @@ test('e2e: merge preflight clear through the CCR gh shim (exit 0)', { skip: skip
   const result = runMergePreflight(work, routes, ['--json']);
   assert.notEqual(result.status, 3, result.stderr || result.stdout);
   assert.equal(result.status, 0, result.stderr);
-  const check = parseJsonDocument(result.stdout, 1);
+  const check = parseJsonDocument(result.stdout, 0);
   assert.equal(check.reason, 'clear');
 });
 
 test('e2e: merge preflight --claim through the CCR gh shim', { skip: skipPreflightE2e }, () => {
   const { work } = syncBaseRepo();
+  // Confirmation (GH-04b): the PR must carry the label directly and appear as the sole holder.
   const routes = {
     ...buildPreflightClearRoutes(CHECKOUT_SLUG),
+    [`api repos/${CHECKOUT_SLUG}/pulls?state=open&base=release&per_page=100`]: [{ number: PR_SUBJECT }],
+    [`api repos/${CHECKOUT_SLUG}/pulls/${PR_SUBJECT}`]: {
+      number: PR_SUBJECT,
+      html_url: `https://github.com/${CHECKOUT_SLUG}/pull/${PR_SUBJECT}`,
+      base: { ref: 'release' },
+      head: { ref: 'feature', sha: 'sha-subject-7' },
+      labels: [{ name: 'merge-lease' }],
+      updated_at: new Date().toISOString(),
+      title: 'subject',
+      mergeable: true,
+    },
+    [`api repos/{owner}/{repo}/issues/${PR_SUBJECT}/labels?per_page=100`]: [{ name: 'merge-lease' }],
     ...labelPostRoute(PR_SUBJECT),
   };
   const result = runMergePreflight(work, routes, ['--claim', '--json']);
@@ -478,5 +491,6 @@ test('e2e: merge preflight --release through the CCR gh shim', { skip: skipPrefl
     released: true,
     already_absent: false,
     label: 'merge-lease',
+    outcome: 'lease_released',
   });
 });

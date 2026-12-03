@@ -30,6 +30,7 @@ node --test scripts/lib/env_proxy_agent_clis.test.js
 node --test scripts/uat_queue_runtime.test.js
 node --test scripts/uat_queue_sync.test.js
 node --test scripts/babysit_merge_preflight.test.js
+node --test scripts/babysit_merge_preflight_coordination.test.js scripts/universal_babysit_merge.test.js scripts/babysit_merge_gates_lib.test.js
 node --test scripts/uat_coordinator_payload.test.js
 node --test scripts/ci/evaluate-uat-promote-hold.test.js
 node --test scripts/ci/resolve-promote-commit-sha.test.js

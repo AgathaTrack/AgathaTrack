@@ -173,24 +173,46 @@ When another PR holds `merge-lease`, do **not** `--push` in §0–§5; wait (pre
 
 ## Merge coordination
 
-Serialize merge attempts when multiple PRs reach the CI gate at the same time. Does not eliminate all rebases; reduces thundering-herd rebase + CI churn.
+Serialize merge attempts when several PRs reach the merge step together. This reduces rebase and CI churn. It is a cooperative lock built on the `merge-lease` label, not an atomic one; §Residual limits lists what it does not prevent. There is no merge queue and no other locking service.
 
-**Evaluation order (preflight library):** `merge-lease` and FIFO **before** `behind_base`. A PR that is behind its base **while another PR holds the lease** exits `2` (wait) — **not** `1` (rebase). Rebases while blocked on a lease are what cause every waiter to hit exit `1` together after a merge and restart full CI in parallel.
+**Remote before local (GH-04b).** `babysit_merge_preflight` decides in this order and never touches the working tree: do-not-merge → integration conflict → `merge-lease` held → FIFO yield → behind base. Behind base comes from the REST compare endpoint (`behind_by`). The preflight never fetches, checks out, rebases or reads the worktree, so a PR that must wait cannot hit a local sync failure. Exit `2` is an expected wait, not a sync failure. Evaluation order is unchanged: lease and FIFO are decided before `behind_base`.
 
-**Lease covers rebase + CI + merge:** Always run `--claim` first at §7. When behind and no waiter ahead, `--claim` adds `merge-lease` and may still exit `1` — the holder rebases once, waits for CI, runs the review gate, and merges **without** `--release` until squash succeeds. Other PRs stay on exit `2` until the holder releases.
+**Claim and confirmation.** `--claim` adds `merge-lease` through the REST issue-labels API, then reads this PR's labels directly and re-lists open PRs on the base (up to 100). A successful POST is not ownership. The claim is confirmed only when this PR carries the label, appears in the holder list, and is the lowest-numbered holder. Confirmation re-reads a bounded number of times (`MERGE_PREFLIGHT_CONFIRM_ATTEMPTS`, default 3).
 
-| When | Command |
-|------|---------|
-| Before merge (babysit+ §7) | `./scripts/babysit_merge_preflight.sh --pr <url> --claim` |
-| `--claim` exit `0` | Up to date on the base; proceed to review gate and merge |
-| `--claim` exit `1` (`behind_base` or `integration_mergeability_unknown`) | Lease held — `./scripts/babysit_sync_base.sh --pr <url> --push` once when action is `rebase` (not on an integration head); re-run CI if checks re-trigger; then review gate and merge. Do **not** release the lease between rebase and green required CI + merge except when required CI fails (next row). `recheck_mergeable`: refresh `mergeable`; do not rebase an integration head. |
-| Required CI red while this PR holds `merge-lease` (after §7 rebase or while merging) | `./scripts/babysit_merge_preflight.sh --pr <url> --release`; fix in babysit+ §5; `--claim` again when required CI is green |
-| Preflight exit `2` (wait) | Another PR holds `merge-lease` or FIFO yield — subscribe (`cursor-subscriptions` → `subscribe_github_pr` on lease holder or `subscribe_github_ci` on base) and wait; not a halt — **do not rebase** |
-| Preflight exit `4` (integration conflict) | One PR that merges the base into the integration head and resolves the conflict. Do not rebase. |
-| After successful merge | `./scripts/babysit_merge_preflight.sh --pr <url> --release` (no-op if PR closed) |
-| Stale lease (≥45 min default, holder idle) | `--claim --force` — default should stay **longer than a full CI run** under the lease; tune `MERGE_PREFLIGHT_LEASE_STALE_MINUTES` if merges routinely exceed 45 min |
+| Claim exit | Meaning | Lease |
+|------------|---------|-------|
+| `0` | Clear, confirmed (a label already on this PR is confirmed, not claimed) | Held; this run releases it only if it added the label |
+| `1` | Behind base, confirmed. Hold through the one rebase. | Held; same ownership rule as `0` |
+| `2` | Another PR holds the lease, FIFO yield, or this claim lost the tie-break (`concurrent_claim_lost`) | This run's label removed |
+| `3` | `claim_unconfirmed` after bounded attempts, or a GitHub or authentication failure during the claim | This run's label removed; never merge |
+| `4` | Integration head conflicts with its base | Not claimed |
 
-Script: `scripts/babysit_merge_preflight.sh` — `merge-lease` label mutex + FIFO yield when base was updated within 10 minutes and a lower-numbered green PR exists on the same base. After `--claim` POST, the script re-lists open PRs on the base; if multiple carry `merge-lease`, the **lowest PR number keeps the label** and others release theirs (exit `2`). `isPrCiGreen` accepts native `gh` rollup (`status` + `conclusion`) and GraphQL/shim `state`. Env: `MERGE_PREFLIGHT_BASE_HOT_MINUTES`, `MERGE_PREFLIGHT_LEASE_STALE_MINUTES`. Claim and release add or remove that label with the REST issue-labels API (`POST` / `DELETE /repos/{owner}/{repo}/issues/{n}/labels`). That path is this checkout. A pull or issue URL for a different repository is rejected (exit 3) before any label change. Release succeeds when the label is already absent, including after the PR is closed. Do not switch the mutation back to `gh pr edit`: that command fetches org team `login`, `name`, and `slug` (and Projects fields) before it edits, and a `repo`-only token fails the fetch. The script would then exit `3`, which babysit treats as a halt, on a preflight that had already evaluated clear.
+Ownership: a run removes only a label it added itself. A label already on the PR before the claim is confirmed but not owned (`owned: false`), so the claiming run never removes it. Explicit `--release` on a PR remains unconditional, as before. Release is idempotent, and a label already absent is success.
+
+**Stale holders (policy unchanged).** A holder whose PR `updatedAt` is at least `MERGE_PREFLIGHT_LEASE_STALE_MINUTES` old (default 45) is reported as a diagnostic: `lease_stale` on the wait, and `stale_holder` when a forced claim loses to it. Takeover still needs an explicit `--claim --force`. A stale holder with a lower number still wins the tie-break, so an operator releases it deliberately. No heartbeat and no automatic stealing.
+
+**Universal Babysit `--merge` (GH-04b).** Ordinary remediation (sync, triage, fixes, pre-push, push, CI wait) never claims the lease, and a merge run never rebases during remediation. Final merge preparation starts only once the PR is otherwise eligible (review threads resolved and the gate passed):
+
+1. **Claim** (above). Exit `2` ends the run with `merge_lease_wait`, exit `0`, and nothing else done. Exits `3` and `4` stop the run.
+2. **One final sync under the lease** when behind: `babysit_sync_base.sh --pr --push`. Integration heads are not rebased. A mergeable integration release merges while behind.
+3. **Required CI on the revision being merged.** Every check must pass. Pending waits up to `MERGE_CI_TIMEOUT_MIN` (default 30). Red releases the lease and stops the run (`required_ci_failed`); remediation belongs to the operator or `/babysit-plus`.
+4. **Review gate** (`babysit_pr_reviews.js gate`). Exit `2` releases the lease and returns to triage in the loop (`review_gate_failed`).
+5. **Recheck** (`babysit_merge_preflight --recheck --expect-sha <validated head>`). The PR must be open and not a draft, carry no `do-not-merge`, have its head equal to the validated SHA (`superseded_revision` otherwise), hold its own label as the lowest holder (`merge_lease_held` otherwise), and be `MERGEABLE`.
+6. **Synchronous squash merge pinned to the validated SHA**: `PUT /pulls/{n}/merge` with `sha`. A `409` means the head moved (`superseded_revision`, back to triage).
+7. **Observe `merged == true`** before reporting success. A lost response still counts if GitHub recorded the merge. Only then release the lease (`merge_completed`).
+
+Every stop releases a lease this run confirmed. An EXIT, INT or TERM trap does this, so an interrupted run does not hold the lease. A SIGKILL cannot run the trap; the lease then ages into the stale-holder case above. Universal Babysit no longer uses `gh pr merge --auto`, which completes asynchronously and cannot hold the lease through completion.
+
+**Driver contract.** `/babysit-plus` §7 follows the same contract: `--claim`, one sync when `1`, required CI, review gate, merge pinned to the validated head with `gh pr merge --match-head-commit`, observe `MERGED`, then `--release`. The Execute-plan v2 merge engine does not use this lease (architectural input to #2919).
+
+**Outcomes.** `BABYSIT_OUTCOME` lines from `universal_babysit.sh` and the `outcome`/`reason` fields of preflight JSON use these names: `merge_lease_wait` (`merge_lease_held`, with `holder`), `claim_unconfirmed`, `concurrent_claim_lost`, `fifo_yield`, `integration_conflict`, `obsolete_pr`, `superseded_revision`, `required_ci_failed`, `ci_timeout`, `review_gate_failed`, `merge_api_failed`, `merge_unobserved`, `merge_completed` and `lease_released`.
+
+**Residual limits (cooperative lock).**
+- Labels are not an atomic lock. Two claimants can each see only themselves in the window between a POST and the re-list. The lowest-number rule decides the next evaluation, and the recheck before merge re-evaluates ownership. This narrows the race and does not remove it.
+- Holder lists are read as the 100 most recent open PRs per base. A PR outside that window is `claim_unconfirmed`, which fails closed.
+- Staleness depends on the holder PR's `updatedAt`. CI that runs without PR activity can look stale. The result is diagnostic only.
+- The merge-time CI check requires every check on the PR to pass, which is stricter than required checks alone.
+- A SIGKILL during the lease leaves the label until the stale-holder decision.
 
 ## CI cost (Actions minutes)
 
@@ -206,7 +228,7 @@ Linux runner usage scales with **open PR count**, **pushes per PR**, and **jobs 
 
 See [pr-review-cost-efficiency.md](./pr-review-cost-efficiency.md) § GitHub Actions minutes.
 
-**§0–§5 sync:** `--check` at preflight and before push; `--push` only per §Proactive base sync exceptions (not on `cursor/*-integration-*`). **§7:** `--claim` → one `--push` rebase if needed (skip on an integration head) → required CI green (release lease if red) → review `gate` → `gh pr merge` → `--release`. A `MERGEABLE` integration release squash-merges while `BEHIND`.
+**§0–§5 sync:** `--check` at preflight and before push; `--push` only per §Proactive base sync exceptions (not on `cursor/*-integration-*`). **§7:** `--claim` → one `--push` rebase if needed (skip on an integration head) → required CI green (release lease if red) → review `gate` → `--recheck --expect-sha` → `gh pr merge --match-head-commit` → observe `MERGED` → `--release`. A `MERGEABLE` integration release squash-merges while `BEHIND`.
 
 ---
 
@@ -370,14 +392,15 @@ Run merge coordination first (§Merge coordination):
 
 ```bash
 ./scripts/babysit_merge_preflight.sh --pr <url> --claim
-# Exit 2 → wait (do not rebase). Exit 1 after --claim → lease held; rebase once below, then merge without releasing until squash succeeds.
+# Exit 2 → wait (do not rebase; no lease held). Exit 3 → claim_unconfirmed or error: halt, re-run --claim once, never merge unconfirmed. Exit 1 after --claim → lease held; rebase once below.
 # Integration head (`cursor/*-integration-*`): do not --push; MERGEABLE while BEHIND is OK. Exit 4 → merge base into release.
 ./scripts/babysit_sync_base.sh --pr <url> --push    # when action rebase and head is not an integration release; skip if up to date
 # Required CI red while holding merge-lease → --release, §5 fixes, --claim when green (§Merge coordination)
 node scripts/babysit_pr_reviews.js gate --pr <url>  # must exit 0 — after the last push; 2 → release the lease, back to triage
-gh pr merge <url> --squash
-./scripts/babysit_merge_preflight.sh --pr <url> --release
-gh pr view <url> --json state,mergedAt,mergeCommit
+./scripts/babysit_merge_preflight.sh --pr <url> --recheck --expect-sha <validated head>   # exit 0 → merge; 2 → lease not ours; 1 → superseded or not mergeable
+gh pr merge <url> --squash --match-head-commit <validated head>   # synchronous; the head sha comes from gh pr view <url> --json headRefOid after the gate
+gh pr view <url> --json state,mergedAt,mergeCommit               # must show MERGED before the lease is released
+./scripts/babysit_merge_preflight.sh --pr <url> --release        # after MERGED, or on any stop that holds the lease
 ```
 
 Verify merge commit is ancestor of `origin/<base_branch>` before next phase.
