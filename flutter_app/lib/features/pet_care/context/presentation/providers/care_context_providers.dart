@@ -41,6 +41,10 @@ Future<void> _ensureCareContextAuthReady(Ref ref) async {
   }
 }
 
+/// Shared session-bootstrap gate for care-context HTTP (calendar, away hub, etc.).
+Future<void> ensureCareContextAuthReady(Ref ref) =>
+    _ensureCareContextAuthReady(ref);
+
 final careContextRepositoryProvider = Provider<CareContextRepository>(
   (ref) =>
       CareContextRepositoryImpl(ref.watch(careContextRemoteDataSourceProvider)),

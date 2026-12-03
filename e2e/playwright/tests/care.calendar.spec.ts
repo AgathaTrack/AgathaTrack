@@ -161,7 +161,7 @@ test.describe('Care calendar @care', () => {
       await expect(dayCell).toBeVisible({ timeout: 60_000 });
       await expect(async () => {
         await refreshFlutterAccessibility(page);
-        await expect(dayCell).toContainText(
+        await expect(dayCell).toHaveAccessibleName(
           /away plan window|période d'absence/i,
         );
       }).toPass({ timeout: 60_000 });
