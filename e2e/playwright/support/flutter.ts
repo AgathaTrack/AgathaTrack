@@ -134,14 +134,15 @@ export async function waitForFlutterRoute(page: Page, path: string): Promise<voi
  * The placeholder button is positioned off-screen; click it via the DOM.
  */
 export async function enableFlutterAccessibility(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const placeholder =
-      document.querySelector('flt-semantics-placeholder') ??
-      document.querySelector('flt-glass-pane')?.shadowRoot?.querySelector('flt-semantics-placeholder');
-    if (placeholder instanceof HTMLElement) {
-      placeholder.click();
+  const tree = page.locator('flt-semantics-host flt-semantics').first();
+  const placeholder = page.locator('flt-semantics-placeholder');
+  // On a fresh navigation, Flutter may still be mounting the first route.
+  await placeholder.or(tree).first().evaluate((element) => {
+    if (element instanceof HTMLElement && element.matches('flt-semantics-placeholder')) {
+      element.click();
     }
   });
+  await tree.waitFor({ state: 'attached' });
   await page.waitForTimeout(500);
 }
 

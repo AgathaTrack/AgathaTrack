@@ -75,8 +75,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   AuthNotifier(this._authRepository, this._sessionStore)
     : super(const AuthState()) {
-    _loadSavedSession();
+    sessionRestored = _loadSavedSession();
   }
+
+  /// Completes once the initial saved-session lookup has settled.
+  late final Future<void> sessionRestored;
 
   Future<void> _loadSavedSession() async {
     if (kIsWeb) {

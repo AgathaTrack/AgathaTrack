@@ -92,7 +92,7 @@ test.describe('People core journeys @people', () => {
     await page.goto(flutterGotoUrl(`/pc/people?q=Pane&filter=professionals`));
     await page.goto(flutterGotoUrl(`/pc/people/${contactId}?q=Pane`));
 
-    const people = new PeoplePage(page);
+    await refreshFlutterAccessibility(page);
     await expect(page.getByText('Pane Vet').first()).toBeVisible({ timeout: 30_000 });
     expect(page.url()).toMatch(/q=Pane/i);
   });
