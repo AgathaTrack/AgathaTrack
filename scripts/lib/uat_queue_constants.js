@@ -2,6 +2,13 @@
 
 /** Marker wrapping canonical JSON ledger on the coordination issue. */
 const STATE_MARKER = '<!-- uat-queue-state:v1 -->';
+/**
+ * True when a comment IS the ledger (marker first). A comment that merely quotes the marker, such as an
+ * agent note, must never be read as, or overwritten as, the ledger.
+ */
+function isStateMarkerComment(body) {
+  return typeof body === 'string' && body.startsWith(STATE_MARKER);
+}
 
 /** Entry states (see docs/agent-efficiency/uat-coordinator-plan.md). */
 const ENTRY_STATES = new Set([
@@ -29,4 +36,5 @@ module.exports = {
   DEFAULT_WATCHER_LEASE_MINUTES,
   ENTRY_STATES,
   STATE_MARKER,
+  isStateMarkerComment,
 };

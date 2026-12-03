@@ -9,6 +9,7 @@ const { resolveRepository } = require('./execute_plan_project');
 const {
   COORDINATION_ISSUE_NUMBER,
   STATE_MARKER,
+  isStateMarkerComment,
 } = require('./uat_queue_constants');
 const {
   UatQueueError,
@@ -66,7 +67,7 @@ async function loadStateFromIssue(issueNumber, token) {
 
   const markerComment = [...comments]
     .reverse()
-    .find((comment) => comment.body?.includes(STATE_MARKER));
+    .find((comment) => isStateMarkerComment(comment.body));
 
   if (!markerComment) {
     return {
@@ -225,6 +226,7 @@ async function saveStateToIssue(issueNumber, state, token, commentId = null) {
       marker: STATE_MARKER,
       body,
       token: authToken,
+      match: (comment) => isStateMarkerComment(comment.body),
     });
   }
 
@@ -239,7 +241,7 @@ async function removeOtherMarkerComments(owner, repo, issueNumber, token, keepId
     return;
   }
   const extras = comments.filter(
-    (comment) => comment.id !== keepId && comment.body?.includes(STATE_MARKER),
+    (comment) => comment.id !== keepId && isStateMarkerComment(comment.body),
   );
   for (const comment of extras) {
     try {
