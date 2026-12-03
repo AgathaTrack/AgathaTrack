@@ -159,7 +159,12 @@ test.describe('Care calendar @care', () => {
         `[flt-semantics-identifier="care_calendar_day_${today}"]`,
       );
       await expect(dayCell).toBeVisible({ timeout: 60_000 });
-      await expect(dayCell).toContainText(/away plan window|période d'absence/i);
+      await expect(async () => {
+        await refreshFlutterAccessibility(page);
+        await expect(dayCell).toContainText(
+          /away plan window|période d'absence/i,
+        );
+      }).toPass({ timeout: 60_000 });
     } finally {
       await withCareClock(null, page);
     }
