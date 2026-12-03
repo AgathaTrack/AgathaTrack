@@ -22,6 +22,7 @@ const { shouldWakeFromEvent } = require('../../scripts/issue_pipeline_v2_event_w
 
 const OWNER = 'KanopeeKa';
 const REPO = 'AgathaTrack';
+const REPO_FULL_NAME = `${OWNER}/${REPO}`;
 
 // ---------- fixtures -------------------------------------------------------
 
@@ -453,18 +454,41 @@ function stubSyncDeployResult(t) {
 
 // ---------- 6. GH-03b wake compatibility -----------------------------------
 
-test('GH-03b compatibility: a controlled no-op resolves (green run) and the merged-PR wake gate still proceeds', async (t) => {
+test('GH-03b compatibility: a controlled no-op resolves (green run); the merged-PR wake is the merge handler completion', async (t) => {
   captureQueue(t);
   const { io } = makeIo({ kinds: { 2913: 'pull_request' } });
   const result = await handleMergedPr(mergeArgs('Refs #2913', io));
   assert.equal(result.skipped, true, 'no-op returns normally; it does not fail the merge-handler step');
 
-  const wake = shouldWakeFromEvent({
+  // PIPE-V2-D-WAKE-001: the pipeline wakes on the handler's completion, not on pull_request.
+  const handlerRun = shouldWakeFromEvent({
+    eventName: 'workflow_run',
+    payload: {
+      action: 'completed',
+      repository: { full_name: REPO_FULL_NAME },
+      workflow_run: {
+        name: 'Agent PR merge handler',
+        path: '.github/workflows/issue-agent-pr-merge.yml',
+        event: 'workflow_dispatch',
+        head_branch: 'main',
+        conclusion: 'success',
+        repository: { full_name: REPO_FULL_NAME },
+        head_repository: { full_name: REPO_FULL_NAME },
+      },
+    },
+    engineLogins: [],
+    agentActsAs: [],
+    repository: REPO_FULL_NAME,
+  });
+  assert.equal(handlerRun.proceed, true, 'a successful merge-handler run reconciles the board');
+  assert.equal(handlerRun.reason, 'merge-handler-success');
+
+  const directPr = shouldWakeFromEvent({
     eventName: 'pull_request',
     payload: { pull_request: { merged: true } },
     engineLogins: [],
     agentActsAs: [],
   });
-  assert.equal(wake.proceed, true, 'the reconciliation wake is independent of the handler outcome');
-  assert.equal(wake.reason, 'pr-merged');
+  assert.equal(directPr.proceed, false, 'a direct pull_request wake is retired');
+  assert.equal(directPr.reason, 'pr-event-retired');
 });
