@@ -4,6 +4,12 @@
 # Integrates with existing babysit infrastructure
 # Handles: review collection, conflict resolution, CI fixing, merging
 # Usage: ./scripts/universal_babysit.sh --pr <number|url> [--merge] [--dry-run] [--model composer-2.5]
+#
+# --merge (GH-04b): ordinary remediation never rebases and never holds merge-lease. Final merge preparation
+# (merge_coordinated) claims merge-lease only once the PR is otherwise eligible, syncs once under the lease,
+# waits for required CI and the review gate on that revision, rechecks state, revision and lease ownership,
+# then merges synchronously with the validated head SHA and observes MERGED before releasing the lease.
+# Without --merge the run never claims the lease and never merges.
 
 REPO_ROOT=$(git rev-parse --show-toplevel)
 if [[ -n "${GITHUB_REPOSITORY:-}" ]]; then
@@ -27,7 +33,7 @@ PR_DATA=""
 MERGE_AFTER_FIX=false
 DRY_RUN=false
 MODEL="composer-2.5"
-MAX_ITERATIONS=10
+MAX_ITERATIONS="${MAX_ITERATIONS:-10}"
 ITERATION=0
 FIXES_APPLIED=0
 # Base sync retry budget (GH-04a): only transient sync failures are retried, this many extra times.
@@ -35,6 +41,15 @@ SYNC_RETRY_BUDGET="${SYNC_RETRY_BUDGET:-2}"
 SYNC_RETRY_SLEEP="${SYNC_RETRY_SLEEP:-20}"
 SYNC_FAILURE_CLASS=""
 SYNC_FAILURE_RC=0
+# Final merge preparation (GH-04b). LEASE_OWNED is true only while this run holds a lease it confirmed itself.
+MERGE_PREFLIGHT="$REPO_ROOT/scripts/babysit_merge_preflight.sh"
+MERGE_CI_TIMEOUT_MIN="${MERGE_CI_TIMEOUT_MIN:-30}"
+MERGE_CI_INTERVAL_SEC="${MERGE_CI_INTERVAL_SEC:-30}"
+LEASE_OWNED=false
+# merge_coordinated return codes (main() branches on them).
+MERGE_RETURN_DONE=0
+MERGE_RETURN_WAIT=2
+MERGE_RETURN_REMEDIATE=10
 
 # Color codes
 RED='\033[0;31m'
@@ -170,9 +185,10 @@ outcome_line() {
 MERGE_PREFLIGHT_RC=0
 merge_preflight_decision() {
   [[ -f "$REPO_ROOT/scripts/babysit_merge_preflight.sh" ]] || return 0
-  local rc=0
-  "$REPO_ROOT/scripts/babysit_merge_preflight.sh" --pr "$PR_NUMBER" >/dev/null 2>&1 || rc=$?
+  local rc=0 preflight_json=""
+  preflight_json=$("$REPO_ROOT/scripts/babysit_merge_preflight.sh" --pr "$PR_NUMBER" --json 2>/dev/null) || rc=$?
   MERGE_PREFLIGHT_RC=$rc
+  MERGE_LEASE_HOLDER=$(echo "$preflight_json" | jq -r '.lease_holder.number // empty' 2>/dev/null | head -1)
   case "$rc" in
     0|1) return 0 ;;
     2) return 2 ;;
@@ -222,7 +238,7 @@ sync_with_retry() {
       return 0
     fi
     if [[ "$SYNC_FAILURE_CLASS" == merge_lease_wait ]]; then
-      outcome_line merge_lease_wait merge_lease_wait 0
+      merge_outcome merge_lease_wait merge_lease_held "" ",\"holder\":${MERGE_LEASE_HOLDER:-null}"
       exit 0
     fi
     [[ -n "$SYNC_FAILURE_CLASS" ]] || SYNC_FAILURE_CLASS=unexpected
@@ -250,6 +266,12 @@ sync_base() {
       SYNC_FAILURE_RC=$MERGE_PREFLIGHT_RC
       echo -e "${RED}Merge preflight returned exit $MERGE_PREFLIGHT_RC; not syncing${NC}"
       return 1
+    fi
+    if [[ "$MERGE_AFTER_FIX" == true ]]; then
+      # GH-04b: a merge run rebases once, under merge-lease, in merge_coordinated. Ordinary remediation
+      # on a behind branch does not rebase, push or hold the lease.
+      echo -e "${YELLOW}  Merge run: base sync deferred to final merge preparation (rebase once, under merge-lease)${NC}"
+      return 0
     fi
   fi
   echo -e "${YELLOW}Syncing with base branch...${NC}"
@@ -611,42 +633,231 @@ wait_for_ci() {
   return 1
 }
 
-# Merge PR
-merge_pr() {
-  echo -e "${YELLOW}Attempting to merge PR...${NC}"
-  
-  local is_draft=$(echo "$PR_DATA" | jq -r '.isDraft // false')
-  local mergeable=$(echo "$PR_DATA" | jq -r '.mergeable // "UNKNOWN"')
-  local merge_state=$(echo "$PR_DATA" | jq -r '.mergeStateStatus // "UNKNOWN"')
-  
-  if [[ "$is_draft" == "true" ]]; then
-    echo "  PR is draft, marking ready for review"
-    if [[ "$DRY_RUN" == false ]]; then
-      gh pr ready "$PR_NUMBER" --repo "$GH_REPO"
-    else
-      echo "  [DRY RUN] Would mark PR as ready"
-    fi
-    return 1
+
+# ---------------------------------------------------------------------------
+# Final merge preparation (GH-04b). Merge runs only, and the only code path here that claims merge-lease.
+# Order: claim (eligibility + confirmed ownership) -> one final sync under the lease when behind ->
+# required CI on that revision -> review gate -> recheck (state, revision, lease, mergeability) ->
+# synchronous squash merge pinned to the validated SHA -> observe MERGED -> release.
+# Every stop releases a lease this run confirmed itself. Never releases a label it did not add.
+# ---------------------------------------------------------------------------
+
+# Outcome line for a merge decision. Arguments: outcome, class, sha, optional extra JSON members (leading comma).
+merge_outcome() {
+  local outcome="$1" class="$2" sha="${3:-}" extra="${4:-}"
+  if [[ -z "$sha" ]]; then
+    sha=$(echo "$PR_DATA" | jq -r '.headRefOid // ""' 2>/dev/null || true)
   fi
-  
-  if [[ "$mergeable" != "MERGEABLE" ]]; then
-    echo -e "  ${RED}PR not mergeable: $mergeable / $merge_state${NC}"
-    return 1
-  fi
-  
-  if [[ "$DRY_RUN" == false ]]; then
-    echo "  Merging PR..."
-    if gh pr merge "$PR_NUMBER" --repo "$GH_REPO" --squash --auto; then
-      echo -e "  ${GREEN}PR merged successfully${NC}"
-      return 0
-    else
-      echo -e "  ${RED}Merge failed${NC}"
-      return 1
-    fi
-  else
-    echo "  [DRY RUN] Would merge PR"
+  echo "BABYSIT_OUTCOME {\"outcome\":\"$outcome\",\"pr\":$PR_NUMBER,\"sha\":\"$sha\",\"class\":\"$class\",\"attempts\":0$extra}"
+}
+
+# Release the lease only when this run confirmed it (LEASE_OWNED). Idempotent; a label already absent is fine.
+release_lease_if_owned() {
+  [[ "$LEASE_OWNED" == true ]] || return 0
+  if "$MERGE_PREFLIGHT" --pr "$PR_NUMBER" --release >/dev/null; then
+    LEASE_OWNED=false
+    echo "  merge-lease released"
     return 0
   fi
+  echo -e "${RED}  merge-lease release failed; check the merge-lease label on PR #$PR_NUMBER${NC}" >&2
+  return 1
+}
+
+# Runs on every exit, including interruption: a confirmed lease never outlives this process.
+on_exit_release_lease() {
+  release_lease_if_owned || true
+}
+
+# Observe the merged state. A merge request whose response was lost is still a merge if GitHub recorded it.
+merged_observed() {
+  local attempt merged
+  for attempt in 1 2 3 4 5; do
+    merged=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER" --jq '.merged' 2>/dev/null || echo unknown)
+    if [[ "$merged" == true ]]; then
+      return 0
+    fi
+    sleep "${MERGE_OBSERVE_SLEEP:-2}"
+  done
+  return 1
+}
+
+# Sync once under the lease. Permanent and transient failures are classified by babysit_sync_base.sh.
+final_sync_for_merge() {
+  local sync_out rc=0
+  sync_out=$("$REPO_ROOT/scripts/babysit_sync_base.sh" --pr "$PR_NUMBER" --push 2>&1) || rc=$?
+  echo "$sync_out"
+  if [[ $rc -eq 0 ]]; then
+    return 0
+  fi
+  SYNC_FAILURE_RC=$rc
+  SYNC_FAILURE_CLASS=$(echo "$sync_out" | sed -n 's/.*failure_class=\([a-z_]*\).*/\1/p' | tail -1)
+  return 1
+}
+
+# Returns MERGE_RETURN_DONE (merged and observed), MERGE_RETURN_WAIT (another PR holds the lease),
+# MERGE_RETURN_REMEDIATE (new revision or review findings: the loop may triage again), or 1 (stop).
+merge_coordinated() {
+  local claim_out claim_rc=0 claimed owned reason holder expect_sha="" waited=0 step
+  local ci_out ci_rc head ci_state gate_rc=0 check_out check_rc=0 check_reason merge_out merge_rc=0
+
+  # 1. Claim. Exit 0 clear, 1 behind (lease held through the rebase), 2 wait, 3 unconfirmed or halt, 4 integration conflict.
+  claim_out=$("$MERGE_PREFLIGHT" --pr "$PR_NUMBER" --claim --json) || claim_rc=$?
+  # jq prints nothing (and exits 0) for empty input, so every field needs an explicit default.
+  claimed=$(echo "$claim_out" | jq -r '.claimed // false' 2>/dev/null | head -1)
+  owned=$(echo "$claim_out" | jq -r '.owned // false' 2>/dev/null | head -1)
+  reason=$(echo "$claim_out" | jq -r '.reason // .claim_result // "unknown"' 2>/dev/null | head -1)
+  [[ -n "$claimed" ]] || claimed=false
+  [[ -n "$owned" ]] || owned=false
+  [[ -n "$reason" ]] || reason=unknown
+
+  case "$claim_rc" in
+    0 | 1)
+      if [[ "$claimed" != true ]]; then
+        echo -e "${RED}  claim did not confirm ownership; not merging${NC}"
+        merge_outcome claim_unconfirmed claim_unconfirmed
+        return 1
+      fi
+      if [[ "$owned" == true ]]; then
+        LEASE_OWNED=true
+      fi
+      echo -e "${GREEN}  merge-lease confirmed ($reason)${NC}"
+      if [[ "$claim_rc" -eq 1 ]]; then
+        echo -e "${YELLOW}  behind base: one final sync under merge-lease${NC}"
+        if ! final_sync_for_merge; then
+          stop_for_sync_failure 1
+        fi
+        expect_sha=$(git rev-parse HEAD)
+      fi
+      ;;
+    2)
+      holder=$(echo "$claim_out" | jq -r '.lease_holder.number // empty' 2>/dev/null)
+      echo -e "${YELLOW}Another PR holds merge-lease (PR #${holder:-unknown}); waiting, not rebasing${NC}"
+      merge_outcome merge_lease_wait merge_lease_held "" ",\"holder\":${holder:-null}"
+      return "$MERGE_RETURN_WAIT"
+      ;;
+    *)
+      echo -e "${RED}  merge preparation stopped (exit $claim_rc): $reason${NC}"
+      if [[ "$reason" == unknown ]]; then
+        merge_outcome merge_api_failed api_failure
+      else
+        merge_outcome "$reason" "$reason"
+      fi
+      return 1
+      ;;
+  esac
+
+  # 2. Required CI on the revision being merged. Pending (or no checks registered yet) waits, bounded.
+  step=$(( MERGE_CI_INTERVAL_SEC > 0 ? MERGE_CI_INTERVAL_SEC : 1 ))
+  while :; do
+    ci_rc=0
+    ci_out=$("$MERGE_PREFLIGHT" --pr "$PR_NUMBER" --ci-state --json) || ci_rc=$?
+    if [[ -z "$ci_out" || $ci_rc -eq 3 ]]; then
+      echo -e "${RED}  CI state unreadable; not merging${NC}"
+      release_lease_if_owned
+      merge_outcome merge_api_failed api_failure
+      return 1
+    fi
+    head=$(echo "$ci_out" | jq -r '.head_sha // ""')
+    ci_state=$(echo "$ci_out" | jq -r '.ci // "pending"')
+    if [[ -z "$expect_sha" ]]; then
+      expect_sha="$head"
+    fi
+    if [[ "$head" != "$expect_sha" ]]; then
+      echo -e "${YELLOW}  PR head moved to ${head:0:12} after validation; not merging this revision${NC}"
+      release_lease_if_owned
+      merge_outcome superseded_revision superseded_revision "$head"
+      return "$MERGE_RETURN_REMEDIATE"
+    fi
+    case "$ci_state" in
+      green)
+        echo -e "${GREEN}  required CI green on ${head:0:12}${NC}"
+        break
+        ;;
+      red)
+        echo -e "${RED}  required CI red on ${head:0:12}; lease released, not merging${NC}"
+        echo "$ci_out" | jq -r '.failing[]?' | sed 's/^/    failing: /'
+        release_lease_if_owned
+        merge_outcome required_ci_failed required_ci_failed "$head"
+        return 1
+        ;;
+      *)
+        if (( waited >= MERGE_CI_TIMEOUT_MIN * 60 )); then
+          echo -e "${RED}  required CI still pending after ${MERGE_CI_TIMEOUT_MIN} min; lease released${NC}"
+          release_lease_if_owned
+          merge_outcome ci_timeout ci_timeout "$head"
+          return 1
+        fi
+        sleep "$MERGE_CI_INTERVAL_SEC"
+        waited=$(( waited + step ))
+        ;;
+    esac
+  done
+
+  # 3. Review gate on the same revision. Exit 0 or 3 (Copilot unavailable with nothing unresolved) passes.
+  gate_rc=0
+  node "$REPO_ROOT/scripts/babysit_pr_reviews.js" gate --pr "$PR_NUMBER" >/dev/null || gate_rc=$?
+  case "$gate_rc" in
+    0 | 3) ;;
+    2)
+      echo -e "${YELLOW}  unresolved review threads; lease released, back to triage${NC}"
+      release_lease_if_owned
+      merge_outcome review_gate_failed review_gate_failed "$expect_sha"
+      return "$MERGE_RETURN_REMEDIATE"
+      ;;
+    *)
+      echo -e "${RED}  review gate error (exit $gate_rc); not merging${NC}"
+      release_lease_if_owned
+      merge_outcome review_gate_error review_gate_error "$expect_sha"
+      return 1
+      ;;
+  esac
+
+  # 4. Recheck immediately before merging: PR state, revision, lease ownership and mergeability.
+  check_out=$("$MERGE_PREFLIGHT" --pr "$PR_NUMBER" --recheck --expect-sha "$expect_sha" --json) || check_rc=$?
+  check_reason=$(echo "$check_out" | jq -r '.reason // "unknown"' 2>/dev/null || echo unknown)
+  if [[ $check_rc -ne 0 ]]; then
+    echo -e "${RED}  recheck failed (exit $check_rc): $check_reason; not merging${NC}"
+    release_lease_if_owned
+    merge_outcome "$check_reason" "$check_reason" "$expect_sha"
+    case "$check_rc" in
+      2) return "$MERGE_RETURN_WAIT" ;;
+      *)
+        if [[ "$check_reason" == superseded_revision ]]; then
+          return "$MERGE_RETURN_REMEDIATE"
+        fi
+        return 1
+        ;;
+    esac
+  fi
+
+  # 5. Synchronous squash merge pinned to the validated SHA (GitHub refuses if the head moved).
+  merge_out=$(gh api --method PUT "repos/$GH_REPO/pulls/$PR_NUMBER/merge" -f merge_method=squash -f sha="$expect_sha" 2>&1) || merge_rc=$?
+  if [[ $merge_rc -ne 0 ]] && ! merged_observed; then
+    echo -e "${RED}  merge request failed: $merge_out${NC}"
+    release_lease_if_owned
+    if echo "$merge_out" | grep -qiE 'HTTP 409|does not match|modified'; then
+      merge_outcome superseded_revision superseded_revision "$expect_sha"
+      return "$MERGE_RETURN_REMEDIATE"
+    fi
+    merge_outcome merge_api_failed api_failure "$expect_sha"
+    return 1
+  fi
+
+  # 6. Observe MERGED before reporting success, then release. A confirmed lease must not outlive the merge.
+  if ! merged_observed; then
+    echo -e "${RED}  merge not observed as MERGED; lease released${NC}"
+    release_lease_if_owned
+    merge_outcome merge_unobserved merge_unobserved "$expect_sha"
+    return 1
+  fi
+  # The PR is merged either way. A failed release is reported distinctly: a stuck merge-lease
+  # label would block other PRs until someone removes it.
+  if ! release_lease_if_owned; then
+    merge_outcome lease_release_failed lease_release_failed "$expect_sha" ',"merged":true'
+    return 1
+  fi
+  merge_outcome merge_completed merge_completed "$expect_sha"
+  return "$MERGE_RETURN_DONE"
 }
 
 # Explicit diagnostic dry-run: report PR state only. Never waits on reviews, syncs or pushes.
@@ -759,13 +970,26 @@ main() {
     
     # Step 8: Merge if requested
     if [[ "$MERGE_AFTER_FIX" == true ]]; then
-      if merge_pr; then
-        echo -e "${GREEN}=== PR #$PR_NUMBER MERGED SUCCESSFULLY ===${NC}"
-        exit 0
-      else
-        echo -e "${YELLOW}Merge failed or blocked${NC}"
-        exit 1
-      fi
+      local merge_rc=0
+      merge_coordinated || merge_rc=$?
+      case "$merge_rc" in
+        "$MERGE_RETURN_DONE")
+          echo -e "${GREEN}=== PR #$PR_NUMBER MERGED SUCCESSFULLY ===${NC}"
+          exit 0
+          ;;
+        "$MERGE_RETURN_WAIT")
+          echo -e "${YELLOW}Merge-lease held by another PR; exiting without merge${NC}"
+          exit 0
+          ;;
+        "$MERGE_RETURN_REMEDIATE")
+          echo -e "${YELLOW}New revision or review findings; back to remediation${NC}"
+          continue
+          ;;
+        *)
+          echo -e "${YELLOW}Merge stopped; see BABYSIT_OUTCOME${NC}"
+          exit 1
+          ;;
+      esac
     else
       echo -e "${GREEN}=== PR #$PR_NUMBER READY FOR MERGE ===${NC}"
       exit 0
@@ -781,5 +1005,7 @@ main() {
   exit 1
 }
 
-# Run main
+# Run main. The lease release trap covers normal exit, errors and interruption (GH-04b).
+trap on_exit_release_lease EXIT
+trap 'on_exit_release_lease; exit 130' INT TERM
 main

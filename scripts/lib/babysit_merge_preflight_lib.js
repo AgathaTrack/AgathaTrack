@@ -94,23 +94,33 @@ function findAllLeaseHolders(openPrs, leaseLabel = MERGE_LEASE_LABEL) {
 }
 
 /**
- * After REST label POST, re-list holders; lowest PR number keeps the lease (ties break on number).
+ * Decide the outcome of a claim after the label POST and the bounded re-list.
+ *
+ * A label mutation alone never confirms ownership. Ownership needs both a direct
+ * read of this PR's labels (`ownLabelPresent`) and this PR in the base-scoped holder
+ * list. When either is missing the claim is unconfirmed (exit 3, retry, then halt):
+ * an empty or incomplete list is not evidence that the PR won.
+ *
+ * Contention is different: this PR is confirmed present and a lower-numbered PR also
+ * holds the label, so the claim is lost (exit 2, wait). The lowest number keeps the lease.
+ *
  * @param {number} prNumber
- * @param {object[]} holders
+ * @param {object[]} holders open PRs on the base branch (only PRs carrying the label count)
+ * @param {{ ownLabelPresent?: boolean }} [opts] direct label read for this PR. Defaults to
+ *   membership in `holders`, which is the only evidence when the caller has no direct read.
  */
-function evaluateClaimWinner(prNumber, holders) {
+function evaluateClaimWinner(prNumber, holders, opts = {}) {
   const sorted = findAllLeaseHolders(holders);
-  if (sorted.length === 0) {
-    return { won: true, reason: 'claim_unconfirmed' };
-  }
   const ours = sorted.find((pr) => pr.number === prNumber);
-  if (!ours) {
+  const ownLabelPresent =
+    typeof opts.ownLabelPresent === 'boolean' ? opts.ownLabelPresent : Boolean(ours);
+  if (!ownLabelPresent || !ours) {
     return {
       won: false,
-      exitCode: 2,
-      reason: 'merge_lease_held',
-      action: 'wait',
-      holder: sorted[0],
+      exitCode: 3,
+      reason: 'claim_unconfirmed',
+      action: 'retry_claim',
+      concurrent_holder_count: sorted.length,
     };
   }
   if (sorted[0].number === prNumber) {
@@ -174,9 +184,13 @@ function isIntegrationHead(headRefName) {
 }
 
 /**
+ * Remote coordination gates, evaluated before any question about the local checkout.
+ * Returns the blocking decision, or null when every remote gate passes. These decisions
+ * need GitHub facts only: a PR waiting on the lease or FIFO must not sync, rebase or
+ * inspect a working tree (GH-04b).
+ *
  * @param {{
  *   prNumber: number,
- *   behindBase?: boolean,
  *   headRefName?: string,
  *   mergeable?: string,
  *   leaseHolder?: object|null,
@@ -184,14 +198,12 @@ function isIntegrationHead(headRefName) {
  *   baseHot?: boolean,
  *   hasDoNotMerge?: boolean,
  *   force?: boolean,
- *   nowMs?: number,
  *   leaseStale?: boolean,
  * }} input
  */
-function evaluateMergePreflight(input) {
+function evaluateRemoteGates(input) {
   const {
     prNumber,
-    behindBase = false,
     headRefName = '',
     mergeable = '',
     leaseHolder = null,
@@ -238,6 +250,8 @@ function evaluateMergePreflight(input) {
         url: leaseHolder.url,
         updatedAt: leaseHolder.updatedAt,
       },
+      // Diagnostic only: a stale holder is taken over by an explicit `--force`, never automatically.
+      lease_stale: Boolean(leaseStale),
     };
   }
 
@@ -259,6 +273,17 @@ function evaluateMergePreflight(input) {
     };
   }
 
+  return null;
+}
+
+/**
+ * Base-branch decision, evaluated only after the remote gates pass. `behindBase` comes
+ * from a read-only remote comparison (see behindCountFromCompare), never from a checkout.
+ * @param {{ behindBase?: boolean, headRefName?: string, mergeable?: string }} input
+ */
+function evaluateBehindBase(input) {
+  const { behindBase = false, headRefName = '', mergeable = '' } = input;
+  const integrationHead = isIntegrationHead(headRefName);
   if (behindBase && !(integrationHead && mergeable === 'MERGEABLE')) {
     if (integrationHead) {
       return {
@@ -275,7 +300,23 @@ function evaluateMergePreflight(input) {
       action: 'rebase',
     };
   }
+  return null;
+}
 
+/**
+ * Full preflight: remote gates first, then the base-branch decision. Callers that can
+ * defer the behind-base question should call evaluateRemoteGates first.
+ * @param {Parameters<typeof evaluateRemoteGates>[0] & { behindBase?: boolean }} input
+ */
+function evaluateMergePreflight(input) {
+  const remote = evaluateRemoteGates(input);
+  if (remote) {
+    return remote;
+  }
+  const behind = evaluateBehindBase(input);
+  if (behind) {
+    return behind;
+  }
   return {
     allowed: true,
     exitCode: 0,
@@ -404,6 +445,8 @@ module.exports = {
   DEFAULT_LEASE_STALE_MINUTES,
   MERGE_LEASE_LABEL,
   evaluateMergePreflight,
+  evaluateRemoteGates,
+  evaluateBehindBase,
   isIntegrationHead,
   findAllLeaseHolders,
   findCompetingGreenPrs,

@@ -29,6 +29,27 @@ export const CI_REACHED = Object.freeze([
   },
   {
     workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/universal_babysit_merge.test.js',
+    covers: Object.freeze([
+      'scripts/universal_babysit_merge.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/babysit_merge_preflight_coordination.test.js',
+    covers: Object.freeze([
+      'scripts/babysit_merge_preflight_coordination.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/babysit_merge_gates_lib.test.js',
+    covers: Object.freeze([
+      'scripts/babysit_merge_gates_lib.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
     needle: 'scripts/check_analyse_issue_skill.test.js',
     covers: Object.freeze([
       'scripts/check_analyse_issue_skill.test.js',
