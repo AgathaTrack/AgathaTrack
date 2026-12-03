@@ -49,7 +49,7 @@ function classifyMergeHandlerRun({ run, payload, repository }) {
     return { proceed: false, reason: 'repository-unknown' };
   }
   if (!isPlainObject(payload.repository) || payload.repository.full_name !== repository) {
-    return { proceed: false, reason: 'untrusted-repository' };
+    return { proceed: false, reason: 'untrusted-event-repository' };
   }
   if (payload.action !== undefined && payload.action !== 'completed') {
     return { proceed: false, reason: 'unexpected-action' };
@@ -57,8 +57,11 @@ function classifyMergeHandlerRun({ run, payload, repository }) {
   if (run.path !== MERGE_HANDLER_WORKFLOW_PATH) {
     return { proceed: false, reason: 'untrusted-workflow-path' };
   }
-  if (run.repository?.full_name !== repository || run.head_repository?.full_name !== repository) {
-    return { proceed: false, reason: 'untrusted-repository' };
+  if (run.repository?.full_name !== repository) {
+    return { proceed: false, reason: 'untrusted-run-repository' };
+  }
+  if (run.head_repository?.full_name !== repository) {
+    return { proceed: false, reason: 'untrusted-head-repository' };
   }
   if (run.event !== 'workflow_dispatch') {
     return { proceed: false, reason: 'untrusted-event' };

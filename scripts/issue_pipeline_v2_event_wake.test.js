@@ -130,11 +130,11 @@ test('malformed event metadata is handled conservatively (case 4)', () => {
   // Merge-handler name with no repository metadata cannot be verified: reject.
   const noRepo = mergeHandlerEvent();
   delete noRepo.repository;
-  assert.equal(wake('workflow_run', noRepo).reason, 'untrusted-repository');
+  assert.equal(wake('workflow_run', noRepo).reason, 'untrusted-event-repository');
   const noRun = mergeHandlerEvent();
   delete noRun.workflow_run.head_repository;
   assert.equal(mergeWake(undefined, undefined).proceed, true, 'baseline fixture is valid');
-  assert.equal(wake('workflow_run', noRun).reason, 'untrusted-repository');
+  assert.equal(wake('workflow_run', noRun).reason, 'untrusted-head-repository');
   const noPath = mergeHandlerEvent({ path: undefined });
   assert.equal(wake('workflow_run', noPath).reason, 'untrusted-workflow-path');
 });
@@ -151,9 +151,9 @@ test('missing expected repository rejects merge-handler wakes (case 4, 5)', () =
 });
 
 test('unexpected repository or ref is rejected (case 5)', () => {
-  assert.equal(mergeWake({ head_repository: { full_name: 'stranger/AgathaTrack' } }).reason, 'untrusted-repository');
-  assert.equal(mergeWake({ repository: { full_name: 'stranger/AgathaTrack' } }).reason, 'untrusted-repository');
-  assert.equal(mergeWake({}, { repository: { full_name: 'stranger/AgathaTrack' } }).reason, 'untrusted-repository');
+  assert.equal(mergeWake({ head_repository: { full_name: 'stranger/AgathaTrack' } }).reason, 'untrusted-head-repository');
+  assert.equal(mergeWake({ repository: { full_name: 'stranger/AgathaTrack' } }).reason, 'untrusted-run-repository');
+  assert.equal(mergeWake({}, { repository: { full_name: 'stranger/AgathaTrack' } }).reason, 'untrusted-event-repository');
   assert.equal(mergeWake({ head_branch: 'cursor/some-feature' }).reason, 'untrusted-ref');
   assert.equal(mergeWake({ head_branch: 'main-fork' }).reason, 'untrusted-ref');
   // A `pull_request`-event run of the handler (PR merge ref) is never a trusted wake.
