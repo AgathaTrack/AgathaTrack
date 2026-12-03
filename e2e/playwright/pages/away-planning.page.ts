@@ -74,6 +74,12 @@ export class AwayPlanningPage {
   }
 
   async openHub(): Promise<void> {
+    await this.openHubDirect();
+    await this.recoverHubLoadError();
+  }
+
+  /** Direct navigation to `/pc/away` without clicking Retry on load errors. */
+  async openHubDirect(): Promise<void> {
     const absencesLoaded = this.page.waitForResponse(
       (res) =>
         res.url().includes('/planned-absences') && res.request().method() === 'GET',
@@ -83,7 +89,6 @@ export class AwayPlanningPage {
     await absencesLoaded;
     await refreshFlutterAccessibility(this.page);
     await waitForFlutterRoutePattern(this.page, /\/pc\/away(?:\?|$)/, 60_000);
-    await this.recoverHubLoadError();
   }
 
   async expectHubLoaded(): Promise<void> {
@@ -136,6 +141,16 @@ export class AwayPlanningPage {
   async expectAbsenceScreenLoaded(): Promise<void> {
     await expect(async () => {
       await refreshFlutterAccessibility(this.page);
+      const loadError = this.page.getByText(
+        /Could not load this away plan|Impossible de charger ce plan d'absence/i,
+      );
+      if (await loadError.isVisible().catch(() => false)) {
+        await this.page
+          .getByRole('button', { name: /^Retry$|^Réessayer$/i })
+          .first()
+          .click();
+        await refreshFlutterAccessibility(this.page);
+      }
       const petPills = this.page.locator('[flt-semantics-identifier^="absence_pet_pill_"]');
       const pillCount = await petPills.count();
       if (pillCount > 0) {
@@ -744,9 +759,16 @@ export class AwayPlanningPage {
 
   async clickSeeAbsence(): Promise<void> {
     await refreshFlutterAccessibility(this.page);
-    const seeAbsence = semanticsKey(this.page, 'away_plan_see_absence').or(this.page.getByRole('button', { name: /See absence|Voir l'absence/i }));
+    const seeAbsence = semanticsKey(this.page, 'away_plan_see_absence').or(
+      this.page.getByRole('button', { name: /See absence|Voir l'absence/i }),
+    );
     await expect(seeAbsence.first()).toBeVisible({ timeout: 30_000 });
     await seeAbsence.first().click();
+    await waitForFlutterRoutePattern(
+      this.page,
+      /\/pc\/away\/(?!new)[^/?#]+(?:\?|$)/,
+      60_000,
+    );
     await refreshFlutterAccessibility(this.page);
     await this.expectAbsenceScreenLoaded();
   }

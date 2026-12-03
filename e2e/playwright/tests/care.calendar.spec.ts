@@ -76,7 +76,7 @@ test.describe('Care calendar @care', () => {
 
   test('Open Care date from calendar', async ({ page, testUser }) => {
     const baseURL = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
-    const today = '2026-11-25';
+    const today = new Date().toISOString().slice(0, 10);
     await withCareClock(`${today}T10:00`, page);
     try {
       const pet = await createPetApi(baseURL, testUser.accessToken, 'Cal Pet');
@@ -159,7 +159,12 @@ test.describe('Care calendar @care', () => {
         `[flt-semantics-identifier="care_calendar_day_${today}"]`,
       );
       await expect(dayCell).toBeVisible({ timeout: 60_000 });
-      await expect(dayCell).toContainText(/away plan window|période d'absence/i);
+      await expect(async () => {
+        await refreshFlutterAccessibility(page);
+        await expect(dayCell).toHaveAccessibleName(
+          /away plan window|période d'absence/i,
+        );
+      }).toPass({ timeout: 60_000 });
     } finally {
       await withCareClock(null, page);
     }

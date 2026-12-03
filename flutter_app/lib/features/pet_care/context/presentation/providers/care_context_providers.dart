@@ -17,11 +17,33 @@ import '../../domain/repositories/care_context_repository.dart';
 final careContextRemoteDataSourceProvider =
     Provider<CareContextRemoteDataSource>((ref) {
       final baseUrl = ref.watch(apiBaseUrlProvider);
-      final token = ref.watch(authProvider).accessToken;
-      final ds = CareContextRemoteDataSource(baseUrl: baseUrl);
-      ds.authToken = token;
-      return ds;
+      return CareContextRemoteDataSource(
+        baseUrl: baseUrl,
+        client: ref.watch(authHttpClientProvider),
+      );
     });
+
+/// Waits until persisted-session bootstrap finishes so deep-linked screens do not
+/// fire authenticated API calls before the access token is available.
+final _careContextAuthBootstrapProvider = FutureProvider<void>((ref) async {
+  while (ref.read(authProvider).isLoading) {
+    await Future<void>.delayed(const Duration(milliseconds: 16));
+  }
+});
+
+Future<void> _ensureCareContextAuthReady(Ref ref) async {
+  final auth = ref.watch(authProvider);
+  if (auth.isLoading) {
+    await ref.watch(_careContextAuthBootstrapProvider.future);
+  }
+  if (ref.read(authProvider).accessToken == null) {
+    throw StateError('Care context requires a signed-in session');
+  }
+}
+
+/// Shared session-bootstrap gate for care-context HTTP (calendar, away hub, etc.).
+Future<void> ensureCareContextAuthReady(Ref ref) =>
+    _ensureCareContextAuthReady(ref);
 
 final careContextRepositoryProvider = Provider<CareContextRepository>(
   (ref) =>
@@ -53,6 +75,11 @@ final carePeriodCoverageProvider =
 final plannedAbsencesListProvider = FutureProvider<List<PlannedAbsence>>((
   ref,
 ) async {
+  try {
+    await _ensureCareContextAuthReady(ref);
+  } on StateError {
+    return const [];
+  }
   return ref.read(careContextRepositoryProvider).listPlannedAbsences();
 });
 
@@ -68,6 +95,7 @@ final petPlannedAbsencesProvider =
 
 final plannedAbsenceDetailProvider =
     FutureProvider.family<PlannedAbsence, String>((ref, absenceId) async {
+      await _ensureCareContextAuthReady(ref);
       return ref
           .read(careContextRepositoryProvider)
           .getPlannedAbsence(absenceId);
@@ -123,6 +151,11 @@ final carerCandidatesProvider = FutureProvider.autoDispose
 
 final awayPlanningDashboardTileProvider =
     FutureProvider<AwayPlanningDashboardTileState>((ref) async {
+      try {
+        await _ensureCareContextAuthReady(ref);
+      } on StateError {
+        return AwayPlanningDashboardTileState.prompt;
+      }
       try {
         final absences = await ref
             .read(careContextRepositoryProvider)
