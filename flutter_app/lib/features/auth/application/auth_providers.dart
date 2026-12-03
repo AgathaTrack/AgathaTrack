@@ -75,8 +75,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   AuthNotifier(this._authRepository, this._sessionStore)
     : super(const AuthState()) {
-    _loadSavedSession();
+    sessionRestored = _loadSavedSession();
   }
+
+  /// Completes once the initial saved-session lookup has settled.
+  late final Future<void> sessionRestored;
 
   Future<void> _loadSavedSession() async {
     if (kIsWeb) {
@@ -99,8 +102,15 @@ class AuthNotifier extends StateNotifier<AuthState> {
       return;
     }
 
-    final accessToken = await _sessionStore.readAccessToken();
-    final refreshToken = await _sessionStore.readRefreshToken();
+    String? accessToken;
+    String? refreshToken;
+    try {
+      accessToken = await _sessionStore.readAccessToken();
+      refreshToken = await _sessionStore.readRefreshToken();
+    } catch (_) {
+      // Secure storage can fail on some platforms. Treat that as signed out so
+      // sessionRestored never rejects and the router can redirect to /landing.
+    }
 
     if (accessToken != null && refreshToken != null) {
       state = state.copyWith(isLoading: true, clearError: true);

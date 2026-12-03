@@ -695,6 +695,7 @@ export class PeoplePage {
   // ── Add / edit form (from retired vet-form.page.ts) ─────────────────────
 
   async expectFormLoaded(): Promise<void> {
+    await refreshFlutterAccessibility(this.page);
     await this.page
       .getByLabel(/^Name$/i)
       .or(this.page.getByRole('textbox', { name: 'Name *' }))

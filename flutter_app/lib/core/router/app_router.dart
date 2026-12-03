@@ -79,29 +79,33 @@ final authChangeNotifierProvider = Provider<AuthChangeNotifier>((ref) {
 
 final routerProvider = Provider<GoRouter>((ref) {
   final authNotifier = ref.watch(authChangeNotifierProvider);
+  final sessionRestored = ref.read(authProvider.notifier).sessionRestored;
   final analyticsObserver = ref.watch(analyticsRouteObserverProvider);
   return GoRouter(
     initialLocation: resolveRouterInitialLocation(),
     refreshListenable: authNotifier,
     observers: [analyticsObserver],
-    redirect: (context, state) {
-      final isLoggedIn = authNotifier.isLoggedIn;
+    redirect: (context, state) async {
       final path = state.uri.path;
+      final isPublic =
+          path == '/landing' ||
+          (_designReviewEnabled && path == '/preview/guardian-desk') ||
+          path == '/forgot-password' ||
+          isPublicInviteRecipientPath(path) ||
+          isPublicOrganizationProfilePath(path) ||
+          LegalDocumentId.publicRoutes.contains(path) ||
+          path.startsWith('/legal/');
+
+      // Protected deep links must not mount before the browser session is restored.
+      if (!isPublic) await sessionRestored;
 
       if (authNotifier.isLoading) {
         return null;
       }
 
+      final isLoggedIn = authNotifier.isLoggedIn;
       if (!isLoggedIn) {
-        if (path == '/landing') return null;
-        if (_designReviewEnabled && path == '/preview/guardian-desk') {
-          return null;
-        }
-        if (path == '/forgot-password') return null;
-        if (isPublicInviteRecipientPath(path)) return null;
-        if (isPublicOrganizationProfilePath(path)) return null;
-        if (LegalDocumentId.publicRoutes.contains(path)) return null;
-        if (path.startsWith('/legal/')) return null;
+        if (isPublic) return null;
         final target = state.uri.query.isEmpty
             ? path
             : '$path?${state.uri.query}';
