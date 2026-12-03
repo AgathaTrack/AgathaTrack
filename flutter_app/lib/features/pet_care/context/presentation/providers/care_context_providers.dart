@@ -31,6 +31,16 @@ final _careContextAuthBootstrapProvider = FutureProvider<void>((ref) async {
   }
 });
 
+Future<void> _ensureCareContextAuthReady(Ref ref) async {
+  final auth = ref.watch(authProvider);
+  if (auth.isLoading) {
+    await ref.watch(_careContextAuthBootstrapProvider.future);
+  }
+  if (ref.read(authProvider).accessToken == null) {
+    throw StateError('Care context requires a signed-in session');
+  }
+}
+
 final careContextRepositoryProvider = Provider<CareContextRepository>(
   (ref) =>
       CareContextRepositoryImpl(ref.watch(careContextRemoteDataSourceProvider)),
@@ -61,11 +71,9 @@ final carePeriodCoverageProvider =
 final plannedAbsencesListProvider = FutureProvider<List<PlannedAbsence>>((
   ref,
 ) async {
-  final auth = ref.watch(authProvider);
-  if (auth.isLoading) {
-    await ref.watch(_careContextAuthBootstrapProvider.future);
-  }
-  if (ref.read(authProvider).accessToken == null) {
+  try {
+    await _ensureCareContextAuthReady(ref);
+  } on StateError {
     return const [];
   }
   return ref.read(careContextRepositoryProvider).listPlannedAbsences();
@@ -83,6 +91,7 @@ final petPlannedAbsencesProvider =
 
 final plannedAbsenceDetailProvider =
     FutureProvider.family<PlannedAbsence, String>((ref, absenceId) async {
+      await _ensureCareContextAuthReady(ref);
       return ref
           .read(careContextRepositoryProvider)
           .getPlannedAbsence(absenceId);
@@ -138,11 +147,9 @@ final carerCandidatesProvider = FutureProvider.autoDispose
 
 final awayPlanningDashboardTileProvider =
     FutureProvider<AwayPlanningDashboardTileState>((ref) async {
-      final auth = ref.watch(authProvider);
-      if (auth.isLoading) {
-        await ref.watch(_careContextAuthBootstrapProvider.future);
-      }
-      if (ref.read(authProvider).accessToken == null) {
+      try {
+        await _ensureCareContextAuthReady(ref);
+      } on StateError {
         return AwayPlanningDashboardTileState.prompt;
       }
       try {

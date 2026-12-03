@@ -141,6 +141,16 @@ export class AwayPlanningPage {
   async expectAbsenceScreenLoaded(): Promise<void> {
     await expect(async () => {
       await refreshFlutterAccessibility(this.page);
+      const loadError = this.page.getByText(
+        /Could not load this away plan|Impossible de charger ce plan d'absence/i,
+      );
+      if (await loadError.isVisible().catch(() => false)) {
+        await this.page
+          .getByRole('button', { name: /^Retry$|^Réessayer$/i })
+          .first()
+          .click();
+        await refreshFlutterAccessibility(this.page);
+      }
       const petPills = this.page.locator('[flt-semantics-identifier^="absence_pet_pill_"]');
       const pillCount = await petPills.count();
       if (pillCount > 0) {
@@ -749,9 +759,16 @@ export class AwayPlanningPage {
 
   async clickSeeAbsence(): Promise<void> {
     await refreshFlutterAccessibility(this.page);
-    const seeAbsence = semanticsKey(this.page, 'away_plan_see_absence').or(this.page.getByRole('button', { name: /See absence|Voir l'absence/i }));
+    const seeAbsence = semanticsKey(this.page, 'away_plan_see_absence').or(
+      this.page.getByRole('button', { name: /See absence|Voir l'absence/i }),
+    );
     await expect(seeAbsence.first()).toBeVisible({ timeout: 30_000 });
     await seeAbsence.first().click();
+    await waitForFlutterRoutePattern(
+      this.page,
+      /\/pc\/away\/(?!new)[^/?#]+(?:\?|$)/,
+      60_000,
+    );
     await refreshFlutterAccessibility(this.page);
     await this.expectAbsenceScreenLoaded();
   }
