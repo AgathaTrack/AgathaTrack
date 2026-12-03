@@ -15,7 +15,6 @@ tags: [debt, deferred, tech-debt]
 
 | Domain | PR | Type | Priority | Description |
 |--------|-----|------|----------|-------------|
-| governance | #2916 | tech debt | P2 | **GH-03c:** the Agent PR merge handler fails when a PR body's `Refs #n` names a pull request (#2916 `Refs #2913`, run 46972826804: `Could not resolve to an Issue with the number of 2913`). Decide: tolerate non-issue refs, or fail with an actionable message; then fix PR bodies. Deferred from GH-03b, which does not redesign the reference parser. Until fixed, a merge whose handler fails is reconciled by the sweeper within 30 min |
 | architecture | #1545 | tech debt | P3 | DEBT-ARCH-CYCLE (residual): 35 baselined feature edges and 3 R4 exceptions into the `care_item` leaf remain; barrel exports cannot be removed without R1/R5/R6 violations (P1 decision table in `docs/architecture/care-item-cross-feature-imports.md`). Structural split deferred to ARCH-G |
 | pet_care | #1823 | tech debt | P3 | Deduplicate **Change date** / **Skip** / Mark done controls in `care_item_dates_section.dart` vs Needs attention rows — leaf screen is canonical (D-CIE-037) |
 | pet_care | — | tech debt | P2 | `publicError(err, msg)` returns a string — add `sendPublicError(res, err, msg)` wrapper or ESLint ban on `publicError(res` (D-AWAY-013; AW-EMERGENCY fixed the two `careContext` call sites) |
