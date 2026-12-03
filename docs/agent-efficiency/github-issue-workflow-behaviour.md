@@ -121,6 +121,25 @@ rule (PIPE-V2-D-TICK-001). The planned tick changes are in
 
 A merged same-repo PR wakes the board when the **Agent PR merge handler** (`issue-agent-pr-merge.yml`, relay-dispatched on `main`) finishes and explicitly dispatches the pipeline on `main` with the bot token; fork-head merges do not run the handler and rely on the sweeper. The pipeline may also wake from a trusted handler `workflow_run` when that chain fires. The gate reconciles handler `workflow_run` events on `success`, `failure` and `timed_out` (name, path, `workflow_dispatch`, `main`, this repository). It does not wake on `cancelled`, `skipped` or an unknown conclusion; the scheduled sweeper (:11 and :41) recovers missed reconciliation. A handler failure stays visible in Actions; reconciliation never treats the handler result as evidence of delivery. Full wake sources, verification run ids, and policy: [github-issue-workflow-operations.md](./github-issue-workflow-operations.md).
 
+### Claim check (#2907)
+
+**`start-work` claims an issue only when nobody else holds it.** `node scripts/github_issue_workflow.js start-work --issue <n>` reads the issue, its comments and its assignees before any write:
+
+| Exit | Meaning | Writes |
+|------|---------|--------|
+| `0` | claimed (comment, `busy`, caller assigned) | yes |
+| `2` | held by another run or agent; one line on stderr names the holder and the reason | **none**: no comment, label or assignee change |
+| `1` | bad flags (`--force` without `--reason`), or GitHub could not be read | none |
+
+A hold is live activity from a login or agent other than the caller, in this order: a fresh `/ship-issue` lease by another login; an active trusted run marker by another login; an engine run (the newest `v2:launch` or `v2:launch-pending` agent, or the holder `deriveLaunchFacts` names) whose `actsAs` login is not the caller's; or a `busy` label with another login assigned and a comment (any author) within `limits.stalledInactivityHours`. An engine run's `actsAs` login is compared with the caller's login, so the launched agent (its own login) always claims successfully. The engine's own launch records are not a new notion of holder; `scripts/lib/github_issue_claim.js` reuses `pipeline_busy_activity.js`, the ship lease and the run marker.
+
+- **Stale is not a hold.** A `busy` label with no activity inside `limits.stalledInactivityHours` (default 24 h) is treated as stale, so a leftover label cannot block a new start.
+- **Same login, different session.** Pool agents share logins (`cursor-a` and `cursor-b` act as `pawpet-bot`; `claude-a` and `claude-b` act as `pawpet-claude`), so the claim check cannot tell two sessions on one login apart. Two sessions on one login are not told apart, and the duplicate open-PR guard is not part of this change.
+- **Check only.** `start-work --issue <n> --check` runs the same check and exits `2` when held, but it writes nothing and sets no `busy` label or assignee. Owner-run and driver skills (`delivery-issue`, `ship-issue`, `babysit-plus`) use it, so looking at an engine-owned issue does not mark it in progress. `--check` cannot be combined with `--force`.
+- **Override.** `start-work --issue <n> --force --reason "<text>"` claims over a hold. The reason is posted in the start comment, with the holder it overrode. `--force` without `--reason` is refused (exit 1) before any GitHub call.
+
+- **Known race.** The check reads the issue, then writes. Two `start-work` calls made within a few seconds of each other can both read "free" and both claim. GitHub has no atomic compare-and-set on comments or labels, so this change narrows the window but does not close it. A true fix needs an atomic primitive (for example a git-ref lock); that is a separate decision.
+
 ### Delivery contract
 
 A delivery agent, whatever the method, must:
