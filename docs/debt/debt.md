@@ -3,7 +3,7 @@ title: Open debt register
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-18
+last_updated: 2026-12-03
 tags: [debt, deferred, tech-debt]
 ---
 

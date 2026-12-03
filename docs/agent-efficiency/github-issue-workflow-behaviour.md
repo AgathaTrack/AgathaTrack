@@ -3,7 +3,7 @@ title: GitHub issue workflow — behaviour
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-30
+last_updated: 2026-12-03
 tags: [documentation, github-issues, automation, pipeline-v2]
 ---
 # Issue pipeline — behaviour
