@@ -8,7 +8,7 @@
  */
 const { upsertMarkerComment } = require('./github-project-lib');
 const { resolveCoordinationIssue } = require('../../scripts/lib/uat_queue_sync');
-const { ASSIGNEE, parseLinkedIssues, isPlanControlIssue, ownedByV2Engine, stageIs, ioOr, parseUatTag } = require('./issue-agent-handlers-shared');
+const { ASSIGNEE, REFERENCE_KIND, parseLinkedIssues, isPlanControlIssue, ownedByV2Engine, stageIs, ioOr, parseUatTag, resolveLinkedReferences } = require('./issue-agent-handlers-shared');
 
 async function syncUatQueueDeployResult({
   deployRef,
@@ -143,7 +143,18 @@ async function handleUatWorkflowResult({
   });
 
   const pr = await api.fetchPullRequest(owner, repo, parsed.prNumber, token);
-  const issueNumbers = parseLinkedIssues(pr.body || '');
+  // GH-03c: only resolved issues are notified. A PR-only reference set takes the same coordination
+  // path as a PR with no references, so the UAT result is still reported.
+  const references = await resolveLinkedReferences({
+    api,
+    owner,
+    repo,
+    numbers: parseLinkedIssues(pr.body || ''),
+    token,
+    source: 'uat',
+    prNumber: parsed.prNumber,
+  });
+  const issueNumbers = references.filter((ref) => ref.kind === REFERENCE_KIND.ISSUE).map((ref) => ref.number);
 
   if (issueNumbers.length === 0) {
     const coordinationIssueNumber = resolveCoordinationIssue(
@@ -162,7 +173,7 @@ async function handleUatWorkflowResult({
     });
     return {
       skipped: true,
-      reason: 'no linked issues',
+      reason: references.length === 0 ? 'no linked issues' : 'no eligible linked issues',
       prNumber: parsed.prNumber,
       queueSync,
       coordinationNote,

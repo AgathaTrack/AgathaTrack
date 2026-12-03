@@ -6,7 +6,7 @@
  * Split out of issue-agent-handlers.js (R3 of #2717 S13). Moved verbatim; the entry
  * module re-exports every name, so workflows and tests keep their paths.
  */
-const { isLightPlanTrackingIssue, lightPlanHasOpenChecklistItems, parseTrustedMergeCommitFromComments, deployContainsMergeCommit, parseLinkedIssues, isPlanControlIssue, ownedByV2Engine, stageIs, ioOr } = require('./issue-agent-handlers-shared');
+const { isLightPlanTrackingIssue, lightPlanHasOpenChecklistItems, parseTrustedMergeCommitFromComments, deployContainsMergeCommit, parseLinkedIssues, isPlanControlIssue, ownedByV2Engine, stageIs, ioOr, REFERENCE_KIND, resolveLinkedReferences } = require('./issue-agent-handlers-shared');
 
 /**
  * After a real production deploy + smoke (never stub/skip). Closes linked product issues.
@@ -165,10 +165,25 @@ Deploy commit \`${commitSha}\` contains merge \`${mergeSha}\`, but the programme
     return { skipped: true, reason: 'no project config and no pull requests for commit' };
   }
 
-  const seen = new Set();
+  // GH-03c: resolve every PR's closing references before the first close, so an invalid reference
+  // cannot fail the run after earlier issues were already closed.
+  const resolvedPrs = [];
   for (const pr of prList) {
     // #2363 §5.1: `Refs #n` is a reference, not a delivery; never close on it.
-    const issueNumbers = parseLinkedIssues(pr.body || '', { includeRefs: false });
+    const references = await resolveLinkedReferences({
+      api,
+      owner,
+      repo,
+      numbers: parseLinkedIssues(pr.body || '', { includeRefs: false }),
+      token,
+      source: 'prod',
+      prNumber: pr.number,
+    });
+    resolvedPrs.push(references.filter((ref) => ref.kind === REFERENCE_KIND.ISSUE).map((ref) => ref.number));
+  }
+
+  const seen = new Set();
+  for (const issueNumbers of resolvedPrs) {
     for (const issueNumber of issueNumbers) {
       if (seen.has(issueNumber)) {
         continue;

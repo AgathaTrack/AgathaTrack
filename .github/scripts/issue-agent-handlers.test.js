@@ -134,7 +134,7 @@ function prodProjectIo(extra = {}) {
 function recordingIo(issue, prBody) {
   const calls = [];
   const io = {
-    fetchPullRequest: async () => ({ body: prBody }),
+    fetchPullRequest: async () => ({ body: prBody }), resolveReference: async ({ number }) => ({ kind: 'issue', number }),
     fetchIssue: async () => issue,
     setLabels: async () => {
       calls.push('labels');
