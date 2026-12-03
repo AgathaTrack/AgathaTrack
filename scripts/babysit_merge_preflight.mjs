@@ -242,7 +242,15 @@ function listOpenPrsOnBase(baseBranch) {
     '--json',
     'number,url,headRefName,updatedAt,title,mergeable,labels,statusCheckRollup',
   ]);
-  return Array.isArray(prs) ? prs : [];
+  const holders = Array.isArray(prs) ? prs : [];
+  // A full page means older holders may sit beyond the window. An incomplete view can hide the
+  // lowest-numbered holder, so fail closed (exit 3) rather than decide ownership on partial data.
+  if (holders.length >= HOLDER_LIST_LIMIT) {
+    throw new CliError(
+      `holder_list_truncated: ${holders.length} open PRs on ${baseBranch} reached the ${HOLDER_LIST_LIMIT} limit; holder set is incomplete`,
+    );
+  }
+  return holders;
 }
 
 function ghText(args) {

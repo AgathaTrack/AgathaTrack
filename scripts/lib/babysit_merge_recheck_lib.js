@@ -6,7 +6,6 @@
 const {
   MERGE_LEASE_LABEL,
   findAllLeaseHolders,
-  isCheckRollupItemGreen,
   isPrCiGreen,
 } = require('./babysit_merge_preflight_lib.js');
 

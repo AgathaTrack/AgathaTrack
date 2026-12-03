@@ -850,7 +850,12 @@ merge_coordinated() {
     merge_outcome merge_unobserved merge_unobserved "$expect_sha"
     return 1
   fi
-  release_lease_if_owned || true
+  # The PR is merged either way. A failed release is reported distinctly: a stuck merge-lease
+  # label would block other PRs until someone removes it.
+  if ! release_lease_if_owned; then
+    merge_outcome lease_release_failed lease_release_failed "$expect_sha" ',"merged":true'
+    return 1
+  fi
   merge_outcome merge_completed merge_completed "$expect_sha"
   return "$MERGE_RETURN_DONE"
 }

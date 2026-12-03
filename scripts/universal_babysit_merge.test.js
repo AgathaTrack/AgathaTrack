@@ -313,3 +313,16 @@ test('interruption while holding the lease: the trap releases it, and nothing me
     f.cleanup();
   }
 });
+
+test('merge observed as MERGED but the lease label cannot be removed: merge_completed is not reported; lease_release_failed with merged true, exit 1', () =>
+  withFixture({ behind: 0 }, (f) => {
+    f.writeState((s) => {
+      s.faults.deleteLabel = 'error';
+    });
+    const r = f.runUniversal(['--merge']);
+    assert.equal(r.status, 1, r.stdout);
+    const last = outcomes(r.stdout).at(-1);
+    assert.equal(last.outcome, 'lease_release_failed');
+    assert.equal(last.merged, true);
+    assert.equal(f.readState().prs['900'].merged, true, 'the PR itself merged');
+  }));

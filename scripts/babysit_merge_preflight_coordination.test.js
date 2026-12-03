@@ -301,3 +301,16 @@ test('--json prints exactly one JSON document in every mode', () =>
       assert.doesNotThrow(() => JSON.parse(r.stdout), `${flags.join(' ')} must print one document: ${r.stdout}`);
     }
   }));
+
+test('holder list at the 100-PR limit is incomplete: claim fails closed (exit 3), no label written', () => {
+  const extra = {};
+  for (let n = 2000; n < 2099; n += 1) {
+    extra[n] = pr(n);
+  }
+  withFixture({ behind: 0, prs: extra }, (f) => {
+    const r = f.runPreflight(['--claim', '--json']);
+    assert.equal(r.status, 3, r.stdout || r.stderr);
+    assert.match(r.stderr, /holder_list_truncated/);
+    assert.equal(f.calls().some((line) => LABEL_POST.test(line)), false, 'no label POST on an incomplete holder set');
+  });
+});
