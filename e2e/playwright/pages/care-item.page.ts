@@ -7,6 +7,7 @@ import {
   flutterGotoUrl,
   refreshFlutterAccessibility,
   waitForFlutterRoutePattern,
+  waitForFlutterSemantics,
 } from '../support/flutter';
 import { formatHealthEntryStatusDate } from '../support/healthEntryDates';
 
@@ -28,7 +29,7 @@ export class CareItemPage {
       new RegExp(`/pet/${petId}/events/${entryId}`),
       60_000,
     );
-    await refreshFlutterAccessibility(this.page);
+    await waitForFlutterSemantics(this.page);
     await expect(
       this.page
         .locator('[flt-semantics-identifier="experience_back_button"]')
