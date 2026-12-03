@@ -7,7 +7,7 @@ const STATE_MARKER = '<!-- uat-queue-state:v1 -->';
  * agent note, must never be read as, or overwritten as, the ledger.
  */
 function isStateMarkerComment(body) {
-  return typeof body === 'string' && body.trimStart().startsWith(STATE_MARKER);
+  return typeof body === 'string' && body.startsWith(STATE_MARKER);
 }
 
 /** Entry states (see docs/agent-efficiency/uat-coordinator-plan.md). */

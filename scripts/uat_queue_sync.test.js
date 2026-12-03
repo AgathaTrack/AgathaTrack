@@ -418,6 +418,14 @@ test('locator: a comment that quotes the marker is never parsed as the ledger', 
   assert.deepEqual(loaded.state.entries, []);
 });
 
+test('locator: a note with leading whitespace that quotes the marker is not the ledger', async (t) => {
+  process.env.GITHUB_REPOSITORY = REPO;
+  const leading = { ...NOTE, id: 3, body: `\n${LEDGER.body}` };
+  stubGitHub(t, [LEDGER, leading]);
+  const loaded = await loadStateFromIssue(313, 't');
+  assert.equal(loaded.commentId, 1, 'the exact-prefix ledger is used, not the whitespace note');
+});
+
 test('locator: save keeps the note is not deleted as a duplicate marker comment', async (t) => {
   process.env.GITHUB_REPOSITORY = REPO;
   const calls = stubGitHub(t, [LEDGER, NOTE]);
