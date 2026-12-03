@@ -80,11 +80,22 @@ export function runIssuePipelineV2Suite({ files = discoverIssuePipelineV2Tests()
   return { status, files: files.length, totals };
 }
 
-const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
-if (isMain) {
-  if (process.argv.includes('--list')) {
+/**
+ * CLI entry. Sets `process.exitCode` instead of calling `process.exit()`: exit() drops
+ * buffered piped stdout beyond the 64 KiB pipe buffer, which truncated the failing
+ * assertion out of the Governance job log.
+ * @param {{ argv?: string[], files?: string[] }} [options]
+ * @returns {number} exit status
+ */
+export function main({ argv = process.argv.slice(2), files } = {}) {
+  if (argv.includes('--list')) {
     for (const file of discoverIssuePipelineV2Tests()) console.log(file);
-  } else {
-    process.exit(runIssuePipelineV2Suite().status);
+    return 0;
   }
+  const status = files === undefined ? runIssuePipelineV2Suite().status : runIssuePipelineV2Suite({ files }).status;
+  process.exitCode = status;
+  return status;
 }
+
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isMain) main();
