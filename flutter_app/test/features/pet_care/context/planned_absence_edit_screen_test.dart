@@ -16,7 +16,10 @@ import 'package:pet_profile_app/features/pet_care/context/domain/entities/planne
 import 'package:pet_profile_app/features/pet_care/context/domain/repositories/care_context_repository.dart';
 import 'package:pet_profile_app/features/pet_care/context/presentation/providers/care_context_providers.dart';
 import 'package:pet_profile_app/features/pet_care/context/presentation/screens/planned_absence_edit_screen.dart';
+import 'package:pet_profile_app/features/auth/auth.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
+
+import '../../../helpers/fakes.dart';
 
 /// A fake repository that mutates its in-memory absence on
 /// updateHandoverNote/cancelPlannedAbsence, so listPlannedAbsences (and
@@ -258,7 +261,10 @@ const absence = PlannedAbsence(
 
 Widget buildScreen(_FakeCareContextRepository repo) {
   return ProviderScope(
-    overrides: [careContextRepositoryProvider.overrideWith((ref) => repo)],
+    overrides: [
+      authProvider.overrideWith((ref) => FakeAuthNotifier()),
+      careContextRepositoryProvider.overrideWith((ref) => repo),
+    ],
     child: MaterialApp.router(
       theme: AppTheme.lightTheme,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
