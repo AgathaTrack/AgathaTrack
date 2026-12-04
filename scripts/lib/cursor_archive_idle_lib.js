@@ -32,7 +32,7 @@ function resolveActivityAtMs(agent) {
     const n = Number(agent[key]);
     if (Number.isFinite(n) && n > 0) return n;
   }
-  const isoFields = ['lastMessageActivityAt', 'lastActivityAt', 'updatedAt', 'createdAt'];
+  const isoFields = ['lastMessageActivityAt', 'lastActivityAt', 'updatedAt'];
   for (const key of isoFields) {
     const t = Date.parse(agent[key]);
     if (Number.isFinite(t)) return t;
