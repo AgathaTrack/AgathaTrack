@@ -12,9 +12,10 @@ disable-model-invocation: true
 
 ## Start (owner-invoked only)
 
-1. Re-read the issue (`Stage`, `Blocked`, labels, comments).
-2. Ensure the **`ship-issue`** label is present per [github-labels.md](../../../docs/agent-efficiency/github-labels.md) and [operations §Ship](../../../docs/agent-efficiency/github-issue-workflow-operations.md) (owner act; bots and engine ticks never set it).
-3. Run the router below (read and follow the linked leg skill; do not restate its steps).
+1. `node scripts/github_issue_workflow.js start-work --issue <n> --body "…" --lease-id <this-run-id>` (refresh the same id on the `v2:ship` marker; `--force --reason` only when another session's lease is stale). Exit `2` with no writes means a foreign holder is still active.
+2. Re-read the issue (`Stage`, `Blocked`, labels, comments).
+3. Ensure the **`ship-issue`** label is present per [github-labels.md](../../../docs/agent-efficiency/github-labels.md) and [operations §Ship](../../../docs/agent-efficiency/github-issue-workflow-operations.md) (owner act; bots and engine ticks never set it).
+4. Run the router below (read and follow the linked leg skill; do not restate its steps). Delegated legs inherit `check_duplicate_open_pr.js` before any new PR.
 
 Remove **`ship-issue`** at **Done** only. On human or engine holds it stays so the unfinished chain stays visible; the owner re-invokes after answering or diagnosis.
 

@@ -19,10 +19,11 @@ disable-model-invocation: true
 
 ## Intake (label order)
 
-1. If **`analyse-only`** is present, remove it and comment that delivery is starting (owner act, PIPE-V2-D-DELIVER-002).
-2. Add **`delivery-issue`** (owner-invoked only — engine relaunches never set this).
-3. `node scripts/issue_pipeline_wake.js --issue <n> --mission deliver --live`
-4. Remove **`delivery-issue`** at **Done** or a human hold (not at In Main).
+1. `node scripts/github_issue_workflow.js start-work --issue <n> --body "…"` (pass `--lease-id` when continuing a `/ship-issue` child delivery; `--force --reason` only to override a stale holder). Exit `2` means another session still holds the issue — do not proceed without override.
+2. If **`analyse-only`** is present, remove it and comment that delivery is starting (owner act, PIPE-V2-D-DELIVER-002).
+3. Add **`delivery-issue`** (owner-invoked only — engine relaunches never set this).
+4. `node scripts/issue_pipeline_wake.js --issue <n> --mission deliver --live`
+5. Remove **`delivery-issue`** at **Done** or a human hold (not at In Main).
 
 ## Method router (read skills; do not restate)
 
@@ -41,6 +42,8 @@ Multi-phase body with **`Method: PR`** → engine sets **`Blocked=question`** (P
 **`AGENTS.md`** §Autonomy: `/delivery-issue` authorises babysit/merge for pipeline-authored or `prAuthors` PRs (PIPE-V2-D-DELIVER-005). Driver routing: [`autonomous-pr-policy.md`](../../../docs/agent-efficiency/autonomous-pr-policy.md) §Driver routing rows 10–11 (`/babysit-plus` on `main`).
 
 ### Method `PR` — in-session driver (mandatory)
+
+Before `create_pr`, run `node scripts/check_duplicate_open_pr.js --issue <n> --head <branch> --base <base> --title "<title>"` (add `--integration-branch` when the head is the programme integration branch; `--force --reason` only when intentionally overriding). Exit `2` blocks opening a second PR into the same base.
 
 Opening the delivery PR does **not** end the run. Read [babysit-plus/SKILL.md](../babysit-plus/SKILL.md) from disk (not the Skill tool — `disable-model-invocation: true`) and follow it through squash merge.
 

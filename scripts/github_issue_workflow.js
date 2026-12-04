@@ -31,11 +31,17 @@ const { resolveAatMergeSha } = require('./lib/github_issue_workflow_aat_merge');
 const { editIssueLabels } = require('./lib/github_issue_workflow_labels');
 const { loadConfig } = require('./issue_pipeline_v2_config');
 const { unassignPoolAgents } = require('./issue_pipeline_v2_apply');
+const {
+  evaluateStartWorkClaim,
+  callerContextFromEnv,
+  buildForceOverrideComment,
+} = require('./lib/github_issue_workflow_claim');
 
 function usage() {
   console.error(`Usage:
   node scripts/github_issue_workflow.js comment --issue <n> [--body text | --body-file path]
   node scripts/github_issue_workflow.js start-work --issue <n> [--body text | --body-file path]
+    [--lease-id <id>] [--force --reason "<text>"]
   node scripts/github_issue_workflow.js finish-work --issue <n>
   node scripts/github_issue_workflow.js clear-queued --issue <n>
   node scripts/github_issue_workflow.js add-label --issue <n> --label <name> [--label <name> ...]
@@ -62,6 +68,67 @@ function makeWorkflowClient() {
     );
   }
   return createGitHubClient({ repo: `${owner}/${repo}`, token });
+}
+
+async function startWork({
+  issueNumber,
+  body,
+  client,
+  config,
+  flags = {},
+  postComment = postIssueComment,
+  listComments,
+  now = Date.now(),
+}) {
+  const workflowConfig = config || loadConfig();
+  const engineLogins = workflowConfig.engine?.logins || [];
+  const limits = workflowConfig.limits;
+  const me = await client.getAuthenticatedUser();
+  const issue = await client.getIssue(issueNumber);
+  const comments =
+    typeof listComments === 'function'
+      ? await listComments(issueNumber)
+      : await client.listIssueComments(issueNumber);
+  const labels = (issue.labels || []).map((label) => (typeof label === 'string' ? label : label.name));
+  const force = Boolean(flags.force);
+  const claim = evaluateStartWorkClaim({
+    comments,
+    now,
+    config: workflowConfig,
+    issueBody: issue.body || '',
+    labels,
+    engineLogins,
+    limits,
+    caller: callerContextFromEnv(),
+    leaseId: flags['lease-id'],
+    force,
+  });
+  if (!claim.ok) {
+    const err = new Error(claim.reason);
+    err.code = 'CLAIM_REFUSED';
+    err.holder = claim.holder;
+    throw err;
+  }
+
+  const current = (issue.assignees || []).map((user) => user.login);
+  const assignees = unassignPoolAgents(current, workflowConfig);
+  if (!assignees.includes(me.login)) {
+    assignees.push(me.login);
+  }
+
+  const posts = [];
+  if (force) {
+    posts.push(await postComment(issueNumber, buildForceOverrideComment(flags.reason)));
+  }
+  posts.push(await postComment(issueNumber, body || 'Work started.'));
+  const labelResult = await editIssueLabels(client, issueNumber, { add: ['busy'] });
+  const assignResult = await client.updateIssue(issueNumber, { assignees });
+  return {
+    comment: posts.at(-1),
+    forceComment: posts.length > 1 ? posts[0] : null,
+    labels: labelResult,
+    assignees: assignResult,
+  };
 }
 
 async function finishWork({ issueNumber, prNumber, client, postComment = postIssueComment }) {
@@ -115,20 +182,28 @@ async function main() {
     }
 
     case 'start-work': {
+      if (flags.force && !flags.reason) {
+        console.error('start-work: --force requires --reason');
+        process.exit(1);
+      }
       const body = readBody(flags) || 'Work started.';
       const client = makeWorkflowClient();
-      const config = loadConfig();
-      const me = await client.getAuthenticatedUser();
-      const issue = await client.getIssue(issueNumber);
-      const current = (issue.assignees || []).map((user) => user.login);
-      const assignees = unassignPoolAgents(current, config);
-      if (!assignees.includes(me.login)) {
-        assignees.push(me.login);
+      try {
+        printJson(
+          await startWork({
+            issueNumber,
+            body,
+            client,
+            flags,
+          }),
+        );
+      } catch (err) {
+        if (err.code === 'CLAIM_REFUSED') {
+          console.error(err.message);
+          process.exit(2);
+        }
+        throw err;
       }
-      const commentResult = await postIssueComment(issueNumber, body);
-      const labelResult = await editIssueLabels(client, issueNumber, { add: ['busy'] });
-      const assignResult = await client.updateIssue(issueNumber, { assignees });
-      printJson({ comment: commentResult, labels: labelResult, assignees: assignResult });
       break;
     }
 
@@ -185,4 +260,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { aatVerdict, finishWork };
+module.exports = { aatVerdict, finishWork, startWork };

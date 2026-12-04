@@ -168,4 +168,5 @@ module.exports = {
   findVerifiedDoneVerdicts,
   findConfirmedClaims,
   findLaunchVerifiedClaims,
+  verifiedReveals,
 };

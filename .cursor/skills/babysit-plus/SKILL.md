@@ -40,6 +40,22 @@ Do not end the run while any PR you opened in this session is still open. Snags 
 
 ---
 
+## Issue claim (when this session owns an issue)
+
+When babysit-plus implements or reopens work tied to a tracking issue, **step 1** is:
+
+```bash
+node scripts/github_issue_workflow.js start-work --issue <n> --body "…"
+```
+
+Before opening a new delivery or spin-off PR for that issue:
+
+```bash
+node scripts/check_duplicate_open_pr.js --issue <n> --head <branch> --base <base> --title "<title>" [--integration-branch <branch>]
+```
+
+Use `--force --reason "<text>"` on either command only when intentionally overriding an active holder or duplicate guard. Exit `2` means stop and triage — do not open a second PR quietly.
+
 ## Router (babysit+)
 
 **Profile:** `full` when **implementing** a fix/feature. **`diff-scoped`** when PR already exists (triage/CI/merge only).

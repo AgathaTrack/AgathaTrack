@@ -1,0 +1,166 @@
+'use strict';
+
+const { linksIssue } = require('./list_linked_prs');
+
+const STOP_WORDS = new Set([
+  'a',
+  'an',
+  'and',
+  'for',
+  'in',
+  'issue',
+  'on',
+  'or',
+  'the',
+  'to',
+  'with',
+]);
+
+const JACCARD_BLOCK = 0.6;
+
+function normalizeTitleTokens(title) {
+  return String(title || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((word) => word && !STOP_WORDS.has(word));
+}
+
+function jaccardSimilarity(left, right) {
+  const a = new Set(left);
+  const b = new Set(right);
+  if (a.size === 0 && b.size === 0) {
+    return 1;
+  }
+  let inter = 0;
+  for (const token of a) {
+    if (b.has(token)) {
+      inter += 1;
+    }
+  }
+  const union = new Set([...a, ...b]).size;
+  return union === 0 ? 0 : inter / union;
+}
+
+function refsIssueNumbers(pr) {
+  const out = new Set();
+  const texts = [pr.body, pr.title].filter(Boolean);
+  const pattern = /\b(?:fixes|closes|resolves|refs)\s+#(\d+)\b/gi;
+  for (const text of texts) {
+    pattern.lastIndex = 0;
+    let match;
+    while ((match = pattern.exec(String(text))) !== null) {
+      const number = Number(match[1]);
+      if (Number.isInteger(number) && number > 0) {
+        out.add(number);
+      }
+    }
+  }
+  return out;
+}
+
+function prSharesTaskId(pr, taskId) {
+  if (!Number.isInteger(taskId) || taskId < 1) {
+    return false;
+  }
+  return refsIssueNumbers(pr).has(taskId);
+}
+
+function prRefsOverlap(pr, taskId) {
+  return prSharesTaskId(pr, taskId);
+}
+
+/**
+ * @returns {{ exitCode: 0|2, level: 'ok'|'warn'|'block', messages: string[], match?: object }}
+ */
+function evaluateDuplicateOpenPr({
+  openPrs,
+  taskId,
+  headBranch,
+  baseBranch,
+  proposedTitle,
+  integrationBranch = null,
+  force = false,
+}) {
+  const messages = [];
+  const normalizedBase = String(baseBranch || '').trim();
+  const normalizedHead = String(headBranch || '').trim();
+  const titleTokens = normalizeTitleTokens(proposedTitle);
+  const exemptIntegration = integrationBranch ? String(integrationBranch).trim() : null;
+
+  let warnRefsOnly = false;
+  let warnTaskDifferentBase = false;
+
+  for (const pr of openPrs || []) {
+    if (!pr || pr.state === 'closed') {
+      continue;
+    }
+    const prHead = String(pr.headRefName || pr.head || '').trim();
+    const prBase = String(pr.baseRefName || pr.base || '').trim();
+    if (prHead === normalizedHead) {
+      continue;
+    }
+    if (exemptIntegration && prHead === exemptIntegration) {
+      continue;
+    }
+
+    const sameBase = prBase === normalizedBase;
+    const sharesTask = prSharesTaskId(pr, taskId);
+    const refsOverlap = prRefsOverlap(pr, taskId);
+    const similarity = jaccardSimilarity(titleTokens, normalizeTitleTokens(pr.title));
+
+    if (sameBase && sharesTask) {
+      if (force) {
+        continue;
+      }
+      return {
+        exitCode: 2,
+        level: 'block',
+        messages: [
+          `duplicate open PR #${pr.number} into ${normalizedBase} already refs issue #${taskId} (head ${prHead}).`,
+        ],
+        match: { pr, reason: 'task-id-same-base' },
+      };
+    }
+
+    if (sameBase && similarity >= JACCARD_BLOCK) {
+      if (force) {
+        continue;
+      }
+      return {
+        exitCode: 2,
+        level: 'block',
+        messages: [
+          `duplicate open PR #${pr.number} into ${normalizedBase} has similar title (Jaccard ${similarity.toFixed(2)} >= ${JACCARD_BLOCK}).`,
+        ],
+        match: { pr, reason: 'title-jaccard', similarity },
+      };
+    }
+
+    if (!sameBase && sharesTask) {
+      warnTaskDifferentBase = true;
+      messages.push(
+        `warn: open PR #${pr.number} refs issue #${taskId} into ${prBase} (different base than ${normalizedBase}; allowed for light-plan release).`,
+      );
+    } else if (refsOverlap && !sameBase) {
+      warnRefsOnly = true;
+    }
+  }
+
+  if (warnTaskDifferentBase || warnRefsOnly) {
+    return { exitCode: 0, level: 'warn', messages };
+  }
+
+  return { exitCode: 0, level: 'ok', messages };
+}
+
+module.exports = {
+  STOP_WORDS,
+  JACCARD_BLOCK,
+  normalizeTitleTokens,
+  jaccardSimilarity,
+  refsIssueNumbers,
+  prSharesTaskId,
+  linksIssue,
+  evaluateDuplicateOpenPr,
+};

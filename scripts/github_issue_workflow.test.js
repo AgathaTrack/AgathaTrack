@@ -7,7 +7,7 @@ const { spawnSync } = require('node:child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { finishWork } = require('./github_issue_workflow');
+const { finishWork, startWork } = require('./github_issue_workflow');
 const { parseFlags, readBody, repeatedFlag } = require('./lib/github_issue_workflow_lib');
 const {
   buildAatMarker,
@@ -21,6 +21,8 @@ const { editIssueLabels, ensureRepoLabels } = require('./lib/github_issue_workfl
 const { createGitHubClient } = require('./lib/execute_plan_github');
 const { loadConfig } = require('./issue_pipeline_v2_config');
 const { createFakeFetch } = require('./test/helpers/execute_plan_fake_fetch');
+const { buildLaunchRecord } = require('./issue_pipeline_v2_launch');
+const { buildForceOverrideComment } = require('./lib/github_issue_workflow_claim');
 
 const SAMPLE_SHA = 'a'.repeat(40);
 
@@ -203,6 +205,84 @@ test('remove-label sends one DELETE per label and no PATCH', async () => {
   assert.deepEqual(result.removed, ['analyse-only', 'busy']);
   assert.equal(fake.calls.filter((c) => c.method === 'DELETE').length, 2);
   assert.equal(fake.calls.some((c) => c.method === 'PATCH'), false);
+});
+
+test('start-work refuses foreign holder without writes', async () => {
+  const config = loadConfig();
+  const engine = config.engine.logins[0];
+  const comments = [
+    {
+      id: 1,
+      user: { login: engine },
+      created_at: '2026-11-29T10:00:00Z',
+      updated_at: '2026-11-29T10:00:00Z',
+      body: buildLaunchRecord({ runId: 'r1', agent: 'cursor-b', purpose: 'delivery' }),
+    },
+  ];
+  const R = '/repos/o/r';
+  const fake = createFakeFetch({
+    'GET /user': { body: { login: 'KanopeeKa' } },
+    [`GET ${R}/issues/12`]: { body: { assignees: [], labels: [{ name: 'busy' }], body: 'Method: PR' } },
+  });
+  const client = createGitHubClient({ repo: 'o/r', token: 't', fetchImpl: fake });
+  await assert.rejects(
+    () =>
+      startWork({
+        issueNumber: 12,
+        body: 'Work started.',
+        client,
+        config,
+        flags: {},
+        listComments: async () => comments,
+        now: Date.parse('2026-11-29T12:00:00Z'),
+        postComment: async () => {
+          throw new Error('must not post when claim refused');
+        },
+      }),
+    /start-work refused/,
+  );
+  assert.equal(fake.calls.some((c) => c.method === 'POST'), false);
+  assert.equal(fake.calls.some((c) => c.method === 'PATCH'), false);
+});
+
+test('start-work --force posts override reason then work comment', async () => {
+  const config = loadConfig();
+  const engine = config.engine.logins[0];
+  const comments = [
+    {
+      id: 1,
+      user: { login: engine },
+      created_at: '2026-11-29T10:00:00Z',
+      updated_at: '2026-11-29T10:00:00Z',
+      body: buildLaunchRecord({ runId: 'r1', agent: 'cursor-b', purpose: 'delivery' }),
+    },
+  ];
+  const posts = [];
+  const R = '/repos/o/r';
+  const fake = createFakeFetch({
+    'GET /user': { body: { login: 'KanopeeKa' } },
+    [`GET ${R}/issues/13`]: { body: { assignees: [], labels: [], body: 'Method: PR' } },
+    [`POST ${R}/issues/13/labels`]: { body: [] },
+    [`PATCH ${R}/issues/13`]: { body: {} },
+  });
+  const client = createGitHubClient({ repo: 'o/r', token: 't', fetchImpl: fake });
+  const reason = 'recovery after stale busy';
+  await startWork({
+    issueNumber: 13,
+    body: 'Work started.',
+    client,
+    config,
+    flags: { force: true, reason },
+    listComments: async () => comments,
+    now: Date.parse('2026-11-29T12:00:00Z'),
+    postComment: async (_issue, body) => {
+      posts.push(body);
+      return { ok: true };
+    },
+  });
+  assert.equal(posts.length, 2);
+  assert.equal(posts[0], buildForceOverrideComment(reason));
+  assert.equal(posts[1], 'Work started.');
 });
 
 test('start-work logic clears pool assignees then adds caller', async () => {
