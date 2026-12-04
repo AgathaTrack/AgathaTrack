@@ -53,4 +53,21 @@ async function followUpDepth({ body, getIssue, maxHops = 4 }) {
   return depth;
 }
 
-module.exports = { FOLLOW_UP, buildIntentReviewRequest, parseFollowUp, followUpDepth };
+/** Depth-1 intent follow-up: copy parent `ship-issue` when the parent had it (PIPE-V2-D-SHIP-002 exception). */
+async function inheritParentShipIssueOnFollowupTodo({ followUp, childLabels, getParent, addLabel }) {
+  if (followUp?.depth !== 1 || !followUp?.parent) return false;
+  const parent = await getParent(followUp.parent);
+  const parentHas = (parent.labels || []).some((l) => String(l.name).toLowerCase() === 'ship-issue');
+  const childHas = (childLabels || []).some((l) => String(l).toLowerCase() === 'ship-issue');
+  if (!parentHas || childHas) return false;
+  await addLabel();
+  return true;
+}
+
+module.exports = {
+  FOLLOW_UP,
+  buildIntentReviewRequest,
+  parseFollowUp,
+  followUpDepth,
+  inheritParentShipIssueOnFollowupTodo,
+};

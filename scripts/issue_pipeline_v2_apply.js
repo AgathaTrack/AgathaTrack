@@ -12,7 +12,7 @@ const { agentLogins, resolveAgent } = require('./issue_pipeline_v2_config');
 const { buildIssueFieldPatch, parseIssueFields } = require('./issue_pipeline_v2_fields');
 const { buildSpecRequest, buildWake } = require('./issue_pipeline_v2_comments');
 const { buildReviewRequest } = require('./issue_pipeline_v2_review');
-const { buildIntentReviewRequest } = require('./issue_pipeline_v2_intent');
+const { buildIntentReviewRequest, inheritParentShipIssueOnFollowupTodo } = require('./issue_pipeline_v2_intent');
 const { buildCloseout, buildReopened, buildResume } = require('./issue_pipeline_v2_release');
 const {
   buildLaunchAcked,
@@ -646,6 +646,9 @@ async function applyAction({ action: decided, ctx }) {
         }
         if (action.to === IN_PROGRESS_STAGE && action.row === 'ready.launched' && ctx.facts.launch?.runId) {
           await comment(buildLaunchAcked({ runId: ctx.facts.launch.runId }), 'comment:launch-acked');
+        }
+        if (action.row === 'followup.todo' && (await inheritParentShipIssueOnFollowupTodo({ followUp: ctx.facts.followUp, childLabels: ctx.facts.labels, getParent: (n) => request('GET', issuePath({ owner: ctx.owner, repo: ctx.repo, issueNumber: n })), addLabel: () => request('POST', `${base}/labels`, { labels: ['ship-issue'] }) }))) {
+          applied.push('labels:ship-issue-inherited');
         }
         break;
       case 'release-hold':
