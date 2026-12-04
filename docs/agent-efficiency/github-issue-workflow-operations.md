@@ -124,6 +124,26 @@ Merge authority for pipeline PRs opened in the chain matches **`/delivery-issue`
   [pipeline-v2-soak2-findings.md](./changes/pipeline-v2-soak2-findings.md) — **To do → Done not proven**; shipped **#2510**, **#2511**, **#2512**, **#2517**. Fixtures **#2493–#2508** closed 2026-11-22. **Soak3:** new fixtures and a new proposal under `changes/`; proposed gates are listed in the findings doc until accepted here.
 - **Preflight:** the v2 launch preflight no longer runs the keyword risky-scope scan (PIPE-V2-D-REV4-004); the legacy launchers still do. The soak2 operator reword (**#2506**) is still governed by **SOAK-008** and by review, not by a scan.
 - **Busy watchdog:** `node scripts/issue_busy_watchdog.js` (dry-run; `--apply` comments only). Default idle threshold is `limits.stalledInactivityHours` from `.github/pipeline-agents.json` (24 h as of 2026-11), optionally overridden per method via `limits.stalledInactivityHoursByMethod` when set. Wall-clock `updated_at` alone is insufficient: for each `busy` issue past its threshold the script fetches comments (capped at 25 marker checks per run, 100 ms between fetches) and **skips** flagging when fresh pipeline markers show live work (`cursor-agent-run` with active status, or engine `v2:launch*` records for delivery/doorbell within the freshness/ack windows). `--threshold-hours` overrides config for one run. Not scheduled in CI until a follow-up.
+- **Idle Cloud Agent archive (manual workflow):** `.github/workflows/cursor-archive-idle-agents.yml` runs `node scripts/cursor_archive_idle_agents.js` with `--dry-run` (default) or `--apply` and required `--exclude-bc` (current run). The script lists `GET /v1/agents` (non-archived), loads each candidate with `GET /v1/agents/{id}` for repo filter, archives only **`IDLE`** AgathaTrack agents idle ≥ 24 h (override `--idle-hours`), using `lastMessageActivityAtMs` / `lastMessageActivityAt` when present else `updatedAt`. No cron until owner review after programme P4 dry-run evidence.
+
+#### Idle archive dry-run record (#2906 P4)
+
+| Field | Value |
+|-------|--------|
+| Date (UTC) | 2026-12-04 |
+| Operator | `/ship-issue` cloud orchestrator (`pawpet-bot`) |
+| Inputs | `apply=false`, `exclude_bc=bc-c31bf09b-50c9-4da6-ac13-fd5dd96a6e6b` |
+| Apply | **No** — dry-run only |
+
+**Dispatch attempts (pre-release):**
+
+1. [Actions run 47269365975](https://github.com/AgathaTrack/AgathaTrack/actions/runs/47269365975) on default branch — failed: `cursor_archive_idle_agents.js` not on `main` until #2906 integration release merges.
+2. [Actions run 47269483103](https://github.com/AgathaTrack/AgathaTrack/actions/runs/47269483103) on `cursor/issue-2906-gaps-integration-7a9a` — rejected: `automation` environment allows deployment from `main` only.
+
+**Programme verification (integration `e2bf9d62`):** `node --test scripts/cursor_archive_idle_agents.test.js` covers dry-run (`archived=0`, candidate tab-lines). P3 CI governance run [47268636601](https://github.com/AgathaTrack/AgathaTrack/actions/runs/47268636601) exercised the script in the issue-pipeline v2 manifest.
+
+<!-- dod:post-merge -->
+**Owner step after #2906 release to `main`:** `workflow_dispatch` **Archive idle Cloud Agents** with `apply=false` and the current run’s `bc` in `exclude_bc`. Append one line: workflow run URL, `scanned=`, `candidates=`, `archived=0`, and 2–3 sample tab-separated agent lines from the log. Do not enable cron until that live dry-run is reviewed.
 - **S1–S3 verification (2026-11-29, #2742, parent #2717):** on `main` at `36ff6987`, `scripts/issue_busy_watchdog.test.js`, `scripts/lib/pipeline_busy_activity.test.js` and `scripts/test/deploy_prod_sparse_checkout.test.js` pass (23/23), and `scripts/issue_pipeline_v2_apply.test.js` and `scripts/issue_pipeline_v2_acceptance.test.js` pass (83/83). The watchdog reads the legacy `cursor-agent-run` marker through `scripts/lib/pipeline_run_marker.js` (restored in #2726) alongside the v2 `v2:launch*` records, so the freshness rule above is current.
 - **Board:** group the Pawpet board by `Stage`; make sure new issues and follow-ups are added to it (auto-add).
 - **Project workflows:** turn off the built-in "Item closed" and "Pull request merged" workflows (they set Done and

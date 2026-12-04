@@ -545,7 +545,7 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
         facts.reopenedBefore = reopenedByEngine(comments, config.engine.logins);
       }
       if (!String(entry.parsed.stage || '').trim() && parseFollowUp(entry.issue.body)) {
-        facts.followUp = { depth: await followUpDepth({ body: entry.issue.body, getIssue }) };
+        facts.followUp = { depth: await followUpDepth({ body: entry.issue.body, getIssue }), parent: parseFollowUp(entry.issue.body) };
       }
       const action = decide(facts, config);
       summary.decisions += 1;

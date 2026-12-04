@@ -12,7 +12,7 @@ const { agentLogins, resolveAgent } = require('./issue_pipeline_v2_config');
 const { buildIssueFieldPatch, parseIssueFields } = require('./issue_pipeline_v2_fields');
 const { buildSpecRequest, buildWake } = require('./issue_pipeline_v2_comments');
 const { buildReviewRequest } = require('./issue_pipeline_v2_review');
-const { buildIntentReviewRequest } = require('./issue_pipeline_v2_intent');
+const { buildIntentReviewRequest, applyFollowupTodoShipIssueInherit } = require('./issue_pipeline_v2_intent');
 const { buildCloseout, buildReopened, buildResume } = require('./issue_pipeline_v2_release');
 const {
   buildLaunchAcked,
@@ -206,24 +206,17 @@ async function applyAction({ action: decided, ctx }) {
     return { round: label?.round ?? null, tier: label?.tier ?? null, attempt, hash, author };
   };
   const isGithubNotFound = (error) => /failed \(404\)/.test(String(error?.message ?? ''));
-  const deleteBusyLabel = async () => {
+  const deleteIssueLabel = async (name) => {
     try {
-      await request('DELETE', `${base}/labels/busy`);
+      await request('DELETE', `${base}/labels/${encodeURIComponent(name)}`);
     } catch (error) {
       if (!isGithubNotFound(error)) {
         throw error;
       }
     }
   };
-  const deleteQueuedLabel = async () => {
-    try {
-      await request('DELETE', `${base}/labels/queued`);
-    } catch (error) {
-      if (!isGithubNotFound(error)) {
-        throw error;
-      }
-    }
-  };
+  const deleteBusyLabel = async () => deleteIssueLabel('busy');
+  const deleteQueuedLabel = async () => deleteIssueLabel('queued');
   try {
 
     const setAssignees = async (assignees, label) => {
@@ -620,6 +613,8 @@ async function applyAction({ action: decided, ctx }) {
           await deleteBusyLabel();
           // Recorded so the holder projection sees the run has ended (#2727).
           applied.push('labels:busy-removed');
+          for (const label of ['ship-issue', 'delivery-issue']) await deleteIssueLabel(label);
+          applied.push('labels:orchestrator-removed');
         } else if (action.to !== IN_PROGRESS_STAGE) {
           // Doorbell work (spec, review) ends on stage advance; delivery keeps `busy` until In progress ack.
           await deleteBusyLabel();
@@ -651,6 +646,9 @@ async function applyAction({ action: decided, ctx }) {
         }
         if (action.to === IN_PROGRESS_STAGE && action.row === 'ready.launched' && ctx.facts.launch?.runId) {
           await comment(buildLaunchAcked({ runId: ctx.facts.launch.runId }), 'comment:launch-acked');
+        }
+        if (action.row === 'followup.todo' && (await applyFollowupTodoShipIssueInherit({ followUp: ctx.facts.followUp, childLabels: ctx.facts.labels, dryRun: ctx.dryRun, followUpParentStub: ctx.facts.followUpParentStub, calls, parentPath: (n) => issuePath({ owner: ctx.owner, repo: ctx.repo, issueNumber: n }), getParentLive: (n) => live('GET', issuePath({ owner: ctx.owner, repo: ctx.repo, issueNumber: n }), ctx.token), addLabel: () => request('POST', `${base}/labels`, { labels: ['ship-issue'] }) }))) {
+          applied.push('labels:ship-issue-inherited');
         }
         break;
       case 'release-hold':

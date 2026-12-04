@@ -41,7 +41,7 @@ The router depends on each leg's **[`## Exit contract`](../analyse-issue/SKILL.m
 Do not end a turn without an armed wake and a parking line on the issue.
 
 1. **Lease** — Refresh the `v2:ship` lease marker on one issue comment (grammar: `scripts/issue_pipeline_v2_ship_lease.js`; behaviour: `github-issue-workflow-behaviour.md` §Ship lease).
-2. **Wakes** — Arm event wakes (issue comments; PR activity for every PR this run opened) and a durable timer that re-delivers `/ship-issue <n>` (heartbeat 30–60 min while Ready or In progress; ~6 h from In Main onward — D4).
+2. **Wakes** — Arm event wakes (issue comments; PR activity for every PR this run opened) and a durable timer that re-delivers `/ship-issue <n>` (heartbeat 30–60 min while Ready or In progress). From **In Main** onward the orchestrator may archive per session-lifetime policy (#2905); do not rely on a 6 h D4 heartbeat unless the behaviour doc still requires it for your row.
 3. **Parking line** — `Parked on <what> for #<n>; resuming on event or at <time>.`
 
 Cursor mechanics: `cursor-subscriptions` (issue, PR, timer). Claude Code: read [`.claude/skills/ship-issue/SKILL.md`](../../../.claude/skills/ship-issue/SKILL.md).
@@ -50,7 +50,7 @@ Double wakes are safe: each entry re-runs this router. A wake that sees a **fres
 
 ## Follow-ups (D5)
 
-AAT `implementation` and `quality` fails file no follow-up issues: the engine relaunches delivery for the blocking fix (PIPE-AAT-D-021), so there is nothing for `/ship-issue` to start from them. For intent-review follow-ups (`v2:follow-up of=#<parent>`), start `/ship-issue` on each one at depth 1. Deeper chains: report to the owner; do not nest further.
+AAT `implementation` and `quality` fails file no follow-up issues: the engine relaunches delivery for the blocking fix (PIPE-AAT-D-021), so there is nothing for `/ship-issue` to start from them. For intent-review follow-ups (`v2:follow-up of=#<parent>`) at **depth 1**, the engine copies parent `ship-issue` on `followup.todo` when the parent had it (PIPE-V2-D-SHIP-002 exception); owner `/ship-issue` on the child is only needed when the parent was not a ship programme. Deeper chains: report to the owner; do not nest further.
 
 ## Rules
 
