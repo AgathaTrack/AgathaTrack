@@ -216,6 +216,7 @@ Grammar and helpers: `scripts/issue_pipeline_v2_ship_lease.js`. The orchestrator
 | Label | Meaning |
 |-------|---------|
 | `busy` | a delivery agent is working on the issue; do not start a second run |
+| `ship-issue` / `delivery-issue` | owner-invoked orchestrator labels; the engine removes both on the **Done** transition (idempotent, 404-safe, same as `busy`) per **PIPE-V2-D-DELIVER-002** and ship-issue skill |
 | `queued` | the engine could not start the assigned runner (Claude WIP cap); retry on the next tick; spec/review agents clear it via `clear-queued` at session start (keeps `busy`); `finish-work` clears both when ending work |
 | `manual-only` | hand-driven; the engine and autonomous implementation never touch it |
 | `needs-owner` | only on execute-plan control issues, where the runtime reads it; not an issue-pipeline state |

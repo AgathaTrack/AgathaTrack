@@ -707,7 +707,7 @@ test('set-stage and set-blocked field patches keep the other values the issue ho
   assert.equal(values.find((v) => v.field_id === 1).value, 'Done');
   assert.equal(values.find((v) => v.field_id === 2).value, 'stalled');
   assert.equal(values.find((v) => v.field_id === 3).value, 0);
-
+  assert.ok(sent.some((c) => c.method === 'DELETE' && /\/labels\/(ship-issue|delivery-issue)$/.test(c.path)));
   sent.length = 0;
   const clearedBlocked = { ...parsed, blocked: '' };
   await applyAction({
