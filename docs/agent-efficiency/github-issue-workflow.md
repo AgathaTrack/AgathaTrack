@@ -45,7 +45,7 @@ every tick. Plan of record: [#2385](https://github.com/AgathaTrack/AgathaTrack/i
 
 ### Delivery contract
 
-Delivery agents (`PR`, `light-plan`, `execute-plan`) must follow the rules in [§Delivery contract](./github-issue-workflow-behaviour.md#delivery-contract) (`busy`, `Refs #n`, Definition of Done ticks, `finish-work` / `Blocked`). Light-plan and pipeline **Stage** ownership are spelled out there.
+Delivery agents (`PR`, `light-plan`, `execute-plan`) must follow the rules in [§Delivery contract](./github-issue-workflow-behaviour.md#delivery-contract) (`busy`, `Refs #n`, Definition of Done ticks, `finish-work` / `Blocked`). Claim `start-work` and the duplicate open-PR guard are in [§Labels (v2)](./github-issue-workflow-behaviour.md#labels-v2). Light-plan and pipeline **Stage** ownership are spelled out in the delivery contract.
 
 ### Decision log
 

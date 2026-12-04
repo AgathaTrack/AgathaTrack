@@ -25,7 +25,7 @@ Minimal sequential programme — tracking issue only; no execute-plan runtime. P
 
 ## Plan (tracking issue)
 
-One GitHub issue with a one-sentence goal and `- [ ] P<n> — <outcome> — scope: <paths>`. The issue is the programme's only state (no runtime). Run `node scripts/github_issue_workflow.js start-work --issue <n> --body "…"`. Apply the **`light-plan`** label; use a `light-plan:` title prefix when the issue is UAT-tracked like a product release ([#2385](https://github.com/AgathaTrack/AgathaTrack/issues/2385)).
+One GitHub issue with a one-sentence goal and `- [ ] P<n> — <outcome> — scope: <paths>`. The issue is the programme's only state (no runtime). **Step 1 (claim):** `node scripts/github_issue_workflow.js start-work --issue <n> --body "…"` (`--force --reason` only when overriding a stale holder). Apply the **`light-plan`** label; use a `light-plan:` title prefix when the issue is UAT-tracked like a product release ([#2385](https://github.com/AgathaTrack/AgathaTrack/issues/2385)).
 
 For pipeline v2, the body must include a **`## Delivery plan`** section with **`Method: light-plan`** (the engine reads this line; the label alone is not enough), planned work, an `agent-paths` block, and a **Definition of Done** checklist distinct from the phase checklist — the engine's **In progress → In Main** transition requires every DoD item `[x]`, a release merge into `main`, no open linked `Refs` PRs, and no `busy`. No `plan:` labels. **Do not** open the release PR early (draft CI re-runs on every integration merge). Then start P1 immediately.
 
@@ -38,7 +38,7 @@ For pipeline v2, the body must include a **`## Delivery plan`** section with **`
 
 **Leave integration where it is.** Do not open a `main` → integration PR because the branch is behind `main`. Merge integration into local dev, then implement the phase. A `main` → integration PR exists only to resolve a conflict on the release (§Release): merge commit, never rebase (`non_fast_forward`). An unclear conflict → stop and ask.
 
-Implement the current phase per its checklist scope (files needed for that outcome → add them to that phase's scope on the checklist, note why on the issue, continue; stop only if the goal itself would change). Pre-PR self-review ([`pr-hygiene.mdc`](../../rules/pr-hygiene.mdc)) + `./scripts/pre-push-changed.sh`; open PR dev → integration (ready for review, not draft).
+Implement the current phase per its checklist scope (files needed for that outcome → add them to that phase's scope on the checklist, note why on the issue, continue; stop only if the goal itself would change). Pre-PR self-review ([`pr-hygiene.mdc`](../../rules/pr-hygiene.mdc)) + `./scripts/pre-push-changed.sh`; run `node scripts/check_duplicate_open_pr.js --issue <n> --head <dev-branch> --base <integration> --title "<phase title>"` immediately before opening the phase PR (warn-only across different bases is expected for later release into `main`).
 
 **Phase and sync PRs run through [`/babysit-plus`](../babysit-plus/SKILL.md)** — with the `light-plan` label on, every PR this skill opens (phase dev → integration, sync, self-review fix) is driven by babysit+ (§0b Copilot/reviews wait, §2 triage, §3–4 fixes and debt issues, §5 CI loop, §7 review gate and merge). Even if the integration ruleset is inactive, babysit+ still requires green CI and **every review conversation resolved** (autonomous-pr-policy §Babysit skill family). The release PR also runs `/babysit-plus` (§Release; policy §Driver routing row 6).
 
@@ -65,7 +65,7 @@ Record under `## Self-review` on the release PR.
 
 ## Release
 
-Open integration → `main` only now. Body: goal, phase links, `## Self-review`, `## Docs`, `Refs #<issue>` (**not** `Closes`). Run [`/babysit-plus`](../babysit-plus/SKILL.md) through §7 (policy §Driver routing row 6). On this release, do not run `babysit_sync_base.sh --push`: a `MERGEABLE` head squash-merges while `BEHIND`. Programme-owned merges: [`AGENTS.md`](../../../AGENTS.md) §Autonomy and merging.
+Open integration → `main` only now. Before opening the release PR, run `node scripts/check_duplicate_open_pr.js --issue <n> --head <integration-branch> --base main --title "<release title>" --integration-branch <integration-branch>`. Body: goal, phase links, `## Self-review`, `## Docs`, `Refs #<issue>` (**not** `Closes`). Run [`/babysit-plus`](../babysit-plus/SKILL.md) through §7 (policy §Driver routing row 6). On this release, do not run `babysit_sync_base.sh --push`: a `MERGEABLE` head squash-merges while `BEHIND`. Programme-owned merges: [`AGENTS.md`](../../../AGENTS.md) §Autonomy and merging.
 
 Re-read this section before opening that PR, and again before any user-facing message while the programme is unfinished. Until Done, take the first matching action. Do not describe it and stop.
 
