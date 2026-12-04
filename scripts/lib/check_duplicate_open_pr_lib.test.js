@@ -39,6 +39,28 @@ test('warns same-base Refs overlap without task id in branch or title', () => {
   assert.match(result.messages.join('\n'), /refs issue #2419/);
 });
 
+test('blocks same task id on same base (leading #n in title)', () => {
+  const openPrs = [
+    {
+      number: 106,
+      state: 'open',
+      baseRefName: 'main',
+      headRefName: 'cursor/unrelated-branch',
+      title: '#2419 Claim check follow-up',
+      body: 'Refs #2419',
+    },
+  ];
+  const result = evaluateDuplicateOpenPr({
+    openPrs,
+    taskId: ISSUE,
+    headBranch: 'cursor/new-branch',
+    baseBranch: 'main',
+    proposedTitle: 'New work',
+  });
+  assert.equal(result.exitCode, 2);
+  assert.equal(result.level, 'block');
+});
+
 test('blocks same task id on same base (issue in branch name)', () => {
   const openPrs = [
     {
