@@ -206,24 +206,17 @@ async function applyAction({ action: decided, ctx }) {
     return { round: label?.round ?? null, tier: label?.tier ?? null, attempt, hash, author };
   };
   const isGithubNotFound = (error) => /failed \(404\)/.test(String(error?.message ?? ''));
-  const deleteBusyLabel = async () => {
+  const deleteIssueLabel = async (name) => {
     try {
-      await request('DELETE', `${base}/labels/busy`);
+      await request('DELETE', `${base}/labels/${encodeURIComponent(name)}`);
     } catch (error) {
       if (!isGithubNotFound(error)) {
         throw error;
       }
     }
   };
-  const deleteQueuedLabel = async () => {
-    try {
-      await request('DELETE', `${base}/labels/queued`);
-    } catch (error) {
-      if (!isGithubNotFound(error)) {
-        throw error;
-      }
-    }
-  };
+  const deleteBusyLabel = async () => deleteIssueLabel('busy');
+  const deleteQueuedLabel = async () => deleteIssueLabel('queued');
   try {
 
     const setAssignees = async (assignees, label) => {
@@ -620,6 +613,8 @@ async function applyAction({ action: decided, ctx }) {
           await deleteBusyLabel();
           // Recorded so the holder projection sees the run has ended (#2727).
           applied.push('labels:busy-removed');
+          for (const label of ['ship-issue', 'delivery-issue']) await deleteIssueLabel(label);
+          applied.push('labels:orchestrator-removed');
         } else if (action.to !== IN_PROGRESS_STAGE) {
           // Doorbell work (spec, review) ends on stage advance; delivery keeps `busy` until In progress ack.
           await deleteBusyLabel();
