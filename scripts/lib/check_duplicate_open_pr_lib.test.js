@@ -16,13 +16,36 @@ test('jaccard similarity for near-identical titles', () => {
   assert.ok(jaccardSimilarity(left, right) >= 0.6);
 });
 
-test('blocks same task id on same base', () => {
+test('warns same-base Refs overlap without task id in branch or title', () => {
   const openPrs = [
     {
       number: 100,
       state: 'open',
       baseRefName: 'main',
       headRefName: 'cursor/other-branch',
+      title: 'Unrelated title',
+      body: 'Refs #2419',
+    },
+  ];
+  const result = evaluateDuplicateOpenPr({
+    openPrs,
+    taskId: ISSUE,
+    headBranch: 'cursor/new-branch',
+    baseBranch: 'main',
+    proposedTitle: 'New work',
+  });
+  assert.equal(result.exitCode, 0);
+  assert.equal(result.level, 'warn');
+  assert.match(result.messages.join('\n'), /refs issue #2419/);
+});
+
+test('blocks same task id on same base (issue in branch name)', () => {
+  const openPrs = [
+    {
+      number: 100,
+      state: 'open',
+      baseRefName: 'main',
+      headRefName: 'cursor/issue-2419-duplicate-guard',
       title: 'Unrelated title',
       body: 'Refs #2419',
     },
@@ -134,7 +157,7 @@ test('--force skips block on shared task id', () => {
       number: 105,
       state: 'open',
       baseRefName: 'main',
-      headRefName: 'cursor/a',
+      headRefName: 'cursor/issue-2419-fix',
       title: 'x',
       body: 'Refs #2419',
     },

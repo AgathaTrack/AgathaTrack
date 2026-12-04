@@ -59,15 +59,36 @@ function refsIssueNumbers(pr) {
   return out;
 }
 
+/** Issue number embedded in a branch name (e.g. `cursor/issue-NNNN-slug`). */
+function issueInBranchName(branch, taskId) {
+  if (!Number.isInteger(taskId) || taskId < 1) {
+    return false;
+  }
+  const name = String(branch || '');
+  return new RegExp(`(?:^|[-_/])issue[-_]${taskId}(?:[-_/]|$)`, 'i').test(name);
+}
+
+/** Leading `#n` in a PR title (task id in title, distinct from body `Refs`). */
+function leadingIssueInTitle(title, taskId) {
+  if (!Number.isInteger(taskId) || taskId < 1) {
+    return false;
+  }
+  return new RegExp(`^#${taskId}\\b`, 'i').test(String(title || '').trim());
+}
+
 function prSharesTaskId(pr, taskId) {
   if (!Number.isInteger(taskId) || taskId < 1) {
     return false;
   }
-  return refsIssueNumbers(pr).has(taskId);
+  const head = pr.headRefName || pr.head || '';
+  return issueInBranchName(head, taskId) || leadingIssueInTitle(pr.title, taskId);
 }
 
 function prRefsOverlap(pr, taskId) {
-  return prSharesTaskId(pr, taskId);
+  if (!Number.isInteger(taskId) || taskId < 1) {
+    return false;
+  }
+  return refsIssueNumbers(pr).has(taskId);
 }
 
 /**
@@ -117,7 +138,7 @@ function evaluateDuplicateOpenPr({
         exitCode: 2,
         level: 'block',
         messages: [
-          `duplicate open PR #${pr.number} into ${normalizedBase} already refs issue #${taskId} (head ${prHead}).`,
+          `duplicate open PR #${pr.number} into ${normalizedBase} already shares task id #${taskId} (head ${prHead}).`,
         ],
         match: { pr, reason: 'task-id-same-base' },
       };
@@ -137,13 +158,24 @@ function evaluateDuplicateOpenPr({
       };
     }
 
+    if (sameBase && refsOverlap && !sharesTask) {
+      warnRefsOnly = true;
+      messages.push(
+        `warn: open PR #${pr.number} into ${normalizedBase} refs issue #${taskId} (head ${prHead}); allowed, distinct from task id in branch/title.`,
+      );
+      continue;
+    }
+
     if (!sameBase && sharesTask) {
       warnTaskDifferentBase = true;
       messages.push(
-        `warn: open PR #${pr.number} refs issue #${taskId} into ${prBase} (different base than ${normalizedBase}; allowed for light-plan release).`,
+        `warn: open PR #${pr.number} shares task id #${taskId} into ${prBase} (different base than ${normalizedBase}; allowed for light-plan release).`,
       );
-    } else if (refsOverlap && !sameBase) {
+    } else if (!sameBase && refsOverlap) {
       warnRefsOnly = true;
+      messages.push(
+        `warn: open PR #${pr.number} refs issue #${taskId} into ${prBase} (different base than ${normalizedBase}).`,
+      );
     }
   }
 
@@ -160,7 +192,10 @@ module.exports = {
   normalizeTitleTokens,
   jaccardSimilarity,
   refsIssueNumbers,
+  issueInBranchName,
+  leadingIssueInTitle,
   prSharesTaskId,
+  prRefsOverlap,
   linksIssue,
   evaluateDuplicateOpenPr,
 };
