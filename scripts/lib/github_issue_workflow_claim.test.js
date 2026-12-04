@@ -175,6 +175,33 @@ test('evaluateStartWorkClaim allows ship child with matching lease-id', () => {
   assert.equal(result.ok, true);
 });
 
+test('doorbell launch with verified edit claim is not a foreign holder', () => {
+  const nonce = NONCE_B;
+  const launch = engineComment(
+    buildLaunchRecord({ runId: 'run-door', agent: 'cursor-b', purpose: 'doorbell', stage: 'In analysis', nonce }),
+    '2026-11-29T08:00:00Z',
+  );
+  const claim = {
+    id: 2,
+    user: { login: 'pawpet-bot' },
+    created_at: '2026-11-29T08:15:00Z',
+    updated_at: '2026-11-29T08:15:00Z',
+    body: `<!-- v2:claim agent=cursor-b kind=edit hash=${'h'.repeat(16)} commit=${commitOf(nonce)} -->`,
+  };
+  const comments = [launch, claim];
+  const result = evaluateStartWorkClaim({
+    comments,
+    now: NOW,
+    config,
+    issueBody: '',
+    labels: ['busy'],
+    engineLogins: ENGINE,
+    limits: LIMITS,
+    caller: { pipelineAgentId: 'claude-a', runNonceCommit: null },
+  });
+  assert.equal(result.ok, true);
+});
+
 test('buildForceOverrideComment requires reason text', () => {
   assert.throws(() => buildForceOverrideComment(''), /--reason/);
   assert.match(buildForceOverrideComment('recovery after crash'), /start-work:force/);

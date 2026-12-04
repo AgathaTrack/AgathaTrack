@@ -33,7 +33,6 @@ function loadOpenPrs(flags) {
     return Array.isArray(parsed) ? parsed : parsed.prs || [];
   }
   const { owner, repo } = resolveRepository();
-  const base = flags.base;
   const result = spawnSync(
     'gh',
     [
@@ -43,8 +42,6 @@ function loadOpenPrs(flags) {
       `${owner}/${repo}`,
       '--state',
       'open',
-      '--base',
-      base,
       '--limit',
       '100',
       '--json',

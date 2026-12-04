@@ -4,7 +4,7 @@ const { commitOf } = require('../issue_pipeline_v2_secrets');
 const { listLaunchRecords, deliveryMethod } = require('../issue_pipeline_v2_launch');
 const { resolveAgent } = require('../issue_pipeline_v2_config');
 const { findLatestShipLease, isFreshShipLease } = require('../issue_pipeline_v2_ship_lease');
-const { verifiedReveals, DONE } = require('../issue_pipeline_v2_verdict');
+const { verifiedReveals, findLaunchVerifiedClaims, DONE } = require('../issue_pipeline_v2_verdict');
 const { commentAtMs, isFresh, HOUR, resolveStalledInactivityHours } = require('./pipeline_busy_activity');
 
 const FORCE_MARKER = '<!-- start-work:force -->';
@@ -74,13 +74,21 @@ function launchReportedDone(record, { comments, config, engineLogins, limits }) 
     return false;
   }
   if (record.purpose === 'doorbell') {
-    const { reveals } = verifiedReveals({ comments, config, engineLogins, limits });
-    return reveals.some(
-      (verdict) =>
-        verdict.launchAt === record.at &&
-        verdict.agentId === record.agent &&
-        verdict.at >= record.at &&
-        (verdict.kind === 'done' || verdict.kind === 'spec' || verdict.kind === 'review'),
+    const ctx = { comments, config, engineLogins, limits };
+    const { reveals } = verifiedReveals(ctx);
+    if (
+      reveals.some(
+        (verdict) =>
+          verdict.launchAt === record.at &&
+          verdict.agentId === record.agent &&
+          verdict.at >= record.at &&
+          (verdict.kind === 'done' || verdict.kind === 'spec' || verdict.kind === 'review'),
+      )
+    ) {
+      return true;
+    }
+    return findLaunchVerifiedClaims(ctx).some(
+      (claim) => claim.agentId === record.agent && claim.at >= record.at,
     );
   }
   if (record.purpose === 'delivery' || record.purpose === 'babysit' || record.purpose === 'closeout') {
