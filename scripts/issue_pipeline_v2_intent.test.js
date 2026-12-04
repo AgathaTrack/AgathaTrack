@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { inheritParentShipIssueOnFollowupTodo } = require('./issue_pipeline_v2_intent');
+const { inheritParentShipIssueOnFollowupTodo, applyFollowupTodoShipIssueInherit } = require('./issue_pipeline_v2_intent');
 
 test('inheritParentShipIssueOnFollowupTodo copies ship-issue at depth 1 only', async () => {
   let added = false;
@@ -17,4 +17,20 @@ test('inheritParentShipIssueOnFollowupTodo copies ship-issue at depth 1 only', a
     true,
   );
   assert.ok(added);
+});
+
+test('applyFollowupTodoShipIssueInherit dry-run records parent GET and addLabel', async () => {
+  const calls = [];
+  const added = await applyFollowupTodoShipIssueInherit({
+    followUp: { depth: 1, parent: 9 },
+    childLabels: [],
+    dryRun: true,
+    followUpParentStub: { labels: ['ship-issue'] },
+    calls,
+    parentPath: (n) => `/issues/${n}`,
+    getParentLive: async () => ({}),
+    addLabel: async () => {},
+  });
+  assert.equal(added, true);
+  assert.deepEqual(calls, [{ method: 'GET', path: '/issues/9' }]);
 });

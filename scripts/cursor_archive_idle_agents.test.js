@@ -89,3 +89,41 @@ test('run dry-run archives nothing and lists eligible agents', async () => {
   assert.equal(results.archived, 0);
   assert.match(results.lines[0], /^bc-old/);
 });
+
+test('run --apply posts archive for eligible agents', async () => {
+  let archived = 0;
+  const fetchFn = async (url, options) => {
+    if (url.includes('/v1/agents?')) {
+      return {
+        ok: true,
+        async text() {
+          return JSON.stringify({ items: [{ id: 'bc-old', status: 'IDLE' }] });
+        },
+      };
+    }
+    if (url.endsWith('/v1/agents/bc-old') && options.method === 'GET') {
+      return {
+        ok: true,
+        async text() {
+          return JSON.stringify({
+            id: 'bc-old',
+            status: 'IDLE',
+            updatedAt: '2026-12-01T00:00:00.000Z',
+            repos: [{ url: 'https://github.com/AgathaTrack/AgathaTrack' }],
+          });
+        },
+      };
+    }
+    if (url.endsWith('/archive') && options.method === 'POST') {
+      archived += 1;
+      return { ok: true, async text() { return JSON.stringify({ id: 'bc-old' }); } };
+    }
+    throw new Error(`unexpected ${options.method} ${url}`);
+  };
+  const results = await run(
+    { apply: true, dryRun: false, excludeBc: 'bc-self', idleHours: 24, repoKey: 'github.com/agathatrack/agathatrack' },
+    { fetchFn, apiKey: 'key', now: NOW, getDelayMs: 0 },
+  );
+  assert.equal(archived, 1);
+  assert.equal(results.archived, 1);
+});

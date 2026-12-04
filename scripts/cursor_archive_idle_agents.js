@@ -45,8 +45,13 @@ function parseArgs(argv) {
     } else if (arg === '--idle-hours') {
       idleHours = Number(argv[++i]);
     } else if (arg === '--repo') {
-      const normalized = normalizeRepoKey(argv[++i]);
-      if (normalized) repoKey = normalized;
+      const raw = argv[++i] || '';
+      const normalized = normalizeRepoKey(raw);
+      if (!normalized) {
+        console.error(`Invalid --repo (expected github.com/owner/repo URL): ${raw}`);
+        process.exit(2);
+      }
+      repoKey = normalized;
     } else if (arg === '--help' || arg === '-h') {
       usage();
       process.exit(0);
@@ -116,11 +121,8 @@ async function run(opts, deps = {}) {
   const results = { scanned: list.length, candidates: 0, archived: 0, lines: [] };
 
   for (const summary of list) {
-    let agent = summary;
-    if (!summary.repos) {
-      await sleep(deps.getDelayMs ?? GET_DELAY_MS);
-      agent = await cursorFetch(fetchFn, apiKey, 'GET', `/v1/agents/${summary.id}`);
-    }
+    await sleep(deps.getDelayMs ?? GET_DELAY_MS);
+    const agent = await cursorFetch(fetchFn, apiKey, 'GET', `/v1/agents/${summary.id}`);
     const verdict = classifyIdleArchiveCandidate(agent, {
       now,
       idleMs,
