@@ -28,6 +28,7 @@ const DURATIONS = JSON.parse(fs.readFileSync(path.join(here, 'spec-durations.jso
 export const NON_SHARD_SPECS = new Set([
   'uat-auth-warmup.spec.ts',
   'security.csp-prod.spec.ts', // run via e2e/scripts/run-csp-prod-smoke.sh (CSP on; PR CI uses E2E=1 on server)
+  'flutter-helper-canary.spec.ts', // ci-canary only — helper contract without widening Pre-UAT / affected legs
   ...FROZEN_E2E_SPECS,
 ]);
 
