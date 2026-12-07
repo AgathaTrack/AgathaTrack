@@ -28,7 +28,7 @@ dependencies:
   file_picker: ^13.4.1
   flutter_markdown: ^0.7.7+1
   url_launcher: ^6.3.3
-  posthog_flutter: ^5.39.0
+  posthog_flutter: ^6.3.0
 
   web: any
   http_parser: any
