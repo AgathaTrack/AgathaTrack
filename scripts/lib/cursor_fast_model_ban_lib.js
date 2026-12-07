@@ -22,6 +22,7 @@ const FAST_ID_MENTION_ALLOWLIST = new Set([
   'scripts/lib/cursor_launch_model_audit_lib.test.js',
   'scripts/lib/cursor_fast_model_ban_lib.js',
   'scripts/check_cursor_fast_model_ban.test.js',
+  '.github/scripts/launch-cursor-agent.test.js',
   'scripts/cursor_launch_model_audit.test.js',
   'docs/agent-efficiency/plans/execute-plan-v2/proof-run-results.md',
 ]);

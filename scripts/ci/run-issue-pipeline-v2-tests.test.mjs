@@ -77,6 +77,7 @@ test('the real manifest includes the pipeline-adjacent suites that used to run o
     'scripts/pipeline_runners/claude.test.js',
     '.github/scripts/pipeline-v2-owner.test.js',
     'scripts/test/script-test-reachability.test.js',
+    'scripts/check_cursor_fast_model_ban.test.js',
   ]) {
     assert.ok(found.includes(expected), `manifest must include ${expected}`);
   }
