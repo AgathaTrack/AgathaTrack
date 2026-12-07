@@ -16,7 +16,7 @@ For **in-session** babysitting (scripts, Router, pre-push), follow the steps bel
 
 **Model:** **`composer-2.5` only** — switch before starting if needed. See `docs/agent-efficiency/pr-review-cost-efficiency.md`.
 
-**Pre-PR review:** If the PR is not open yet, complete mandatory pre-PR critical self-review first (`.cursor/rules/pr-hygiene.mdc`). Run the **Engineering Router** (`.cursor/agent-kernel/ROUTER.md`, profile per skill). Run **`/canonical-docs sync`** when the diff changes behaviour (`.cursor/skills/canonical-docs/SKILL.md`). If the diff touches Flutter presentation UI, apply **`.cursor/agent-kernel/protocols/accessibility.md` §Quick pass** before opening the PR.
+**Pre-PR review:** If the PR is not open yet, complete mandatory pre-PR critical self-review first (`.cursor/rules/pr-hygiene.mdc` → `docs/agent-efficiency/pr-review-cost-efficiency.md`, including **changed-contract evidence** and the PR verification bullet for behaviour-changing diffs). Run the **Engineering Router** (`.cursor/agent-kernel/ROUTER.md`, profile per skill). Run **`/canonical-docs sync`** when the diff changes behaviour (`.cursor/skills/canonical-docs/SKILL.md`). If the diff touches Flutter presentation UI, apply **`.cursor/agent-kernel/protocols/accessibility.md` §Quick pass** before opening the PR. If the PR is **already open**, read the verification bullet on entry; refresh it before any behaviour-changing push.
 
 Check PR status, comments, and latest CI and resolve any issues until the PR is ready to merge.
 
