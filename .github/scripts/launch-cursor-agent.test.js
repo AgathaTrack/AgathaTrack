@@ -14,13 +14,13 @@ function clearLaunchModule() {
   }
 }
 
-function withAuditEnv(fn) {
+async function withAuditEnv(fn) {
   const prevAttempts = process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS;
   const prevDelay = process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS;
   process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS = '2';
   process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS = '0';
   try {
-    return fn();
+    return await fn();
   } finally {
     if (prevAttempts === undefined) delete process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS;
     else process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS = prevAttempts;
