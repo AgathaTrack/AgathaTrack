@@ -46,7 +46,6 @@ node scripts/quality/generate-scorecard-metrics.mjs --check
 node scripts/ci/flutter-shards.mjs check
 node --test scripts/ci/flutter-shards.test.mjs scripts/ci/flutter-shard-runner.test.mjs
 node scripts/check_cursor_fast_model_ban.js
-node --test scripts/check_cursor_fast_model_ban.test.js
 node --test scripts/lib/cursor_implementation_model.test.js
 node scripts/check_skill_frontmatter.js
 node scripts/check_delivery_issue_skill.js

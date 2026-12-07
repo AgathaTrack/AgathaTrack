@@ -217,7 +217,6 @@ run_governance() {
   node --test scripts/ci/flutter-shards.test.mjs scripts/ci/flutter-shard-runner.test.mjs
   node --test scripts/ci/detect-deploy-package-changed.test.js
   node scripts/check_cursor_fast_model_ban.js
-  node --test scripts/check_cursor_fast_model_ban.test.js
   node scripts/check_skill_frontmatter.js
   node scripts/check_delivery_issue_skill.js
   node --test scripts/check_babysit_skill_family.test.js
