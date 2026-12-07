@@ -3,7 +3,7 @@ title: Pr Review Cost Efficiency
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-30
+last_updated: 2026-12-07
 tags: [agent-efficiency, policy, actions-cost]
 ---
 # PR review & cost efficiency
@@ -26,12 +26,27 @@ Before the first push that opens a PR and before any behavior-changing PR update
 
 1. **Correctness & impact** — Happy paths, edge cases, error handling, regressions.
 2. **Risks** — Security, data integrity, migrations, API contracts, concurrency.
-3. **Design quality** — Smallest change; match patterns; no drive-by refactors.
-4. **Better solution** — Adopt clearer/safer approach now if equal or less scope.
-5. **Documentation** — `/canonical-docs sync` when behaviour changes (`.cursor/rules/documentation.mdc`).
-6. **Verification** — `./scripts/pre-push-changed.sh` after adjustments.
+3. **Changed-contract evidence** (behaviour-changing diffs only) — Name **one** highest-risk changed contract, shared helper surface, or existing caller your diff touches. State a plausible failure mode (regression, caller break, or silent wrong behaviour). Run or cite a **focused** check against a real caller, fixture, test, or minimal repro — prefer an existing test before adding one. Record the result and where it ran (local command, suite name, or CI job). For docs-only or mechanical diffs, one sentence under §PR verification is enough (e.g. “Docs-only — no runtime contract change”).
+4. **Design quality** — Smallest change; match patterns; no drive-by refactors.
+5. **Better solution** — Adopt clearer/safer approach now if equal or less scope.
+6. **Documentation** — `/canonical-docs sync` when behaviour changes (`.cursor/rules/documentation.mdc`).
+7. **Verification** — `./scripts/pre-push-changed.sh` after adjustments.
 
 Then: commit → push → create or update the PR.
+
+### PR verification (test plan row)
+
+In the PR body **Verification** / test-plan section, add **one compact bullet** for changed-contract evidence when the diff is behaviour-changing. Distinguish:
+
+- **Local** — command you ran and pass/fail.
+- **Expected CI** — which job or project should cover it (e.g. `ci-canary`, governance manifest).
+- **Observed CI** — link or note after push (fill on PR update if not green yet).
+
+Example: `` `enableFlutterAccessibility` on `about:blank` → returns without navigation → `ci-canary` spec passed locally; expect `ci-e2e-canary` on PR. ``
+
+If you cannot run or observe evidence before open, say what remains unverified and use autonomous-pr-policy escalation instead of guessing.
+
+On **behaviour-changing PR updates**, refresh this bullet when the relevant contract, test, or result changed. Babysit-family invocations on an already-open PR must **read** this row on entry and **update** it when pushing a behaviour-changing fix (same checklist steps 1–7).
 
 ---
 
