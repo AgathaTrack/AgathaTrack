@@ -61,7 +61,7 @@ Remove revoke label; comment `resume-plan <plan_id>`.
 | `owner-approved-delivery` | Owner only. Ready delivery: after the owner clears `Blocked=sensitive` on a legacy launch-failed hold, lets the launch through (the v2 launch no longer runs the keyword scan, PIPE-V2-D-REV4-004). |
 | `analyse-only` | Set by the `/analyse-issue` orchestrator at intake. The issue stops at Ready on every tick. Removing it is the owner's decision to let the general pipeline launch delivery (PIPE-V2-D-ANALYSE-004). |
 | `delivery-issue` | Set only when the owner invokes `/delivery-issue`. Marks an owner-held delivery orchestrator run. Engine-launched delivery (including AAT scope relaunch) never sets it. Removed at Done or a human hold (PIPE-V2-D-DELIVER-002). |
-| `ship-issue` | Set only when the owner invokes `/ship-issue`. Marks an end-to-end orchestrator (analyse → delivery chain). Engine ticks never set it. Removed at **Done** only (PIPE-V2-D-SHIP-002); stays on human holds so the owner sees an unfinished chain. |
+| `ship-issue` | Marks an end-to-end orchestrator (analyse → delivery chain). The owner sets it by invoking `/ship-issue`. At `followup.todo`, the engine also copies it to a depth-1 intent-review follow-up if the parent carries it (PIPE-V2-D-SHIP-002). Removed at **Done** only. It stays on human holds so the owner can see the unfinished chain. |
 | `queued` | Pipeline v2: Claude doorbell deferred at runner WIP cap; `ring-doorbell` retries until pickup timeout, then reassign; cleared on successful launch, doorbell failure, or `finish-work` |
 
 ---
