@@ -84,3 +84,22 @@ test('Pre-UAT manifest covers every active spec exactly once', () => {
   assert.equal(new Set(flat).size, flat.length);
   assert.deepEqual([...flat].sort(), activeSpecs());
 });
+
+test('flutter-helper-canary is ci-canary-only (out of active manifest and affected legs)', () => {
+  const canaryOnly = 'flutter-helper-canary.spec.ts';
+  const active = activeSpecs();
+  assert.equal(active.includes(canaryOnly), false);
+  assert.equal(SHARDS.flat().some((p) => p.endsWith(canaryOnly)), false);
+  const broadHelper = selectSpecs(['e2e/playwright/support/flutter.ts'], {
+    active,
+    imports: new Map(),
+    secondsOf: () => 90,
+  });
+  assert.equal(broadHelper.selected.includes(canaryOnly), false);
+  const direct = selectSpecs([`e2e/playwright/tests/${canaryOnly}`], {
+    active,
+    imports: new Map(),
+    secondsOf: () => 90,
+  });
+  assert.deepEqual(direct.selected, []);
+});

@@ -3,7 +3,7 @@ title: CI/CD gates
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-01
+last_updated: 2026-12-07
 tags: [ci, gates, pipeline]
 ---
 # CI/CD gate contract
@@ -113,7 +113,7 @@ one matrix leg per shard in [`flutter_app/test/ci_shards.json`](../../flutter_ap
 aggregate `flutter-test` result and `flutter-coverage / Flutter domain coverage` are enforced via `ci-gate`.
 
 **Blocking via `ci-gate`:** `ci-e2e-canary / Playwright @smoke-ci canary (localhost)` —
-PR Playwright canary (`@smoke-ci`, retries 0), including three org journeys (discovery, profile, dashboard). Required when `flutter-build-web` succeeds; skipped when build fails (gate still fails on build). Enforced in `scripts/ci/assert-ci-gate.sh`. See [e2e-ci-canary-plan.md](./e2e-ci-canary-plan.md).
+PR Playwright canary (`@smoke-ci`, retries 0), including three org journeys (discovery, profile, dashboard) plus `flutter-helper-canary.spec.ts` (shared `enableFlutterAccessibility` on `about:blank`; **ci-canary only** — listed in `e2e/scripts/shard-files.mjs` `NON_SHARD_SPECS` so Pre-UAT shards and PR affected legs do not schedule it). Required when `flutter-build-web` succeeds; skipped when build fails (gate still fails on build). Enforced in `scripts/ci/assert-ci-gate.sh`. See [e2e-ci-canary-plan.md](./e2e-ci-canary-plan.md).
 
 **Full org journey E2E** (frozen Shelter specs; 13 specs in `org-e2e-specs.mjs`) runs in **`ci-full-audit.yml`** only (scheduled/manual), **not** in active `pre-uat-e2e.yml` (9 **duration-balanced** Pet Care shards — see `node e2e/scripts/shard-files.mjs --summary`; indices shift when specs/timings change). Governance still runs `check-org-e2e-locators.mjs` when org Flutter changes without a matching E2E touch.
 
