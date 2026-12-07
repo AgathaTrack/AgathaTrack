@@ -24,8 +24,8 @@ const { assertCursorLaunchServedNotFast } = require('../../scripts/lib/cursor_fa
 
 const CURSOR_API_BASE = 'https://api.cursor.com';
 
-async function cursorApi(method, path, apiKey, body) {
-  const response = await fetch(`${CURSOR_API_BASE}${path}`, {
+async function cursorApi(method, path, apiKey, body, fetchFn = fetch) {
+  const response = await fetchFn(`${CURSOR_API_BASE}${path}`, {
     method,
     headers: {
       Authorization: `Bearer ${apiKey}`,
@@ -59,7 +59,16 @@ function botLaunchEnvVars(env = process.env) {
   return workerLaunchEnvVars(env.EXECUTE_PLAN_BOT_TOKEN);
 }
 
-async function launchAgent({ apiKey, repoUrl, promptText, model, envVars, autoCreatePR = true }) {
+async function launchAgent({
+  apiKey,
+  repoUrl,
+  promptText,
+  model,
+  envVars,
+  autoCreatePR = true,
+  fetchFn,
+}) {
+  const client = fetchFn ?? fetch;
   const body = {
     prompt: { text: promptText },
     repos: [{ url: repoUrl, startingRef: 'main' }],
@@ -76,12 +85,13 @@ async function launchAgent({ apiKey, repoUrl, promptText, model, envVars, autoCr
     body.envVars = launchEnv;
   }
 
-  const launched = await cursorApi('POST', '/v1/agents', apiKey, body);
+  const launched = await cursorApi('POST', '/v1/agents', apiKey, body, client);
   await assertCursorLaunchServedNotFast({
     apiKey,
     launched,
     launcher: 'launch-cursor-agent',
     modelSelection: body.model,
+    fetchFn: client,
   });
   return launched;
 }

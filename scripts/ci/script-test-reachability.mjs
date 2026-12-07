@@ -342,7 +342,6 @@ export const ALLOWLIST = Object.freeze([
   { path: 'scripts/babysit_merge_preflight.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/babysit_pr_reviews.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/ccr_gh_shim.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/check_cursor_fast_model_ban.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/ci/detect-deploy-package-changed.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/ci/evaluate-uat-promote-hold.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/ci/prod-post-deploy-smoke.test.js', reason: PREPUSH_ONLY, issue: 2750 },

@@ -88,11 +88,12 @@ Required for **all** agent PR work (not only babysit+). Canonical checklist: `do
 
 1. **Correctness & impact** — Re-read the requirement; trace happy paths, edge cases, error handling, and regressions. Confirm behavior matches intent; flag anything that could surprise callers or break downstream flows.
 2. **Risks** — Security (auth, input validation, data exposure), data integrity, migrations, API contract drift, concurrency, and operational impact (logs, metrics, rollback).
-3. **Design quality** — Against existing codebase patterns, assess **robustness**, **maintainability**, and **testability**. Prefer the smallest change that meets the requirement; avoid drive-by refactors.
-4. **Better solution check** — If a clearer pattern, safer abstraction, or simpler approach would satisfy the requirement with equal or less scope, **adopt it now** — adjust code and tests before opening the PR. Do not defer with "we'll fix in review."
-5. **Documentation sync** — Run `/canonical-docs sync` (`.cursor/skills/canonical-docs/SKILL.md` Mode A). A behaviour-changing PR without a canonical doc update is not ready to open.
-6. **Verification** — Run `./scripts/pre-push-changed.sh` after any adjustments from this review.
-7. **UI-touching PRs** — If the diff includes `flutter_app/lib/**/presentation/**`, theme, or router files, complete **`.cursor/agent-kernel/protocols/accessibility.md` §Quick pass** before create/update PR. Escalate to `/ui-design-deep` when theme, landing/auth, or multi-screen work applies.
+3. **Changed-contract evidence** — For behaviour-changing diffs, complete checklist step 3 in `docs/agent-efficiency/pr-review-cost-efficiency.md` and add the PR verification bullet before `create_pr`. On fixes to an open PR, confirm or refresh that bullet before push.
+4. **Design quality** — Against existing codebase patterns, assess **robustness**, **maintainability**, and **testability**. Prefer the smallest change that meets the requirement; avoid drive-by refactors.
+5. **Better solution check** — If a clearer pattern, safer abstraction, or simpler approach would satisfy the requirement with equal or less scope, **adopt it now** — adjust code and tests before opening the PR. Do not defer with "we'll fix in review."
+6. **Documentation sync** — Run `/canonical-docs sync` (`.cursor/skills/canonical-docs/SKILL.md` Mode A). A behaviour-changing PR without a canonical doc update is not ready to open.
+7. **Verification** — Run `./scripts/pre-push-changed.sh` after any adjustments from this review.
+8. **UI-touching PRs** — If the diff includes `flutter_app/lib/**/presentation/**`, theme, or router files, complete **`.cursor/agent-kernel/protocols/accessibility.md` §Quick pass** before create/update PR. Escalate to `/ui-design-deep` when theme, landing/auth, or multi-screen work applies.
 
 Only after this review passes: commit, push, and create/update the PR. Then continue with §Workflow from step 0 (Preflight).
 
