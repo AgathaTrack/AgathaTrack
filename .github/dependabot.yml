@@ -65,4 +65,4 @@ updates:
       - dependency-name: "posthog_flutter"
         update-types: ["version-update:semver-major"]
       - dependency-name: "posthog_flutter"
-        versions: ["5.55.0", "5.56.2"]
+        versions: [">= 5.55.0"]
