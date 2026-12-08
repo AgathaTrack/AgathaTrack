@@ -56,6 +56,13 @@ updates:
       # Riverpod 3.x needs a dedicated migration PR (Provider API changes).
       - dependency-name: "flutter_riverpod"
         update-types: ["version-update:semver-major"]
-      # posthog_flutter 5.55.0 exceeds CI main.dart.js bundle budget (needs trim or budget bump).
+      # RevenueCat 12.x needs a dedicated migration PR (breaking SDK / API changes).
+      - dependency-name: "purchases_flutter"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "purchases_ui_flutter"
+        update-types: ["version-update:semver-major"]
+      # posthog_flutter 6.x removes enable/disable; 5.55+ exceeds CI main.dart.js bundle budget.
+      - dependency-name: "posthog_flutter"
+        update-types: ["version-update:semver-major"]
       - dependency-name: "posthog_flutter"
         versions: ["5.55.0", "5.56.2"]
