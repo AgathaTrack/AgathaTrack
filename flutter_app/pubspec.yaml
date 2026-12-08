@@ -37,7 +37,7 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^6.0.0
   mockito: ^5.7.0
-  build_runner: ^2.15.1
+  build_runner: ^2.17.1
 
   plugin_platform_interface: any
   url_launcher_platform_interface: any
