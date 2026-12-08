@@ -47,6 +47,9 @@ updates:
       - dependency-name: "go_router"
         update-types: ["version-update:semver-major"]
       - dependency-name: "intl"
+      # build_runner 2.17+ pulls analyzer ^14, which conflicts with flutter_test on Dart 3.12.
+      - dependency-name: "build_runner"
+        versions: [">= 2.17.0"]
       # web 1.1.2 requires Dart ^3.13; CI pins Flutter 3.44 / Dart 3.12.
       - dependency-name: "web"
         versions: ["1.1.2"]
