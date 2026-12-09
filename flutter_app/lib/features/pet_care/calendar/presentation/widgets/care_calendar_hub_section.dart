@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../../core/widgets/async_state/async_state.dart';
 import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 import '../care_calendar_multi_pet_loader.dart'
@@ -71,6 +72,14 @@ class _CareCalendarHubSectionState
           widget.agenda
         else if (livePets.isEmpty)
           Text(l.careCalendarEmptyMonthBody)
+        else if (calendarState != null && calendarState.loadError != null)
+          AsyncErrorState(
+            title: l.careCalendarLoadError,
+            onRetry: () => ref
+                .read(careCalendarMultiPetProvider(scopeKey).notifier)
+                .retry(),
+            retryKey: const Key('care_calendar_load_retry'),
+          )
         else if (calendarState == null || calendarState.isLoading)
           const SizedBox(
             height: 120,

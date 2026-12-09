@@ -630,6 +630,7 @@
   "careCalendarEmptyMonthBody": "After-it's-done care may show few future dates until you mark care done. Use the agenda for what needs attention today.",
   "careCalendarBeforeMonth": "Before this month",
   "careCalendarSparseMonthNotice": "Some care dates depend on when you last marked care done.",
+  "careCalendarLoadError": "Could not load the care calendar. Try again.",
   "careCalendarCouldntLoadPet": "Couldn't load {petName}",
   "@careCalendarCouldntLoadPet": {
     "placeholders": {

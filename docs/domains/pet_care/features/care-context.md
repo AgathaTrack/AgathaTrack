@@ -80,6 +80,7 @@ A declared absence does not create HealthEntries, alter Care Status, change recu
 | CARE-CONTEXT-R-039 | Away hub lists absences the viewer logged and absences including a pet the viewer has Full access to (labelled with who is away, accessible pets only); dashboard away tile stays the person going away's own | Live |
 | CARE-CONTEXT-R-040 | Full-trip handover PDF covers only pets the downloader can access; per-pet PDF rules unchanged (AWAY-PLANNING-CARER-R-009, R-010) | Live |
 | CARE-CONTEXT-R-041 | Care item absence module visible to Full-access viewers of the pet, consistent with CARE-CONTEXT-R-032 | Live |
+| CARE-CONTEXT-R-042 | With no signed-in session, a mounted Away hub or multi-pet care calendar shows a localized error and sends no care-context request; an empty state only ever means a successful load with no results. The protected-route redirect to `/landing?returnTo=…` is unchanged (#2931) | Live |
 
 ## Planned absence model
 

@@ -1476,6 +1476,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Certaines dates dépendent du dernier soin marqué comme fait.';
 
   @override
+  String get careCalendarLoadError =>
+      'Impossible de charger le calendrier de soins. Réessayez.';
+
+  @override
   String careCalendarCouldntLoadPet(String petName) {
     return 'Chargement impossible pour $petName';
   }
