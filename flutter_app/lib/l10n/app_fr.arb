@@ -554,6 +554,7 @@
   "careCalendarEmptyMonthBody": "Les soins « après réalisation » peuvent afficher peu de dates futures tant que vous n'avez pas marqué un soin comme fait. L'ordre du jour reste la référence pour aujourd'hui.",
   "careCalendarBeforeMonth": "Avant ce mois-ci",
   "careCalendarSparseMonthNotice": "Certaines dates dépendent du dernier soin marqué comme fait.",
+  "careCalendarLoadError": "Impossible de charger le calendrier de soins. Réessayez.",
   "careCalendarCouldntLoadPet": "Chargement impossible pour {petName}",
   "@careCalendarCouldntLoadPet": {
     "placeholders": {

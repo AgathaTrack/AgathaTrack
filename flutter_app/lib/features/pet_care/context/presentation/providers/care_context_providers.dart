@@ -75,11 +75,9 @@ final carePeriodCoverageProvider =
 final plannedAbsencesListProvider = FutureProvider<List<PlannedAbsence>>((
   ref,
 ) async {
-  try {
-    await _ensureCareContextAuthReady(ref);
-  } on StateError {
-    return const [];
-  }
+  // A missing session is an error, not an empty list: the hub must not offer
+  // "Plan an absence" when nothing was fetched.
+  await _ensureCareContextAuthReady(ref);
   return ref.read(careContextRepositoryProvider).listPlannedAbsences();
 });
 
