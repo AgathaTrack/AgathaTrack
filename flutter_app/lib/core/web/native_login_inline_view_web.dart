@@ -20,10 +20,13 @@ class _NativeLoginInlineViewState extends State<NativeLoginInlineView> {
 
   @override
   Widget build(BuildContext context) {
-    return const SizedBox(
-      width: double.infinity,
-      height: 268,
-      child: HtmlElementView(viewType: nativeLoginInlineViewType),
+    return ValueListenableBuilder<double>(
+      valueListenable: nativeLoginFormHeight,
+      builder: (context, height, _) => SizedBox(
+        width: double.infinity,
+        height: height,
+        child: const HtmlElementView(viewType: nativeLoginInlineViewType),
+      ),
     );
   }
 }

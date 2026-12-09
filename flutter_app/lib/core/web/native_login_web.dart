@@ -1,10 +1,21 @@
 import 'dart:js_interop';
 import 'dart:ui_web' as ui_web;
 
+import 'package:flutter/foundation.dart';
 import 'package:web/web.dart' as web;
 
 /// Platform view type for the inline native login form on web.
 const nativeLoginInlineViewType = 'agatha-native-login-inline';
+
+/// Slot height before the mounted form reports its natural height.
+const nativeLoginDefaultHeight = 268.0;
+
+/// Height in logical px of the Flutter slot that hosts the native form.
+/// Updated from the form's natural height (see `web/index.html`), so text
+/// scaling and validation messages grow the card instead of clipping.
+final ValueNotifier<double> nativeLoginFormHeight = ValueNotifier<double>(
+  nativeLoginDefaultHeight,
+);
 
 bool _inlineViewRegistered = false;
 
@@ -18,14 +29,13 @@ void ensureNativeLoginInlineViewRegistered() {
   ) {
     final container = web.document.createElement('div') as web.HTMLDivElement;
     container.style.width = '100%';
-    container.style.height = '268px';
+    container.style.height = '100%';
     container.style.display = 'block';
 
     final root =
         web.document.getElementById('agatha-native-login')
             as web.HTMLDivElement?;
     if (root != null) {
-      root.style.height = '100%';
       container.append(root);
     }
 
@@ -53,6 +63,7 @@ extension type _NativeLoginController._(JSObject _) implements JSObject {
   external void setBusy(JSBoolean busy);
   external set onSubmit(JSFunction value);
   external set onForgot(JSFunction value);
+  external set onHeight(JSFunction value);
 }
 
 /// Web implementation that drives the native HTML login `<form>` so that
@@ -81,6 +92,7 @@ class NativeLogin {
       p.toDart,
     )).toJS;
     c.onForgot = (() => onForgot()).toJS;
+    c.onHeight = ((JSNumber h) => _setFormHeight(h.toDartDouble)).toJS;
     c.configure(
       emailLabel.toJS,
       passwordLabel.toJS,
@@ -97,6 +109,12 @@ class NativeLogin {
   void setError(String message) => _controller?.setError(message.toJS);
 
   void setBusy(bool busy) => _controller?.setBusy(busy.toJS);
+}
+
+void _setFormHeight(double height) {
+  if (height > 0 && nativeLoginFormHeight.value != height) {
+    nativeLoginFormHeight.value = height;
+  }
 }
 
 /// Returns the platform implementation of [NativeLogin].
