@@ -12,6 +12,14 @@ const { run } = require('./cursor_archive_idle_agents');
 
 const NOW = Date.parse('2026-12-04T12:00:00.000Z');
 const DAY = 24 * 3600 * 1000;
+const COMPLETE_VIEW = (over = {}) => ({
+  complete: true,
+  protectedIds: new Map(),
+  unresolved: [],
+  nonCursor: 0,
+  issuesScanned: 0,
+  ...over,
+});
 
 test('normalizeRepoKey accepts https and github.com forms', () => {
   assert.equal(normalizeRepoKey('https://github.com/AgathaTrack/AgathaTrack'), 'github.com/agathatrack/agathatrack');
@@ -122,8 +130,114 @@ test('run --apply posts archive for eligible agents', async () => {
   };
   const results = await run(
     { apply: true, dryRun: false, excludeBc: 'bc-self', idleHours: 24, repoKey: 'github.com/agathatrack/agathatrack' },
-    { fetchFn, apiKey: 'key', now: NOW, getDelayMs: 0 },
+    { fetchFn, apiKey: 'key', now: NOW, getDelayMs: 0, readOwnership: async () => COMPLETE_VIEW() },
   );
   assert.equal(archived, 1);
   assert.equal(results.archived, 1);
+});
+
+function archiveFetch({ agents, posts }) {
+  return async (url, options) => {
+    const ok = (body) => ({ ok: true, async text() { return JSON.stringify(body); } });
+    if (url.includes('/v1/agents?')) return ok({ items: agents.map((a) => ({ id: a.id })) });
+    const m = url.match(/\/v1\/agents\/([^/]+)(\/archive)?$/);
+    if (m && options.method === 'POST') {
+      posts.push(m[1]);
+      return ok({});
+    }
+    if (m && options.method === 'GET') return ok(agents.find((a) => a.id === m[1]));
+    throw new Error(`unexpected ${options.method} ${url}`);
+  };
+}
+const IDLE = (id, extra = {}) => ({
+  id,
+  status: 'IDLE',
+  updatedAt: '2026-12-01T00:00:00.000Z',
+  repos: [{ url: 'https://github.com/AgathaTrack/AgathaTrack' }],
+  ...extra,
+});
+const OPTS = (apply) => ({ apply, dryRun: !apply, excludeBc: 'bc-self', idleHours: 24, repoKey: 'github.com/agathatrack/agathatrack' });
+const DEPS = (fetchFn, readOwnership) => ({ fetchFn, apiKey: 'k', now: NOW, getDelayMs: 0, readOwnership });
+
+test('dry-run makes zero archive POSTs, reports skip counts, and flags an incomplete scan', async () => {
+  const posts = [];
+  const agents = [IDLE('bc-free'), IDLE('bc-owned'), IDLE('bc-fresh', { updatedAt: '2026-12-04T11:00:00.000Z' })];
+  const view = COMPLETE_VIEW({ protectedIds: new Map([['bc-owned', [5]]]) });
+  const r = await run(OPTS(false), DEPS(archiveFetch({ agents, posts }), async () => view));
+  assert.deepEqual(posts, []);
+  assert.equal(r.candidates, 1);
+  assert.deepEqual(r.skipped, { ineligible: 1, owned: 1 });
+  assert.equal(r.ownershipComplete, true);
+  const bad = await run(OPTS(false), DEPS(archiveFetch({ agents, posts }), async () => COMPLETE_VIEW({ complete: false, error: 'boom' })));
+  assert.equal(bad.ownershipComplete, false);
+  assert.deepEqual(posts, []);
+});
+
+test('apply archives an eligible unowned candidate and skips an owned one', async () => {
+  const posts = [];
+  const agents = [IDLE('bc-free'), IDLE('bc-owned')];
+  const view = COMPLETE_VIEW({ protectedIds: new Map([['bc-owned', [5]]]) });
+  const r = await run(OPTS(true), DEPS(archiveFetch({ agents, posts }), async () => view));
+  assert.deepEqual(posts, ['bc-free']);
+  assert.equal(r.archived, 1);
+  assert.equal(r.skipped.owned, 1);
+});
+
+test('apply refuses before any write when ownership is incomplete or unresolved', async () => {
+  for (const view of [
+    COMPLETE_VIEW({ complete: false, error: 'rate limited' }),
+    COMPLETE_VIEW({ unresolved: [{ issue: 9, reason: 'busy-without-owner' }] }),
+  ]) {
+    const posts = [];
+    const r = await run(OPTS(true), DEPS(archiveFetch({ agents: [IDLE('bc-free')], posts }), async () => view));
+    assert.deepEqual(posts, []);
+    assert.ok(r.refused);
+  }
+});
+
+test('apply rechecks ownership and eligibility before each POST and reports partial writes', async () => {
+  const posts = [];
+  const agents = [IDLE('bc-1'), IDLE('bc-2'), IDLE('bc-3')];
+  let reads = 0;
+  // Initial read and the first recheck are clean; bc-2 becomes owned on its recheck; the next refresh is incomplete.
+  const readOwnership = async () => {
+    reads += 1;
+    if (reads <= 2) return COMPLETE_VIEW();
+    if (reads === 3) return COMPLETE_VIEW({ protectedIds: new Map([['bc-2', [1]]]) });
+    return COMPLETE_VIEW({ complete: false, error: 'GitHub 502' });
+  };
+  const r = await run(OPTS(true), DEPS(archiveFetch({ agents, posts }), readOwnership));
+  assert.deepEqual(posts, ['bc-1']);
+  assert.equal(r.archived, 1);
+  assert.equal(r.skipped.owned, 1);
+  assert.match(r.stopped, /ownership refresh incomplete/);
+});
+
+test('recheck skips an agent whose Cursor status changed after listing', async () => {
+  const posts = [];
+  const agents = [IDLE('bc-1')];
+  const base = archiveFetch({ agents, posts });
+  let gets = 0;
+  const fetchFn = async (url, options) => {
+    if (url.endsWith('/v1/agents/bc-1') && options.method === 'GET') {
+      gets += 1;
+      if (gets === 2) agents[0] = { ...agents[0], status: 'ACTIVE' };
+    }
+    return base(url, options);
+  };
+  const r = await run(OPTS(true), DEPS(fetchFn, async () => COMPLETE_VIEW()));
+  assert.deepEqual(posts, []);
+  assert.equal(r.skipped.ineligible, 1);
+  assert.equal(r.candidates, 0);
+});
+
+test('activity timestamps: message tier beats generic and updatedAt in ISO or ms; newer within a tier; none skips', () => {
+  const t = (iso) => Date.parse(iso);
+  assert.equal(resolveActivityAtMs({ lastMessageActivityAt: '2026-12-03T00:00:00Z', lastActivityAtMs: t('2026-12-04T00:00:00Z'), updatedAt: '2026-12-04T10:00:00Z' }), t('2026-12-03T00:00:00Z'));
+  assert.equal(resolveActivityAtMs({ lastActivityAt: '2026-12-02T00:00:00Z', updatedAtMs: t('2026-12-04T00:00:00Z') }), t('2026-12-02T00:00:00Z'));
+  assert.equal(resolveActivityAtMs({ lastMessageActivityAt: '2026-12-01T00:00:00Z', lastMessageActivityAtMs: t('2026-12-02T00:00:00Z') }), t('2026-12-02T00:00:00Z'));
+  assert.equal(resolveActivityAtMs({ lastMessageActivityAt: 'garbage', updatedAt: '2026-12-01T00:00:00Z' }), t('2026-12-01T00:00:00Z'));
+  assert.equal(resolveActivityAtMs({ updatedAt: String(t('2026-12-01T00:00:00Z')) }), t('2026-12-01T00:00:00Z'));
+  assert.equal(resolveActivityAtMs({ updatedAt: 'nope' }), null);
+  assert.equal(classifyIdleArchiveCandidate({ id: 'bc-x', status: 'IDLE' }, { now: NOW, idleMs: DAY }).reason, 'no-activity-timestamp');
 });

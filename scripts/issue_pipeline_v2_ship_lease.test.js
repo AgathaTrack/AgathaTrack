@@ -84,3 +84,52 @@ test('isFreshShipLease uses monitor heartbeat from In Main', () => {
   assert.equal(isFreshShipLease({ comments, now: NOW, stage: 'In Main' }), true);
   assert.equal(isFreshShipLease({ comments, now: NOW + 3 * 60 * 60 * 1000, stage: 'In Main' }), false);
 });
+const { releaseShipLeaseBody, shipLeaseWakeGuard, RELEASED } = require('./issue_pipeline_v2_ship_lease');
+const lease = (id, atMs, next, id2 = 1) => ({
+  id: id2,
+  user: { login: 'pawpet-bot' },
+  created_at: iso(atMs),
+  updated_at: iso(atMs),
+  body: buildShipLeaseMarker({ lease: id, at: iso(atMs), next }),
+});
+
+test('release edits own marker in place, keeps lease and at, and is idempotent', () => {
+  const body = buildShipLeaseMarker({ lease: 'bc-a', at: iso(NOW), next: 'CI' }) + '\nParked.';
+  const once = releaseShipLeaseBody(body, { lease: 'bc-a', handoff: 'In Main; engine owns' });
+  assert.equal(once.changed, true);
+  const parsed = parseShipLeaseMarker(once.body);
+  assert.deepEqual([parsed.lease, parsed.at, parsed.next], ['bc-a', iso(NOW), RELEASED]);
+  assert.match(once.body, /Released: In Main; engine owns/);
+  const twice = releaseShipLeaseBody(once.body, { lease: 'bc-a' });
+  assert.equal(twice.changed, false);
+  assert.equal(twice.body, once.body);
+  assert.throws(() => releaseShipLeaseBody(body, { lease: 'bc-other' }), /not bc-other/);
+});
+
+test('released lease is not fresh in any stage (recovery after release); older marker cannot resurface', () => {
+  const older = lease('bc-old', NOW - 60_000, 'x', 1);
+  const released = lease('bc-a', NOW - 1000, RELEASED, 2);
+  for (const stage of ['Ready', 'In progress', 'In Main', 'In UAT', 'Done']) {
+    assert.equal(isFreshShipLease({ comments: [older, released], now: NOW, stage }), false, stage);
+  }
+  assert.equal(findLatestShipLease([older, released]).released, true);
+});
+
+test('a newer lease from a different session wins over a released one', () => {
+  const released = lease('bc-a', NOW - 5000, RELEASED, 1);
+  const newer = lease('bc-b', NOW - 1000, 'CI', 2);
+  assert.equal(isFreshShipLease({ comments: [released, newer], now: NOW, stage: 'In progress' }), true);
+  assert.equal(findLatestShipLease([released, newer]).lease, 'bc-b');
+});
+
+test('wake guard: active proceeds; released, superseded, unknown or missing id exit (incl. after Stage rewind)', () => {
+  const active = lease('bc-a', NOW - 1000, 'CI', 1);
+  assert.deepEqual(shipLeaseWakeGuard({ comments: [active], lease: 'bc-a' }), { ok: true, reason: 'active' });
+  const released = lease('bc-a', NOW - 1000, RELEASED, 1);
+  assert.equal(shipLeaseWakeGuard({ comments: [released], lease: 'bc-a' }).reason, 'released');
+  const newer = lease('bc-b', NOW, 'CI', 2);
+  assert.equal(shipLeaseWakeGuard({ comments: [active, newer], lease: 'bc-a' }).reason, 'superseded');
+  assert.equal(shipLeaseWakeGuard({ comments: [active], lease: 'bc-zzz' }).reason, 'unknown-lease');
+  assert.equal(shipLeaseWakeGuard({ comments: [active], lease: '' }).reason, 'no-lease-id');
+  assert.equal(shipLeaseWakeGuard({ comments: [], lease: 'bc-a' }).reason, 'unknown-lease');
+});

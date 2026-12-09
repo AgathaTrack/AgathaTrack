@@ -1,0 +1,72 @@
+'use strict';
+
+/**
+ * Apply handlers for the engine's `aat-relaunch` and `resume` actions, split out of `applyAction`.
+ * Both record the provider agent id (`cursor_agent=`) and run id of a successful launch (#2905).
+ * `env` is a thunk returning the applyAction closure: `{ ctx, calls, applied, comment, editComment, assign,
+ * unassignPoolAgentsOnIssue }`.
+ */
+
+const { buildAatRelaunch } = require('./issue_pipeline_v2_acceptance');
+const { buildResume } = require('./issue_pipeline_v2_release');
+
+async function applyAatRelaunch(action, env) {
+  const { ctx, calls, applied, comment, editComment, assign, unassignPoolAgentsOnIssue } = env();
+  const reason = action.reason || 'scope';
+  const base = { mergeSha: action.mergeSha, reason, agent: action.agent };
+  // The start marker is written before the handoff. If this write fails, nothing is launched, so no run
+  // can start without a record of it. A handoff that then fails adds a failure marker after the start.
+  const pending = await comment(buildAatRelaunch({ ...base, failed: false }), 'comment:aat-relaunch');
+  let failure = null;
+  let launched = null;
+  try {
+    if (!ctx.dryRun) {
+      launched = await ctx.launchFn({
+        agent: action.agent,
+        method: action.method,
+        scopeRelaunchSha: action.mergeSha,
+        relaunchReason: reason,
+      });
+    }
+    calls.push({ method: 'POST', path: 'cursor:/v1/agents', body: { agent: action.agent, method: action.method } });
+  } catch (error) {
+    failure = error;
+  }
+  if (failure) {
+    await comment(buildAatRelaunch({ ...base, failed: true }), 'comment:aat-relaunch-failed');
+  } else if (launched?.runId && pending?.id) {
+    // Fill the result into the original comment so attempts are still counted from it.
+    await editComment(
+      pending.id,
+      buildAatRelaunch({ ...base, failed: false, runId: launched.runId, cursorAgentId: launched.cursorAgentId }),
+      'edit:aat-relaunch-result',
+    );
+  }
+  applied.unshift(`${failure ? 'aat-relaunch-failed' : 'aat-relaunch'}:${action.agent}`);
+  if (failure) await unassignPoolAgentsOnIssue();
+  else await assign(action.agent);
+}
+
+async function applyResume(action, env) {
+  const { ctx, calls, applied, comment, assign, unassignPoolAgentsOnIssue } = env();
+  let ok = true;
+  let resumed = null;
+  try {
+    if (!ctx.dryRun) {
+      resumed = await ctx.launchFn({ agent: action.agent, method: action.method, purpose: 'resume' });
+    }
+    calls.push({ method: 'POST', path: 'cursor:/v1/agents', body: { agent: action.agent, method: action.method } });
+  } catch {
+    ok = false;
+  }
+  // The resume is recorded even when it failed (`ok=0`): the next tick retries it on the launch backoff.
+  await comment(
+    buildResume({ agent: action.agent, ok, runId: resumed?.runId, cursorAgentId: resumed?.cursorAgentId }),
+    'comment:resume',
+  );
+  applied.unshift(`${ok ? 'resume' : 'resume-failed'}:${action.agent}`);
+  if (ok) await assign(action.agent);
+  else await unassignPoolAgentsOnIssue();
+}
+
+module.exports = { applyAatRelaunch, applyResume };
