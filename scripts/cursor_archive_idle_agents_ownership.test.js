@@ -118,3 +118,38 @@ test('a failed, malformed or truncated read is incomplete', async () => {
   assert.equal(v3.complete, false);
   assert.match(v3.error, /truncated/);
 });
+
+test('every current engine owner is protected, not only the newest', () => {
+  const r = resolve([
+    c(1, buildLaunchRecord({ runId: 'run-1', agent: 'cursor-a', cursorAgentId: 'bc-old' }), 3),
+    c(2, buildResume({ agent: 'cursor-a', ok: true, runId: 'run-2', cursorAgentId: 'bc-new' }), 1),
+  ]);
+  assert.deepEqual([...r.protectedIds].sort(), ['bc-new', 'bc-old']);
+});
+
+test('conflicting engine and legacy owners, or a legacy run without agent id beside an engine claim, are unresolved', () => {
+  const engine = c(1, buildLaunchRecord({ runId: 'run-1', agent: 'cursor-a', cursorAgentId: 'bc-1' }));
+  const other = c(2, '<!-- cursor-agent-run: {"agentId":"bc-2","runId":"other","status":"running"} -->');
+  const r = resolve([engine, other], ['busy']);
+  assert.deepEqual([...r.protectedIds].sort(), ['bc-1', 'bc-2']);
+  assert.deepEqual(r.unresolved, ['conflicting-engine-and-legacy-owners']);
+  const noId = c(3, '<!-- cursor-agent-run: {"runId":"other","status":"running"} -->');
+  const r2 = resolve([engine, noId], ['busy']);
+  assert.ok(r2.unresolved.includes('legacy-run-without-agent-id'));
+  assert.deepEqual([...r2.protectedIds], ['bc-1']);
+});
+
+test('a record completed in place is as recent as its edit', () => {
+  const body = buildLaunchRecord({ runId: 'run-1', agent: 'cursor-a', cursorAgentId: 'bc-edit' });
+  const edited = { ...c(1, body, 72), updated_at: at(1) };
+  assert.deepEqual([...resolve([edited]).protectedIds], ['bc-edit']);
+});
+
+test('malformed issue or comment rows make the view incomplete', async () => {
+  const get = (rows, commentRows) => async (path) => (path.includes('/comments') ? commentRows : rows);
+  const bad1 = await readOwnershipView({ getJson: get([null], []), owner: 'o', repo: 'r', now: NOW, idleMs: DAY });
+  assert.equal(bad1.complete, false);
+  const bad2 = await readOwnershipView({ getJson: get([{ number: 1, labels: [] }], ['junk']), owner: 'o', repo: 'r', now: NOW, idleMs: DAY });
+  assert.equal(bad2.complete, false);
+  assert.match(bad2.error, /malformed comment/);
+});

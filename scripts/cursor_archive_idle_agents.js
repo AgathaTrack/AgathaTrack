@@ -130,16 +130,13 @@ function githubGetter(deps) {
 }
 
 function loadOwnershipConfig(deps) {
-  try {
-    const config = deps.pipelineConfig || require('./issue_pipeline_v2_config').loadConfig();
-    const { resolveAgent } = require('./issue_pipeline_v2_config');
-    const claudeAgentLogins = new Set(
-      (config.agents || []).map((a) => a.id || a.login).filter((id) => resolveAgent(config, id)?.runner === 'claude'),
-    );
-    return { engineLogins: config.engine?.logins || [], claudeAgentLogins };
-  } catch {
-    return { engineLogins: [], claudeAgentLogins: new Set() };
-  }
+  // A config that cannot be loaded makes the ownership mapping unknown: let the error surface (incomplete scan).
+  const configLib = require('./issue_pipeline_v2_config');
+  const config = deps.pipelineConfig || (deps.loadConfigFn || configLib.loadConfig)();
+  const claudeAgentLogins = new Set(
+    (config.agents || []).map((a) => a.id || a.login).filter((id) => configLib.resolveAgent(config, id)?.runner === 'claude'),
+  );
+  return { engineLogins: config.engine?.logins || [], claudeAgentLogins };
 }
 
 /**
@@ -150,8 +147,13 @@ function ownershipReader(opts, deps, nowFn) {
   if (deps.readOwnership) return deps.readOwnership;
   const getJson = githubGetter(deps);
   const [, owner, repo] = String(opts.repoKey || '').split('/');
-  const cfg = loadOwnershipConfig(deps);
   return async () => {
+    let cfg;
+    try {
+      cfg = loadOwnershipConfig(deps);
+    } catch (error) {
+      return { complete: false, error: `pipeline config: ${String(error?.message || error).slice(0, 200)}`, protectedIds: new Map(), unresolved: [], nonCursor: 0, issuesScanned: 0 };
+    }
     if (!getJson) return { complete: false, error: 'GITHUB_TOKEN is required to read ownership', protectedIds: new Map(), unresolved: [], nonCursor: 0, issuesScanned: 0 };
     return readOwnershipView({
       getJson,
@@ -219,24 +221,29 @@ async function run(opts, deps = {}) {
     results.lines.push(line);
     if (!opts.apply) continue;
 
-    // Recheck near the write: fresh ownership, then fresh Cursor status and activity.
-    view = await readOwnership();
-    if (!view.complete || view.unresolved.length > 0) {
-      results.stopped = !view.complete
-        ? `ownership refresh incomplete: ${view.error || 'unknown'}`
-        : `ownership became unresolved: ${view.unresolved.map((u) => `#${u.issue} ${u.reason}`).join(', ')}`;
+    // Recheck near the write: fresh ownership, then fresh Cursor status and activity, then the write.
+    try {
+      view = await readOwnership();
+      if (!view.complete || view.unresolved.length > 0) {
+        results.stopped = !view.complete
+          ? `ownership refresh incomplete: ${view.error || 'unknown'}`
+          : `ownership became unresolved: ${view.unresolved.map((u) => `#${u.issue} ${u.reason}`).join(', ')}`;
+        break;
+      }
+      const fresh = await cursorFetch(fetchFn, apiKey, 'GET', `/v1/agents/${agent.id}`);
+      const recheck = classifyIdleArchiveCandidate(fresh, { now: nowFn(), ...classifyOpts });
+      if (!recheck.eligible || view.protectedIds.has(String(agent.id))) {
+        results.skipped[recheck.eligible ? 'owned' : 'ineligible'] += 1;
+        results.candidates -= 1;
+        results.lines.pop();
+        continue;
+      }
+      await cursorFetch(fetchFn, apiKey, 'POST', `/v1/agents/${agent.id}/archive`);
+      results.archived += 1;
+    } catch (error) {
+      results.stopped = `recheck or archive failed for ${agent.id}: ${String(error?.message || error).slice(0, 200)}`;
       break;
     }
-    const fresh = await cursorFetch(fetchFn, apiKey, 'GET', `/v1/agents/${agent.id}`);
-    const recheck = classifyIdleArchiveCandidate(fresh, { now: nowFn(), ...classifyOpts });
-    if (!recheck.eligible || view.protectedIds.has(String(agent.id))) {
-      results.skipped[recheck.eligible ? 'owned' : 'ineligible'] += 1;
-      results.candidates -= 1;
-      results.lines.pop();
-      continue;
-    }
-    await cursorFetch(fetchFn, apiKey, 'POST', `/v1/agents/${agent.id}/archive`);
-    results.archived += 1;
   }
 
   return results;

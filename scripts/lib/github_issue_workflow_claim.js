@@ -3,7 +3,7 @@
 const { commitOf } = require('../issue_pipeline_v2_secrets');
 const { listLaunchRecords, deliveryMethod } = require('../issue_pipeline_v2_launch');
 const { resolveAgent } = require('../issue_pipeline_v2_config');
-const { findLatestShipLease, isFreshShipLease } = require('../issue_pipeline_v2_ship_lease');
+const { findLatestShipLease, isFreshShipLease, shipLeaseWakeGuard } = require('../issue_pipeline_v2_ship_lease');
 const { verifiedReveals, findLaunchVerifiedClaims, DONE } = require('../issue_pipeline_v2_verdict');
 const { commentAtMs, isFresh, HOUR, resolveStalledInactivityHours } = require('./pipeline_busy_activity');
 
@@ -170,6 +170,14 @@ function evaluateStartWorkClaim({
 }) {
   if (force) {
     return { ok: true };
+  }
+  // A queued wake that replays a released lease must not claim work again (#2905).
+  if (leaseId != null && leaseId !== '' && shipLeaseWakeGuard({ comments, lease: leaseId }).reason === 'released') {
+    return {
+      ok: false,
+      holder: { kind: 'ship-lease-released', lease: String(leaseId) },
+      reason: `start-work refused: ship lease ${leaseId} was released by its session. Use a fresh lease id or --force --reason.`,
+    };
   }
   const ship = findForeignShipHolder({ comments, now, labels, leaseId, stage });
   if (ship) {

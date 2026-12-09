@@ -241,3 +241,38 @@ test('activity timestamps: message tier beats generic and updatedAt in ISO or ms
   assert.equal(resolveActivityAtMs({ updatedAt: 'nope' }), null);
   assert.equal(classifyIdleArchiveCandidate({ id: 'bc-x', status: 'IDLE' }, { now: NOW, idleMs: DAY }).reason, 'no-activity-timestamp');
 });
+
+
+test('an unloadable pipeline config makes the ownership view incomplete and refuses apply', async () => {
+  const posts = [];
+  const deps = {
+    fetchFn: archiveFetch({ agents: [IDLE('bc-free')], posts }),
+    apiKey: 'k',
+    now: NOW,
+    getDelayMs: 0,
+    githubGetJson: async () => [],
+    loadConfigFn: () => {
+      throw new Error('ENOENT pipeline-agents.json');
+    },
+  };
+  const dry = await run(OPTS(false), deps);
+  assert.equal(dry.ownershipComplete, false);
+  const r = await run(OPTS(true), deps);
+  assert.match(r.refused, /pipeline config/);
+  assert.deepEqual(posts, []);
+});
+
+test('a failed recheck mid-batch stops with the writes already made and the reason', async () => {
+  const posts = [];
+  const agents = [IDLE('bc-1'), IDLE('bc-2')];
+  const base = archiveFetch({ agents, posts });
+  let gets2 = 0;
+  const fetchFn = async (url, options) => {
+    if (url.endsWith('/v1/agents/bc-2') && options.method === 'GET' && (gets2 += 1) === 2) throw new Error('Cursor down');
+    return base(url, options);
+  };
+  const r = await run(OPTS(true), DEPS(fetchFn, async () => COMPLETE_VIEW()));
+  assert.deepEqual(posts, ['bc-1']);
+  assert.equal(r.archived, 1);
+  assert.match(r.stopped, /bc-2/);
+});

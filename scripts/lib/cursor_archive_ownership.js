@@ -38,7 +38,8 @@ function engineRecords(comments, engineLogins) {
   const out = [];
   for (const comment of comments) {
     if (!engine.has(comment.user?.login)) continue;
-    const at = Date.parse(comment.created_at);
+    // Records completed in place (aat-relaunch result) are as recent as their last edit.
+    const at = Date.parse(comment.updated_at || comment.created_at);
     const body = comment.body || '';
     const launch = parseLaunchComment(comment);
     if (launch && (launch.kind === 'launch' || launch.kind === 'launch-pending')) {
@@ -83,6 +84,7 @@ function legacyRun(comments) {
 
 /**
  * Ownership claims for one open issue.
+ * Every current engine record is protected, not only the newest (two live agents can coexist after a resume).
  * @returns {{ protectedIds: Set<string>, unresolved: string[], nonCursor: string[] }}
  */
 function resolveIssueOwnership({ issue, comments, now, idleMs, engineLogins = [], claudeAgentLogins = new Set() }) {
@@ -96,38 +98,40 @@ function resolveIssueOwnership({ issue, comments, now, idleMs, engineLogins = []
   const records = engineRecords(comments, engineLogins);
   const legacy = legacyRun(comments);
   const newest = records.at(-1);
-  // A current record: the issue is busy, or the record is younger than the idle threshold.
-  const currentEngine = newest && (busy || now - newest.at < idleMs) ? newest : null;
+  // Current: younger than the idle threshold, or the newest record of a busy issue (`at` is the edit time for
+  // records completed in place).
+  const current = records.filter((r) => now - r.at < idleMs || (busy && r === newest));
   const legacyActive = legacy && isActiveRunMarker(legacy.marker) && !isStubRunMarker(legacy.marker);
+  const legacyId = legacyActive && legacy.marker.agentId ? String(legacy.marker.agentId) : null;
 
-  if (currentEngine) {
+  for (const rec of current) {
     claimed = true;
-    if (currentEngine.cursorAgentId) {
-      protectedIds.add(currentEngine.cursorAgentId);
-    } else if (String(currentEngine.runId || '').startsWith('claude:') || claudeAgentLogins.has(currentEngine.agent)) {
-      nonCursor.push(currentEngine.runId || currentEngine.agent);
-    } else if (currentEngine.runId === 'pipeline-stub' && legacy && isStubRunMarker(legacy.marker)) {
+    if (rec.cursorAgentId) {
+      protectedIds.add(rec.cursorAgentId);
+    } else if (String(rec.runId || '').startsWith('claude:') || claudeAgentLogins.has(rec.agent)) {
+      nonCursor.push(rec.runId || rec.agent);
+    } else if (rec.runId === 'pipeline-stub' && legacy && isStubRunMarker(legacy.marker)) {
       nonCursor.push('pipeline-stub');
-    } else if (legacy?.marker?.agentId && legacy.marker.runId && legacy.marker.runId === currentEngine.runId) {
+    } else if (legacy?.marker?.agentId && legacy.marker.runId && legacy.marker.runId === rec.runId) {
       // Legacy marker for the same run links the Cursor agent id to the engine record.
       protectedIds.add(String(legacy.marker.agentId));
     } else {
-      unresolved.push(currentEngine.pending ? 'pending-launch' : 'engine-record-without-cursor-agent');
+      unresolved.push(rec.pending ? 'pending-launch' : 'engine-record-without-cursor-agent');
     }
-  } else if (legacyActive) {
-    claimed = true;
-    if (legacy.marker.agentId) protectedIds.add(String(legacy.marker.agentId));
-    else unresolved.push('legacy-run-without-agent-id');
   }
-  if (legacyActive && currentEngine && legacy.marker.agentId && legacy.marker.runId !== currentEngine.runId) {
-    // A conflicting engine claim: protect both rather than guess which is current.
-    protectedIds.add(String(legacy.marker.agentId));
+  if (legacyActive) {
+    claimed = true;
+    if (legacyId) protectedIds.add(legacyId);
+    else unresolved.push('legacy-run-without-agent-id');
+    const linked = current.some((r) => r.runId && r.runId === legacy.marker.runId);
+    // An active legacy run beside a current engine claim for a different run: protect both, refuse apply.
+    if (current.length > 0 && !linked) unresolved.push('conflicting-engine-and-legacy-owners');
   }
 
   const latestLease = findLatestShipLease(comments);
   if (latestLease && !latestLease.released && isFreshShipLease({ comments, now, stage: null, labels })) {
     claimed = true;
-    const lease = comments.map((c) => (c.id === latestLease.commentId ? c : null)).find(Boolean);
+    const lease = comments.find((c) => c.id === latestLease.commentId);
     const attrs = attrsOf(String(lease?.body || '').match(/<!--\s*v2:ship\s+([^>]*?)\s*-->/)?.[1]);
     if (attrs.cursor_agent) protectedIds.add(attrs.cursor_agent);
     else if (attrs.runner === 'claude') nonCursor.push(`lease:${latestLease.lease}`);
@@ -161,12 +165,19 @@ async function readOwnershipView(opts) {
   const { getJson, owner, repo, now, idleMs, engineLogins, claudeAgentLogins } = opts;
   const view = { complete: true, protectedIds: new Map(), unresolved: [], nonCursor: 0, issuesScanned: 0 };
   try {
-    const issues = (await pageAll(getJson, `/repos/${owner}/${repo}/issues?state=open`)).filter(
-      (row) => row && !row.pull_request,
-    );
+    const rows = await pageAll(getJson, `/repos/${owner}/${repo}/issues?state=open`);
+    // Validate every row; only a well-formed PR row may be dropped.
+    for (const row of rows) {
+      if (!row || typeof row !== 'object' || !Number.isInteger(row.number)) throw new Error('malformed issue row');
+    }
+    const issues = rows.filter((row) => !row.pull_request);
     for (const issue of issues) {
-      if (!Number.isInteger(issue.number)) throw new Error('malformed issue row');
       const comments = await pageAll(getJson, `/repos/${owner}/${repo}/issues/${issue.number}/comments`);
+      for (const c of comments) {
+        if (!c || typeof c !== 'object' || typeof c.created_at !== 'string') {
+          throw new Error(`malformed comment row on #${issue.number}`);
+        }
+      }
       view.issuesScanned += 1;
       const r = resolveIssueOwnership({ issue, comments, now, idleMs, engineLogins, claudeAgentLogins });
       for (const id of r.protectedIds) view.protectedIds.set(id, [...(view.protectedIds.get(id) || []), issue.number]);
