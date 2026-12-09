@@ -294,3 +294,23 @@ test('Markdown cells escape backslashes before pipes', () => {
   });
   assert.ok(renderMarkdown(r).includes(String.raw`Fix a\\\|b path`));
 });
+
+test('header-only export: explicit window reports no usage, inferred window fails clearly', () => {
+  const csvText = `${HEADER}\n`;
+  const r = lib.buildReport({ csvText, ...WINDOW });
+  assert.equal(r.noUsage, true);
+  assert.equal(r.source.csvDays, null);
+  assert.match(renderMarkdown(r), /No usage events in this window/);
+  assert.throws(() => lib.buildReport({ csvText }), /no usage rows.*--from and --to/);
+});
+
+test('impossible calendar dates in the CSV are rejected, not rolled over', () => {
+  assert.throws(() => lib.buildReport({ csvText: csvOf([['2026-02-30T10:00:00Z', 'a', 1]]) }), /row 2: impossible calendar date/);
+});
+
+test('concurrency counts every hour of the window, so a quiet week has a low median', () => {
+  const r = lib.buildReport({ csvText: csvOf([EVENTS[0]]), ...WINDOW });
+  assert.equal(r.usage.concurrency.hours, 7 * 24);
+  assert.equal(r.usage.concurrency.medianAllHours, 0);
+  assert.equal(r.usage.concurrency.maxAgents, 1);
+});

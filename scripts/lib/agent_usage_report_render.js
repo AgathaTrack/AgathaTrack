@@ -353,7 +353,7 @@ function renderMarkdown(report) {
   if (report.noUsage) {
     return [
       title, '',
-      `**No usage events in this window.** The CSV has ${fmtInt(source.csvEvents)} rows (${source.csvDays.from} to ${source.csvDays.to}), none inside ${window.from} to ${window.to}.`,
+      `**No usage events in this window.** The CSV has ${fmtInt(source.csvEvents)} rows${source.csvDays ? ` (${source.csvDays.from} to ${source.csvDays.to})` : ''}, none inside ${window.from} to ${window.to}.`,
       'No usage sections or baseline were generated, since zero-usage figures would make a misleading baseline. Check the export dates and the `--from`/`--to` window.', '',
     ].join('\n');
   }

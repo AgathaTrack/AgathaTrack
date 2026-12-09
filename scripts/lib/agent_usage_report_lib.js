@@ -35,6 +35,7 @@ function assertDay(value, flag) {
 
 /** Inclusive UTC day range covered by the usage rows. */
 function dayRangeOf(rows) {
+  if (rows.length === 0) return null;
   let from = rows[0].day;
   let to = rows[0].day;
   for (const r of rows) {
@@ -50,6 +51,9 @@ function dayRangeOf(rows) {
  */
 function resolveWindow(rows, from, to) {
   if ((from == null) !== (to == null)) throw new Error('--from and --to must be given together');
+  if (from == null && rows.length === 0) {
+    throw new Error('the CSV has no usage rows, so no window can be inferred; pass --from and --to');
+  }
   if (from == null) return { ...dayRangeOf(rows), provenance: 'inferred' };
   assertDay(from, '--from');
   assertDay(to, '--to');

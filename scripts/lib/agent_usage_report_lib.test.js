@@ -228,10 +228,10 @@ test('concurrency: max and median distinct agents per UTC hour, empty hours coun
     { agent: 'C', min: 185, total: 1, cacheRead: 1 },
   ]);
   const c = usage.concurrency;
-  assert.equal(c.hours, 4);
+  assert.equal(c.hours, 24, 'every hour of the window, not only the observed span');
   assert.equal(c.maxAgents, 2);
   assert.equal(c.maxHour, '2026-11-26T00');
-  assert.equal(c.medianAllHours, 1);
+  assert.equal(c.medianAllHours, 0);
   assert.equal(c.medianActiveHours, 1);
   assert.equal(c.activeHours, 3);
 });

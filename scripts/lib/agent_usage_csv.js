@@ -96,8 +96,14 @@ function parseTimestamp(value, where) {
     iso += 'Z';
   }
   const ms = Date.parse(iso);
-  if (!/^\d{4}-\d{2}-\d{2}/.test(iso) || Number.isNaN(ms)) {
+  const day = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  if (!day || Number.isNaN(ms)) {
     throw new Error(`${where}: unrecognised Date value "${value}"`);
+  }
+  // Date.parse rolls 2026-02-30 over to March 2; a malformed row must not move to another day.
+  const calendar = new Date(Date.UTC(Number(day[1]), Number(day[2]) - 1, Number(day[3])));
+  if (calendar.toISOString().slice(0, 10) !== day[0]) {
+    throw new Error(`${where}: impossible calendar date in "${value}"`);
   }
   return ms;
 }

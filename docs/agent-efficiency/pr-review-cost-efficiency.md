@@ -183,7 +183,7 @@ mismatched or overlapping windows). Reports from before this schema (v1) are leg
 3 By agent (including the empty-ID group) · 4 Event size buckets (events of 10M tokens or more listed) · 5 Idle wakes
 (output under 1,000 tokens; timer pollers) · 6 Launch bursts · 7 Concurrency · 8 Pull requests · 9 Baseline · Data notes.
 Operational heuristics and their thresholds: timer pollers = 10 or more idle wakes by one agent with a median gap of 25 to 35
-minutes; launch burst = 4 or more new agents within 15 minutes; concurrency = distinct cloud agents per UTC hour.
+minutes; launch burst = 4 or more new agents within 15 minutes; concurrency = distinct cloud agents per UTC hour, over every hour of the window (quiet hours count as zero).
 
 **Reproducing the historical baseline (26 Nov to 2 Dec 2026).** Re-run on that export with
 `--from 2026-11-26 --to 2026-12-02 --fetch-prs` and compare it with the reference below. The PR figures are recomputed with the

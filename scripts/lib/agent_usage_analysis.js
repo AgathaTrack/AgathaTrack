@@ -276,19 +276,16 @@ function launchBursts(rows, opts) {
   return bursts;
 }
 
-function concurrency(rows) {
+/** Distinct cloud agents per UTC hour over every hour of the window, quiet hours included. */
+function concurrency(rows, window) {
   const cloud = rows.filter((r) => r.agentId !== '');
-  if (cloud.length === 0) {
-    return { hours: 0, maxAgents: 0, maxHour: null, medianAllHours: null, medianActiveHours: null, activeHours: 0 };
-  }
   const activeByHour = new Map();
   for (const r of cloud) {
     if (!activeByHour.has(r.hour)) activeByHour.set(r.hour, new Set());
     activeByHour.get(r.hour).add(r.agentId);
   }
-  const hourKeys = [...activeByHour.keys()].sort();
-  const first = Date.parse(`${hourKeys[0]}:00:00Z`);
-  const last = Date.parse(`${hourKeys[hourKeys.length - 1]}:00:00Z`);
+  const first = Date.parse(`${window.from}T00:00:00Z`);
+  const last = Date.parse(`${window.to}T23:00:00Z`);
   const counts = [];
   let maxAgents = 0;
   let maxHour = null;
@@ -354,7 +351,7 @@ function analyseUsage(rows, options = {}) {
     largeEvents,
     idleWakes: idleWakes(rows, total, opts),
     bursts: launchBursts(rows, opts),
-    concurrency: concurrency(rows),
+    concurrency: concurrency(rows, window),
   };
 }
 
