@@ -52,6 +52,13 @@ class _SignedOutAuth extends FakeAuthNotifier {
   }
 }
 
+class _GatedAuth extends FakeAuthNotifier {
+  _GatedAuth() {
+    state = const AuthState(isLoading: true);
+  }
+  void resolveSignedIn() => state = loggedInAuthState;
+}
+
 Widget _app(_RecordingRepo repo, Widget home) => ProviderScope(
   overrides: [
     authProvider.overrideWith((ref) => _SignedOutAuth()),
@@ -152,5 +159,60 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(repo.calendarCalls, 0);
     });
+  });
+
+  group('reload blocked in session bootstrap (isLoading: true)', () {
+    // Real provider: auth changes rebuild it, disposing the waiting notifier.
+    (_GatedAuth, ProviderContainer, _RecordingRepo) make() {
+      final repo = _RecordingRepo();
+      final auth = _GatedAuth();
+      final container = ProviderContainer(
+        overrides: [
+          authProvider.overrideWith((ref) => auth),
+          careContextRepositoryProvider.overrideWithValue(repo),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(
+        careCalendarMultiPetProvider('p:Buddy'),
+        (_, __) {},
+        fireImmediately: true,
+      );
+      return (auth, container, repo);
+    }
+
+    test('superseded and disposed waiting loads start no requests', () async {
+      final (auth, container, repo) = make();
+      final stale = container.read(
+        careCalendarMultiPetProvider('p:Buddy').notifier,
+      );
+      final superseding = stale.setMonth(DateTime(2030, 2));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(repo.calendarCalls, 0, reason: 'loads must be waiting on auth');
+      expect(
+        container.read(careCalendarMultiPetProvider('p:Buddy')).isLoading,
+        isTrue,
+      );
+      auth.resolveSignedIn();
+      await superseding;
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(stale.mounted, isFalse);
+      // Only the rebuilt notifier's current-month load runs; the waiting
+      // 2030-02 load and the initial load never start a request.
+      expect(repo.windows, hasLength(1));
+      expect(repo.windows.single, isNot(startsWith('2030-02')));
+    });
+
+    test(
+      'container disposed while waiting: no request, no exception',
+      () async {
+        final (_, container, repo) = make();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(repo.calendarCalls, 0);
+        container.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        expect(repo.calendarCalls, 0);
+      },
+    );
   });
 }

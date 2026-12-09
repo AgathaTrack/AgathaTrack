@@ -68,6 +68,13 @@ void main() {
         router.routerDelegate.currentConfiguration.uri.toString(),
         expected,
       );
+
+      router.go('/pc/away');
+      await pumpApp(tester, frames: 10);
+      expect(
+        router.routerDelegate.currentConfiguration.uri.toString(),
+        '/landing?returnTo=${encodeShellReturnTo('/pc/away')}',
+      );
     },
   );
 }
