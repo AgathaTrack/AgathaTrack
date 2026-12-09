@@ -1018,6 +1018,14 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String petPhotoPlaceholderNeutralSemantics(String petName) {
+    return 'Pas de photo pour $petName';
+  }
+
+  @override
+  String get petPhotoPlaceholderGenericSemantics => 'Pas de photo disponible';
+
+  @override
   String get careStatusAllSetBody => 'Tout ce que vous suivez est à jour.';
 
   @override

@@ -31,6 +31,15 @@ class AppConstants {
     'Horse / Poney',
   ];
 
+  /// True when [species] is one of [AppConstants.species] (case-insensitive).
+  /// Null, blank and unrecognised values are not known, so callers can show a
+  /// neutral fallback instead of guessing.
+  static bool isKnownSpecies(String? species) {
+    final key = species?.trim().toLowerCase();
+    if (key == null || key.isEmpty) return false;
+    return AppConstants.species.any((s) => s.toLowerCase() == key);
+  }
+
   static IconData speciesIcon(String species) {
     switch (species.toLowerCase()) {
       case 'dog':

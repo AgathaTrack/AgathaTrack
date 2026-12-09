@@ -4,74 +4,81 @@ import '../../../../core/utils/constants.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../utils/pet_species_display.dart';
 
-/// Bundled default art when a pet has no uploaded photo (legacy fallback).
-abstract final class PetPhotoPlaceholderAssets {
-  static const defaultPhoto = 'assets/pets/pet-photo-placeholder.jpg';
-}
-
 /// Species-aware identity when no photo is available (UI/UX §13).
+///
+/// * Known [species] → the shared species illustration
+///   (`AppConstants.speciesIconWidget`).
+/// * Null, blank or unrecognised [species] → a neutral image icon. The species
+///   is never guessed.
+///
+/// The artwork scales to the slot (30 px avatar through the profile header) and
+/// carries its own "no photo" label — it is never announced as "Photo of …".
 class PetPhotoPlaceholder extends StatelessWidget {
   const PetPhotoPlaceholder({
     super.key,
     this.fit = BoxFit.cover,
-    this.semanticLabel,
     this.species,
     this.petName,
-    this.useSpeciesIdentity = true,
   });
 
+  /// Kept for call-site symmetry with photos; the artwork always fits its slot.
   final BoxFit fit;
-  final String? semanticLabel;
-
-  /// When set with [useSpeciesIdentity], shows species icon instead of stock art.
   final String? species;
   final String? petName;
-  final bool useSpeciesIdentity;
+
+  /// Share of the slot's shorter side the artwork occupies; the rest is padding
+  /// so the art stays inside a circular clip.
+  static const _artworkFraction = 0.55;
+  static const _artworkBase = 48.0;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final label = semanticLabel ?? _defaultSemantics(l);
-    if (useSpeciesIdentity &&
-        species != null &&
-        species!.trim().isNotEmpty &&
-        l != null) {
-      final theme = Theme.of(context);
-      final speciesLabel = localizedPetSpecies(l, species!);
-      return Semantics(
-        label:
-            label ??
-            l.petPhotoPlaceholderSemantics(petName ?? '', speciesLabel),
-        container: true,
-        child: ColoredBox(
-          color: theme.colorScheme.surfaceContainerHighest,
+    final theme = Theme.of(context);
+    final known = AppConstants.isKnownSpecies(species);
+
+    return Semantics(
+      label: l == null ? null : _label(l, known),
+      container: true,
+      image: true,
+      child: ColoredBox(
+        color: theme.colorScheme.surfaceContainerHighest,
+        child: ExcludeSemantics(
+          // Fractional box + FittedBox scales the artwork to the slot without
+          // LayoutBuilder, which would break IntrinsicHeight ancestors (the
+          // profile header).
           child: Center(
-            child: ExcludeSemantics(
-              child: AppConstants.speciesIconWidget(
-                species!,
-                size: 48,
-                color: theme.colorScheme.primary,
+            child: FractionallySizedBox(
+              widthFactor: _artworkFraction,
+              heightFactor: _artworkFraction,
+              child: FittedBox(
+                fit: BoxFit.contain,
+                child: known
+                    ? AppConstants.speciesIconWidget(
+                        species!.trim(),
+                        size: _artworkBase,
+                        color: theme.colorScheme.primary,
+                      )
+                    : Icon(
+                        Icons.image_outlined,
+                        size: _artworkBase,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
               ),
             ),
           ),
         ),
-      );
-    }
-
-    return Image.asset(
-      PetPhotoPlaceholderAssets.defaultPhoto,
-      fit: fit,
-      semanticLabel: label,
-      errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFFE8E1E3)),
+      ),
     );
   }
 
-  String? _defaultSemantics(AppLocalizations? l) {
-    if (l == null || petName == null || species == null) return semanticLabel;
-    if (species!.trim().isEmpty) return semanticLabel;
+  String _label(AppLocalizations l, bool known) {
+    final name = petName?.trim() ?? '';
+    if (name.isEmpty) return l.petPhotoPlaceholderGenericSemantics;
+    if (!known) return l.petPhotoPlaceholderNeutralSemantics(name);
     return l.petPhotoPlaceholderSemantics(
-      petName!,
-      localizedPetSpecies(l, species!),
+      name,
+      localizedPetSpecies(l, species!.trim()),
     );
   }
 }

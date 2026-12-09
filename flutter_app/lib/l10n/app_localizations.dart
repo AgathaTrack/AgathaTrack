@@ -1790,6 +1790,18 @@ abstract class AppLocalizations {
   /// **'No photo for {petName}, {species}'**
   String petPhotoPlaceholderSemantics(String petName, String species);
 
+  /// No description provided for @petPhotoPlaceholderNeutralSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'No photo for {petName}'**
+  String petPhotoPlaceholderNeutralSemantics(String petName);
+
+  /// No description provided for @petPhotoPlaceholderGenericSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'No photo available'**
+  String get petPhotoPlaceholderGenericSemantics;
+
   /// No description provided for @careStatusAllSetBody.
   ///
   /// In en, this message translates to:

@@ -24,6 +24,8 @@ class PetPhoto extends ConsumerWidget {
       apiBaseUrl: apiBaseUrl,
       fit: BoxFit.cover,
       semanticLabel: 'Photo of ${pet.name}',
+      species: pet.species,
+      petName: pet.name,
     );
 
     if (pet.passedAway) {

@@ -220,6 +220,92 @@ void main() {
     },
   );
 
+  group('Agatha recommends avatar (real dashboard wiring)', () {
+    PetCareDashboardSuggestionSlot slotFor(String petId) =>
+        PetCareDashboardSuggestionSlot(
+          petId: petId,
+          recommendation: CareRecommendation(
+            id: 'rec-$petId',
+            petId: petId,
+            careFamily: CareFamily.weightMonitoring,
+            suggestionKey: 'weight_monitoring_rhythm',
+            status: CareRecommendationStatus.pending,
+            engineVersion: '1.0.0',
+            knowledgeVersion: '1.0.0',
+            suggestedName: 'Weight check',
+            suggestedFrequency: 'yearly',
+            suggestedFrequencyInterval: 1,
+            rationaleKey: 'careSuggestionWeightMonitoringWhy',
+          ),
+        );
+
+    Future<void> expectCardAvatar(
+      WidgetTester tester,
+      Pet pet,
+      String emoji,
+    ) async {
+      await tester.pumpWidget(
+        buildDashboard(
+          petList: [pet],
+          contextualSlot: AsyncData(slotFor(pet.id)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final card = find.byKey(Key('care_suggestion_card_rec-${pet.id}'));
+      expect(card, findsOneWidget);
+      expect(
+        find.descendant(of: card, matching: find.text(emoji)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.byType(Image)),
+        findsNothing,
+        reason: 'no stock photo in the recommendation avatar',
+      );
+    }
+
+    testWidgets('cat without a photo shows the cat illustration', (
+      tester,
+    ) async {
+      await expectCardAvatar(
+        tester,
+        const Pet(id: 'cat-1', name: 'Miso', species: 'Cat'),
+        '🐱',
+      );
+    });
+
+    testWidgets('dog without a photo shows the dog illustration', (
+      tester,
+    ) async {
+      await expectCardAvatar(
+        tester,
+        const Pet(id: 'dog-1', name: 'Rex', species: 'Dog'),
+        '🐕',
+      );
+    });
+
+    testWidgets('unrecognised species is neutral, not stock art', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildDashboard(
+          petList: const [Pet(id: 'x-1', name: 'Axel', species: 'Axolotl')],
+          contextualSlot: AsyncData(slotFor('x-1')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final card = find.byKey(const Key('care_suggestion_card_rec-x-1'));
+      expect(
+        find.descendant(of: card, matching: find.byIcon(Icons.image_outlined)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.byType(Image)),
+        findsNothing,
+      );
+    });
+  });
+
   testWidgets('safeguard card is boxed to the desk column', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1440, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
