@@ -285,3 +285,12 @@ test('CLI: CSV-only run, offline two-group PRs and the window reach Markdown and
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Markdown cells escape backslashes before pipes', () => {
+  const title = String.raw`Fix a\|b path`;
+  const r = lib.buildReport({
+    csvText: csvOf(EVENTS), ...WINDOW,
+    prItems: [pr(1, '2026-11-27T10:00:00Z', null, 'closed', title), pr(2, '2026-11-27T11:00:00Z', null, 'closed', `${title} (#3)`)],
+  });
+  assert.ok(renderMarkdown(r).includes(String.raw`Fix a\\\|b path`));
+});

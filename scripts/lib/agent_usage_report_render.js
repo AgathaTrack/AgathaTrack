@@ -75,7 +75,7 @@ function fmtDelta(delta, format) {
 
 /** Escape a value for a Markdown table cell. */
 function cell(value) {
-  return String(value ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+  return String(value ?? '').replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 }
 
 function table(headers, rows) {
@@ -89,7 +89,7 @@ function prRef(repo, number) {
 }
 
 function flagLines(report) {
-  const { usage, pullRequests: pr, source } = report;
+  const { usage, pullRequests: pr } = report;
   const lines = [];
   const fast = usage.fast;
   if (fast.events > 0) {
