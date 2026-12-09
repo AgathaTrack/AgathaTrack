@@ -165,6 +165,12 @@ test.describe('Authentication', () => {
     const withError = await metrics();
     expect(withError.error).toBeGreaterThanOrEqual(base.error * 1.9);
     await expectContained('200% with validation error');
+    // Clearing the error (no auth request) shrinks the form; the slot must follow.
+    await page.evaluate(() => {
+      (window as unknown as { agathaNativeLogin: { setError(m: string): void } }).agathaNativeLogin.setError('');
+    });
+    await expect(page.locator('#anl-error')).toBeHidden();
+    await expectContained('200% after validation error cleared');
     await submitBtn.scrollIntoViewIfNeeded();
     await expect(submitBtn).toBeVisible();
     const box = await submitBtn.boundingBox();
