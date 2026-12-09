@@ -22,6 +22,7 @@ class CareCalendarMultiPetState {
     required this.window,
     required this.perPet,
     this.generation = 0,
+    this.sessionError,
   });
 
   final DateTime month;
@@ -29,19 +30,30 @@ class CareCalendarMultiPetState {
   final List<CareCalendarPetLoadState> perPet;
   final int generation;
 
-  bool get isLoading => perPet.any((p) => p.data == null && p.error == null);
+  /// Calendar-level failure when no signed-in session is available. No
+  /// care-calendar request is made while this is set.
+  final Object? sessionError;
+
+  bool get isLoading =>
+      sessionError == null &&
+      perPet.any((p) => p.data == null && p.error == null);
 
   CareCalendarMultiPetState copyWith({
     DateTime? month,
     CareCalendarMonthWindow? window,
     List<CareCalendarPetLoadState>? perPet,
     int? generation,
+    Object? sessionError,
+    bool clearSessionError = false,
   }) {
     return CareCalendarMultiPetState(
       month: month ?? this.month,
       window: window ?? this.window,
       perPet: perPet ?? this.perPet,
       generation: generation ?? this.generation,
+      sessionError: clearSessionError
+          ? null
+          : (sessionError ?? this.sessionError),
     );
   }
 }
@@ -72,15 +84,18 @@ class CareCalendarMultiPetNotifier
     );
   }
 
+  List<CareCalendarPetLoadState> _pendingRows() => _petLabels.entries
+      .map((e) => (petId: e.key, petName: e.value, data: null, error: null))
+      .toList(growable: false);
+
   Future<void> setMonth(DateTime month) async {
     final window = CareCalendarMonthWindow.forMonth(month);
     state = state.copyWith(
       month: month,
       window: window,
-      perPet: _petLabels.entries
-          .map((e) => (petId: e.key, petName: e.value, data: null, error: null))
-          .toList(growable: false),
+      perPet: _pendingRows(),
       generation: _loadGeneration,
+      clearSessionError: true,
     );
     await _reload();
   }
@@ -97,9 +112,28 @@ class CareCalendarMultiPetNotifier
     await setMonth(accountMonth);
   }
 
+  /// True while [generation] is still the newest load and this notifier is alive.
+  bool _isCurrent(int generation) => mounted && generation == _loadGeneration;
+
   Future<void> _reload() async {
-    await ensureCareContextAuthReady(_ref);
+    // Claim the generation before waiting on session readiness so a newer
+    // load (or disposal) invalidates this one before it publishes anything.
     final generation = ++_loadGeneration;
+    try {
+      await ensureCareContextAuthReady(_ref);
+    } catch (error) {
+      // A disposed notifier's ref can throw while the session gate resumes;
+      // that load is stale, so it is dropped without publishing or rethrowing.
+      if (!_isCurrent(generation)) return;
+      if (error is! StateError) rethrow;
+      state = state.copyWith(
+        perPet: _pendingRows(),
+        generation: generation,
+        sessionError: error,
+      );
+      return;
+    }
+    if (!_isCurrent(generation)) return;
     final repo = _ref.read(careContextRepositoryProvider);
     final window = state.window;
     final pending = List<CareCalendarPetLoadState>.from(state.perPet);
@@ -107,7 +141,7 @@ class CareCalendarMultiPetNotifier
 
     Future<void> worker() async {
       while (true) {
-        if (generation != _loadGeneration) return;
+        if (!_isCurrent(generation)) return;
         final i = index++;
         if (i >= pending.length) return;
         final row = pending[i];
@@ -117,9 +151,9 @@ class CareCalendarMultiPetNotifier
             startsOn: window.startsOn,
             endsOn: window.endsOn,
           );
-          if (generation != _loadGeneration) return;
+          if (!_isCurrent(generation)) return;
           await _maybeAlignMonthFromAsOf(data);
-          if (generation != _loadGeneration) return;
+          if (!_isCurrent(generation)) return;
           pending[i] = (
             petId: row.petId,
             petName: row.petName,
@@ -131,7 +165,7 @@ class CareCalendarMultiPetNotifier
             generation: generation,
           );
         } catch (error) {
-          if (generation != _loadGeneration) return;
+          if (!_isCurrent(generation)) return;
           pending[i] = (
             petId: row.petId,
             petName: row.petName,

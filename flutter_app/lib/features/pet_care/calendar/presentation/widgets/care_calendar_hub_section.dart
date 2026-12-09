@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:pet_profile_app/core/widgets/async_state/async_error_state.dart';
 import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 import '../care_calendar_multi_pet_loader.dart'
@@ -75,6 +76,12 @@ class _CareCalendarHubSectionState
           const SizedBox(
             height: 120,
             child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          )
+        else if (calendarState.sessionError != null)
+          AsyncErrorState(
+            onRetry: () =>
+                ref.invalidate(careCalendarMultiPetProvider(scopeKey)),
+            retryKey: const Key('care_calendar_session_retry'),
           )
         else
           CareCalendarMultiPetSurface(

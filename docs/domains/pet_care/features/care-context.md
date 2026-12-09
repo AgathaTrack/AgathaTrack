@@ -74,6 +74,7 @@ A declared absence does not create HealthEntries, alter Care Status, change recu
 | CARE-CONTEXT-R-033 | Trip fields (title, dates, trip notes), delete, and add/remove pets are for the person going away only; adding a pet also needs Full access to it | Live |
 | CARE-CONTEXT-R-034 | Pets can be added to a saved absence: new empty away plan; non-blocking overlap warning; existing guest carers gain no access to the new pet without confirmation (PEOPLE D16); supersedes pet-edit exclusion on CARE-CONTEXT-R-008 (CARE-CONTEXT-D-014) | Live |
 | CARE-CONTEXT-R-035 | Removing a pet removes its carer, notes and trip decisions, ends its absence access and trims pending invites; care item dates unchanged; removing the last pet deletes the absence after an explicit confirmation (CARE-CONTEXT-D-014) | Live |
+| CARE-CONTEXT-R-042 | Away hub list with no signed-in session shows the localized error with no empty-state planning action and makes no planned-absence request; an empty list means a successful load with no absences | Live |
 | CARE-CONTEXT-R-036 | Pet deletion removes its away plans and deletes an absence left with no pets; pet household moves or transfers keep the plan with the pet and re-evaluate visibility | Live |
 | CARE-CONTEXT-R-037 | Per-pet status facts (carer state, care coverage, review count) on pill, pet page row and away plan header; carer gap first, then review count; absence-level combined facts unchanged (D-AWAY-002) | Live |
 | CARE-CONTEXT-R-038 | Pet-specific links (care item absence module, pet overlap warnings) open that pet's away plan; hub and dashboard tile open the absence | Live |
@@ -224,6 +225,7 @@ Pet Sitting workflow, environmental context, calendar integrations, AI interpret
 | CARE-CONTEXT-D-002 | Away plan in-window filter; pre-departure overdue via profile link | Reduces plan noise; PDF parity with screen | Live | 2026-09-26 | scope-simplify |
 | CC-UI-D-001 | Away surfaces use away-context plum aliases, not Agatha teal or warm accent | User-declared trip vs Agatha suggestions | Live | 2026-10-08 | |
 | CARE-CONTEXT-D-017 | Per-pet carer writes split actor vs traveller; co-parent private contact notes never copied to `carer_note` | `resolveCarerWrite` uses actor for directory/usability and traveller for "never a carer"; `PATCH /:id/pets/:petId` for Full access | Live | 2026-11-06 | away-plans co-parent fix |
+| CARE-CONTEXT-D-018 | Session-readiness failure is an error state, not an empty success, on the Away hub list and the care calendar | Honest empty/loading/error states (#2834 §14, bug #2931) | Live | 2026-12-09 | — |
 
 Carer, handover, and programme decisions (D-AWAY-003–005, D-AWAY-008–009, D-AWAY-012–014): [away-planning-carer-model.md](./away-planning-carer-model.md). Display amendments D-ACP-*: [away-care-planning-decisions.md](../changes/away-care-planning-decisions.md).
 
