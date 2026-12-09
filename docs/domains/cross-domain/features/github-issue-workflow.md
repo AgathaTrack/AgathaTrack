@@ -3,8 +3,8 @@ title: GitHub issue workflow (pipeline v2)
 domain: cross-domain
 feature_id: github-issue-workflow
 status: active
-last_updated: 2026-11-29
-related_prs: [2665, 2717]
+last_updated: 2026-12-09
+related_prs: [2665, 2717, 2942]
 tags: [agent, pipeline, github]
 ---
 
@@ -24,6 +24,8 @@ Product behaviour and wire decisions for the v2 issue pipeline live in the agent
 | ID | Rule | Status |
 |----|------|--------|
 | GITHUB-ISSUE-WORKFLOW-R-001 | Pipeline v2 stage machine, acceptance, and promotion behaviour is specified in the agent-efficiency behaviour and wire docs linked above | Live |
+| GITHUB-ISSUE-WORKFLOW-R-002 | `start-work` runs a claim preflight over existing issue records before any write. It refuses with exit `2` when a foreign live `v2:launch` or another session's fresh `v2:ship` lease exists. The caller's own launch may proceed; stale or completed launches do not hold the claim; `busy` alone does not block. A matching `--lease-id` identifies the caller's own ship lease but leaves the foreign-launch check in effect. `--force --reason "<text>"` bypasses the check and posts the reason on the issue before proceeding. CLI usage and claim order: [Labels (v2)](../../../agent-efficiency/github-issue-workflow-behaviour.md#labels-v2) | Live |
+| GITHUB-ISSUE-WORKFLOW-R-003 | Immediately before opening a delivery or light-plan PR, the duplicate open-PR guard (`scripts/check_duplicate_open_pr.js`) compares open PRs. On the same base it blocks with exit `2` when an existing PR's head branch has an `issue-<n>` or `issue_<n>` task ID, its title starts with `#<n>`, or normalized-title Jaccard similarity is at least `0.6`. Issue-reference overlap alone (for example `Refs #<n>`) warns with exit `0`. Across different bases, a matching task ID or issue reference warns with exit `0`. PRs whose head matches the proposed head or the supplied integration branch are skipped. `--force --reason "<text>"` bypasses blocking matches and prints the reason to stderr. Usage: [Labels (v2)](../../../agent-efficiency/github-issue-workflow-behaviour.md#labels-v2) | Live |
 
 ## Decision log
 
@@ -37,3 +39,25 @@ Assignee display semantics (current holder, assign-after-success): **PIPE-V2-D-2
 ## Acceptance criteria
 
 Given the behaviour doc is the operational spec, when a change proposal under `docs/agent-efficiency/changes/` lists this file as `folds_into`, then validation gate R-B2 accepts the target (GITHUB-ISSUE-WORKFLOW-R-001).
+
+See [Labels (v2)](../../../agent-efficiency/github-issue-workflow-behaviour.md#labels-v2) for CLI usage and claim order.
+
+| Given / When / Then | Requirement | Coverage |
+|-----------|-------------|----------|
+| Given a foreign live `v2:launch`, when `start-work` evaluates the claim, then it is refused before any write. | GITHUB-ISSUE-WORKFLOW-R-002 | test: scripts/lib/github_issue_workflow_claim.test.js#evaluateStartWorkClaim blocks foreign live launch |
+| Given another session's fresh `v2:ship` lease, when `start-work` runs without a matching `--lease-id`, then it is refused. | GITHUB-ISSUE-WORKFLOW-R-002 | test: scripts/lib/github_issue_workflow_claim.test.js#evaluateStartWorkClaim blocks foreign fresh ship lease |
+| Given a `--lease-id` matching the latest ship lease, when `start-work` runs, then it is allowed. | GITHUB-ISSUE-WORKFLOW-R-002 | test: scripts/lib/github_issue_workflow_claim.test.js#evaluateStartWorkClaim allows ship child with matching lease-id |
+| Given the caller's own doorbell launch (matched by `commit=`), when `start-work` runs, then it is allowed. | GITHUB-ISSUE-WORKFLOW-R-002 | test: scripts/lib/github_issue_workflow_claim.test.js#evaluateStartWorkClaim allows caller doorbell launch matched by commit |
+| Given the caller's own engine delivery launch (matched by `agent=`, no `commit=`), when `start-work` runs, then it is allowed. | GITHUB-ISSUE-WORKFLOW-R-002 | test: scripts/lib/github_issue_workflow_claim.test.js#evaluateStartWorkClaim allows caller engine delivery launch without commit |
+| Given a stale launch, when `start-work` runs, then it is allowed. | GITHUB-ISSUE-WORKFLOW-R-002 | test: scripts/lib/github_issue_workflow_claim.test.js#evaluateStartWorkClaim allows stale launch |
+| Given `busy` after a done handoff, when `start-work` runs, then it is allowed. | GITHUB-ISSUE-WORKFLOW-R-002 | test: scripts/lib/github_issue_workflow_claim.test.js#evaluateStartWorkClaim allows busy after delivery launch with done handoff |
+| Given a foreign holder, when `start-work` runs, then it exits `2` with no writes. | GITHUB-ISSUE-WORKFLOW-R-002 | test: scripts/github_issue_workflow.test.js#start-work refuses foreign holder without writes |
+| Given a foreign holder and `--force --reason`, when `start-work` runs, then the reason is posted before the work comment. | GITHUB-ISSUE-WORKFLOW-R-002 | test: scripts/github_issue_workflow.test.js#start-work --force posts override reason then work comment |
+| Given an open PR on the same base with the task ID in its title, when the guard runs, then it blocks. | GITHUB-ISSUE-WORKFLOW-R-003 | test: scripts/lib/check_duplicate_open_pr_lib.test.js#blocks same task id on same base (leading #n in title) |
+| Given an open PR on the same base with the task ID in its head branch, when the guard runs, then it blocks. | GITHUB-ISSUE-WORKFLOW-R-003 | test: scripts/lib/check_duplicate_open_pr_lib.test.js#blocks same task id on same base (issue in branch name) |
+| Given a similar normalized title on the same base, when the guard runs, then it blocks. | GITHUB-ISSUE-WORKFLOW-R-003 | test: scripts/lib/check_duplicate_open_pr_lib.test.js#blocks similar title on same base |
+| Given only `Refs` overlap on the same base, when the guard runs, then it warns and exits `0`. | GITHUB-ISSUE-WORKFLOW-R-003 | test: scripts/lib/check_duplicate_open_pr_lib.test.js#warns same-base Refs overlap without task id in branch or title |
+| Given a matching task ID on a different base, when the guard runs, then it warns and exits `0`. | GITHUB-ISSUE-WORKFLOW-R-003 | test: scripts/lib/check_duplicate_open_pr_lib.test.js#warns same task id on different base (light-plan release allowed) |
+| Given a light-plan phase PR on an integration branch, when the release PR into `main` is checked, then it is not blocked. | GITHUB-ISSUE-WORKFLOW-R-003 | test: scripts/lib/check_duplicate_open_pr_lib.test.js#phase PR on integration does not block release PR on main for same issue |
+| Given an open PR whose head is the integration branch, when the guard runs, then it is skipped. | GITHUB-ISSUE-WORKFLOW-R-003 | test: scripts/lib/check_duplicate_open_pr_lib.test.js#exempts caller integration branch head from comparison |
+| Given a blocking match and `--force`, when the guard runs, then it exits `0`. | GITHUB-ISSUE-WORKFLOW-R-003 | test: scripts/lib/check_duplicate_open_pr_lib.test.js#--force skips block on shared task id |
