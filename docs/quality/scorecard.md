@@ -17,11 +17,11 @@ Living metrics for Agatha Track quality. Update when CI or test counts change ma
 ## Live metrics
 
 <!-- scorecard-metrics:begin -->
-**Auto-generated block** — refresh with `node scripts/quality/generate-scorecard-metrics.mjs --write-scorecard` (2026-12-02).
+**Auto-generated block** — refresh with `node scripts/quality/generate-scorecard-metrics.mjs --write-scorecard` (2026-12-09).
 
 | Metric | Value | Enforced by |
 |--------|------:|-------------|
-| Flutter unit/widget (active CI) | 414 | 6 shards (`ci_shards.json`) |
+| Flutter unit/widget (active CI) | 416 | 6 shards (`ci_shards.json`) |
 | Flutter frozen / excluded tests | 0 / 2 | frozen-domains manifest |
 | Flutter unowned tests | 0 | `flutter-shards.mjs check` |
 | Flutter integration flows | 1 | `flutter-integration` job |
@@ -32,7 +32,7 @@ Living metrics for Agatha Track quality. Update when CI or test counts change ma
 | BDD title drift (active) | 0 | `generate-scorecard-metrics.mjs --check` |
 | BDD uncovered (active) | 34 | informational |
 | Pre-UAT shard orphans | 0 | `validate-shard-manifest.mjs` |
-| @smoke-ci / @smoke-uat / @smoke-a11y | 8 / 17 / 11 | `check-smoke-tags.mjs` |
+| @smoke-ci / @smoke-uat / @smoke-a11y | 9 / 18 / 11 | `check-smoke-tags.mjs` |
 | Flutter domain coverage gate | **8%** | `check_domain_coverage.js` |
 <!-- scorecard-metrics:end -->
 

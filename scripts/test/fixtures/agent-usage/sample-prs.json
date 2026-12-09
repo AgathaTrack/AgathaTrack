@@ -1,0 +1,11 @@
+{
+  "total_count": 6,
+  "items": [
+    {"number": 201, "title": "Sync main into ship-issue integration (2nd pass)", "state": "closed", "created_at": "2026-11-26T08:00:00Z", "pull_request": {"merged_at": "2026-11-26T12:00:00Z"}},
+    {"number": 202, "title": "Sync main into ship-issue integration (3rd pass)", "state": "closed", "created_at": "2026-11-27T08:00:00Z", "pull_request": {"merged_at": "2026-11-27T12:00:00Z"}},
+    {"number": 203, "title": "Add pet weight chart (#150) Refs #140", "state": "open", "created_at": "2026-11-27T10:00:00Z", "pull_request": {"merged_at": null}},
+    {"number": 204, "title": "Add pet weight chart (#151)", "state": "closed", "created_at": "2026-11-28T10:00:00Z", "pull_request": {"merged_at": null}},
+    {"number": 205, "title": "Pipeline: fix babysit gate | table", "state": "closed", "created_at": "2026-12-01T09:00:00Z", "pull_request": {"merged_at": "2026-12-01T15:00:00Z"}},
+    {"number": 206, "title": "Bump foo to 2.0 (dependabot)", "state": "closed", "created_at": "2026-11-30T09:00:00Z", "pull_request": {"merged_at": "2026-11-30T10:00:00Z"}}
+  ]
+}
