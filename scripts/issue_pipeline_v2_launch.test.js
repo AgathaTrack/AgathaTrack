@@ -240,12 +240,12 @@ test('launchIssue: busy label, run, and cleanup when the API fails', async () =>
   const deps = {
     safety: { preflightIssue: () => ({ ok: true }) },
     lib: { setLabels: async (o, r, n, add, remove) => labels.push([add, remove]) },
-    runners: { cursor: { launch: async () => ({ runId: 'r', agentUrl: 'u' }) } },
+    runners: { cursor: { launch: async () => ({ runId: 'r', agentUrl: 'u', cursorAgentId: 'bc-9' }) } },
   };
   const issue = { number: 7, title: 't', body: 'b', labels: [] };
   assert.deepEqual(
     await launchIssue({ owner: 'o', repo: 'r', issue, token: 't', apiKey: 'k', agent: 'cursor-a', config, deps }),
-    { runId: 'r', agentUrl: 'u' },
+    { runId: 'r', agentUrl: 'u', cursorAgentId: 'bc-9' },
   );
   assert.deepEqual(labels, [[['busy'], []]]);
   labels.length = 0;

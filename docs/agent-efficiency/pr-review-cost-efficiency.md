@@ -113,6 +113,25 @@ Automated **implementation** launches (pipeline v2 `cursor-a`, execute-plan work
 
 ---
 
+## Session lifetime (#2905)
+
+One table for when a Cloud Agent session ends. Token counts are advisory; exit decisions use checkpoints the runner can observe. Cursor and Claude wrappers follow the same rows.
+
+| Entry point | Milestone and exit evidence | Next owner | Wake / lease action |
+|-------------|-----------------------------|------------|---------------------|
+| Engine-launched delivery worker (incl. light-plan) | Merge done, delivery DoD ticked, `finish-work --pr <merged PR>` run; signed `done complete` verdict last where the runner requires it | Engine | None to keep; exit after recording completion |
+| Engine-owned `/delivery-issue` or `/ship-issue` (v2 on, issue in scope) | **In Main** or later: record issue, delivered PR, merge SHA, observed Stage, engine ownership | Engine (acceptance, remediation, release, Done-label cleanup) | Cancel own watches and timers; retire own ship lease (`next=released`); exit. On entry in those stages check Stage before claiming work or refreshing a lease; a wake whose lease is released/superseded/unknown exits |
+| Orchestration waiting for reconciliation | After `finish-work`: rely on the engine wake and scheduled sweep. If the next reconciliation leaves the issue In progress, record the missing fact or hold and its owner | Engine / named owner | No new recurring monitor; keep the timeout handoff while an open PR still needs a driver |
+| Legacy (v2 off or issue out of scope) | Existing D4 monitor rows until Done | Orchestrator | Existing 6 h heartbeat; pre–In Main lease unchanged |
+| Standalone `babysit` | Merge-ready | Human | End at merge-ready |
+| Standalone `babysit-plus` | Authorized merge and close-out complete | — | End after close-out |
+| Standalone `babysit-uat` | Post-merge UAT watch finished | — | Keeps its required post-merge watch |
+| Babysit family, work remains | Rotate only at a resumable checkpoint: durable record of PR, head SHA, outstanding checks/reviews, next action, and a confirmed driver or the engine fallback | Named driver / engine fallback | A timer or pending CI alone is a continuation signal, not an exit |
+
+Wire: PIPE-V2-D-SHIP-004 (amended). Lease grammar and retirement: `github-issue-workflow-behaviour.md` §Ship lease. Manual idle archive: `github-issue-workflow-operations.md`.
+
+---
+
 ## Cost levers (summary)
 
 | Lever | Effect |

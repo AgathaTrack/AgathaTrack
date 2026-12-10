@@ -180,3 +180,5 @@ Same as babysit+ ยง9. Plus: infra-only UAT blockers (`UAT_AUTO_MIGRATE`, WAF) โ€
 | `/execute-plan` | Final main merge delegates here |
 | `/pre-push-verify` | Before every push; `--e2e-shards` during remedial |
 | `/canonical-docs` | Inherited via babysit+ pre-PR and docs gate |
+
+**Session lifetime:** see the [session lifetime table](../../../docs/agent-efficiency/pr-review-cost-efficiency.md#session-lifetime-2905) for when this session ends and which checkpoint allows rotating it.

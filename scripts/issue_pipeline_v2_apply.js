@@ -13,7 +13,8 @@ const { buildIssueFieldPatch, parseIssueFields } = require('./issue_pipeline_v2_
 const { buildSpecRequest, buildWake } = require('./issue_pipeline_v2_comments');
 const { buildReviewRequest } = require('./issue_pipeline_v2_review');
 const { buildIntentReviewRequest, applyFollowupTodoShipIssueInherit } = require('./issue_pipeline_v2_intent');
-const { buildCloseout, buildReopened, buildResume } = require('./issue_pipeline_v2_release');
+const { buildCloseout, buildReopened } = require('./issue_pipeline_v2_release');
+const { applyAatRelaunch, applyResume } = require('./issue_pipeline_v2_apply_relaunch');
 const {
   buildLaunchAcked,
   buildLaunchFailed,
@@ -23,7 +24,6 @@ const {
 } = require('./issue_pipeline_v2_launch');
 const {
   buildAatLaunch,
-  buildAatRelaunch,
   buildAatReset,
   buildAatStateMarker,
   buildAatWaive,
@@ -247,10 +247,12 @@ async function applyAction({ action: decided, ctx }) {
       }
     };
     const comment = async (body, label) => {
-      await request('POST', `${base}/comments`, { body });
+      const created = await request('POST', `${base}/comments`, { body });
       applied.push(label);
+      return created;
     };
     const writeMarker = (fields) => comment(buildRoundMarker(fields), `comment:round-${fields.event}`);
+    const relaunchEnv = () => ({ ctx, calls, applied, comment, editComment, assign, unassignPoolAgentsOnIssue });
     const editComment = async (id, body, label) => {
       await request('PATCH', `/repos/${encodeURIComponent(ctx.owner)}/${encodeURIComponent(ctx.repo)}/issues/comments/${id}`, { body });
       applied.push(label);
@@ -267,6 +269,7 @@ async function applyAction({ action: decided, ctx }) {
       const nonce = randomNonceHex();
       try {
         let runId = 'dry-run';
+        let cursorAgentId = null;
         if (!ctx.dryRun) {
           const run = await ctx.launchFn({
             agent,
@@ -276,6 +279,7 @@ async function applyAction({ action: decided, ctx }) {
             config: ctx.config,
           });
           runId = run?.runId;
+          cursorAgentId = run?.cursorAgentId || null;
           if (!runId) {
             throw new Error('doorbell launch missing run id');
           }
@@ -291,6 +295,7 @@ async function applyAction({ action: decided, ctx }) {
             purpose: 'doorbell',
             stage,
             nonce,
+            cursorAgentId,
           }),
           'comment:doorbell-launch',
         );
@@ -461,6 +466,7 @@ async function applyAction({ action: decided, ctx }) {
               agentUrl: run.agentUrl,
               purpose: launchPurpose,
               stage: launchStage,
+              cursorAgentId: run.cursorAgentId,
             }),
             'comment:launch',
           );
@@ -510,7 +516,12 @@ async function applyAction({ action: decided, ctx }) {
           action = rest;
         } else {
           await comment(
-            buildAatLaunch({ mergeSha: action.mergeSha, runId: run.runId, agent: action.agent }),
+            buildAatLaunch({
+              mergeSha: action.mergeSha,
+              runId: run.runId,
+              agent: action.agent,
+              cursorAgentId: run.cursorAgentId,
+            }),
             'comment:aat-launch',
           );
           applied.unshift(`aat-launch:${action.agent}`);
@@ -518,42 +529,9 @@ async function applyAction({ action: decided, ctx }) {
         }
         break;
       }
-      case 'aat-relaunch': {
-        const reason = action.reason || 'scope';
-        // The start marker is written before the handoff. If this write fails, nothing is launched, so no run
-        // can start without a record of it. A handoff that then fails adds a failure marker after the start.
-        await comment(
-          buildAatRelaunch({ mergeSha: action.mergeSha, failed: false, reason, agent: action.agent }),
-          'comment:aat-relaunch',
-        );
-        let failure = null;
-        try {
-          if (!ctx.dryRun) {
-            await ctx.launchFn({
-              agent: action.agent,
-              method: action.method,
-              scopeRelaunchSha: action.mergeSha,
-              relaunchReason: reason,
-            });
-          }
-          calls.push({ method: 'POST', path: 'cursor:/v1/agents', body: { agent: action.agent, method: action.method } });
-        } catch (error) {
-          failure = error;
-        }
-        if (failure) {
-          await comment(
-            buildAatRelaunch({ mergeSha: action.mergeSha, failed: true, reason, agent: action.agent }),
-            'comment:aat-relaunch-failed',
-          );
-        }
-        applied.unshift(`${failure ? 'aat-relaunch-failed' : 'aat-relaunch'}:${action.agent}`);
-        if (failure) {
-          await unassignPoolAgentsOnIssue();
-        } else {
-          await assign(action.agent);
-        }
+      case 'aat-relaunch':
+        await applyAatRelaunch(action, relaunchEnv);
         break;
-      }
       case 'aat-waive': {
         const waiveAcceptance = action.waiveAcceptance || action.acceptance;
         await comment(
@@ -584,26 +562,9 @@ async function applyAction({ action: decided, ctx }) {
         applied.push('reopen');
         await comment(buildReopened({ stage: action.stage }), 'comment:reopened');
         break;
-      case 'resume': {
-        let ok = true;
-        try {
-          if (!ctx.dryRun) {
-            await ctx.launchFn({ agent: action.agent, method: action.method, purpose: 'resume' });
-          }
-          calls.push({ method: 'POST', path: 'cursor:/v1/agents', body: { agent: action.agent, method: action.method } });
-        } catch {
-          ok = false;
-        }
-        // The resume is recorded even when it failed (`ok=0`): the next tick retries it on the launch backoff.
-        await comment(buildResume({ agent: action.agent, ok }), 'comment:resume');
-        applied.unshift(`${ok ? 'resume' : 'resume-failed'}:${action.agent}`);
-        if (ok) {
-          await assign(action.agent);
-        } else {
-          await unassignPoolAgentsOnIssue();
-        }
+      case 'resume':
+        await applyResume(action, relaunchEnv);
         break;
-      }
       case 'set-stage':
         // `ready.launched` keeps the post-launch holder (#2764); other rows clear pool logins before the stage write.
         if (!(action.to === IN_PROGRESS_STAGE && action.row === 'ready.launched')) {

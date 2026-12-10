@@ -112,3 +112,5 @@ If the run is cut off (platform limit, crash, or the owner stops it), resume wit
 ## Not included
 
 No snapshot, runtime, driver, approval or budgets. Every phase, sync and release PR runs `/babysit-plus` (policy §Driver routing rows 5–6). Full [`autonomous-pr-policy.md`](../../../docs/agent-efficiency/autonomous-pr-policy.md) applies. Need guarantees → `/execute-plan`.
+
+**Session lifetime:** see the [session lifetime table](../../../docs/agent-efficiency/pr-review-cost-efficiency.md#session-lifetime-2905) for when this session ends and which checkpoint allows rotating it.

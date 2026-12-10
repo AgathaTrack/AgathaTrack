@@ -1,12 +1,12 @@
 ---
 name: delivery-issue
-description: Engine-first delivery for one issue from Ready through finish-work and monitor until Done. Routes Method PR, light-plan, or execute-plan. Wakes mission=deliver. Spec docs/agent-efficiency/changes/delivery-issue-skill.md.
+description: Engine-first delivery for one issue from Ready through finish-work and hand off to the engine at In Main (legacy monitor until Done when v2 is off). Routes Method PR, light-plan, or execute-plan. Wakes mission=deliver. Spec docs/agent-efficiency/changes/delivery-issue-skill.md.
 disable-model-invocation: true
 ---
 
 # delivery-issue
 
-**Outcome:** Delivery completes on `main` with DoD ticked and `finish-work` (`progress.finished` → **In Main**). The orchestrator monitors until **Done**; it does not run AAT.
+**Outcome:** Delivery completes on `main` with DoD ticked and `finish-work` (`progress.finished` → **In Main**). When v2 owns the issue the orchestrator exits at **In Main** or later (below); it never runs AAT.
 
 **Engine contract:** Wake `mission=deliver` and `issue_number`. Never write `Stage`, `Acceptance`, or `Acceptance fail reason`. Never close the issue.
 
@@ -71,9 +71,12 @@ When the run cannot complete babysit (e.g. workflow timeout), on **both** the PR
 | AAT fail `scope` | Monitor; engine `v2:aat-relaunch` once (PIPE-AAT-D-021) |
 | AAT fail `implementation` | Monitor; engine relaunches delivery for the blocking PR on the parent; no follow-up filing |
 | AAT fail `quality` | Monitor; engine relaunches delivery for the blocking PR on the parent; no follow-up filing |
-| In Main → In UAT → Done | Monitor only; remove label at **Done** |
+| In Main → In UAT → Done, **v2 owns the issue** (engine on, issue in scope) | **Terminal handoff** (PIPE-V2-D-SHIP-004, amended): record issue, delivered PR, merge SHA, observed Stage and engine ownership in one comment; cancel this session's watches and timers; retire your ship lease (`next=released`) where one exists; exit. The engine owns acceptance, remediation, release progression and Done-label cleanup |
+| In Main → In UAT → Done, v2 off or issue out of scope | Legacy monitor only; remove label at **Done** |
+| Entry (wake) at In Main or later | Check Stage and your lease (`shipLeaseWakeGuard`) before `start-work`, `busy`, or any lease refresh; a released, superseded or unknown lease exits |
+| `finish-work` run but the next reconciliation leaves the issue In progress | Record the observed missing fact or hold and the next owner; do not start a recurring monitor. Keep the timeout handoff while an open PR still needs a driver |
 
-Do not wake `acceptance` or `release` missions. Subscribe to issue comments and PR activity while waiting.
+Do not wake `acceptance` or `release` missions. Subscribe to issue comments and PR activity only while work remains before the handoff. [Session lifetime table](../../../docs/agent-efficiency/pr-review-cost-efficiency.md#session-lifetime-2905).
 
 ## DoD before `finish-work`
 

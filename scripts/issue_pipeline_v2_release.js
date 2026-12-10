@@ -262,9 +262,10 @@ function buildReopened({ stage }) {
   ].join('\n');
 }
 
-function buildResume({ agent, ok }) {
+function buildResume({ agent, ok, runId = null, cursorAgentId = null }) {
+  const result = `${runId ? ` run=${runId}` : ''}${cursorAgentId ? ` cursor_agent=${cursorAgentId}` : ''}`;
   return [
-    `<!-- ${RESUME} agent=${agent} ok=${ok ? 1 : 0} -->`,
+    `<!-- ${RESUME} agent=${agent} ok=${ok ? 1 : 0}${result} -->`,
     ok
       ? `The run on this issue went quiet, so ${agent} was started again. If it goes quiet again the issue is marked \`Blocked: stalled\`.`
       : `The run on this issue went quiet and restarting ${agent} failed. It is retried on the launch backoff.`,

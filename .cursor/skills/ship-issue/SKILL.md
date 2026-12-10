@@ -42,7 +42,7 @@ The router depends on each leg's **[`## Exit contract`](../analyse-issue/SKILL.m
 Do not end a turn without an armed wake and a parking line on the issue.
 
 1. **Lease** — Refresh the `v2:ship` lease marker on one issue comment (grammar: `scripts/issue_pipeline_v2_ship_lease.js`; behaviour: `github-issue-workflow-behaviour.md` §Ship lease).
-2. **Wakes** — Arm event wakes (issue comments; PR activity for every PR this run opened) and a durable timer that re-delivers `/ship-issue <n>` (heartbeat 30–60 min while Ready or In progress). From **In Main** onward the orchestrator may archive per session-lifetime policy (#2905); do not rely on a 6 h D4 heartbeat unless the behaviour doc still requires it for your row.
+2. **Wakes** — Arm event wakes (issue comments; PR activity for every PR this run opened) and a durable timer that re-delivers `/ship-issue <n>` (heartbeat 30–60 min while Ready or In progress). **From In Main onward, when v2 owns the issue, do not park:** cancel watches and timers, retire your lease (edit your own comment to `next=released`), record the handoff and exit ([Session lifetime table](../../../docs/agent-efficiency/pr-review-cost-efficiency.md#session-lifetime-2905); PIPE-V2-D-SHIP-004 amended). Arm the 6 h D4 heartbeat only on the legacy path (v2 off or issue out of scope). Every queued wake carries its lease id; a released, superseded or unknown lease exits before any claim, `busy` change or refresh.
 3. **Parking line** — `Parked on <what> for #<n>; resuming on event or at <time>.`
 
 Cursor mechanics: `cursor-subscriptions` (issue, PR, timer). Claude Code: read [`.claude/skills/ship-issue/SKILL.md`](../../../.claude/skills/ship-issue/SKILL.md).

@@ -41,3 +41,5 @@ Check PR status, comments, and latest CI and resolve any issues until the PR is 
 Escalate to human when: security/crypto changes, breaking API contracts, migration risk, or product/legal decisions.
 
 Full policy: `docs/agent-efficiency/pr-review-cost-efficiency.md` · `docs/agent-efficiency/autonomous-pr-policy.md`
+
+**Session lifetime:** see the [session lifetime table](../../../docs/agent-efficiency/pr-review-cost-efficiency.md#session-lifetime-2905) for when this session ends and which checkpoint allows rotating it.

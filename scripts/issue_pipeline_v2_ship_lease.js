@@ -16,13 +16,16 @@
 const { TRUSTED_RUN_MARKER_AUTHORS } = require('./lib/pipeline_run_marker');
 
 const MARKER = /<!--\s*v2:ship\s+([^>]*?)\s*-->/;
-const KEYS = ['lease', 'at', 'next'];
+const KEYS = ['lease', 'at', 'next', 'cursor_agent', 'runner'];
 
 /** One heartbeat while analysing or delivering; two make a stale lease. */
 const HEARTBEAT_MS = {
   default: 60 * 60 * 1000,
   monitor: 6 * 60 * 60 * 1000,
 };
+
+/** `next=` value that retires a lease: the exiting session edits its own comment (#2905). */
+const RELEASED = 'released';
 
 const MONITOR_STAGES = new Set(['In Main', 'In UAT', 'Done']);
 
@@ -42,6 +45,8 @@ function clean(value) {
  * @returns {string} Hidden HTML comment only (agents edit a comment body in place).
  */
 function buildShipLeaseMarker(fields) {
+  const cursorAgent = clean(fields.cursor_agent);
+  const runner = clean(fields.runner);
   const lease = clean(fields.lease);
   const at = clean(fields.at instanceof Date ? fields.at.toISOString() : fields.at);
   const next = clean(fields.next);
@@ -50,6 +55,9 @@ function buildShipLeaseMarker(fields) {
   }
   const attrs = [`lease=${lease}`, `at=${at}`];
   if (next) attrs.push(`next=${next}`);
+  // Provider ownership for the manual archive check (#2905): the actual Cursor agent id, or `runner=claude`.
+  if (cursorAgent) attrs.push(`cursor_agent=${cursorAgent}`);
+  if (runner) attrs.push(`runner=${runner}`);
   return `<!-- v2:ship ${attrs.join(' ')} -->`;
 }
 
@@ -104,6 +112,7 @@ function findLatestShipLease(comments) {
         atMs,
         next: parsed.next,
         commentId: comment.id,
+        released: parsed.next === RELEASED,
       };
     }
   }
@@ -117,12 +126,60 @@ function findLatestShipLease(comments) {
 function isFreshShipLease({ comments, now, stage = null, labels = [] }) {
   const latest = findLatestShipLease(comments);
   if (!latest) return false;
+  // A released lease carries no ownership in any stage; a newer lease by another session already won above.
+  if (latest.released) return false;
   const effectiveStage = inferLeaseStage(stage, labels);
   const windowMs = 2 * heartbeatMsForStage(effectiveStage);
   return now - latest.atMs < windowMs;
 }
 
+/**
+ * Retire a lease by rewriting its own comment body in place: `next=released`, `lease` and `at` kept,
+ * handoff note appended. Idempotent. Refuses a comment that holds a different lease.
+ * @returns {{ body: string, changed: boolean }}
+ */
+function releaseShipLeaseBody(body, { lease, handoff } = {}) {
+  const parsed = parseShipLeaseMarker(body);
+  if (!parsed) throw new Error('ship lease release: comment has no v2:ship marker');
+  if (!lease || parsed.lease !== clean(lease)) {
+    throw new Error(`ship lease release: comment holds lease ${parsed.lease}, not ${lease}`);
+  }
+  if (parsed.next === RELEASED) return { body: String(body), changed: false };
+  const marker = buildShipLeaseMarker({
+    lease: parsed.lease,
+    at: parsed.at,
+    next: RELEASED,
+    cursor_agent: parsed.cursor_agent,
+    runner: parsed.runner,
+  });
+  const note = handoff ? `\n\nReleased: ${String(handoff).trim()}` : '';
+  return { body: String(body).replace(MARKER, marker) + note, changed: true };
+}
+
+/**
+ * Wake guard (#2905): may a queued wake carrying `lease` claim work, refresh or re-arm?
+ * Exits (`ok: false`) when the lease is unknown, released, or a different session holds a newer lease.
+ * A new owner invocation uses a fresh lease id, so it never replays an old one.
+ * @returns {{ ok: boolean, reason: 'active'|'no-lease-id'|'unknown-lease'|'released'|'superseded' }}
+ */
+function shipLeaseWakeGuard({ comments, lease }) {
+  const id = clean(lease);
+  if (!id) return { ok: false, reason: 'no-lease-id' };
+  const latest = findLatestShipLease(comments);
+  if (!latest) return { ok: false, reason: 'unknown-lease' };
+  if (latest.lease !== id) {
+    const known = (comments || []).some(
+      (c) => TRUSTED_RUN_MARKER_AUTHORS.has(c?.user?.login) && parseShipLeaseMarker(c.body)?.lease === id,
+    );
+    return { ok: false, reason: known ? 'superseded' : 'unknown-lease' };
+  }
+  return latest.released ? { ok: false, reason: 'released' } : { ok: true, reason: 'active' };
+}
+
 module.exports = {
+  RELEASED,
+  releaseShipLeaseBody,
+  shipLeaseWakeGuard,
   MARKER,
   HEARTBEAT_MS,
   MONITOR_STAGES,

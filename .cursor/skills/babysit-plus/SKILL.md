@@ -294,3 +294,5 @@ See autonomous-pr-policy §Escalation. Includes security/crypto, breaking API, p
 | `/babysit-uat` | Rows 2, 4, 8b, 12 — babysit+ plus in-session pre-UAT watch |
 | `/execute-plan` | Multi-phase orchestrator — v1 only; v2 uses `tick` (policy §Driver routing) |
 | `/canonical-docs` | Mode A before PR open; Mode B consolidate on demand |
+
+**Session lifetime:** see the [session lifetime table](../../../docs/agent-efficiency/pr-review-cost-efficiency.md#session-lifetime-2905) for when this session ends and which checkpoint allows rotating it.

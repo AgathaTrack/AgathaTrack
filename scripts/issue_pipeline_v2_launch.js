@@ -27,7 +27,7 @@ const DEFAULT_RUNNERS = () => ({
   claude: require('./pipeline_runners/claude'),
 });
 
-function buildLaunchRecord({ runId, agent, agentUrl, purpose = 'delivery', stage, nonce }) {
+function buildLaunchRecord({ runId, agent, agentUrl, purpose = 'delivery', stage, nonce, cursorAgentId }) {
   const attrs = [`run=${runId}`, `agent=${agent}`];
   if (purpose) {
     attrs.push(`purpose=${purpose}`);
@@ -38,6 +38,10 @@ function buildLaunchRecord({ runId, agent, agentUrl, purpose = 'delivery', stage
   if (nonce) {
     // A promise, not the nonce: the run reveals the nonce only in its verdict (PIPE-V2-D-REV3-011).
     attrs.push(`commit=${commitOf(nonce)}`);
+  }
+  if (cursorAgentId) {
+    // Provider agent id for archive ownership (#2905); `run=` and `agent=` keep their meaning.
+    attrs.push(`cursor_agent=${cursorAgentId}`);
   }
   const label =
     purpose === 'doorbell'
@@ -87,7 +91,7 @@ const RECORD = new RegExp(
   '<!--\\s*v2:(launch|launch-pending|launch-failed|launch-acked)' +
     '(?:\\s+run=([\\w.:-]+))?(?:\\s+agent=([\\w-]+))?(?:\\s+purpose=(delivery|doorbell|babysit|closeout|resume))?' +
     '(?:\\s+stage=(To do|In analysis|In Main|In progress|Ready|In UAT|Backlog|Done|babysit))?' +
-    '(?:\\s+nonce=([a-f0-9]+))?(?:\\s+commit=([a-f0-9]{64}))?\\s*-->',
+    '(?:\\s+nonce=([a-f0-9]+))?(?:\\s+commit=([a-f0-9]{64}))?(?:\\s+cursor_agent=([\\w.:-]+))?\\s*-->',
   'i',
 );
 
@@ -109,6 +113,7 @@ function parseLaunchComment(comment) {
     stage: match[5] ? match[5].trim() : null,
     nonce: match[6] || null, // legacy records only
     commit: match[7] ? match[7].toLowerCase() : null,
+    cursorAgentId: match[8] || null,
     at: Date.parse(comment.created_at),
     comment,
   };
@@ -220,7 +225,7 @@ function currentHolderAgent({ comments, engineLogins, records }) {
   const engine = new Set(engineLogins || []);
   let resume = null;
   for (const comment of comments || []) {
-    const match = /<!--\s*v2:resume\s+agent=([\w-]+)\s+ok=1\s*-->/.exec(comment.body || '');
+    const match = /<!--\s*v2:resume\s+agent=([\w-]+)\s+ok=1(?:\s+[a-z_]+=[\w.:-]+)*\s*-->/.exec(comment.body || '');
     const at = Date.parse(comment.created_at);
     if (match && engine.has(comment.user?.login) && Number.isFinite(at) && (!resume || at > resume.at)) {
       resume = { agent: match[1], at };
@@ -426,7 +431,11 @@ async function launchIssue({
         mergedPrNumbers,
       },
     });
-    return { runId: launched.runId, agentUrl: launched.agentUrl || null };
+    return {
+      runId: launched.runId,
+      agentUrl: launched.agentUrl || null,
+      cursorAgentId: launched.cursorAgentId || null,
+    };
   } catch (error) {
     await mark([], ['busy']);
     throw error;

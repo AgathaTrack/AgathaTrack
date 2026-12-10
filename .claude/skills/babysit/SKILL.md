@@ -53,3 +53,5 @@ The merge preflight (`babysit_merge_preflight.sh`, including `--claim` and `--re
 Exit codes mean what the policy says, so the review gate is the policy's gate here too. The wrapper fails closed: an unknown query, a malformed thread, or a review comment no thread accounts for exits `1` with a `ccr-gh:` message. A script error is never a clean result: do not read it as "up to date" or "no threads", and never merge on it. Contract and tests: `scripts/lib/ccr_gh_shim_lib.js`, `scripts/ccr_gh_shim.test.js`.
 
 Escalation, the merge rules and the policy links are unchanged. Related wrappers: `/babysit-plus`, `/babysit-uat`, `/pre-push-verify`, `/canonical-docs`.
+
+Session end and rotation follow the [session lifetime table](../../../docs/agent-efficiency/pr-review-cost-efficiency.md#session-lifetime-2905); the Cursor skill links the same table.

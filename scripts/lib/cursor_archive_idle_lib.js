@@ -21,21 +21,36 @@ function normalizeRepoKey(url) {
   return null;
 }
 
+/** A usable timestamp from a number (ms) or string (ISO or numeric ms), else null. */
+function parseTimestampMs(value) {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value === 'number') return Number.isFinite(value) && value > 0 ? value : null;
+  const text = String(value).trim();
+  if (/^\d+(\.\d+)?$/.test(text)) {
+    const n = Number(text);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+  const t = Date.parse(text);
+  return Number.isFinite(t) && t > 0 ? t : null;
+}
+
+/** Tiers, most specific first. Each lists the ms and ISO field spellings; the newer valid value wins within a tier. */
+const ACTIVITY_TIERS = [
+  ['lastMessageActivityAtMs', 'lastMessageActivityAt'],
+  ['lastActivityAtMs', 'lastActivityAt'],
+  ['updatedAtMs', 'updatedAt'],
+];
+
 /**
+ * Message activity, then generic activity, then `updatedAt`, whether the value is ISO or ms.
  * @param {object} agent
  * @returns {number|null}
  */
 function resolveActivityAtMs(agent) {
   if (!agent || typeof agent !== 'object') return null;
-  const msFields = ['lastMessageActivityAtMs', 'lastActivityAtMs', 'updatedAtMs'];
-  for (const key of msFields) {
-    const n = Number(agent[key]);
-    if (Number.isFinite(n) && n > 0) return n;
-  }
-  const isoFields = ['lastMessageActivityAt', 'lastActivityAt', 'updatedAt'];
-  for (const key of isoFields) {
-    const t = Date.parse(agent[key]);
-    if (Number.isFinite(t)) return t;
+  for (const tier of ACTIVITY_TIERS) {
+    const values = tier.map((key) => parseTimestampMs(agent[key])).filter((v) => v !== null);
+    if (values.length > 0) return Math.max(...values);
   }
   return null;
 }
@@ -85,6 +100,7 @@ module.exports = {
   DEFAULT_IDLE_HOURS,
   DEFAULT_REPO,
   normalizeRepoKey,
+  parseTimestampMs,
   resolveActivityAtMs,
   agentMatchesRepo,
   classifyIdleArchiveCandidate,
