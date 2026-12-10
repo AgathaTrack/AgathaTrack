@@ -28,13 +28,19 @@ class CareEventRowPetAvatar extends ConsumerWidget {
             photoPath: pet?.photoPath,
             apiBaseUrl: apiBaseUrl,
             fit: BoxFit.cover,
-            semanticLabel: pet?.name,
+            species: pet?.species,
+            petName: pet?.name ?? petName,
           ),
         ),
       ),
     );
   }
 }
+
+/// Builder shared by surfaces that inject the avatar into cross-feature cards
+/// (dashboard recommendation slot), so production and tests use one wiring.
+Widget careEventRowPetAvatarBuilder(Pet? pet, String petName) =>
+    CareEventRowPetAvatar(pet: pet, petName: petName);
 
 String careEventRowDisplayPetName(
   Pet? pet,

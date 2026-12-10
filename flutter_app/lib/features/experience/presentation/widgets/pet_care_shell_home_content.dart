@@ -113,8 +113,7 @@ class PetCareShellHomeContent extends ConsumerWidget {
                     contextualSection: PetCareDashboardContextualSlotSection(
                       pets: shellPets,
                       petIds: shellPetIds,
-                      petAvatarBuilder: (pet, petName) =>
-                          CareEventRowPetAvatar(pet: pet, petName: petName),
+                      petAvatarBuilder: careEventRowPetAvatarBuilder,
                     ),
                   ),
                 ],

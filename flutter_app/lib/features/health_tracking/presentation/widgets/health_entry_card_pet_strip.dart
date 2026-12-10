@@ -19,13 +19,17 @@ class HealthEntryPetStrip extends ConsumerWidget {
   final String? petName;
   final ColorScheme colorScheme;
 
-  String get _displayName {
-    final fromPet = pet?.name;
+  /// First non-blank name from the pet, then the entry; null when neither has one.
+  String? get _resolvedName {
+    final fromPet = pet?.name.trim();
     if (fromPet != null && fromPet.isNotEmpty) return fromPet;
-    final fromEntry = petName;
+    final fromEntry = petName?.trim();
     if (fromEntry != null && fromEntry.isNotEmpty) return fromEntry;
-    return '?';
+    return null;
   }
+
+  /// Visual marker only — never passed to the photo slot as a pet name.
+  String get _displayName => _resolvedName ?? '?';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -49,7 +53,9 @@ class HealthEntryPetStrip extends ConsumerWidget {
                 photoPath: pet?.photoPath,
                 apiBaseUrl: apiBaseUrl,
                 fit: BoxFit.cover,
-                semanticLabel: pet?.name,
+                semanticLabel: _resolvedName,
+                species: pet?.species,
+                petName: _resolvedName,
               ),
             ),
           ),

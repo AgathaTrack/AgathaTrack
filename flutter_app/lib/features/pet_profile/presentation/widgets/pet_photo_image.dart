@@ -51,7 +51,8 @@ Widget? buildPetPhotoImage({
   }
 }
 
-/// Photo when [photoPath] resolves; otherwise [PetPhotoPlaceholder].
+/// Photo when [photoPath] resolves; otherwise [PetPhotoPlaceholder] (species
+/// illustration for a known [species], neutral icon otherwise).
 Widget buildPetPhotoOrPlaceholder({
   required String? photoPath,
   required String apiBaseUrl,
@@ -60,9 +61,10 @@ Widget buildPetPhotoOrPlaceholder({
   String? species,
   String? petName,
 }) {
+  // The placeholder labels itself ("No photo for …"); [semanticLabel] describes
+  // an actual photo only.
   final placeholder = PetPhotoPlaceholder(
     fit: fit,
-    semanticLabel: semanticLabel,
     species: species,
     petName: petName,
   );

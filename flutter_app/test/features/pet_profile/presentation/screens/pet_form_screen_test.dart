@@ -7,6 +7,7 @@ import 'package:pet_profile_app/features/auth/presentation/providers/auth_provid
 import 'package:pet_profile_app/core/providers/api_base_url_provider.dart';
 import 'package:pet_profile_app/features/pet_profile/domain/entities/pet.dart';
 import 'package:pet_profile_app/features/pet_profile/presentation/providers/pet_providers.dart';
+import 'package:pet_profile_app/features/pet_profile/presentation/widgets/pet_photo_placeholder.dart';
 import 'package:pet_profile_app/features/experience/presentation/pet_profile/screens/pet_form_screen.dart';
 import 'package:pet_profile_app/features/people/application/people_providers.dart';
 import 'package:pet_profile_app/features/people/domain/entities/contact_summary.dart';
@@ -214,4 +215,52 @@ void main() {
     expect(repo.added.single.name, 'Bella');
     expect(repo.added.single.organizationId, 'org-1');
   }, skip: true);
+
+  for (final size in const [Size(390, 900), Size(1280, 900)]) {
+    testWidgets('photo slot is neutral before a species is chosen, then shows '
+        'the selection (${size.width.toInt()} px)', (tester) async {
+      await tester.binding.setSurfaceSize(size);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(_wrapAddForm());
+      await tester.pumpAndSettle();
+
+      final slot = find.byType(PetPhotoPlaceholder);
+      expect(slot, findsWidgets);
+      for (final emoji in ['🐕', '🐱']) {
+        expect(
+          find.descendant(of: slot, matching: find.text(emoji)),
+          findsNothing,
+          reason: 'no guessed species before selection',
+        );
+      }
+      expect(
+        find.descendant(
+          of: slot.first,
+          matching: find.byIcon(Icons.image_outlined),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.enterText(find.byKey(const Key('pet_name_field')), 'Rex');
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('No photo for Rex, Dog'), findsNothing);
+
+      await tester.ensureVisible(find.byKey(const Key('pet_species_chip_Cat')));
+      await tester.tap(find.byKey(const Key('pet_species_chip_Cat')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(of: slot.first, matching: find.text('🐱')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: slot.first,
+          matching: find.byIcon(Icons.image_outlined),
+        ),
+        findsNothing,
+      );
+    });
+  }
 }
