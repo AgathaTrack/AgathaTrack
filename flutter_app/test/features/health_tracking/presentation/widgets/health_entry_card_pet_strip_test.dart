@@ -64,4 +64,30 @@ void main() {
 
     expect(find.byIcon(Icons.image_outlined), findsOneWidget);
   });
+
+  testWidgets('no name anywhere uses the generic label, not the ? marker', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(_host(null));
+    await tester.pumpAndSettle();
+
+    expect(find.bySemanticsLabel('No photo available'), findsOneWidget);
+    expect(find.bySemanticsLabel('No photo for ?'), findsNothing);
+    handle.dispose();
+  });
+
+  testWidgets('blank pet name falls back to the entry name', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      _host(
+        const Pet(id: 'p', name: ' ', species: ''),
+        petName: 'Rex',
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.bySemanticsLabel('No photo for Rex'), findsOneWidget);
+    handle.dispose();
+  });
 }

@@ -49,7 +49,9 @@ extension _PetFormScreenActions on _PetFormScreenState {
       name: _nameController.text.trim().isEmpty
           ? ' '
           : _nameController.text.trim(),
-      species: species.isEmpty ? 'Dog' : species,
+      // Empty until the user picks one — the photo slot then shows the neutral
+      // fallback instead of guessing a species.
+      species: species,
       breed: _breedController.text.trim(),
       dateOfBirth: _controller.state.dateOfBirth,
       weight: parsedWeight,

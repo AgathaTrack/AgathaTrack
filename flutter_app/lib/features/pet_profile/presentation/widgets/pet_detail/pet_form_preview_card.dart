@@ -24,7 +24,7 @@ class PetFormPreviewCard extends StatelessWidget {
     final theme = Theme.of(context);
     final l = AppLocalizations.of(context)!;
     final name = displayName.trim().isEmpty ? l.petName : displayName.trim();
-    final species = pet.species.trim().isEmpty ? l.speciesDog : pet.species;
+    final species = pet.species.trim();
 
     return Card(
       key: const Key('pet_form_preview_card'),
@@ -58,10 +58,14 @@ class PetFormPreviewCard extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                PetInfoChipWidget(
-                  iconWidget: AppConstants.speciesIconWidget(species, size: 18),
-                  label: species,
-                ),
+                if (species.isNotEmpty)
+                  PetInfoChipWidget(
+                    iconWidget: AppConstants.speciesIconWidget(
+                      species,
+                      size: 18,
+                    ),
+                    label: species,
+                  ),
                 if (pet.gender != null && pet.gender!.isNotEmpty)
                   PetInfoChip(
                     icon: pet.gender == 'Male' ? Icons.male : Icons.female,
