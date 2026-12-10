@@ -155,3 +155,45 @@ test('CLI: an offline group PR outside the window writes neither output file', (
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// ---------------------------------------- conflicting dates for the same PR across groups (review of #2972)
+
+const sameMerge = '2026-11-29T00:00:00Z';
+const asOpened = pr(1, '2026-11-27T10:00:00Z', null, 'open', 'Dup PR');
+const asMergedConflicting = pr(1, '2026-11-20T10:00:00Z', sameMerge, 'closed', 'Dup PR'); // created outside the window
+
+test('the same PR in both groups with different creation dates is rejected at analysis', () => {
+  const offline = prItemsFrom({ opened: { total_count: 1, items: [asOpened] }, merged: { total_count: 1, items: [asMergedConflicting] } });
+  assert.throws(
+    () => lib.buildReport({ csvText: csvOf(EVENTS), ...WINDOW, prItems: offline.items, prShape: offline.shape, prGroups: offline.groups }),
+    /#1: appears twice with different created dates/,
+  );
+});
+
+test('CLI: conflicting creation dates for one PR across groups write neither output file', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-usage-cli-'));
+  try {
+    const csv = path.join(dir, 'u.csv');
+    const prs = path.join(dir, 'p.json');
+    const out = path.join(dir, 'r.md');
+    fs.writeFileSync(csv, csvOf(EVENTS));
+    fs.writeFileSync(prs, JSON.stringify({ opened: { total_count: 1, items: [asOpened] }, merged: { total_count: 1, items: [asMergedConflicting] } }));
+    assert.throws(
+      () => cli.main(['--csv', csv, '--from', WINDOW.from, '--to', WINDOW.to, '--prs', prs, '--out', out], { stdout: { write: () => {} } }),
+      /#1: appears twice with different created dates/,
+    );
+    assert.equal(fs.existsSync(out), false, 'no Markdown written');
+    assert.equal(fs.existsSync(path.join(dir, 'r.json')), false, 'no JSON baseline written');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the same PR in both groups with the same instant written two ways is accepted and counted once per group', () => {
+  const sameInstant = pr(1, '2026-11-27T10:00:00.000Z', sameMerge, 'closed', 'Dup PR');
+  const openedMerged = pr(1, '2026-11-27T10:00:00Z', sameMerge, 'closed', 'Dup PR');
+  const offline = prItemsFrom({ opened: { total_count: 1, items: [openedMerged] }, merged: { total_count: 1, items: [sameInstant] } });
+  const r = lib.buildReport({ csvText: csvOf(EVENTS), ...WINDOW, prItems: offline.items, prShape: offline.shape, prGroups: offline.groups });
+  assert.equal(r.summary.prsOpened, 1);
+  assert.equal(r.summary.prsMerged, 1);
+});

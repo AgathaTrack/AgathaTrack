@@ -189,7 +189,7 @@ when unmerged), so there are no per-PR requests. Every page must carry `items` a
 total governs its search, and a total that changes between pages fails the run (rerun the report). Coverage counts **distinct
 PR numbers**, not rows. Paging continues through a full page that only repeats PRs, and the run fails if distinct PRs fall
 short of the total or exceed it. Repeated rows are reported as `duplicateRows` per search. Rows are kept for validation, so a
-PR repeated with different merge dates still fails. The run also fails, with the reason, on `incomplete_results: true`, on a
+PR repeated with different creation or merge dates still fails, even when it is listed in both groups. The run also fails, with the reason, on `incomplete_results: true`, on a
 page without `items` or `total_count`, and when the total exceeds GitHub's 1,000-result search cap (shorten the window).
 `--prs file.json` takes either a bare list (array, or `{ "items": [...] }`) of every PR opened or merged in the window, or
 `{ "opened": <list>, "merged": <list> }` for the two searches. Each list may be a bare array or `{ "items": [...] }`, with or

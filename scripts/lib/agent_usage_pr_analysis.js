@@ -126,6 +126,11 @@ function normalisePr(item) {
 }
 
 /** Normalise, validate and de-duplicate by PR number. */
+/** Epoch milliseconds for a date string, or null for an absent date. */
+function instantOf(value) {
+  return value == null ? null : Date.parse(value);
+}
+
 function normalisePrs(items) {
   const byNumber = new Map();
   const problems = [];
@@ -136,7 +141,12 @@ function normalisePrs(items) {
     if (pr.mergedAt === undefined) { problems.push(`#${pr.number}: merge date field missing (use null when not merged)`); continue; }
     if (pr.mergedAt !== null && !Number.isFinite(Date.parse(pr.mergedAt))) { problems.push(`#${pr.number}: invalid merge date`); continue; }
     const seen = byNumber.get(pr.number);
-    if (seen && seen.mergedAt !== pr.mergedAt) {
+    // Compare instants, not strings: the same time written two ways is not a conflict.
+    if (seen && instantOf(seen.createdAt) !== instantOf(pr.createdAt)) {
+      problems.push(`#${pr.number}: appears twice with different created dates`);
+      continue;
+    }
+    if (seen && instantOf(seen.mergedAt) !== instantOf(pr.mergedAt)) {
       problems.push(`#${pr.number}: appears twice with different merge dates`);
       continue;
     }
