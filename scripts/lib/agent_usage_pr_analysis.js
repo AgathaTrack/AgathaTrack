@@ -49,15 +49,35 @@ function jaccard(a, b) {
 
 const HAS = (obj, key) => obj != null && Object.prototype.hasOwnProperty.call(obj, key);
 
-/** One result list: a bare array or a search envelope. Truncated or incomplete envelopes are rejected. */
+/** Distinct PR numbers in a list. Coverage counts these, never raw rows. */
+function distinctNumbers(rows) {
+  return new Set(rows.map((row) => row?.number)).size;
+}
+
+/**
+ * One result list: a bare array, or an envelope with `items`. A bare array or an envelope without `total_count`
+ * is taken as complete (the operator supplies the full list). When `total_count` is present it must be a
+ * non-negative safe integer and must equal the number of distinct PRs. Duplicate rows never count towards it.
+ * Rows are returned unchanged, so conflicting duplicates still reach normalisePrs.
+ */
 function listFrom(json, label) {
   if (Array.isArray(json)) return json;
   if (json && Array.isArray(json.items)) {
     if (json.incomplete_results === true) {
       throw new Error(`${label}: GitHub marked the search result incomplete (incomplete_results: true); re-run it`);
     }
-    if (Number.isInteger(json.total_count) && json.total_count > json.items.length) {
-      throw new Error(`${label}: truncated, ${json.items.length} of ${json.total_count} PRs present; fetch every page or narrow the window`);
+    if (HAS(json, 'total_count')) {
+      const total = json.total_count;
+      if (!Number.isSafeInteger(total) || total < 0) {
+        throw new Error(`${label}: total_count must be a non-negative integer, got ${JSON.stringify(total)}`);
+      }
+      const distinct = distinctNumbers(json.items);
+      if (distinct < total) {
+        throw new Error(`${label}: truncated, ${distinct} of ${total} PRs present (${json.items.length} rows); fetch every page or narrow the window`);
+      }
+      if (distinct > total) {
+        throw new Error(`${label}: ${distinct} distinct PRs present but total_count is ${total}; the envelope does not match its items`);
+      }
     }
     return json.items;
   }
@@ -194,10 +214,16 @@ function ghRunner(args) {
 
 const SEARCH_CAP = 1000;
 
-/** Page through one `gh api -X GET search/issues` query. Throws unless every matching PR was fetched. */
+/**
+ * Page through one `gh api -X GET search/issues` query. Every page needs `items` and a valid `total_count`; the
+ * first page's total governs the whole search and a later change fails the run. Coverage is the number of
+ * distinct PR numbers, so a repeated row cannot stand in for a missing one. Raw rows (including duplicates) are
+ * returned so that normalisePrs still sees conflicting duplicates.
+ */
 function searchAll(query, { run, perPage, label }) {
   const items = [];
-  let totalCount = 0;
+  const seen = new Set();
+  let expected = null;
   const maxPages = Math.ceil(SEARCH_CAP / perPage);
   for (let page = 1; page <= maxPages; page++) {
     const body = JSON.parse(run([
@@ -207,14 +233,31 @@ function searchAll(query, { run, perPage, label }) {
     if (body.incomplete_results === true) {
       throw new Error(`${label} search was incomplete (incomplete_results: true); re-run it`);
     }
-    totalCount = body.total_count ?? 0;
-    items.push(...(body.items ?? []));
-    if ((body.items ?? []).length < perPage || items.length >= totalCount) break;
+    if (!Array.isArray(body.items)) {
+      throw new Error(`${label} search page ${page} has no items array; re-run it`);
+    }
+    if (!Number.isSafeInteger(body.total_count) || body.total_count < 0) {
+      throw new Error(`${label} search page ${page} has no valid total_count; re-run it`);
+    }
+    if (expected === null) {
+      expected = body.total_count;
+      if (expected > SEARCH_CAP) {
+        throw new Error(`${label} search matched ${expected} PRs, above GitHub's ${SEARCH_CAP}-result search cap (only ${SEARCH_CAP} can be fetched); use a shorter window`);
+      }
+    } else if (body.total_count !== expected) {
+      throw new Error(`${label} search total changed from ${expected} to ${body.total_count} while paging; the results shifted, so re-run the report`);
+    }
+    items.push(...body.items);
+    for (const item of body.items) seen.add(item?.number);
+    if (body.items.length < perPage || seen.size >= expected) break;
   }
-  if (items.length < totalCount) {
-    throw new Error(`${label} search matched ${totalCount} PRs but only ${items.length} can be fetched (GitHub search returns at most ${SEARCH_CAP}); use a shorter window`);
+  if (seen.size < expected) {
+    throw new Error(`${label} search matched ${expected} PRs but only ${seen.size} distinct PRs were fetched; the results shifted or are incomplete, so re-run the report`);
   }
-  return { query, items, totalCount };
+  if (seen.size > expected) {
+    throw new Error(`${label} search returned ${seen.size} distinct PRs but total_count is ${expected}; re-run the report`);
+  }
+  return { query, items, totalCount: expected, distinct: seen.size, duplicateRows: items.length - seen.size };
 }
 
 /**

@@ -209,7 +209,7 @@ function fetchPrInputs({ csvText, repo, from, to, run }) {
   const window = resolveWindow(normalizeUsageRows(csvText), from, to);
   const repoName = repo ?? DEFAULT_REPO;
   const fetched = fetchPullRequests({ repo: repoName, from: window.from, to: window.to, run });
-  const describe = (g) => ({ query: g.query, totalCount: g.totalCount, fetched: g.items.length });
+  const describe = (g) => ({ query: g.query, totalCount: g.totalCount, fetched: g.distinct, duplicateRows: g.duplicateRows });
   return {
     prItems: fetched.items,
     prShape: 'two-groups',
