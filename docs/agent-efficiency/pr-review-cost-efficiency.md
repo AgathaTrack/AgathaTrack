@@ -196,17 +196,25 @@ page without `items` or `total_count`, and when the total exceeds GitHub's 1,000
 without `total_count`; without one, the operator supplies the complete list. A `total_count` must be a non-negative integer
 equal to the list's distinct PR count. Items are search items or flat `{ number, title, state, createdAt, mergedAt }`.
 `mergedAt` must be present: a timestamp, or an explicit `null` for an unmerged PR. A missing merge field, a missing created
-date, a mismatched `total_count` or `incomplete_results: true` is rejected.
+date, a mismatched `total_count` or `incomplete_results: true` is rejected. In the two-group form, every PR in `opened` must
+have been created in the window and every PR in `merged` must have been merged in it; a PR outside the window is rejected
+rather than dropped, since the search that produced it should not have returned it. A single list may hold PRs outside the
+window, which are filtered out.
 
-**Comparison.** The JSON records `window` (`from`, `to`, `provenance`), `schema` and `metricsVersion`. `--previous` shows
-numeric deltas only when both reports share schema and metric version, both windows are explicit, equal in length and
-non-overlapping. Otherwise section 9 lists why it is unavailable (legacy file, different metric version, inferred or
-mismatched or overlapping windows). Reports from before this schema (v1) are legacy and never compared.
+**Comparison.** The JSON records `window` (`from`, `to`, `provenance`), `schema`, `metricsVersion` and, for PR data,
+`pullRequests.coverageVersion` (currently 2). `--previous` shows numeric deltas only when both reports share schema and metric
+version, both windows are explicit, equal in length and non-overlapping. Otherwise section 9 lists why it is unavailable
+(legacy file, different metric version, inferred or mismatched or overlapping windows). Reports from before this schema (v1)
+are legacy and never compared.
+
+PR figures (PRs opened, merged and closed unmerged, tokens per merged PR, near-duplicate pairs) need a previous baseline with
+`coverageVersion` 2 or later. When it is missing, or the previous baseline has no PR data, the usage deltas are still shown,
+and section 9 says under **PR figures not compared** why the PR deltas are blank.
 
 **Baselines written before the coverage fix (#2904).** Earlier builds counted raw rows, so a repeated PR could hide a missing
 merged PR. The merge count was then too low, and tokens per merged PR were overstated. Opened counts could be affected the same
-way. The metric version is unchanged because the formula is unchanged. Regenerate any such baseline with the current script
-(`--fetch-prs` or the complete `--prs` input) before using it with `--previous`.
+way. The metric version is unchanged because the formula is unchanged, but such baselines carry no `coverageVersion` and are
+handled as above. Regenerate them with the current script (`--fetch-prs` or the complete `--prs` input) to get PR deltas.
 
 **Sections:** Flags · 1 Totals and daily totals · 2 By model (any non-`composer-2.5` model is flagged; `*-fast` is a hard flag) ·
 3 By agent (including the empty-ID group) · 4 Event size buckets (events of 10M tokens or more listed) · 5 Idle wakes

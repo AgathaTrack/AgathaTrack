@@ -89,6 +89,7 @@ function main(argv, { stdout = process.stdout } = {}) {
   if (args.prs) {
     const parsed = lib.prItemsFrom(readJson(args.prs, '--prs'));
     input.prItems = parsed.items;
+    input.prGroups = parsed.groups ?? null;
     input.prShape = parsed.shape;
     input.prSource = `file ${path.basename(args.prs)}`;
   } else if (args['fetch-prs']) {

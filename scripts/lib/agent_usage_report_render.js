@@ -322,6 +322,9 @@ function baselineSection(report) {
     ...(previous && !compared
       ? [`**Comparison with ${previous.source} unavailable:**`, ...previous.reasons.map((r) => `- ${r}`), '']
       : []),
+    ...(compared && previous.prReasons?.length
+      ? ['**PR figures not compared** (usage deltas above still apply):', ...previous.prReasons.map((r) => `- ${r}`), '']
+      : []),
     ...table(headers, rows),
   ];
 }

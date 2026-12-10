@@ -13,6 +13,13 @@ const DAY_MS = 86_400_000;
 const DUPLICATE_THRESHOLD = 0.6;
 const DEFAULT_REPO = 'AgathaTrack/AgathaTrack';
 
+/**
+ * Version of the PR counting rules recorded in each report. 1 (implicit when absent): raw-row coverage and no
+ * group membership checks. 2: distinct-number coverage and membership checks. A baseline below 2 cannot supply
+ * PR deltas to --previous.
+ */
+const PR_COVERAGE_VERSION = 2;
+
 /** First matching rule wins; anything unmatched is "product". */
 const CATEGORY_RULES = [
   ['sync', /\bsync\b|merge commit|->|→|\bmerge (main|origin|develop)\b/i],
@@ -97,12 +104,11 @@ function prItemsFrom(json) {
     if (!HAS(json, 'opened') || !HAS(json, 'merged')) {
       throw new Error('PR JSON with groups needs both "opened" and "merged"');
     }
-    return {
-      shape: 'two-groups',
-      items: [...listFrom(json.opened, '"opened"'), ...listFrom(json.merged, '"merged"')],
-    };
+    const opened = listFrom(json.opened, '"opened"');
+    const merged = listFrom(json.merged, '"merged"');
+    return { shape: 'two-groups', items: [...opened, ...merged], groups: { opened, merged } };
   }
-  return { shape: 'single-list', items: listFrom(json, 'PR JSON') };
+  return { shape: 'single-list', items: listFrom(json, 'PR JSON'), groups: null };
 }
 
 function normalisePr(item) {
@@ -174,9 +180,28 @@ function inWindow(iso, start, end) {
  * @param {unknown[]} items raw PR objects (search-result shape or flattened)
  * @param {{ from: string, to: string, totalTokens: number }} opts
  */
+/**
+ * Two-group input: every PR in "opened" must have been created in the window and every PR in "merged" must have
+ * been merged in it. Otherwise a PR is silently dropped while its search still reports it, and the count is wrong.
+ */
+function assertGroupMembership(groups, start, end) {
+  for (const p of normalisePrs(groups.opened)) {
+    if (!inWindow(p.createdAt, start, end)) {
+      throw new Error(`"opened": #${p.number} was created ${p.createdAt}, outside the window; the opened list must hold only PRs created in it`);
+    }
+  }
+  for (const p of normalisePrs(groups.merged)) {
+    if (!inWindow(p.mergedAt, start, end)) {
+      const when = p.mergedAt ? `was merged ${p.mergedAt}` : 'is not merged';
+      throw new Error(`"merged": #${p.number} ${when}, outside the window; the merged list must hold only PRs merged in it`);
+    }
+  }
+}
+
 function analysePullRequests(items, opts) {
   const start = Date.parse(`${opts.from}T00:00:00Z`);
   const end = Date.parse(`${opts.to}T00:00:00Z`) + DAY_MS;
+  if (opts.groups) assertGroupMembership(opts.groups, start, end);
   const all = normalisePrs(items);
   const opened = all.filter((p) => inWindow(p.createdAt, start, end));
   const merged = all.filter((p) => inWindow(p.mergedAt, start, end));
@@ -192,6 +217,7 @@ function analysePullRequests(items, opts) {
 
   return {
     window: { from: opts.from, to: opts.to },
+    coverageVersion: PR_COVERAGE_VERSION,
     excludedOutsideWindow: all.length - considered.size,
     opened: opened.length,
     merged: merged.length,
@@ -276,6 +302,7 @@ function fetchPullRequests(opts) {
 
 module.exports = {
   analysePullRequests,
+  PR_COVERAGE_VERSION,
   categorise,
   titleTokens,
   jaccard,
