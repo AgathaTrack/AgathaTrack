@@ -144,6 +144,80 @@ Wire: PIPE-V2-D-SHIP-004 (amended). Lease grammar and retirement: `github-issue-
 
 ---
 
+## Weekly usage report
+
+Agent spend is measured from the Cursor usage export and the repo's PRs over **one reporting window**, so every later cost
+change has a baseline. Tokens only: the export has no cost (every row says `Included`). A human runs it; nothing is scheduled.
+
+**Script:** `scripts/agent_usage_report.js` (logic in `scripts/lib/agent_usage_*.js`, entry point `scripts/lib/agent_usage_report_lib.js`).
+Tests: `scripts/lib/agent_usage_report_lib.test.js` and `agent_usage_report_window.test.js`, run by `./scripts/pre-push-changed.sh`
+(synthetic data in `scripts/test/fixtures/agent-usage/`).
+
+**Commands**
+
+```bash
+# CSV only; Markdown to stdout. Window inferred from the CSV and labelled so.
+node scripts/agent_usage_report.js --csv usage.csv
+
+# Weekly run: explicit window, PRs fetched with your gh login, comparison with last week
+node scripts/agent_usage_report.js --csv usage.csv --from 2026-12-03 --to 2026-12-09 \
+  --fetch-prs --previous ~/reports/usage-2026-11-26.json --out ~/reports/usage-2026-12-03.md
+
+# Offline PRs from a saved file (contract below)
+node scripts/agent_usage_report.js --csv usage.csv --from 2026-12-03 --to 2026-12-09 --prs prs.json
+```
+
+With `--out`, the JSON goes next to the Markdown (or to `--json`); keep it as next week's `--previous`. Without `--out`,
+Markdown goes to stdout and JSON only with `--json`. The CSV lists agent IDs: keep exports and reports local, and record only
+aggregates in PRs and issues.
+
+**Window (UTC).** `--from` and `--to` are inclusive UTC calendar days, must be given together, must be real dates and
+`from <= to`. They apply to both sources: usage events are restricted to the window, and the daily table has a row for every
+day in it, including zero-usage days, whatever the CSV row order. Without them the window is the CSV's first to last UTC day
+and is labelled **inferred**. The operator must supply a complete export for the selected dates; the script cannot detect a
+partial one. If no event falls in the window the report says so, writes no JSON baseline and exits 0.
+
+**PR definitions.** *Opened* = `createdAt` in the window. *Merged* = `mergedAt` in the window, including PRs opened earlier;
+a merge after the window is not counted, so a later merge never changes an earlier window. *Tokens per merged PR* = window
+usage tokens / window merges, repository-wide (not attributed per PR); `n/a` without PR data or with zero merges.
+Opened and merged category counts use their own event dates; near-duplicate titles use the opened set. Categories (title
+keywords) and near-duplicates (token Jaccard of 0.6 or more after dropping `(#123)` and `Refs ...`) are heuristics.
+
+**PR input.** `--fetch-prs` runs two paginated `gh api -X GET search/issues` queries, `is:pr created:FROM..TO` and
+`is:pr is:merged merged:FROM..TO` (100 per page), and de-duplicates by number. Search items already carry
+`pull_request.merged_at` (a timestamp, or null when unmerged), so there are no per-PR requests. It fails, with the reason,
+if `incomplete_results` is true or the matches exceed what can be fetched (GitHub search returns at most 1,000 per query;
+shorten the window). `--prs file.json` takes either a list (array, or a search envelope with `items`) of every PR opened or
+merged in the window, or `{ "opened": <list>, "merged": <list> }` for the two searches. Items are search items or flat
+`{ number, title, state, createdAt, mergedAt }`. `mergedAt` must be present: a timestamp, or an explicit `null` for an unmerged
+PR. A missing field, a missing created date, a truncated envelope (`total_count` above the items present) or
+`incomplete_results: true` is rejected.
+
+**Comparison.** The JSON records `window` (`from`, `to`, `provenance`), `schema` and `metricsVersion`. `--previous` shows
+numeric deltas only when both reports share schema and metric version, both windows are explicit, equal in length and
+non-overlapping. Otherwise section 9 lists why it is unavailable (legacy file, different metric version, inferred or
+mismatched or overlapping windows). Reports from before this schema (v1) are legacy and never compared.
+
+**Sections:** Flags · 1 Totals and daily totals · 2 By model (any non-`composer-2.5` model is flagged; `*-fast` is a hard flag) ·
+3 By agent (including the empty-ID group) · 4 Event size buckets (events of 10M tokens or more listed) · 5 Idle wakes
+(output under 1,000 tokens; timer pollers) · 6 Launch bursts · 7 Concurrency · 8 Pull requests · 9 Baseline · Data notes.
+Operational heuristics and their thresholds: timer pollers = 10 or more idle wakes by one agent with a median gap of 25 to 35
+minutes; launch burst = 4 or more new agents within 15 minutes; concurrency = distinct cloud agents per UTC hour, over every hour of the window (quiet hours count as zero).
+
+**Reproducing the historical baseline (26 Nov to 2 Dec 2026).** Re-run on that export with
+`--from 2026-11-26 --to 2026-12-02 --fetch-prs` and compare it with the reference below. The PR figures are recomputed with the
+definitions above, so the earlier "223 created" count (created-date only) is not a comparison target. The original export was
+not available when this was written, so these one-off figures remain **unverified** by replay.
+
+| Metric | Reference value |
+|--------|-----------------|
+| Events | 775 |
+| Tokens | 1,663,063,599 |
+| Groups | 219: 218 cloud agents plus one empty-ID group |
+| `composer-2.5-fast` | 111 events, about 256.3M tokens, none after 2026-11-30 00:24 UTC |
+
+---
+
 ## GitHub Actions minutes (Linux runners)
 
 Copilot credits and Actions minutes are separate meters. Levers: batch pushes, integration programmes, merge-lease, ≤4 open `cursor/**` PRs with full CI — autonomous-pr-policy § CI cost.
@@ -165,6 +239,7 @@ Copilot credits and Actions minutes are separate meters. Levers: batch pushes, i
 | AEC-D-011 | Create-Agent API defaults omitted `fast` to true for `composer-2.5`; POST must send `model.params: [{ id: "fast", value: "false" }]` or usage bills `composer-2.5-fast` while GET metadata can still look like non-fast (Cursor forum 2026-06) | Live |
 | AEC-D-012 | After AEC-D-011, fail-closed GET when `originalModelName` never appeared aborted every pipeline v2 Cursor doorbell (`doorbell-failed:cursor-a`, issue #2478). Pin fallback accepts only when both GETs succeeded, POST/GET expose no fast hints, every non-empty model hint equals `composer-2.5`, and `originalModelName` never appeared after polling; refuse wrong SKU, failed GETs, and fast metadata | Live |
 | AEC-D-013 | `execute-plan-scope.yml` runs on `pull_request` + `pull_request_review` (not `pull_request_target`) so forbidden-path gating and owner-ack re-runs survive GitHub's 2026-12-02 public-repo block. Runner still checks out trusted `main`; owner **APPROVING** review remains the ack path. Same-repo integrity relies on Guard-rail CODEOWNERS ruleset on `.github/` ([#2478](https://github.com/AgathaTrack/AgathaTrack/issues/2478) Phase 3) — agents must not weaken scope workflow YAML without owner review | Live |
+| AEC-D-014 | Weekly usage report is tokens-only, run by a human from the Cursor usage CSV plus PRs; no scheduled workflow. One inclusive UTC window applies to usage and PRs; opened by `createdAt`, merged by `mergedAt`; comparisons only across explicit equal-length non-overlapping windows. Heuristics are labelled. Guide: §Weekly usage report | Live |
 
 ---
 

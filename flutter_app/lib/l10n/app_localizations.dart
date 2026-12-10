@@ -2552,6 +2552,12 @@ abstract class AppLocalizations {
   /// **'Some care dates depend on when you last marked care done.'**
   String get careCalendarSparseMonthNotice;
 
+  /// No description provided for @careCalendarLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the care calendar. Try again.'**
+  String get careCalendarLoadError;
+
   /// No description provided for @careCalendarCouldntLoadPet.
   ///
   /// In en, this message translates to:

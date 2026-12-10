@@ -1458,6 +1458,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Some care dates depend on when you last marked care done.';
 
   @override
+  String get careCalendarLoadError =>
+      'Could not load the care calendar. Try again.';
+
+  @override
   String careCalendarCouldntLoadPet(String petName) {
     return 'Couldn\'t load $petName';
   }

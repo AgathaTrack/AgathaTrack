@@ -22,6 +22,7 @@ class CareCalendarMultiPetState {
     required this.window,
     required this.perPet,
     this.generation = 0,
+    this.loadError,
   });
 
   final DateTime month;
@@ -29,19 +30,27 @@ class CareCalendarMultiPetState {
   final List<CareCalendarPetLoadState> perPet;
   final int generation;
 
-  bool get isLoading => perPet.any((p) => p.data == null && p.error == null);
+  /// Calendar-level failure (for example no signed-in session) that stopped
+  /// every per-pet request from starting. Per-pet fetch failures stay in [perPet].
+  final Object? loadError;
+
+  bool get isLoading =>
+      loadError == null && perPet.any((p) => p.data == null && p.error == null);
 
   CareCalendarMultiPetState copyWith({
     DateTime? month,
     CareCalendarMonthWindow? window,
     List<CareCalendarPetLoadState>? perPet,
     int? generation,
+    Object? loadError,
+    bool clearLoadError = false,
   }) {
     return CareCalendarMultiPetState(
       month: month ?? this.month,
       window: window ?? this.window,
       perPet: perPet ?? this.perPet,
       generation: generation ?? this.generation,
+      loadError: clearLoadError ? null : (loadError ?? this.loadError),
     );
   }
 }
@@ -81,6 +90,18 @@ class CareCalendarMultiPetNotifier
           .map((e) => (petId: e.key, petName: e.value, data: null, error: null))
           .toList(growable: false),
       generation: _loadGeneration,
+      clearLoadError: true,
+    );
+    await _reload();
+  }
+
+  /// Re-runs the load for the current month after a calendar-level error.
+  Future<void> retry() async {
+    state = state.copyWith(
+      perPet: _petLabels.entries
+          .map((e) => (petId: e.key, petName: e.value, data: null, error: null))
+          .toList(growable: false),
+      clearLoadError: true,
     );
     await _reload();
   }
@@ -98,8 +119,15 @@ class CareCalendarMultiPetNotifier
   }
 
   Future<void> _reload() async {
-    await ensureCareContextAuthReady(_ref);
     final generation = ++_loadGeneration;
+    try {
+      await ensureCareContextAuthReady(_ref);
+    } catch (error) {
+      if (!mounted || generation != _loadGeneration) return;
+      state = state.copyWith(loadError: error, generation: generation);
+      return;
+    }
+    if (!mounted || generation != _loadGeneration) return;
     final repo = _ref.read(careContextRepositoryProvider);
     final window = state.window;
     final pending = List<CareCalendarPetLoadState>.from(state.perPet);

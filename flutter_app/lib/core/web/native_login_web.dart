@@ -8,6 +8,10 @@ const nativeLoginInlineViewType = 'agatha-native-login-inline';
 
 bool _inlineViewRegistered = false;
 
+/// The form root, kept by reference because it is detached from `document`
+/// while the platform-view container is not yet attached.
+web.Element? _mountedRoot;
+
 /// Registers the [HtmlElementView] factory that mounts `#agatha-native-login`.
 void ensureNativeLoginInlineViewRegistered() {
   if (_inlineViewRegistered) return;
@@ -18,19 +22,57 @@ void ensureNativeLoginInlineViewRegistered() {
   ) {
     final container = web.document.createElement('div') as web.HTMLDivElement;
     container.style.width = '100%';
-    container.style.height = '268px';
+    container.style.height = '100%';
     container.style.display = 'block';
 
     final root =
         web.document.getElementById('agatha-native-login')
             as web.HTMLDivElement?;
     if (root != null) {
-      root.style.height = '100%';
+      root.style.height = 'auto';
       container.append(root);
+      _mountedRoot = root;
     }
 
     return container;
   });
+}
+
+/// Initial slot height before the mounted form has been measured.
+const nativeLoginInitialHeight = 268.0;
+
+/// Reports the natural rendered height of the mounted form via
+/// `ResizeObserver` (covers text-size, width and validation-error changes).
+/// The form root has `height: auto`, so it is measured independently of the
+/// slot's assigned height.
+class NativeLoginHeightObserver {
+  web.ResizeObserver? _observer;
+  web.Element? _target;
+
+  void start(void Function(double height) onHeight) {
+    final root =
+        _mountedRoot ?? web.document.getElementById('agatha-native-login');
+    if (root == null) return;
+    _target = root;
+    void report() {
+      final h = root.getBoundingClientRect().height;
+      if (h > 0) onHeight(h);
+    }
+
+    report();
+    _observer = web.ResizeObserver(
+      ((JSArray<web.ResizeObserverEntry> _, web.ResizeObserver __) => report())
+          .toJS,
+    )..observe(root);
+  }
+
+  void dispose() {
+    final target = _target;
+    if (target != null) _observer?.unobserve(target);
+    _observer?.disconnect();
+    _observer = null;
+    _target = null;
+  }
 }
 
 /// Handle to the JS controller object defined in `web/index.html`
