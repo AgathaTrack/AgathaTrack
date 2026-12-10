@@ -44,7 +44,6 @@ EN **Care calendar** / FR **Calendrier de soins** — read-only month view. **Be
 | CARE-CALENDAR-R-021 | Day-sheet rows use the agenda row skin (`CareActionRow` + shared `careOccurrenceStatusText` / `careOccurrenceStatusTreatment`): family icon, title, `pet · family · cadence` line, status pill. Status is the tapped day's occurrence, not the agenda's leading occurrence; the date is omitted when it is the pet's as-of day (same rule as the agenda) | Live |
 | CARE-CALENDAR-R-022 | On the multi-item day sheet, materialised rows show a Done tick that runs the agenda completion flow on that occurrence (`CareCommandSource.careCalendar`, same `decideDone` decision as the agenda). A Done whose decision opens another screen (the item needs input, or the care item is the next step) closes the sheet first and opens that screen. Otherwise the calendar reloads after any outcome and the sheet closes only on success, so a failed Done keeps the sheet open. A day with one materialised item opens the Care date directly (R-004) and has no sheet or tick. Projected rows, and rows whose care item is not loaded, show no tick and no opens hint | Live |
 | CARE-CALENDAR-R-023 | Each day item carries `recurrence` (`frequency`, `frequency_interval`, `repeat_end_date`) from its care item; additive to the wire | Live |
-| CARE-CALENDAR-R-024 | Multi-pet calendar with no signed-in session: one calendar-level error with Retry (not per-pet chips), no care-calendar requests, never stuck loading. A load superseded or disposed while waiting on session readiness publishes nothing | Live |
 
 ## Acceptance criteria
 
@@ -134,7 +133,6 @@ Cross-pet route; new GoRoute; `loadAwayPlanProjection` / away-plan JSON passthro
 | D-CAL-016 | Empty/sparse copy + release note | Product risk | Live | 2026-11-17 | — |
 | D-CAL-017 | Day-sheet rows reuse the agenda row skin and offer Done on materialised occurrences; the grid itself stays read-only | Owner decision 2026-11-30 (mockup) supersedes the read-only sheet in D-CAL-011 | Live | 2026-11-30 | — |
 | D-CAL-018 | Cadence travels on the wire (`recurrence`) instead of a client lookup; stack count is not shown on day cells because overdue items sit in `before_month`, not in days | Additive contract; the day sheet only holds non-overdue items | Live | 2026-11-30 | — |
-| D-CAL-019 | A missing session is a calendar-level error, not an empty or per-pet state; the load claims its generation before the session wait so superseded loads cannot publish | Session failure is not a successful empty load (#2931, #2834 §14) | Live | 2026-12-09 | — |
 
 ## Related
 

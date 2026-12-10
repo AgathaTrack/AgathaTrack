@@ -72,11 +72,11 @@ final carePeriodCoverageProvider =
           );
     });
 
-/// Session failures propagate as errors (not an empty list) so the Away hub shows
-/// its error state instead of an honest-looking empty state.
 final plannedAbsencesListProvider = FutureProvider<List<PlannedAbsence>>((
   ref,
 ) async {
+  // A missing session is an error, not an empty list: the hub must not offer
+  // "Plan an absence" when nothing was fetched.
   await _ensureCareContextAuthReady(ref);
   return ref.read(careContextRepositoryProvider).listPlannedAbsences();
 });

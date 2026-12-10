@@ -350,6 +350,8 @@ export const ALLOWLIST = Object.freeze([
   { path: 'scripts/db/migration-governance-lib.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/db/normalize-schema-dump.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/db/regenerate-canonical.test.js', reason: PREPUSH_ONLY, issue: 2750 },
+  { path: 'scripts/lib/agent_usage_report_lib.test.js', reason: PREPUSH_ONLY, issue: 2750 },
+  { path: 'scripts/lib/agent_usage_report_window.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/lib/env_proxy_agent_clis.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/lib/env_proxy_reexec.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/lib/pr_review_request_lib.test.js', reason: PREPUSH_ONLY, issue: 2750 },

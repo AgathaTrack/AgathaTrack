@@ -3,7 +3,7 @@ title: Authentication specs
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-01
+last_updated: 2026-12-09
 tags: [domain,auth,specs]
 domain: auth
 feature_id: authentication
@@ -23,6 +23,7 @@ Sign-up, login, session refresh, password reset, and guardian profile settings (
 | **AUTH-4** | Profile view and update from the account/profile screens. | delivered |
 | **AUTH-5** | Unauthenticated shell links login ↔ sign-up. | delivered |
 | AUTHENTICATION-R-001 | The role-neutral landing keeps Sign in and Create account simultaneously discoverable. At 200% text scale, localized mode labels wrap and grow without clipping; when two lines cannot fit, the modes stack instead of shrinking, truncating, or scrolling. | Live |
+| AUTHENTICATION-R-002 | The web sign-in form (native HTML `#agatha-native-login` hosted in the Flutter landing card) follows browser text sizing: label, input, reset-link, validation and submit font sizes are root-relative. At 200% on a 390px viewport in English and French nothing clips, overlaps or scrolls horizontally; the Flutter platform-view slot follows the form's rendered height (`ResizeObserver`, disconnected on disposal), including when a validation error appears or clears, and all controls stay reachable through the existing vertical scroll. | Live |
 
 ## Acceptance criteria
 
@@ -32,6 +33,8 @@ Sign-up, login, session refresh, password reset, and guardian profile settings (
 | Given a 390px landing viewport in French, when text is scaled to 200%, then both authentication mode labels are fully painted and remain selectable. | AUTHENTICATION-R-001 | test: flutter_app/test/core/branding/landing_auth_card_tabs_test.dart#auth mode labels wrap at 390px and 200% in French |
 | Given a compact viewport where either localized mode label cannot fit in two lines, when the selector lays out, then both modes stack at full width without clipping. | AUTHENTICATION-R-001 | test: flutter_app/test/core/branding/landing_auth_card_tabs_test.dart#auth modes stack when labels cannot fit two lines |
 | Given the landing mode selector, when a user changes mode with an interactive control, then the selected tab semantic state follows the active form. | AUTHENTICATION-R-001 | test: flutter_app/test/core/branding/landing_auth_card_tabs_test.dart#auth mode controls expose tab selection and switch forms |
+| Given the mounted web sign-in form at 390px in English, when the root font size is 200%, then text grows, the slot contains the form before and after an empty submission shows the validation error, and the submit button is reachable. | AUTHENTICATION-R-002 | test: e2e/playwright/tests/auth.login.spec.ts#native form grows with root font size and stays inside the Flutter slot in English |
+| Same as above in French. | AUTHENTICATION-R-002 | test: e2e/playwright/tests/auth.login.spec.ts#native form grows with root font size and stays inside the Flutter slot in French |
 
 ## User journeys
 

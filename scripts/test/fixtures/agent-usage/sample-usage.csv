@@ -1,0 +1,13 @@
+Date,Cloud Agent ID,Automation ID,Kind,Model,Max Mode,Input (w/ Cache Write),Input (w/o Cache Write),Cache Read,Output Tokens,Total Tokens,Cost
+2026-11-26T09:00:00.000Z,bc-aaa111,"auto,1",Included,composer-2.5,No,10000,2000,980000,3000,"985,000",Included
+2026-11-26T09:20:00.000Z,bc-aaa111,,Included,composer-2.5,No,500,100,40000,200,40300,Included
+2026-11-26T11:00:00.000Z,bc-bbb222,,Included,composer-2.5,No,0,0,12000000,90000,12090000,Included
+2026-11-26T11:05:00.000Z,bc-ccc333,,Included,fast-sku-example,Yes,0,1000,1200000,8000,1209000,Included
+2026-11-26T11:06:00.000Z,,,Included,composer-2.5,No,0,500,300000,4000,304500,Included
+2026-11-27T08:00:00.000Z,bc-ddd444,,Included,composer-2.5,No,0,1000,6000000,50000,6051000,Included
+2026-11-27T08:10:00.000Z,bc-ddd444,,Included,composer-2.5,No,0,1000,5000000,100,5001100,Included
+2026-11-27T09:00:00.000Z,bc-eee555,,Included,other-model-x,No,0,0,900000,2000,902000,Included
+2026-11-27T09:30:00.000Z,bc-eee555,,Included,composer-2.5,No,0,0,1000000,500,1000500,Included
+2026-11-28T10:00:00.000Z,bc-fff666,,Included,composer-2.5,No,0,0,1000000,0,1000000,Included
+2026-12-01T00:10:00.000Z,bc-ggg777,,Included,composer-2.5,Yes,0,0,3000000,2000,3002000,Included
+2026-12-01T00:12:00.000Z,bc-hhh888,,Included,composer-2.5,No,0,0,3000,300,3300,Included
