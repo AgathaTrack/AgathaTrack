@@ -168,6 +168,45 @@ test('incomplete PR input is rejected: missing merge field, truncated or incompl
   assert.throws(() => analyse([PRS[0], { ...PRS[0], pull_request: { merged_at: '2026-11-28T00:00:00Z' } }]), /different merge dates/);
 });
 
+// ------------------------------------- coverage counts distinct PRs (AAT on #2967)
+
+test('offline: duplicate rows do not satisfy total_count (AAT repro: merged total 2, one PR twice)', () => {
+  assert.throws(
+    () => prItemsFrom({ opened: [], merged: { total_count: 2, items: [PRS[0], PRS[0]] } }),
+    /"merged": truncated, 1 of 2 PRs present/,
+  );
+});
+
+test('offline: the documented input forms are all accepted without total_count, top level and per group', () => {
+  assert.equal(prItemsFrom(PRS).items.length, PRS.length);
+  assert.equal(prItemsFrom({ items: PRS }).items.length, PRS.length);
+  assert.equal(prItemsFrom({ opened: PRS, merged: { items: [PRS[0]] } }).items.length, PRS.length + 1);
+});
+
+test('offline: a present total_count must be a non-negative safe integer and match the distinct PRs exactly', () => {
+  for (const bad of [-1, 1.5, '2', null, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.throws(() => prItemsFrom({ items: [PRS[0]], total_count: bad }), /total_count must be a non-negative integer/, String(bad));
+  }
+  assert.throws(() => prItemsFrom({ items: [PRS[0], PRS[1]], total_count: 1 }), /2 distinct PRs present but total_count is 1/);
+  // duplicate rows are kept for validation but do not inflate coverage
+  assert.equal(prItemsFrom({ items: [PRS[0], PRS[0]], total_count: 1 }).items.length, 2);
+});
+
+test('offline: a PR in both groups counts once per group and is not a duplicate', () => {
+  const both = PRS[3]; // opened and merged inside the window
+  const offline = prItemsFrom({ opened: { total_count: 1, items: [both] }, merged: { total_count: 1, items: [both] } });
+  const a = analyse(offline.items);
+  assert.equal(a.opened, 1);
+  assert.equal(a.merged, 1);
+});
+
+test('offline: an exact count does not hide conflicting duplicate merge dates', () => {
+  const later = { ...PRS[0], pull_request: { merged_at: '2026-11-30T00:00:00Z' } };
+  const offline = prItemsFrom({ opened: [], merged: { total_count: 1, items: [PRS[0], later] } });
+  assert.equal(offline.items.length, 2, 'raw rows reach validation');
+  assert.throws(() => analyse(offline.items), /different merge dates/);
+});
+
 // ------------------------------------------------- fetched vs offline agree
 
 function fakeGh(groups, { perPage = 100, incomplete = false } = {}) {
@@ -206,6 +245,77 @@ test('fetching rejects incomplete and over-cap searches with an actionable error
   assert.throws(() => fetchPullRequests({ ...WINDOW, run: fakeGh(GROUPS, { incomplete: true }) }), /incomplete/);
   const huge = () => JSON.stringify({ total_count: 1500, items: Array.from({ length: 100 }, (_, i) => ({ number: i })) });
   assert.throws(() => fetchPullRequests({ ...WINDOW, run: huge }), /only 1000 can be fetched.*shorter window/);
+});
+
+// ------------------------------------------- live pagination counts distinct PRs
+
+/** Runner for the merged search only: `pages[n]` is the JSON body of page n+1; opened search is empty. */
+function pagedMerged(pages) {
+  return (args) => {
+    const q = args.find((a) => a.startsWith('q='));
+    if (!q.includes('merged:')) return JSON.stringify({ total_count: 0, items: [] });
+    return JSON.stringify(pages[Number(args.find((a) => a.startsWith('page=')).slice(5)) - 1]);
+  };
+}
+const numbered = (n) => pr(n, '2026-11-27T10:00:00Z', '2026-11-27T12:00:00Z', 'closed', `PR ${n}`);
+
+test('live: 101 results with a repeated row on page 2 fail (AAT repro), with no partial success', () => {
+  const page1 = { total_count: 101, incomplete_results: false, items: Array.from({ length: 100 }, (_, i) => numbered(i + 1)) };
+  const page2 = { total_count: 101, incomplete_results: false, items: [numbered(1)] };
+  assert.throws(() => fetchPullRequests({ ...WINDOW, run: pagedMerged([page1, page2]) }), /merged: search matched 101 PRs but only 100 distinct/);
+});
+
+test('live: a full overlapping page followed by a page with the missing PR succeeds and reports duplicate rows', () => {
+  const A = numbered(1);
+  const B = numbered(2);
+  const C = numbered(3);
+  const pages = [
+    { total_count: 3, items: [A, B] },
+    { total_count: 3, items: [A, B] }, // full page, all overlap: coverage still short
+    { total_count: 3, items: [C] },    // short final page supplies the missing PR
+  ];
+  const fetched = fetchPullRequests({ ...WINDOW, run: pagedMerged(pages), perPage: 2 });
+  assert.equal(fetched.merged.totalCount, 3);
+  assert.equal(fetched.merged.distinct, 3);
+  assert.equal(fetched.merged.duplicateRows, 2);
+  assert.equal(fetched.merged.items.length, 5, 'raw rows are returned for validation');
+  assert.equal(analyse(fetched.items).merged, 3);
+});
+
+test('live: a total that changes between pages fails, even when the later page count looks satisfied', () => {
+  const pages = [
+    { total_count: 3, items: [numbered(1), numbered(2)] },
+    { total_count: 2, items: [numbered(3)] }, // 3 distinct now >= 2, but the total moved
+  ];
+  assert.throws(() => fetchPullRequests({ ...WINDOW, run: pagedMerged(pages), perPage: 2 }), /total changed from 3 to 2 while paging/);
+});
+
+test('live: total_count is required on every page', () => {
+  assert.throws(
+    () => fetchPullRequests({ ...WINDOW, run: pagedMerged([{ items: [numbered(1)] }]) }),
+    /merged: search page 1 has no valid total_count/,
+  );
+  const pages = [
+    { total_count: 3, items: [numbered(1), numbered(2)] }, // full page, coverage still short, so page 2 is requested
+    { items: [numbered(3)] },
+  ];
+  assert.throws(() => fetchPullRequests({ ...WINDOW, run: pagedMerged(pages), perPage: 2 }), /page 2 has no valid total_count/);
+});
+
+test('live: an unchanged total with conflicting duplicate merge dates still fails at analysis', () => {
+  const later = { ...numbered(1), pull_request: { merged_at: '2026-11-30T00:00:00Z' } };
+  const fetched = fetchPullRequests({ ...WINDOW, run: pagedMerged([{ total_count: 1, items: [numbered(1), later] }]) });
+  assert.equal(fetched.merged.distinct, 1);
+  assert.throws(() => analyse(fetched.items), /different merge dates/);
+});
+
+test('live: the JSON provenance reports distinct PRs and duplicate rows per search', () => {
+  const dup = numbered(1);
+  const injected = lib.fetchPrInputs({ csvText: csvOf(EVENTS), ...WINDOW, run: pagedMerged([{ total_count: 1, items: [dup, dup] }]) });
+  assert.equal(injected.prFetch.merged.totalCount, 1);
+  assert.equal(injected.prFetch.merged.fetched, 1);
+  assert.equal(injected.prFetch.merged.duplicateRows, 1);
+  assert.equal(injected.prFetch.opened.duplicateRows, 0);
 });
 
 // ------------------------------------------------------- JSON provenance and comparison
@@ -281,6 +391,23 @@ test('CLI: CSV-only run, offline two-group PRs and the window reach Markdown and
     assert.equal(json.summary.prsMerged, 2);
     assert.equal(json.usage.days.length, 7);
     assert.ok(json.usage.fast && json.usage.models);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('CLI: a PR coverage failure writes neither the Markdown nor the JSON baseline', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-usage-cli-'));
+  try {
+    const csv = path.join(dir, 'u.csv');
+    const prs = path.join(dir, 'p.json');
+    const out = path.join(dir, 'r.md');
+    fs.writeFileSync(csv, csvOf(EVENTS));
+    fs.writeFileSync(prs, JSON.stringify({ opened: [], merged: { total_count: 2, items: [PRS[0], PRS[0]] } }));
+    const base = ['--csv', csv, '--from', WINDOW.from, '--to', WINDOW.to];
+    assert.throws(() => cli.main([...base, '--prs', prs, '--out', out], { stdout: { write: () => {} } }), /"merged": truncated, 1 of 2/);
+    assert.equal(fs.existsSync(out), false, 'no Markdown written');
+    assert.equal(fs.existsSync(path.join(dir, 'r.json')), false, 'no JSON baseline written');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

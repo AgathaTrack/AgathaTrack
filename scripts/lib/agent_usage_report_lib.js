@@ -19,12 +19,15 @@ const {
   prItemsFrom,
   fetchPullRequests,
   DEFAULT_REPO,
+  PR_COVERAGE_VERSION,
 } = require('./agent_usage_pr_analysis.js');
 const { renderMarkdown, METRICS } = require('./agent_usage_report_render.js');
 
 const SCHEMA = 'agent-usage-report/v2';
 /** Bump when a metric's definition changes: reports with different versions are never compared. */
 const METRICS_VERSION = 2;
+/** Metrics that come from PR input. They are compared only when both baselines have PR coverage version 2 or later. */
+const PR_METRIC_KEYS = new Set(['prsOpened', 'prsMerged', 'prsClosedUnmerged', 'tokensPerMergedPr', 'nearDuplicatePairs']);
 const DAY_MS = 86_400_000;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -126,12 +129,28 @@ function comparisonProblems(current, previous) {
   return reasons;
 }
 
-/** Numeric deltas for metrics that are numbers on both sides; null otherwise (rendered "n/a"). */
-function deltasAgainst(current, previousSummary) {
+/**
+ * Reasons the PR figures cannot be compared, or none. Usage deltas are unaffected by these reasons. The previous
+ * baseline must record PR coverage version 2: a baseline written before the coverage fix may have undercounted
+ * merges, so it is not used for PR deltas until it is regenerated.
+ */
+function prComparisonProblems(current, previous) {
+  if (!current.pullRequests) return [];
+  if (!previous.pullRequests) {
+    return ['previous baseline has no PR data (it was written without --prs or --fetch-prs), so PR figures are not compared'];
+  }
+  if ((previous.pullRequests.coverageVersion ?? 1) < PR_COVERAGE_VERSION) {
+    return ['previous baseline was written before the PR coverage fix and may undercount merges; PR figures are not compared until it is regenerated'];
+  }
+  return [];
+}
+
+/** Numeric deltas for metrics that are numbers on both sides; null otherwise (rendered "n/a"). PR metrics need prComparable. */
+function deltasAgainst(current, previousSummary, prComparable = true) {
   const out = {};
   for (const metric of METRICS) {
     const cur = current[metric.key] ?? null;
-    const prev = previousSummary[metric.key] ?? null;
+    const prev = PR_METRIC_KEYS.has(metric.key) && !prComparable ? null : previousSummary[metric.key] ?? null;
     const bothNumbers = typeof cur === 'number' && typeof prev === 'number';
     out[metric.key] = {
       current: cur,
@@ -146,7 +165,7 @@ function deltasAgainst(current, previousSummary) {
 /**
  * @param {{
  *   csvText: string, csvName?: string, from?: string, to?: string,
- *   prItems?: unknown[] | null, prShape?: string, prSource?: string | null, prFetch?: object | null, prRepo?: string,
+ *   prItems?: unknown[] | null, prGroups?: object | null, prShape?: string, prSource?: string | null, prFetch?: object | null, prRepo?: string,
  *   previous?: object | null, previousName?: string | null,
  *   usageOptions?: object
  * }} input
@@ -169,7 +188,9 @@ function buildReport(input) {
   const usage = analyseUsage(rows, { ...input.usageOptions, window });
   let prs = null;
   if (input.prItems) {
-    prs = analysePullRequests(input.prItems, { from: window.from, to: window.to, totalTokens: usage.totals.tokens });
+    prs = analysePullRequests(input.prItems, {
+      from: window.from, to: window.to, totalTokens: usage.totals.tokens, groups: input.prGroups ?? null,
+    });
   }
   const summary = summarise(usage, prs);
 
@@ -177,12 +198,14 @@ function buildReport(input) {
   if (input.previous) {
     const draft = { window };
     const reasons = comparisonProblems(draft, input.previous);
+    const prReasons = prComparisonProblems({ pullRequests: prs }, input.previous);
     previous = {
       source: input.previousName ?? 'previous',
       window: input.previous.window ?? null,
       available: reasons.length === 0,
       reasons,
-      deltas: reasons.length === 0 ? deltasAgainst(summary, input.previous.summary) : null,
+      prReasons,
+      deltas: reasons.length === 0 ? deltasAgainst(summary, input.previous.summary, prReasons.length === 0) : null,
     };
   }
 
@@ -209,9 +232,10 @@ function fetchPrInputs({ csvText, repo, from, to, run }) {
   const window = resolveWindow(normalizeUsageRows(csvText), from, to);
   const repoName = repo ?? DEFAULT_REPO;
   const fetched = fetchPullRequests({ repo: repoName, from: window.from, to: window.to, run });
-  const describe = (g) => ({ query: g.query, totalCount: g.totalCount, fetched: g.items.length });
+  const describe = (g) => ({ query: g.query, totalCount: g.totalCount, fetched: g.distinct, duplicateRows: g.duplicateRows });
   return {
     prItems: fetched.items,
+    prGroups: { opened: fetched.opened.items, merged: fetched.merged.items },
     prShape: 'two-groups',
     prSource: `gh api search/issues (${repoName})`,
     prRepo: repoName,

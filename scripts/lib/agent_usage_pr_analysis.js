@@ -13,6 +13,13 @@ const DAY_MS = 86_400_000;
 const DUPLICATE_THRESHOLD = 0.6;
 const DEFAULT_REPO = 'AgathaTrack/AgathaTrack';
 
+/**
+ * Version of the PR counting rules recorded in each report. 1 (implicit when absent): raw-row coverage and no
+ * group membership checks. 2: distinct-number coverage and membership checks. A baseline below 2 cannot supply
+ * PR deltas to --previous.
+ */
+const PR_COVERAGE_VERSION = 2;
+
 /** First matching rule wins; anything unmatched is "product". */
 const CATEGORY_RULES = [
   ['sync', /\bsync\b|merge commit|->|→|\bmerge (main|origin|develop)\b/i],
@@ -49,15 +56,35 @@ function jaccard(a, b) {
 
 const HAS = (obj, key) => obj != null && Object.prototype.hasOwnProperty.call(obj, key);
 
-/** One result list: a bare array or a search envelope. Truncated or incomplete envelopes are rejected. */
+/** Distinct PR numbers in a list. Coverage counts these, never raw rows. */
+function distinctNumbers(rows) {
+  return new Set(rows.map((row) => row?.number)).size;
+}
+
+/**
+ * One result list: a bare array, or an envelope with `items`. A bare array or an envelope without `total_count`
+ * is taken as complete (the operator supplies the full list). When `total_count` is present it must be a
+ * non-negative safe integer and must equal the number of distinct PRs. Duplicate rows never count towards it.
+ * Rows are returned unchanged, so conflicting duplicates still reach normalisePrs.
+ */
 function listFrom(json, label) {
   if (Array.isArray(json)) return json;
   if (json && Array.isArray(json.items)) {
     if (json.incomplete_results === true) {
       throw new Error(`${label}: GitHub marked the search result incomplete (incomplete_results: true); re-run it`);
     }
-    if (Number.isInteger(json.total_count) && json.total_count > json.items.length) {
-      throw new Error(`${label}: truncated, ${json.items.length} of ${json.total_count} PRs present; fetch every page or narrow the window`);
+    if (HAS(json, 'total_count')) {
+      const total = json.total_count;
+      if (!Number.isSafeInteger(total) || total < 0) {
+        throw new Error(`${label}: total_count must be a non-negative integer, got ${JSON.stringify(total)}`);
+      }
+      const distinct = distinctNumbers(json.items);
+      if (distinct < total) {
+        throw new Error(`${label}: truncated, ${distinct} of ${total} PRs present (${json.items.length} rows); fetch every page or narrow the window`);
+      }
+      if (distinct > total) {
+        throw new Error(`${label}: ${distinct} distinct PRs present but total_count is ${total}; the envelope does not match its items`);
+      }
     }
     return json.items;
   }
@@ -77,12 +104,11 @@ function prItemsFrom(json) {
     if (!HAS(json, 'opened') || !HAS(json, 'merged')) {
       throw new Error('PR JSON with groups needs both "opened" and "merged"');
     }
-    return {
-      shape: 'two-groups',
-      items: [...listFrom(json.opened, '"opened"'), ...listFrom(json.merged, '"merged"')],
-    };
+    const opened = listFrom(json.opened, '"opened"');
+    const merged = listFrom(json.merged, '"merged"');
+    return { shape: 'two-groups', items: [...opened, ...merged], groups: { opened, merged } };
   }
-  return { shape: 'single-list', items: listFrom(json, 'PR JSON') };
+  return { shape: 'single-list', items: listFrom(json, 'PR JSON'), groups: null };
 }
 
 function normalisePr(item) {
@@ -100,6 +126,11 @@ function normalisePr(item) {
 }
 
 /** Normalise, validate and de-duplicate by PR number. */
+/** Epoch milliseconds for a date string, or null for an absent date. */
+function instantOf(value) {
+  return value == null ? null : Date.parse(value);
+}
+
 function normalisePrs(items) {
   const byNumber = new Map();
   const problems = [];
@@ -110,7 +141,12 @@ function normalisePrs(items) {
     if (pr.mergedAt === undefined) { problems.push(`#${pr.number}: merge date field missing (use null when not merged)`); continue; }
     if (pr.mergedAt !== null && !Number.isFinite(Date.parse(pr.mergedAt))) { problems.push(`#${pr.number}: invalid merge date`); continue; }
     const seen = byNumber.get(pr.number);
-    if (seen && seen.mergedAt !== pr.mergedAt) {
+    // Compare instants, not strings: the same time written two ways is not a conflict.
+    if (seen && instantOf(seen.createdAt) !== instantOf(pr.createdAt)) {
+      problems.push(`#${pr.number}: appears twice with different created dates`);
+      continue;
+    }
+    if (seen && instantOf(seen.mergedAt) !== instantOf(pr.mergedAt)) {
       problems.push(`#${pr.number}: appears twice with different merge dates`);
       continue;
     }
@@ -154,9 +190,28 @@ function inWindow(iso, start, end) {
  * @param {unknown[]} items raw PR objects (search-result shape or flattened)
  * @param {{ from: string, to: string, totalTokens: number }} opts
  */
+/**
+ * Two-group input: every PR in "opened" must have been created in the window and every PR in "merged" must have
+ * been merged in it. Otherwise a PR is silently dropped while its search still reports it, and the count is wrong.
+ */
+function assertGroupMembership(groups, start, end) {
+  for (const p of normalisePrs(groups.opened)) {
+    if (!inWindow(p.createdAt, start, end)) {
+      throw new Error(`"opened": #${p.number} was created ${p.createdAt}, outside the window; the opened list must hold only PRs created in it`);
+    }
+  }
+  for (const p of normalisePrs(groups.merged)) {
+    if (!inWindow(p.mergedAt, start, end)) {
+      const when = p.mergedAt ? `was merged ${p.mergedAt}` : 'is not merged';
+      throw new Error(`"merged": #${p.number} ${when}, outside the window; the merged list must hold only PRs merged in it`);
+    }
+  }
+}
+
 function analysePullRequests(items, opts) {
   const start = Date.parse(`${opts.from}T00:00:00Z`);
   const end = Date.parse(`${opts.to}T00:00:00Z`) + DAY_MS;
+  if (opts.groups) assertGroupMembership(opts.groups, start, end);
   const all = normalisePrs(items);
   const opened = all.filter((p) => inWindow(p.createdAt, start, end));
   const merged = all.filter((p) => inWindow(p.mergedAt, start, end));
@@ -172,6 +227,7 @@ function analysePullRequests(items, opts) {
 
   return {
     window: { from: opts.from, to: opts.to },
+    coverageVersion: PR_COVERAGE_VERSION,
     excludedOutsideWindow: all.length - considered.size,
     opened: opened.length,
     merged: merged.length,
@@ -194,10 +250,16 @@ function ghRunner(args) {
 
 const SEARCH_CAP = 1000;
 
-/** Page through one `gh api -X GET search/issues` query. Throws unless every matching PR was fetched. */
+/**
+ * Page through one `gh api -X GET search/issues` query. Every page needs `items` and a valid `total_count`; the
+ * first page's total governs the whole search and a later change fails the run. Coverage is the number of
+ * distinct PR numbers, so a repeated row cannot stand in for a missing one. Raw rows (including duplicates) are
+ * returned so that normalisePrs still sees conflicting duplicates.
+ */
 function searchAll(query, { run, perPage, label }) {
   const items = [];
-  let totalCount = 0;
+  const seen = new Set();
+  let expected = null;
   const maxPages = Math.ceil(SEARCH_CAP / perPage);
   for (let page = 1; page <= maxPages; page++) {
     const body = JSON.parse(run([
@@ -207,14 +269,31 @@ function searchAll(query, { run, perPage, label }) {
     if (body.incomplete_results === true) {
       throw new Error(`${label} search was incomplete (incomplete_results: true); re-run it`);
     }
-    totalCount = body.total_count ?? 0;
-    items.push(...(body.items ?? []));
-    if ((body.items ?? []).length < perPage || items.length >= totalCount) break;
+    if (!Array.isArray(body.items)) {
+      throw new Error(`${label} search page ${page} has no items array; re-run it`);
+    }
+    if (!Number.isSafeInteger(body.total_count) || body.total_count < 0) {
+      throw new Error(`${label} search page ${page} has no valid total_count; re-run it`);
+    }
+    if (expected === null) {
+      expected = body.total_count;
+      if (expected > SEARCH_CAP) {
+        throw new Error(`${label} search matched ${expected} PRs, above GitHub's ${SEARCH_CAP}-result search cap (only ${SEARCH_CAP} can be fetched); use a shorter window`);
+      }
+    } else if (body.total_count !== expected) {
+      throw new Error(`${label} search total changed from ${expected} to ${body.total_count} while paging; the results shifted, so re-run the report`);
+    }
+    items.push(...body.items);
+    for (const item of body.items) seen.add(item?.number);
+    if (body.items.length < perPage || seen.size >= expected) break;
   }
-  if (items.length < totalCount) {
-    throw new Error(`${label} search matched ${totalCount} PRs but only ${items.length} can be fetched (GitHub search returns at most ${SEARCH_CAP}); use a shorter window`);
+  if (seen.size < expected) {
+    throw new Error(`${label} search matched ${expected} PRs but only ${seen.size} distinct PRs were fetched; the results shifted or are incomplete, so re-run the report`);
   }
-  return { query, items, totalCount };
+  if (seen.size > expected) {
+    throw new Error(`${label} search returned ${seen.size} distinct PRs but total_count is ${expected}; re-run the report`);
+  }
+  return { query, items, totalCount: expected, distinct: seen.size, duplicateRows: items.length - seen.size };
 }
 
 /**
@@ -233,6 +312,7 @@ function fetchPullRequests(opts) {
 
 module.exports = {
   analysePullRequests,
+  PR_COVERAGE_VERSION,
   categorise,
   titleTokens,
   jaccard,
