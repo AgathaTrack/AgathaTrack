@@ -35,10 +35,10 @@ class PetPhotoPlaceholder extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final known = AppConstants.isKnownSpecies(species);
+    final canonical = AppConstants.canonicalSpecies(species);
 
     return Semantics(
-      label: l == null ? null : _label(l, known),
+      label: l == null ? null : _label(l, canonical),
       container: true,
       image: true,
       child: ColoredBox(
@@ -53,9 +53,9 @@ class PetPhotoPlaceholder extends StatelessWidget {
               heightFactor: _artworkFraction,
               child: FittedBox(
                 fit: BoxFit.contain,
-                child: known
+                child: canonical != null
                     ? AppConstants.speciesIconWidget(
-                        species!.trim(),
+                        canonical,
                         size: _artworkBase,
                         color: theme.colorScheme.primary,
                       )
@@ -72,13 +72,13 @@ class PetPhotoPlaceholder extends StatelessWidget {
     );
   }
 
-  String _label(AppLocalizations l, bool known) {
+  String _label(AppLocalizations l, String? canonical) {
     final name = petName?.trim() ?? '';
     if (name.isEmpty) return l.petPhotoPlaceholderGenericSemantics;
-    if (!known) return l.petPhotoPlaceholderNeutralSemantics(name);
+    if (canonical == null) return l.petPhotoPlaceholderNeutralSemantics(name);
     return l.petPhotoPlaceholderSemantics(
       name,
-      localizedPetSpecies(l, species!.trim()),
+      localizedPetSpecies(l, canonical),
     );
   }
 }

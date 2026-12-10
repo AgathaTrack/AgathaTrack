@@ -3,7 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pet_profile_app/features/pet_profile/presentation/widgets/pet_photo_placeholder.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 
-Widget _host(Widget child, {double size = 120}) => MaterialApp(
+Widget _host(Widget child, {double size = 120, Locale? locale}) => MaterialApp(
+  locale: locale,
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   home: Scaffold(
@@ -83,5 +84,22 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.getRect(find.text('🐕')).size.width, greaterThan(48));
+  });
+
+  testWidgets('lowercase stored species is canonicalized for the localized '
+      'label and illustration', (tester) async {
+    await tester.pumpWidget(
+      _host(
+        const PetPhotoPlaceholder(species: 'dog', petName: 'Buddy'),
+        locale: const Locale('fr'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('🐕'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Pas de photo pour Buddy, Chien'),
+      findsOneWidget,
+    );
   });
 }

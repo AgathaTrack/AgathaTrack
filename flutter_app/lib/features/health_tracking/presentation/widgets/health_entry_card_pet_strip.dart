@@ -49,6 +49,7 @@ class HealthEntryPetStrip extends ConsumerWidget {
                 photoPath: pet?.photoPath,
                 apiBaseUrl: apiBaseUrl,
                 fit: BoxFit.cover,
+                semanticLabel: pet?.name,
                 species: pet?.species,
                 petName: pet?.name ?? _displayName,
               ),
