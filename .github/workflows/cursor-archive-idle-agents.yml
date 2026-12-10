@@ -20,6 +20,10 @@ jobs:
     runs-on: ubuntu-latest
     environment: automation
     timeout-minutes: 30
+    # Job-scoped, for the ownership check's issue and comment reads only (#2905). Workflow permission change: owner review.
+    permissions:
+      contents: read
+      issues: read
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
@@ -27,6 +31,7 @@ jobs:
       - name: Archive idle AgathaTrack agents
         env:
           CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
           ARCHIVE_APPLY: ${{ inputs.apply }}
           ARCHIVE_EXCLUDE_BC: ${{ inputs.exclude_bc }}
         run: |

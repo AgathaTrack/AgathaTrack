@@ -24,3 +24,5 @@ Read and follow `.cursor/skills/babysit-plus/SKILL.md`. That file is the procedu
 **Tokens:** the `scripts/babysit_*` and `github_issue_workflow.js` commands need a GitHub token in the environment (`GH_TOKEN`, or `PAWPET_CLAUDE_TOKEN` where the repo uses it). Do not rely on `GITHUB_TOKEN`.
 
 Merge gates, the review gate, debt-issue rules and escalation are unchanged. Related wrappers: `/babysit`, `/babysit-uat`, `/pre-push-verify`, `/canonical-docs`, `/execute-plan`.
+
+Session end and rotation follow the [session lifetime table](../../../docs/agent-efficiency/pr-review-cost-efficiency.md#session-lifetime-2905); the Cursor skill links the same table.

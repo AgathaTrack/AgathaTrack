@@ -557,7 +557,7 @@ test('apply: a relaunch records its start before the handoff, and a failed hando
   const order = [];
   const restFn = async (method, path, token, body) => {
     const text = body?.body || '';
-    if (/v2:aat-relaunch/.test(text)) order.push(text.includes('failed=1') ? 'failed-marker' : 'start-marker');
+    if (/v2:aat-relaunch/.test(text)) order.push(method === 'PATCH' ? `result-edit:${/run=run-q cursor_agent=bc-1/.test(text)}` : text.includes('failed=1') ? 'failed-marker' : 'start-marker');
     return { id: 1, issue_field_values: [] };
   };
   const ctx = {
@@ -577,11 +577,11 @@ test('apply: a relaunch records its start before the handoff, and a failed hando
         order.push('launch');
         assert.equal(args.relaunchReason, 'quality');
         assert.equal(args.method, 'PR');
-        return { runId: 'run-q' };
+        return { runId: 'run-q', cursorAgentId: 'bc-1' };
       },
     },
   });
-  assert.deepEqual(order, ['start-marker', 'launch']);
+  assert.deepEqual(order, ['start-marker', 'launch', 'result-edit:true']);
   assert.equal(ok.applied[0], `aat-relaunch:${AGENT}`);
   order.length = 0;
   const failed = await applyAction({

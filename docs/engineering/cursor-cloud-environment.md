@@ -71,6 +71,7 @@ The list lives in `scripts/lib/env_proxy_agent_clis.js` (also referenced by that
 | `scripts/issue_pipeline_wake.js` | none (`gh` subprocess only) | agents (analyse/delivery wake) | **pass** (no `fetch`; proxy not required) |
 | `scripts/babysit_pr_reviews.js` | `gh` subprocess only (imports `execute_plan_project` for `resolveRepository`; no `fetch` at runtime) | agents (babysit-plus / babysit-uat / light-plan review gate) | **pass** (no `fetch`; proxy not required) |
 | `scripts/issue_busy_watchdog.js` | direct `fetch` | Actions / manual ops (not agent skills) | **actions-only** (no sandbox re-exec) |
+| `scripts/cursor_archive_idle_agents.js` | direct `fetch` (GitHub issues and comments, read-only ownership check; Cursor API) | manual Actions workflow (`cursor-archive-idle-agents.yml`; not an agent skill) | **actions-only** (no sandbox re-exec) |
 | `scripts/issue_pipeline_v2.js` | `github-project-lib` | GitHub Actions (`issue-pipeline-v2.yml`) | **actions-only** |
 | `scripts/issue_pipeline_v2_migrate.js` | `github-project-lib` | GitHub Actions / manual migrate | **actions-only** |
 | `scripts/issue_pipeline_v2_reconcile_assignees.js` | `github-project-lib` | GitHub Actions / ops (dry-run by default; `--live` PATCHes assignees, #2696) | **actions-only** |

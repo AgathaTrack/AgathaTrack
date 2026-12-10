@@ -88,7 +88,8 @@ async function launch({
   if (!runId) {
     throw new Error('Cursor API response missing run id');
   }
-  return { runId, agentUrl: launched.agent?.url || null };
+  // `cursorAgentId` is the provider agent id (`GET /v1/agents/{id}`), distinct from the run id (#2905).
+  return { runId, agentUrl: launched.agent?.url || null, cursorAgentId: launched.agent?.id || null };
 }
 
 /** Cursor runs are polled via the Agents API elsewhere; doorbell failure uses missing record or timeout. */

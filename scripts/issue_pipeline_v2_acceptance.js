@@ -447,8 +447,8 @@ function acceptanceInProgress(facts, config) {
   return null;
 }
 
-function buildAatLaunch({ mergeSha, runId, failed, reason, agent }) {
-  const who = agent ? ` agent=${agent}` : '';
+function buildAatLaunch({ mergeSha, runId, failed, reason, agent, cursorAgentId }) {
+  const who = `${agent ? ` agent=${agent}` : ''}${cursorAgentId ? ` cursor_agent=${cursorAgentId}` : ''}`;
   const marker = failed
     ? `<!-- v2:aat-launch merge=${mergeSha} failed=1${who} -->`
     : `<!-- v2:aat-launch merge=${mergeSha} run=${runId}${who} -->`;
@@ -476,10 +476,10 @@ function buildAatStateMarker({ acceptance, acceptanceFailReason }) {
 /** Blocking fail reasons that relaunch delivery once per merge (PIPE-AAT-D-021). */
 const REMEDIATION_REASONS = new Set(['scope', 'implementation', 'quality']);
 
-function buildAatRelaunch({ mergeSha, failed, reason = 'scope', agent = null }) {
+function buildAatRelaunch({ mergeSha, failed, reason = 'scope', agent = null, runId = null, cursorAgentId = null }) {
   const why = REMEDIATION_REASONS.has(reason) ? reason : 'scope';
   // The agent is recorded so the derived holder (#2727) can name the run in flight.
-  const who = agent ? ` agent=${agent}` : '';
+  const who = `${agent ? ` agent=${agent}` : ''}${runId ? ` run=${runId}` : ''}${cursorAgentId ? ` cursor_agent=${cursorAgentId}` : ''}`;
   const marker = failed
     ? `<!-- v2:aat-relaunch merge=${mergeSha} reason=${why}${who} failed=1 -->`
     : `<!-- v2:aat-relaunch merge=${mergeSha} reason=${why}${who} -->`;

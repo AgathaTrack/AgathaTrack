@@ -206,3 +206,19 @@ test('buildForceOverrideComment requires reason text', () => {
   assert.throws(() => buildForceOverrideComment(''), /--reason/);
   assert.match(buildForceOverrideComment('recovery after crash'), /start-work:force/);
 });
+test('evaluateStartWorkClaim refuses a replayed wake whose own ship lease was released (#2905)', () => {
+  const at = new Date(NOW - 5 * 60 * 1000).toISOString();
+  const comments = [{
+    id: 9,
+    user: { login: 'pawpet-bot' },
+    created_at: at,
+    updated_at: at,
+    body: buildShipLeaseMarker({ lease: 'my-bc-id', at, next: 'released' }),
+  }];
+  const base = { comments, now: NOW, config: {}, issueBody: '', labels: [], stage: 'In progress', engineLogins: [], limits: {}, caller: 'x' };
+  const refused = evaluateStartWorkClaim({ ...base, leaseId: 'my-bc-id' });
+  assert.equal(refused.ok, false);
+  assert.equal(refused.holder.kind, 'ship-lease-released');
+  assert.equal(evaluateStartWorkClaim({ ...base, leaseId: 'fresh-id' }).ok, true);
+  assert.equal(evaluateStartWorkClaim({ ...base, leaseId: 'my-bc-id', force: true }).ok, true);
+});
