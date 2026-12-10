@@ -204,8 +204,9 @@ non-overlapping. Otherwise section 9 lists why it is unavailable (legacy file, d
 mismatched or overlapping windows). Reports from before this schema (v1) are legacy and never compared.
 
 **Baselines written before the coverage fix (#2904).** Earlier builds counted raw rows, so a repeated PR could hide a missing
-result and inflate merges or tokens per merged PR. The metric version is unchanged because the formula is unchanged. Regenerate
-any such baseline with the current script (`--fetch-prs` or the complete `--prs` input) before using it with `--previous`.
+merged PR. The merge count was then too low, and tokens per merged PR were overstated. Opened counts could be affected the same
+way. The metric version is unchanged because the formula is unchanged. Regenerate any such baseline with the current script
+(`--fetch-prs` or the complete `--prs` input) before using it with `--previous`.
 
 **Sections:** Flags · 1 Totals and daily totals · 2 By model (any non-`composer-2.5` model is flagged; `*-fast` is a hard flag) ·
 3 By agent (including the empty-ID group) · 4 Event size buckets (events of 10M tokens or more listed) · 5 Idle wakes
