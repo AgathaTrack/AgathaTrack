@@ -19,12 +19,21 @@ class PlannedAbsenceHubCard extends StatelessWidget {
     required this.petNamesState,
     this.onRetryPetNames,
     this.subdued = false,
+    this.showTravellerLine = false,
+    this.footer,
   });
   final PlannedAbsence absence;
   final Map<String, Pet> petsById;
   final HubPetNamesState petNamesState;
   final VoidCallback? onRetryPetNames;
   final bool subdued;
+
+  /// Shows the traveller line even for owned trips (used by the shared
+  /// Active now section, which has no ownership heading).
+  final bool showTravellerLine;
+
+  /// Optional extra lines rendered below the pet section (active cards only).
+  final Widget? footer;
 
   static String formatDateRange(AppLocalizations l, PlannedAbsence absence) {
     final startsOn = parseCalendarDate(absence.startsOn);
@@ -43,8 +52,8 @@ class PlannedAbsenceHubCard extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final primary = PlannedAbsenceDisplay.primaryLabel(l, absence);
     final secondaryDates = PlannedAbsenceDisplay.secondaryDateLine(l, absence);
-    final travellerLine = absence.isOwnAbsence == false
-        ? PlannedAbsenceDisplay.travellerLine(l, absence)
+    final travellerLine = absence.isOwnAbsence == false || showTravellerLine
+        ? PlannedAbsenceDisplay.hubTravellerLine(l, absence)
         : null;
     final petSection = _petSection(context, l);
     final petLines = _resolvedPetLines(l);
@@ -92,6 +101,10 @@ class PlannedAbsenceHubCard extends StatelessWidget {
                       ],
                       const SizedBox(height: 4),
                       petSection,
+                      if (footer != null) ...[
+                        const SizedBox(height: 8),
+                        footer!,
+                      ],
                     ],
                   ),
                 ),

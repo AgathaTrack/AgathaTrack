@@ -77,7 +77,7 @@ A declared absence does not create HealthEntries, alter Care Status, change recu
 | CARE-CONTEXT-R-036 | Pet deletion removes its away plans and deletes an absence left with no pets; pet household moves or transfers keep the plan with the pet and re-evaluate visibility | Live |
 | CARE-CONTEXT-R-037 | Per-pet status facts (carer state, care coverage, review count) on pill, pet page row and away plan header; carer gap first, then review count; absence-level combined facts unchanged (D-AWAY-002) | Live |
 | CARE-CONTEXT-R-038 | Pet-specific links (care item absence module, pet overlap warnings) open that pet's away plan; hub and dashboard tile open the absence | Live |
-| CARE-CONTEXT-R-039 | Away hub lists absences the viewer logged and absences including a pet the viewer has Full access to (labelled with who is away, accessible pets only); dashboard away tile stays the person going away's own | Live |
+| CARE-CONTEXT-R-039 | Away hub lists absences the viewer logged and absences including a pet the viewer has Full access to (labelled with who is away, accessible pets only); dashboard away tile stays the person going away's own. Active-first: one **Active now** section above the ownership blocks holds every in-progress trip from both groups, once, in end-date order, each with a traveller line; its cards show readiness attention lines (carer when not all have carers; care when `has_items_to_review` or indeterminate), with a per-card unavailable line on a failed read. Upcoming and past cards make no readiness requests. The hub ignores Care pet selection and `?pet=` (D-AWAY-018) | Live |
 | CARE-CONTEXT-R-040 | Full-trip handover PDF covers only pets the downloader can access; per-pet PDF rules unchanged (AWAY-PLANNING-CARER-R-009, R-010) | Live |
 | CARE-CONTEXT-R-041 | Care item absence module visible to Full-access viewers of the pet, consistent with CARE-CONTEXT-R-032 | Live |
 | CARE-CONTEXT-R-042 | With no signed-in session, a mounted Away hub or multi-pet care calendar shows a localized error and sends no care-context request; an empty state only ever means a successful load with no results. The protected-route redirect to `/landing?returnTo=…` is unchanged (#2931) | Live |
@@ -126,7 +126,7 @@ Reverse lookup (which absence overlapped an event): query `planned_absences` by 
 
 | Screen | Route |
 |--------|-------|
-| Away hub | `/pc/away` — **Your absences** / **Other people's absences** |
+| Away hub | `/pc/away` — **Active now** (in-progress trips, both groups) first, then **Your absences** / **Other people's absences** (upcoming and past; empty sections omitted) |
 | Absence (trip) | `/pc/away/:id` — summary, pills, Add pet, full-trip PDF |
 | Per-pet away plan | `/pc/away/:id/pets/:petId` — carer, notes, care sections, per-pet PDF |
 | Trip details (edit) | `/pc/away/:id/edit` — title, dates, notes, cancel (declarer only) |
@@ -195,7 +195,7 @@ Pet Sitting workflow, environmental context, calendar integrations, AI interpret
 | AP-11 — When a pet on a one-pet absence is deleted, then the absence is cancelled | CARE-CONTEXT-R-036 | test: server/test/db/ap11PetDeleteAbsence.integration.test.js#cancels the active absence when the only pet is deleted; test: server/test/careContext/plannedAbsencePetLifecycle.test.js#AP-11 / cancelEmptyActiveAbsences cancels absences with no pets |
 | AP-12 — Pill and pet-page status show carer gap first, then review count | CARE-CONTEXT-R-037 | test: server/test/careContext/perPetAwayPlanStatus.test.js#prefers carer gap when carer unset; test: server/test/careContext/perPetAwayPlanStatus.test.js#prefers carer gap over review count when carer unavailable |
 | AP-13 — From a care item's absence module, the link opens that pet's away plan | CARE-CONTEXT-R-038 | test: e2e/playwright/tests/care.item.absence.spec.ts |
-| AP-14 — Hub lists absences including a pet the viewer has Full access to, labelled with the traveller | CARE-CONTEXT-R-039 | test: flutter_app/test/features/pet_care/context/planned_absence_hub_screen_test.dart#ownership sections (section heading only); bdd: away_planning.feature#Away planning hub shows Your absences for an owned absence; test: e2e/playwright/tests/absence.per.pet.spec.ts; manual — co-visible card traveller label and accessible pets only |
+| AP-14 — Hub lists absences including a pet the viewer has Full access to, labelled with the traveller | CARE-CONTEXT-R-039 | test: flutter_app/test/features/pet_care/context/planned_absence_hub_screen_test.dart#ownership sections (section heading only); test: flutter_app/test/features/pet_care/context/planned_absence_hub_active_first_test.dart (active-first across ownership, traveller labels, active-only layout, per-card readiness facts and failure line, no readiness for upcoming/past, `?pet=` ignored, load error); bdd: away_planning.feature#Away planning hub shows Your absences for an owned absence; test: e2e/playwright/tests/absence.per.pet.spec.ts; manual — co-visible card traveller label and accessible pets only |
 | AP-15 — Full-trip PDF by Sam contains Buddy only | CARE-CONTEXT-R-040 | test: e2e/playwright/tests/away.plans.journeys.spec.ts#Co-parent edits Buddy pet note and full-trip PDF succeeds (download snackbar only); manual — PDF contents limited to accessible pets |
 
 
@@ -258,6 +258,7 @@ Away planning chrome uses **away-context** plum tokens (`docs/design/tokens.md` 
 | CARE-CONTEXT-D-014 | Pets can be added to and removed from a saved absence in this phase; removing the last pet deletes the absence | Per-pet plans make add/remove natural; an absence never exists with no plan | Live | 2026-11-03 | — |
 | CARE-CONTEXT-D-015 | After save, land on the absence screen; on the pet's away plan when only one pet; naming Absence / {Pet}'s away plan (FR Absence / Plan d'absence de {Pet}) | Shortest path for single-pet trips; one locked vocabulary | Live | 2026-11-03 | — |
 | CARE-CONTEXT-D-016 | Server away-plan visibility: Full-access reads filter pets; hub co-visible list; health-entry absence context; trip writes stay declarer-only | absence-per-pet-away-plans execute-plan | Live | 2026-11-03 | #2045 |
+| CARE-CONTEXT-D-018 | Away hub is active-first: in-progress trips from both groups render once in **Active now** above the ownership blocks; readiness facts on active cards only (carer and care attention lines, no combined verdict; per-card unavailable line); pet scope ignored | The compact Dashboard tile is removed, so the hub must keep the at-a-glance current-trip signal and its carer/care facts. Readiness reads stay limited to active trips (no extra requests for upcoming or past). Umbrella #2973, child #2980 | Live | 2026-12-11 | #2980 |
 
 ## Related
 
