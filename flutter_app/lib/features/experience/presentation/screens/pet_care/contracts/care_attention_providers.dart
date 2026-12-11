@@ -59,22 +59,23 @@ final careAttentionSnapshotProvider = Provider<CareAttentionSnapshot>((ref) {
   final petsAsync = ref.watch(petListProvider);
   final entriesAsync = ref.watch(healthEntriesNotifierProvider);
   final historiesAsync = ref.watch(guardianGlobalEventHistoriesProvider);
-  final mutedIds =
-      ref
-          .watch(notificationPreferencesProvider)
-          .valueOrNull
-          ?.mutedPetIds
-          .toSet() ??
-      {};
+  final prefsAsync = ref.watch(notificationPreferencesProvider);
 
+  // Mute preferences gate the read too: without them a muted pet could count
+  // toward the household total. Loading with no value is never resolved.
   if (petsAsync.isLoading ||
       entriesAsync.isLoading ||
-      historiesAsync.isLoading) {
+      historiesAsync.isLoading ||
+      (prefsAsync.isLoading && !prefsAsync.hasValue)) {
     return const CareAttentionLoading();
   }
-  if (petsAsync.hasError || entriesAsync.hasError || historiesAsync.hasError) {
+  if (petsAsync.hasError ||
+      entriesAsync.hasError ||
+      historiesAsync.hasError ||
+      prefsAsync.hasError) {
     return const CareAttentionUnavailable();
   }
+  final mutedIds = prefsAsync.valueOrNull?.mutedPetIds.toSet() ?? <String>{};
 
   final shellPets = PetListController().guardianShellPets(
     petsAsync.valueOrNull ?? [],
