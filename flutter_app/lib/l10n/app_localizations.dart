@@ -14165,6 +14165,12 @@ abstract class AppLocalizations {
   /// **'Absence'**
   String get careContextAbsenceDefaultTitle;
 
+  /// Hub traveller line for a shared trip whose declarer has no display name.
+  ///
+  /// In en, this message translates to:
+  /// **'Another pet parent is away'**
+  String get careContextTravellerOtherAway;
+
   /// No description provided for @careContextTravellerYouAway.
   ///
   /// In en, this message translates to:
@@ -14392,6 +14398,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Loading away plan'**
   String get awayPlanLoading;
+
+  /// Short caption on an active Away hub card when its readiness details fail to load.
+  ///
+  /// In en, this message translates to:
+  /// **'Details unavailable'**
+  String get awayHubDetailsUnavailable;
 
   /// Supplemental caption when pet names fail on a saved away plan card.
   ///

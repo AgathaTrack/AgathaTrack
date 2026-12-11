@@ -3190,6 +3190,8 @@
   "careContextAwayContinue": "Continue",
   "careContextAwayBack": "Back",
   "careContextAbsenceDefaultTitle": "Absence",
+  "careContextTravellerOtherAway": "Another pet parent is away",
+  "@careContextTravellerOtherAway": {"description": "Hub traveller line for a shared trip whose declarer has no display name."},
   "careContextTravellerYouAway": "You're away",
   "careContextTravellerNameAway": "{name} is away",
   "@careContextTravellerNameAway": {
@@ -3275,6 +3277,8 @@
   "@awayPlansLoading": {"description": "Accessible label while the away plans hub list loads (LabelledProgress)."},
   "awayPlanLoading": "Loading away plan",
   "@awayPlanLoading": {"description": "Accessible label while an away plan detail screen loads prerequisites."},
+  "awayHubDetailsUnavailable": "Details unavailable",
+  "@awayHubDetailsUnavailable": {"description": "Short caption on an active Away hub card when its readiness details fail to load."},
   "awayPetNamesUnavailable": "Pet names unavailable",
   "@awayPetNamesUnavailable": {"description": "Supplemental caption when pet names fail on a saved away plan card."},
   "awayPetsLoading": "Loading your pets",

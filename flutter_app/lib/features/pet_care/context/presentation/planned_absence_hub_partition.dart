@@ -105,6 +105,28 @@ class PlannedAbsenceHubPartition {
     );
   }
 
+  /// Every in-progress trip from both ownership groups, once each, ordered by
+  /// end date (then start date and id for a stable order).
+  static List<PlannedAbsence> activeAcrossOwnership(
+    PlannedAbsenceHubOwnershipGroups groups, {
+    DateTime? today,
+  }) {
+    final active = [
+      ...partitionTimeline(groups.yourAbsences, today: today).inProgress,
+      ...partitionTimeline(
+        groups.otherPeoplesAbsences,
+        today: today,
+      ).inProgress,
+    ];
+    active.sort((a, b) {
+      final byEnd = a.endsOn.compareTo(b.endsOn);
+      if (byEnd != 0) return byEnd;
+      final byStart = a.startsOn.compareTo(b.startsOn);
+      return byStart != 0 ? byStart : a.id.compareTo(b.id);
+    });
+    return active;
+  }
+
   static bool _isOwnAbsence(PlannedAbsence absence) =>
       absence.isOwnAbsence != false;
 }
