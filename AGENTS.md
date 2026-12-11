@@ -103,7 +103,8 @@ Use `bin/start.js` (not `npm start`). Serves Flutter web build at `http://localh
 | When | Command |
 |------|---------|
 | During iteration | `./scripts/pre-push-changed.sh` |
-| Before merge to `main` | `./scripts/pre-push.sh` |
+| Before merge to `main` (cloud agent) | `./scripts/pre-push-changed.sh` + green CI on the final head SHA |
+| Before integration / release PR to `main` (human or coordinator) | `./scripts/pre-push.sh` (foreground) |
 
 Full human checklist: `CONTRIBUTING.md`.
 

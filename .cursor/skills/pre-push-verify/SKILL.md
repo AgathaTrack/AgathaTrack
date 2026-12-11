@@ -11,8 +11,9 @@ description: Run the correct pre-push verification before git push — changed-f
 |-----------|---------|
 | **During agent iteration** (most pushes) | `./scripts/pre-push-changed.sh` |
 | **E2E remedial shard replay** (`/e2e-debug`) | `./scripts/pre-push-changed.sh --e2e-shards 3,8` (stack must be up) |
-| **Before integration→main PR** or single-agent merge | `./scripts/pre-push.sh` |
-| **Unsure / touched many domains** | `./scripts/pre-push.sh` |
+| **Cloud agent merge gate** (Claude Code / Cursor Cloud) | `./scripts/pre-push-changed.sh` locally, then **green CI on the final head SHA** |
+| **Human or integration release PR** (no cloud agent), or CI cannot run | `./scripts/pre-push.sh` (foreground, see §Full script) |
+| **Unsure / touched many domains** | `./scripts/pre-push-changed.sh`; run `./scripts/pre-push.sh` only if a human asks |
 
 ## Before any push
 
@@ -45,19 +46,21 @@ When `./scripts/pre-push-changed.sh` detects edits under `flutter_app/lib/featur
 
 ## Full script includes
 
+Why cloud agents do not run it before merge: a full run is about 30+ minutes of serial work, cloud sandboxes can be suspended between turns, and a run killed mid-stage prints no exit line. CI runs the same gates on the same commit, so the merge gate for cloud agents is the changed-files run plus green CI on the final head.
+
 - Gates from `scripts/ci/governance-blocking-steps.mjs` (full-only coverage jobs stay in CI)
 - `node scripts/npm_audit_gate.js --package server` + full Jest
 - `build_runner`, `flutter analyze`, full `flutter test`
 
 ## CI is authoritative
 
-Local changed-files run saves time; CI on PR to `main` runs the full reusable test workflow. Do not skip `./scripts/pre-push.sh` before final merge PR.
+Local changed-files run saves time; CI on PR to `main` runs the full reusable test workflow. Cloud agents treat green CI on the final head SHA as the full-suite evidence and record it in the PR body. Humans and integration release PRs still run `./scripts/pre-push.sh` before merge.
 
 ## Concurrency (agents and parallel shells)
 
 `pre-push.sh` and `pre-push-changed.sh` (including `--full`) share an **exclusive flock** via `scripts/lib/prepush-lock.sh` under `.git/prepush.lock.d`. A second invocation exits `2` with the other PID — **do not retry in a new shell until the first finishes**.
 
-- Run **`./scripts/pre-push.sh` in the foreground** (no `| tail` / no background) so logs stream and the shell exit code matches the script.
+- When `./scripts/pre-push.sh` is run, run it **in the foreground** (no `| tail` / no background) so logs stream and the shell exit code matches the script. Never leave it as a background job across turns.
 - **`/dependabot-batch`**: see that skill’s **Local verification ladder** — push with `pre-push-changed`, trust PR CI for Flutter shards, run preventive Playwright once, then a single `pre-push.sh` before merge. Manifest-only bumps skip the redundant full `flutter test` inside `pre-push-changed` (analyze still runs; merge gate is `pre-push.sh` + CI).
 
 ## Tool tip

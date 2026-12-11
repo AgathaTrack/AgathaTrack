@@ -11,7 +11,7 @@ Read and follow `.cursor/skills/pre-push-verify/SKILL.md`. That file is the proc
 
 | In the Cursor source | In Claude Code |
 |----------------------|----------------|
-| Full `./scripts/pre-push.sh` (before integration → main or a single-agent merge) | It can run longer than a foreground Bash call allows. Start it with `run_in_background` and wait for the completion notice. Do not poll with `sleep`. |
+| Full `./scripts/pre-push.sh` (before integration → main or a single-agent merge) | **Do not run it in Claude Code cloud sessions.** A background run is killed when the sandbox suspends between turns, and a foreground call can exceed the Bash timeout. Cloud agents use `./scripts/pre-push-changed.sh` plus green CI on the final head SHA (see the Cursor skill's §Cloud agent merge gate). Run the full script only when a human asks, in a shell they watch. |
 | §UI-touching changes: `/ui-design-deep` | Use the `ui-design-deep` wrapper for theme, landing/auth or multi-screen work. |
 | §Tool tip: use the `read` tool for exact strings | Use Read (or Grep) for exact strings. |
 | Parity line `parity: n/n cheap CI gates run` | Paste it into the PR's Test plan section. |
