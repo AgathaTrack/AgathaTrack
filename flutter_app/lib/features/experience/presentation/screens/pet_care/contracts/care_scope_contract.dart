@@ -6,6 +6,14 @@ library;
 
 import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
 
+import '../care_list/global_events_pet_query.dart';
+
+/// Distinct pet IDs requested by a `?pet=` link, parsed by the existing
+/// [GlobalEventsPetQuery] comma-separated encoding. Pass the result to
+/// [resolveCareScopeLink] once the eligible list has loaded.
+Set<String> careScopeRequestedPetIds(Uri uri) =>
+    GlobalEventsPetQuery.petIdsFromUri(uri);
+
 /// Scope kind shown on Care.
 enum CareScopeKind { all, pet }
 

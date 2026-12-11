@@ -82,6 +82,22 @@ CareAttentionUnits careAttentionForSchedule(
   return CareAttentionUnits(overdue: overdue, dueToday: dueToday);
 }
 
+/// True when [elapsed] since a read crossed the pet-home midnight of any of
+/// [asOfs]. The Care list and the attention read share this refetch rule
+/// (#2974, 01A), so both refetch at the same day rollover.
+bool careReadCrossedPetHomeMidnight(
+  Iterable<CareAsOf?> asOfs,
+  Duration elapsed,
+) {
+  if (elapsed <= Duration.zero) return false;
+  final minutes = elapsed.inMinutes;
+  for (final asOf in asOfs) {
+    if (asOf == null) continue;
+    if (asOf.minutes + minutes >= 24 * 60) return true;
+  }
+  return false;
+}
+
 /// Sums attention over the Today partition of [items]. Items outside the
 /// partition (upcoming, due soon) contribute nothing.
 CareAttentionUnits careAttentionForItems<T>(

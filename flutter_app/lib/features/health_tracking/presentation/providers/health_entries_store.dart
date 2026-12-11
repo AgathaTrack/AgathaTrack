@@ -11,6 +11,7 @@ class HealthEntriesNotifier extends AsyncNotifier<List<HealthEntry>> {
   int _fetchGeneration = 0;
   int _sessionEpoch = 0;
   int _buildGeneration = 0;
+  Future<void>? _refreshInFlight;
 
   bool _isActive(int generation, int session) {
     return generation == _fetchGeneration && session == _sessionEpoch;
@@ -24,6 +25,7 @@ class HealthEntriesNotifier extends AsyncNotifier<List<HealthEntry>> {
       if (previous == next) return;
       _sessionEpoch++;
       _fetchGeneration++;
+      _refreshInFlight = null;
       state = const AsyncLoading<List<HealthEntry>>();
       ref.invalidateSelf();
     });
@@ -76,8 +78,23 @@ class HealthEntriesNotifier extends AsyncNotifier<List<HealthEntry>> {
     return entries;
   }
 
-  /// Refreshes the list of health entries from the server.
-  Future<void> refresh() async {
+  /// The most recent refresh that has not completed, or null when none is in
+  /// flight. Timers join it rather than starting an overlapping fetch (#2974).
+  /// A session change drops it, so a new session never joins an old one.
+  Future<void>? get refreshInFlight => _refreshInFlight;
+
+  /// Refreshes the list of health entries from the server. Overlapping calls
+  /// each start a fetch; the newest result wins.
+  Future<void> refresh() {
+    late final Future<void> future;
+    future = _refreshNow().whenComplete(() {
+      if (identical(_refreshInFlight, future)) _refreshInFlight = null;
+    });
+    _refreshInFlight = future;
+    return future;
+  }
+
+  Future<void> _refreshNow() async {
     final generation = ++_fetchGeneration;
     final session = _sessionEpoch;
     final snapshot = state;
