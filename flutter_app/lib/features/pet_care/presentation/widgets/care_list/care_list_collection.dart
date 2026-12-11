@@ -73,16 +73,11 @@ class _CareListCollectionState extends ConsumerState<CareListCollection> {
     if (mounted) _readAt = DateTime.now();
   }
 
-  bool _crossedPetHomeMidnight(Duration elapsed) {
-    if (elapsed <= Duration.zero) return false;
-    final minutes = elapsed.inMinutes;
-    for (final entry in widget.entries) {
-      final asOf = entry.schedule?.asOf;
-      if (asOf == null) continue;
-      if (asOf.minutes + minutes >= 24 * 60) return true;
-    }
-    return false;
-  }
+  bool _crossedPetHomeMidnight(Duration elapsed) =>
+      careReadCrossedPetHomeMidnight(
+        widget.entries.map((entry) => entry.schedule?.asOf),
+        elapsed,
+      );
 
   void _open(HealthEntry entry) {
     goToPetEventView(context, petId: entry.petId, entryId: entry.id);
