@@ -50,6 +50,7 @@ body{margin:0;min-height:100vh;display:flex;flex-wrap:wrap;gap:2rem;align-items:
 .dock{flex:0 0 auto;max-height:50%;overflow-y:auto;display:flex;flex-direction:column;gap:.4em;padding:.5em .75em;background:var(--landing-panel);border-top:1px solid var(--landing-line)}
 .dock-row{display:flex;gap:.4em}
 .dock-row button{flex:1;min-width:0;padding:.4em .25em;white-space:normal}
+.dock > *, .dock-row > *{flex-shrink:0}
 .frame.xl .dock-row{flex-direction:column}
 
 /* Controls */
@@ -103,6 +104,19 @@ ul.manage li{padding:.5em 0;border-bottom:1px solid var(--landing-line);display:
 details{margin-top:.8em;background:var(--landing-panel);border-radius:.6em;padding:.2em .75em}
 summary{min-height:2.5em;display:flex;align-items:center;cursor:pointer;font-weight:600}
 details p{font-size:.9em;margin:.2em 0 .6em}
+button[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
+/* Larger text: the scroll area keeps a usable height and the dock stays inside the frame and scrolls internally,
+   so every dock action (including Rapport) is reachable by scrolling the dock. */
+.frame.xl .scroll{min-height:0}
+.frame.xl .dock{max-height:45%}
+
+/* Phone-sized viewport (375×667): the frame fills the screen, so captures are true device-size screens.
+   The review panel is hidden at this width; resize to desktop width to change language, text size, variant or scenario. */
+@media (max-width:500px){
+  body{padding:0;gap:0;background:var(--landing-paper)}
+  .controls{display:none}
+  .frame{width:100vw;height:100vh;height:100dvh;border-radius:0;box-shadow:none}
+}
 </style>
 </head>
 <body>
@@ -140,6 +154,10 @@ details p{font-size:.9em;margin:.2em 0 .6em}
       <li>Absence → Activer → Retour.</li>
       <li>Rapport (portée : animal sélectionné).</li>
     </ol>
+  </fieldset>
+  <fieldset>
+    <legend>Variante / Variant</legend>
+    <label><input id="dino-muted" type="checkbox" data-control="dinoMuted"> Dino en sourdine / Dino muted</label>
   </fieldset>
   <button type="button" data-control="reset">Réinitialiser la démo / Reset demo</button>
 </section>
@@ -180,7 +198,8 @@ const STR = {
     manageTitle:"Gérer les animaux", badgeOwner:"Propriétaire", badgeShared:"Partagé", badgeMuted:"En sourdine",
     deceased:"Animaux décédés (1)",
     deceasedText:"Biscuit est décédé le 3 mars 2026. Ses soins ne sont plus affichés ; son historique reste dans les archives.",
-    dueFmt:(d)=>"Prévu le "+d+" déc."
+    dueFmt:(d)=>"Prévu le "+d+" déc.",
+    reportMuted:"Rapport indisponible : {p} est en sourdine."
   },
   en: {
     reportPickTitle:"Choose a pet for the report", reportPickNote:"A report covers one pet; there is no household export.", cancel:"Cancel",
@@ -211,7 +230,8 @@ const STR = {
     manageTitle:"Manage pets", badgeOwner:"Owner", badgeShared:"Shared", badgeMuted:"Muted",
     deceased:"Passed away (1)",
     deceasedText:"Biscuit passed away on 3 March 2026. Their care is no longer shown; their history stays in the archive.",
-    dueFmt:(d)=>"Due Dec "+d
+    dueFmt:(d)=>"Due Dec "+d,
+    reportMuted:"Report unavailable: {p} is muted."
   }
 };
 
@@ -249,7 +269,7 @@ const state = {
   lang:"fr", xl:false, scenario:"normal",
   view:"launch", stack:[],
   scope:"all", filter:"all", filterOpen:false, panelOpen:false,
-  recorded:{}, away:false, toast:"", lastKey:null, fallbackKey:null, focusNext:false, reportPicker:false
+  recorded:{}, away:false, toast:"", lastKey:null, fallbackKey:null, focusNext:false, reportPicker:false, dinoMuted:false
 };
 
 const app = document.getElementById("app");
@@ -263,10 +283,15 @@ const itemName = i => ITEM_NAMES[i.key][state.lang];
 const petById = id => PETS.find(p => p.id === id);
 const scopeName = () => state.scope === "all" ? t("all") : esc(petById(state.scope).name);
 
+/* Variant: the review panel can mute Dino (pet-level). Muted pets keep their items recordable but uncounted. */
+const isMuted = p => !!(p.muted || (p.id === "dino" && state.dinoMuted));
+/* One report rule for the All chooser and the selected-pet dock action: muted pets get no report. */
+const reportEligible = p => !isMuted(p);
+
 /* Scenario fixtures: returns copies, so recording never mutates the source data. */
 function petsFor(sc){
   if (sc === "nopets") return [];
-  return PETS.map(p => ({...p, items: sc === "nocare" ? [] : p.items.map(i => ({
+  return PETS.map(p => ({...p, muted: isMuted(p), items: sc === "nocare" ? [] : p.items.map(i => ({
     ...i, paused: sc === "paused", done: sc === "clear"
   }))}));
 }
@@ -293,7 +318,8 @@ function rowsFor(pets, applyFilter){
   pets.filter(p => state.scope === "all" || p.id === state.scope)
     .forEach(p => p.items.forEach(i => rows.push({pet:p, item:i, s:statusOf(p, i)})));
   rows.sort((a, b) => RANK[a.s] - RANK[b.s]);
-  if (applyFilter && state.filter !== "all") rows = rows.filter(r => r.s === state.filter);
+  /* A muted item keeps its due-based filter membership: it stays visible as "En sourdine" but is never counted. */
+  if (applyFilter && state.filter !== "all") rows = rows.filter(r => r.s === state.filter || (r.s === "muted" && r.item.due === state.filter));
   return rows;
 }
 
@@ -383,9 +409,9 @@ function listBlock(pets, c){
   return html + '<ul class="list" aria-label="' + t("careList") + '">' + rows.map(rowHtml).join("") + '</ul>';
 }
 
-function suggestionBlock(pets){
-  const dino = petById("dino");
-  if (state.scenario !== "normal" || (state.scope !== "all" && state.scope !== "dino")) return "";
+function suggestionBlock(){
+  const dino = petsFor(state.scenario).find(p => p.id === "dino");
+  if (!dino || state.scenario !== "normal" || (state.scope !== "all" && state.scope !== "dino")) return "";
   if (statusOf(dino, dino.items[0]) !== "overdue") return "";
   return '<section class="card" aria-label="' + t("suggestion") + '"><p>' + t("suggestion") + '</p><p>' + t("safeguard") + '</p></section>';
 }
@@ -399,12 +425,12 @@ function careView(){
   if (sc === "loading") return html + petSwitch(pets) + '<section class="skeleton" aria-busy="true" aria-live="polite"><p>' + t("loading") + '</p><div class="bar"></div><div class="bar short"></div></section>';
   if (sc === "error") return html + petSwitch(pets) + '<section class="error" role="alert"><p>' + t("errorTitle") + '</p><button class="primary" type="button" data-action="retry" data-key="retry">' + t("retry") + '</button></section>';
   const c = counts(pets);
-  return html + petSwitch(pets) + (state.reportPicker ? pickerBlock(pets) : "") + summaryBlock(c) + filterBlock() + listBlock(pets, c) + suggestionBlock(pets);
+  return html + petSwitch(pets) + (state.reportPicker ? pickerBlock(pets) : "") + summaryBlock(c) + filterBlock() + listBlock(pets, c) + suggestionBlock();
 }
 
 function pickerBlock(pets){
   const opts = pets.map(p => {
-    const ok = !p.muted;
+    const ok = reportEligible(p);
     return '<li><button type="button" class="wide" data-action="reportPick" data-id="' + p.id + '" data-key="pick-' + p.id + '"' +
       (ok ? "" : " disabled") + '>' + esc(p.name) + (ok ? "" : " — " + t("badgeMuted")) + '</button></li>';
   }).join("");
@@ -420,11 +446,12 @@ function dock(){
   }
   const next = (state.scenario === "loading" || state.scenario === "error") ? null : nextOverdue(pets);
   const reportLabel = state.scope === "all" ? t("report") : t("reportFor", {n: scopeName()});
+  const blocked = state.scope !== "all" && !reportEligible(pets.find(p => p.id === state.scope));
   return '<div class="dock" role="toolbar" aria-label="' + t("dockLabel") + '">' +
     '<button class="primary" type="button" data-action="recordNext" data-key="dock-rec"' + (next ? "" : " disabled") + '>' +
     (next ? t("recordNext") : t("recordNone")) + '</button>' +
     '<div class="dock-row"><button type="button" data-action="away" data-key="dock-away">' + t("away") + '</button>' +
-    '<button type="button" data-action="report" data-key="dock-report">' + reportLabel + '</button></div></div>';
+    '<button type="button" data-action="report" data-key="dock-report"' + (blocked ? ' aria-disabled="true"' : "") + '>' + reportLabel + '</button></div></div>';
 }
 
 function profileView(){
@@ -434,7 +461,7 @@ function profileView(){
 }
 
 function manageView(){
-  const tags = p => [p.role === "shared" ? t("badgeShared") : t("badgeOwner"), p.muted ? t("badgeMuted") : ""]
+  const tags = p => [p.role === "shared" ? t("badgeShared") : t("badgeOwner"), isMuted(p) ? t("badgeMuted") : ""]
     .filter(Boolean).map(x => '<span class="tag">' + x + '</span>').join(" ");
   return '<section class="page"><ul class="manage">' + PETS.map(p =>
     '<li><span class="pn" style="max-width:100%">' + esc(p.name) + '</span>' + tags(p) + '</li>').join("") + '</ul>' +
@@ -506,9 +533,14 @@ const ACTIONS = {
   toggleAway(){ state.away = !state.away; },
   report(){
     if (state.scope === "all"){ state.reportPicker = !state.reportPicker; state.toast = ""; return; }
-    state.toast = STR[state.lang].toastReport.replace("{p}", petById(state.scope).name);
+    const p = petById(state.scope);
+    state.toast = reportEligible(p) ? STR[state.lang].toastReport.replace("{p}", p.name) : STR[state.lang].reportMuted.replace("{p}", p.name);
   },
-  reportPick(d){ state.scope = d.id; state.reportPicker = false; state.toast = STR[state.lang].toastReport.replace("{p}", petById(d.id).name); },
+  reportPick(d){
+    const p = petById(d.id);
+    if (!reportEligible(p)) return;
+    state.scope = d.id; state.reportPicker = false; state.toast = STR[state.lang].toastReport.replace("{p}", p.name);
+  },
   addPet(){ state.toast = STR[state.lang].toastAddPet; },
   retry(){ state.scenario = "normal"; document.getElementById("scenario").value = "normal"; }
 };
@@ -538,9 +570,11 @@ document.querySelector(".controls").addEventListener("click", e => {
   const c = el.dataset.control;
   if (c === "lang") state.lang = state.lang === "fr" ? "en" : "fr";
   if (c === "xl") state.xl = !state.xl;
+  if (c === "dinoMuted") state.dinoMuted = el.checked;
   if (c === "reset"){
-    Object.assign(state, {scenario:"normal", view:"launch", stack:[], scope:"all", filter:"all", filterOpen:false, panelOpen:false, recorded:{}, away:false, toast:"", reportPicker:false, focusNext:false});
+    Object.assign(state, {scenario:"normal", view:"launch", stack:[], scope:"all", filter:"all", filterOpen:false, panelOpen:false, recorded:{}, away:false, toast:"", reportPicker:false, focusNext:false, dinoMuted:false});
     document.getElementById("scenario").value = "normal";
+    document.getElementById("dino-muted").checked = false;
   }
   render();
 });
