@@ -75,6 +75,13 @@ Source: experience-program analysis + Q&A, 2026-07-25. Master brief: [navigation
 | **D-v5-WORKSPACE-4** | Workspace toggle on every authenticated screen (extends D-v4-3). | locked | workspace-nav-simplify |
 | **D-v5-WORKSPACE-5** | Fostering dashboard invite/thank-you copy + illustrations (`guardian-foster-invite.png`, `guardian-foster-thanks.png`). | locked | workspace-nav-simplify |
 
+**Compact Care-first amendments (#2974, umbrella #2973).** These amend D-v4-1 and D-v5-WORKSPACE-2 without changing their rows above. Behaviour is gated by `careFirstCompactEnabledProvider` (`core/config/care_first_compact_flag.dart`, default off). Width uses `PetCareViewport.isCompact` (below 600 logical px). At 600 and above, and with the flag off, the existing list-only behaviour applies, so the 599/600 boundary is the only width split.
+
+| ID | Decision | Status | Phase |
+|----|----------|--------|-------|
+| **D-v4-1 amendment (Care-first compact)** | Below 600px with the flag on, a normal launch after session restoration and any required onboarding opens **Care on All** (`/pc/events`), not Today. Care scope is All or one accessible active guardian-shell pet. Explicit supported links keep their destination, parameters and safe `returnTo`. App and browser Back follow the push-first convention. The five-tab bar of D-v4-1 is unchanged. Scope and return rules: `screens/pet_care/contracts/care_scope_contract.dart`. Shell activation is #2982 (03); the release default is owned by 04. | proposed | care-first-compact |
+| **D-v5-WORKSPACE-2 amendment (Care-first compact)** | With the flag on below 600px, the post-login landing is Care on All rather than `/pc/home`. Explicit supported links and safe `returnTo` take precedence over the landing. With the flag off, the landing stays `/pc/home`. | proposed | care-first-compact |
+
 Deferred: first-connection tour; `/g/*` legacy removal.
 
 | ID | Decision | Status | Phase |
