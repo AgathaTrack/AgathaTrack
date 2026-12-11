@@ -34,46 +34,52 @@ void main() {
     expect(notifier.refreshInFlight, isNull);
   });
 
-  test('a timer that joins the in-flight refresh starts no second fetch', () async {
-    final repository = FakeHealthRepository(
-      entries: [testHealthEntry('a')],
-      getEntriesDelay: const Duration(milliseconds: 20),
-    );
-    final container = ProviderContainer(
-      overrides: [
-        authProvider.overrideWith((ref) => FakeAuthNotifier()),
-        healthRepositoryProvider.overrideWithValue(repository),
-      ],
-    );
-    addTearDown(container.dispose);
+  test(
+    'a timer that joins the in-flight refresh starts no second fetch',
+    () async {
+      final repository = FakeHealthRepository(
+        entries: [testHealthEntry('a')],
+        getEntriesDelay: const Duration(milliseconds: 20),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          authProvider.overrideWith((ref) => FakeAuthNotifier()),
+          healthRepositoryProvider.overrideWithValue(repository),
+        ],
+      );
+      addTearDown(container.dispose);
 
-    await container.read(healthEntriesNotifierProvider.future);
-    expect(repository.getEntriesCallCount, 1);
+      await container.read(healthEntriesNotifierProvider.future);
+      expect(repository.getEntriesCallCount, 1);
 
-    final notifier = container.read(healthEntriesNotifierProvider.notifier);
-    final first = notifier.refresh();
-    // The same expression the Care list timer uses.
-    final joined = notifier.refreshInFlight ?? notifier.refresh();
+      final notifier = container.read(healthEntriesNotifierProvider.notifier);
+      final first = notifier.refresh();
+      // The same expression the Care list timer uses.
+      final joined = notifier.refreshInFlight ?? notifier.refresh();
 
-    await Future.wait([first, joined]);
-    expect(repository.getEntriesCallCount, 2);
-  });
+      await Future.wait([first, joined]);
+      expect(repository.getEntriesCallCount, 2);
+    },
+  );
 
-  test('a refresh after the in-flight fetch completes starts a new fetch', () async {
-    final repository = FakeHealthRepository(entries: [testHealthEntry('a')]);
-    final container = ProviderContainer(
-      overrides: [
-        authProvider.overrideWith((ref) => FakeAuthNotifier()),
-        healthRepositoryProvider.overrideWithValue(repository),
-      ],
-    );
-    addTearDown(container.dispose);
+  test(
+    'a refresh after the in-flight fetch completes starts a new fetch',
+    () async {
+      final repository = FakeHealthRepository(entries: [testHealthEntry('a')]);
+      final container = ProviderContainer(
+        overrides: [
+          authProvider.overrideWith((ref) => FakeAuthNotifier()),
+          healthRepositoryProvider.overrideWithValue(repository),
+        ],
+      );
+      addTearDown(container.dispose);
 
-    await container.read(healthEntriesNotifierProvider.future);
-    final notifier = container.read(healthEntriesNotifierProvider.notifier);
-    await notifier.refresh();
-    await notifier.refresh();
+      await container.read(healthEntriesNotifierProvider.future);
+      final notifier = container.read(healthEntriesNotifierProvider.notifier);
+      await notifier.refresh();
+      await notifier.refresh();
 
-    expect(repository.getEntriesCallCount, 3);
-  });
+      expect(repository.getEntriesCallCount, 3);
+    },
+  );
 }
