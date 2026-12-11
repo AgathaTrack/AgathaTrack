@@ -2979,6 +2979,7 @@
   "careContextAwayContinue": "Continuer",
   "careContextAwayBack": "Retour",
   "careContextAbsenceDefaultTitle": "Absence",
+  "careContextTravellerOtherAway": "Absence d'un autre propriétaire",
   "careContextTravellerYouAway": "Votre absence",
   "careContextTravellerNameAway": "Absence de {name}",
   "@careContextTravellerNameAway": {
@@ -3062,6 +3063,7 @@
   "careContextAwayPlanLoadError": "Impossible de charger ce plan d'absence. Réessayez.",
   "awayPlansLoading": "Chargement des plans d'absence",
   "awayPlanLoading": "Chargement du plan d'absence",
+  "awayHubDetailsUnavailable": "Détails indisponibles",
   "awayPetNamesUnavailable": "Noms des animaux indisponibles",
   "awayPetsLoading": "Chargement de vos animaux",
   "awayNoEligiblePets": "Aucun animal n'est admissible pour cette absence. Les animaux décédés ne sont pas inclus.",

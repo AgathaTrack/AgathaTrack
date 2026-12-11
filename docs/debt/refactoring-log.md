@@ -694,3 +694,11 @@ Use this template when spawning agents on an integration branch:
 
 **Optional spawn (after ownership confirmed disjoint):** Phase 5 discover-api vs discover-ui; Phase 9 after shared `OrgPersonTile` foundation micro-PR.
 
+
+## Care-first compact UX — 02E Away hub active-first (#2980, umbrella #2973)
+
+| Step | Change | Status |
+|------|--------|--------|
+| Extract | `_HubList` moved out of `planned_absence_hub_screen.dart` into `widgets/planned_absence_hub_list.dart` (was over the 80-line private-widget limit) | Done |
+| Extract | Active cards with readiness facts in `widgets/planned_absence_hub_active_card.dart`; `PlannedAbsenceHubCard` gains `showTravellerLine` and `footer` | Done |
+| Partition | `PlannedAbsenceHubPartition.activeAcrossOwnership` (every in-progress trip once, end-date order) | Done |

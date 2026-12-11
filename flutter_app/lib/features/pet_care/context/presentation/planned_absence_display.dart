@@ -42,6 +42,18 @@ class PlannedAbsenceDisplay {
     return l.careContextTravellerYouAway;
   }
 
+  /// Hub traveller line. Ownership follows the hub rule (`isOwnAbsence != false`
+  /// is owned, so a null fallback reads as "You're away"). A co-visible trip
+  /// with no declarer name gets neutral copy rather than "You're away".
+  static String hubTravellerLine(AppLocalizations l, PlannedAbsence absence) {
+    if (absence.isOwnAbsence != false) return l.careContextTravellerYouAway;
+    final name = absence.declarerDisplayName?.trim();
+    if (name != null && name.isNotEmpty) {
+      return l.careContextTravellerNameAway(name);
+    }
+    return l.careContextTravellerOtherAway;
+  }
+
   static String absenceScreenTitle(AppLocalizations l, PlannedAbsence absence) {
     final trimmed = absence.title?.trim();
     if (trimmed != null && trimmed.isNotEmpty) return trimmed;

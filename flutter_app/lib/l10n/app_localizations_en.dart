@@ -8145,6 +8145,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get careContextAbsenceDefaultTitle => 'Absence';
 
   @override
+  String get careContextTravellerOtherAway => 'Another pet parent is away';
+
+  @override
   String get careContextTravellerYouAway => 'You\'re away';
 
   @override
@@ -8286,6 +8289,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get awayPlanLoading => 'Loading away plan';
+
+  @override
+  String get awayHubDetailsUnavailable => 'Details unavailable';
 
   @override
   String get awayPetNamesUnavailable => 'Pet names unavailable';
