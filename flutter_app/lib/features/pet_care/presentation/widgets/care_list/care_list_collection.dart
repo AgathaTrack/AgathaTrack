@@ -63,8 +63,11 @@ class _CareListCollectionState extends ConsumerState<CareListCollection> {
     super.dispose();
   }
 
+  /// Joins a refresh already in flight (e.g. the attention clock's) rather than
+  /// starting an overlapping fetch (#2974). Either way the read time resets.
   Future<void> _refreshHealthEntries() async {
-    await ref.read(healthEntriesNotifierProvider.notifier).refresh();
+    final notifier = ref.read(healthEntriesNotifierProvider.notifier);
+    await (notifier.refreshInFlight ?? notifier.refresh());
     if (mounted) _readAt = DateTime.now();
   }
 

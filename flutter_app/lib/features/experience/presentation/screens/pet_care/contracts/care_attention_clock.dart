@@ -57,10 +57,10 @@ final careAttentionReadAtProvider = Provider<DateTime>((ref) {
 /// Keeps the attention read current. Listens to the minute tick and refetches
 /// health entries when [careAttentionRefetchIsDue].
 ///
-/// Overlapping refreshes are prevented in [HealthEntriesNotifier.refresh]: a
-/// call made while a fetch is in flight joins that fetch. The Care list timer
-/// (`CareListCollection`) calls the same method, so the two never start
-/// overlapping fetches. A completed fetch resets both read times together.
+/// A tick that is due while a refresh is already in flight does nothing. That
+/// refresh already reads the entries, and the read time resets when it
+/// completes. The Care list timer (`CareListCollection`) joins the in-flight
+/// refresh the same way, so the two never start overlapping fetches.
 ///
 /// `autoDispose`, like [careAttentionNowProvider]: the listener is removed when
 /// nothing watches the attention snapshot.
@@ -75,6 +75,8 @@ final careAttentionRefreshProvider = Provider.autoDispose<void>((ref) {
       asOfs: entries.map((entry) => entry.schedule?.asOf),
     );
     if (!due) return;
-    ref.read(healthEntriesNotifierProvider.notifier).refresh();
+    final notifier = ref.read(healthEntriesNotifierProvider.notifier);
+    if (notifier.refreshInFlight != null) return;
+    notifier.refresh();
   });
 });

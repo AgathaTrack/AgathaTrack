@@ -78,15 +78,14 @@ class HealthEntriesNotifier extends AsyncNotifier<List<HealthEntry>> {
     return entries;
   }
 
-  /// Refreshes the list of health entries from the server.
-  ///
-  /// Overlapping callers (the Care list timer and the Care attention clock, for
-  /// example) share one in-flight fetch instead of starting another (#2974).
-  /// A session change drops the in-flight fetch, so a new session never joins
-  /// an old one.
+  /// The most recent refresh that has not completed, or null when none is in
+  /// flight. Timers join it rather than starting an overlapping fetch (#2974).
+  /// A session change drops it, so a new session never joins an old one.
+  Future<void>? get refreshInFlight => _refreshInFlight;
+
+  /// Refreshes the list of health entries from the server. Overlapping calls
+  /// each start a fetch; the newest result wins.
   Future<void> refresh() {
-    final inFlight = _refreshInFlight;
-    if (inFlight != null) return inFlight;
     late final Future<void> future;
     future = _refreshNow().whenComplete(() {
       if (identical(_refreshInFlight, future)) _refreshInFlight = null;
