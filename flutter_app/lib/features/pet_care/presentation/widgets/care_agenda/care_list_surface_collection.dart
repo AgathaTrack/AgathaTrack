@@ -404,19 +404,11 @@ class _UpcomingCapToggle extends StatelessWidget {
   }
 }
 
-/// Open Today slots on partitioned care items (Care tab badge, phase 5).
+/// Open Today attention units on partitioned care items, counted per
+/// occurrence with stacks as one unit (#2974, 01A). Same rule as the Care nav
+/// badge, so the two cannot diverge.
 int countCareListAttentionToday<T>(
   Iterable<T> items,
   CareItemSchedule? Function(T item) scheduleOf, {
   Duration elapsed = Duration.zero,
-}) {
-  final partition = partitionCareList(items, scheduleOf, elapsed: elapsed);
-  var count = 0;
-  for (final item in partition.today) {
-    final schedule = scheduleOf(item);
-    if (schedule == null) continue;
-    final content = buildCareListTodayContent(schedule, elapsed: elapsed);
-    if (content.isStack || content.openLines.isNotEmpty) count++;
-  }
-  return count;
-}
+}) => careAttentionForItems(items, scheduleOf, elapsed: elapsed).total;

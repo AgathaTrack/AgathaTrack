@@ -255,7 +255,7 @@ Flutter gate: `flutter_app/test/core/theme/app_color_tokens_contrast_test.dart` 
 | careNavAttentionBadgeFill | `#FFFFFF` | badge fill on plum nav chrome (`inverse`) |
 | careNavAttentionBadgeLabel | `#573F4B` | count text (`petCareActive`) |
 
-Count source: `careActionsAttentionCountProvider` — open **Today** slots that are due today or overdue (not Due soon / Upcoming). Screen-reader label: `careNavAttentionBadgeSemantics` (due **or** overdue, not error semantics).
+Count source: `careActionsAttentionCountProvider`, which reads the shared `careAttentionSnapshotProvider` — one unit per open **Today** occurrence that is overdue, not recorded, due today or later today; a Fixed-schedule stack counts once; muted pets are omitted (D-CIE-053, #2974). Not Due soon / Upcoming. Screen-reader label: `careNavAttentionBadgeSemantics` (due **or** overdue, not error semantics).
 
 ## Drawer grouping (v2)
 
