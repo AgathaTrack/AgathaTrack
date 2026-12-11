@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgathaTrack — Prototype Soins d’abord compact (01B)</title>
+<!-- Static prototype: no build step, no external requests, fictional data only. -->
+<style>
+:root{
+  --landing-paper:#EAE8E8;
+  --landing-panel:#FFFDFC;
+  --landing-ink:#1F2937;
+  --landing-ink-soft:#52606D;
+  --landing-plum:#755B68;
+  --landing-teal:#1D7C84;
+  --landing-teal-deep:#14656C;
+  --landing-teal-soft:#E6F2F2;
+  --landing-line:#D9E5E1;
+  --boundary-input-rest:#8B7B71;
+  --boundary-input-error:#A74D4A;
+  --boundary-focus-ring:rgba(117,91,104,0.16);
+  --notice-surface:#F4EDCF;
+  --pet-care-collection:#F5F1F2;
+  --pet-care-collection-divider:#FFFFFF;
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;flex-wrap:wrap;gap:2rem;align-items:flex-start;justify-content:center;padding:2rem;background:#CFCBCB;color:var(--landing-ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+
+/* Review controls (outside the device frame) */
+.controls{width:22rem;max-width:100%;background:#fff;border-radius:12px;padding:1.25rem;font-size:.95rem}
+.controls h1{font-size:1.15rem;margin:0 0 .5rem}
+.controls fieldset{border:1px solid var(--landing-line);border-radius:8px;margin:.75rem 0;padding:.5rem .75rem}
+.controls legend{padding:0 .25rem;font-weight:600}
+.controls label{display:block;margin:.4rem 0}
+.controls select{width:100%;min-height:2.5rem;font:inherit;padding:.3rem}
+.controls ol{padding-left:1.2rem;margin:.4rem 0}
+.controls button{margin:.2rem .2rem .2rem 0}
+
+/* Device frame: 375×667, status bar and navigation bar are safe areas. */
+.frame{width:375px;height:667px;display:flex;flex-direction:column;position:relative;overflow:hidden;background:var(--landing-paper);border-radius:28px;box-shadow:0 10px 30px rgba(31,41,55,.25);font-size:16px}
+.frame.xl{font-size:32px}
+.sb{height:1.5em;flex:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:0 1.2em;font-size:.75em;color:var(--landing-ink-soft)}
+.nb{height:1.25em;flex:0 0 auto;display:flex;justify-content:center;align-items:center;background:var(--landing-panel)}
+.nb .home{width:30%;height:.25em;border-radius:.25em;background:var(--landing-ink-soft);opacity:.5}
+.top{flex:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:.4em;padding:.25em .75em;min-height:2.5em}
+.brand{flex:1;font-weight:700;color:var(--landing-teal-deep)}
+.title{flex:1;font-weight:700;font-size:1em}
+.scroll{flex:1 1 auto;min-height:6em;overflow-y:auto;padding:0 .75em .5em}
+.toast{flex:0 0 auto;margin:.25em .75em 0;padding:.4em .6em;border-radius:.5em;background:var(--landing-ink);color:#fff;font-size:.85em}
+.dock{flex:0 0 auto;max-height:50%;overflow-y:auto;display:flex;flex-direction:column;gap:.4em;padding:.5em .75em;background:var(--landing-panel);border-top:1px solid var(--landing-line)}
+.dock-row{display:flex;gap:.4em}
+.dock-row button{flex:1;min-width:0;padding:.4em .25em;white-space:normal}
+.frame.xl .dock-row{flex-direction:column}
+
+/* Controls */
+button{font:inherit;min-height:2.75em;min-width:2.75em;padding:.4em .75em;border-radius:.6em;border:1px solid var(--boundary-input-rest);background:var(--landing-panel);color:var(--landing-ink);cursor:pointer;touch-action:manipulation}
+button.primary{background:var(--landing-plum);border-color:var(--landing-plum);color:#fff;font-weight:600}
+button.ghost{background:transparent;border-color:transparent;color:var(--landing-teal-deep);font-weight:600}
+button.wide{width:100%;margin:.4em 0}
+button[aria-pressed="true"]{background:var(--landing-teal-soft);border-color:var(--landing-teal);color:var(--landing-teal-deep);font-weight:600}
+button:disabled{opacity:.55;cursor:not-allowed}
+button:focus-visible{outline:3px solid var(--landing-plum);outline-offset:2px;box-shadow:0 0 0 6px var(--boundary-focus-ring)}
+
+/* Pet scope switcher: buttons only, no drag needed; horizontal overflow for many pets */
+.pets{list-style:none;margin:0;padding:.3em 0;display:flex;gap:.4em;overflow-x:auto;white-space:nowrap}
+.pets li{flex:0 0 auto}
+.pets button{display:flex;align-items:center;gap:.3em}
+.pn{display:inline-block;max-width:7.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+.tag{font-size:.7em;padding:.05em .4em;border-radius:.4em;background:var(--notice-surface);border:1px solid var(--boundary-input-rest);color:var(--landing-ink)}
+
+.summary{display:flex;align-items:center;justify-content:space-between;gap:.5em;padding:.3em 0}
+.sum-line{margin:0;font-weight:600}
+.panel{background:var(--pet-care-collection);border-radius:.6em;padding:.5em .75em;font-size:.9em;margin:0 0 .4em}
+.panel p{margin:.2em 0}
+.filter{padding:.2em 0}
+.opts{display:flex;flex-wrap:wrap;gap:.4em;margin-top:.4em}
+
+.list{list-style:none;margin:0;padding:0;background:var(--pet-care-collection);border-radius:.75em;overflow:hidden}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.25em .5em;padding:.6em .75em;border-bottom:1px solid var(--pet-care-collection-divider);align-items:center}
+.row-title{margin:0;font-weight:600;overflow-wrap:anywhere}
+.row-meta{margin:0;font-size:.85em;color:var(--landing-ink-soft)}
+.status{margin:0;font-size:.85em;font-weight:600;white-space:nowrap}
+.row-action{grid-column:1 / -1;width:100%}
+.frame.xl .row{grid-template-columns:minmax(0,1fr)}
+.frame.xl .status{white-space:normal}
+.s-overdue{box-shadow:inset .25em 0 0 var(--boundary-input-error)}
+.s-overdue .status{color:var(--boundary-input-error)}
+.s-done .status{color:var(--landing-teal-deep)}
+.s-muted,.s-paused{color:var(--landing-ink-soft)}
+
+.notice{background:var(--notice-surface);border-radius:.6em;padding:.4em .6em;margin:.3em 0;font-size:.9em}
+.card{background:var(--landing-panel);border:1px solid var(--landing-line);border-radius:.75em;padding:.6em .75em;margin-top:.6em;font-size:.9em}
+.card p{margin:.25em 0}
+.empty,.error,.skeleton,.page{padding:.75em 0}
+.empty p,.error p{margin:.3em 0 .6em}
+.bar{height:.9em;background:var(--landing-line);border-radius:.3em;margin:.5em 0;width:100%}
+.bar.short{width:60%}
+.launch{text-align:center;padding-top:3em}
+.big{font-size:1.6em;font-weight:700;color:var(--landing-teal-deep)}
+.who{font-weight:600}
+ul.manage{list-style:none;margin:.5em 0;padding:0}
+ul.manage li{padding:.5em 0;border-bottom:1px solid var(--landing-line);display:flex;flex-wrap:wrap;gap:.3em;align-items:center}
+details{margin-top:.8em;background:var(--landing-panel);border-radius:.6em;padding:.2em .75em}
+summary{min-height:2.5em;display:flex;align-items:center;cursor:pointer;font-weight:600}
+details p{font-size:.9em;margin:.2em 0 .6em}
+</style>
+</head>
+<body>
+
+<section class="controls" aria-label="Contrôles de revue / Review controls">
+  <h1>Prototype compact — Soins d’abord (01B)</h1>
+  <p>Cliquable, données fictives. Clickable, fictional data.</p>
+  <fieldset>
+    <legend>Langue / Language</legend>
+    <button id="lang-btn" type="button" data-control="lang">English</button>
+  </fieldset>
+  <fieldset>
+    <legend>Taille du texte / Text size</legend>
+    <button id="xl-btn" type="button" data-control="xl" aria-pressed="false">Texte 200 % / Text 200%</button>
+  </fieldset>
+  <fieldset>
+    <legend>Scénario / Scenario</legend>
+    <label for="scenario">État affiché / Displayed state</label>
+    <select id="scenario">
+      <option value="normal">Normal (Dino, Poppy, Oscar)</option>
+      <option value="nopets">Aucun animal / No pets</option>
+      <option value="nocare">Aucun soin prévu / No care planned</option>
+      <option value="paused">Pause seulement / Paused only</option>
+      <option value="clear">Tout à jour / All clear</option>
+      <option value="loading">Chargement / Loading</option>
+      <option value="error">Erreur / Error</option>
+    </select>
+  </fieldset>
+  <fieldset>
+    <legend>Parcours à tester / Path to test</legend>
+    <ol>
+      <li>Ouvrir → Enregistrer le prochain soin : compteurs mis à jour.</li>
+      <li>Sélectionner Dino, puis Filtre → En retard, puis Aucun soin (Poppy).</li>
+      <li>Profil → Gérer les animaux (passés et partagés) → Retour.</li>
+      <li>Absence → Activer → Retour.</li>
+      <li>Rapport (portée : animal sélectionné).</li>
+    </ol>
+  </fieldset>
+  <button type="button" data-control="reset">Réinitialiser la démo / Reset demo</button>
+</section>
+
+<div id="app" class="frame" role="application" aria-label="AgathaTrack, prototype"></div>
+
+<script>
+"use strict";
+
+/* ---------- Strings (FR primary, EN review) ---------- */
+const STR = {
+  fr: {
+    back:"Retour", profile:"Profil", open:"Ouvrir", welcome:"Bienvenue",
+    launchText:"Les soins du jour de vos animaux, en un coup d’œil.",
+    pets:"Animaux", all:"Tous", summary:"{o} en retard · {u} à venir", panel:"Résumé",
+    panelTotal:"Soins comptés : {n}. En sourdine, non comptés : {m}.",
+    panelScope:"Périmètre : {s}. Le résumé ne change pas avec le filtre.",
+    filterLabel:"Filtre", f_all:"Tous les soins", f_overdue:"En retard", f_upcoming:"À venir",
+    filterReset:"Réinitialiser le filtre", noMatch:"Aucun soin ne correspond à ce filtre.",
+    careList:"Soins du jour",
+    st_overdue:"En retard", st_upcoming:"À venir", st_done:"Fait aujourd’hui", st_paused:"En pause", st_muted:"En sourdine",
+    record:"Marquer fait", recordNext:"Enregistrer le prochain soin", recordNone:"Aucun soin en retard",
+    away:"Absence", report:"Rapport", reportFor:"Rapport : {n}", reportAll:"Rapport",
+    dockLabel:"Actions principales",
+    toastRecorded:"Soin enregistré pour {p} : {i}.", toastReport:"Rapport prêt pour {p} (fictif).", allPets:"tous les animaux",
+    toastAddPet:"Ajout d’un animal : étape hors prototype.",
+    suggestion:"Suggestion : donner « Antiparasitaire » à Dino aujourd’hui.",
+    safeguard:"Garde-fou : vérifiez le poids de Dino avant de donner la dose.",
+    noPets:"Ajoutez votre premier animal pour commencer.", addPet:"Ajouter un animal",
+    noCare:"Aucun soin prévu pour {p}.", noCareAll:"Aucun soin prévu.",
+    pausedOnly:"Tous les soins sont en pause. Rien à faire aujourd’hui.",
+    allClear:"Tout est à jour. Bonne journée !",
+    loading:"Chargement des soins…", errorTitle:"Impossible de charger les soins.", retry:"Réessayer",
+    awayTitle:"Mode absence", awayText:"Les rappels sont suspendus pendant votre absence.",
+    awayOn:"Activer le mode absence", awayOff:"Désactiver le mode absence", awayBanner:"Mode absence actif : rappels suspendus.",
+    profileTitle:"Profil", profileName:"Camille Martin (profil fictif)", manage:"Gérer les animaux", backToCare:"Retour aux soins",
+    manageTitle:"Gérer les animaux", badgeOwner:"Propriétaire", badgeShared:"Partagé", badgeMuted:"En sourdine",
+    deceased:"Animaux décédés (1)",
+    deceasedText:"Biscuit est décédé le 3 mars 2026. Ses soins ne sont plus affichés ; son historique reste dans les archives.",
+    dueFmt:(d)=>"Prévu le "+d+" déc."
+  },
+  en: {
+    back:"Back", profile:"Profile", open:"Open", welcome:"Welcome",
+    launchText:"Your pets’ care for today, at a glance.",
+    pets:"Pets", all:"All", summary:"{o} overdue · {u} upcoming", panel:"Summary",
+    panelTotal:"Counted care: {n}. Muted, not counted: {m}.",
+    panelScope:"Scope: {s}. The summary does not change with the filter.",
+    filterLabel:"Filter", f_all:"All care", f_overdue:"Overdue", f_upcoming:"Upcoming",
+    filterReset:"Reset filter", noMatch:"No care matches this filter.",
+    careList:"Today’s care",
+    st_overdue:"Overdue", st_upcoming:"Upcoming", st_done:"Done today", st_paused:"Paused", st_muted:"Muted",
+    record:"Mark done", recordNext:"Record next care", recordNone:"No overdue care",
+    away:"Away", report:"Report", reportFor:"Report: {n}", reportAll:"Report",
+    dockLabel:"Main actions",
+    toastRecorded:"Care recorded for {p}: {i}.", toastReport:"Report ready for {p} (fictional).", allPets:"all pets",
+    toastAddPet:"Adding a pet: next step is outside the prototype.",
+    suggestion:"Suggestion: give Dino the “Parasite treatment” dose today.",
+    safeguard:"Safeguard: check Dino’s weight before giving the dose.",
+    noPets:"Add your first pet to get started.", addPet:"Add a pet",
+    noCare:"No care planned for {p}.", noCareAll:"No care planned.",
+    pausedOnly:"All care is paused. Nothing to do today.",
+    allClear:"All up to date. Have a good day!",
+    loading:"Loading care…", errorTitle:"Could not load care.", retry:"Try again",
+    awayTitle:"Away mode", awayText:"Reminders are paused while you are away.",
+    awayOn:"Turn on away mode", awayOff:"Turn off away mode", awayBanner:"Away mode on: reminders paused.",
+    profileTitle:"Profile", profileName:"Camille Martin (fictional profile)", manage:"Manage pets", backToCare:"Back to care",
+    manageTitle:"Manage pets", badgeOwner:"Owner", badgeShared:"Shared", badgeMuted:"Muted",
+    deceased:"Passed away (1)",
+    deceasedText:"Biscuit passed away on 3 March 2026. Their care is no longer shown; their history stays in the archive.",
+    dueFmt:(d)=>"Due Dec "+d
+  }
+};
+
+const ITEM_NAMES = {
+  antiparasite:{fr:"Antiparasitaire", en:"Parasite treatment"},
+  vermifuge:{fr:"Vermifuge", en:"Deworming"},
+  brush:{fr:"Brossage", en:"Brushing"},
+  meal:{fr:"Repas", en:"Meal"}
+};
+
+/* Fictional fixtures (umbrella #2973 fixtures): Dino overdue + muted item, Poppy up to date with a future item, Oscar muted pet. */
+const PETS = [
+  {id:"dino", name:"Dino", role:"owner", items:[
+    {id:"anti", key:"antiparasite", due:"overdue", d:9},
+    {id:"verm", key:"vermifuge", due:"overdue", d:8, muted:true}
+  ]},
+  {id:"poppy", name:"Poppy", role:"shared", items:[
+    {id:"brush", key:"brush", due:"upcoming", d:14}
+  ]},
+  {id:"oscar", name:"Oscar", role:"owner", muted:true, items:[
+    {id:"meal", key:"meal", due:"overdue", d:10}
+  ]},
+  {id:"max", name:"Maximilien-Augustin de la Garenne-Lacroix", role:"owner", items:[]},
+  {id:"nougat", name:"Nougat", role:"owner", items:[]},
+  {id:"pixel", name:"Pixel", role:"owner", items:[]},
+  {id:"lulu", name:"Lulu", role:"shared", items:[]},
+  {id:"gaston", name:"Gaston", role:"owner", items:[]}
+];
+const DECEASED = [{id:"biscuit", name:"Biscuit"}];
+const FILTERS = ["all","overdue","upcoming"];
+const RANK = {overdue:0, upcoming:1, paused:2, muted:3, done:4};
+
+/* ---------- State ---------- */
+const state = {
+  lang:"fr", xl:false, scenario:"normal",
+  view:"launch", stack:[],
+  scope:"all", filter:"all", filterOpen:false, panelOpen:false,
+  recorded:{}, away:false, toast:"", lastKey:null
+};
+
+const app = document.getElementById("app");
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const t = (k, v) => {
+  let s = STR[state.lang][k];
+  if (v) for (const x in v) s = s.replace("{" + x + "}", v[x]);
+  return esc(s);
+};
+const itemName = i => ITEM_NAMES[i.key][state.lang];
+const petById = id => PETS.find(p => p.id === id);
+const scopeName = () => state.scope === "all" ? t("all") : esc(petById(state.scope).name);
+
+/* Scenario fixtures: returns copies, so recording never mutates the source data. */
+function petsFor(sc){
+  if (sc === "nopets") return [];
+  return PETS.map(p => ({...p, items: sc === "nocare" ? [] : p.items.map(i => ({
+    ...i, paused: sc === "paused", done: sc === "clear"
+  }))}));
+}
+
+function statusOf(pet, item){
+  if (state.recorded[item.id] || item.done) return "done";
+  if (pet.muted || item.muted) return "muted";
+  if (item.paused) return "paused";
+  return item.due;
+}
+
+/* Counts respect the scope but never the filter; muted items are excluded. */
+function counts(pets){
+  let o = 0, u = 0, m = 0;
+  pets.filter(p => state.scope === "all" || p.id === state.scope).forEach(p => p.items.forEach(i => {
+    const s = statusOf(p, i);
+    if (s === "overdue") o++; else if (s === "upcoming") u++; else if (s === "muted") m++;
+  }));
+  return {o, u, m, n: o + u};
+}
+
+function rowsFor(pets, applyFilter){
+  let rows = [];
+  pets.filter(p => state.scope === "all" || p.id === state.scope)
+    .forEach(p => p.items.forEach(i => rows.push({pet:p, item:i, s:statusOf(p, i)})));
+  rows.sort((a, b) => RANK[a.s] - RANK[b.s]);
+  if (applyFilter && state.filter !== "all") rows = rows.filter(r => r.s === state.filter);
+  return rows;
+}
+
+const nextOverdue = pets => rowsFor(pets, false).find(r => r.s === "overdue");
+
+function dueText(item){
+  return STR[state.lang].dueFmt(item.d);
+}
+
+function statusText(s){
+  const icon = {overdue:"⚠", upcoming:"", done:"✓", paused:"⏸", muted:""}[s];
+  const label = t("st_" + s);
+  return (icon ? '<span aria-hidden="true">' + icon + '</span> ' : "") + label;
+}
+
+/* ---------- Views ---------- */
+function header(){
+  if (state.view === "launch") return "";
+  if (state.view === "care"){
+    return '<header class="top"><span class="brand">AgathaTrack</span>' +
+      '<button class="ghost" type="button" data-action="go" data-to="profile" data-key="profile">' + t("profile") + '</button></header>';
+  }
+  const titles = {profile:"profileTitle", manage:"manageTitle", away:"awayTitle"};
+  return '<header class="top"><button class="ghost" type="button" data-action="back" data-key="back">' + t("back") +
+    '</button><span class="title">' + t(titles[state.view]) + '</span></header>';
+}
+
+function petSwitch(pets){
+  const chip = (id, label, role) => '<li><button type="button" data-action="scope" data-id="' + id + '" data-key="scope-' + id +
+    '" aria-pressed="' + (state.scope === id) + '"' + (label.full ? ' aria-label="' + esc(label.full) + '"' : "") + '>' +
+    '<span class="pn">' + label.text + '</span>' + (role ? '<span class="tag">' + role + '</span>' : "") + '</button></li>';
+  let html = chip("all", {text: t("all")}, "");
+  pets.forEach(p => {
+    const tag = p.muted ? t("badgeMuted") : (p.role === "shared" ? t("badgeShared") : "");
+    html += chip(p.id, {text: esc(p.name), full: p.name}, tag);
+  });
+  return '<nav aria-label="' + t("pets") + '"><ul class="pets">' + html + '</ul></nav>';
+}
+
+function summaryBlock(c){
+  let html = '<section class="summary" aria-live="polite"><p class="sum-line">' +
+    t("summary", {o:c.o, u:c.u}) + '</p><button class="ghost" type="button" data-action="panel" data-key="panel" aria-expanded="' +
+    state.panelOpen + '" aria-controls="panel">' + t("panel") + '</button></section>';
+  if (state.panelOpen){
+    html += '<section id="panel" class="panel"><p>' + t("panelTotal", {n:c.n, m:c.m}) + '</p><p>' +
+      t("panelScope", {s: scopeName()}) + '</p></section>';
+  }
+  return html;
+}
+
+function filterBlock(){
+  let html = '<div class="filter"><button type="button" data-action="filterToggle" data-key="filter" aria-expanded="' +
+    state.filterOpen + '" aria-controls="filter-opts">' + t("filterLabel") + ' : ' + t("f_" + state.filter) + ' ▾</button>';
+  if (state.filterOpen){
+    html += '<div id="filter-opts" class="opts" role="group" aria-label="' + t("filterLabel") + '">' +
+      FILTERS.map(f => '<button type="button" data-action="filter" data-value="' + f + '" data-key="f-' + f +
+        '" aria-pressed="' + (state.filter === f) + '">' + t("f_" + f) + '</button>').join("") + '</div>';
+  }
+  return html + '</div>';
+}
+
+function rowHtml(r){
+  const {pet, item, s} = r;
+  const name = itemName(item);
+  const shared = pet.role === "shared" ? " · " + t("badgeShared") : "";
+  const action = (s === "done" || s === "paused") ? "" :
+    '<button class="row-action" type="button" data-action="record" data-id="' + item.id + '" data-key="rec-' + item.id +
+    '" aria-label="' + t("record") + " : " + esc(name) + " – " + esc(pet.name) + '">' + t("record") + '</button>';
+  return '<li class="row s-' + s + '"><div><p class="row-title">' + esc(name) + '</p><p class="row-meta">' +
+    esc(pet.name) + shared + ' · ' + esc(dueText(item)) + '</p></div><p class="status">' + statusText(s) + '</p>' + action + '</li>';
+}
+
+function listBlock(pets, c){
+  const all = rowsFor(pets, false);
+  const rows = rowsFor(pets, true);
+  let html = "";
+  if (all.length && all.every(r => r.s === "paused" || r.s === "muted") && all.some(r => r.s === "paused") && c.o === 0 && c.u === 0) html += '<p class="notice">' + t("pausedOnly") + '</p>';
+  else if (all.length && all.every(r => r.s === "done" || r.s === "muted") && c.o === 0 && c.u === 0) html += '<p class="notice">' + t("allClear") + '</p>';
+  if (!all.length){
+    if (state.scope === "all") return html + '<p>' + t("noCareAll") + '</p>';
+    return html + '<p>' + t("noCare", {p: scopeName()}) + '</p>';
+  }
+  if (!rows.length){
+    return html + '<div class="empty"><p>' + t("noMatch") + '</p><button type="button" data-action="filter" data-value="all" data-key="reset-filter">' +
+      t("filterReset") + '</button></div>';
+  }
+  return html + '<ul class="list" aria-label="' + t("careList") + '">' + rows.map(rowHtml).join("") + '</ul>';
+}
+
+function suggestionBlock(pets){
+  const dino = petById("dino");
+  if (state.scenario !== "normal" || (state.scope !== "all" && state.scope !== "dino")) return "";
+  if (statusOf(dino, dino.items[0]) !== "overdue") return "";
+  return '<section class="card" aria-label="' + t("suggestion") + '"><p>' + t("suggestion") + '</p><p>' + t("safeguard") + '</p></section>';
+}
+
+function careView(){
+  const sc = state.scenario;
+  const pets = petsFor(sc);
+  let html = "";
+  if (state.away) html += '<p class="notice" role="status">' + t("awayBanner") + '</p>';
+  if (sc === "nopets") return html + '<section class="empty"><p>' + t("noPets") + '</p><button class="primary" type="button" data-action="addPet" data-key="add-pet">' + t("addPet") + '</button></section>';
+  if (sc === "loading") return html + petSwitch(pets) + '<section class="skeleton" aria-busy="true" aria-live="polite"><p>' + t("loading") + '</p><div class="bar"></div><div class="bar short"></div></section>';
+  if (sc === "error") return html + petSwitch(pets) + '<section class="error" role="alert"><p>' + t("errorTitle") + '</p><button class="primary" type="button" data-action="retry" data-key="retry">' + t("retry") + '</button></section>';
+  const c = counts(pets);
+  return html + petSwitch(pets) + summaryBlock(c) + filterBlock() + listBlock(pets, c) + suggestionBlock(pets);
+}
+
+function dock(){
+  const pets = petsFor(state.scenario);
+  if (state.scenario === "nopets"){
+    return '<div class="dock"><button class="primary wide" type="button" data-action="addPet" data-key="dock-add">' + t("addPet") + '</button></div>';
+  }
+  const next = (state.scenario === "loading" || state.scenario === "error") ? null : nextOverdue(pets);
+  const reportLabel = state.scope === "all" ? t("reportAll") : t("reportFor", {n: scopeName()});
+  return '<div class="dock" role="toolbar" aria-label="' + t("dockLabel") + '">' +
+    '<button class="primary" type="button" data-action="recordNext" data-key="dock-rec"' + (next ? "" : " disabled") + '>' +
+    (next ? t("recordNext") : t("recordNone")) + '</button>' +
+    '<div class="dock-row"><button type="button" data-action="away" data-key="dock-away">' + t("away") + '</button>' +
+    '<button type="button" data-action="report" data-key="dock-report">' + reportLabel + '</button></div></div>';
+}
+
+function profileView(){
+  return '<section class="page"><p class="who">' + t("profileName") + '</p>' +
+    '<button class="wide" type="button" data-action="go" data-to="manage" data-key="manage">' + t("manage") + '</button>' +
+    '<button class="wide" type="button" data-action="backToCare" data-key="back-care">' + t("backToCare") + '</button></section>';
+}
+
+function manageView(){
+  const tags = p => [p.role === "shared" ? t("badgeShared") : t("badgeOwner"), p.muted ? t("badgeMuted") : ""]
+    .filter(Boolean).map(x => '<span class="tag">' + x + '</span>').join(" ");
+  return '<section class="page"><ul class="manage">' + PETS.map(p =>
+    '<li><span class="pn" style="max-width:100%">' + esc(p.name) + '</span>' + tags(p) + '</li>').join("") + '</ul>' +
+    '<details><summary>' + t("deceased") + '</summary><p>' + esc(DECEASED[0].name) + ' — ' + t("deceasedText") + '</p></details></section>';
+}
+
+function awayView(){
+  return '<section class="page"><h2 style="margin:.2em 0;font-size:1.1em">' + t("awayTitle") + '</h2><p>' + t("awayText") + '</p>' +
+    '<button class="primary wide" type="button" data-action="toggleAway" data-key="toggle-away">' +
+    (state.away ? t("awayOff") : t("awayOn")) + '</button></section>';
+}
+
+function launchView(){
+  return '<section class="launch"><p class="big">AgathaTrack</p><h1 style="font-size:1.1em">' + t("welcome") + '</h1><p>' + t("launchText") +
+    '</p><button class="primary" type="button" data-action="open" data-key="open">' + t("open") + '</button></section>';
+}
+
+/* ---------- Render ---------- */
+const VIEWS = {launch:launchView, care:careView, profile:profileView, manage:manageView, away:awayView};
+
+function render(){
+  app.className = "frame" + (state.xl ? " xl" : "");
+  app.lang = state.lang;
+  document.documentElement.lang = state.lang;
+  const toast = state.toast && state.view === "care" ? '<p class="toast" role="status">' + esc(state.toast) + '</p>' : "";
+  app.innerHTML =
+    '<div class="sb" aria-hidden="true"><span>9:41</span><span>●●● 100 %</span></div>' +
+    header() +
+    '<div class="scroll">' + VIEWS[state.view]() + '</div>' +
+    toast +
+    (state.view === "care" ? dock() : "") +
+    '<div class="nb" aria-hidden="true"><span class="home"></span></div>';
+  if (state.lastKey){
+    const el = app.querySelector('[data-key="' + state.lastKey + '"]');
+    if (el) el.focus({preventScroll:true});
+    state.lastKey = null;
+  }
+  document.getElementById("lang-btn").textContent = state.lang === "fr" ? "English" : "Français";
+  const xlBtn = document.getElementById("xl-btn");
+  xlBtn.setAttribute("aria-pressed", String(state.xl));
+}
+
+/* ---------- Actions ---------- */
+function recordItem(id){
+  const pets = petsFor(state.scenario);
+  pets.forEach(p => p.items.forEach(i => {
+    if (i.id === id){
+      state.recorded[id] = true;
+      state.toast = STR[state.lang].toastRecorded.replace("{p}", p.name).replace("{i}", ITEM_NAMES[i.key][state.lang]);
+    }
+  }));
+}
+
+const ACTIONS = {
+  open(){ state.view = "care"; state.stack = []; },
+  go(d){ state.stack.push(state.view); state.view = d.to; },
+  back(){ state.view = state.stack.pop() || "care"; },
+  backToCare(){ state.view = "care"; state.stack = []; },
+  scope(d){ state.scope = d.id; state.filterOpen = false; },
+  panel(){ state.panelOpen = !state.panelOpen; },
+  filterToggle(){ state.filterOpen = !state.filterOpen; },
+  filter(d){ state.filter = d.value; state.filterOpen = false; },
+  record(d){ recordItem(d.id); },
+  recordNext(){ const n = nextOverdue(petsFor(state.scenario)); if (n) recordItem(n.item.id); },
+  away(){ state.stack.push(state.view); state.view = "away"; },
+  toggleAway(){ state.away = !state.away; },
+  report(){ state.toast = STR[state.lang].toastReport.replace("{p}", state.scope === "all" ? STR[state.lang].allPets : petById(state.scope).name); },
+  addPet(){ state.toast = STR[state.lang].toastAddPet; },
+  retry(){ state.scenario = "normal"; document.getElementById("scenario").value = "normal"; }
+};
+const KEEP_TOAST = ["record", "recordNext", "report", "addPet"];
+
+app.addEventListener("click", e => {
+  const el = e.target.closest("[data-action]");
+  if (!el || el.disabled) return;
+  const action = el.dataset.action;
+  if (!KEEP_TOAST.includes(action)) state.toast = "";
+  state.lastKey = el.dataset.key || null;
+  ACTIONS[action](el.dataset);
+  render();
+});
+
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && state.filterOpen){ state.filterOpen = false; render(); }
+});
+
+document.querySelector(".controls").addEventListener("click", e => {
+  const el = e.target.closest("[data-control]");
+  if (!el) return;
+  const c = el.dataset.control;
+  if (c === "lang") state.lang = state.lang === "fr" ? "en" : "fr";
+  if (c === "xl") state.xl = !state.xl;
+  if (c === "reset"){
+    Object.assign(state, {scenario:"normal", view:"launch", stack:[], scope:"all", filter:"all", filterOpen:false, panelOpen:false, recorded:{}, away:false, toast:""});
+    document.getElementById("scenario").value = "normal";
+  }
+  render();
+});
+
+document.getElementById("scenario").addEventListener("change", e => {
+  state.scenario = e.target.value;
+  state.recorded = {};
+  state.toast = "";
+  if (state.view === "launch") state.view = "care";
+  render();
+});
+
+render();
+</script>
+</body>
+</html>
