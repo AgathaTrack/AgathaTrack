@@ -33,6 +33,7 @@ Design artifact for [#2977](https://github.com/AgathaTrack/AgathaTrack/issues/29
 
 ## Layout decisions
 
+- **Report is scoped to one pet.** From **Tous**, **Rapport** opens a chooser of pets (no household export); muted pets are listed as unavailable. From a selected pet, **Rapport : {pet}** emits that pet’s report only.
 - **Dock is persistent and outside the scroll area.** Filter, pets and summary scroll with the list; the dock never scrolls away.
 - **Summary counts respect scope, not the filter.** Filtering changes only the list; the summary keeps the underlying counts, which the panel explains.
 - **Muted items are recordable but not counted.** A muted pet or muted item shows *En sourdine* and keeps its record action; it is excluded from overdue and upcoming totals.
@@ -60,8 +61,9 @@ Scenarios switch the same fixtures: *no pets* (add-pet prompt only), *no care pl
 
 ## Accessibility behaviour observed
 
-- **Focus order** follows the visual order: Profil, pet chips (Tous, then each pet), summary toggle, filter, list actions, suggestion, dock. Focus is restored to the same control after each re-render. Escape closes the filter options.
+- **Focus order** follows the visual order: Profil, pet chips (Tous, then each pet), summary toggle, filter, list actions, suggestion, dock. After an action, focus stays on the same control when it still exists; otherwise it moves to the control that replaces it (record → dock record action, or the first pet chip when none is left; open → Profil; Escape → filter toggle). Focus never falls to the document body. Escape closes the filter options.
 - **Focus ring:** a 3 px outline in `landingPlum` with a 6 px halo from `boundaryFocusRing`.
+- **Pet chips** expose their name and tag together (for example “Poppy, Partagé”), so ownership and muted state are announced.
 - **Tap targets:** every button is at least 44 px tall at default text (checked with Playwright).
 - **Tap independent of drag:** no action needs a drag; the pet row can be swiped, but each chip is a button.
 - **Larger text (200 %):** the frame keeps its 375×667 size and text reflows. The header wraps (Profil drops to its own line), the summary wraps, the filter label wraps, and each list row stacks its status under the title. Long names wrap inside rows and truncate with an accessible name in pet chips.
@@ -78,7 +80,8 @@ Scenarios switch the same fixtures: *no pets* (add-pet prompt only), *no care pl
 
 ## Verification
 
-- Flow test in Chromium: launch → record → counts update; overdue filter with no matches; scope and filter reset; panel open and close; profile → manage → back; away on/off; scoped report toast; all seven scenarios render with no console errors.
+- Flow test in Chromium: launch → record → counts update; overdue filter with no matches; scope and filter reset; panel open and close; profile → manage → back; away on/off; report chooser from All and scoped report toast; all seven scenarios render with no console errors.
+- Focus after open, report, record, Escape and scope change checked: each lands on a real control.
 - No external requests in the page (checked by recording every request).
 - Keyboard: Tab order checked from Profil through the scope row.
 - Tap targets: all buttons ≥ 44 px at default text.

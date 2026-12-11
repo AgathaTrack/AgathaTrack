@@ -152,6 +152,7 @@ details p{font-size:.9em;margin:.2em 0 .6em}
 /* ---------- Strings (FR primary, EN review) ---------- */
 const STR = {
   fr: {
+    reportPickTitle:"Choisir un animal pour le rapport", reportPickNote:"Un rapport couvre un seul animal : il n’y a pas d’export du foyer.", cancel:"Annuler",
     back:"Retour", profile:"Profil", open:"Ouvrir", welcome:"Bienvenue",
     launchText:"Les soins du jour de vos animaux, en un coup d’œil.",
     pets:"Animaux", all:"Tous", summary:"{o} en retard · {u} à venir", panel:"Résumé",
@@ -182,6 +183,7 @@ const STR = {
     dueFmt:(d)=>"Prévu le "+d+" déc."
   },
   en: {
+    reportPickTitle:"Choose a pet for the report", reportPickNote:"A report covers one pet; there is no household export.", cancel:"Cancel",
     back:"Back", profile:"Profile", open:"Open", welcome:"Welcome",
     launchText:"Your pets’ care for today, at a glance.",
     pets:"Pets", all:"All", summary:"{o} overdue · {u} upcoming", panel:"Summary",
@@ -247,7 +249,7 @@ const state = {
   lang:"fr", xl:false, scenario:"normal",
   view:"launch", stack:[],
   scope:"all", filter:"all", filterOpen:false, panelOpen:false,
-  recorded:{}, away:false, toast:"", lastKey:null
+  recorded:{}, away:false, toast:"", lastKey:null, fallbackKey:null, focusNext:false, reportPicker:false
 };
 
 const app = document.getElementById("app");
@@ -321,7 +323,7 @@ function header(){
 
 function petSwitch(pets){
   const chip = (id, label, role) => '<li><button type="button" data-action="scope" data-id="' + id + '" data-key="scope-' + id +
-    '" aria-pressed="' + (state.scope === id) + '"' + (label.full ? ' aria-label="' + esc(label.full) + '"' : "") + '>' +
+    '" aria-pressed="' + (state.scope === id) + '"' + (label.full ? ' aria-label="' + esc(label.full + (role ? ", " + role : "")) + '"' : "") + '>' +
     '<span class="pn">' + label.text + '</span>' + (role ? '<span class="tag">' + role + '</span>' : "") + '</button></li>';
   let html = chip("all", {text: t("all")}, "");
   pets.forEach(p => {
@@ -397,7 +399,18 @@ function careView(){
   if (sc === "loading") return html + petSwitch(pets) + '<section class="skeleton" aria-busy="true" aria-live="polite"><p>' + t("loading") + '</p><div class="bar"></div><div class="bar short"></div></section>';
   if (sc === "error") return html + petSwitch(pets) + '<section class="error" role="alert"><p>' + t("errorTitle") + '</p><button class="primary" type="button" data-action="retry" data-key="retry">' + t("retry") + '</button></section>';
   const c = counts(pets);
-  return html + petSwitch(pets) + summaryBlock(c) + filterBlock() + listBlock(pets, c) + suggestionBlock(pets);
+  return html + petSwitch(pets) + (state.reportPicker ? pickerBlock(pets) : "") + summaryBlock(c) + filterBlock() + listBlock(pets, c) + suggestionBlock(pets);
+}
+
+function pickerBlock(pets){
+  const opts = pets.map(p => {
+    const ok = !p.muted;
+    return '<li><button type="button" class="wide" data-action="reportPick" data-id="' + p.id + '" data-key="pick-' + p.id + '"' +
+      (ok ? "" : " disabled") + '>' + esc(p.name) + (ok ? "" : " — " + t("badgeMuted")) + '</button></li>';
+  }).join("");
+  return '<section class="card" role="group" aria-label="' + t("reportPickTitle") + '"><p><strong>' + t("reportPickTitle") +
+    '</strong></p><p>' + t("reportPickNote") + '</p><ul class="manage">' + opts + '</ul>' +
+    '<button type="button" data-action="report" data-key="pick-cancel">' + t("cancel") + '</button></section>';
 }
 
 function dock(){
@@ -406,7 +419,7 @@ function dock(){
     return '<div class="dock"><button class="primary wide" type="button" data-action="addPet" data-key="dock-add">' + t("addPet") + '</button></div>';
   }
   const next = (state.scenario === "loading" || state.scenario === "error") ? null : nextOverdue(pets);
-  const reportLabel = state.scope === "all" ? t("reportAll") : t("reportFor", {n: scopeName()});
+  const reportLabel = state.scope === "all" ? t("report") : t("reportFor", {n: scopeName()});
   return '<div class="dock" role="toolbar" aria-label="' + t("dockLabel") + '">' +
     '<button class="primary" type="button" data-action="recordNext" data-key="dock-rec"' + (next ? "" : " disabled") + '>' +
     (next ? t("recordNext") : t("recordNone")) + '</button>' +
@@ -454,10 +467,13 @@ function render(){
     toast +
     (state.view === "care" ? dock() : "") +
     '<div class="nb" aria-hidden="true"><span class="home"></span></div>';
-  if (state.lastKey){
-    const el = app.querySelector('[data-key="' + state.lastKey + '"]');
-    if (el) el.focus({preventScroll:true});
-    state.lastKey = null;
+  if (state.focusNext){
+    const keys = [state.lastKey, state.fallbackKey].filter(Boolean);
+    let target = null;
+    for (const k of keys){ if (!target) target = app.querySelector('[data-key="' + k + '"]:not([disabled])'); }
+    if (!target) target = app.querySelector(".scroll button:not([disabled])") || app.querySelector(".top button");
+    if (target) target.focus({preventScroll:true});
+    state.focusNext = false; state.lastKey = null; state.fallbackKey = null;
   }
   document.getElementById("lang-btn").textContent = state.lang === "fr" ? "English" : "Français";
   const xlBtn = document.getElementById("xl-btn");
@@ -480,7 +496,7 @@ const ACTIONS = {
   go(d){ state.stack.push(state.view); state.view = d.to; },
   back(){ state.view = state.stack.pop() || "care"; },
   backToCare(){ state.view = "care"; state.stack = []; },
-  scope(d){ state.scope = d.id; state.filterOpen = false; },
+  scope(d){ state.scope = d.id; state.filterOpen = false; state.reportPicker = false; },
   panel(){ state.panelOpen = !state.panelOpen; },
   filterToggle(){ state.filterOpen = !state.filterOpen; },
   filter(d){ state.filter = d.value; state.filterOpen = false; },
@@ -488,11 +504,17 @@ const ACTIONS = {
   recordNext(){ const n = nextOverdue(petsFor(state.scenario)); if (n) recordItem(n.item.id); },
   away(){ state.stack.push(state.view); state.view = "away"; },
   toggleAway(){ state.away = !state.away; },
-  report(){ state.toast = STR[state.lang].toastReport.replace("{p}", state.scope === "all" ? STR[state.lang].allPets : petById(state.scope).name); },
+  report(){
+    if (state.scope === "all"){ state.reportPicker = !state.reportPicker; state.toast = ""; return; }
+    state.toast = STR[state.lang].toastReport.replace("{p}", petById(state.scope).name);
+  },
+  reportPick(d){ state.scope = d.id; state.reportPicker = false; state.toast = STR[state.lang].toastReport.replace("{p}", petById(d.id).name); },
   addPet(){ state.toast = STR[state.lang].toastAddPet; },
   retry(){ state.scenario = "normal"; document.getElementById("scenario").value = "normal"; }
 };
-const KEEP_TOAST = ["record", "recordNext", "report", "addPet"];
+const KEEP_TOAST = ["record", "recordNext", "report", "reportPick", "addPet"];
+/* Focus fallback when the control that was used is replaced by the action. */
+const FALLBACK = {record:"dock-rec", recordNext:"dock-rec", filter:"filter", filterToggle:"filter", open:"profile", go:"back", back:"profile", backToCare:"profile", retry:"scope-all", toggleAway:"toggle-away", away:"back", addPet:"dock-add", report:"dock-report", reportPick:"dock-report", scope:"scope-all", panel:"panel"};
 
 app.addEventListener("click", e => {
   const el = e.target.closest("[data-action]");
@@ -500,12 +522,14 @@ app.addEventListener("click", e => {
   const action = el.dataset.action;
   if (!KEEP_TOAST.includes(action)) state.toast = "";
   state.lastKey = el.dataset.key || null;
+  state.fallbackKey = FALLBACK[action] || null;
+  state.focusNext = true;
   ACTIONS[action](el.dataset);
   render();
 });
 
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape" && state.filterOpen){ state.filterOpen = false; render(); }
+  if (e.key === "Escape" && state.filterOpen){ state.filterOpen = false; state.lastKey = "filter"; state.focusNext = true; render(); }
 });
 
 document.querySelector(".controls").addEventListener("click", e => {
@@ -515,7 +539,7 @@ document.querySelector(".controls").addEventListener("click", e => {
   if (c === "lang") state.lang = state.lang === "fr" ? "en" : "fr";
   if (c === "xl") state.xl = !state.xl;
   if (c === "reset"){
-    Object.assign(state, {scenario:"normal", view:"launch", stack:[], scope:"all", filter:"all", filterOpen:false, panelOpen:false, recorded:{}, away:false, toast:""});
+    Object.assign(state, {scenario:"normal", view:"launch", stack:[], scope:"all", filter:"all", filterOpen:false, panelOpen:false, recorded:{}, away:false, toast:"", reportPicker:false, focusNext:false});
     document.getElementById("scenario").value = "normal";
   }
   render();
