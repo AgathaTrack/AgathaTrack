@@ -2,7 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/contracts/care_scope_contract.dart';
 import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
 
-Pet _pet(String id, {String name = 'Pet', DateTime? createdAt, bool passedAway = false}) {
+Pet _pet(
+  String id, {
+  String name = 'Pet',
+  DateTime? createdAt,
+  bool passedAway = false,
+}) {
   return Pet(
     id: id,
     name: name,
@@ -70,16 +75,19 @@ void main() {
       expect(outcome.seededListFilter, {'a', 'c'});
     });
 
-    test('a multi-ID link with one survivor keeps All and a one-pet filter', () {
-      final outcome = resolveCareScopeLink(
-        requestedIds: {'a', 'zzz'},
-        eligiblePetIds: eligible,
-        eligibleLoaded: true,
-      );
+    test(
+      'a multi-ID link with one survivor keeps All and a one-pet filter',
+      () {
+        final outcome = resolveCareScopeLink(
+          requestedIds: {'a', 'zzz'},
+          eligiblePetIds: eligible,
+          eligibleLoaded: true,
+        );
 
-      expect(outcome.scope, const CareScope.all());
-      expect(outcome.seededListFilter, {'a'});
-    });
+        expect(outcome.scope, const CareScope.all());
+        expect(outcome.seededListFilter, {'a'});
+      },
+    );
 
     test('an invalid-only link falls back to All without a seed', () {
       final outcome = resolveCareScopeLink(
@@ -92,16 +100,19 @@ void main() {
       expect(outcome.seededListFilter, isEmpty);
     });
 
-    test('an invalid-only link does not replace a still-valid local selection', () {
-      final outcome = resolveCareScopeLink(
-        requestedIds: {'zzz'},
-        eligiblePetIds: eligible,
-        eligibleLoaded: true,
-        localScope: const CareScope.pet('c'),
-      );
+    test(
+      'an invalid-only link does not replace a still-valid local selection',
+      () {
+        final outcome = resolveCareScopeLink(
+          requestedIds: {'zzz'},
+          eligiblePetIds: eligible,
+          eligibleLoaded: true,
+          localScope: const CareScope.pet('c'),
+        );
 
-      expect(outcome.scope, const CareScope.pet('c'));
-    });
+        expect(outcome.scope, const CareScope.pet('c'));
+      },
+    );
   });
 
   group('reconcileCareScope', () {
@@ -137,15 +148,18 @@ void main() {
   });
 
   group('orderedCareEligiblePets', () {
-    test('orders by creation date, then name, then ID, and drops passed-away pets', () {
-      final pets = orderedCareEligiblePets([
-        _pet('z', name: 'Zed', createdAt: DateTime(2024, 1, 2)),
-        _pet('y', name: 'Ada', createdAt: DateTime(2024, 1, 1)),
-        _pet('x', passedAway: true, createdAt: DateTime(2023, 1, 1)),
-        _pet('w', name: 'Ada', createdAt: DateTime(2024, 1, 1)),
-      ]);
+    test(
+      'orders by creation date, then name, then ID, and drops passed-away pets',
+      () {
+        final pets = orderedCareEligiblePets([
+          _pet('z', name: 'Zed', createdAt: DateTime(2024, 1, 2)),
+          _pet('y', name: 'Ada', createdAt: DateTime(2024, 1, 1)),
+          _pet('x', passedAway: true, createdAt: DateTime(2023, 1, 1)),
+          _pet('w', name: 'Ada', createdAt: DateTime(2024, 1, 1)),
+        ]);
 
-      expect(pets.map((p) => p.id).toList(), ['w', 'y', 'z']);
-    });
+        expect(pets.map((p) => p.id).toList(), ['w', 'y', 'z']);
+      },
+    );
   });
 }

@@ -103,7 +103,10 @@ CarePetStatus carePetStatusFor<T>(
   final units = careAttentionForItems(items, scheduleOf, elapsed: elapsed);
   if (units.overdue > 0) return CarePetStatus.overdue;
   if (units.dueToday > 0) return CarePetStatus.dueToday;
-  final schedules = items.map(scheduleOf).whereType<CareItemSchedule>().toList();
+  final schedules = items
+      .map(scheduleOf)
+      .whereType<CareItemSchedule>()
+      .toList();
   if (schedules.any((s) => s.isActive)) return CarePetStatus.upToDate;
   if (schedules.any((s) => s.isPaused)) return CarePetStatus.pausedOnly;
   return CarePetStatus.noCarePlanned;

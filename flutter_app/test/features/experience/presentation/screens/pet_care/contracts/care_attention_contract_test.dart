@@ -35,29 +35,52 @@ void main() {
       expect(household.units, const CareAttentionUnits(overdue: 1));
     });
 
-    test('a muted pet with attention is counted once in mutedOmittedPetCount', () {
-      final household = _household(
-        [
-          scheduledEntry(id: 'a', name: 'Flea', petId: 'pet-a', dueInDays: -1),
-          scheduledEntry(id: 'a2', name: 'Worm', petId: 'pet-a', dueInDays: 0),
-        ],
-        eligible: {'pet-a'},
-        muted: {'pet-a'},
-      );
+    test(
+      'a muted pet with attention is counted once in mutedOmittedPetCount',
+      () {
+        final household = _household(
+          [
+            scheduledEntry(
+              id: 'a',
+              name: 'Flea',
+              petId: 'pet-a',
+              dueInDays: -1,
+            ),
+            scheduledEntry(
+              id: 'a2',
+              name: 'Worm',
+              petId: 'pet-a',
+              dueInDays: 0,
+            ),
+          ],
+          eligible: {'pet-a'},
+          muted: {'pet-a'},
+        );
 
-      expect(household.units.isEmpty, isTrue);
-      expect(household.mutedOmittedPetCount, 1);
-    });
+        expect(household.units.isEmpty, isTrue);
+        expect(household.mutedOmittedPetCount, 1);
+      },
+    );
 
-    test('a muted pet without attention does not increment the omitted count', () {
-      final household = _household(
-        [scheduledEntry(id: 'up', name: 'Groom', petId: 'pet-m', dueInDays: 14)],
-        eligible: {'pet-m'},
-        muted: {'pet-m'},
-      );
+    test(
+      'a muted pet without attention does not increment the omitted count',
+      () {
+        final household = _household(
+          [
+            scheduledEntry(
+              id: 'up',
+              name: 'Groom',
+              petId: 'pet-m',
+              dueInDays: 14,
+            ),
+          ],
+          eligible: {'pet-m'},
+          muted: {'pet-m'},
+        );
 
-      expect(household.mutedOmittedPetCount, 0);
-    });
+        expect(household.mutedOmittedPetCount, 0);
+      },
+    );
 
     test('zero total with omitted attention is distinct from all-clear', () {
       final household = _household(

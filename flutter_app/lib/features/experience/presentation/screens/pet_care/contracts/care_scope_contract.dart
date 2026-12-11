@@ -67,7 +67,10 @@ List<Pet> orderedCareEligiblePets(Iterable<Pet> shellPets) {
 /// Result of resolving a `?pet=` link. [scope] is null while the eligible pet
 /// list has not loaded successfully, so nothing is decided yet.
 class CareScopeLinkOutcome {
-  const CareScopeLinkOutcome({required this.scope, this.seededListFilter = const {}});
+  const CareScopeLinkOutcome({
+    required this.scope,
+    this.seededListFilter = const {},
+  });
 
   const CareScopeLinkOutcome.pending()
     : scope = null,

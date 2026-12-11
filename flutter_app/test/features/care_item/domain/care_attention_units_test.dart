@@ -88,13 +88,10 @@ void main() {
   group('careAttentionForSchedule (Fixed-schedule stacks, D-CIE-034)', () {
     test('a due-only stack counts exactly one due-today unit', () {
       final units = careAttentionForSchedule(
-        _schedule(
-          [
-            _slot('s1', status: CareOccurrenceStatus.due),
-            _slot('s2', status: CareOccurrenceStatus.due),
-          ],
-          fixed: true,
-        ),
+        _schedule([
+          _slot('s1', status: CareOccurrenceStatus.due),
+          _slot('s2', status: CareOccurrenceStatus.due),
+        ], fixed: true),
       );
 
       expect(units, const CareAttentionUnits(dueToday: 1));
@@ -104,14 +101,15 @@ void main() {
       'a mixed stack with a later-today slot is one overdue unit, not two',
       () {
         final units = careAttentionForSchedule(
-          _schedule(
-            [
-              _slot('o', status: CareOccurrenceStatus.overdue, time: '07:00'),
-              _slot('d', status: CareOccurrenceStatus.due),
-              _slot('later', status: CareOccurrenceStatus.comingUp, time: '20:00'),
-            ],
-            fixed: true,
-          ),
+          _schedule([
+            _slot('o', status: CareOccurrenceStatus.overdue, time: '07:00'),
+            _slot('d', status: CareOccurrenceStatus.due),
+            _slot(
+              'later',
+              status: CareOccurrenceStatus.comingUp,
+              time: '20:00',
+            ),
+          ], fixed: true),
         );
 
         expect(units, const CareAttentionUnits(overdue: 1));
