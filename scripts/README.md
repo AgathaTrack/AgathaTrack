@@ -25,6 +25,7 @@ Supported entry points for documentation validation, PR babysitting, and local p
 |------|--------|-----------------|--------------|---------|
 | Changed-files verify | `./scripts/pre-push-changed.sh` | Read-only local gates subset | Run before any push | [AGENTS.md](/AGENTS.md) |
 | Full verify (release) | `./scripts/pre-push.sh` | Read-only full local gate suite | Before integration → `main` release PR | [CONTRIBUTING.md](/CONTRIBUTING.md) |
+| Full verify, resumable | `./scripts/pre-push.sh --resume` · `--stage NAME` · `--status` · `--list-stages` | Each stage is its own process; `--resume` skips stages already passed on this commit and tree; `--status` reports a run whose process died | After a sandbox restart or a killed run | [docs/agent-efficiency/pr-review-cost-efficiency.md](/docs/agent-efficiency/pr-review-cost-efficiency.md) |
 
 ## Related canonical docs
 
