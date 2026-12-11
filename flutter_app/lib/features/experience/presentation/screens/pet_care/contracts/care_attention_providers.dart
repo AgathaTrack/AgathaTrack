@@ -74,14 +74,17 @@ CareAttentionSnapshot buildCareAttentionSnapshot({
   if (failed) return const CareAttentionUnavailable();
 
   final shellPets = PetListController().guardianShellPets(pets);
+  // Passed-away pets are excluded here, so their care never reaches the
+  // household aggregate or the badge (#2974, Copilot review). The household
+  // works from the same eligible set as the selector.
   final eligible = orderedCareEligiblePets(shellPets);
-  final shellIds = shellPets.map((pet) => pet.id).toSet();
+  final eligibleIds = eligible.map((pet) => pet.id).toSet();
 
   // Default list filters for the household view (same as the list's defaults).
   const defaultFilters = PetCareGlobalEventsFilters();
   final visible = filterPetCareGlobalEvents(
     entries,
-    shellPets,
+    eligible,
     defaultFilters,
     histories,
   );
@@ -90,7 +93,7 @@ CareAttentionSnapshot buildCareAttentionSnapshot({
     items: visible,
     scheduleOf: (e) => e.schedule,
     petIdOf: (e) => e.petId,
-    eligiblePetIds: shellIds,
+    eligiblePetIds: eligibleIds,
     mutedPetIds: mutedPetIds,
     elapsed: elapsed,
   );
@@ -122,33 +125,34 @@ CareAttentionSnapshot buildCareAttentionSnapshot({
 /// Builds the attention snapshot from pets, care entries, histories and mute
 /// preferences. Gating matches the Care nav badge it replaces. Watches the
 /// attention clock and refetch rule, so it advances like the Care list.
-final careAttentionSnapshotProvider = Provider<CareAttentionSnapshot>((ref) {
-  ref.watch(careAttentionRefreshProvider);
-  final now = ref.watch(careAttentionNowProvider).valueOrNull ?? DateTime.now();
-  final readAt = ref.watch(careAttentionReadAtProvider);
+final careAttentionSnapshotProvider =
+    Provider.autoDispose<CareAttentionSnapshot>((ref) {
+      ref.watch(careAttentionRefreshProvider);
+      final now = ref.watch(careAttentionNowProvider);
+      final readAt = ref.watch(careAttentionReadAtProvider);
 
-  final petsAsync = ref.watch(petListProvider);
-  final entriesAsync = ref.watch(healthEntriesNotifierProvider);
-  final historiesAsync = ref.watch(guardianGlobalEventHistoriesProvider);
-  final prefsAsync = ref.watch(notificationPreferencesProvider);
+      final petsAsync = ref.watch(petListProvider);
+      final entriesAsync = ref.watch(healthEntriesNotifierProvider);
+      final historiesAsync = ref.watch(guardianGlobalEventHistoriesProvider);
+      final prefsAsync = ref.watch(notificationPreferencesProvider);
 
-  // Mute preferences gate the read too: without them a muted pet could count
-  // toward the household total. Loading with no value is never resolved.
-  return buildCareAttentionSnapshot(
-    loading:
-        petsAsync.isLoading ||
-        entriesAsync.isLoading ||
-        historiesAsync.isLoading ||
-        (prefsAsync.isLoading && !prefsAsync.hasValue),
-    failed:
-        petsAsync.hasError ||
-        entriesAsync.hasError ||
-        historiesAsync.hasError ||
-        prefsAsync.hasError,
-    pets: petsAsync.valueOrNull ?? const [],
-    entries: entriesAsync.valueOrNull ?? const [],
-    histories: historiesAsync.valueOrNull ?? const {},
-    mutedPetIds: prefsAsync.valueOrNull?.mutedPetIds.toSet() ?? <String>{},
-    elapsed: now.difference(readAt),
-  );
-});
+      // Mute preferences gate the read too: without them a muted pet could count
+      // toward the household total. Loading with no value is never resolved.
+      return buildCareAttentionSnapshot(
+        loading:
+            petsAsync.isLoading ||
+            entriesAsync.isLoading ||
+            historiesAsync.isLoading ||
+            (prefsAsync.isLoading && !prefsAsync.hasValue),
+        failed:
+            petsAsync.hasError ||
+            entriesAsync.hasError ||
+            historiesAsync.hasError ||
+            prefsAsync.hasError,
+        pets: petsAsync.valueOrNull ?? const [],
+        entries: entriesAsync.valueOrNull ?? const [],
+        histories: historiesAsync.valueOrNull ?? const {},
+        mutedPetIds: prefsAsync.valueOrNull?.mutedPetIds.toSet() ?? <String>{},
+        elapsed: now.difference(readAt),
+      );
+    });

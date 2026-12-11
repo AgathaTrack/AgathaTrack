@@ -18,7 +18,29 @@ final careScopeAccountIdProvider = Provider<String?>(
   (ref) => ref.watch(authProvider).user?.id,
 );
 
-/// Why the scope changed. Carried on [CareScopeChange] for analytics and tests.
+/// Counts authenticated session boundaries. It advances on every change of the
+/// signed-in user id, read from [authProvider] directly.
+///
+/// The listener must sit on [authProvider] and not on the derived
+/// [careScopeAccountIdProvider]: a derived provider is re-evaluated only on read,
+/// so a sign-out followed by a sign-in to the same account with no read in
+/// between would look like no change. [authProvider] notifies on every state
+/// assignment, so both transitions are counted. That includes sign-out (to
+/// `null`) and a later sign-in to the same account (#2974, Copilot review).
+class CareScopeSessionEpoch extends Notifier<int> {
+  @override
+  int build() {
+    ref.listen<AuthState>(authProvider, (previous, next) {
+      if (previous?.user?.id != next.user?.id) state = state + 1;
+    });
+    return 0;
+  }
+}
+
+final careScopeSessionEpochProvider =
+    NotifierProvider<CareScopeSessionEpoch, int>(CareScopeSessionEpoch.new);
+
+/// Why the scope changed.
 enum CareScopeChangeSource {
   /// A `?pet=` link resolved on route entry.
   link,
@@ -48,20 +70,31 @@ class CareScopeChange {
   final CareScope? from;
   final CareScope to;
   final CareScopeChangeSource source;
-
-  @override
-  String toString() =>
-      'CareScopeChange(from: $from, to: $to, source: ${source.name})';
 }
 
 /// The Care-origin return state. Captured before leaving Care for a profile or
 /// record, and restored on an in-session return. A restore never reseeds a
 /// linked list filter that was cleared in the route entry.
+///
+/// It is bound to the account and session that captured it. A restore into any
+/// other account or session is refused. That includes sign-out followed by a
+/// sign-in to the same account.
 class CareReturnState {
-  const CareReturnState({required this.scope, this.linkedSeedConsumed = false});
+  const CareReturnState({
+    required this.scope,
+    required this.accountId,
+    required this.sessionEpoch,
+    this.linkedSeedConsumed = false,
+  });
 
   /// The resolved scope, including All with a one-pet list filter.
   final CareScope scope;
+
+  /// Account that captured the state.
+  final String accountId;
+
+  /// Session that captured the state. See [CareScopeSessionEpoch].
+  final int sessionEpoch;
 
   /// True once the linked list filter was cleared in this route entry.
   final bool linkedSeedConsumed;
@@ -73,6 +106,7 @@ class CareScopeState {
     this.scope,
     this.linkedSeedConsumed = false,
     this.accountId,
+    this.sessionEpoch = 0,
   });
 
   /// Null until a link or selection resolves the scope.
@@ -83,16 +117,28 @@ class CareScopeState {
 
   /// Account this state belongs to. A different account gets a fresh state.
   final String? accountId;
+
+  /// Session this state belongs to. See [CareScopeSessionEpoch].
+  final int sessionEpoch;
+
+  CareScopeState _copy({CareScope? scope, bool? linkedSeedConsumed}) =>
+      CareScopeState(
+        scope: scope ?? this.scope,
+        linkedSeedConsumed: linkedSeedConsumed ?? this.linkedSeedConsumed,
+        accountId: accountId,
+        sessionEpoch: sessionEpoch,
+      );
 }
 
-/// Route-local scope controller. Rebuilds on account change, which clears the
-/// previous account's scope. Scope changes are returned as [CareScopeChange]
-/// events; no-op changes return null.
+/// Route-local scope controller. Rebuilds when the account or session changes,
+/// which clears the previous scope. Scope changes are returned as
+/// [CareScopeChange] events; no-op changes return null.
 class CareScopeController extends Notifier<CareScopeState> {
   @override
   CareScopeState build() {
     final accountId = ref.watch(careScopeAccountIdProvider);
-    return CareScopeState(accountId: accountId);
+    final sessionEpoch = ref.watch(careScopeSessionEpochProvider);
+    return CareScopeState(accountId: accountId, sessionEpoch: sessionEpoch);
   }
 
   /// Starts a route entry from a resolved `?pet=` link. Resets the linked-seed
@@ -109,7 +155,11 @@ class CareScopeController extends Notifier<CareScopeState> {
         ? CareScope.all(listFilter: outcome.seededListFilter)
         : resolved;
     final previous = state.scope;
-    state = CareScopeState(scope: next, accountId: state.accountId);
+    state = CareScopeState(
+      scope: next,
+      accountId: state.accountId,
+      sessionEpoch: state.sessionEpoch,
+    );
     return _event(previous, next, CareScopeChangeSource.link);
   }
 
@@ -133,13 +183,9 @@ class CareScopeController extends Notifier<CareScopeState> {
   CareScopeChange? clearLinkedListFilter() {
     final current = state.scope;
     if (current == null || current.kind != CareScopeKind.all) return null;
-    final previous = current;
-    state = CareScopeState(
-      scope: CareScope.all(),
-      linkedSeedConsumed: true,
-      accountId: state.accountId,
-    );
-    return _event(previous, state.scope!, CareScopeChangeSource.linkCleared);
+    final next = CareScope.all();
+    state = state._copy(scope: next, linkedSeedConsumed: true);
+    return _event(current, next, CareScopeChangeSource.linkCleared);
   }
 
   /// Applies the post-refresh rule: falls back to All and drops inaccessible
@@ -158,33 +204,51 @@ class CareScopeController extends Notifier<CareScopeState> {
     return _set(next, CareScopeChangeSource.reconcile);
   }
 
-  /// Captures the return state before leaving Care. Null while unresolved.
+  /// Captures the return state before leaving Care. Null while unresolved, while
+  /// signed out, or when the held scope belongs to an earlier session.
   CareReturnState? captureReturn() {
     final scope = state.scope;
-    if (scope == null) return null;
+    final accountId = ref.read(careScopeAccountIdProvider);
+    final sessionEpoch = ref.read(careScopeSessionEpochProvider);
+    if (scope == null || accountId == null) return null;
+    if (state.accountId != accountId || state.sessionEpoch != sessionEpoch) {
+      return null;
+    }
     return CareReturnState(
       scope: scope,
+      accountId: accountId,
+      sessionEpoch: sessionEpoch,
       linkedSeedConsumed: state.linkedSeedConsumed,
     );
   }
 
-  /// Restores a captured return state. Does not reseed a linked filter.
-  void restoreReturn(CareReturnState saved) {
+  /// Restores a captured return state without reseeding a linked filter.
+  ///
+  /// Returns false, and changes nothing, unless [saved] was captured in the
+  /// current account and session. The live account and epoch are read here, not
+  /// the cached [state], so a stale state from before a sign-out or an account
+  /// switch is discarded.
+  bool restoreReturn(CareReturnState saved) {
+    final accountId = ref.read(careScopeAccountIdProvider);
+    final sessionEpoch = ref.read(careScopeSessionEpochProvider);
+    if (accountId == null ||
+        saved.accountId != accountId ||
+        saved.sessionEpoch != sessionEpoch) {
+      return false;
+    }
     state = CareScopeState(
       scope: saved.scope,
       linkedSeedConsumed: saved.linkedSeedConsumed,
-      accountId: state.accountId,
+      accountId: accountId,
+      sessionEpoch: sessionEpoch,
     );
+    return true;
   }
 
   CareScopeChange? _set(CareScope next, CareScopeChangeSource source) {
     final previous = state.scope;
     if (previous == next) return null;
-    state = CareScopeState(
-      scope: next,
-      linkedSeedConsumed: state.linkedSeedConsumed,
-      accountId: state.accountId,
-    );
+    state = state._copy(scope: next);
     return _event(previous, next, source);
   }
 

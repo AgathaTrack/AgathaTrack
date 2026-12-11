@@ -7,7 +7,7 @@ import 'contracts/care_attention_providers.dart';
 /// omitted. Reads the shared [careAttentionSnapshotProvider]. Loading and
 /// unavailable read as 0 here; the badge styling is unchanged (plum on white),
 /// see `tokens.md` §Care navigation attention badge.
-final careActionsAttentionCountProvider = Provider<int>((ref) {
+final careActionsAttentionCountProvider = Provider.autoDispose<int>((ref) {
   final snapshot = ref.watch(careAttentionSnapshotProvider);
   return switch (snapshot) {
     CareAttentionResolved(:final household) => household.units.total,

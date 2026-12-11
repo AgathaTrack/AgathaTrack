@@ -1,20 +1,29 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pet_profile_app/features/auth/auth.dart';
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/contracts/care_scope_contract.dart';
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/contracts/care_scope_state.dart';
 
-final _accountProvider = StateProvider<String?>((ref) => 'account-1');
+import '../../../../../../helpers/fakes.dart';
 
 ProviderContainer _container() {
   final container = ProviderContainer(
-    overrides: [
-      careScopeAccountIdProvider.overrideWith(
-        (ref) => ref.watch(_accountProvider),
-      ),
-    ],
+    overrides: [authProvider.overrideWith((ref) => FakeAuthNotifier())],
   );
   addTearDown(container.dispose);
+  _setUser(container, 'account-1');
+  // Bind the scope and session epoch before any transition, as the Care route
+  // does on entry.
+  container.read(careScopeControllerProvider);
   return container;
+}
+
+/// Drives the real auth state, as sign-in and sign-out do in the app.
+void _setUser(ProviderContainer container, String? id, {String? token}) {
+  container.read(authProvider.notifier).state = AuthState(
+    user: id == null ? null : AuthUser(id: id, email: '$id@example.test'),
+    accessToken: id == null ? null : token,
+  );
 }
 
 CareScopeController _controller(ProviderContainer container) =>
@@ -124,7 +133,7 @@ void main() {
     );
     controller.clearLinkedListFilter();
 
-    container.read(_accountProvider.notifier).state = 'account-2';
+    _setUser(container, 'account-2');
 
     expect(_state(container).scope, isNull);
     expect(_state(container).linkedSeedConsumed, isFalse);
@@ -135,7 +144,7 @@ void main() {
     final container = _container();
     _controller(container).select(const CareScope.pet('pet-a'));
 
-    container.read(_accountProvider.notifier).state = null;
+    _setUser(container, null);
 
     expect(_state(container).scope, isNull);
     expect(_state(container).accountId, isNull);
@@ -173,5 +182,88 @@ void main() {
     final container = _container();
 
     expect(_controller(container).captureReturn(), isNull);
+  });
+
+  group('return state is bound to the authenticated session (Copilot, #2974)', () {
+    void enterAll(ProviderContainer container) {
+      _controller(container).enterFromLink(
+        resolveCareScopeLink(
+          requestedIds: {'pet-a', 'pet-b'},
+          eligiblePetIds: const ['pet-a', 'pet-b'],
+          eligibleLoaded: true,
+        ),
+      );
+    }
+
+    test('a return captured in the same session restores', () {
+      final container = _container();
+      enterAll(container);
+      final saved = _controller(container).captureReturn()!;
+
+      expect(_controller(container).restoreReturn(saved), isTrue);
+      expect(_state(container).scope?.listFilter, {'pet-a', 'pet-b'});
+    });
+
+    test('a token refresh for the same user keeps the session', () {
+      final container = _container();
+      enterAll(container);
+      final saved = _controller(container).captureReturn()!;
+
+      _setUser(container, 'account-1', token: 'refreshed-token');
+
+      expect(_controller(container).restoreReturn(saved), isTrue);
+    });
+
+    test(
+      'a return from before sign-out is refused after signing in to the same account',
+      () {
+        final container = _container();
+        enterAll(container);
+        final saved = _controller(container).captureReturn()!;
+
+        // No read happens between the two transitions, which is the case a
+        // derived-provider listener would miss.
+        _setUser(container, null);
+        _setUser(container, 'account-1');
+
+        expect(_controller(container).restoreReturn(saved), isFalse);
+        expect(_state(container).scope, isNull);
+        expect(_state(container).linkedSeedConsumed, isFalse);
+      },
+    );
+
+    test(
+      'a return from another account is refused and leaves the new account empty',
+      () {
+        final container = _container();
+        enterAll(container);
+        final saved = _controller(container).captureReturn()!;
+
+        _setUser(container, 'account-2');
+
+        expect(_controller(container).restoreReturn(saved), isFalse);
+        expect(_state(container).scope, isNull);
+        expect(_state(container).accountId, 'account-2');
+      },
+    );
+
+    test('a return cannot be restored while signed out', () {
+      final container = _container();
+      enterAll(container);
+      final saved = _controller(container).captureReturn()!;
+
+      _setUser(container, null);
+
+      expect(_controller(container).restoreReturn(saved), isFalse);
+      expect(_state(container).scope, isNull);
+    });
+
+    test('no return state is captured while signed out', () {
+      final container = _container();
+      enterAll(container);
+      _setUser(container, null);
+
+      expect(_controller(container).captureReturn(), isNull);
+    });
   });
 }

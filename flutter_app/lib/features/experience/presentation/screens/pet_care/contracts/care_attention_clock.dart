@@ -7,6 +7,8 @@
 /// summaries follow the same refresh as the list.
 library;
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pet_profile_app/features/care_item/care_item.dart';
 import 'package:pet_profile_app/features/health_tracking/health_tracking.dart';
@@ -22,14 +24,28 @@ bool careAttentionRefetchIsDue({
     elapsed >= careAttentionRefetchAfter ||
     careReadCrossedPetHomeMidnight(asOfs, elapsed);
 
-/// Wall-clock time, emitted now and then once a minute.
-final careAttentionNowProvider = StreamProvider<DateTime>((ref) async* {
-  yield DateTime.now();
-  yield* Stream<DateTime>.periodic(
-    const Duration(minutes: 1),
-    (_) => DateTime.now(),
-  );
-});
+/// Wall-clock time, updated once a minute.
+///
+/// The timer is owned by this notifier. It is cancelled by `ref.onDispose`
+/// when the provider is disposed, and the provider is `autoDispose`. So the
+/// timer runs only while something watches the attention read (the nav badge
+/// and summaries), and never after sign-out or when Care is not mounted.
+class CareAttentionClock extends AutoDisposeNotifier<DateTime> {
+  @override
+  DateTime build() {
+    final timer = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => state = DateTime.now(),
+    );
+    ref.onDispose(timer.cancel);
+    return DateTime.now();
+  }
+}
+
+final careAttentionNowProvider =
+    NotifierProvider.autoDispose<CareAttentionClock, DateTime>(
+      CareAttentionClock.new,
+    );
 
 /// When the health entries were last read. Recomputed on every entries state
 /// change, so a refetch, a care mutation or a load resets the elapsed time.
@@ -39,12 +55,17 @@ final careAttentionReadAtProvider = Provider<DateTime>((ref) {
 });
 
 /// Keeps the attention read current. Listens to the minute tick and refetches
-/// health entries when [careAttentionRefetchIsDue]. The attention snapshot
-/// watches this provider, so the clock runs while the Care nav is in use.
-final careAttentionRefreshProvider = Provider<void>((ref) {
-  ref.listen<AsyncValue<DateTime>>(careAttentionNowProvider, (_, next) {
-    final now = next.valueOrNull;
-    if (now == null) return;
+/// health entries when [careAttentionRefetchIsDue].
+///
+/// Overlapping refreshes are prevented in [HealthEntriesNotifier.refresh]: a
+/// call made while a fetch is in flight joins that fetch. The Care list timer
+/// (`CareListCollection`) calls the same method, so the two never start
+/// overlapping fetches. A completed fetch resets both read times together.
+///
+/// `autoDispose`, like [careAttentionNowProvider]: the listener is removed when
+/// nothing watches the attention snapshot.
+final careAttentionRefreshProvider = Provider.autoDispose<void>((ref) {
+  ref.listen<DateTime>(careAttentionNowProvider, (_, now) {
     final readAt = ref.read(careAttentionReadAtProvider);
     final entries =
         ref.read(healthEntriesNotifierProvider).valueOrNull ??

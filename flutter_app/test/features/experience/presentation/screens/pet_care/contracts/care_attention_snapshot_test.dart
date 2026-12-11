@@ -136,4 +136,57 @@ void main() {
       expect(resolved.eligiblePets.map((pet) => pet.id), ['pet-a']);
     });
   });
+
+  group('passed-away pets (Copilot regression, #2974)', () {
+    test(
+      'a passed-away pet\'s overdue care does not add to household attention',
+      () {
+        final resolved = _resolved(
+          _build(
+            pets: [_pet('pet-a'), _pet('pet-gone', passedAway: true)],
+            entries: [
+              scheduledEntry(
+                id: 'g',
+                name: 'Worm',
+                petId: 'pet-gone',
+                dueInDays: -1,
+              ),
+            ],
+          ),
+        );
+
+        expect(resolved.household.units, CareAttentionUnits.none);
+        expect(resolved.household.mutedOmittedPetCount, 0);
+        expect(resolved.eligiblePets.map((pet) => pet.id), ['pet-a']);
+      },
+    );
+
+    test(
+      'a passed-away pet\'s due-today care does not add to the total while an active pet is still counted',
+      () {
+        final resolved = _resolved(
+          _build(
+            pets: [_pet('pet-a'), _pet('pet-gone', passedAway: true)],
+            entries: [
+              scheduledEntry(
+                id: 'a',
+                name: 'Flea',
+                petId: 'pet-a',
+                dueInDays: 0,
+              ),
+              scheduledEntry(
+                id: 'g',
+                name: 'Worm',
+                petId: 'pet-gone',
+                dueInDays: 0,
+              ),
+            ],
+          ),
+        );
+
+        expect(resolved.household.units.dueToday, 1);
+        expect(resolved.household.units.total, 1);
+      },
+    );
+  });
 }
