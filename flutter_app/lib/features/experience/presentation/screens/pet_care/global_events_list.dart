@@ -9,12 +9,11 @@ import '../../../../health_tracking/health_tracking.dart';
 import '../../../../pet_care/pet_care.dart';
 import '../../../../pet_profile/pet_profile.dart';
 import '../../pet_profile/screens/widgets/manage_events_collection_filter.dart';
-import '../../pet_profile/widgets/pet_care_section/pet_care_action_row_builder.dart';
-import '../../pet_profile/widgets/pet_list/home_event_actions.dart';
-import 'care_list/global_events_collapsible_section.dart';
 import 'care_list/global_events_entry_partitions.dart';
+import 'care_list/global_events_lifecycle_sections.dart';
 import 'care_list/global_events_pet_chip_bar.dart';
 import 'care_list/global_events_pet_query.dart';
+import 'care_list/global_events_retry_view.dart';
 import 'pet_care_due_events_screen.dart';
 
 /// Unified global events list with manage-events filters plus pet/cohort filters.
@@ -33,8 +32,6 @@ class GlobalEventsList extends ConsumerStatefulWidget {
 class _GlobalEventsListState extends ConsumerState<GlobalEventsList> {
   PetCareGlobalEventsFilters _petCareFilters =
       const PetCareGlobalEventsFilters();
-  bool _pausedCareExpanded = false;
-  bool _closedCareExpanded = false;
 
   PetCareGlobalEventsFilters _guardianFiltersForBuild(BuildContext context) {
     final petIds = GlobalEventsPetQuery.petIdsFromUri(
@@ -152,7 +149,7 @@ class _GlobalEventsListState extends ConsumerState<GlobalEventsList> {
     PetCareGlobalEventsFilters guardianFilters,
   ) {
     if (entriesAsync is AsyncError || historiesAsync is AsyncError) {
-      return _ErrorRetryView(
+      return GlobalEventsRetryView(
         message: l.careLoadError,
         onRetry: _invalidateBoth,
       );
@@ -202,81 +199,10 @@ class _GlobalEventsListState extends ConsumerState<GlobalEventsList> {
               source: CareCommandSource.agenda,
               petNames: {for (final p in widget.shellPets) p.id: p.name},
             ),
-          GlobalEventsCollapsibleSection(
-            sectionKey: const Key('global_events_paused_section'),
-            semanticsIdentifier: 'global_events_paused_care',
-            title: l.globalEventsPausedCareSection,
-            count: parts.paused.length,
-            expanded: _pausedCareExpanded,
-            onToggle: () =>
-                setState(() => _pausedCareExpanded = !_pausedCareExpanded),
-            children: _lifecycleRows(l, parts.paused, petMap),
-          ),
-          GlobalEventsCollapsibleSection(
-            sectionKey: const Key('global_events_closed_section'),
-            semanticsIdentifier: 'global_events_closed_care',
-            title: l.globalEventsClosedCareSection,
-            count: parts.closed.length,
-            expanded: _closedCareExpanded,
-            onToggle: () =>
-                setState(() => _closedCareExpanded = !_closedCareExpanded),
-            children: _lifecycleRows(l, parts.closed, petMap),
-          ),
-        ],
-      ),
-    );
-  }
-
-  List<Widget> _lifecycleRows(
-    AppLocalizations l,
-    List<HealthEntry> entries,
-    Map<String, Pet> petMap,
-  ) {
-    return [
-      for (var i = 0; i < entries.length; i++) ...[
-        if (i > 0) const SizedBox(height: 8),
-        KeyedSubtree(
-          key: Key('global_events_row_${entries[i].id}'),
-          child: PetCareActionRowBuilder(
-            entry: entries[i],
-            l10n: l,
-            colorScheme: Theme.of(context).colorScheme,
-            isEstablished: false,
-            subtitlePetNamePrefix: petMap[entries[i].petId]?.name,
-            onTap: () => _viewEntry(entries[i]),
-          ).build(),
-        ),
-      ],
-    ];
-  }
-
-  void _viewEntry(HealthEntry entry) {
-    HomeEventActions.viewEntry(context, entry);
-  }
-}
-
-class _ErrorRetryView extends StatelessWidget {
-  const _ErrorRetryView({required this.message, required this.onRetry});
-
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context)!;
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error),
-          const SizedBox(height: 8),
-          Text(message),
-          TextButton.icon(
-            key: const Key('global_events_retry'),
-            onPressed: onRetry,
-            icon: const Icon(Icons.refresh, size: 18),
-            label: Text(l.retry),
+          GlobalEventsLifecycleSections(
+            paused: parts.paused,
+            closed: parts.closed,
+            petsById: petMap,
           ),
         ],
       ),

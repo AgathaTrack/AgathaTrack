@@ -3774,5 +3774,16 @@
   "careIfDoneLateTitle": "Si c'est fait après la date prévue",
   "careIfDoneLateKeep": "Garder la prochaine date",
   "careIfDoneLateSkip": "Ignorer la prochaine date",
-  "careIfDoneLateShift": "Décaler celle-ci et les suivantes"
+  "careIfDoneLateShift": "Décaler celle-ci et les suivantes",
+  "careCompactPetsShownInList": "Animaux affichés dans la liste",
+  "careCompactNoPetsBody": "Ajoutez un animal pour planifier ses soins.",
+  "careCompactAddPet": "Ajouter un animal",
+  "careCompactNoActivePlanTitle": "Aucun soin prévu",
+  "careCompactNoActivePlanBody": "Ajoutez un soin pour créer un plan. Les soins enregistrés restent dans Soins fermés.",
+  "careCompactPausedOnlyTitle": "Tous les soins sont en pause",
+  "careCompactPausedOnlyBody": "Les soins en pause sont listés ci-dessous. Reprenez-en un pour le planifier à nouveau.",
+  "careCompactAllClear": "Rien à faire aujourd'hui",
+  "careCompactAllClearUpcoming": "Rien à faire aujourd'hui. Les prochains soins sont ci-dessous.",
+  "careCompactFilteredEmpty": "Aucun soin ne correspond à ces filtres.",
+  "careCompactResetFilters": "Réinitialiser les filtres"
 }

@@ -1,16 +1,11 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/experience/experience.dart';
-import '../../l10n/app_localizations.dart';
 import '../../features/people/people.dart';
 import 'away_routes.dart';
 import 'share_pet_route_args.dart';
 import '../../features/sharing/sharing.dart';
 import '../../features/pet_tags/pet_tags.dart';
-import '../../features/pet_profile/pet_profile.dart';
-import '../layout/pet_care_viewport.dart';
 
 /// Maps legacy `/g/*` paths to `/pc/*` equivalents.
 String? legacyPetCareRedirectForPath(String path) {
@@ -126,7 +121,7 @@ List<RouteBase> buildExperienceRoutes() {
         GoRoute(
           path: '/pc/events',
           name: 'petCareEvents',
-          builder: (context, state) => const _PetCareEventsScreen(),
+          builder: (context, state) => const PetCareEventsScreen(),
         ),
         buildPeopleHubShellRoute(),
         ...buildAwayPlanningRoutes(),
@@ -194,59 +189,4 @@ List<RouteBase> buildExperienceRoutes() {
       ],
     ),
   ];
-}
-
-class _PetCareEventsScreen extends ConsumerWidget {
-  const _PetCareEventsScreen();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = AppLocalizations.of(context)!;
-    final petsAsync = ref.watch(petListProvider);
-    final allPets = petsAsync.valueOrNull ?? const <Pet>[];
-    final shellPets = PetListController().guardianShellPets(allPets);
-    final isCompact = PetCareViewport.isCompact(
-      MediaQuery.sizeOf(context).width,
-    );
-    void onAdd() {
-      if (!petsAsync.hasValue) return;
-      showAddEventTypePickerSheet(context, pets: shellPets);
-    }
-
-    return ExperienceShellScaffold(
-      experience: AppExperience.petCare,
-      currentLocation: GoRouterState.of(context).uri.path,
-      screenTitle: l.allCare,
-      backPath: '/pc/home',
-      contextualActions: isCompact
-          ? const []
-          : [
-              FilledButton.icon(
-                key: const Key('global_events_add_header'),
-                onPressed: petsAsync.hasValue ? onAdd : null,
-                icon: const Icon(Icons.add),
-                label: Text(l.addAnEvent),
-              ),
-            ],
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Expanded(child: PetCareDueEventsScreen()),
-          if (isCompact)
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: FilledButton.icon(
-                  key: const Key('global_events_add_footer'),
-                  onPressed: petsAsync.hasValue ? onAdd : null,
-                  icon: const Icon(Icons.add),
-                  label: Text(l.addAnEvent),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
 }
