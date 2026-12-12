@@ -138,7 +138,6 @@ async function waitFor(pred, ms = 15_000) {
   return false;
 }
 
-const PG_ENV = { PGHOST: '127.0.0.1' };
 
 test('--list-stages prints the real stage order with one entry per Flutter shard', () => {
   const repo = makeRepo();
