@@ -13,7 +13,8 @@ typedef CareListCardBuilder =
 
 /// Today and Upcoming inset items, split at the section boundary so a caller
 /// can mount content between them, outside the Upcoming disclosure (#2976).
-/// The first Upcoming item carries no leading divider.
+/// Concatenated, they are the single inset list's items; a caller that renders
+/// Upcoming as its own list drops the first item's leading divider.
 typedef CareListInsetSections = ({
   List<CareCollectionInsetItem> today,
   List<CareCollectionInsetItem> upcoming,
@@ -40,12 +41,10 @@ CareListInsetSections buildCareListInsetSections({
     onOpenPet: onOpenPet,
     elapsed: elapsed,
   );
-  final today = built.items.sublist(0, built.todayEnd);
-  final upcoming = built.items.sublist(built.todayEnd);
-  if (upcoming.isNotEmpty && upcoming.first.showDividerBefore) {
-    upcoming[0] = CareCollectionInsetItem(child: upcoming.first.child);
-  }
-  return (today: today, upcoming: upcoming);
+  return (
+    today: built.items.sublist(0, built.todayEnd),
+    upcoming: built.items.sublist(built.todayEnd),
+  );
 }
 
 ({List<CareCollectionInsetItem> items, int todayEnd}) _buildCareListInsetItems({

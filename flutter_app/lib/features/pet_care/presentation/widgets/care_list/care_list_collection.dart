@@ -171,7 +171,15 @@ class _CareListCollectionState extends ConsumerState<CareListCollection> {
               CareCollectionInsetList(children: sections.today),
               afterToday,
               if (sections.upcoming.isNotEmpty)
-                CareCollectionInsetList(children: sections.upcoming),
+                CareCollectionInsetList(
+                  children: [
+                    // A new inset list starts without a leading divider.
+                    CareCollectionInsetItem(
+                      child: sections.upcoming.first.child,
+                    ),
+                    ...sections.upcoming.skip(1),
+                  ],
+                ),
             ],
     );
   }
