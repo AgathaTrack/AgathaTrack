@@ -10114,4 +10114,42 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get careIfDoneLateShift => 'Décaler celle-ci et les suivantes';
+
+  @override
+  String get careCompactPetsShownInList => 'Animaux affichés dans la liste';
+
+  @override
+  String get careCompactNoPetsBody =>
+      'Ajoutez un animal pour planifier ses soins.';
+
+  @override
+  String get careCompactAddPet => 'Ajouter un animal';
+
+  @override
+  String get careCompactNoActivePlanTitle => 'Aucun soin prévu';
+
+  @override
+  String get careCompactNoActivePlanBody =>
+      'Ajoutez un soin pour créer un plan. Les soins enregistrés restent dans Soins fermés.';
+
+  @override
+  String get careCompactPausedOnlyTitle => 'Tous les soins sont en pause';
+
+  @override
+  String get careCompactPausedOnlyBody =>
+      'Les soins en pause sont listés ci-dessous. Reprenez-en un pour le planifier à nouveau.';
+
+  @override
+  String get careCompactAllClear => 'Rien à faire aujourd\'hui';
+
+  @override
+  String get careCompactAllClearUpcoming =>
+      'Rien à faire aujourd\'hui. Les prochains soins sont ci-dessous.';
+
+  @override
+  String get careCompactFilteredEmpty =>
+      'Aucun soin ne correspond à ces filtres.';
+
+  @override
+  String get careCompactResetFilters => 'Réinitialiser les filtres';
 }

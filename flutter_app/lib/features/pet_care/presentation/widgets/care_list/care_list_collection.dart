@@ -18,12 +18,19 @@ class CareListCollection extends ConsumerStatefulWidget {
     required this.source,
     this.petNames,
     this.empty,
+    this.afterToday,
   });
 
   final List<HealthEntry> entries;
   final CareCommandSource source;
   final Map<String, String>? petNames;
   final Widget? empty;
+
+  /// Content mounted at the Today/Upcoming boundary, outside the Upcoming
+  /// disclosure, so it stays visible when Today has no rows or Upcoming is
+  /// collapsed or absent (compact Care contextual slot, #2976). Null keeps the
+  /// single inset list.
+  final Widget? afterToday;
 
   @override
   ConsumerState<CareListCollection> createState() => _CareListCollectionState();
@@ -110,7 +117,7 @@ class _CareListCollectionState extends ConsumerState<CareListCollection> {
     );
     if (partition.isEmpty && widget.empty != null) return widget.empty!;
 
-    final items = buildCareListInsetItems(
+    final sections = buildCareListInsetSections(
       context: context,
       partition: partition,
       upcomingExpanded: _upcomingExpanded,
@@ -150,10 +157,22 @@ class _CareListCollectionState extends ConsumerState<CareListCollection> {
       },
     );
 
+    final afterToday = widget.afterToday;
     return Column(
       key: const Key('care_list'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [CareCollectionInsetList(children: items)],
+      children: afterToday == null
+          ? [
+              CareCollectionInsetList(
+                children: [...sections.today, ...sections.upcoming],
+              ),
+            ]
+          : [
+              CareCollectionInsetList(children: sections.today),
+              afterToday,
+              if (sections.upcoming.isNotEmpty)
+                CareCollectionInsetList(children: sections.upcoming),
+            ],
     );
   }
 }

@@ -1,0 +1,388 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:pet_profile_app/core/widgets/collection_filter/collection_filter.dart';
+
+import '../../../../../../core/theme/app_color_tokens.dart';
+import '../../../../../../l10n/app_localizations.dart';
+import '../../../../../care_item/care_item.dart';
+import '../../../../../health_tracking/health_tracking.dart';
+import '../../../../../pet_care/pet_care.dart';
+import '../../../../../pet_profile/pet_profile.dart';
+import '../care_list/global_events_lifecycle_sections.dart';
+import '../care_list/global_events_pet_query.dart';
+import '../care_list/global_events_retry_view.dart';
+import '../contracts/care_scope_contract.dart';
+import '../contracts/care_scope_state.dart';
+import '../pet_care_due_events_screen.dart';
+import 'care_compact_filter_controls.dart';
+import 'care_compact_filters.dart';
+import 'care_compact_list_state.dart';
+import 'care_compact_slots.dart';
+import 'care_compact_state_views.dart';
+
+/// Compact Care list (#2976, 02A): the All care list below 600 px with the
+/// Care-first flag on. Scope comes from `careScopeControllerProvider` (01A);
+/// list filters from [careCompactListFiltersProvider]. Selector and contextual
+/// slots mount from [careCompactSlotsProvider].
+class CareCompactList extends ConsumerStatefulWidget {
+  const CareCompactList({super.key, required this.shellPets});
+
+  /// Guardian-shell pets, as loaded by `PetCareDueEventsScreen`.
+  final List<Pet> shellPets;
+
+  @override
+  ConsumerState<CareCompactList> createState() => _CareCompactListState();
+}
+
+class _CareCompactListState extends ConsumerState<CareCompactList> {
+  /// The `?pet=` value already resolved in this route entry. Null until the
+  /// first resolution.
+  String? _appliedLink;
+
+  CareScopeController get _scopeController =>
+      ref.read(careScopeControllerProvider.notifier);
+
+  void _afterFrame(void Function() action) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) action();
+    });
+  }
+
+  /// Resolves the scope for this frame. A new `?pet=` link is resolved against
+  /// the eligible pets and written to the controller after the frame; a held
+  /// scope is reconciled when a pet is no longer eligible.
+  CareScope _resolveScope(List<Pet> eligible) {
+    final held = ref.watch(careScopeControllerProvider).scope;
+    final eligibleIds = [for (final pet in eligible) pet.id];
+    final uri = GoRouterState.of(context).uri;
+    final raw = uri.queryParameters[GlobalEventsPetQuery.queryParam] ?? '';
+
+    var scope = held;
+    if (raw != _appliedLink) {
+      _appliedLink = raw;
+      final requested = careScopeRequestedPetIds(uri);
+      if (requested.isNotEmpty || held == null) {
+        final outcome = resolveCareScopeLink(
+          requestedIds: requested,
+          eligiblePetIds: eligibleIds,
+          eligibleLoaded: true,
+          localScope: held,
+        );
+        final resolved = outcome.scope!;
+        scope = outcome.seededListFilter.isNotEmpty
+            ? CareScope.all(listFilter: outcome.seededListFilter)
+            : resolved;
+        _afterFrame(() => _scopeController.enterFromLink(outcome));
+      }
+    }
+    scope ??= const CareScope.all();
+
+    final reconciled = reconcileCareScope(
+      scope: scope,
+      eligiblePetIds: eligibleIds,
+      eligibleLoaded: true,
+    );
+    if (reconciled != scope) {
+      _afterFrame(
+        () => _scopeController.reconcile(
+          eligiblePetIds: eligibleIds,
+          eligibleLoaded: true,
+        ),
+      );
+    }
+    return reconciled;
+  }
+
+  void _applySelections(CollectionFilterSelections selections) {
+    final scope =
+        ref.read(careScopeControllerProvider).scope ?? const CareScope.all();
+    final change = careCompactFilterChange(
+      selections: selections,
+      current: ref.read(careCompactListFiltersProvider),
+      scope: scope,
+    );
+    ref.read(careCompactListFiltersProvider.notifier).set(change.listFilters);
+    final petIds = change.petIds;
+    if (petIds == null) return;
+    final unchanged =
+        petIds.length == scope.listFilter.length &&
+        petIds.containsAll(scope.listFilter);
+    if (unchanged) return;
+    if (petIds.isEmpty) {
+      _clearLinkedSelection();
+    } else {
+      _scopeController.setListFilter(petIds);
+    }
+  }
+
+  /// Clears every list filter and keeps the scope.
+  void _clearFilters() {
+    ref.read(careCompactListFiltersProvider.notifier).reset();
+    final scope = ref.read(careScopeControllerProvider).scope;
+    if (scope == null || scope.kind == CareScopeKind.all) {
+      _clearLinkedSelection();
+    }
+  }
+
+  /// Clears the pet-list selection and the `?pet=` link that seeded it, so it
+  /// is not reapplied.
+  void _clearLinkedSelection() {
+    _scopeController.clearLinkedListFilter();
+    final uri = GoRouterState.of(context).uri;
+    final params = Map<String, String>.from(uri.queryParameters);
+    if (params.remove(GlobalEventsPetQuery.queryParam) == null) return;
+    // The link is consumed: the next build sees no `?pet=` and keeps scope.
+    _appliedLink = '';
+    context.go(
+      Uri(
+        path: uri.path,
+        queryParameters: params.isEmpty ? null : params,
+      ).toString(),
+    );
+  }
+
+  Future<void> _refresh() async {
+    await ref.read(healthEntriesNotifierProvider.notifier).refresh();
+    ref.invalidate(guardianGlobalEventHistoriesProvider);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final slots = ref.watch(careCompactSlotsProvider);
+    final eligible = orderedCareEligiblePets(widget.shellPets);
+
+    if (eligible.isEmpty) {
+      final onAddPet = slots.onAddPet;
+      return SingleChildScrollView(
+        key: const Key('care_compact_scroll'),
+        child: CareCompactNoPetsView(
+          onAddPet: onAddPet == null ? null : () => onAddPet(context),
+        ),
+      );
+    }
+
+    final scope = _resolveScope(eligible);
+    final listFilters = ref.watch(careCompactListFiltersProvider);
+    final dimensions = careCompactFilterDimensions(
+      l: l,
+      scope: scope,
+      eligiblePets: eligible,
+    );
+    final selections = careCompactSelections(listFilters, scope);
+    final chips = careCompactActiveChips(
+      dimensions: dimensions,
+      selections: selections,
+    );
+    final seam = CareCompactSeamContext(
+      scope: scope,
+      eligiblePets: eligible,
+      filter: CareCompactFilterHandle(
+        activeCount: chips.length,
+        activeLabels: [for (final chip in chips) chip.label],
+        open: () => showCareCompactFilterSheet(
+          context: context,
+          dimensions: dimensions,
+          selections: selections,
+          onSelectionsChanged: _applySelections,
+          onClearAll: _clearFilters,
+        ),
+        clear: _clearFilters,
+      ),
+    );
+    final selector = slots.selector;
+
+    return ColoredBox(
+      color: AppColorTokens.operationsDeskCanvas,
+      child: RefreshIndicator(
+        onRefresh: _refresh,
+        child: SingleChildScrollView(
+          key: const Key('care_compact_scroll'),
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.only(bottom: 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (selector != null)
+                KeyedSubtree(
+                  key: const Key('care_compact_selector_slot'),
+                  child: selector(context, seam),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (selector == null)
+                      CareCompactFilterTrigger(
+                        activeCount: chips.length,
+                        onOpen: seam.filter.open,
+                      ),
+                    CareCompactActiveFilters(
+                      chips: chips,
+                      onRemove: (chip) => _applySelections(
+                        CollectionFilterController.removeActiveChip(
+                          selections: selections,
+                          chip: chip,
+                        ),
+                      ),
+                      onClear: _clearFilters,
+                    ),
+                  ],
+                ),
+              ),
+              _CareCompactBody(
+                scope: scope,
+                eligible: eligible,
+                listFilters: listFilters,
+                filtersActive: chips.isNotEmpty,
+                contextual: slots.contextual == null
+                    ? null
+                    : Padding(
+                        key: const Key('care_compact_contextual_slot'),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: slots.contextual!(context, seam),
+                      ),
+                onRetry: _refresh,
+                onResetFilters: _clearFilters,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CareCompactBody extends ConsumerWidget {
+  const _CareCompactBody({
+    required this.scope,
+    required this.eligible,
+    required this.listFilters,
+    required this.filtersActive,
+    required this.contextual,
+    required this.onRetry,
+    required this.onResetFilters,
+  });
+
+  final CareScope scope;
+  final List<Pet> eligible;
+  final PetCareGlobalEventsFilters listFilters;
+  final bool filtersActive;
+  final Widget? contextual;
+  final VoidCallback onRetry;
+  final VoidCallback onResetFilters;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context)!;
+    final entriesAsync = ref.watch(healthEntriesNotifierProvider);
+    final historiesAsync = ref.watch(guardianGlobalEventHistoriesProvider);
+
+    // Load and retry come before any empty-state classification.
+    if (entriesAsync is AsyncError || historiesAsync is AsyncError) {
+      return GlobalEventsRetryView(message: l.careLoadError, onRetry: onRetry);
+    }
+    if ((entriesAsync.isLoading && !entriesAsync.hasValue) ||
+        (historiesAsync.isLoading && !historiesAsync.hasValue)) {
+      return const Padding(
+        padding: EdgeInsets.only(top: 8, bottom: 32),
+        child: CareListSkeleton(),
+      );
+    }
+
+    final entries = entriesAsync.valueOrNull ?? const <HealthEntry>[];
+    final histories = historiesAsync.valueOrNull ?? const {};
+    final scopePets = careCompactScopePets(scope, eligible);
+    final scopeIds = {for (final pet in scopePets) pet.id};
+    final effective = careCompactEffectiveFilters(listFilters, scope);
+    final model = classifyCareCompactList(
+      scopePetIds: scopeIds,
+      scopeEntries: entries.where((e) => scopeIds.contains(e.petId)).toList(),
+      unfilteredVisible: filterPetCareGlobalEvents(
+        entries,
+        scopePets,
+        const PetCareGlobalEventsFilters(),
+        histories,
+      ),
+      visible: filterPetCareGlobalEvents(
+        entries,
+        guardianGlobalEventsPets(scopePets, effective),
+        effective,
+        histories,
+      ),
+      filtersActive: filtersActive,
+    );
+
+    final parts = model.parts;
+    final petsById = {for (final pet in eligible) pet.id: pet};
+    final lifecycle = GlobalEventsLifecycleSections(
+      paused: parts.paused,
+      closed: parts.closed,
+      petsById: petsById,
+    );
+    final contextual = this.contextual;
+
+    final children = switch (model.kind) {
+      CareCompactBodyKind.rows => [
+        if (model.allClear)
+          CareCompactStateMessage(
+            key: const Key('care_compact_all_clear'),
+            icon: Icons.check_circle_outline,
+            title: model.hasUpcoming
+                ? l.careCompactAllClearUpcoming
+                : l.careCompactAllClear,
+          ),
+        CareListCollection(
+          entries: parts.planned,
+          source: CareCommandSource.agenda,
+          petNames: scope.kind == CareScopeKind.all
+              ? {for (final pet in eligible) pet.id: pet.name}
+              : null,
+          afterToday: contextual,
+        ),
+        lifecycle,
+      ],
+      CareCompactBodyKind.filteredEmpty => [
+        CareCompactStateMessage(
+          key: const Key('care_compact_filtered_empty'),
+          icon: Icons.filter_list_off,
+          title: l.careCompactFilteredEmpty,
+          actionKey: const Key('care_compact_reset_filters'),
+          actionLabel: l.careCompactResetFilters,
+          onAction: onResetFilters,
+        ),
+        if (contextual != null) contextual,
+      ],
+      CareCompactBodyKind.pausedOnly => [
+        CareCompactStateMessage(
+          key: const Key('care_compact_paused_only'),
+          icon: Icons.pause_circle_outline,
+          title: l.careCompactPausedOnlyTitle,
+          body: l.careCompactPausedOnlyBody,
+        ),
+        if (contextual != null) contextual,
+        lifecycle,
+      ],
+      CareCompactBodyKind.noActivePlan => [
+        CareCompactStateMessage(
+          key: const Key('care_compact_no_active_plan'),
+          title: l.careCompactNoActivePlanTitle,
+          body: l.careCompactNoActivePlanBody,
+        ),
+        if (contextual != null) contextual,
+        lifecycle,
+      ],
+    };
+
+    return Padding(
+      key: const Key('care_compact_list'),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    );
+  }
+}

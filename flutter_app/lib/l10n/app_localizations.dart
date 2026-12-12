@@ -17119,6 +17119,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Move this and following'**
   String get careIfDoneLateShift;
+
+  /// No description provided for @careCompactPetsShownInList.
+  ///
+  /// In en, this message translates to:
+  /// **'Pets shown in list'**
+  String get careCompactPetsShownInList;
+
+  /// No description provided for @careCompactNoPetsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a pet to start planning its care.'**
+  String get careCompactNoPetsBody;
+
+  /// No description provided for @careCompactAddPet.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a pet'**
+  String get careCompactAddPet;
+
+  /// No description provided for @careCompactNoActivePlanTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No care planned'**
+  String get careCompactNoActivePlanTitle;
+
+  /// No description provided for @careCompactNoActivePlanBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Add care to start a plan. Recorded care stays in Closed care.'**
+  String get careCompactNoActivePlanBody;
+
+  /// No description provided for @careCompactPausedOnlyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'All care is paused'**
+  String get careCompactPausedOnlyTitle;
+
+  /// No description provided for @careCompactPausedOnlyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused care is listed below. Resume an item to plan it again.'**
+  String get careCompactPausedOnlyBody;
+
+  /// No description provided for @careCompactAllClear.
+  ///
+  /// In en, this message translates to:
+  /// **'All clear for today'**
+  String get careCompactAllClear;
+
+  /// No description provided for @careCompactAllClearUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'All clear for today. Upcoming care is below.'**
+  String get careCompactAllClearUpcoming;
+
+  /// No description provided for @careCompactFilteredEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No care matches these filters.'**
+  String get careCompactFilteredEmpty;
+
+  /// No description provided for @careCompactResetFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset filters'**
+  String get careCompactResetFilters;
 }
 
 class _AppLocalizationsDelegate
