@@ -48,7 +48,8 @@
 
 ```bash
 ./scripts/pre-push-changed.sh
-# merge attempt:
+# before merge (any PR): changed-files gate on the head SHA, plus applicable CI green
+# release or tooling PRs only (with ci-full on the head SHA):
 ./scripts/pre-push.sh
 ```
 

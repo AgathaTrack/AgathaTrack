@@ -31,7 +31,7 @@ Exit criteria:
 - ./scripts/pre-push-changed.sh green
 
 Before push: git fetch origin main && git rebase origin/main
-Before merge PR: ./scripts/pre-push.sh
+Before merge PR: ./scripts/pre-push-changed.sh on the head SHA + applicable CI green (release or tooling PRs: ci-full + ./scripts/pre-push.sh)
 Use skill: /SKILL_NAME if applicable
 ```
 

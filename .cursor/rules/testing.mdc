@@ -9,7 +9,7 @@ globs: flutter_app/test/**,server/test/**,e2e/**
 
 ## Pre-push
 
-Run `./scripts/pre-push-changed.sh` during iteration or `./scripts/pre-push.sh` before merge to `main`. Cheap CI gates match the registry in `scripts/ci/governance-blocking-steps.mjs` (see `/pre-push-verify` skill).
+Run `./scripts/pre-push-changed.sh` during iteration and on the head SHA before merge, with applicable CI green. Release and tooling PRs also need `ci-full` and `./scripts/pre-push.sh` (`docs/agent-efficiency/autonomous-pr-policy.md` §Merge gates). Cheap CI gates match the registry in `scripts/ci/governance-blocking-steps.mjs` (see `/pre-push-verify` skill).
 
 ## Layer expectations
 

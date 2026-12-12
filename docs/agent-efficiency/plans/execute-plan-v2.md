@@ -118,7 +118,7 @@ one agent action. *Lease* — the record of the live worker. *Owner* — a login
 - Never merge. The owner merges every WP PR (and reads every `.github/**` diff).
 
 **Repo conventions**
-- `./scripts/pre-push-changed.sh` before every push; `./scripts/pre-push.sh` before marking ready
+- `./scripts/pre-push-changed.sh` before every push and on the head SHA before merge; `./scripts/pre-push.sh` before marking a release or tooling PR ready
   **when the environment can run it**. In agent cloud containers its database-backed server suites
   (`server/test/db`, which need the full local schema) and Flutter stages usually cannot run. Then:
   run `./scripts/pre-push-changed.sh`, the WP acceptance commands, and `cd server && npm run test:unit`

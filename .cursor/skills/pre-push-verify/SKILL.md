@@ -1,6 +1,6 @@
 ---
 name: pre-push-verify
-description: Run the correct pre-push verification before git push — changed-files subset during iteration, full suite before merge to main. Use when ready to push, before creating PR, or when CI failed locally.
+description: Run the correct pre-push verification before git push — changed-files subset during iteration, full-suite evidence before merge to main for release or tooling PRs. Use when ready to push, before creating PR, or when CI failed locally.
 ---
 
 # Pre-push verify
@@ -11,8 +11,10 @@ description: Run the correct pre-push verification before git push — changed-f
 |-----------|---------|
 | **During agent iteration** (most pushes) | `./scripts/pre-push-changed.sh` |
 | **E2E remedial shard replay** (`/e2e-debug`) | `./scripts/pre-push-changed.sh --e2e-shards 3,8` (stack must be up) |
-| **Before integration→main PR** or single-agent merge | `./scripts/pre-push.sh` |
-| **Unsure / touched many domains** | `./scripts/pre-push.sh` |
+| **Any PR, before merge** | `./scripts/pre-push-changed.sh` on the head SHA, plus applicable CI green on that SHA |
+| **Integration or release PR into `main`, or merge-gate / verification tooling** | the row above, plus `ci-full` on the head SHA and `./scripts/pre-push.sh` (foreground) |
+| **Unsure / touched many domains** | Treat as release: add `ci-full` and run `./scripts/pre-push.sh` |
+
 
 ## Before any push
 
@@ -45,20 +47,22 @@ When `./scripts/pre-push-changed.sh` detects edits under `flutter_app/lib/featur
 
 ## Full script includes
 
+Merge requirements are defined in `docs/agent-efficiency/autonomous-pr-policy.md` §Merge gates. A full local run is not a per-PR merge gate.
+
 - Gates from `scripts/ci/governance-blocking-steps.mjs` (full-only coverage jobs stay in CI)
 - `node scripts/npm_audit_gate.js --package server` + full Jest
 - `build_runner`, `flutter analyze`, full `flutter test`
 
 ## CI is authoritative
 
-Local changed-files run saves time; CI on PR to `main` runs the full reusable test workflow. Do not skip `./scripts/pre-push.sh` before final merge PR.
+Local changed-files run saves time. CI runs the applicable required checks for each PR; `ci-full` runs the full suite and is the full-suite evidence for release and tooling PRs (§Merge gates).
 
 ## Concurrency (agents and parallel shells)
 
 `pre-push.sh` and `pre-push-changed.sh` (including `--full`) share an **exclusive flock** via `scripts/lib/prepush-lock.sh` under `.git/prepush.lock.d`. A second invocation exits `2` with the other PID — **do not retry in a new shell until the first finishes**.
 
-- Run **`./scripts/pre-push.sh` in the foreground** (no `| tail` / no background) so logs stream and the shell exit code matches the script.
-- **`/dependabot-batch`**: see that skill’s **Local verification ladder** — push with `pre-push-changed`, trust PR CI for Flutter shards, run preventive Playwright once, then a single `pre-push.sh` before merge. Manifest-only bumps skip the redundant full `flutter test` inside `pre-push-changed` (analyze still runs; merge gate is `pre-push.sh` + CI).
+- When `./scripts/pre-push.sh` is run, run it **in the foreground** (no `| tail` / no background) so logs stream and the shell exit code matches the script. Never leave it as a background job across turns.
+- **`/dependabot-batch`**: see that skill’s **Local verification ladder** — push with `pre-push-changed`, trust PR CI for Flutter shards, run preventive Playwright once, then `pre-push.sh` once only for a release PR or a tooling change. Manifest-only bumps skip the redundant full `flutter test` inside `pre-push-changed` (analyze still runs; merge gate is changed-files plus applicable CI on the head SHA).
 
 ## Tool tip
 

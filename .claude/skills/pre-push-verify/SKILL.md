@@ -11,7 +11,7 @@ Read and follow `.cursor/skills/pre-push-verify/SKILL.md`. That file is the proc
 
 | In the Cursor source | In Claude Code |
 |----------------------|----------------|
-| Full `./scripts/pre-push.sh` (before integration → main or a single-agent merge) | It can run longer than a foreground Bash call allows. Start it with `run_in_background` and wait for the completion notice. Do not poll with `sleep`. |
+| Full `./scripts/pre-push.sh` (release or tooling PRs only, §Merge gates) | Never start it with `run_in_background` or leave it running across turns: a sandbox suspension kills it silently. A full run can exceed the Bash timeout, so for these PRs `ci-full` on the head SHA is the full-suite evidence; run `pre-push.sh` only in a foreground call a person is watching. |
 | §UI-touching changes: `/ui-design-deep` | Use the `ui-design-deep` wrapper for theme, landing/auth or multi-screen work. |
 | §Tool tip: use the `read` tool for exact strings | Use Read (or Grep) for exact strings. |
 | Parity line `parity: n/n cheap CI gates run` | Paste it into the PR's Test plan section. |

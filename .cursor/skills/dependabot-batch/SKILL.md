@@ -129,7 +129,7 @@ Resolve all review conversations before merge (autonomous-pr-policy §Babysit sk
 4. Open/update PR to `main`; `gh pr ready`.
 5. `node scripts/babysit_pr_reviews.js wait --pr <url>` — triage every thread; reply on and **resolve** each one; re-run after every push.
 6. CI loop until `ci-gate / CI passed` + CodeQL green (review re-check in the same batch as CI fixes).
-7. `./scripts/pre-push.sh` before merge attempt; `node scripts/babysit_pr_reviews.js gate --pr <url>` exit `0` immediately before Phase 5 merge.
+7. `./scripts/pre-push-changed.sh` on the head SHA and applicable CI green before merge attempt (`pre-push.sh` + `ci-full` only for a release batch or tooling change); `node scripts/babysit_pr_reviews.js gate --pr <url>` exit `0` immediately before Phase 5 merge.
 
 ---
 
@@ -220,7 +220,7 @@ Run **at most one** of `pre-push-changed.sh` / `pre-push.sh` at a time — both 
 | 1 | Before first push on batch branch | `./scripts/pre-push-changed.sh` — manifest-only diffs skip local `flutter test` (analyze + codegen still run) |
 | 2 | After PR open | **PR CI** — authoritative Flutter shards |
 | 3 | Before merge | **Phase 4** — all Playwright shards (`babysit_uat_run_shard.sh`) |
-| 4 | Immediately before squash | `./scripts/pre-push.sh` **once** — run in foreground (never `\| tail`) |
+| 4 | Immediately before squash | `./scripts/pre-push-changed.sh` on the head SHA; `./scripts/pre-push.sh` **once** in foreground (never `\| tail`) only for a release or tooling batch |
 
 Do **not** start a second `pre-push.sh` while E2E or CI is enough for diagnosis. Do **not** use `pre-push-changed.sh --full` in the same session unless the lock holder from step 4 has exited. Overlapping runs waste CPU and, when piped through `tail`, can show exit `0` without the full script finishing.
 

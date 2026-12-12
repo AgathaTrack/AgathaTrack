@@ -408,7 +408,7 @@ PARITY_TOTAL="$(node "$ROOT/scripts/ci/prepush-parity-summary.mjs" --plan --flut
 node "$ROOT/scripts/ci/prepush-parity-summary.mjs" --emit --run "$PREPUSH_PARITY_RUN" --total "$PARITY_TOTAL" --sha "$HEAD_SHA"
 
 echo "✓ Changed-files pre-push passed"
-echo "  Run ./scripts/pre-push.sh before merging to main"
+echo "  Merge: this gate passed on this SHA; merge also needs applicable CI green on it (docs/agent-efficiency/autonomous-pr-policy.md §Merge gates)"
 
 if [[ ${#E2E_SPECS[@]} -gt 0 ]]; then
   echo "==> Playwright affected-spec replay (--e2e-specs)"

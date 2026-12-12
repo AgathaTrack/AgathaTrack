@@ -38,7 +38,7 @@ description: Coordinate parallel cloud agents on an integration branch with file
    git fetch origin
    git log --oneline origin/<branch> -5
    ```
-8. **Single PR** integration → `main` when sprint gate met. The coordinator drives it with `/babysit-plus` (policy §Driver routing row 8). Use `/babysit-uat` only if the PR touches a shard flagged by `babysit_uat_shard_risk.mjs` (row 8b). Coordinator runs `./scripts/pre-push.sh`.
+8. **Single PR** integration → `main` when sprint gate met. The coordinator drives it with `/babysit-plus` (policy §Driver routing row 8). Use `/babysit-uat` only if the PR touches a shard flagged by `babysit_uat_shard_risk.mjs` (row 8b). Coordinator runs `./scripts/pre-push.sh` and applies `ci-full` on the head SHA (release PR, autonomous-pr-policy §Merge gates).
 
 ## Default ownership splits
 

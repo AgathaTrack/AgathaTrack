@@ -36,7 +36,7 @@ Profiles are **additive**: `exit_checklist: single-backend-route` means `default
 - [ ] `node scripts/check_file_size.js` passes
 - [ ] Hand-written files ≤ 500 lines (or allowlist ratchet only with `governance-allowlist` exception)
 - [ ] `./scripts/pre-push-changed.sh` green
-- [ ] `./scripts/pre-push.sh` green before merge attempt
+- [ ] `./scripts/pre-push-changed.sh` green on the head SHA and applicable CI green before merge attempt (release or tooling PRs: `ci-full` + `./scripts/pre-push.sh`)
 - [ ] Babysit+ triage posted on PR
 - [ ] All must-fix review items addressed in PR
 - [ ] Deferred / ignored items tracked in GitHub issues (dedupe per autonomous-pr-policy)
