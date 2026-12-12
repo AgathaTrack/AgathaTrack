@@ -36,7 +36,7 @@ function buildDependabotBatchPayload(context) {
         'Inventory may include red CI; classify Drop/Include/Defer per skill — do not skip dispatch waiting for green Dependabot checks.',
     },
     verification: {
-      commands: ['./scripts/pre-push-changed.sh', './scripts/pre-push.sh'],
+      commands: ['./scripts/pre-push-changed.sh'],
     },
     handoff: {
       onSuccess:

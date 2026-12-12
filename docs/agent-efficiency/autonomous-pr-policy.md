@@ -379,7 +379,11 @@ Do **not** merge when: `do-not-merge` label, control issue `autonomous-revoked`,
 - Required approvals present
 - Review gate: `node scripts/babysit_pr_reviews.js gate --pr <url>` exits `0` (no Copilot review in progress, every thread triaged and resolved; `3` after the Copilot-unavailable comment) — the last check before `gh pr merge`
 - Not draft; no `do-not-merge`
-- `./scripts/pre-push.sh` green locally
+- **Verification on the final validated head SHA** (the SHA passed as `--expect-sha` to the merge preflight; any push invalidates it):
+  - `./scripts/pre-push-changed.sh` exit `0` — the changed-files gate.
+  - **Applicable CI green:** every required check CI selects for this diff. *Applicable is not full*: path-scoped runs may skip Flutter, E2E and coverage jobs (`docs/pipelines/ci-cd-gates.md`, CI scope).
+  - **Full-suite evidence** — required for an integration or release PR into `main`, and for any PR that changes merge-gate or verification tooling (`scripts/pre-push*.sh`, `scripts/lib/prepush-*`, `scripts/ci/**`, `.github/workflows/**`). Such a PR carries `ci-full` (label or `[ci-full]` commit token, the existing escape), CI runs the full suite green on the head SHA, and `./scripts/pre-push.sh` is green locally on the same SHA.
+- **CI unavailable** (required checks not reported on the head SHA, `ci-full` cannot be applied, or a run errors or stays stuck): do not merge autonomously. Record it on the PR and halt for the owner.
 - BDD gate unchanged or intentionally updated
 - File size gate respected
 - Dual-backend parity when routes touched

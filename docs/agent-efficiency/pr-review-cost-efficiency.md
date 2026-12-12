@@ -62,7 +62,7 @@ Copilot PR review (when enabled) → triage when threads exist
 Babysit+ (composer-2.5 for babysit steps — see below)
   → babysit_pr_reviews.js wait --pr <url>   (Copilot done → triage every thread)
   → fix + pre-push-changed.sh → reply + resolve threads → push → wait again → CI
-  → babysit_pr_reviews.js gate --pr <url>   (exit 0) → pre-push.sh → merge
+  → babysit_pr_reviews.js gate --pr <url>   (exit 0) → pre-push-changed.sh on head + applicable CI → merge
 ```
 
 When Copilot is unavailable or posts no threads: proceed after self-review + CI green + review gate (§Copilot unavailable). Full procedure: autonomous-pr-policy §Automatic reviews.
@@ -264,7 +264,7 @@ Copilot credits and Actions minutes are separate meters. Levers: batch pushes, i
 ## Copilot unavailable
 
 1. Do not request Copilot reviewer without credits.
-2. Self-review + CI + `./scripts/pre-push.sh` before merge to `main`.
+2. Self-review + applicable CI + `./scripts/pre-push-changed.sh` on the head SHA before merge to `main`; release or tooling PRs also `ci-full` and `./scripts/pre-push.sh`.
 3. `wait --pr` exits `3` (Copilot still pending at the timeout) or Copilot absent — triage any existing threads; `gate --pr` must exit `0`, or `3` with nothing unresolved, before merge.
 4. Optional PR comment: Copilot unavailable; CI + pre-push only.
 

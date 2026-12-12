@@ -205,7 +205,7 @@ When execute-plan phase declares `exit_checklist`, run every applicable item in 
 
 **Docs gate:** `## Docs` section present; canonical doc(s) updated or `N/A — reason`; any change doc this PR fully delivers deleted (deletion guard); `related_prs` includes this PR when docs changed; `bash scripts/validate_docs.sh` passes.
 
-Always before merge attempt: `./scripts/pre-push.sh` green locally.
+Before merge attempt: `./scripts/pre-push-changed.sh` green on the head SHA and applicable CI green (autonomous-pr-policy §Merge gates). Integration or release PRs and merge-gate tooling changes also need `ci-full` and `./scripts/pre-push.sh` on the same SHA.
 
 ### 7. Merge (always)
 
@@ -289,7 +289,7 @@ See autonomous-pr-policy §Escalation. Includes security/crypto, breaking API, p
 
 | Skill | When |
 |-------|------|
-| `/pre-push-verify` | Before every push; full suite before merge |
+| `/pre-push-verify` | Before every push; before merge per autonomous-pr-policy §Merge gates |
 | `/spawn-sprint-agents` | Parallel agents inside a phase (when snapshot allows) |
 | `/babysit-uat` | Rows 2, 4, 8b, 12 — babysit+ plus in-session pre-UAT watch |
 | `/execute-plan` | Multi-phase orchestrator — v1 only; v2 uses `tick` (policy §Driver routing) |

@@ -12,7 +12,7 @@ Minimal sequential programme — tracking issue only; no execute-plan runtime. P
 
 - `/light-plan` delivers a release squash-merged to `main`, then DoD ticks and `finish-work`. Pre-UAT runs asynchronously in Actions (autonomous-pr-policy §Driver routing row 6). The release PR uses `Refs #<issue>` (not `Closes`). **Do not** close the tracking issue and **do not** write org **`Stage`**. With **`ISSUE_PIPELINE_V2=on`**, the engine advances **In Main** → (agent acceptance) → **In UAT** → **Done** (§Pipeline v2 below). Legacy merge/UAT handlers apply only when the engine does not own the issue (delivery contract: [`github-issue-workflow.md`](../../../docs/agent-efficiency/github-issue-workflow.md) §Delivery contract).
 - Do not end the turn or ask the owner at a step boundary (setup done, phase merged, checklist tick, sync PR, waiting on CI — `gh pr checks --watch`; waiting on review — `node scripts/babysit_pr_reviews.js wait --pr <url>`).
-- End the turn only for stops in §Stop and ask, blocked `./scripts/pre-push.sh` in §Final self-review, or Done (§Release). Leaving merge or issue close for a later session is not an ending.
+- End the turn only for stops in §Stop and ask, blocked `./scripts/pre-push-changed.sh` or applicable CI in §Final self-review, or Done (§Release). Leaving merge or issue close for a later session is not an ending.
 - Put status on the tracking issue (checklist ticks with PR links). Never ask for acknowledgement.
 
 ## When to use
@@ -59,7 +59,7 @@ Self-review fixes use the same dev → integration light merge.
 - Files outside any phase scope (justify or revert)
 - `/canonical-docs sync`; `## Docs` ready; combined test coverage; sensitive paths (`.github/scripts/agent-safety-lib.js`)
 - Tracking deferrals: fix now or note in release PR body
-- `./scripts/pre-push.sh` green — if blocked, stop and record on tracking issue (release runs full suite via `/babysit-plus` §7)
+- `./scripts/pre-push-changed.sh` green on the head SHA and applicable CI green — if blocked, stop and record on tracking issue (release PRs also need `ci-full` and `./scripts/pre-push.sh`, see `/babysit-plus` §7)
 
 Record under `## Self-review` on the release PR.
 
