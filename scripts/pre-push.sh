@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
-# Full pre-push verification — staged and resumable.
+# Full pre-push verification: staged, resumable, one shared lock per repository.
+# Stage bodies, prerequisites and the stage list live in scripts/lib/prepush-stage-defs.sh.
 #
-# Modes:
-#   ./scripts/pre-push.sh                      run every stage in order
-#   ./scripts/pre-push.sh --resume            skip stages already passed on this commit with the same tree
-#   ./scripts/pre-push.sh --stage NAME        run one stage (names: --list-stages)
-#   ./scripts/pre-push.sh --resume --dry-run  print what would run or be skipped; no lock, no changes
-#   ./scripts/pre-push.sh --list-stages       print stage names
-#   ./scripts/pre-push.sh --status            report the last run; says DIED if its process is gone
+#   ./scripts/pre-push.sh                      run every stage: a FULL-SUITE run
+#   ./scripts/pre-push.sh --resume            skip stages that passed on this HEAD and tree
+#   ./scripts/pre-push.sh --stage NAME        run one stage: a SINGLE-STAGE result, never full-suite
+#   ./scripts/pre-push.sh --resume --dry-run  print run/skip per stage; no lock, no writes
+#   ./scripts/pre-push.sh --list-stages       print the stage names
+#   ./scripts/pre-push.sh --status            report the last run (RUNNING, ORPHAN, DIED, ...)
+#   ./scripts/pre-push.sh --state-dir         print this worktree's state directory
 #
-# Every stage runs in its own process with a time budget (PREPUSH_STAGE_TIMEOUT, default 1800s).
-# State lives in <git-common-dir>/prepush-state (override with PREPUSH_STATE_DIR, used by tests).
-# Single source of truth; docs/rules point here instead of duplicating commands.
+# Env: PREPUSH_STAGE_TIMEOUT  seconds per stage (default 1800); the stage's process group is ended when exceeded.
+#      PREPUSH_STATE_DIR      overrides the state directory (tests).
+# Exit: 0 pass · 2 usage or lock busy · 3 prerequisite or stage-list failure · 4 stages passed but the tree changed · 124 stage timeout · else the stage's code.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -21,16 +22,19 @@ PREPUSH_REPO_ROOT="$ROOT"
 source "$ROOT/scripts/lib/prepush-lock.sh"
 # shellcheck disable=SC1091
 source "$ROOT/scripts/flutter-sdk.sh"
+# shellcheck disable=SC1091
+source "$ROOT/scripts/lib/prepush-stage-defs.sh"
 
 MODE=run
 STAGE_ARG=""
 RESUME=false
 DRY_RUN=false
-CHILD_STAGE=""   # internal: set by the parent when it runs one stage in its own process
+CHILD_STAGE=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --list-stages) MODE=list; shift ;;
     --status) MODE=status; shift ;;
+    --state-dir) MODE=statedir; shift ;;
     --print-fingerprint) MODE=fingerprint; shift ;;
     --stage) STAGE_ARG="${2:?--stage requires a stage name}"; shift 2 ;;
     --resume) RESUME=true; shift ;;
@@ -40,224 +44,213 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-# ---------------------------------------------------------------- stage bodies
-stage_governance() {
-  node scripts/check_file_size.js
-  node scripts/check_hardcoded_shell_return_to.js
-  bash scripts/check_frozen_domain_boundaries.sh
-  bash scripts/check_care_item_boundary.sh
-  node scripts/check_feature_imports.js
-  node --test scripts/check_feature_imports.test.js
-  node scripts/validate_execute_plan_snapshot.js .agents/plans/_example.v2.snapshot.json
-  node scripts/validate_execute_plan_snapshot.js --drift-test
-  node --test scripts/execute_plan_runtime.test.js
-  node --test scripts/lib/env_proxy_reexec.test.js
-  node --test scripts/lib/env_proxy_agent_clis.test.js
-  node --test scripts/uat_queue_runtime.test.js
-  node --test scripts/uat_queue_sync.test.js
-  node --test scripts/babysit_merge_preflight.test.js
-  node --test scripts/babysit_merge_preflight_coordination.test.js scripts/universal_babysit_merge.test.js scripts/babysit_merge_gates_lib.test.js
-  node --test scripts/uat_coordinator_payload.test.js
-  node --test scripts/ci/evaluate-uat-promote-hold.test.js
-  node --test scripts/ci/resolve-promote-commit-sha.test.js
-  node --test scripts/ci/assert-ci-gate.test.js
-  node --test scripts/ci/ci-scope.test.js
-  node --test scripts/ci/public-access-smoke-lib.test.js scripts/ci/prod-post-deploy-smoke.test.js
-  node --test e2e/scripts/select-affected-specs.test.mjs
-  node --test scripts/babysit_uat_shard_risk.test.mjs
-  node --test scripts/lib/prepush-lock.test.mjs scripts/lib/prepush-stages.test.mjs
-  node --test scripts/quality/generate-scorecard-metrics.test.mjs
-  node scripts/quality/generate-scorecard-metrics.mjs --write-scorecard
-  node scripts/quality/generate-scorecard-metrics.mjs --check
-  node scripts/ci/flutter-shards.mjs check
-  node --test scripts/ci/flutter-shards.test.mjs scripts/ci/flutter-shard-runner.test.mjs
-  node scripts/check_cursor_fast_model_ban.js
-  node --test scripts/lib/cursor_implementation_model.test.js
-  node scripts/check_skill_frontmatter.js
-  node scripts/check_delivery_issue_skill.js
-  node --test scripts/check_delivery_issue_skill.test.js
-  node scripts/check_analyse_issue_skill.js
-  node --test scripts/check_analyse_issue_skill.test.js
-  node scripts/check_ship_issue_skill.js
-  node --test scripts/check_ship_issue_skill.test.js
-  node --test scripts/check_babysit_skill_family.test.js
-  node --test scripts/github_issue_workflow.test.js
-  node --test scripts/db/normalize-schema-dump.test.js
-  node --test scripts/db/regenerate-canonical.test.js
-  node scripts/db/check-migration-manifest.js
-  local merge_base
-  merge_base="$(RESOLVE_MERGE_BASE_LABEL=pre-push bash scripts/db/lib/resolve-schema-merge-base.sh)"
-  node scripts/db/check-migration-canonical-freshness.js --base-ref "$merge_base"
-  node --test scripts/db/migration-governance-lib.test.js
-  node scripts/check_occurrence_writes.js
-  node e2e/scripts/check_bdd_coverage.js
-  node scripts/ci/run-governance-gate.mjs bdd-priority-tags
-  bash scripts/ci/check-uat-ssh-action-pin.sh
-  bash scripts/ci/shellcheck-uat-deploy-scripts.sh
-  bash scripts/ci/assert-prod-deploy-db-commands.sh
+# ---------------------------------------------------------------- portable helpers
+sha256_short() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum | cut -c1-16; else shasum -a 256 | cut -c1-16; fi
 }
 
-stage_server() {
-  (
-    cd server
-    node ../scripts/npm_audit_gate.js --package server
-    npm test -- --forceExit
-  )
+# write_atomic PATH — stdin to PATH via a temp file in the same directory, then rename.
+write_atomic() {
+  local path="$1" tmp
+  mkdir -p "$(dirname "$path")"
+  tmp="$(mktemp "${path}.XXXXXX")"
+  if cat >"$tmp"; then mv -f "$tmp" "$path"; else rm -f "$tmp"; return 1; fi
 }
 
-stage_pipeline() {
-  node scripts/ci/run-issue-pipeline-v2-tests.mjs
-  node --test scripts/pipeline_claude_run_lib.test.js scripts/pipeline_runners/claude.test.js
-}
-
-stage_unreached() {
-  node --test \
-    scripts/babysit_sync_base.test.js \
-    scripts/check_docs_canonical.test.js \
-    scripts/check_docs_canonical_instructions.test.js \
-    scripts/ci/classify-uat-smoke-failure.test.js \
-    scripts/ci/evaluate-uat-queue-recovery.test.js \
-    scripts/ci/uat-post-deploy-smoke.test.js \
-    scripts/ci/uat-promote-tag-job-skipped.test.js \
-    scripts/cursor_launch_model_audit.test.js \
-    scripts/lib/aat_autoskip_eligibility.test.js \
-    scripts/lib/aat_prod_gate.test.js \
-    scripts/lib/auto_babysit_scope.test.js \
-    scripts/lib/cursor_launch_model_audit_lib.test.js \
-    scripts/lib/dependabot_batch_payload.test.js \
-    scripts/uat_coordinator_bootstrap.test.js \
-    scripts/uat_deploy_run_resolve.test.js \
-    scripts/uat_queue_apply.test.js
-}
-
-stage_flutter_codegen() {
-  (cd flutter_app && dart run build_runner build --delete-conflicting-outputs)
-}
-
-stage_flutter_analyze() {
-  (cd flutter_app && flutter analyze --no-fatal-warnings --no-fatal-infos)
-}
-
-stage_flutter_shard() {
-  (cd flutter_app && bash scripts/run_tests_ci_shard.sh "$1")
-}
-
-stage_format() {
-  node scripts/ci/run-governance-gate.mjs dart-format
-}
-
-run_stage_body() {
-  case "$1" in
-    governance) stage_governance ;;
-    server) stage_server ;;
-    pipeline) stage_pipeline ;;
-    unreached) stage_unreached ;;
-    flutter-codegen) stage_flutter_codegen ;;
-    flutter-analyze) stage_flutter_analyze ;;
-    flutter-shard:*) stage_flutter_shard "${1#flutter-shard:}" ;;
-    format) stage_format ;;
-    *) echo "pre-push: unknown stage: $1 (see --list-stages)" >&2; return 2 ;;
-  esac
-}
-
-# ---------------------------------------------------------------- stage plan
-list_stages() {
-  printf '%s\n' governance server pipeline unreached flutter-codegen flutter-analyze
-  node scripts/ci/flutter-shards.mjs list | sed 's/^/flutter-shard:/'
-  printf '%s\n' format
-}
-
-# ---------------------------------------------------------------- state
+# Per-worktree state: a linked worktree gets its own last-run and markers. The lock stays shared.
 state_dir() {
   if [[ -n "${PREPUSH_STATE_DIR:-}" ]]; then
     printf '%s\n' "$PREPUSH_STATE_DIR"
   else
-    printf '%s/prepush-state\n' "$(git rev-parse --path-format=absolute --git-common-dir)"
+    printf '%s/prepush-state\n' "$(git rev-parse --path-format=absolute --absolute-git-dir)"
   fi
 }
 
-# Hash of HEAD, the staged and unstaged diff, and untracked file contents.
-# A stage's pass marker counts only while this value is unchanged.
+# Start time of a process; empty when the pid does not exist.
+proc_start() { ps -o lstart= -p "$1" 2>/dev/null | sed 's/^ *//;s/ *$//' || true; }
+
+# Succeeds only when pid is alive, not a zombie, and still the process recorded (guards against PID reuse).
+proc_is_live() {
+  local pid="$1" want="$2" st
+  [[ -n "$pid" ]] || return 1
+  st="$(ps -o stat= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
+  [[ -n "$st" && "$st" != Z* ]] || return 1
+  [[ -z "$want" || "$(proc_start "$pid")" == "$want" ]]
+}
+
+# Succeeds when any non-zombie process still belongs to process group $1.
+group_has_live_members() {
+  [[ -n "${1:-}" ]] || return 1
+  ps -eo pgid=,stat= 2>/dev/null | awk -v g="$1" '$1 == g && $2 !~ /^Z/ { found = 1 } END { exit found ? 0 : 1 }'
+}
+
+# Ends a process group: SIGTERM, up to 10 s grace, then SIGKILL.
+terminate_group() {
+  local pgid="$1" i
+  [[ -n "$pgid" ]] || return 0
+  group_has_live_members "$pgid" || return 0
+  kill -TERM -- "-$pgid" 2>/dev/null || true
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    group_has_live_members "$pgid" || return 0
+    sleep 1
+  done
+  kill -KILL -- "-$pgid" 2>/dev/null || true
+}
+
+# Succeeds when another process holds the lock. The probe takes and releases it on a private descriptor.
+lock_is_held() {
+  local f
+  f="$(prepush_lock_paths | sed -n '1p')"
+  [[ -f "$f" ]] || return 1
+  if ( exec 8<>"$f"; flock -n 8 ) 2>/dev/null; then return 1; fi
+  return 0
+}
+
+# ---------------------------------------------------------------- tree fingerprint
+# A marker counts only while this value is unchanged. It covers HEAD, the staged and unstaged diff,
+# untracked file contents and the environment that changes what a stage validates.
 tree_fingerprint() {
   {
     git rev-parse HEAD
-    git diff HEAD --no-color
+    git diff HEAD --no-color --binary
     git ls-files --others --exclude-standard | sort | while IFS= read -r f; do
       printf 'untracked %s\n' "$f"
-      sha256sum -- "$f" 2>/dev/null || true
+      if [[ -f "$f" ]]; then cat -- "$f"; fi
     done
-  } | sha256sum | cut -c1-16
+    printf 'env node=%s uname=%s flutter=%s\n' "$(node -v 2>/dev/null || echo none)" "$(uname -sm)" "${AGATHA_FLUTTER_VERSION:-unset}"
+    printf 'env PGHOST=%s PGPORT=%s PGDATABASE=%s PGUSER=%s\n' \
+      "$(pg_setting PGHOST localhost)" "$(pg_setting PGPORT 5432)" "$(pg_setting PGDATABASE agatha_db)" "$(pg_setting PGUSER user)"
+    if [[ -f server/.env ]]; then cat server/.env; fi
+  } | sha256_short
 }
 
-# write_run key=value ...  — rewrites last-run (pid, sha and time are added).
-write_run() {
-  local sd
-  sd="$(state_dir)"
-  mkdir -p "$sd"
-  {
-    printf 'pid=%s\n' "$$"
-    printf 'sha=%s\n' "$SHA"
-    printf 'updated=%s\n' "$(date -u +%FT%TZ)"
-    local kv
-    for kv in "$@"; do printf '%s\n' "$kv"; done
-  } >"$sd/last-run"
+# ---------------------------------------------------------------- run record
+RUNNER_START="$(proc_start "$$")"
+SHA=""
+RUN_FP=""
+RUN_SUITE="single"
+RUN_STATUS=""
+RUN_STAGE=""
+RUN_CODE=""
+STAGE_PGID=""
+STAGE_START=""
+
+# record STATUS [STAGE] [CODE] — rewrites last-run atomically.
+record() {
+  RUN_STATUS="$1"
+  RUN_STAGE="${2:-$RUN_STAGE}"
+  RUN_CODE="${3:-}"
+  write_atomic "$(state_dir)/last-run" <<REC
+runner_pid=$$
+runner_start=$RUNNER_START
+sha=$SHA
+fp=$RUN_FP
+suite=$RUN_SUITE
+status=$RUN_STATUS
+stage=$RUN_STAGE
+stage_pgid=$STAGE_PGID
+stage_start=$STAGE_START
+code=$RUN_CODE
+updated=$(date -u +%FT%TZ)
+REC
 }
+
+marker_path() { printf '%s/%s/%s.pass\n' "$(state_dir)" "$SHA" "${1//:/__}"; }
+
+# marker_is_valid PATH FP — the marker exists and records exactly this fingerprint.
+marker_is_valid() { [[ -f "$1" ]] && grep -qx "fp=$2" "$1"; }
+
+# ---------------------------------------------------------------- status
+field() { sed -n "s/^$1=//p" "$2" | tail -n 1; }
 
 show_status() {
-  local f
+  local f status runner_pid runner_start stage pgid sha fullf
   f="$(state_dir)/last-run"
   if [[ ! -f "$f" ]]; then
     echo "pre-push: no run recorded in $(state_dir)"
     return 0
   fi
+  status="$(field status "$f")"
+  runner_pid="$(field runner_pid "$f")"
+  runner_start="$(field runner_start "$f")"
+  stage="$(field stage "$f")"
+  pgid="$(field stage_pgid "$f")"
+  sha="$(field sha "$f")"
   cat "$f"
-  local status pid stage
-  status="$(sed -n 's/^status=//p' "$f")"
-  pid="$(sed -n 's/^pid=//p' "$f")"
-  stage="$(sed -n 's/^stage=//p' "$f")"
-  if [[ "$status" == running ]]; then
-    if kill -0 "$pid" 2>/dev/null; then
-      echo "RUNNING: pid $pid, stage ${stage}"
-    else
-      echo "DIED: pid $pid is gone and no exit was recorded (last stage: ${stage}). Resume with: ./scripts/pre-push.sh --resume"
-    fi
+  if lock_is_held; then echo "lock: held"; else echo "lock: free"; fi
+  case "$status" in
+    passed | failed | exited)
+      echo "RESULT: last run ${status} (stage ${stage})"
+      ;;
+    *)
+      if proc_is_live "$runner_pid" "$runner_start"; then
+        echo "RUNNING: runner pid ${runner_pid}, stage ${stage}"
+      elif group_has_live_members "$pgid"; then
+        echo "ORPHAN: runner ${runner_pid} is gone, but stage '${stage}' still runs in process group ${pgid} and holds the lock. Wait for it, or stop it: kill -TERM -- -${pgid}"
+      else
+        echo "DIED: runner ${runner_pid} is gone, no stage is running and no exit was recorded (last stage: ${stage}). Resume with: ./scripts/pre-push.sh --resume"
+      fi
+      ;;
+  esac
+  fullf="$(state_dir)/${sha}/full-suite.pass"
+  if [[ -n "$sha" && -f "$fullf" ]]; then
+    echo "full-suite: passed on ${sha} for tree fingerprint $(sed -n 's/^fp=//p' "$fullf")"
   fi
 }
 
-# ---------------------------------------------------------------- preflight
-pg_up() {
-  (exec 3<>"/dev/tcp/${PGHOST}/${PGPORT}") 2>/dev/null
-}
-
-prepush_preflight() {
-  export PGUSER="${PGUSER:-user}" PGPASSWORD="${PGPASSWORD:-password}"
-  export PGHOST="${PGHOST:-localhost}" PGPORT="${PGPORT:-5432}" PGDATABASE="${PGDATABASE:-agatha_db}"
-  if pg_up; then
-    echo "preflight: Postgres up on ${PGHOST}:${PGPORT}"
-    return 0
-  fi
-  echo "preflight: Postgres not reachable; trying: sudo pg_ctlcluster 16 main start"
-  sudo -n pg_ctlcluster 16 main start >/dev/null 2>&1 || true
-  local _i
-  for _i in $(seq 1 20); do
-    if pg_up; then
-      echo "preflight: Postgres up on ${PGHOST}:${PGPORT}"
-      return 0
+# ---------------------------------------------------------------- stage process
+# run_stage_group NAME BUDGET — runs one stage in its own process group, bounded by BUDGET seconds.
+# Returns the stage's exit code (124 on timeout). Leftover members of the group are ended before returning.
+run_stage_group() {
+  local name="$1" budget="$2" pid deadline rc=0 w=0
+  set -m
+  bash "$ROOT/scripts/pre-push.sh" --run-stage "$name" </dev/null &
+  pid=$!
+  set +m
+  STAGE_PGID="$pid"
+  STAGE_START="$(date -u +%FT%TZ)"
+  record running "$name"
+  deadline=$((SECONDS + budget))
+  while kill -0 "$pid" 2>/dev/null; do
+    if ((SECONDS >= deadline)); then
+      echo "::error::pre-push stage '${name}' exceeded ${budget}s; ending its process group ${pid}" >&2
+      terminate_group "$pid"
+      rc=124
+      break
     fi
-    sleep 0.5
+    sleep 1
   done
-  if [[ "${PREPUSH_ALLOW_NO_DB:-}" == 1 ]]; then
-    echo "preflight: WARNING Postgres unreachable; DB integration suites will fail (PREPUSH_ALLOW_NO_DB=1)"
-    return 0
+  wait "$pid" 2>/dev/null || w=$?
+  if ((rc == 0)); then rc=$w; fi
+  if group_has_live_members "$pid"; then
+    echo "::warning::stage '${name}' left processes behind; ending process group ${pid}" >&2
+    terminate_group "$pid"
   fi
-  echo "::error::preflight: Postgres not reachable on ${PGHOST}:${PGPORT}. Start it with: sudo pg_ctlcluster 16 main start (or set PREPUSH_ALLOW_NO_DB=1 to skip DB suites)." >&2
-  exit 3
+  STAGE_PGID=""
+  return "$rc"
+}
+
+# ---------------------------------------------------------------- signals and exit
+on_signal() {
+  echo "::error::pre-push interrupted (${1}); ending the stage process group ${STAGE_PGID:-none}" >&2
+  terminate_group "$STAGE_PGID"
+  case "$1" in INT) exit 130 ;; TERM) exit 143 ;; *) exit 129 ;; esac
+}
+
+on_exit() {
+  local rc=$?
+  if [[ "$RUN_STATUS" == preflight || "$RUN_STATUS" == running ]]; then
+    record exited "$RUN_STAGE" "$rc"
+  fi
+  prepush_release_lock
+  exit "$rc"
 }
 
 # ---------------------------------------------------------------- child: one stage
 if [[ -n "$CHILD_STAGE" ]]; then
-  if [[ -z "${PREPUSH_PARENT_LOCK:-}" ]]; then
-    echo "pre-push: --run-stage is internal; use --stage NAME" >&2
+  # The runner holds the lock on fd 9. The stage inherits fd 9, so the lock stays held while any stage process lives.
+  if ! { : >&9; } 2>/dev/null; then
+    echo "pre-push: --run-stage is internal (use ./scripts/pre-push.sh --stage NAME)" >&2
     exit 2
   fi
   run_stage_body "$CHILD_STAGE"
@@ -266,30 +259,44 @@ fi
 
 # ---------------------------------------------------------------- read-only modes
 case "$MODE" in
-  list) list_stages; exit 0 ;;
+  list)
+    ALL_STAGES="$(list_stages)" || exit 3
+    printf '%s\n' "$ALL_STAGES"
+    exit 0
+    ;;
   status) show_status; exit 0 ;;
-  fingerprint) tree_fingerprint; exit 0 ;;
+  statedir) state_dir; exit 0 ;;
+  fingerprint) SHA="$(git rev-parse HEAD)"; tree_fingerprint; exit 0 ;;
 esac
 
-ALL_STAGES=()
-mapfile -t ALL_STAGES < <(list_stages)
-STAGES=("${ALL_STAGES[@]}")
+# ---------------------------------------------------------------- stage selection (fails closed)
+ALL_STAGES="$(list_stages)" || exit 3
+mapfile -t ALL <<<"$ALL_STAGES"
 if [[ -n "$STAGE_ARG" ]]; then
   found=false
-  for s in "${ALL_STAGES[@]}"; do [[ "$s" == "$STAGE_ARG" ]] && found=true; done
+  for s in "${ALL[@]}"; do [[ "$s" == "$STAGE_ARG" ]] && found=true; done
   if ! $found; then
     echo "pre-push: unknown stage: $STAGE_ARG (see --list-stages)" >&2
     exit 2
   fi
   STAGES=("$STAGE_ARG")
+  RUN_SUITE="single"
+else
+  STAGES=("${ALL[@]}")
+  RUN_SUITE="full"
+fi
+
+SHA="$(git rev-parse HEAD)"
+BUDGET="${PREPUSH_STAGE_TIMEOUT:-1800}"
+if [[ ! "$BUDGET" =~ ^[0-9]+$ ]] || ((BUDGET < 1)); then
+  echo "pre-push: PREPUSH_STAGE_TIMEOUT must be a positive integer of seconds" >&2
+  exit 2
 fi
 
 if $DRY_RUN; then
-  SHA="$(git rev-parse HEAD)"
   fp="$(tree_fingerprint)"
   for name in "${STAGES[@]}"; do
-    marker="$(state_dir)/$SHA/${name//:/__}.pass"
-    if $RESUME && [[ -f "$marker" ]] && grep -q "^fp=$fp " "$marker"; then
+    if $RESUME && marker_is_valid "$(marker_path "$name")" "$fp"; then
       echo "skip  $name (passed on this commit and tree)"
     else
       echo "run   $name"
@@ -298,48 +305,87 @@ if $DRY_RUN; then
   exit 0
 fi
 
-# ---------------------------------------------------------------- lock, record, run
+# ---------------------------------------------------------------- lock, preflight, stages
+if ! command -v flock >/dev/null 2>&1; then
+  echo "pre-push: flock is required for the shared lock (macOS: brew install flock)" >&2
+  exit 2
+fi
+if lock_is_held; then
+  echo "pre-push: another run holds the lock. Check it with: ./scripts/pre-push.sh --status" >&2
+fi
 prepush_acquire_lock
-SHA="$(git rev-parse HEAD)"
-CUR_STAGE=""
-
-on_exit() {
-  local rc=$?
-  if [[ "$(sed -n 's/^status=//p' "$(state_dir)/last-run" 2>/dev/null)" == running ]]; then
-    write_run "stage=${CUR_STAGE}" "status=exited" "code=${rc}"
-  fi
-  prepush_release_lock
-}
 trap on_exit EXIT
+trap 'on_signal INT' INT
+trap 'on_signal TERM' TERM
+trap 'on_signal HUP' HUP
 export PREPUSH_PARENT_LOCK="$$"
 
-agatha_flutter_use
-agatha_flutter_verify
-prepush_preflight
+rm -f "$(state_dir)/${SHA}/full-suite.pass"   # any new run invalidates the full-suite record
+record preflight preflight
 
-BUDGET="${PREPUSH_STAGE_TIMEOUT:-1800}"
+# Prerequisites for the selected stages only; a stage that needs nothing runs with no Postgres or Flutter.
+NEEDS_PG=false
+NEEDS_FLUTTER=false
+for name in "${STAGES[@]}"; do
+  for need in $(stage_prereqs "$name"); do
+    case "$need" in
+      postgres) NEEDS_PG=true ;;
+      flutter) NEEDS_FLUTTER=true ;;
+    esac
+  done
+done
+if $NEEDS_PG; then
+  if ! prereq_postgres; then record failed preflight 3; exit 3; fi
+  echo "preflight: Postgres reachable (${PGHOST:-from server/.env or localhost}:${PGPORT:-default})"
+fi
+if $NEEDS_FLUTTER; then
+  if ! prereq_flutter; then record failed preflight 3; exit 3; fi
+  echo "preflight: Flutter ${AGATHA_FLUTTER_VERSION} ready"
+fi
+
+MUTATED=false
+FULL_OK=true
 for name in "${STAGES[@]}"; do
   fp="$(tree_fingerprint)"
-  marker="$(state_dir)/$SHA/${name//:/__}.pass"
-  if $RESUME && [[ -f "$marker" ]] && grep -q "^fp=$fp " "$marker"; then
+  marker="$(marker_path "$name")"
+  if $RESUME && marker_is_valid "$marker" "$fp"; then
     echo "==> skip $name (passed on this commit and tree)"
     continue
   fi
-  CUR_STAGE="$name"
-  write_run "stage=${name}" "status=running"
+  rm -f "$marker"            # a new attempt starts from "no pass": a failed or interrupted rerun can never be skipped
+  RUN_FP="$fp"
   echo "==> [$name] start $(date -u +%H:%M:%S)"
   start=$SECONDS
   rc=0
-  timeout --kill-after=30 "$BUDGET" bash "$ROOT/scripts/pre-push.sh" --run-stage "$name" || rc=$?
-  if [[ $rc -ne 0 ]]; then
-    write_run "stage=${name}" "status=failed" "code=${rc}"
-    echo "::error::pre-push stage '$name' failed (exit $rc) after $((SECONDS - start))s. Resume with: ./scripts/pre-push.sh --resume" >&2
+  run_stage_group "$name" "$BUDGET" || rc=$?
+  if ((rc != 0)); then
+    record failed "$name" "$rc"
+    echo "::error::pre-push stage '${name}' failed (exit ${rc}) after $((SECONDS - start))s. Resume with: ./scripts/pre-push.sh --resume" >&2
     exit "$rc"
   fi
+  post="$(tree_fingerprint)"
+  if [[ "$post" == "$fp" ]]; then
+    printf 'fp=%s\nsha=%s\nseconds=%s\nat=%s\n' "$fp" "$SHA" "$((SECONDS - start))" "$(date -u +%FT%TZ)" | write_atomic "$marker"
+  else
+    MUTATED=true
+    FULL_OK=false
+    echo "::warning::stage '${name}' changed the worktree; it is not checkpointed and will rerun on --resume" >&2
+  fi
   echo "<== [$name] passed in $((SECONDS - start))s"
-  mkdir -p "$(state_dir)/$SHA"
-  printf 'fp=%s seconds=%s\n' "$fp" "$((SECONDS - start))" >"$marker"
 done
 
-write_run "stage=done" "status=passed"
-echo "✓ pre-push passed (${#STAGES[@]} stage(s) in this run; full run = all stages)"
+if [[ "$RUN_SUITE" == "single" ]]; then
+  record passed "${STAGES[0]}" 0
+  echo "SINGLE-STAGE PASSED: ${STAGES[0]} on ${SHA}. This is not a full-suite result."
+  exit 0
+fi
+if $FULL_OK; then
+  record passed done 0
+  final_fp="$(tree_fingerprint)"
+  printf 'fp=%s\nsha=%s\nat=%s\n' "$final_fp" "$SHA" "$(date -u +%FT%TZ)" | write_atomic "$(state_dir)/${SHA}/full-suite.pass"
+  echo "FULL-SUITE PASSED on ${SHA} (tree fingerprint ${final_fp})"
+  exit 0
+fi
+record passed done 0
+echo "STAGES PASSED but the worktree changed during the run: full-suite NOT recorded. Run --resume to validate the final tree." >&2
+exit 4
