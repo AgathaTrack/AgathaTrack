@@ -183,6 +183,9 @@ jobs:
       - name: Issue pipeline v2 offline tests (convention-discovered suite)
         run: node scripts/ci/run-issue-pipeline-v2-tests.mjs
 
+      - name: Pre-push runner regression tests (execution-level, #2989)
+        run: node --test scripts/lib/prepush-lock.test.mjs scripts/lib/prepush-stages.test.mjs
+
       - name: Write governance job summary
         if: always()
         run: |

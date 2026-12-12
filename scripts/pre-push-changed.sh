@@ -106,7 +106,6 @@ fi
 needs_governance=false
 needs_server=false
 needs_flutter=false
-needs_codegen=false
 needs_schema=false
 
 ci_scope_classify_paths "$CHANGED"
@@ -139,9 +138,6 @@ while IFS= read -r f; do
     scripts/*|.github/*|docs/agent-efficiency*|docs/architecture/index.md)
       needs_governance=true
       ;;
-    flutter_app/pubspec.*|flutter_app/build.yaml|**/*.mocks.dart)
-      needs_codegen=true
-      ;;
     e2e/playwright/tests/organisation*.spec.ts|e2e/playwright/tests/foster*.spec.ts|e2e/playwright/tests/adoption.spec.ts|e2e/playwright/tests/fostering*.spec.ts|e2e/playwright/tests/org.*.spec.ts)
       needs_governance=true
       ;;
@@ -173,6 +169,7 @@ run_governance() {
   bash scripts/check_care_item_boundary.sh
   run_prepush_gate feature-imports
   node --test scripts/check_feature_imports.test.js
+  run_prepush_gate prepush-runner-tests
   node scripts/validate_execute_plan_snapshot.js .agents/plans/_example.v2.snapshot.json
   node scripts/validate_execute_plan_snapshot.js --drift-test
   node --test scripts/execute_plan_runtime.test.js
@@ -353,9 +350,9 @@ run_flutter() {
   run_prepush_gate dart-format
   (
     cd flutter_app
-    if $needs_codegen; then
-      dart run build_runner build --delete-conflicting-outputs
-    fi
+    # Always generate: analyze and tests need the generated mocks, and a forced-full run (for example a
+    # .github/** change) reaches this block without any pubspec change. pre-push.sh does the same.
+    dart run build_runner build --delete-conflicting-outputs
     flutter analyze --no-fatal-warnings --no-fatal-infos
     if changed_paths_manifest_only_deps; then
       echo "    manifest-only dependency bump — skip flutter test (PR CI + ./scripts/pre-push.sh before merge)"

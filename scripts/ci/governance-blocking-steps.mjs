@@ -55,6 +55,18 @@ export const GOVERNANCE_GATE_REGISTRY = [
     },
   },
   {
+    id: 'prepush-runner-tests',
+    command: 'node --test scripts/lib/prepush-lock.test.mjs scripts/lib/prepush-stages.test.mjs',
+    cheap: true,
+    prepush: 'governance',
+    blocking: true,
+    ci: {
+      workflow: '.github/workflows/_reusable-test.yml',
+      jobId: 'governance',
+      runIncludes: ['prepush-stages.test.mjs'],
+    },
+  },
+  {
     id: 'frozen-boundaries',
     command: 'bash scripts/check_frozen_domain_boundaries.sh',
     cheap: true,
