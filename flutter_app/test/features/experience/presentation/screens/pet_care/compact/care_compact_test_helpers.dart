@@ -44,6 +44,13 @@ class RetryEntriesNotifier extends HealthEntriesNotifier {
   }
 }
 
+/// Mutable pet list: [replace] publishes a new successful read.
+class MutablePetListNotifier extends TestPetListNotifier {
+  MutablePetListNotifier(super.initialPets);
+
+  void replace(List<Pet> next) => state = AsyncValue.data(next);
+}
+
 /// Mutable entries: [replace] publishes a new server read.
 class MutableEntriesNotifier extends HealthEntriesNotifier {
   MutableEntriesNotifier(this._initial);
@@ -98,6 +105,7 @@ Widget buildCompactCare({
   List<Pet> pets = const [rex, luna, milo],
   List<HealthEntry> entries = const [],
   HealthEntriesNotifier Function()? notifierFactory,
+  PetListNotifier Function()? petsNotifierFactory,
   bool flag = true,
   CareCompactSlots slots = const CareCompactSlots(),
   String initialLocation = '/pc/events',
@@ -133,7 +141,9 @@ Widget buildCompactCare({
     careFirstCompactEnabledProvider.overrideWithValue(flag),
     careCompactSlotsProvider.overrideWithValue(slots),
     careScopeAccountIdProvider.overrideWithValue('account-1'),
-    petListProvider.overrideWith(() => TestPetListNotifier(pets)),
+    petListProvider.overrideWith(
+      petsNotifierFactory ?? () => TestPetListNotifier(pets),
+    ),
     healthEntriesNotifierProvider.overrideWith(
       notifierFactory ?? () => TestFixedEntriesNotifier(entries),
     ),

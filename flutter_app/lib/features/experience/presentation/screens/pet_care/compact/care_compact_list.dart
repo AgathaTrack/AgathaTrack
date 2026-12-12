@@ -36,8 +36,8 @@ class CareCompactList extends ConsumerStatefulWidget {
 }
 
 class _CareCompactListState extends ConsumerState<CareCompactList> {
-  /// The `?pet=` value already resolved in this route entry. Null until the
-  /// first resolution.
+  /// The `?pet=` value resolved by this widget. Guards repeated builds before
+  /// [careCompactConsumedLinkProvider] is written after the frame.
   String? _appliedLink;
 
   CareScopeController get _scopeController =>
@@ -49,18 +49,29 @@ class _CareCompactListState extends ConsumerState<CareCompactList> {
     });
   }
 
-  /// Resolves the scope for this frame. A new `?pet=` link is resolved against
-  /// the eligible pets and written to the controller after the frame; a held
-  /// scope is reconciled when a pet is no longer eligible.
+  void _markLinkConsumed(String raw) {
+    _appliedLink = raw;
+    _afterFrame(
+      () => ref.read(careCompactConsumedLinkProvider.notifier).set(raw),
+    );
+  }
+
+  /// Resolves the scope for this frame. A `?pet=` value not yet resolved in
+  /// this session is resolved against the eligible pets and written to the
+  /// controller after the frame. A value already resolved, by this widget or
+  /// an earlier mount, keeps the held scope, so later list-filter and selector
+  /// changes survive a remount.
   CareScope _resolveScope(List<Pet> eligible) {
     final held = ref.watch(careScopeControllerProvider).scope;
+    final consumed = ref.watch(careCompactConsumedLinkProvider);
     final eligibleIds = [for (final pet in eligible) pet.id];
     final uri = GoRouterState.of(context).uri;
     final raw = uri.queryParameters[GlobalEventsPetQuery.queryParam] ?? '';
 
     var scope = held;
-    if (raw != _appliedLink) {
-      _appliedLink = raw;
+    final isNewLink = raw != _appliedLink && (raw != consumed || held == null);
+    if (isNewLink) {
+      _markLinkConsumed(raw);
       final requested = careScopeRequestedPetIds(uri);
       if (requested.isNotEmpty || held == null) {
         final outcome = resolveCareScopeLink(
@@ -77,7 +88,12 @@ class _CareCompactListState extends ConsumerState<CareCompactList> {
       }
     }
     scope ??= const CareScope.all();
+    return _reconcile(scope, eligibleIds);
+  }
 
+  /// Drops a pet that is no longer eligible, and inaccessible list-filter IDs,
+  /// from [scope]; writes the result to the controller after the frame.
+  CareScope _reconcile(CareScope scope, List<String> eligibleIds) {
     final reconciled = reconcileCareScope(
       scope: scope,
       eligiblePetIds: eligibleIds,
@@ -134,6 +150,7 @@ class _CareCompactListState extends ConsumerState<CareCompactList> {
     if (params.remove(GlobalEventsPetQuery.queryParam) == null) return;
     // The link is consumed: the next build sees no `?pet=` and keeps scope.
     _appliedLink = '';
+    ref.read(careCompactConsumedLinkProvider.notifier).set('');
     context.go(
       Uri(
         path: uri.path,
@@ -154,6 +171,9 @@ class _CareCompactListState extends ConsumerState<CareCompactList> {
     final eligible = orderedCareEligiblePets(widget.shellPets);
 
     if (eligible.isEmpty) {
+      // The loaded pet set is empty: a held pet or list filter is stale.
+      final held = ref.watch(careScopeControllerProvider).scope;
+      if (held != null) _reconcile(held, const []);
       final onAddPet = slots.onAddPet;
       return SingleChildScrollView(
         key: const Key('care_compact_scroll'),

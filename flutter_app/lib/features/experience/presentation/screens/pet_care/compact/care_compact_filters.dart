@@ -39,6 +39,29 @@ final careCompactListFiltersProvider =
       CareCompactListFilters.new,
     );
 
+/// The `?pet=` value compact Care last resolved in this session. It outlives
+/// the list widget, so a remount on the same URL (for example a resize across
+/// 600 px) does not reapply a link that was already resolved and then changed
+/// by the user. A different value, including no `?pet=`, is a new entry. Reset
+/// on sign-out and account switch with the scope.
+class CareCompactConsumedLink extends Notifier<String?> {
+  @override
+  String? build() {
+    ref.watch(careScopeAccountIdProvider);
+    ref.watch(careScopeSessionEpochProvider);
+    return null;
+  }
+
+  void set(String link) {
+    if (state != link) state = link;
+  }
+}
+
+final careCompactConsumedLinkProvider =
+    NotifierProvider<CareCompactConsumedLink, String?>(
+      CareCompactConsumedLink.new,
+    );
+
 /// Whether the **Pets shown in list** dimension is offered. It applies on All
 /// only, with more than one eligible pet or a seeded selection to remove.
 bool careCompactShowsPetDimension(CareScope scope, List<Pet> eligiblePets) =>

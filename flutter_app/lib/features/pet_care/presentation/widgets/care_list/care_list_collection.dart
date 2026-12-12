@@ -78,11 +78,6 @@ class _CareListCollectionState extends ConsumerState<CareListCollection> {
     if (mounted) _readAt = DateTime.now();
   }
 
-  Future<void> _refreshAfterCareCommand() async {
-    await ref.read(careDataChangedProvider)();
-    if (mounted) _readAt = DateTime.now();
-  }
-
   bool _crossedPetHomeMidnight(Duration elapsed) =>
       careReadCrossedPetHomeMidnight(
         widget.entries.map((entry) => entry.schedule?.asOf),
@@ -96,12 +91,18 @@ class _CareListCollectionState extends ConsumerState<CareListCollection> {
   Future<void> _done(HealthEntry entry) {
     final schedule = entry.schedule;
     if (schedule == null) return Future.value();
+    // Read now: Undo can run after a refresh has replaced this list (for
+    // example by a compact Care state, #2976), when `ref` is no longer usable.
+    final refresh = ref.read(careDataChangedProvider);
     return ref
         .read(careCompletionFlowProvider)
         .done(
           context,
           schedule: schedule,
-          onChanged: _refreshAfterCareCommand,
+          onChanged: () async {
+            await refresh();
+            if (mounted) _readAt = DateTime.now();
+          },
           source: widget.source,
           ref: ref,
         );

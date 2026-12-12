@@ -43,7 +43,8 @@ class CareCompactListModel {
   /// A muted pet with overdue care keeps this false.
   final bool allClear;
 
-  /// The unfiltered scope has future-day planned care.
+  /// The visible list has future-day planned care, so the all-clear line may
+  /// point to Upcoming. Filters can hide it even when the scope has some.
   final bool hasUpcoming;
 }
 
@@ -92,7 +93,7 @@ CareCompactListModel classifyCareCompactList({
   final hasPaused = statuses.contains(CarePetStatus.pausedOnly);
 
   final hasUpcoming = partitionCareList(
-    unfilteredParts.planned,
+    parts.planned,
     (e) => e.schedule,
     elapsed: elapsed,
   ).upcoming.isNotEmpty;
