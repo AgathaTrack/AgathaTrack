@@ -1,12 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import '../../../../../../core/router/shell_return_navigation.dart';
 import '../../../../../../l10n/app_localizations.dart';
-import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
+import 'package:pet_profile_app/features/pet_profile/pet_profile.dart' show Pet;
 
 import '../contracts/care_scope_contract.dart';
-import 'care_origin_navigation.dart';
 
 /// Active guardian-shell pets eligible for weight entry.
 List<Pet> activePetsForWeight(Iterable<Pet> shellPets) =>
@@ -17,9 +14,16 @@ bool launchWeightEntryFromCare(
   BuildContext context, {
   required CareScope scope,
   required List<Pet> shellPets,
-  WidgetRef? careOriginRef,
 }) {
   final active = activePetsForWeight(shellPets);
+
+  bool openForPetId(String petId) {
+    final pet = active.where((p) => p.id == petId).firstOrNull;
+    if (pet == null) return false;
+    openPetDetail(context, pet.id);
+    return true;
+  }
+
   if (active.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(AppLocalizations.of(context)!.noPetsYet)),
@@ -27,30 +31,19 @@ bool launchWeightEntryFromCare(
     return false;
   }
 
-  void open(Pet pet) {
-    if (careOriginRef != null) captureCareOrigin(careOriginRef);
-    openPetDetail(context, pet.id);
-  }
-
   if (scope.kind == CareScopeKind.pet && scope.petId != null) {
-    final pet = active.where((p) => p.id == scope.petId).firstOrNull;
-    if (pet != null) {
-      open(pet);
-      return true;
-    }
-    return false;
+    return openForPetId(scope.petId!);
   }
 
   if (active.length == 1) {
-    open(active.first);
-    return true;
+    return openForPetId(active.first.id);
   }
 
   showPetPickerSheet(
     context,
     pets: active,
     title: AppLocalizations.of(context)!.selectPetForWeight,
-    onSelected: open,
+    onSelected: (pet) => openForPetId(pet.id),
   );
   return true;
 }
@@ -90,7 +83,7 @@ Future<void> showPetPickerSheet(
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
-    builder: (ctx) {
+    builder: (sheetContext) {
       return SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -101,7 +94,7 @@ Future<void> showPetPickerSheet(
               child: Text(
                 title,
                 style: Theme.of(
-                  ctx,
+                  sheetContext,
                 ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
             ),
@@ -109,12 +102,20 @@ Future<void> showPetPickerSheet(
               (pet) => ListTile(
                 title: Text(pet.name),
                 onTap: () {
-                  Navigator.pop(ctx);
-                  if (onSelected != null) {
-                    onSelected(pet);
-                  } else {
-                    openPetDetail(context, pet.id);
-                  }
+                  final petId = pet.id;
+                  Navigator.pop(sheetContext);
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (!context.mounted) return;
+                    final resolved = pets
+                        .where((p) => p.id == petId)
+                        .firstOrNull;
+                    if (resolved == null) return;
+                    if (onSelected != null) {
+                      onSelected(resolved);
+                    } else {
+                      openPetDetail(context, resolved.id);
+                    }
+                  });
                 },
               ),
             ),

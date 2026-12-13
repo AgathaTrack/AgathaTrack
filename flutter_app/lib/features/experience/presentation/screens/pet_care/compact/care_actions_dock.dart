@@ -208,7 +208,6 @@ class _CareActionsDockExpanded extends ConsumerWidget {
                   context,
                   scope: scope,
                   shellPets: shellPets,
-                  careOriginRef: ref,
                 );
                 onClose();
               },
@@ -242,7 +241,6 @@ class _CareActionsDockExpanded extends ConsumerWidget {
     final pets = shellPets;
     final controller = PetReportExportController(ref);
     if (scope.kind == CareScopeKind.pet && scope.petId != null) {
-      captureCareOrigin(ref);
       final pet = pets.where((p) => p.id == scope.petId).firstOrNull;
       if (pet == null) return;
       await controller.runForPet(context, pet: pet, preferShare: share);

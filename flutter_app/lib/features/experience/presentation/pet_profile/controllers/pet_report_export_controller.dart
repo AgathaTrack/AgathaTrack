@@ -4,27 +4,19 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pet_profile_app/core/files/pdf_browser_user_agent.dart';
-import 'package:pet_profile_app/core/files/pdf_download_user_agent.dart';
 import 'package:pet_profile_app/features/experience/data/pet_profile/services/pet_report_service.dart';
 import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 import 'package:printing/printing.dart';
-import '../../screens/pet_care/compact/care_origin_navigation.dart';
+
 import '../../screens/pet_care/compact/care_weight_entry_launch.dart';
-import '../../screens/pet_care/contracts/care_scope_state.dart';
+import 'pet_report_export_session.dart';
 import 'pet_report_generation.dart';
+import 'pet_report_native_handoff.dart';
+import 'pet_report_web_handoff_dialog.dart';
 import 'report_sections_dialog.dart';
 
-class PetReportSessionBinding {
-  const PetReportSessionBinding({
-    required this.accountId,
-    required this.sessionEpoch,
-  });
-
-  final String accountId;
-  final int sessionEpoch;
-}
+export 'pet_report_export_session.dart';
 
 /// Active export request, including chooser phase (#2979).
 class PetReportExportRequest {
@@ -32,18 +24,24 @@ class PetReportExportRequest {
     required this.binding,
     this.petId,
     this.progressOpen = false,
+    this.progressTicket = 0,
   });
 
   final PetReportSessionBinding binding;
   final String? petId;
   final bool progressOpen;
+  final int progressTicket;
 
-  PetReportExportRequest copyWith({String? petId, bool? progressOpen}) =>
-      PetReportExportRequest(
-        binding: binding,
-        petId: petId ?? this.petId,
-        progressOpen: progressOpen ?? this.progressOpen,
-      );
+  PetReportExportRequest copyWith({
+    String? petId,
+    bool? progressOpen,
+    int? progressTicket,
+  }) => PetReportExportRequest(
+    binding: binding,
+    petId: petId ?? this.petId,
+    progressOpen: progressOpen ?? this.progressOpen,
+    progressTicket: progressTicket ?? this.progressTicket,
+  );
 }
 
 class PetReportExportGuard extends Notifier<PetReportExportRequest?> {
@@ -68,10 +66,18 @@ class PetReportExportGuard extends Notifier<PetReportExportRequest?> {
     state = current.copyWith(petId: petId);
   }
 
-  void setProgressOpen(bool open) {
+  int markProgressOpen() {
     final current = state;
-    if (current == null) return;
-    state = current.copyWith(progressOpen: open);
+    if (current == null) return 0;
+    final ticket = DateTime.now().microsecondsSinceEpoch;
+    state = current.copyWith(progressOpen: true, progressTicket: ticket);
+    return ticket;
+  }
+
+  void markProgressClosed(int ticket) {
+    final current = state;
+    if (current == null || current.progressTicket != ticket) return;
+    state = current.copyWith(progressOpen: false);
   }
 
   void clear() => state = null;
@@ -87,25 +93,8 @@ class PetReportExportController {
 
   final WidgetRef ref;
 
-  PetReportSessionBinding? _binding() {
-    final accountId = ref.read(careScopeAccountIdProvider);
-    final sessionEpoch = ref.read(careScopeSessionEpochProvider);
-    if (accountId == null) return null;
-    return PetReportSessionBinding(
-      accountId: accountId,
-      sessionEpoch: sessionEpoch,
-    );
-  }
-
-  bool _sessionValid(PetReportSessionBinding binding) {
-    final live = _binding();
-    return live != null &&
-        live.accountId == binding.accountId &&
-        live.sessionEpoch == binding.sessionEpoch;
-  }
-
   bool _canDownload(String petId, PetReportSessionBinding binding) =>
-      _sessionValid(binding) &&
+      petReportSessionValid(ref, binding) &&
       ref
           .read(petDetailViewerContextProvider(petId))
           .can(PetDetailAction.downloadReport);
@@ -117,7 +106,7 @@ class PetReportExportController {
     PetReportSessionBinding? binding,
     bool guardHeld = false,
   }) async {
-    final session = binding ?? _binding();
+    final session = binding ?? readPetReportSessionBinding(ref);
     if (session == null) return;
     if (!_canDownload(pet.id, session)) return;
     if (!guardHeld &&
@@ -141,7 +130,7 @@ class PetReportExportController {
     required List<Pet> shellPets,
     required bool preferShare,
   }) async {
-    final session = _binding();
+    final session = readPetReportSessionBinding(ref);
     if (session == null) return;
     final pets = shellPets.where((p) => eligiblePetIds.contains(p.id)).toList();
     if (pets.isEmpty) return;
@@ -161,7 +150,6 @@ class PetReportExportController {
       final pet = chosen;
       if (pet != null && _canDownload(pet.id, session)) {
         ref.read(petReportExportGuardProvider.notifier).bindPet(pet.id);
-        captureCareOrigin(ref);
         await _run(
           context,
           pet: pet,
@@ -183,7 +171,7 @@ class PetReportExportController {
     final l = AppLocalizations.of(context)!;
     if (!context.mounted || !_canDownload(pet.id, binding)) return;
 
-    var sections = const ReportSections();
+    final sections = ReportSections();
     final result = await showDialog<ReportSections>(
       context: context,
       builder: (ctx) =>
@@ -192,7 +180,7 @@ class PetReportExportController {
     if (result == null || !context.mounted) return;
     if (!_canDownload(pet.id, binding)) return;
 
-    _openProgress(context);
+    final progressTicket = _openProgress(context);
     Uint8List? bytes;
     try {
       bytes = await generatePetReportPdf(
@@ -202,7 +190,7 @@ class PetReportExportController {
         l: l,
       );
     } catch (e) {
-      _dismissProgress(context);
+      _dismissProgress(context, progressTicket);
       if (context.mounted) {
         ScaffoldMessenger.of(
           context,
@@ -211,7 +199,7 @@ class PetReportExportController {
       return;
     }
 
-    _dismissProgress(context);
+    _dismissProgress(context, progressTicket);
     if (!context.mounted || !_canDownload(pet.id, binding)) return;
 
     try {
@@ -229,25 +217,36 @@ class PetReportExportController {
     }
   }
 
-  void _openProgress(BuildContext context) {
+  int _openProgress(BuildContext context) {
     final guard = ref.read(petReportExportGuardProvider.notifier);
-    if (ref.read(petReportExportGuardProvider)?.progressOpen == true) return;
-    guard.setProgressOpen(true);
+    if (ref.read(petReportExportGuardProvider)?.progressOpen == true) {
+      return ref.read(petReportExportGuardProvider)!.progressTicket;
+    }
+    final ticket = guard.markProgressOpen();
     unawaited(
       showDialog<void>(
         context: context,
         barrierDismissible: false,
         useRootNavigator: true,
         builder: (_) => const Center(child: CircularProgressIndicator()),
-      ).whenComplete(() => guard.setProgressOpen(false)),
+      ).whenComplete(
+        () => ref
+            .read(petReportExportGuardProvider.notifier)
+            .markProgressClosed(ticket),
+      ),
     );
+    return ticket;
   }
 
-  void _dismissProgress(BuildContext context) {
+  void _dismissProgress(BuildContext context, int ticket) {
     final active = ref.read(petReportExportGuardProvider);
-    if (active?.progressOpen != true || !context.mounted) return;
-    Navigator.of(context, rootNavigator: true).pop();
-    ref.read(petReportExportGuardProvider.notifier).setProgressOpen(false);
+    if (active?.progressOpen != true || active?.progressTicket != ticket) {
+      return;
+    }
+    if (context.mounted) {
+      Navigator.of(context, rootNavigator: true).maybePop();
+    }
+    ref.read(petReportExportGuardProvider.notifier).markProgressClosed(ticket);
   }
 
   Future<void> _handoffShare(
@@ -259,7 +258,13 @@ class PetReportExportController {
   ) async {
     if (!_canDownload(pet.id, binding)) return;
     if (kIsWeb) {
-      await _showWebHandoffDialog(context, pet, bytes, l, binding);
+      await showPetReportWebHandoffDialog(
+        context,
+        ref,
+        pet: pet,
+        bytes: bytes,
+        binding: binding,
+      );
       return;
     }
     PrintingInfo? info;
@@ -267,16 +272,25 @@ class PetReportExportController {
       info = await Printing.info();
     } catch (_) {}
     if (!_canDownload(pet.id, binding)) return;
-    if (info?.canShare == true) {
-      await sharePetReportPdf(bytes, pet);
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(l.reportGenerated)));
-      }
-      return;
+
+    final outcome = await nativeSharePetReport(
+      bytes: bytes,
+      pet: pet,
+      printingInfo: info,
+    );
+    if (!_canDownload(pet.id, binding)) return;
+
+    switch (outcome) {
+      case PetReportShareOutcome.shared:
+        if (context.mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(l.reportGenerated)));
+        }
+      case PetReportShareOutcome.unsupported:
+      case PetReportShareOutcome.failed:
+        await _nativeFallback(context, pet, bytes, l, binding);
     }
-    await _previewOrDownloadFallback(context, pet, bytes, l, binding);
   }
 
   Future<void> _handoffPrint(
@@ -292,23 +306,30 @@ class PetReportExportController {
       info = await Printing.info();
     } catch (_) {}
     if (!_canDownload(pet.id, binding)) return;
-    if (info?.canPrint == true) {
-      final printed = await Printing.layoutPdf(
-        onLayout: (_) async => bytes,
-        name: petReportFilename(pet),
-      );
-      if (!printed) return;
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(l.reportGenerated)));
-      }
-      return;
+
+    final outcome = await nativePrintPetReport(
+      bytes: bytes,
+      pet: pet,
+      printingInfo: info,
+    );
+    if (!_canDownload(pet.id, binding)) return;
+
+    switch (outcome) {
+      case PetReportPrintOutcome.printed:
+        if (context.mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(l.reportGenerated)));
+        }
+      case PetReportPrintOutcome.cancelled:
+        return;
+      case PetReportPrintOutcome.unsupported:
+      case PetReportPrintOutcome.error:
+        await _nativeFallback(context, pet, bytes, l, binding);
     }
-    await _previewOrDownloadFallback(context, pet, bytes, l, binding);
   }
 
-  Future<void> _previewOrDownloadFallback(
+  Future<void> _nativeFallback(
     BuildContext context,
     Pet pet,
     Uint8List bytes,
@@ -317,78 +338,28 @@ class PetReportExportController {
   ) async {
     if (!_canDownload(pet.id, binding)) return;
     if (kIsWeb) {
-      await _showWebHandoffDialog(context, pet, bytes, l, binding);
+      await showPetReportWebHandoffDialog(
+        context,
+        ref,
+        pet: pet,
+        bytes: bytes,
+        binding: binding,
+      );
       return;
     }
     try {
-      await sharePetReportPdf(bytes, pet);
+      await nativePreviewPetReport(bytes: bytes, pet: pet);
       if (context.mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(l.reportGenerated)));
       }
-    } catch (e) {
+    } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(l.careDockReportHandoffFailed)));
       }
     }
-  }
-
-  bool _webOpensNewTab() {
-    if (!kIsWeb) return false;
-    return shouldOpenPdfInNewBrowserTab(browserUserAgent());
-  }
-
-  Future<void> _showWebHandoffDialog(
-    BuildContext context,
-    Pet pet,
-    Uint8List bytes,
-    AppLocalizations l,
-    PetReportSessionBinding binding,
-  ) async {
-    if (!context.mounted) return;
-    final openInTab = _webOpensNewTab();
-    final actionLabel = openInTab
-        ? l.careDockOpenPetReport
-        : l.careDockDownloadPetReport;
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(actionLabel),
-        content: Text(l.careDockOpenPetReportBody(pet.name)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l.cancel),
-          ),
-          FilledButton(
-            onPressed: () async {
-              if (!_canDownload(pet.id, binding)) {
-                if (ctx.mounted) Navigator.pop(ctx);
-                return;
-              }
-              try {
-                await sharePetReportPdf(bytes, pet);
-                if (ctx.mounted) Navigator.pop(ctx);
-                if (context.mounted) {
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(SnackBar(content: Text(l.reportGenerated)));
-                }
-              } catch (_) {
-                if (ctx.mounted) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    SnackBar(content: Text(l.careDockReportHandoffFailed)),
-                  );
-                }
-              }
-            },
-            child: Text(actionLabel),
-          ),
-        ],
-      ),
-    );
   }
 }

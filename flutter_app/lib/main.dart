@@ -73,6 +73,7 @@ Future<void> main() async {
         ),
         petCareSyncProvider.overrideWith((ref) => AppPetCareSync(ref)),
         careOriginExitOverride(),
+        careOriginAbandonOverride(),
         careProviderContactOptionsOverride(),
         careSuggestionFormAcceptHandlerOverride(),
         carePlannedVetPromptHookOverride(),
