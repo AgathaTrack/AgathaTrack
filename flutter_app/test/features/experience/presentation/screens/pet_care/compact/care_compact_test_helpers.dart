@@ -107,6 +107,7 @@ Widget buildCompactCare({
   HealthEntriesNotifier Function()? notifierFactory,
   PetListNotifier Function()? petsNotifierFactory,
   bool flag = true,
+
   /// When null, [careCompactSlotsProvider] is not overridden (02B mounts with
   /// the flag). Pass [CareCompactSlots] to test empty or custom seams.
   CareCompactSlots? slots,

@@ -19,7 +19,9 @@ String careCompactHouseholdSummaryLine(
     parts.add(l.careCompactAllClear);
   }
   if (household.mutedOmittedPetCount > 0) {
-    parts.add(l.careCompactMutedAttentionQualifier(household.mutedOmittedPetCount));
+    parts.add(
+      l.careCompactMutedAttentionQualifier(household.mutedOmittedPetCount),
+    );
   }
   return parts.join(' · ');
 }

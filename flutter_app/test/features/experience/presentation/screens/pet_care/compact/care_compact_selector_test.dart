@@ -13,18 +13,12 @@ void main() {
 
     expect(find.byKey(const Key('care_compact_selector')), findsOneWidget);
     expect(find.byKey(const Key('care_compact_scope_all')), findsOneWidget);
-    expect(
-      find.byKey(const Key('care_compact_view_profile')),
-      findsNothing,
-    );
+    expect(find.byKey(const Key('care_compact_view_profile')), findsNothing);
 
     await tester.tap(find.byKey(Key('care_compact_selector_pet_${rex.id}')));
     await tester.pumpAndSettle();
 
-    expect(
-      find.byKey(const Key('care_compact_view_profile')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const Key('care_compact_view_profile')), findsOneWidget);
   });
 
   testWidgets('flag off at 599 does not mount the selector', (tester) async {

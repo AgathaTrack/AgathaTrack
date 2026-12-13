@@ -93,10 +93,7 @@ class UnifiedPetTile extends StatelessWidget {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                   side: selected
-                      ? BorderSide(
-                          color: theme.colorScheme.primary,
-                          width: 2,
-                        )
+                      ? BorderSide(color: theme.colorScheme.primary, width: 2)
                       : BorderSide.none,
                 ),
                 child: InkWell(

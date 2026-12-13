@@ -167,8 +167,7 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
                     status: status,
                     units: units,
                   );
-                  final semanticsLabel =
-                      '${pet.name}, ${statusLine.label}';
+                  final semanticsLabel = '${pet.name}, ${statusLine.label}';
                   return UnifiedPetTile(
                     key: Key('care_compact_selector_pet_${pet.id}'),
                     pet: pet,
