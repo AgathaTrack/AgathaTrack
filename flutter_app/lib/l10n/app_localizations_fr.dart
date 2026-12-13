@@ -10210,13 +10210,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get careDockReportHandoffFailed =>
-      'Impossible de partager le rapport. Réessayez.';
+      'Impossible d\'ouvrir ou de partager le rapport. Réessayez.';
 
   @override
   String get careDockOpenPetReport => 'Ouvrir le rapport';
-
-  @override
-  String get careDockDownloadPetReport => 'Télécharger le rapport';
 
   @override
   String careDockOpenPetReportBody(String petName) {
@@ -10227,11 +10224,4 @@ class AppLocalizationsFr extends AppLocalizations {
   String careDockReportSectionsTitle(String petName) {
     return 'Rapport pour $petName';
   }
-
-  @override
-  String get careDockSelectPetForReport => 'Choisir un animal pour le rapport';
-
-  @override
-  String get careDockReportHandoffFailed =>
-      'Impossible d\'ouvrir ou de partager le rapport. Réessayez.';
 }

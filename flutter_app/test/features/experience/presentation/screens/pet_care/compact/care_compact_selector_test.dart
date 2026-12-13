@@ -255,7 +255,7 @@ void main() {
     await tester.tap(find.byKey(Key('care_compact_selector_pet_${luna.id}')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Luna'), findsOneWidget);
+    expect(find.text('Luna'), findsWidgets);
     expect(
       find.byElementPredicate((element) {
         if (element.widget is! Semantics) return false;

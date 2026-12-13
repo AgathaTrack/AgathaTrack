@@ -17279,7 +17279,7 @@ abstract class AppLocalizations {
   /// No description provided for @careDockReportHandoffFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not share the report. Try again.'**
+  /// **'Could not open or share the report. Try again.'**
   String get careDockReportHandoffFailed;
 
   /// No description provided for @careDockOpenPetReport.
@@ -17287,12 +17287,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open pet report'**
   String get careDockOpenPetReport;
-
-  /// No description provided for @careDockDownloadPetReport.
-  ///
-  /// In en, this message translates to:
-  /// **'Download pet report'**
-  String get careDockDownloadPetReport;
 
   /// No description provided for @careDockOpenPetReportBody.
   ///
@@ -17305,18 +17299,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pet report for {petName}'**
   String careDockReportSectionsTitle(String petName);
-
-  /// No description provided for @careDockSelectPetForReport.
-  ///
-  /// In en, this message translates to:
-  /// **'Select pet for report'**
-  String get careDockSelectPetForReport;
-
-  /// No description provided for @careDockReportHandoffFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not open or share the report. Try again.'**
-  String get careDockReportHandoffFailed;
 }
 
 class _AppLocalizationsDelegate

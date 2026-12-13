@@ -4098,9 +4098,8 @@
   "careDockPrintPetReport": "Print pet report",
   "careDockSelectPetForReport": "Choose a pet for the report",
   "careDockDownloadPetReport": "Download pet report",
-  "careDockReportHandoffFailed": "Could not share the report. Try again.",
+  "careDockReportHandoffFailed": "Could not open or share the report. Try again.",
   "careDockOpenPetReport": "Open pet report",
-  "careDockDownloadPetReport": "Download pet report",
   "careDockOpenPetReportBody": "Your report for {petName} is ready to open.",
   "@careDockOpenPetReportBody": {
     "placeholders": {
@@ -4112,7 +4111,5 @@
     "placeholders": {
       "petName": { "type": "String" }
     }
-  },
-  "careDockSelectPetForReport": "Select pet for report",
-  "careDockReportHandoffFailed": "Could not open or share the report. Try again."
+  }
 }

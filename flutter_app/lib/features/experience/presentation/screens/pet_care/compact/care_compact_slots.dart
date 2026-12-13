@@ -51,19 +51,10 @@ final careCompactOnAddPetSlotProvider =
 
 /// Production registry assembled from the per-slot providers.
 final careCompactSlotsProvider = Provider<CareCompactSlots>((ref) {
-<<<<<<< HEAD
-=======
-  final compactEnabled = ref.watch(careFirstCompactEnabledProvider);
-  if (!compactEnabled) return const CareCompactSlots();
->>>>>>> 306f6ef4 (fix(care-dock): satisfy #2979 AC for origin, export lifecycle, and tests)
   return CareCompactSlots(
     selector: ref.watch(careCompactSelectorSlotProvider),
     contextual: ref.watch(careCompactContextualSlotProvider),
     dock: ref.watch(careCompactDockSlotProvider),
     onAddPet: ref.watch(careCompactOnAddPetSlotProvider),
   );
-<<<<<<< HEAD
 });
-=======
-});
->>>>>>> 306f6ef4 (fix(care-dock): satisfy #2979 AC for origin, export lifecycle, and tests)

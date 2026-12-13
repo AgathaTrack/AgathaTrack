@@ -3802,11 +3802,8 @@
   "careDockPrintPetReport": "Imprimer le rapport",
   "careDockSelectPetForReport": "Choisir un animal pour le rapport",
   "careDockDownloadPetReport": "Télécharger le rapport",
-  "careDockReportHandoffFailed": "Impossible de partager le rapport. Réessayez.",
+  "careDockReportHandoffFailed": "Impossible d'ouvrir ou de partager le rapport. Réessayez.",
   "careDockOpenPetReport": "Ouvrir le rapport",
-  "careDockDownloadPetReport": "Télécharger le rapport",
   "careDockOpenPetReportBody": "Le rapport pour {petName} est prêt à être ouvert.",
-  "careDockReportSectionsTitle": "Rapport pour {petName}",
-  "careDockSelectPetForReport": "Choisir un animal pour le rapport",
-  "careDockReportHandoffFailed": "Impossible d'ouvrir ou de partager le rapport. Réessayez."
+  "careDockReportSectionsTitle": "Rapport pour {petName}"
 }
