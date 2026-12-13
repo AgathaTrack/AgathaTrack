@@ -36,10 +36,6 @@ class CareCompactList extends ConsumerStatefulWidget {
 }
 
 class _CareCompactListState extends ConsumerState<CareCompactList> {
-  /// The `?pet=` value resolved by this widget. Guards repeated builds before
-  /// [careCompactConsumedLinkProvider] is written after the frame.
-  String? _appliedLink;
-
   CareScopeController get _scopeController =>
       ref.read(careScopeControllerProvider.notifier);
 
@@ -49,43 +45,41 @@ class _CareCompactListState extends ConsumerState<CareCompactList> {
     });
   }
 
-  void _markLinkConsumed(String raw) {
-    _appliedLink = raw;
-    _afterFrame(
-      () => ref.read(careCompactConsumedLinkProvider.notifier).set(raw),
-    );
-  }
+  /// The route entry this list is mounted in: the Care page's Navigator
+  /// route. A remount (resize across 600 px) keeps it; navigating to Care
+  /// again creates a new one. See [CareCompactLinkEntries].
+  Object get _routeEntry => ModalRoute.of(context) ?? this;
 
-  /// Resolves the scope for this frame. A `?pet=` value not yet resolved in
-  /// this session is resolved against the eligible pets and written to the
-  /// controller after the frame. A value already resolved, by this widget or
-  /// an earlier mount, keeps the held scope, so later list-filter and selector
-  /// changes survive a remount.
+  /// Resolves the scope for this frame. A `?pet=` value (or none) not yet
+  /// resolved in this route entry is resolved against the eligible pets and
+  /// written to the controller after the frame. A value already resolved in it, by this
+  /// widget or an earlier mount, keeps the held scope, so later list-filter and
+  /// selector changes survive a remount and a return from a pushed profile.
   CareScope _resolveScope(List<Pet> eligible) {
     final held = ref.watch(careScopeControllerProvider).scope;
-    final consumed = ref.watch(careCompactConsumedLinkProvider);
+    final entries = ref.watch(careCompactLinkEntriesProvider);
+    final entry = _routeEntry;
     final eligibleIds = [for (final pet in eligible) pet.id];
     final uri = GoRouterState.of(context).uri;
     final raw = uri.queryParameters[GlobalEventsPetQuery.queryParam] ?? '';
 
     var scope = held;
-    final isNewLink = raw != _appliedLink && (raw != consumed || held == null);
-    if (isNewLink) {
-      _markLinkConsumed(raw);
-      final requested = careScopeRequestedPetIds(uri);
-      if (requested.isNotEmpty || held == null) {
-        final outcome = resolveCareScopeLink(
-          requestedIds: requested,
-          eligiblePetIds: eligibleIds,
-          eligibleLoaded: true,
-          localScope: held,
-        );
-        final resolved = outcome.scope!;
-        scope = outcome.seededListFilter.isNotEmpty
-            ? CareScope.all(listFilter: outcome.seededListFilter)
-            : resolved;
-        _afterFrame(() => _scopeController.enterFromLink(outcome));
-      }
+    if (entries.consumedIn(entry) != raw) {
+      // A new route entry, or a new `?pet=` value in this one. With no query
+      // this is a fresh launch on All (#2974); the held scope survives only
+      // inside its route entry, e.g. Back from a pushed profile.
+      entries.consume(entry, raw);
+      final outcome = resolveCareScopeLink(
+        requestedIds: careScopeRequestedPetIds(uri),
+        eligiblePetIds: eligibleIds,
+        eligibleLoaded: true,
+        localScope: held,
+      );
+      final resolved = outcome.scope!;
+      scope = outcome.seededListFilter.isNotEmpty
+          ? CareScope.all(listFilter: outcome.seededListFilter)
+          : resolved;
+      _afterFrame(() => _scopeController.enterFromLink(outcome));
     }
     scope ??= const CareScope.all();
     return _reconcile(scope, eligibleIds);
@@ -148,9 +142,9 @@ class _CareCompactListState extends ConsumerState<CareCompactList> {
     final uri = GoRouterState.of(context).uri;
     final params = Map<String, String>.from(uri.queryParameters);
     if (params.remove(GlobalEventsPetQuery.queryParam) == null) return;
-    // The link is consumed: the next build sees no `?pet=` and keeps scope.
-    _appliedLink = '';
-    ref.read(careCompactConsumedLinkProvider.notifier).set('');
+    // Same route entry (the page key ignores the query): the next build sees
+    // no `?pet=` as already consumed and keeps the cleared scope.
+    ref.read(careCompactLinkEntriesProvider).consume(_routeEntry, '');
     context.go(
       Uri(
         path: uri.path,
