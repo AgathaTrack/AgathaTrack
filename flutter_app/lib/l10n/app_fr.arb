@@ -3786,9 +3786,12 @@
   "careCompactAllClearUpcoming": "Rien à faire aujourd'hui. Les prochains soins sont ci-dessous.",
   "careCompactFilteredEmpty": "Aucun soin ne correspond à ces filtres.",
   "careCompactResetFilters": "Réinitialiser les filtres",
+<<<<<<< HEAD
   "careCompactSummaryLoading": "Chargement de l'état des soins…",
   "careCompactViewProfile": "Voir le profil",
   "careCompactMutedAttentionQualifier": "{count, plural, =1{1 animal en sourdine a aussi besoin d'attention} other{{count} animaux en sourdine ont aussi besoin d'attention}}",
   "@careCompactMutedAttentionQualifier": {"placeholders": {"count": {"type": "int"}}},
+=======
+>>>>>>> 5796072c (fix(compact-care): compose contextual slot via registered provider)
   "careCompactContextualSuggestionsSection": "Suggéré par Agatha"
 }
