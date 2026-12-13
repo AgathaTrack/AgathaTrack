@@ -6,6 +6,15 @@ extension _PetFormScreenActions on _PetFormScreenState {
       goToPetDetail(context, widget.petId!);
       return;
     }
+    final returnTo = shellReturnToFromState(GoRouterState.of(context));
+    if (returnTo != null) {
+      if (context.canPop()) {
+        context.pop();
+        return;
+      }
+      context.go(returnTo);
+      return;
+    }
     context.go(AppExperience.petCare.homePath());
   }
 

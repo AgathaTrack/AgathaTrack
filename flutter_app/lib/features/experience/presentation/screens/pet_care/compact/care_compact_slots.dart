@@ -16,6 +16,7 @@ library;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pet_profile_app/core/router/shell_return_navigation.dart';
 import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
 
 import '../contracts/care_scope_contract.dart';
@@ -111,7 +112,13 @@ class CareCompactSlots {
 }
 
 void _openFirstPetFromCompactCare(BuildContext context) {
-  context.push('/add');
+  final returnTo = currentShellLocation(context);
+  context.push(
+    Uri(
+      path: '/add',
+      queryParameters: {'returnTo': encodeShellReturnTo(returnTo)},
+    ).toString(),
+  );
 }
 
 /// Slot registry for compact Care. [CareCompactSlots.onAddPet] is owned by 02C.

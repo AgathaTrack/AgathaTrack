@@ -198,7 +198,7 @@ Private per-user labels for organizing and filtering pets on `/pc/pets`. No shar
 
 | ID | Decision | Status |
 |----|----------|--------|
-| **PP-D-CF-02C** | Below 600 logical pixels with `careFirstCompactEnabledProvider` on, Account shows **Manage pets** to `/pc/pets`. With the flag off or width ≥600, Account is unchanged. Compact Care no-pets **Add a pet** uses the existing `/add` flow via the compact list slot. | locked |
+| **PP-D-CF-02C** | Below 600 logical pixels with `careFirstCompactEnabledProvider` on, Account shows **Manage pets** to `/pc/pets`. With the flag off or width ≥600, Account is unchanged. Compact Care no-pets **Add a pet** pushes `/add` with `returnTo` to the current `/pc/events` location; after save, navigation pops or `go`s back to that list. Opening a pet profile from compact Care captures scope, list filters, `?pet=` and scroll offset bound to that origin location; stack pop clears the snapshot; `handleShellBack` fallback restores only when the `returnTo` destination matches the capture. Link priming after restore is single-use and destination-specific (flag, viewport, matching query). | locked |
 
 ## Profile facts (server — PR-01)
 

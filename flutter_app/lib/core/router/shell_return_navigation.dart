@@ -8,6 +8,11 @@ import '../../l10n/app_localizations.dart';
 final beforeOpenPetDetailProvider =
     Provider<void Function(BuildContext context)?>((ref) => null);
 
+/// Optional hook before stack pop on shell back (compact Care snapshot cleanup).
+final beforeShellPopProvider = Provider<void Function(BuildContext context)?>(
+  (ref) => null,
+);
+
 /// Optional hook before `context.go` fallback navigation (compact Care restore).
 final beforeShellGoFallbackProvider =
     Provider<void Function(BuildContext context, String fallback)?>(
@@ -105,6 +110,14 @@ void handleShellBack(
     return;
   }
   if (context.canPop()) {
+    try {
+      ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(beforeShellPopProvider)?.call(context);
+    } on Object {
+      // Routes built without a ProviderScope skip compact Care cleanup.
+    }
     context.pop();
     return;
   }
