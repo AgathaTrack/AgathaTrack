@@ -60,9 +60,10 @@ void main() {
   });
 
   test('includes only pending recommendations', () {
-    final dismissed = _pending(_rex.id, 'd').copyWith(
-      status: CareRecommendationStatus.dismissed,
-    );
+    final dismissed = _pending(
+      _rex.id,
+      'd',
+    ).copyWith(status: CareRecommendationStatus.dismissed);
     final items = resolveCareCompactSuggestions(
       scopePets: const [_rex],
       recommendationsByPetId: {

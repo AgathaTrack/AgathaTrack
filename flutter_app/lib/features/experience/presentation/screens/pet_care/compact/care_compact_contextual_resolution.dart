@@ -16,10 +16,7 @@ class CareCompactSuggestionItem {
 }
 
 class CareCompactSafeguardItem {
-  const CareCompactSafeguardItem({
-    required this.pet,
-    required this.safeguard,
-  });
+  const CareCompactSafeguardItem({required this.pet, required this.safeguard});
 
   final Pet pet;
   final CareSafeguard safeguard;
@@ -34,7 +31,8 @@ int _compareDateTime(DateTime? a, DateTime? b) {
 /// Pending rhythm recommendations for pets that loaded successfully.
 List<CareCompactSuggestionItem> resolveCareCompactSuggestions({
   required List<Pet> scopePets,
-  required Map<String, AsyncValue<List<CareRecommendation>>> recommendationsByPetId,
+  required Map<String, AsyncValue<List<CareRecommendation>>>
+  recommendationsByPetId,
 }) {
   final items = <CareCompactSuggestionItem>[];
   for (final pet in scopePets) {
@@ -63,10 +61,9 @@ List<CareCompactSafeguardItem> resolveCareCompactSafeguards({
   for (final pet in scopePets) {
     final async = safeguardsByPetId[pet.id];
     if (async == null || async.isLoading || async.hasError) continue;
-    final active =
-        (async.value ?? const <CareSafeguard>[])
-            .where((s) => s.isActive)
-            .toList();
+    final active = (async.value ?? const <CareSafeguard>[])
+        .where((s) => s.isActive)
+        .toList();
     for (final safeguard in active) {
       items.add(CareCompactSafeguardItem(pet: pet, safeguard: safeguard));
     }

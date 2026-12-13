@@ -34,7 +34,8 @@ class _CareCompactContextualSectionState
     );
     if (scopePets.isEmpty) return const SizedBox.shrink();
 
-    final recommendationsByPetId = <String, AsyncValue<List<CareRecommendation>>>{};
+    final recommendationsByPetId =
+        <String, AsyncValue<List<CareRecommendation>>>{};
     final safeguardsByPetId = <String, AsyncValue<List<CareSafeguard>>>{};
     for (final pet in scopePets) {
       recommendationsByPetId[pet.id] = ref.watch(
@@ -67,17 +68,21 @@ class _CareCompactContextualSectionState
           title: _suggestionsSectionTitle(context),
           count: suggestions.length,
           expanded: _suggestionsExpanded,
-          onToggle: () => setState(
-            () => _suggestionsExpanded = !_suggestionsExpanded,
-          ),
+          onToggle: () =>
+              setState(() => _suggestionsExpanded = !_suggestionsExpanded),
           children: [
             for (final item in suggestions)
               CareSuggestionCard(
-                key: Key('care_compact_suggestion_${item.pet.id}_${item.recommendation.id}'),
+                key: Key(
+                  'care_compact_suggestion_${item.pet.id}_${item.recommendation.id}',
+                ),
                 petId: item.pet.id,
                 recommendation: item.recommendation,
                 petName: item.pet.name,
-                petAvatar: careEventRowPetAvatarBuilder(item.pet, item.pet.name),
+                petAvatar: careEventRowPetAvatarBuilder(
+                  item.pet,
+                  item.pet.name,
+                ),
                 margin: cardMargin,
               ),
           ],
@@ -98,7 +103,9 @@ class _CareCompactContextualSectionState
           children: [
             for (final item in safeguards)
               CareSafeguardCard(
-                key: Key('care_compact_safeguard_${item.pet.id}_${item.safeguard.id}'),
+                key: Key(
+                  'care_compact_safeguard_${item.pet.id}_${item.safeguard.id}',
+                ),
                 petId: item.pet.id,
                 petName: item.pet.name,
                 safeguard: item.safeguard,

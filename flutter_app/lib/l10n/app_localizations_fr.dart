@@ -10171,5 +10171,5 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get careCompactContextualSuggestionsSection => 'Suggested by Agatha';
+  String get careCompactContextualSuggestionsSection => 'Suggéré par Agatha';
 }

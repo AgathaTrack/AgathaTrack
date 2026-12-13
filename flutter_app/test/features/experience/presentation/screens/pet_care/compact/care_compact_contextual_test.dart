@@ -44,12 +44,12 @@ void main() {
         registerCompactSlots: true,
         pets: const [rex, luna],
         extraOverrides: [
-          petCareRecommendationsProvider(rex.id).overrideWith(
-            (ref) async => [_pendingFor(rex.id)],
-          ),
-          petCareRecommendationsProvider(luna.id).overrideWith(
-            (ref) async => [],
-          ),
+          petCareRecommendationsProvider(
+            rex.id,
+          ).overrideWith((ref) async => [_pendingFor(rex.id)]),
+          petCareRecommendationsProvider(
+            luna.id,
+          ).overrideWith((ref) async => []),
           petCareSafeguardsProvider(rex.id).overrideWith((ref) async => []),
           petCareSafeguardsProvider(luna.id).overrideWith((ref) async => []),
         ],
@@ -87,12 +87,12 @@ void main() {
         registerCompactSlots: true,
         pets: const [rex],
         extraOverrides: [
-          petCareRecommendationsProvider(rex.id).overrideWith(
-            (ref) async => [_pendingFor(rex.id)],
-          ),
-          petCareSafeguardsProvider(rex.id).overrideWith(
-            (ref) async => [_safeguardFor(rex.id)],
-          ),
+          petCareRecommendationsProvider(
+            rex.id,
+          ).overrideWith((ref) async => [_pendingFor(rex.id)]),
+          petCareSafeguardsProvider(
+            rex.id,
+          ).overrideWith((ref) async => [_safeguardFor(rex.id)]),
         ],
       ),
     );
@@ -116,9 +116,9 @@ void main() {
         flag: false,
         registerCompactSlots: true,
         extraOverrides: [
-          petCareRecommendationsProvider(rex.id).overrideWith(
-            (ref) async => [_pendingFor(rex.id)],
-          ),
+          petCareRecommendationsProvider(
+            rex.id,
+          ).overrideWith((ref) async => [_pendingFor(rex.id)]),
           petCareSafeguardsProvider(rex.id).overrideWith((ref) async => []),
         ],
       ),
