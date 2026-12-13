@@ -50,9 +50,9 @@ class _CareCompactListState extends ConsumerState<CareCompactList> {
   /// again creates a new one. See [CareCompactLinkEntries].
   Object get _routeEntry => ModalRoute.of(context) ?? this;
 
-  /// Resolves the scope for this frame. A `?pet=` value not yet resolved in
-  /// this route entry is resolved against the eligible pets and written to the
-  /// controller after the frame. A value already resolved in it, by this
+  /// Resolves the scope for this frame. A `?pet=` value (or none) not yet
+  /// resolved in this route entry is resolved against the eligible pets and
+  /// written to the controller after the frame. A value already resolved in it, by this
   /// widget or an earlier mount, keeps the held scope, so later list-filter and
   /// selector changes survive a remount and a return from a pushed profile.
   CareScope _resolveScope(List<Pet> eligible) {
@@ -65,21 +65,21 @@ class _CareCompactListState extends ConsumerState<CareCompactList> {
 
     var scope = held;
     if (entries.consumedIn(entry) != raw) {
+      // A new route entry, or a new `?pet=` value in this one. With no query
+      // this is a fresh launch on All (#2974); the held scope survives only
+      // inside its route entry, e.g. Back from a pushed profile.
       entries.consume(entry, raw);
-      final requested = careScopeRequestedPetIds(uri);
-      if (requested.isNotEmpty || held == null) {
-        final outcome = resolveCareScopeLink(
-          requestedIds: requested,
-          eligiblePetIds: eligibleIds,
-          eligibleLoaded: true,
-          localScope: held,
-        );
-        final resolved = outcome.scope!;
-        scope = outcome.seededListFilter.isNotEmpty
-            ? CareScope.all(listFilter: outcome.seededListFilter)
-            : resolved;
-        _afterFrame(() => _scopeController.enterFromLink(outcome));
-      }
+      final outcome = resolveCareScopeLink(
+        requestedIds: careScopeRequestedPetIds(uri),
+        eligiblePetIds: eligibleIds,
+        eligibleLoaded: true,
+        localScope: held,
+      );
+      final resolved = outcome.scope!;
+      scope = outcome.seededListFilter.isNotEmpty
+          ? CareScope.all(listFilter: outcome.seededListFilter)
+          : resolved;
+      _afterFrame(() => _scopeController.enterFromLink(outcome));
     }
     scope ??= const CareScope.all();
     return _reconcile(scope, eligibleIds);

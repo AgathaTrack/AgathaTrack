@@ -141,6 +141,19 @@ void main() {
       expect(state.scope, CareScope.all(listFilter: {dino.id, poppy.id}));
       expect(state.linkedSeedConsumed, isFalse);
     });
+    testWidgets('reopening plain Care after selecting a pet opens on All', (
+      tester,
+    ) async {
+      await _pump(tester, '/pc/events');
+      _select(tester, CareScope.pet(poppy.id));
+      await tester.pumpAndSettle();
+
+      await _leaveAndReopen(tester, '/pc/events');
+
+      expect(_state(tester).scope, const CareScope.all());
+      expect(find.text('Walk'), findsOneWidget);
+      expect(find.text('Brush'), findsOneWidget);
+    });
   });
 
   group('the same route entry keeps the resolved scope', () {
