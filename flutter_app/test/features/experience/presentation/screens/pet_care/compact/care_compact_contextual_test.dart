@@ -75,6 +75,7 @@ void main() {
       find.byKey(Key('care_compact_suggestion_${rex.id}_rec-${rex.id}')),
       findsOneWidget,
     );
+    expect(find.text('Rex'), findsWidgets);
   });
 
   testWidgets('suggestions and safeguards both mount when eligible', (
@@ -106,6 +107,27 @@ void main() {
       find.byKey(const Key('care_compact_contextual_safeguards')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('no eligible contextual entries leaves no slot spacing', (
+    tester,
+  ) async {
+    setViewport(tester, 599, height: 1200);
+    await tester.pumpWidget(
+      buildCompactCare(
+        entries: allFixture(),
+        registerCompactSlots: true,
+        pets: const [rex],
+        extraOverrides: [
+          petCareRecommendationsProvider(
+            rex.id,
+          ).overrideWith((ref) async => []),
+          petCareSafeguardsProvider(rex.id).overrideWith((ref) async => []),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(contextualSlot, findsNothing);
   });
 
   testWidgets('contextual slot hidden when flag is off', (tester) async {

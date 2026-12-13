@@ -59,6 +59,40 @@ void main() {
     expect(items.single.pet.id, _luna.id);
   });
 
+  test('includes only active safeguards', () {
+    final dismissed = CareSafeguard(
+      id: 'sg-off',
+      petId: _rex.id,
+      safeguardType: 'weight',
+      safeguardKey: 'trend_down',
+      status: 'dismissed',
+      policyVersion: '1',
+      copyKey: 'careSafeguardWeightTrendDown',
+      evidence: const {},
+    );
+    final items = resolveCareCompactSafeguards(
+      scopePets: const [_rex],
+      safeguardsByPetId: {
+        _rex.id: AsyncData([dismissed, _active(_rex.id)]),
+      },
+    );
+    expect(items, hasLength(1));
+    expect(items.single.safeguard.status, 'active');
+  });
+
+  test('omits pets with error even when a stale value exists', () {
+    final stale = _pending(_rex.id, 'stale');
+    final errorWithStale = AsyncValue<List<CareRecommendation>>.error(
+      StateError('boom'),
+      StackTrace.empty,
+    ).copyWithPrevious(AsyncData([stale]), isRefresh: false);
+    final items = resolveCareCompactSuggestions(
+      scopePets: const [_rex],
+      recommendationsByPetId: {_rex.id: errorWithStale},
+    );
+    expect(items, isEmpty);
+  });
+
   test('includes only pending recommendations', () {
     final dismissed = _pending(
       _rex.id,

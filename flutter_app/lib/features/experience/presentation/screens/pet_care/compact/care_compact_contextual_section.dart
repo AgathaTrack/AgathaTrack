@@ -117,7 +117,8 @@ class _CareCompactContextualSectionState
     }
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      key: const Key('care_compact_contextual_slot'),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: children,

@@ -163,6 +163,8 @@ Map milestone and establishment persistence in [DATA_MAP.md](/regulatory/DATA_MA
 | CP-7 — When timeline segment is care milestone then Labels and icon use progression copy | CARE-PROGRESSION-R-025 | test: flutter_app/test/features/pet_profile/presentation/widgets/pet_timeline/pet_timeline_entry_tile_milestone_test.dart |
 | CP-6 — When guardian sees milestone moment on profile or dashboard then Prominent card respects safeguard-first hierarchy | CARE-PROGRESSION-R-024 | test: flutter_app/test/features/pet_care/presentation/pet_care_presentation_policy_test.dart#CIM-13 / CP-6 profileSuggestion suppressed when safeguard active |
 | CP-6 — When compact Care-first flag is on below 600px then Rhythm suggestions and safeguards mount in the contextual slot without milestone cards | CARE-PROGRESSION-R-025 | test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_compact_contextual_test.dart |
+| CP-6 — When compact contextual card actions complete then Lists refresh even if the section was collapsed during the request | CARE-PROGRESSION-R-025 | test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_compact_contextual_actions_test.dart |
+| CP-6 — When sibling compact Care slots register independently then Production registry exposes all four builders | CARE-PROGRESSION-R-025 | test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_compact_slots_composition_test.dart |
 | CP-5 — When rhythms list renders Established inline then Marker is secondary to due state | CARE-PROGRESSION-R-025 | manual — rhythms list Established-vs-due ordering is widget/E2E-only in V1 |
 
 

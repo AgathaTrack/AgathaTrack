@@ -10154,7 +10154,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get careCompactResetFilters => 'Réinitialiser les filtres';
 
   @override
-<<<<<<< HEAD
   String get careCompactSummaryLoading => 'Chargement de l\'état des soins…';
 
   @override
@@ -10172,7 +10171,5 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-=======
->>>>>>> 5796072c (fix(compact-care): compose contextual slot via registered provider)
   String get careCompactContextualSuggestionsSection => 'Suggéré par Agatha';
 }
