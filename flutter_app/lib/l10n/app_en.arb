@@ -4081,5 +4081,35 @@
   "@careCompactViewProfile": {"description": "Opens the selected pet profile from the compact Care selector."},
   "careCompactMutedAttentionQualifier": "{count, plural, =1{1 muted pet also needs attention} other{{count} muted pets also need attention}}",
   "@careCompactMutedAttentionQualifier": {"placeholders": {"count": {"type": "int"}}, "description": "Household summary qualifier when muted pets carry attention omitted from the total."},
-  "careCompactContextualSuggestionsSection": "Suggested by Agatha"
+  "careCompactContextualSuggestionsSection": "Suggested by Agatha",
+  "careDockNewCare": "New care",
+  "careDockRecordWeight": "Record weight",
+  "careDockExpandActions": "Expand care actions",
+  "careDockCollapseActions": "Collapse care actions",
+  "careDockMoreActions": "Care actions",
+  "careDockScopeAll": "All care",
+  "careDockScopeFiltered": "All care · {petName}",
+  "@careDockScopeFiltered": {
+    "placeholders": {
+      "petName": { "type": "String" }
+    }
+  },
+  "careDockSharePetReport": "Share pet report",
+  "careDockPrintPetReport": "Print pet report",
+  "careDockOpenPetReport": "Open pet report",
+  "careDockDownloadPetReport": "Download pet report",
+  "careDockOpenPetReportBody": "Your report for {petName} is ready to open.",
+  "@careDockOpenPetReportBody": {
+    "placeholders": {
+      "petName": { "type": "String" }
+    }
+  },
+  "careDockReportSectionsTitle": "Pet report for {petName}",
+  "@careDockReportSectionsTitle": {
+    "placeholders": {
+      "petName": { "type": "String" }
+    }
+  },
+  "careDockSelectPetForReport": "Select pet for report",
+  "careDockReportHandoffFailed": "Could not open or share the report. Try again."
 }

@@ -16,6 +16,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pet_profile_app/core/config/care_first_compact_flag.dart';
 
+import 'care_actions_dock.dart';
 import 'care_compact_contextual_section.dart';
 import 'care_compact_seam.dart';
 import 'care_compact_selector.dart';
@@ -39,9 +40,10 @@ final careCompactContextualSlotProvider = Provider<CareCompactSeamBuilder?>((
 });
 
 /// Override point for the care actions dock (02D).
-final careCompactDockSlotProvider = Provider<CareCompactDockBuilder?>(
-  (ref) => null,
-);
+final careCompactDockSlotProvider = Provider<CareCompactDockBuilder?>((ref) {
+  if (!ref.watch(careFirstCompactEnabledProvider)) return null;
+  return (context, dock) => CareActionsDock(dock: dock);
+});
 
 /// Override point for the no-pets **Add a pet** action (02C).
 final careCompactOnAddPetSlotProvider =

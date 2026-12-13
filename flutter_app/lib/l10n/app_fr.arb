@@ -3790,5 +3790,20 @@
   "careCompactViewProfile": "Voir le profil",
   "careCompactMutedAttentionQualifier": "{count, plural, =1{1 animal en sourdine a aussi besoin d'attention} other{{count} animaux en sourdine ont aussi besoin d'attention}}",
   "@careCompactMutedAttentionQualifier": {"placeholders": {"count": {"type": "int"}}},
-  "careCompactContextualSuggestionsSection": "Suggéré par Agatha"
+  "careCompactContextualSuggestionsSection": "Suggéré par Agatha",
+  "careDockNewCare": "Nouveau soin",
+  "careDockRecordWeight": "Enregistrer le poids",
+  "careDockExpandActions": "Développer les actions de soins",
+  "careDockCollapseActions": "Réduire les actions de soins",
+  "careDockMoreActions": "Actions de soins",
+  "careDockScopeAll": "Tous les soins",
+  "careDockScopeFiltered": "Tous les soins · {petName}",
+  "careDockSharePetReport": "Partager le rapport",
+  "careDockPrintPetReport": "Imprimer le rapport",
+  "careDockOpenPetReport": "Ouvrir le rapport",
+  "careDockDownloadPetReport": "Télécharger le rapport",
+  "careDockOpenPetReportBody": "Le rapport pour {petName} est prêt à être ouvert.",
+  "careDockReportSectionsTitle": "Rapport pour {petName}",
+  "careDockSelectPetForReport": "Choisir un animal pour le rapport",
+  "careDockReportHandoffFailed": "Impossible d'ouvrir ou de partager le rapport. Réessayez."
 }

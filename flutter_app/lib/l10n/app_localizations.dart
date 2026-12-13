@@ -17209,6 +17209,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Suggested by Agatha'**
   String get careCompactContextualSuggestionsSection;
+
+  /// No description provided for @careDockNewCare.
+  ///
+  /// In en, this message translates to:
+  /// **'New care'**
+  String get careDockNewCare;
+
+  /// No description provided for @careDockRecordWeight.
+  ///
+  /// In en, this message translates to:
+  /// **'Record weight'**
+  String get careDockRecordWeight;
+
+  /// No description provided for @careDockExpandActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand care actions'**
+  String get careDockExpandActions;
+
+  /// No description provided for @careDockCollapseActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse care actions'**
+  String get careDockCollapseActions;
+
+  /// No description provided for @careDockMoreActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Care actions'**
+  String get careDockMoreActions;
+
+  /// No description provided for @careDockScopeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All care'**
+  String get careDockScopeAll;
+
+  /// No description provided for @careDockScopeFiltered.
+  ///
+  /// In en, this message translates to:
+  /// **'All care · {petName}'**
+  String careDockScopeFiltered(String petName);
+
+  /// No description provided for @careDockSharePetReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Share pet report'**
+  String get careDockSharePetReport;
+
+  /// No description provided for @careDockPrintPetReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Print pet report'**
+  String get careDockPrintPetReport;
+
+  /// No description provided for @careDockOpenPetReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Open pet report'**
+  String get careDockOpenPetReport;
+
+  /// No description provided for @careDockDownloadPetReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Download pet report'**
+  String get careDockDownloadPetReport;
+
+  /// No description provided for @careDockOpenPetReportBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your report for {petName} is ready to open.'**
+  String careDockOpenPetReportBody(String petName);
+
+  /// No description provided for @careDockReportSectionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pet report for {petName}'**
+  String careDockReportSectionsTitle(String petName);
+
+  /// No description provided for @careDockSelectPetForReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Select pet for report'**
+  String get careDockSelectPetForReport;
+
+  /// No description provided for @careDockReportHandoffFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open or share the report. Try again.'**
+  String get careDockReportHandoffFailed;
 }
 
 class _AppLocalizationsDelegate
