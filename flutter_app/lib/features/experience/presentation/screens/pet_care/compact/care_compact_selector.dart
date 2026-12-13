@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../../../core/router/shell_return_navigation.dart';
@@ -30,12 +31,25 @@ class CareCompactSelector extends ConsumerStatefulWidget {
 class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
     with AutomaticKeepAliveClientMixin {
   final ScrollController _railScroll = ScrollController();
+  final Map<String, FocusNode> _petFocusNodes = {};
+  int _keyboardFocusIndex = 0;
 
   @override
   bool get wantKeepAlive => true;
 
+  FocusNode _focusForPet(String petId) =>
+      _petFocusNodes.putIfAbsent(petId, FocusNode.new);
+
+  void _focusPetAt(int index) {
+    if (index < 0 || index >= widget.seam.eligiblePets.length) return;
+    _focusForPet(widget.seam.eligiblePets[index].id).requestFocus();
+  }
+
   @override
   void dispose() {
+    for (final node in _petFocusNodes.values) {
+      node.dispose();
+    }
     _railScroll.dispose();
     super.dispose();
   }
@@ -51,7 +65,30 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
   }
 
   void _selectPet(String petId) {
+    final index = widget.seam.eligiblePets.indexWhere((p) => p.id == petId);
+    if (index >= 0 && index != _keyboardFocusIndex) {
+      setState(() => _keyboardFocusIndex = index);
+    }
     ref.read(careScopeControllerProvider.notifier).select(CareScope.pet(petId));
+  }
+
+  void _onKeyboardFocusIndex(int index) {
+    if (index < 0 || index >= widget.seam.eligiblePets.length) return;
+    setState(() => _keyboardFocusIndex = index);
+    ref
+        .read(careScopeControllerProvider.notifier)
+        .select(CareScope.pet(widget.seam.eligiblePets[index].id));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _focusPetAt(index));
+  }
+
+  void _scrollRailToIndex(int index, double scrollStep) {
+    if (!_railScroll.hasClients) return;
+    final position = _railScroll.position;
+    final target = (index * scrollStep).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    _railScroll.jumpTo(target);
   }
 
   void _openProfile(String petId) {
@@ -147,6 +184,7 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
                 height: railHeight,
                 scrollStep: tileWidth + 12,
                 scrollController: _railScroll,
+                cacheExtent: tileWidth * seam.eligiblePets.length * 2,
                 itemCount: seam.eligiblePets.length,
                 itemBuilder: (context, index) {
                   final pet = seam.eligiblePets[index];
@@ -168,15 +206,53 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
                     units: units,
                   );
                   final semanticsLabel = '${pet.name}, ${statusLine.label}';
-                  return UnifiedPetTile(
-                    key: Key('care_compact_selector_pet_${pet.id}'),
-                    pet: pet,
-                    width: tileWidth,
-                    height: railHeight,
-                    selected: isSelected,
-                    statusLine: statusLine,
-                    semanticsLabel: semanticsLabel,
-                    onTap: () => _selectPet(pet.id),
+                  final scrollStep = tileWidth + 12;
+                  final itemCount = seam.eligiblePets.length;
+                  return CallbackShortcuts(
+                    bindings: <ShortcutActivator, VoidCallback>{
+                      const SingleActivator(LogicalKeyboardKey.arrowRight): () {
+                        if (index + 1 < itemCount) {
+                          _scrollRailToIndex(index + 1, scrollStep);
+                          _onKeyboardFocusIndex(index + 1);
+                        }
+                      },
+                      const SingleActivator(LogicalKeyboardKey.arrowLeft): () {
+                        if (index > 0) {
+                          _scrollRailToIndex(index - 1, scrollStep);
+                          _onKeyboardFocusIndex(index - 1);
+                        }
+                      },
+                      const SingleActivator(LogicalKeyboardKey.home): () {
+                        _scrollRailToIndex(0, scrollStep);
+                        _onKeyboardFocusIndex(0);
+                      },
+                      const SingleActivator(LogicalKeyboardKey.end): () {
+                        final last = itemCount - 1;
+                        _scrollRailToIndex(last, scrollStep);
+                        _onKeyboardFocusIndex(last);
+                      },
+                    },
+                    child: Focus(
+                      focusNode: _focusForPet(pet.id),
+                      onFocusChange: (focused) {
+                        if (focused) {
+                          _scrollRailToIndex(index, scrollStep);
+                          if (_keyboardFocusIndex != index) {
+                            setState(() => _keyboardFocusIndex = index);
+                          }
+                        }
+                      },
+                      child: UnifiedPetTile(
+                        key: Key('care_compact_selector_pet_${pet.id}'),
+                        pet: pet,
+                        width: tileWidth,
+                        height: railHeight,
+                        selected: isSelected,
+                        statusLine: statusLine,
+                        semanticsLabel: semanticsLabel,
+                        onTap: () => _selectPet(pet.id),
+                      ),
+                    ),
                   );
                 },
               ),

@@ -17,6 +17,9 @@ class PetHorizontalRail extends StatelessWidget {
     this.scrollController,
     this.padding = const EdgeInsets.only(bottom: 4),
     this.separatorWidth = 12,
+
+    /// When set, builds every tile for focus traversal (compact selector).
+    this.cacheExtent,
   });
 
   final double height;
@@ -26,6 +29,7 @@ class PetHorizontalRail extends StatelessWidget {
   final ScrollController? scrollController;
   final EdgeInsets padding;
   final double separatorWidth;
+  final double? cacheExtent;
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +42,7 @@ class PetHorizontalRail extends StatelessWidget {
           controller: controller,
           scrollDirection: Axis.horizontal,
           padding: padding,
+          cacheExtent: cacheExtent ?? 0,
           itemCount: itemCount,
           separatorBuilder: (_, __) => SizedBox(width: separatorWidth),
           itemBuilder: itemBuilder,

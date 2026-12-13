@@ -1,9 +1,12 @@
 /// Compact Care composition seams (#2976, 02A P1; umbrella #2973).
 ///
-/// The compact Care list publishes four mount points. Each is empty by
-/// default, so the compact list renders with its own Filter trigger and the
-/// existing Add footer until a sibling mounts its widget by overriding or
-/// replacing [careCompactSlotsProvider]:
+/// The compact Care list publishes four mount points. With
+/// [careFirstCompactEnabledProvider] on, [careCompactSlotsProvider] mounts the
+/// 02B selector; contextual, dock and onAddPet stay empty until those slices
+/// ship. Tests can still override with `const CareCompactSlots()` for an empty
+/// registry. Without the flag, every slot stays empty and the compact list uses
+/// its own Filter trigger and the existing Add footer until a sibling overrides
+/// [careCompactSlotsProvider]:
 ///
 /// | Slot | Position | Owner |
 /// |------|----------|-------|

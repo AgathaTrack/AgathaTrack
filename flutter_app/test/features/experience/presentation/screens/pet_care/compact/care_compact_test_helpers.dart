@@ -10,6 +10,8 @@ import 'package:pet_profile_app/core/config/care_first_compact_flag.dart';
 import 'package:pet_profile_app/core/theme/app_theme.dart';
 import 'package:pet_profile_app/features/care_item/care_item.dart';
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/compact/care_compact_slots.dart';
+import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/contracts/care_attention_contract.dart';
+import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/contracts/care_attention_providers.dart';
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/contracts/care_scope_state.dart';
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/pet_care_events_screen.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
@@ -115,6 +117,8 @@ Widget buildCompactCare({
   CareCompletionFlow? completionFlow,
   Future<void> Function()? onCareDataChanged,
   double textScale = 1.0,
+  Locale locale = const Locale('en'),
+  CareAttentionSnapshot? attentionSnapshot,
   ProviderContainer? container,
 }) {
   final router = GoRouter(
@@ -135,8 +139,14 @@ Widget buildCompactCare({
       ),
       GoRoute(
         path: '/pet/:petId',
-        builder: (_, state) =>
-            Scaffold(body: Text('Pet ${state.pathParameters['petId']}')),
+        builder: (_, state) {
+          final petId = state.pathParameters['petId']!;
+          final returnTo = state.uri.queryParameters['returnTo'];
+          final label = returnTo == null || returnTo.isEmpty
+              ? 'Pet $petId'
+              : 'Pet $petId?returnTo=$returnTo';
+          return Scaffold(body: Text(label));
+        },
       ),
     ],
   );
@@ -155,11 +165,14 @@ Widget buildCompactCare({
       careCompletionFlowProvider.overrideWithValue(completionFlow),
     if (onCareDataChanged != null)
       careDataChangedProvider.overrideWithValue(onCareDataChanged),
+    if (attentionSnapshot != null)
+      careAttentionSnapshotProvider.overrideWithValue(attentionSnapshot),
   ];
   final app = MaterialApp.router(
     theme: AppTheme.lightTheme.copyWith(splashFactory: NoSplash.splashFactory),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
+    locale: locale,
     routerConfig: router,
     builder: (context, child) => MediaQuery(
       data: MediaQuery.of(
@@ -211,3 +224,18 @@ Finder get contextualSlot =>
 
 double topOf(WidgetTester tester, Finder finder) =>
     tester.getTopLeft(finder).dy;
+
+Finder railScrollable(WidgetTester tester) => find
+    .descendant(
+      of: find.byKey(const Key('care_compact_selector')),
+      matching: find.byType(Scrollable),
+    )
+    .first;
+
+double railScrollPixels(WidgetTester tester) {
+  final position = tester
+      .widget<Scrollable>(railScrollable(tester))
+      .controller!
+      .position;
+  return position.pixels;
+}
