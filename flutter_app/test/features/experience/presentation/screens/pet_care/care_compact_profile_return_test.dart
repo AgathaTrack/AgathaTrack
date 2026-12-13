@@ -10,9 +10,7 @@ void main() {
   group('compact Care profile return', () {
     test('restoreReturn reapplies scope, filters, and link prime', () {
       final container = ProviderContainer(
-        overrides: [
-          careScopeAccountIdProvider.overrideWithValue('user-1'),
-        ],
+        overrides: [careScopeAccountIdProvider.overrideWithValue('user-1')],
       );
       addTearDown(container.dispose);
 
@@ -33,9 +31,9 @@ void main() {
             ),
           );
 
-      container.read(careScopeControllerProvider.notifier).select(
-        const CareScope.all(),
-      );
+      container
+          .read(careScopeControllerProvider.notifier)
+          .select(const CareScope.all());
       expect(
         container.read(careScopeControllerProvider).scope,
         const CareScope.all(),
@@ -43,9 +41,9 @@ void main() {
 
       // Simulate handleShellBack restoring before context.go.
       final held = container.read(careCompactProfileReturnHoldProvider)!;
-      container.read(careScopeControllerProvider.notifier).restoreReturn(
-        held.careReturn,
-      );
+      container
+          .read(careScopeControllerProvider.notifier)
+          .restoreReturn(held.careReturn);
       container
           .read(careCompactListFiltersProvider.notifier)
           .set(held.listFilters);
@@ -57,10 +55,9 @@ void main() {
         container.read(careScopeControllerProvider).scope,
         CareScope.pet('pet-ret-1'),
       );
-      expect(
-        container.read(careCompactListFiltersProvider).cohorts,
-        {PetCareEventsCohortFilter.fosterPets},
-      );
+      expect(container.read(careCompactListFiltersProvider).cohorts, {
+        PetCareEventsCohortFilter.fosterPets,
+      });
       expect(
         container.read(careCompactProfileReturnLinkPrimeProvider),
         'pet-ret-1',

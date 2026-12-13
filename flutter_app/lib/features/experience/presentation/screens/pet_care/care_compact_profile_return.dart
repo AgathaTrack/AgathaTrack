@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pet_profile_app/core/config/care_first_compact_flag.dart';
 import 'package:pet_profile_app/core/layout/pet_care_viewport.dart';
+import 'package:pet_profile_app/core/router/shell_return_navigation.dart';
 
 import '../../pet_profile/screens/widgets/pet_care_global_events_filters.dart';
 import 'care_list/global_events_pet_query.dart';
@@ -81,13 +82,15 @@ void maybeCaptureCompactCareProfileReturn(BuildContext context) {
   if (careReturn == null) return;
   final uri = GoRouterState.of(context).uri;
   final linkParam = uri.queryParameters[GlobalEventsPetQuery.queryParam] ?? '';
-  container.read(careCompactProfileReturnHoldProvider.notifier).capture(
-    CareCompactProfileReturnSnapshot(
-      careReturn: careReturn,
-      listFilters: container.read(careCompactListFiltersProvider),
-      linkParam: linkParam,
-    ),
-  );
+  container
+      .read(careCompactProfileReturnHoldProvider.notifier)
+      .capture(
+        CareCompactProfileReturnSnapshot(
+          careReturn: careReturn,
+          listFilters: container.read(careCompactListFiltersProvider),
+          linkParam: linkParam,
+        ),
+      );
 }
 
 /// Restores a captured snapshot when [targetLocation] is compact Care.
@@ -107,10 +110,18 @@ void maybeRestoreCompactCareProfileReturn(
   container.read(careCompactProfileReturnHoldProvider.notifier).clear();
   if (!restored) return;
 
-  container
-      .read(careCompactListFiltersProvider.notifier)
-      .set(held.listFilters);
+  container.read(careCompactListFiltersProvider.notifier).set(held.listFilters);
   container
       .read(careCompactProfileReturnLinkPrimeProvider.notifier)
       .prime(held.linkParam);
 }
+
+/// Wires compact Care profile capture/restore into shell navigation hooks.
+List<Override> careFirstCompactNavigationOverrides() => [
+  beforeOpenPetDetailProvider.overrideWith(
+    (ref) => maybeCaptureCompactCareProfileReturn,
+  ),
+  beforeShellGoFallbackProvider.overrideWith(
+    (ref) => maybeRestoreCompactCareProfileReturn,
+  ),
+];
