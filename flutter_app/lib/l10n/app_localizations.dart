@@ -17264,6 +17264,24 @@ abstract class AppLocalizations {
   /// **'Print pet report'**
   String get careDockPrintPetReport;
 
+  /// No description provided for @careDockSelectPetForReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a pet for the report'**
+  String get careDockSelectPetForReport;
+
+  /// No description provided for @careDockDownloadPetReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Download pet report'**
+  String get careDockDownloadPetReport;
+
+  /// No description provided for @careDockReportHandoffFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not share the report. Try again.'**
+  String get careDockReportHandoffFailed;
+
   /// No description provided for @careDockOpenPetReport.
   ///
   /// In en, this message translates to:

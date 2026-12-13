@@ -4,8 +4,8 @@ import 'package:pet_profile_app/features/experience/data/pet_profile/services/pe
 import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 
-import 'pet_report_export_controller.dart';
 import 'pet_report_generation.dart';
+import 'report_sections_dialog.dart';
 
 class DownloadReportController {
   DownloadReportController(this.ref);

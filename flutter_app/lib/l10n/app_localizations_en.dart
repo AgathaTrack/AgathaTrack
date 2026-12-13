@@ -10038,6 +10038,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get careDockPrintPetReport => 'Print pet report';
 
   @override
+  String get careDockSelectPetForReport => 'Choose a pet for the report';
+
+  @override
+  String get careDockDownloadPetReport => 'Download pet report';
+
+  @override
+  String get careDockReportHandoffFailed =>
+      'Could not share the report. Try again.';
+
+  @override
   String get careDockOpenPetReport => 'Open pet report';
 
   @override

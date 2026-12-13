@@ -205,11 +205,11 @@ class _CareActionsDockExpanded extends ConsumerWidget {
               leading: const Icon(Icons.monitor_weight_outlined),
               title: Text(l.careDockRecordWeight),
               onTap: () {
-                captureCareOrigin(ref);
                 launchWeightEntryFromCare(
                   context,
                   scope: scope,
                   shellPets: shellPets,
+                  careOriginRef: ref,
                 );
                 onClose();
               },
@@ -240,10 +240,10 @@ class _CareActionsDockExpanded extends ConsumerWidget {
     BuildContext context, {
     required bool share,
   }) async {
-    captureCareOrigin(ref);
     final pets = shellPets;
     final controller = PetReportExportController(ref);
     if (scope.kind == CareScopeKind.pet && scope.petId != null) {
+      captureCareOrigin(ref);
       final pet = pets.where((p) => p.id == scope.petId).firstOrNull;
       if (pet == null) return;
       await controller.runForPet(

@@ -10203,6 +10203,16 @@ class AppLocalizationsFr extends AppLocalizations {
   String get careDockPrintPetReport => 'Imprimer le rapport';
 
   @override
+  String get careDockSelectPetForReport => 'Choisir un animal pour le rapport';
+
+  @override
+  String get careDockDownloadPetReport => 'Télécharger le rapport';
+
+  @override
+  String get careDockReportHandoffFailed =>
+      'Impossible de partager le rapport. Réessayez.';
+
+  @override
   String get careDockOpenPetReport => 'Ouvrir le rapport';
 
   @override
