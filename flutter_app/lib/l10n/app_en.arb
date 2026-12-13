@@ -4074,5 +4074,11 @@
   "careCompactAllClear": "All clear for today",
   "careCompactAllClearUpcoming": "All clear for today. Upcoming care is below.",
   "careCompactFilteredEmpty": "No care matches these filters.",
-  "careCompactResetFilters": "Reset filters"
+  "careCompactResetFilters": "Reset filters",
+  "careCompactSummaryLoading": "Loading care status…",
+  "@careCompactSummaryLoading": {"description": "Compact Care selector summary while attention data loads."},
+  "careCompactViewProfile": "View profile",
+  "@careCompactViewProfile": {"description": "Opens the selected pet profile from the compact Care selector."},
+  "careCompactMutedAttentionQualifier": "{count, plural, =1{1 muted pet also needs attention} other{{count} muted pets also need attention}}",
+  "@careCompactMutedAttentionQualifier": {"placeholders": {"count": {"type": "int"}}, "description": "Household summary qualifier when muted pets carry attention omitted from the total."}
 }

@@ -17185,6 +17185,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reset filters'**
   String get careCompactResetFilters;
+
+  /// Compact Care selector summary while attention data loads.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading care status…'**
+  String get careCompactSummaryLoading;
+
+  /// Opens the selected pet profile from the compact Care selector.
+  ///
+  /// In en, this message translates to:
+  /// **'View profile'**
+  String get careCompactViewProfile;
+
+  /// Household summary qualifier when muted pets carry attention omitted from the total.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 muted pet also needs attention} other{{count} muted pets also need attention}}'**
+  String careCompactMutedAttentionQualifier(int count);
 }
 
 class _AppLocalizationsDelegate
