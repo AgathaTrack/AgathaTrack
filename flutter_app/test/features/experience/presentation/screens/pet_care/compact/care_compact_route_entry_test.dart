@@ -166,7 +166,7 @@ void main() {
 
       _router(tester).push('/pet/${poppy.id}?returnTo=%2Fpc%2Fevents');
       await tester.pumpAndSettle();
-      expect(find.text('Pet ${poppy.id}'), findsOneWidget);
+      expect(find.textContaining('Pet ${poppy.id}'), findsOneWidget);
       _router(tester).pop();
       await tester.pumpAndSettle();
 

@@ -838,7 +838,9 @@ copy.
 
 **Dashboard (Phase 3 §22):** Pet Care home has no ambient cat/yarn decorative
 fill beside the pet rail; functional empty-state illustrations under
-`assets/dashboard/pet-care-empty-*` remain.
+`assets/dashboard/pet-care-empty-*` remain. The dashboard preview rail and the
+compact Care selector share `PetHorizontalRail` (`HorizontalCarouselControls` +
+horizontal `ListView`; chevrons from 600 logical px only).
 
 ### 7.3 App-store readiness checklist
 

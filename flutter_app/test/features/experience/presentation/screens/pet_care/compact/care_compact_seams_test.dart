@@ -24,7 +24,9 @@ void main() {
     tester,
   ) async {
     setViewport(tester, 599);
-    await tester.pumpWidget(buildCompactCare(entries: allFixture()));
+    await tester.pumpWidget(
+      buildCompactCare(entries: allFixture(), slots: const CareCompactSlots()),
+    );
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('care_compact_list')), findsOneWidget);

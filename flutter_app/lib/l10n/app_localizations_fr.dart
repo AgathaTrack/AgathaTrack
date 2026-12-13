@@ -10152,4 +10152,21 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get careCompactResetFilters => 'Réinitialiser les filtres';
+
+  @override
+  String get careCompactSummaryLoading => 'Chargement de l\'état des soins…';
+
+  @override
+  String get careCompactViewProfile => 'Voir le profil';
+
+  @override
+  String careCompactMutedAttentionQualifier(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count animaux en sourdine ont aussi besoin d\'attention',
+      one: '1 animal en sourdine a aussi besoin d\'attention',
+    );
+    return '$_temp0';
+  }
 }
