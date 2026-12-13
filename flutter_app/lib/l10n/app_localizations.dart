@@ -17203,6 +17203,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 muted pet also needs attention} other{{count} muted pets also need attention}}'**
   String careCompactMutedAttentionQualifier(int count);
+
+  /// No description provided for @careCompactContextualSuggestionsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested by Agatha'**
+  String get careCompactContextualSuggestionsSection;
 }
 
 class _AppLocalizationsDelegate

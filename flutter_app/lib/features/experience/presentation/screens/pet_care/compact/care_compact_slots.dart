@@ -1,34 +1,58 @@
 /// Compact Care composition seams (#2976, 02A P1; umbrella #2973).
 ///
-/// The compact Care list publishes four mount points. With
-/// [careFirstCompactEnabledProvider] on, [careCompactSlotsProvider] mounts the
-/// 02B selector; contextual, dock and onAddPet stay empty until those slices
-/// ship. Tests can still override with `const CareCompactSlots()` for an empty
-/// registry. Without the flag, every slot stays empty and the compact list uses
-/// its own Filter trigger and the existing Add footer until a sibling overrides
-/// [careCompactSlotsProvider]:
+/// The compact Care list publishes four mount points. Each slice registers its
+/// builder through an independent slot provider; [careCompactSlotsProvider]
+/// assembles them for [CareCompactList]:
 ///
-/// | Slot | Position | Owner |
-/// |------|----------|-------|
-/// | [CareCompactSlots.selector] | Top of the scrolling list, before the list | 02B (#2978) |
-/// | [CareCompactSlots.contextual] | Between Today/attention and Upcoming, outside the Upcoming disclosure | 02F (#2983) |
-/// | [CareCompactSlots.dock] | Below the scrolling list, outside it; replaces the Add footer | 02D (#2979) |
-/// | [CareCompactSlots.onAddPet] | **Add a pet** in the no-pets state only | 02C (#2975) |
+/// | Slot provider | Position | Owner |
+/// |---------------|----------|-------|
+/// | [careCompactSelectorSlotProvider] | Top of the scrolling list | 02B (#2978) |
+/// | [careCompactContextualSlotProvider] | Today/Upcoming boundary | 02F (#2983) |
+/// | [careCompactDockSlotProvider] | Below the list (replaces Add footer) | 02D (#2979) |
+/// | [careCompactOnAddPetSlotProvider] | No-pets **Add a pet** only | 02C (#2975) |
 library;
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pet_profile_app/core/config/care_first_compact_flag.dart';
 
+import 'care_compact_contextual_section.dart';
 import 'care_compact_seam.dart';
 import 'care_compact_selector.dart';
+
 export 'care_compact_seam.dart';
 
-/// Slot registry for compact Care. The selector mounts when the Care-first
-/// flag is on; [CareCompactList] only renders below 600 px (#2978).
+/// Override point for the pet selector slot (02B).
+final careCompactSelectorSlotProvider = Provider<CareCompactSeamBuilder?>((
+  ref,
+) {
+  if (!ref.watch(careFirstCompactEnabledProvider)) return null;
+  return (context, seam) => CareCompactSelector(seam: seam);
+});
+
+/// Override point for the contextual slot (02F registers when the flag is on).
+final careCompactContextualSlotProvider = Provider<CareCompactSeamBuilder?>((
+  ref,
+) {
+  if (!ref.watch(careFirstCompactEnabledProvider)) return null;
+  return (context, seam) => CareCompactContextualSection(seam: seam);
+});
+
+/// Override point for the care actions dock (02D).
+final careCompactDockSlotProvider = Provider<CareCompactDockBuilder?>(
+  (ref) => null,
+);
+
+/// Override point for the no-pets **Add a pet** action (02C).
+final careCompactOnAddPetSlotProvider =
+    Provider<void Function(BuildContext context)?>((ref) => null);
+
+/// Production registry assembled from the per-slot providers.
 final careCompactSlotsProvider = Provider<CareCompactSlots>((ref) {
-  final compactEnabled = ref.watch(careFirstCompactEnabledProvider);
-  if (!compactEnabled) return const CareCompactSlots();
   return CareCompactSlots(
-    selector: (context, seam) => CareCompactSelector(seam: seam),
+    selector: ref.watch(careCompactSelectorSlotProvider),
+    contextual: ref.watch(careCompactContextualSlotProvider),
+    dock: ref.watch(careCompactDockSlotProvider),
+    onAddPet: ref.watch(careCompactOnAddPetSlotProvider),
   );
 });

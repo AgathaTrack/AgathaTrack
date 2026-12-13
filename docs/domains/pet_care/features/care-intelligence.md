@@ -268,7 +268,7 @@ Completeness nag budget: **30d** suppress per card kind after dismiss (align wel
 
 ## Agatha surface policy (PR-05)
 
-Presentation rules live in `AgathaSurfacePolicy` and are applied via `PetCarePresentationPolicy` on **profile and dashboard** rhythm slots.
+Presentation rules live in `AgathaSurfacePolicy` and are applied via `PetCarePresentationPolicy` on **profile and dashboard** rhythm slots. Compact Care (Care-first flag, width &lt;600px) mounts **independent** collapsed entries for pending rhythm suggestions and active safeguards in the 02A post-attention slot (`CareCompactContextualSection`); they do not share the dashboard single-card precedence and per-pet fetches omit cached data on load error (#2983).
 
 | ID | Requirement | Status |
 |----|-------------|--------|
