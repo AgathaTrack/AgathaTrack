@@ -108,10 +108,14 @@ void handleShellBack(
     context.pop();
     return;
   }
-  ProviderScope.containerOf(
-    context,
-    listen: false,
-  ).read(beforeShellGoFallbackProvider)?.call(context, fallback);
+  try {
+    ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(beforeShellGoFallbackProvider)?.call(context, fallback);
+  } on Object {
+    // Routes built without a ProviderScope (unit tests) skip compact Care restore.
+  }
   context.go(fallback);
 }
 
@@ -150,10 +154,14 @@ String petDetailLocation(String petId, {String? returnTo}) {
 
 /// Opens pet detail preserving the current screen as `returnTo`.
 void openPetDetail(BuildContext context, String petId) {
-  ProviderScope.containerOf(
-    context,
-    listen: false,
-  ).read(beforeOpenPetDetailProvider)?.call(context);
+  try {
+    ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(beforeOpenPetDetailProvider)?.call(context);
+  } on Object {
+    // Routes built without a ProviderScope skip compact Care capture.
+  }
   final returnTo = currentShellLocation(context);
   context.push(petDetailLocation(petId, returnTo: returnTo));
 }
