@@ -5,8 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 ///
 /// Registered from the experience layer in `main.dart` so health_tracking does
 /// not import experience directly.
-typedef CareOriginExitHandler = bool Function(BuildContext context, WidgetRef ref);
+typedef CareOriginExitHandler =
+    bool Function(BuildContext context, WidgetRef ref);
 
-final careOriginExitProvider = Provider<CareOriginExitHandler?>(
-  (ref) => null,
-);
+final careOriginExitProvider = Provider<CareOriginExitHandler?>((ref) => null);

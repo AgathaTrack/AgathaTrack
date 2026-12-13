@@ -17,11 +17,8 @@ class DownloadReportController {
     var sections = const ReportSections();
     final result = await showDialog<ReportSections>(
       context: context,
-      builder: (ctx) => ReportSectionsDialog(
-        sections: sections,
-        l: l,
-        petName: pet.name,
-      ),
+      builder: (ctx) =>
+          ReportSectionsDialog(sections: sections, l: l, petName: pet.name),
     );
 
     if (result == null || !context.mounted) return;

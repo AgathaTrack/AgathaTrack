@@ -4,7 +4,7 @@ import 'package:pet_profile_app/features/experience/presentation/screens/pet_car
 
 Override careOriginExitOverride() {
   return careOriginExitProvider.overrideWith(
-    (ref) => (context, widgetRef) =>
-        finishCareOriginReturn(context, widgetRef),
+    (ref) =>
+        (context, widgetRef) => finishCareOriginReturn(context, widgetRef),
   );
 }

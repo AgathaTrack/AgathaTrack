@@ -38,14 +38,12 @@ class PetReportExportRequest {
   final String? petId;
   final bool progressOpen;
 
-  PetReportExportRequest copyWith({
-    String? petId,
-    bool? progressOpen,
-  }) => PetReportExportRequest(
-    binding: binding,
-    petId: petId ?? this.petId,
-    progressOpen: progressOpen ?? this.progressOpen,
-  );
+  PetReportExportRequest copyWith({String? petId, bool? progressOpen}) =>
+      PetReportExportRequest(
+        binding: binding,
+        petId: petId ?? this.petId,
+        progressOpen: progressOpen ?? this.progressOpen,
+      );
 }
 
 class PetReportExportGuard extends Notifier<PetReportExportRequest?> {
@@ -108,9 +106,9 @@ class PetReportExportController {
 
   bool _canDownload(String petId, PetReportSessionBinding binding) =>
       _sessionValid(binding) &&
-      ref.read(petDetailViewerContextProvider(petId)).can(
-        PetDetailAction.downloadReport,
-      );
+      ref
+          .read(petDetailViewerContextProvider(petId))
+          .can(PetDetailAction.downloadReport);
 
   Future<void> runForPet(
     BuildContext context, {
@@ -123,10 +121,9 @@ class PetReportExportController {
     if (session == null) return;
     if (!_canDownload(pet.id, session)) return;
     if (!guardHeld &&
-        !ref.read(petReportExportGuardProvider.notifier).tryStartPet(
-          session,
-          pet.id,
-        )) {
+        !ref
+            .read(petReportExportGuardProvider.notifier)
+            .tryStartPet(session, pet.id)) {
       return;
     }
     try {
@@ -148,7 +145,9 @@ class PetReportExportController {
     if (session == null) return;
     final pets = shellPets.where((p) => eligiblePetIds.contains(p.id)).toList();
     if (pets.isEmpty) return;
-    if (!ref.read(petReportExportGuardProvider.notifier).tryStartChooser(session)) {
+    if (!ref
+        .read(petReportExportGuardProvider.notifier)
+        .tryStartChooser(session)) {
       return;
     }
 
@@ -187,11 +186,8 @@ class PetReportExportController {
     var sections = const ReportSections();
     final result = await showDialog<ReportSections>(
       context: context,
-      builder: (ctx) => ReportSectionsDialog(
-        sections: sections,
-        l: l,
-        petName: pet.name,
-      ),
+      builder: (ctx) =>
+          ReportSectionsDialog(sections: sections, l: l, petName: pet.name),
     );
     if (result == null || !context.mounted) return;
     if (!_canDownload(pet.id, binding)) return;
@@ -208,9 +204,9 @@ class PetReportExportController {
     } catch (e) {
       _dismissProgress(context);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l.reportFailed(e.toString()))),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l.reportFailed(e.toString()))));
       }
       return;
     }
@@ -226,9 +222,9 @@ class PetReportExportController {
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l.reportFailed(e.toString()))),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l.reportFailed(e.toString()))));
       }
     }
   }
@@ -274,9 +270,9 @@ class PetReportExportController {
     if (info?.canShare == true) {
       await sharePetReportPdf(bytes, pet);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l.reportGenerated)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l.reportGenerated)));
       }
       return;
     }
@@ -303,9 +299,9 @@ class PetReportExportController {
       );
       if (!printed) return;
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l.reportGenerated)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l.reportGenerated)));
       }
       return;
     }
@@ -327,15 +323,15 @@ class PetReportExportController {
     try {
       await sharePetReportPdf(bytes, pet);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l.reportGenerated)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l.reportGenerated)));
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l.careDockReportHandoffFailed)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l.careDockReportHandoffFailed)));
       }
     }
   }
@@ -377,9 +373,9 @@ class PetReportExportController {
                 await sharePetReportPdf(bytes, pet);
                 if (ctx.mounted) Navigator.pop(ctx);
                 if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(l.reportGenerated)),
-                  );
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text(l.reportGenerated)));
                 }
               } catch (_) {
                 if (ctx.mounted) {

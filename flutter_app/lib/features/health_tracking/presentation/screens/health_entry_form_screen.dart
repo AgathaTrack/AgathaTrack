@@ -335,7 +335,7 @@ class _HealthEntryFormScreenState extends ConsumerState<HealthEntryFormScreen> {
 
   bool _tryCareOriginExit(BuildContext context) {
     final handler = ref.read(careOriginExitProvider);
-  return handler?.call(context, ref) ?? false;
+    return handler?.call(context, ref) ?? false;
   }
 
   void _navigateBack(BuildContext context, bool isEdit) {

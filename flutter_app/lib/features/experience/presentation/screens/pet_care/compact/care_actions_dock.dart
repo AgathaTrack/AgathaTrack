@@ -41,7 +41,7 @@ class _CareActionsDockState extends ConsumerState<CareActionsDock> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
-  final petsAsync = ref.watch(petListProvider);
+    final petsAsync = ref.watch(petListProvider);
     final allPets = petsAsync.valueOrNull ?? const <Pet>[];
     final shellPets = PetListController().guardianShellPets(allPets);
     final eligible = orderedCareEligiblePets(shellPets);
@@ -92,12 +92,16 @@ class _CareActionsDockState extends ConsumerState<CareActionsDock> {
                   const SizedBox(width: 4),
                   IconButton(
                     key: const Key('care_dock_expand'),
-                    tooltip: _expanded ? l.careDockCollapseActions : l.careDockExpandActions,
+                    tooltip: _expanded
+                        ? l.careDockCollapseActions
+                        : l.careDockExpandActions,
                     focusNode: _openerFocus,
                     onPressed: showReports || petsAsync.hasValue
                         ? () => _setExpanded(!_expanded)
                         : null,
-                    icon: Icon(_expanded ? Icons.expand_more : Icons.expand_less),
+                    icon: Icon(
+                      _expanded ? Icons.expand_more : Icons.expand_less,
+                    ),
                   ),
                 ],
               ),
@@ -113,11 +117,7 @@ class _CareActionsDockState extends ConsumerState<CareActionsDock> {
     _setExpanded(false);
   }
 
-  String _scopeLabel(
-    AppLocalizations l,
-    CareScope scope,
-    List<Pet> eligible,
-  ) {
+  String _scopeLabel(AppLocalizations l, CareScope scope, List<Pet> eligible) {
     if (scope.kind == CareScopeKind.pet && scope.petId != null) {
       final pet = eligible.where((p) => p.id == scope.petId).firstOrNull;
       return pet?.name ?? l.careDockScopeAll;
@@ -135,10 +135,9 @@ class _CareActionsDockState extends ConsumerState<CareActionsDock> {
     CareScope scope,
     List<Pet> eligible,
   ) {
-    bool canReport(String petId) =>
-        ref.watch(petDetailViewerContextProvider(petId)).can(
-          PetDetailAction.downloadReport,
-        );
+    bool canReport(String petId) => ref
+        .watch(petDetailViewerContextProvider(petId))
+        .can(PetDetailAction.downloadReport);
 
     if (scope.kind == CareScopeKind.pet && scope.petId != null) {
       return canReport(scope.petId!) ? [scope.petId!] : [];
@@ -246,11 +245,7 @@ class _CareActionsDockExpanded extends ConsumerWidget {
       captureCareOrigin(ref);
       final pet = pets.where((p) => p.id == scope.petId).firstOrNull;
       if (pet == null) return;
-      await controller.runForPet(
-        context,
-        pet: pet,
-        preferShare: share,
-      );
+      await controller.runForPet(context, pet: pet, preferShare: share);
       onClose();
       return;
     }

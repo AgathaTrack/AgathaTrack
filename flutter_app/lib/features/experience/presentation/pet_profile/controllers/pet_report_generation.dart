@@ -31,13 +31,19 @@ Future<Uint8List> generatePetReportPdf({
   }
   final assignedVet = petReportVetFromContactDetail(primaryContact);
 
-  final weightEntries = await ref.read(weightEntriesNotifierProvider(pet.id).future);
+  final weightEntries = await ref.read(
+    weightEntriesNotifierProvider(pet.id).future,
+  );
   await ref.read(healthEntriesNotifierProvider.future);
   final healthEntries =
       ref.read(petHealthEntriesByIdProvider(pet.id)).value ?? [];
-  final healthIssues = await ref.read(healthIssueNotifierProvider(pet.id).future);
+  final healthIssues = await ref.read(
+    healthIssueNotifierProvider(pet.id).future,
+  );
   final notifications = ref.read(notificationsProvider).valueOrNull ?? [];
-  final petNotifications = notifications.where((n) => n.petId == pet.id).toList();
+  final petNotifications = notifications
+      .where((n) => n.petId == pet.id)
+      .toList();
   final accessList = await ref.read(petAccessProvider(pet.id).future);
   final unit = ref.read(weightUnitPreferenceProvider);
 

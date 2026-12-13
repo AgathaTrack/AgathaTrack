@@ -14,8 +14,7 @@ String careAddLocation({String? petId, required String returnTo}) {
 }
 
 void captureCareOrigin(WidgetRef ref) {
-  final saved =
-      ref.read(careScopeControllerProvider.notifier).captureReturn();
+  final saved = ref.read(careScopeControllerProvider.notifier).captureReturn();
   ref.read(careOriginPendingProvider.notifier).capture(saved);
 }
 
@@ -38,15 +37,10 @@ bool finishCareOriginReturn(
   WidgetRef ref, {
   CareReturnState? pending,
 }) {
-  final saved =
-      pending ?? ref.read(careOriginPendingProvider.notifier).take();
+  final saved = pending ?? ref.read(careOriginPendingProvider.notifier).take();
   if (saved == null) return false;
   ref.read(careScopeControllerProvider.notifier).restoreReturn(saved);
   final returnTo = shellReturnToFromState(GoRouterState.of(context));
-  handleShellBack(
-    context,
-    returnTo: returnTo,
-    defaultPath: '/pc/events',
-  );
+  handleShellBack(context, returnTo: returnTo, defaultPath: '/pc/events');
   return true;
 }
