@@ -262,7 +262,10 @@ void applyCompactCareLinkPrime(
 }
 
 /// Clears a mismatched link prime after build when [peekCompactCareLinkPrime] returned null.
-void scheduleClearStaleCompactCareLinkPrime(WidgetRef ref, BuildContext context) {
+void scheduleClearStaleCompactCareLinkPrime(
+  WidgetRef ref,
+  BuildContext context,
+) {
   if (!isCompactCareEventsRoute(context)) return;
   final prime = ref.read(careCompactProfileReturnLinkPrimeProvider);
   if (prime == null) return;
