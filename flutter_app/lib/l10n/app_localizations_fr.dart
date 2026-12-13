@@ -10172,4 +10172,56 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get careCompactContextualSuggestionsSection => 'Suggéré par Agatha';
+
+  @override
+  String get careDockNewCare => 'Nouveau soin';
+
+  @override
+  String get careDockRecordWeight => 'Enregistrer le poids';
+
+  @override
+  String get careDockExpandActions => 'Développer les actions de soins';
+
+  @override
+  String get careDockCollapseActions => 'Réduire les actions de soins';
+
+  @override
+  String get careDockMoreActions => 'Actions de soins';
+
+  @override
+  String get careDockScopeAll => 'Tous les soins';
+
+  @override
+  String careDockScopeFiltered(String petName) {
+    return 'Tous les soins · $petName';
+  }
+
+  @override
+  String get careDockSharePetReport => 'Partager le rapport';
+
+  @override
+  String get careDockPrintPetReport => 'Imprimer le rapport';
+
+  @override
+  String get careDockSelectPetForReport => 'Choisir un animal pour le rapport';
+
+  @override
+  String get careDockDownloadPetReport => 'Télécharger le rapport';
+
+  @override
+  String get careDockReportHandoffFailed =>
+      'Impossible d\'ouvrir ou de partager le rapport. Réessayez.';
+
+  @override
+  String get careDockOpenPetReport => 'Ouvrir le rapport';
+
+  @override
+  String careDockOpenPetReportBody(String petName) {
+    return 'Le rapport pour $petName est prêt à être ouvert.';
+  }
+
+  @override
+  String careDockReportSectionsTitle(String petName) {
+    return 'Rapport pour $petName';
+  }
 }

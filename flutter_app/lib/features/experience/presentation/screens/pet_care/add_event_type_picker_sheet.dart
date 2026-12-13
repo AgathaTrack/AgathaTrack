@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../../core/router/shell_return_navigation.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../pet_profile/pet_profile.dart';
+import 'compact/care_weight_entry_launch.dart';
+import 'contracts/care_scope_contract.dart';
 
 /// Bottom sheet: Events / Weight entry — routes to existing entry forms.
 Future<void> showAddEventTypePickerSheet(
@@ -45,72 +46,12 @@ Future<void> showAddEventTypePickerSheet(
               subtitle: Text(l.addWeightEntry),
               onTap: () {
                 Navigator.pop(ctx);
-                _pickPetForWeight(context, pets);
+                launchWeightEntryFromCare(
+                  context,
+                  scope: const CareScope.all(),
+                  shellPets: pets,
+                );
               },
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      );
-    },
-  );
-}
-
-void _pickPetForWeight(BuildContext context, List<Pet> pets) {
-  final active = pets.where((p) => !p.passedAway).toList();
-  if (active.isEmpty) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(AppLocalizations.of(context)!.noPetsYet)),
-    );
-    return;
-  }
-  if (active.length == 1) {
-    openPetDetail(context, active.first.id);
-    return;
-  }
-  _showPetPickerSheet(
-    context,
-    pets: active,
-    title: AppLocalizations.of(context)!.selectPetForWeight,
-  );
-}
-
-Future<void> _showPetPickerSheet(
-  BuildContext context, {
-  required List<Pet> pets,
-  required String title,
-  void Function(Pet pet)? onSelected,
-}) {
-  return showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    builder: (ctx) {
-      return SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(
-                title,
-                style: Theme.of(
-                  ctx,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-              ),
-            ),
-            ...pets.map(
-              (pet) => ListTile(
-                title: Text(pet.name),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  if (onSelected != null) {
-                    onSelected(pet);
-                  } else {
-                    openPetDetail(context, pet.id);
-                  }
-                },
-              ),
             ),
             const SizedBox(height: 8),
           ],

@@ -11,6 +11,8 @@ import '../../../../core/widgets/form/app_form_discard_dialog.dart';
 import '../../../../l10n/app_localizations.dart';
 import 'package:pet_profile_app/core/providers/api_base_url_provider.dart';
 import '../../../care_taxonomy/care_taxonomy.dart';
+import '../../../../core/router/care_origin_add.dart';
+import '../../../../core/router/care_origin_exit.dart';
 import '../../../pet_profile/pet_profile.dart';
 import '../../domain/entities/health_entry.dart';
 import '../controllers/health_entry_form_controller.dart';
@@ -86,6 +88,19 @@ class _HealthEntryFormScreenState extends ConsumerState<HealthEntryFormScreen> {
   final _formKey = GlobalKey<FormState>();
   late final HealthEntryFormParams _params;
   bool _isSubmitting = false;
+
+  @override
+  void dispose() {
+    if (widget.entryId == null) {
+      try {
+        final state = GoRouterState.of(context);
+        if (isCareOriginAddRoute(state)) {
+          ref.read(careOriginAbandonProvider)?.call(ref, state);
+        }
+      } catch (_) {}
+    }
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -320,6 +335,8 @@ class _HealthEntryFormScreenState extends ConsumerState<HealthEntryFormScreen> {
             petId: widget.petId!,
             entryId: widget.entryId!,
           );
+        } else if (_tryCareOriginExit(context)) {
+          return;
         } else if (widget.petId != null && widget.petId!.isNotEmpty) {
           goToPetDetail(context, widget.petId!);
         } else {
@@ -328,6 +345,17 @@ class _HealthEntryFormScreenState extends ConsumerState<HealthEntryFormScreen> {
       case HealthEntrySubmitNeedsMarkCompleted():
         break;
     }
+  }
+
+  bool _tryCareOriginExit(BuildContext context) {
+    if (!isCareOriginAddRoute(
+      GoRouterState.of(context),
+      entryId: widget.entryId,
+    )) {
+      return false;
+    }
+    final handler = ref.read(careOriginExitProvider);
+    return handler?.call(context, ref) ?? false;
   }
 
   void _navigateBack(BuildContext context, bool isEdit) {
@@ -340,6 +368,8 @@ class _HealthEntryFormScreenState extends ConsumerState<HealthEntryFormScreen> {
         petId: widget.petId!,
         entryId: widget.entryId!,
       );
+    } else if (_tryCareOriginExit(context)) {
+      return;
     } else if (widget.petId != null && widget.petId!.isNotEmpty) {
       goToPetDetail(context, widget.petId!);
     } else {
