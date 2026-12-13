@@ -9987,4 +9987,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get careCompactResetFilters => 'Reset filters';
+
+  @override
+  String get careCompactSummaryLoading => 'Loading care status…';
+
+  @override
+  String get careCompactViewProfile => 'View profile';
+
+  @override
+  String careCompactMutedAttentionQualifier(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count muted pets also need attention',
+      one: '1 muted pet also needs attention',
+    );
+    return '$_temp0';
+  }
 }

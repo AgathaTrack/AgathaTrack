@@ -70,6 +70,7 @@ void main() {
       find.byKey(const Key('global_events_collection_filter_bar')),
       findsNothing,
     );
+    expect(find.byKey(const Key('care_compact_selector')), findsOneWidget);
     expect(
       find.byKey(const Key('care_compact_filter_trigger')),
       findsOneWidget,

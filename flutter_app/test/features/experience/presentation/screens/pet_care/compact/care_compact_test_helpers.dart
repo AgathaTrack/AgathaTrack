@@ -107,7 +107,9 @@ Widget buildCompactCare({
   HealthEntriesNotifier Function()? notifierFactory,
   PetListNotifier Function()? petsNotifierFactory,
   bool flag = true,
-  CareCompactSlots slots = const CareCompactSlots(),
+  /// When null, [careCompactSlotsProvider] is not overridden (02B mounts with
+  /// the flag). Pass [CareCompactSlots] to test empty or custom seams.
+  CareCompactSlots? slots,
   String initialLocation = '/pc/events',
   CareCompletionFlow? completionFlow,
   Future<void> Function()? onCareDataChanged,
@@ -139,7 +141,7 @@ Widget buildCompactCare({
   );
   final overrides = <Override>[
     careFirstCompactEnabledProvider.overrideWithValue(flag),
-    careCompactSlotsProvider.overrideWithValue(slots),
+    if (slots != null) careCompactSlotsProvider.overrideWithValue(slots),
     careScopeAccountIdProvider.overrideWithValue('account-1'),
     petListProvider.overrideWith(
       petsNotifierFactory ?? () => TestPetListNotifier(pets),

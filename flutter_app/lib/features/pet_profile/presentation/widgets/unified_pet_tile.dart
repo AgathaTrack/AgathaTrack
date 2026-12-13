@@ -33,6 +33,7 @@ class UnifiedPetTile extends StatelessWidget {
     this.height,
     this.semanticsLabel,
     this.apiBaseUrl,
+    this.selected = false,
   });
 
   final Pet pet;
@@ -42,6 +43,10 @@ class UnifiedPetTile extends StatelessWidget {
   final double? height;
   final String? semanticsLabel;
   final String? apiBaseUrl;
+
+  /// Selection chrome for compact Care scope. Off by default so dashboard tiles
+  /// stay unchanged (#2978).
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -79,6 +84,7 @@ class UnifiedPetTile extends StatelessWidget {
             child: Semantics(
               identifier: 'unified_pet_tile',
               button: onTap != null,
+              selected: selected,
               label: label,
               child: Card(
                 key: Key('unified_pet_tile_${pet.id}'),
@@ -86,6 +92,12 @@ class UnifiedPetTile extends StatelessWidget {
                 margin: EdgeInsets.zero,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
+                  side: selected
+                      ? BorderSide(
+                          color: theme.colorScheme.primary,
+                          width: 2,
+                        )
+                      : BorderSide.none,
                 ),
                 child: InkWell(
                   onTap: onTap,

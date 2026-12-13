@@ -13,103 +13,19 @@
 /// | [CareCompactSlots.onAddPet] | **Add a pet** in the no-pets state only | 02C (#2975) |
 library;
 
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
+import 'package:pet_profile_app/core/config/care_first_compact_flag.dart';
 
-import '../contracts/care_scope_contract.dart';
+import 'care_compact_seam.dart';
+import 'care_compact_selector.dart';
+export 'care_compact_seam.dart';
 
-/// The list-filter interface 02A exposes to the selector (02B).
-///
-/// A mounted selector renders the single Filter trigger with [open], and may
-/// show [activeCount] and [activeLabels]. The compact list then does not render
-/// its own trigger, so there is never a duplicate Filter control. Removable
-/// active selections and the reset stay under the selector, owned by 02A.
-class CareCompactFilterHandle {
-  const CareCompactFilterHandle({
-    required this.activeCount,
-    required this.activeLabels,
-    required this.open,
-    required this.clear,
-  });
-
-  /// Number of active, non-default selections in the dimensions that apply to
-  /// the current scope.
-  final int activeCount;
-
-  /// Labels of the active selections, in dimension order.
-  final List<String> activeLabels;
-
-  /// Opens the filter options.
-  final VoidCallback open;
-
-  /// Clears every list filter. Keeps the scope; a linked pet-list selection is
-  /// cleared and not reapplied.
-  final VoidCallback clear;
-
-  bool get isActive => activeCount > 0;
-}
-
-/// Inputs for the selector and contextual slots.
-class CareCompactSeamContext {
-  const CareCompactSeamContext({
-    required this.scope,
-    required this.eligiblePets,
-    required this.filter,
-  });
-
-  /// Resolved Care scope (All or one pet). Read-only here: scope changes go
-  /// through `careScopeControllerProvider`.
-  final CareScope scope;
-
-  /// Eligible pets in selector order (`orderedCareEligiblePets`).
-  final List<Pet> eligiblePets;
-
-  final CareCompactFilterHandle filter;
-}
-
-/// Inputs for the dock slot.
-class CareCompactDockContext {
-  const CareCompactDockContext({required this.scope, this.onAddEvent});
-
-  final CareScope scope;
-
-  /// The existing Add care action. Null until pets have loaded.
-  final VoidCallback? onAddEvent;
-}
-
-typedef CareCompactSeamBuilder =
-    Widget Function(BuildContext context, CareCompactSeamContext seam);
-
-typedef CareCompactDockBuilder =
-    Widget Function(BuildContext context, CareCompactDockContext dock);
-
-/// Registered compact Care slot widgets. Every field is optional.
-class CareCompactSlots {
-  const CareCompactSlots({
-    this.selector,
-    this.contextual,
-    this.dock,
-    this.onAddPet,
-  });
-
-  /// Pet selector and household summary (02B). When set, it owns the Filter
-  /// trigger through [CareCompactSeamContext.filter].
-  final CareCompactSeamBuilder? selector;
-
-  /// Contextual content (02F), mounted at the Today/Upcoming boundary.
-  final CareCompactSeamBuilder? contextual;
-
-  /// Care actions dock (02D). Replaces the compact Add footer and is wrapped in
-  /// a bottom safe area outside the scrolling list.
-  final CareCompactDockBuilder? dock;
-
-  /// Opens the first-pet flow (02C). The no-pets state shows **Add a pet** only
-  /// when this is set.
-  final void Function(BuildContext context)? onAddPet;
-}
-
-/// Slot registry for compact Care. Empty by default.
-final careCompactSlotsProvider = Provider<CareCompactSlots>(
-  (ref) => const CareCompactSlots(),
-);
+/// Slot registry for compact Care. The selector mounts when the Care-first
+/// flag is on; [CareCompactList] only renders below 600 px (#2978).
+final careCompactSlotsProvider = Provider<CareCompactSlots>((ref) {
+  final compactEnabled = ref.watch(careFirstCompactEnabledProvider);
+  if (!compactEnabled) return const CareCompactSlots();
+  return CareCompactSlots(
+    selector: (context, seam) => CareCompactSelector(seam: seam),
+  );
+});
