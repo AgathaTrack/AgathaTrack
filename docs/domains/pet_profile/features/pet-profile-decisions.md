@@ -3,7 +3,7 @@ title: Pet profile decisions
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-01
+last_updated: 2026-12-13
 tags: [pet_profile, decisions]
 domain: pet_profile
 feature_id: pet-profile-decisions
@@ -168,6 +168,7 @@ Shell and section chrome on `/pc/home` (medium+ viewports) without redesigning r
 |---|---|
 | Open a pet card | `/pet/:id` |
 | Open the full pet collection | `/pc/pets` |
+| Open **Manage pets** from Account (compact Care-first, rollout flag on, viewport &lt;600 logical px) | Account → **Manage pets** → `/pc/pets` (same screen as the full collection) |
 | Open a care item | Existing health-entry detail/workflow |
 | Open all care items | `/pc/events` |
 | Complete or undo a care item | Existing `markTaken` / `undoComplete` flow |
@@ -193,7 +194,11 @@ Private per-user labels for organizing and filtering pets on `/pc/pets`. No shar
 |-------|--------|
 | Data | `pet_tags` (user-owned definitions); `pet_tag_assignments` (many-to-many). Assignments are not cleaned up when `pet_access` is revoked (lazy ignore). CASCADE on user, pet, or tag delete. |
 | API | `GET/POST/PATCH/DELETE /api/pet-tags`; `POST/DELETE /api/pets/:petId/tags` (assign/unassign). Client uses `GET /api/pet-tags` with `pet_ids[]` for filter, profile, and manage UI. |
-| UI | Account → Preferences → Pet tags (catalog CRUD); pet profile → tag chips at end of scroll (no section title); `/pc/pets` → tag filter (Match any / Match all). |
+| UI | Account → Preferences → Pet tags (catalog CRUD); Account → **Manage pets** when compact Care-first is active (see action table above); pet profile → tag chips at end of scroll (no section title); `/pc/pets` → tag filter (Match any / Match all). Profiles open with `openPetDetail` / `returnTo` so Back restores the tag filter on Manage pets and compact Care scope and list filters on `/pc/events`. |
+
+| ID | Decision | Status |
+|----|----------|--------|
+| **PP-D-CF-02C** | Below 600 logical pixels with `careFirstCompactEnabledProvider` on, Account shows **Manage pets** to `/pc/pets`. With the flag off or width ≥600, Account is unchanged. Compact Care no-pets **Add a pet** uses the existing `/add` flow via the compact list slot. | locked |
 
 ## Profile facts (server — PR-01)
 

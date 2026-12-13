@@ -7,6 +7,7 @@ import 'package:pet_profile_app/core/providers/shared_preferences_provider.dart'
 import 'package:pet_profile_app/features/auth/presentation/providers/auth_providers.dart';
 import 'package:pet_profile_app/features/experience/domain/services/experience_eligibility.dart';
 import 'package:pet_profile_app/features/experience/presentation/providers/experience_providers.dart';
+import 'package:pet_profile_app/core/config/care_first_compact_flag.dart';
 import 'package:pet_profile_app/features/experience/presentation/screens/account_screen.dart';
 import 'package:pet_profile_app/features/notifications/presentation/providers/notification_providers.dart';
 import 'package:pet_profile_app/features/pet_profile/domain/entities/pet.dart';
@@ -25,7 +26,13 @@ void main() {
     prefs = await SharedPreferences.getInstance();
   });
 
-  Widget buildApp({ExperienceEligibility? eligibility, double textScale = 1}) {
+  Widget buildApp({
+    ExperienceEligibility? eligibility,
+    double textScale = 1,
+    bool compactCareFlag = false,
+    double width = 800,
+    double height = 900,
+  }) {
     final resolvedEligibility =
         eligibility ??
         ExperienceEligibilityRules.compute(
@@ -51,14 +58,14 @@ void main() {
         combinedUnreadNotificationCountProvider.overrideWith((ref) => 0),
         guardianUnreadNotificationCountProvider.overrideWith((ref) => 0),
         orgUnreadNotificationCountProvider.overrideWith((ref) => 0),
-        // removed activeExperienceProvider mock
-        // removed resolvedExperienceProvider mock
+        careFirstCompactEnabledProvider.overrideWithValue(compactCareFlag),
       ],
       child: MaterialApp.router(
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(textScaler: TextScaler.linear(textScale)),
+          data: MediaQuery.of(context).copyWith(
+            size: Size(width, height),
+            textScaler: TextScaler.linear(textScale),
+          ),
           child: child!,
         ),
         localizationsDelegates: const [
@@ -92,6 +99,7 @@ void main() {
     expect(find.byKey(const Key('account_hamburger')), findsNothing);
     expect(find.byKey(const Key('account_identity_summary')), findsOneWidget);
     expect(find.byKey(const Key('account_my_details')), findsOneWidget);
+    expect(find.byKey(const Key('account_manage_pets')), findsNothing);
     expect(find.byKey(const Key('account_people')), findsNothing);
     expect(find.byKey(const Key('account_sign_out')), findsOneWidget);
     expect(find.text('Profile'), findsOneWidget);
@@ -123,6 +131,29 @@ void main() {
       );
     },
   );
+
+  testWidgets('shows Manage pets below 600 px when compact flag is on', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildApp(compactCareFlag: true, width: 599, height: 900),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('account_manage_pets')), findsOneWidget);
+    expect(find.text('Manage pets'), findsOneWidget);
+  });
+
+  testWidgets('hides Manage pets at 600 px even when compact flag is on', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildApp(compactCareFlag: true, width: 600, height: 900),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('account_manage_pets')), findsNothing);
+  });
 
   testWidgets(
     'account landing remains usable at narrow width with large text',

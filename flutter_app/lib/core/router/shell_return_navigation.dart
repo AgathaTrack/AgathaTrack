@@ -1,7 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../l10n/app_localizations.dart';
+
+/// Optional hook before opening pet detail (compact Care profile return, 02C).
+final beforeOpenPetDetailProvider =
+    Provider<void Function(BuildContext context)?>((ref) => null);
+
+/// Optional hook before `context.go` fallback navigation (compact Care restore).
+final beforeShellGoFallbackProvider =
+    Provider<void Function(BuildContext context, String fallback)?>(
+      (ref) => null,
+    );
 
 /// Canonical in-app `returnTo` handling for experience shell back navigation.
 ///
@@ -97,6 +108,10 @@ void handleShellBack(
     context.pop();
     return;
   }
+  ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(beforeShellGoFallbackProvider)?.call(context, fallback);
   context.go(fallback);
 }
 
@@ -135,6 +150,10 @@ String petDetailLocation(String petId, {String? returnTo}) {
 
 /// Opens pet detail preserving the current screen as `returnTo`.
 void openPetDetail(BuildContext context, String petId) {
+  ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(beforeOpenPetDetailProvider)?.call(context);
   final returnTo = currentShellLocation(context);
   context.push(petDetailLocation(petId, returnTo: returnTo));
 }

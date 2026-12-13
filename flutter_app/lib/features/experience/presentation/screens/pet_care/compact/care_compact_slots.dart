@@ -15,6 +15,7 @@ library;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
 
 import '../contracts/care_scope_contract.dart';
@@ -109,7 +110,11 @@ class CareCompactSlots {
   final void Function(BuildContext context)? onAddPet;
 }
 
-/// Slot registry for compact Care. Empty by default.
+void _openFirstPetFromCompactCare(BuildContext context) {
+  context.push('/add');
+}
+
+/// Slot registry for compact Care. [CareCompactSlots.onAddPet] is owned by 02C.
 final careCompactSlotsProvider = Provider<CareCompactSlots>(
-  (ref) => const CareCompactSlots(),
+  (ref) => CareCompactSlots(onAddPet: _openFirstPetFromCompactCare),
 );

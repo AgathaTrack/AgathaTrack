@@ -15,6 +15,7 @@ import '../care_list/global_events_retry_view.dart';
 import '../contracts/care_scope_contract.dart';
 import '../contracts/care_scope_state.dart';
 import '../pet_care_due_events_screen.dart';
+import '../care_compact_profile_return.dart';
 import 'care_compact_filter_controls.dart';
 import 'care_compact_filters.dart';
 import 'care_compact_list_state.dart';
@@ -62,6 +63,18 @@ class _CareCompactListState extends ConsumerState<CareCompactList> {
     final eligibleIds = [for (final pet in eligible) pet.id];
     final uri = GoRouterState.of(context).uri;
     final raw = uri.queryParameters[GlobalEventsPetQuery.queryParam] ?? '';
+
+    final primedLink = ref.read(careCompactProfileReturnLinkPrimeProvider);
+    if (primedLink != null) {
+      entries.consume(entry, primedLink);
+      _afterFrame(
+        () => ref
+            .read(careCompactProfileReturnLinkPrimeProvider.notifier)
+            .clearPrime(),
+      );
+      final restoredScope = held ?? const CareScope.all();
+      return _reconcile(restoredScope, eligibleIds);
+    }
 
     var scope = held;
     if (entries.consumedIn(entry) != raw) {
