@@ -39,28 +39,36 @@ final careCompactListFiltersProvider =
       CareCompactListFilters.new,
     );
 
-/// The `?pet=` value compact Care last resolved in this session. It outlives
-/// the list widget, so a remount on the same URL (for example a resize across
-/// 600 px) does not reapply a link that was already resolved and then changed
-/// by the user. A different value, including no `?pet=`, is a new entry. Reset
-/// on sign-out and account switch with the scope.
-class CareCompactConsumedLink extends Notifier<String?> {
-  @override
-  String? build() {
-    ref.watch(careScopeAccountIdProvider);
-    ref.watch(careScopeSessionEpochProvider);
-    return null;
-  }
+/// The `?pet=` value compact Care resolved in each **route entry**.
+///
+/// A route entry is the Navigator route of the Care page: the `ModalRoute`
+/// that `/pc/events` was opened into. It outlives the list widget, so a
+/// remount inside it, for example a resize across 600 px, finds the value
+/// already consumed and keeps the held scope, including later filter and
+/// selector changes. Returning from a profile opened with `context.push`
+/// (push-first rule, `shell_return_navigation.dart`) pops back to the same
+/// route entry. Navigating away and opening a link again creates a new route
+/// entry with nothing consumed, so even the same `?pet=` value resolves again.
+/// Within a route entry, a different `?pet=` value is a new link.
+///
+/// Entries are held weakly, so a disposed route frees its record. The record
+/// is rebuilt, and so cleared, on sign-out and account switch with the scope.
+class CareCompactLinkEntries {
+  final Expando<String> _consumed = Expando('careCompactConsumedLink');
 
-  void set(String link) {
-    if (state != link) state = link;
-  }
+  /// The `?pet=` value already resolved in [entry], or null when none was.
+  String? consumedIn(Object entry) => _consumed[entry];
+
+  /// Records [link] (`''` for no `?pet=`) as resolved in [entry]. Writing does
+  /// not notify, so it is safe during build.
+  void consume(Object entry, String link) => _consumed[entry] = link;
 }
 
-final careCompactConsumedLinkProvider =
-    NotifierProvider<CareCompactConsumedLink, String?>(
-      CareCompactConsumedLink.new,
-    );
+final careCompactLinkEntriesProvider = Provider<CareCompactLinkEntries>((ref) {
+  ref.watch(careScopeAccountIdProvider);
+  ref.watch(careScopeSessionEpochProvider);
+  return CareCompactLinkEntries();
+});
 
 /// Whether the **Pets shown in list** dimension is offered. It applies on All
 /// only, with more than one eligible pet or a seeded selection to remove.
