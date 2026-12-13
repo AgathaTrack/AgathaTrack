@@ -6,6 +6,7 @@ import '../../../../core/theme/app_color_tokens.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../data/care_intelligence_exception.dart';
 import '../../domain/entities/care_safeguard.dart';
+import '../care_intelligence_invalidation.dart';
 import '../providers/care_recommendations_provider.dart';
 import 'cim_evidence_view.dart';
 
@@ -36,16 +37,15 @@ class _CareSafeguardCardState extends ConsumerState<CareSafeguardCard> {
   Future<void> _dismiss() async {
     if (_dismissing) return;
     setState(() => _dismissing = true);
+    final container = ProviderScope.containerOf(context);
     try {
-      await ref
+      await container
           .read(careIntelligenceRepositoryProvider)
           .dismissSafeguard(
             petId: widget.petId,
             safeguardId: widget.safeguard.id,
           );
-      ref.invalidate(petCareSafeguardsProvider(widget.petId));
-      ref.invalidate(petProfileCareSafeguardProvider(widget.petId));
-      ref.invalidate(petProfileCareSuggestionProvider(widget.petId));
+      invalidateAfterCareSafeguardDismiss(container, widget.petId);
     } catch (error) {
       if (!mounted) return;
       final l = AppLocalizations.of(context)!;

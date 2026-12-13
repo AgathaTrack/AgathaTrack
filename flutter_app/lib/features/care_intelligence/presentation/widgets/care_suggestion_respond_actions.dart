@@ -5,10 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import 'package:pet_profile_app/core/experience/app_experience.dart';
-import 'package:pet_profile_app/features/health_tracking/health_tracking.dart';
 import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
 import '../../data/care_intelligence_exception.dart';
 import '../../domain/entities/care_recommendation.dart';
+import '../care_intelligence_invalidation.dart';
 import '../providers/care_recommendations_provider.dart';
 
 /// Accept / dismiss / not-relevant handlers for [CareSuggestionCard].
@@ -30,6 +30,7 @@ class CareSuggestionRespondActions {
     }
 
     onLoadingChanged(true);
+    final container = ProviderScope.containerOf(context);
     try {
       final apiId = switch (action) {
         CareRecommendationResponseAction.accept ||
@@ -38,12 +39,10 @@ class CareSuggestionRespondActions {
         CareRecommendationResponseAction.dismiss ||
         CareRecommendationResponseAction.notRelevant => recommendation.id,
       };
-      await ref
+      await container
           .read(careIntelligenceRepositoryProvider)
           .respond(petId: petId, recommendationId: apiId, action: action);
-      ref.invalidate(petCareRecommendationsProvider(petId));
-      ref.invalidate(petProfileCareSuggestionProvider(petId));
-      unawaited(ref.read(healthEntriesNotifierProvider.notifier).refresh());
+      invalidateAfterCareRecommendationRespond(container, petId);
 
       if (!context.mounted) return;
       final l = AppLocalizations.of(context)!;

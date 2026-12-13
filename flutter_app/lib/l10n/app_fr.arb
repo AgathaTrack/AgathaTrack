@@ -3789,5 +3789,6 @@
   "careCompactSummaryLoading": "Chargement de l'état des soins…",
   "careCompactViewProfile": "Voir le profil",
   "careCompactMutedAttentionQualifier": "{count, plural, =1{1 animal en sourdine a aussi besoin d'attention} other{{count} animaux en sourdine ont aussi besoin d'attention}}",
-  "@careCompactMutedAttentionQualifier": {"placeholders": {"count": {"type": "int"}}}
+  "@careCompactMutedAttentionQualifier": {"placeholders": {"count": {"type": "int"}}},
+  "careCompactContextualSuggestionsSection": "Suggéré par Agatha"
 }

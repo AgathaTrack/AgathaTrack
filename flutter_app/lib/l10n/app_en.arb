@@ -4080,5 +4080,6 @@
   "careCompactViewProfile": "View profile",
   "@careCompactViewProfile": {"description": "Opens the selected pet profile from the compact Care selector."},
   "careCompactMutedAttentionQualifier": "{count, plural, =1{1 muted pet also needs attention} other{{count} muted pets also need attention}}",
-  "@careCompactMutedAttentionQualifier": {"placeholders": {"count": {"type": "int"}}, "description": "Household summary qualifier when muted pets carry attention omitted from the total."}
+  "@careCompactMutedAttentionQualifier": {"placeholders": {"count": {"type": "int"}}, "description": "Household summary qualifier when muted pets carry attention omitted from the total."},
+  "careCompactContextualSuggestionsSection": "Suggested by Agatha"
 }

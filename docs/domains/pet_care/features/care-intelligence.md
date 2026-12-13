@@ -268,7 +268,7 @@ Completeness nag budget: **30d** suppress per card kind after dismiss (align wel
 
 ## Agatha surface policy (PR-05)
 
-Presentation rules live in `AgathaSurfacePolicy` and are applied via `PetCarePresentationPolicy` on **profile and dashboard** rhythm slots.
+Presentation rules live in `AgathaSurfacePolicy` and are applied via `PetCarePresentationPolicy` on **profile and dashboard** rhythm slots. Compact Care (Care-first flag, width &lt;600px) mounts **independent** collapsed entries for pending rhythm suggestions and active safeguards in the 02A post-attention slot (`CareCompactContextualSection`); they do not share the dashboard single-card precedence and per-pet fetches omit cached data on load error (#2983). Suggestion **Later / No thanks** and safeguard dismiss invalidate per-pet providers through `ProviderScope.containerOf` after the API returns so collapsed sections that dispose the card still refresh both compact and profile slots.
 
 | ID | Requirement | Status |
 |----|-------------|--------|
@@ -396,6 +396,7 @@ See [care-item-evolution.md](./care-item-evolution.md). DATA_MAP updated in rele
 | CARE-INTELLIGENCE-D-020 | `welfare_suggestions` table; `care_recommendations` unchanged (was ACJ-D-005) | B4 | Live | 2026-10-14 | PR-06 |
 | CARE-INTELLIGENCE-D-021 | Vet visit complete does not bulk-complete linked occurrences (was ACJ-D-007) | AC-FB-02 | Live | 2026-10-13 | PR-14 |
 | CARE-INTELLIGENCE-D-022 | Release pre-UAT failure remediated via #1888 (was ACJ-D-008) | Pre-UAT run #704 red on `7a6ea79`; first green pre-UAT #705 on `895977c` | Live | 2026-10-14 | #1888 |
+| CARE-INTELLIGENCE-D-023 | Compact contextual card actions invalidate via `ProviderContainer` | Collapsed sections dispose cards while async respond/dismiss runs; container invalidation keeps lists fresh | Live | 2026-12-13 | #2996 |
 
 ## Related
 
