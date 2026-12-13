@@ -11,7 +11,43 @@ import '../care_surface/care_surface_tokens.dart';
 typedef CareListCardBuilder =
     Widget Function(HealthEntry entry, {required bool todaySection});
 
-List<CareCollectionInsetItem> buildCareListInsetItems({
+/// Today and Upcoming inset items, split at the section boundary so a caller
+/// can mount content between them, outside the Upcoming disclosure (#2976).
+/// Concatenated, they are the single inset list's items; a caller that renders
+/// Upcoming as its own list drops the first item's leading divider.
+typedef CareListInsetSections = ({
+  List<CareCollectionInsetItem> today,
+  List<CareCollectionInsetItem> upcoming,
+});
+
+/// Builds the Today and Upcoming inset items for [CareListCollection].
+CareListInsetSections buildCareListInsetSections({
+  required BuildContext context,
+  required CareListPartition<HealthEntry> partition,
+  required CareListCardBuilder cardBuilder,
+  required bool upcomingExpanded,
+  required VoidCallback onToggleUpcoming,
+  Map<String, String>? petNames,
+  void Function(String petId)? onOpenPet,
+  Duration elapsed = Duration.zero,
+}) {
+  final built = _buildCareListInsetItems(
+    context: context,
+    partition: partition,
+    cardBuilder: cardBuilder,
+    upcomingExpanded: upcomingExpanded,
+    onToggleUpcoming: onToggleUpcoming,
+    petNames: petNames,
+    onOpenPet: onOpenPet,
+    elapsed: elapsed,
+  );
+  return (
+    today: built.items.sublist(0, built.todayEnd),
+    upcoming: built.items.sublist(built.todayEnd),
+  );
+}
+
+({List<CareCollectionInsetItem> items, int todayEnd}) _buildCareListInsetItems({
   required BuildContext context,
   required CareListPartition<HealthEntry> partition,
   required CareListCardBuilder cardBuilder,
@@ -111,6 +147,8 @@ List<CareCollectionInsetItem> buildCareListInsetItems({
     }
   }
 
+  final todayEnd = items.length;
+
   if (partition.upcoming.isNotEmpty) {
     items.add(
       CareCollectionInsetItem(
@@ -127,7 +165,7 @@ List<CareCollectionInsetItem> buildCareListInsetItems({
     }
   }
 
-  return items;
+  return (items: items, todayEnd: todayEnd);
 }
 
 class _CareListHeader extends StatelessWidget {

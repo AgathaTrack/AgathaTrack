@@ -9951,4 +9951,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get careIfDoneLateShift => 'Move this and following';
+
+  @override
+  String get careCompactPetsShownInList => 'Pets shown in list';
+
+  @override
+  String get careCompactNoPetsBody => 'Add a pet to start planning its care.';
+
+  @override
+  String get careCompactAddPet => 'Add a pet';
+
+  @override
+  String get careCompactNoActivePlanTitle => 'No care planned';
+
+  @override
+  String get careCompactNoActivePlanBody =>
+      'Add care to start a plan. Recorded care stays in Closed care.';
+
+  @override
+  String get careCompactPausedOnlyTitle => 'All care is paused';
+
+  @override
+  String get careCompactPausedOnlyBody =>
+      'Paused care is listed below. Resume an item to plan it again.';
+
+  @override
+  String get careCompactAllClear => 'All clear for today';
+
+  @override
+  String get careCompactAllClearUpcoming =>
+      'All clear for today. Upcoming care is below.';
+
+  @override
+  String get careCompactFilteredEmpty => 'No care matches these filters.';
+
+  @override
+  String get careCompactResetFilters => 'Reset filters';
 }

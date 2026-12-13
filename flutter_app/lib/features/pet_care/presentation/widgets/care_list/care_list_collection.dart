@@ -18,12 +18,19 @@ class CareListCollection extends ConsumerStatefulWidget {
     required this.source,
     this.petNames,
     this.empty,
+    this.afterToday,
   });
 
   final List<HealthEntry> entries;
   final CareCommandSource source;
   final Map<String, String>? petNames;
   final Widget? empty;
+
+  /// Content mounted at the Today/Upcoming boundary, outside the Upcoming
+  /// disclosure, so it stays visible when Today has no rows or Upcoming is
+  /// collapsed or absent (compact Care contextual slot, #2976). Null keeps the
+  /// single inset list.
+  final Widget? afterToday;
 
   @override
   ConsumerState<CareListCollection> createState() => _CareListCollectionState();
@@ -71,11 +78,6 @@ class _CareListCollectionState extends ConsumerState<CareListCollection> {
     if (mounted) _readAt = DateTime.now();
   }
 
-  Future<void> _refreshAfterCareCommand() async {
-    await ref.read(careDataChangedProvider)();
-    if (mounted) _readAt = DateTime.now();
-  }
-
   bool _crossedPetHomeMidnight(Duration elapsed) =>
       careReadCrossedPetHomeMidnight(
         widget.entries.map((entry) => entry.schedule?.asOf),
@@ -89,12 +91,18 @@ class _CareListCollectionState extends ConsumerState<CareListCollection> {
   Future<void> _done(HealthEntry entry) {
     final schedule = entry.schedule;
     if (schedule == null) return Future.value();
+    // Read now: Undo can run after a refresh has replaced this list (for
+    // example by a compact Care state, #2976), when `ref` is no longer usable.
+    final refresh = ref.read(careDataChangedProvider);
     return ref
         .read(careCompletionFlowProvider)
         .done(
           context,
           schedule: schedule,
-          onChanged: _refreshAfterCareCommand,
+          onChanged: () async {
+            await refresh();
+            if (mounted) _readAt = DateTime.now();
+          },
           source: widget.source,
           ref: ref,
         );
@@ -110,7 +118,7 @@ class _CareListCollectionState extends ConsumerState<CareListCollection> {
     );
     if (partition.isEmpty && widget.empty != null) return widget.empty!;
 
-    final items = buildCareListInsetItems(
+    final sections = buildCareListInsetSections(
       context: context,
       partition: partition,
       upcomingExpanded: _upcomingExpanded,
@@ -150,10 +158,30 @@ class _CareListCollectionState extends ConsumerState<CareListCollection> {
       },
     );
 
+    final afterToday = widget.afterToday;
     return Column(
       key: const Key('care_list'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [CareCollectionInsetList(children: items)],
+      children: afterToday == null
+          ? [
+              CareCollectionInsetList(
+                children: [...sections.today, ...sections.upcoming],
+              ),
+            ]
+          : [
+              CareCollectionInsetList(children: sections.today),
+              afterToday,
+              if (sections.upcoming.isNotEmpty)
+                CareCollectionInsetList(
+                  children: [
+                    // A new inset list starts without a leading divider.
+                    CareCollectionInsetItem(
+                      child: sections.upcoming.first.child,
+                    ),
+                    ...sections.upcoming.skip(1),
+                  ],
+                ),
+            ],
     );
   }
 }

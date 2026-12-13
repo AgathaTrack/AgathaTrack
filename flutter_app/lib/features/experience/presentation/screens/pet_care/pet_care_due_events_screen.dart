@@ -9,6 +9,7 @@ import '../../../../pet_profile/pet_profile.dart';
 import '../../pet_profile/screens/widgets/manage_events_filters.dart';
 import '../../pet_profile/screens/widgets/pet_care_global_events_filters.dart';
 
+import 'compact/care_compact_list.dart';
 import 'global_events_list.dart';
 export 'global_events_list.dart' show GlobalEventsList;
 export '../../pet_profile/screens/widgets/pet_care_global_events_filters.dart'
@@ -95,8 +96,13 @@ List<HealthEntry> filterPetCareGlobalEvents(
 // ---------------------------------------------------------------------------
 
 /// Guardian events screen (`/pc/events`) — unified list for all shell pets.
+///
+/// [compact] renders the compact Care list (#2976) instead of [GlobalEventsList];
+/// `PetCareEventsScreen` sets it below 600 px with the Care-first flag on.
 class PetCareDueEventsScreen extends ConsumerWidget {
-  const PetCareDueEventsScreen({super.key});
+  const PetCareDueEventsScreen({super.key, this.compact = false});
+
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -112,7 +118,9 @@ class PetCareDueEventsScreen extends ConsumerWidget {
       ),
       data: (allPets) {
         final shellPets = PetListController().guardianShellPets(allPets);
-        return GlobalEventsList(shellPets: shellPets);
+        return compact
+            ? CareCompactList(shellPets: shellPets)
+            : GlobalEventsList(shellPets: shellPets);
       },
     );
   }

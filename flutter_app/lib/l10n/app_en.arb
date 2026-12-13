@@ -4063,5 +4063,16 @@
   "careIfDoneLateTitle": "If done after the due date",
   "careIfDoneLateKeep": "Keep the next date",
   "careIfDoneLateSkip": "Skip the next date",
-  "careIfDoneLateShift": "Move this and following"
+  "careIfDoneLateShift": "Move this and following",
+  "careCompactPetsShownInList": "Pets shown in list",
+  "careCompactNoPetsBody": "Add a pet to start planning its care.",
+  "careCompactAddPet": "Add a pet",
+  "careCompactNoActivePlanTitle": "No care planned",
+  "careCompactNoActivePlanBody": "Add care to start a plan. Recorded care stays in Closed care.",
+  "careCompactPausedOnlyTitle": "All care is paused",
+  "careCompactPausedOnlyBody": "Paused care is listed below. Resume an item to plan it again.",
+  "careCompactAllClear": "All clear for today",
+  "careCompactAllClearUpcoming": "All clear for today. Upcoming care is below.",
+  "careCompactFilteredEmpty": "No care matches these filters.",
+  "careCompactResetFilters": "Reset filters"
 }

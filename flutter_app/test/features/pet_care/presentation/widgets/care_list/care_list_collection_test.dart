@@ -57,6 +57,76 @@ void main() {
       findsOneWidget,
     );
   });
+
+  group('afterToday seam (#2976)', () {
+    final entries = [
+      scheduledEntry(id: 'due-today', name: 'Due today', dueInDays: 0),
+      scheduledEntry(id: 'due-later', name: 'Due later', dueInDays: 14),
+    ];
+    final insetLists = find.byKey(const Key('pet_care_collection_inset_list'));
+
+    testWidgets('without it, one list keeps the Today/Upcoming divider', (
+      tester,
+    ) async {
+      await _pumpCollection(tester, entries);
+      expect(insetLists, findsOneWidget);
+      // Before the Today card and before the Upcoming toggle.
+      expect(
+        find.descendant(of: insetLists, matching: find.byType(Divider)),
+        findsNWidgets(2),
+      );
+    });
+
+    testWidgets('with it, Upcoming is its own list with no leading divider', (
+      tester,
+    ) async {
+      await _pumpCollection(
+        tester,
+        entries,
+        afterToday: const SizedBox(key: Key('seam'), height: 10),
+      );
+      expect(insetLists, findsNWidgets(2));
+      expect(
+        find.descendant(of: insetLists.last, matching: find.byType(Divider)),
+        findsNothing,
+      );
+      expect(
+        tester.getTopLeft(find.byKey(const Key('seam'))).dy,
+        lessThan(
+          tester.getTopLeft(find.byKey(const Key('care_list_upcoming'))).dy,
+        ),
+      );
+    });
+  });
+}
+
+Future<void> _pumpCollection(
+  WidgetTester tester,
+  List<HealthEntry> entries, {
+  Widget? afterToday,
+}) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        healthEntriesNotifierProvider.overrideWith(
+          () => _FixedEntries(entries),
+        ),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.lightTheme,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: CareListCollection(
+            entries: entries,
+            source: CareCommandSource.agenda,
+            afterToday: afterToday,
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
 }
 
 class _FixedEntries extends HealthEntriesNotifier {
