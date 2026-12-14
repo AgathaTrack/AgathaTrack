@@ -104,11 +104,7 @@ class _PetReportWebHandoffDialogState
 
   @override
   Widget build(BuildContext context) {
-    final allowed = watchPetReportMayHandoff(
-      ref,
-      widget.pet,
-      widget.binding,
-    );
+    final allowed = watchPetReportMayHandoff(ref, widget.pet, widget.binding);
     if (!allowed && !_discardedHandoff) {
       _discardedHandoff = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
