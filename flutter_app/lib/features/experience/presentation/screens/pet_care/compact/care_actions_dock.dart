@@ -67,6 +67,11 @@ class _CareActionsDockState extends ConsumerState<CareActionsDock> {
               _CareActionsDockExpanded(
                 scope: scope,
                 shellPets: shellPets,
+                readShellPets: () {
+                  final latest =
+                      ref.read(petListProvider).valueOrNull ?? const <Pet>[];
+                  return PetListController().guardianShellPets(latest);
+                },
                 reportPetIds: reportTargets,
                 onClose: () => _setExpanded(false),
                 onNewCare: () => _openNewCare(),
@@ -153,6 +158,7 @@ class _CareActionsDockExpanded extends ConsumerWidget {
   const _CareActionsDockExpanded({
     required this.scope,
     required this.shellPets,
+    required this.readShellPets,
     required this.reportPetIds,
     required this.onClose,
     required this.onNewCare,
@@ -160,6 +166,7 @@ class _CareActionsDockExpanded extends ConsumerWidget {
 
   final CareScope scope;
   final List<Pet> shellPets;
+  final List<Pet> Function() readShellPets;
   final List<String> reportPetIds;
   final VoidCallback onClose;
   final VoidCallback onNewCare;
@@ -207,7 +214,7 @@ class _CareActionsDockExpanded extends ConsumerWidget {
                 launchWeightEntryFromCare(
                   context,
                   scope: scope,
-                  shellPets: shellPets,
+                  readShellPets: readShellPets,
                 );
                 onClose();
               },

@@ -13,18 +13,18 @@ List<Pet> activePetsForWeight(Iterable<Pet> shellPets) =>
 bool launchWeightEntryFromCare(
   BuildContext context, {
   required CareScope scope,
-  required List<Pet> shellPets,
+  required List<Pet> Function() readShellPets,
 }) {
-  final active = activePetsForWeight(shellPets);
+  List<Pet> activeNow() => activePetsForWeight(readShellPets());
 
   bool openForPetId(String petId) {
-    final pet = activePetsForWeight(
-      shellPets,
-    ).where((p) => p.id == petId).firstOrNull;
+    final pet = activeNow().where((p) => p.id == petId).firstOrNull;
     if (pet == null) return false;
     openPetDetail(context, pet.id);
     return true;
   }
+
+  final active = activeNow();
 
   if (active.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -45,8 +45,12 @@ bool launchWeightEntryFromCare(
     context,
     pets: active,
     title: AppLocalizations.of(context)!.selectPetForWeight,
-    onSelected: (pet) => openForPetId(pet.id),
-  );
+    resolvePetsForSelection: activeNow,
+  ).then((chosen) {
+    if (chosen != null && context.mounted) {
+      openForPetId(chosen.id);
+    }
+  });
   return true;
 }
 
@@ -81,6 +85,7 @@ Future<Pet?> showPetPickerSheet(
   required List<Pet> pets,
   required String title,
   void Function(Pet pet)? onSelected,
+  List<Pet> Function()? resolvePetsForSelection,
 }) async {
   final selected = await showModalBottomSheet<Pet>(
     context: context,
@@ -113,7 +118,8 @@ Future<Pet?> showPetPickerSheet(
     },
   );
   if (selected == null || !context.mounted) return null;
-  final resolved = pets.where((p) => p.id == selected.id).firstOrNull;
+  final pool = resolvePetsForSelection?.call() ?? pets;
+  final resolved = pool.where((p) => p.id == selected.id).firstOrNull;
   if (resolved == null) return null;
   onSelected?.call(resolved);
   return resolved;

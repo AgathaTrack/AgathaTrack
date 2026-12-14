@@ -32,9 +32,41 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bo'));
-    await tester.pump();
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(picked?.id, 'p2');
+  });
+
+  testWidgets('pet picker drops selection when pet is no longer eligible', (
+    tester,
+  ) async {
+    Pet? picked;
+    var pets = [_pet('p1', 'Ada'), _pet('p2', 'Bo')];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            return Scaffold(
+              body: ElevatedButton(
+                onPressed: () => showPetPickerSheet(
+                  context,
+                  pets: pets,
+                  title: 'Pick',
+                  resolvePetsForSelection: () => pets,
+                  onSelected: (p) => picked = p,
+                ),
+                child: const Text('open'),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    pets = [_pet('p1', 'Ada')];
+    await tester.tap(find.text('Bo'));
+    await tester.pumpAndSettle();
+    expect(picked, isNull);
   });
 
   test('launchWeightEntryFromCare rejects unknown scoped pet', () {
