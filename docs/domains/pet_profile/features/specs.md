@@ -3,7 +3,7 @@ title: Pet profile specs
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-08
+last_updated: 2026-12-13
 tags: [domain,pet_profile,specs]
 domain: pet_profile
 feature_id: pet-specs

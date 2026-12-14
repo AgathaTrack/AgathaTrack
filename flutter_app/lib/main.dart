@@ -6,6 +6,7 @@ import 'l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_care_origin_exit.dart';
 import 'app_care_provider_contacts.dart';
 import 'package:pet_profile_app/features/experience/experience.dart';
 import 'app_care_suggestion_accept.dart';
@@ -73,6 +74,8 @@ Future<void> main() async {
         ),
         petCareSyncProvider.overrideWith((ref) => AppPetCareSync(ref)),
         ...careFirstCompactNavigationOverrides(),
+        careOriginExitOverride(),
+        careOriginAbandonOverride(),
         careProviderContactOptionsOverride(),
         careSuggestionFormAcceptHandlerOverride(),
         carePlannedVetPromptHookOverride(),

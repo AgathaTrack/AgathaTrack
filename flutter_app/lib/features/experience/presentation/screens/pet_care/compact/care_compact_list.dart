@@ -290,13 +290,7 @@ class _CareCompactListState extends ConsumerState<CareCompactList> {
                 eligible: eligible,
                 listFilters: listFilters,
                 filtersActive: chips.isNotEmpty,
-                contextual: slots.contextual == null
-                    ? null
-                    : Padding(
-                        key: const Key('care_compact_contextual_slot'),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: slots.contextual!(context, seam),
-                      ),
+                contextual: slots.contextual?.call(context, seam),
                 onRetry: _refresh,
                 onResetFilters: _clearFilters,
               ),

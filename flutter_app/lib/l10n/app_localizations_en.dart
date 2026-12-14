@@ -10004,4 +10004,59 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get careCompactContextualSuggestionsSection => 'Suggested by Agatha';
+
+  @override
+  String get careDockNewCare => 'New care';
+
+  @override
+  String get careDockRecordWeight => 'Record weight';
+
+  @override
+  String get careDockExpandActions => 'Expand care actions';
+
+  @override
+  String get careDockCollapseActions => 'Collapse care actions';
+
+  @override
+  String get careDockMoreActions => 'Care actions';
+
+  @override
+  String get careDockScopeAll => 'All care';
+
+  @override
+  String careDockScopeFiltered(String petName) {
+    return 'All care · $petName';
+  }
+
+  @override
+  String get careDockSharePetReport => 'Share pet report';
+
+  @override
+  String get careDockPrintPetReport => 'Print pet report';
+
+  @override
+  String get careDockSelectPetForReport => 'Choose a pet for the report';
+
+  @override
+  String get careDockDownloadPetReport => 'Download pet report';
+
+  @override
+  String get careDockReportHandoffFailed =>
+      'Could not open or share the report. Try again.';
+
+  @override
+  String get careDockOpenPetReport => 'Open pet report';
+
+  @override
+  String careDockOpenPetReportBody(String petName) {
+    return 'Your report for $petName is ready to open.';
+  }
+
+  @override
+  String careDockReportSectionsTitle(String petName) {
+    return 'Pet report for $petName';
+  }
 }

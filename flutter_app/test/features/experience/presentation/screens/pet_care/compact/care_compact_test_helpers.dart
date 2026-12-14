@@ -111,9 +111,11 @@ Widget buildCompactCare({
   PetListNotifier Function()? petsNotifierFactory,
   bool flag = true,
 
-  /// When null, [careCompactSlotsProvider] is not overridden (02B mounts with
-  /// the flag). Pass [CareCompactSlots] to test empty or custom seams.
+  /// When null and [registerCompactSlots] is false, [careCompactSlotsProvider]
+  /// is not overridden (production slot assembly). Pass [CareCompactSlots] to
+  /// test empty or custom seams.
   CareCompactSlots? slots,
+  bool registerCompactSlots = false,
   String initialLocation = '/pc/events',
   CareCompletionFlow? completionFlow,
   Future<void> Function()? onCareDataChanged,
@@ -121,6 +123,7 @@ Widget buildCompactCare({
   Locale locale = const Locale('en'),
   CareAttentionSnapshot? attentionSnapshot,
   ProviderContainer? container,
+  List<Override> extraOverrides = const [],
 }) {
   final router = GoRouter(
     initialLocation: initialLocation,
@@ -154,7 +157,8 @@ Widget buildCompactCare({
   final overrides = <Override>[
     careFirstCompactEnabledProvider.overrideWithValue(flag),
     ...careFirstCompactNavigationOverrides(),
-    if (slots != null) careCompactSlotsProvider.overrideWithValue(slots),
+    if (!registerCompactSlots && slots != null)
+      careCompactSlotsProvider.overrideWithValue(slots),
     careScopeAccountIdProvider.overrideWithValue('account-1'),
     petListProvider.overrideWith(
       petsNotifierFactory ?? () => TestPetListNotifier(pets),
@@ -169,6 +173,7 @@ Widget buildCompactCare({
       careDataChangedProvider.overrideWithValue(onCareDataChanged),
     if (attentionSnapshot != null)
       careAttentionSnapshotProvider.overrideWithValue(attentionSnapshot),
+    ...extraOverrides,
   ];
   final app = MaterialApp.router(
     theme: AppTheme.lightTheme.copyWith(splashFactory: NoSplash.splashFactory),

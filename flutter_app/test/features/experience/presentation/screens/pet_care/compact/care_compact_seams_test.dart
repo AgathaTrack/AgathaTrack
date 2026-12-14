@@ -17,7 +17,11 @@ Widget _selector(BuildContext context, CareCompactSeamContext seam) {
 }
 
 Widget _contextual(BuildContext context, CareCompactSeamContext seam) =>
-    const SizedBox(key: Key('test_contextual'), height: 40);
+    const Padding(
+      key: Key('care_compact_contextual_slot'),
+      padding: EdgeInsets.zero,
+      child: SizedBox(key: Key('test_contextual'), height: 40),
+    );
 
 void main() {
   testWidgets('empty defaults keep the Filter trigger and the Add footer', (
