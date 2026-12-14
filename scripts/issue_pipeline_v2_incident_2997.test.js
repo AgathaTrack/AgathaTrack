@@ -7,7 +7,6 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { findVerifiedVerdicts } = require('./issue_pipeline_v2_verdict');
 const { planRounds } = require('./issue_pipeline_v2_round_plan');
-const { commitOf } = require('./issue_pipeline_v2_secrets');
 const { loadConfig } = require('./issue_pipeline_v2_config');
 const {
   buildLaunchPendingV2,
