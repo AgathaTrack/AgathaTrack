@@ -18,7 +18,9 @@ bool launchWeightEntryFromCare(
   final active = activePetsForWeight(shellPets);
 
   bool openForPetId(String petId) {
-    final pet = active.where((p) => p.id == petId).firstOrNull;
+    final pet = activePetsForWeight(shellPets)
+        .where((p) => p.id == petId)
+        .firstOrNull;
     if (pet == null) return false;
     openPetDetail(context, pet.id);
     return true;

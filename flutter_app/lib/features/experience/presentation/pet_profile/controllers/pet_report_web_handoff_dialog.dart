@@ -60,30 +60,87 @@ Future<void> showPetReportWebHandoffDialog(
 
   await showDialog<void>(
     context: context,
-    builder: (ctx) => Consumer(
-      builder: (context, ref, _) {
-        final allowed = watchPetReportMayHandoff(ref, pet, binding);
-        return AlertDialog(
-          title: Text(actionLabel),
-          content: Text(l.careDockOpenPetReportBody(pet.name)),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(l.cancel),
-            ),
-            FilledButton(
-              onPressed: allowed
-                  ? () => _retryOpen(ctx, context, ref, handoff, binding, l)
-                  : null,
-              child: Text(actionLabel),
-            ),
-          ],
-        );
-      },
+    builder: (ctx) => _PetReportWebHandoffDialog(
+      hostContext: context,
+      dialogContext: ctx,
+      pet: pet,
+      binding: binding,
+      handoff: handoff,
+      actionLabel: actionLabel,
+      l: l,
     ),
   );
 
   ref.read(petReportPreparedHandoffProvider.notifier).clearIf(handoff);
+}
+
+class _PetReportWebHandoffDialog extends ConsumerStatefulWidget {
+  const _PetReportWebHandoffDialog({
+    required this.hostContext,
+    required this.dialogContext,
+    required this.pet,
+    required this.binding,
+    required this.handoff,
+    required this.actionLabel,
+    required this.l,
+  });
+
+  final BuildContext hostContext;
+  final BuildContext dialogContext;
+  final Pet pet;
+  final PetReportSessionBinding binding;
+  final PetReportPreparedHandoff handoff;
+  final String actionLabel;
+  final AppLocalizations l;
+
+  @override
+  ConsumerState<_PetReportWebHandoffDialog> createState() =>
+      _PetReportWebHandoffDialogState();
+}
+
+class _PetReportWebHandoffDialogState
+    extends ConsumerState<_PetReportWebHandoffDialog> {
+  bool _discardedHandoff = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final allowed = watchPetReportMayHandoff(
+      ref,
+      widget.pet,
+      widget.binding,
+    );
+    if (!allowed && !_discardedHandoff) {
+      _discardedHandoff = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        ref
+            .read(petReportPreparedHandoffProvider.notifier)
+            .clearIf(widget.handoff);
+      });
+    }
+    return AlertDialog(
+      title: Text(widget.actionLabel),
+      content: Text(widget.l.careDockOpenPetReportBody(widget.pet.name)),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(widget.dialogContext),
+          child: Text(widget.l.cancel),
+        ),
+        FilledButton(
+          onPressed: allowed && !_discardedHandoff
+              ? () => _retryOpen(
+                  widget.dialogContext,
+                  widget.hostContext,
+                  ref,
+                  widget.handoff,
+                  widget.binding,
+                  widget.l,
+                )
+              : null,
+          child: Text(widget.actionLabel),
+        ),
+      ],
+    );
+  }
 }
 
 Future<void> _retryOpen(
@@ -95,6 +152,7 @@ Future<void> _retryOpen(
   AppLocalizations l,
 ) async {
   if (!petReportMayHandoff(ref, handoff.pet, binding)) {
+    ref.read(petReportPreparedHandoffProvider.notifier).clearIf(handoff);
     if (dialogContext.mounted) Navigator.pop(dialogContext);
     return;
   }
