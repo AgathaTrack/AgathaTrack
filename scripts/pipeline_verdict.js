@@ -34,7 +34,8 @@ const {
 } = require('./issue_pipeline_v2_doorbell_launch');
 
 const AWAIT_LAUNCH_TIMEOUT_MS = 5 * 60 * 1000;
-const AWAIT_LAUNCH_POLL_MS = 2000;
+const AWAIT_LAUNCH_POLL_MS = 5000;
+const AWAIT_LAUNCH_MAX_COMMENT_PAGES = 10;
 
 function requireEnv(name) {
   const value = process.env[name];
@@ -69,9 +70,9 @@ function issueApi(repo, number) {
     body: async (token) => (await rest('GET', base, token)).body || '',
     setBody: (token, body) => rest('PATCH', base, token, { body }),
     comment: (token, body) => rest('POST', `${base}/comments`, token, { body }),
-    listComments: async (token) => {
+    listComments: async (token, { maxPages = AWAIT_LAUNCH_MAX_COMMENT_PAGES } = {}) => {
       const out = [];
-      for (let page = 1; page <= 20; page += 1) {
+      for (let page = 1; page <= maxPages; page += 1) {
         const batch = await rest('GET', `${base}/comments?per_page=100&page=${page}`, token);
         if (!Array.isArray(batch) || batch.length === 0) break;
         out.push(...batch);

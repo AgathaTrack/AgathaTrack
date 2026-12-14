@@ -110,7 +110,8 @@ function planRounds({
   const lastUsed = cursorLastUsed(roundRobinOrder || startableIds(config), roundRobinAfter);
 
   const rounds = deriveRoundRecords({ spec, requests: requestsIn, verdicts, launches, releasedAt });
-  const enteredAt = requests.length > 0 ? requests[0].at : 0;
+  const enteredAt =
+    requests.length > 0 ? Date.parse(requests[0].comment.created_at) : 0;
   const bodyProvenance = deriveBodyProvenance({
     bodyHash,
     rounds,

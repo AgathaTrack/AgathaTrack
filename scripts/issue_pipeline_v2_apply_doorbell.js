@@ -20,6 +20,7 @@ function createDoorbellRinger({ ctx, base, calls, applied, comment, writeMarker,
     const markerBase = round ? { ...round, identity: agent, brand: entry.runner } : null;
     const nonce = randomNonceHex();
     let pendingWritten = false;
+    let confirmedWritten = false;
     try {
       if (!ctx.dryRun) {
         await comment(buildLaunchPendingV2({ agent, stage, nonce }), 'comment:launch-pending');
@@ -39,12 +40,17 @@ function createDoorbellRinger({ ctx, base, calls, applied, comment, writeMarker,
       calls.push({ method: 'POST', path: 'cursor:/v1/agents', body: { agent, stage } });
       if (!ctx.dryRun) {
         await comment(buildLaunchConfirmedV2({ runId, agent, stage, nonce, cursorAgentId }), 'comment:doorbell-launch');
+        confirmedWritten = true;
       }
       applied.push(`doorbell:${agent}`);
       if (markerBase) await writeMarker({ ...markerBase, event: 'start', runId });
       await deleteQueuedLabel();
       applied.push('labels:queued-removed');
     } catch (error) {
+      if (confirmedWritten) {
+        applied.push(`doorbell-bookkeeping:${agent}:${String(error?.message ?? error).slice(0, 80)}`);
+        return;
+      }
       if (isRunnerQueuedError(error)) {
         if (pendingWritten) await comment(buildLaunchDeferredV2({ agent, stage, nonce }), 'comment:launch-deferred');
         await request('POST', `${base}/labels`, { labels: ['queued'] });

@@ -7,7 +7,6 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { findVerifiedVerdicts } = require('./issue_pipeline_v2_verdict');
 const { planRounds } = require('./issue_pipeline_v2_round_plan');
-const { decideInAnalysis } = require('./issue_pipeline_v2_decide');
 const { commitOf } = require('./issue_pipeline_v2_secrets');
 const { loadConfig } = require('./issue_pipeline_v2_config');
 const {
@@ -20,7 +19,6 @@ const { buildReviewRequest } = require('./issue_pipeline_v2_review');
 const config = loadConfig();
 const ENGINE = config.engine.logins;
 const NONCE = 'ab'.repeat(16);
-const COMMIT = commitOf(NONCE);
 const HASH = 'cafecafe'.repeat(4).slice(0, 32);
 
 const iso = (ms) => new Date(ms).toISOString();
@@ -71,8 +69,10 @@ test('#2997 R2/R3: early verdict counts after v2 confirmation (before fix: dropp
 });
 
 test('#2997 R1: failed run body edit is unattributed agent brand, not human', () => {
-  const bodyEditAt = Date.parse('2026-12-14T18:33:46.000Z');
+  const reviewAt = T_PENDING - 180000;
+  const bodyEditAt = reviewAt + 5000;
   const comments = [
+    comment(3, ENGINE[0], reviewAt, buildReviewRequest({ hash: HASH, assigned: 'cursor-a', config })),
     comment(
       1,
       ENGINE[0],
@@ -85,7 +85,6 @@ test('#2997 R1: failed run body edit is unattributed agent brand, not human', ()
       T_CONFIRM - 60000,
       buildLaunchFailedV2({ agent: 'cursor-a', stage: 'In analysis', nonce: NONCE, reason: 'model-rejected' }),
     ),
-    comment(3, ENGINE[0], T_PENDING - 180000, buildReviewRequest({ hash: 'h0', assigned: 'cursor-a', config })),
   ];
   const edits = [{ editor: 'pawpet-bot', editedAt: iso(bodyEditAt) }];
   const out = planRounds({
