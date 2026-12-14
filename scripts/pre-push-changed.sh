@@ -219,7 +219,7 @@ run_governance() {
   node scripts/check_skill_frontmatter.js
   node scripts/check_delivery_issue_skill.js
   node --test scripts/check_babysit_skill_family.test.js
-  node --test scripts/babysit_pr_reviews.test.js scripts/babysit_pr_reviews_lifecycle.test.js scripts/ccr_gh_shim.test.js scripts/pr_review_request.test.js scripts/lib/pr_review_request_lib.test.js scripts/codex_review_adapter.test.js scripts/secondary_review_eval.test.js scripts/check_secondary_review_config.test.js scripts/test/dispatch_pr_handler_relay.test.js scripts/test/ci_pr_eligibility.test.js
+  node --test scripts/babysit_pr_reviews.test.js scripts/babysit_pr_reviews_lifecycle.test.js scripts/ccr_gh_shim.test.js scripts/pr_review_request.test.js scripts/lib/pr_review_request_lib.test.js scripts/codex_review_adapter.test.js scripts/secondary_review_eval.test.js scripts/check_secondary_review_config.test.js scripts/lib/secondary_review_request_lib.test.js scripts/lib/secondary_review_claude_lib.test.js scripts/lib/secondary_review_controls.test.js scripts/test/dispatch_pr_handler_relay.test.js scripts/test/ci_pr_eligibility.test.js
   node scripts/validate_openapi.js
   node --test scripts/validate_openapi.test.js
   run_prepush_gate eslint

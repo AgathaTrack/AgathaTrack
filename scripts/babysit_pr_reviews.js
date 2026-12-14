@@ -25,6 +25,10 @@ const { resolveRepository } = require('./lib/execute_plan_project');
 
 const { evaluateSecondaryGate } = require('./lib/secondary_review_eval');
 const {
+  assessSecondaryActuatorLifecycle,
+  SECONDARY_PHASE,
+} = require('./lib/secondary_review_request_lib');
+const {
   resolveBabysitGateExit,
   resolveBabysitWaitExit,
 } = require('./lib/babysit_pr_reviews_gate');
@@ -136,6 +140,32 @@ function fetchReviewSnapshot(pr, { timedOut = false } = {}) {
     pass: secondaryDecision.pass,
     exitCode: secondaryDecision.exitCode,
   };
+  const actuatorLifecycle = assessSecondaryActuatorLifecycle({
+    pull,
+    issueComments,
+    reviews,
+  });
+  report.secondaryActuator = actuatorLifecycle;
+  report.secondaryActuatorBlocksRecovery =
+    actuatorLifecycle.required
+    && !actuatorLifecycle.mergeAllowed
+    && actuatorLifecycle.recoveryRecommended;
+  return report;
+}
+
+function maybeRecoverSecondaryActuator(report, pr, { dispatched }) {
+  if (dispatched.has(`secondary:${pr.number}`)) return report;
+  if (!report.secondaryActuatorBlocksRecovery) return report;
+  const phase = report.secondaryActuator?.phase;
+  if (
+    phase !== SECONDARY_PHASE.MISSING
+    && phase !== SECONDARY_PHASE.STALE
+    && phase !== SECONDARY_PHASE.CONFIG_BLOCKED
+  ) {
+    return report;
+  }
+  if (report.secondaryGate?.exitCode !== 4 && report.secondaryGate?.exitCode !== 5) return report;
+  if (dispatchSecondaryReviewRecovery(pr.number)) dispatched.add(`secondary:${pr.number}`);
   return report;
 }
 
@@ -149,6 +179,29 @@ function parsePositiveInt(value, flagName) {
 
 function print(report) {
   console.log(JSON.stringify(report, null, 2));
+}
+
+function dispatchSecondaryReviewRecovery(prNumber) {
+  let repo = process.env.GITHUB_REPOSITORY;
+  if (!repo) {
+    try {
+      const { owner, repo: name } = resolveRepository();
+      repo = `${owner}/${name}`;
+    } catch {
+      return false;
+    }
+  }
+  try {
+    execSync(
+      `gh workflow run secondary-review-request.yml --repo ${repo} --ref main -f pr_number=${prNumber}`,
+      { stdio: 'pipe', encoding: 'utf8' },
+    );
+    console.error(`dispatched secondary-review-request.yml for PR #${prNumber} (secondary recovery)`);
+    return true;
+  } catch (error) {
+    console.error(`secondary recovery dispatch failed: ${error.stderr || error.message}`);
+    return false;
+  }
 }
 
 function dispatchPrimaryReviewRecovery(prNumber) {
@@ -197,11 +250,13 @@ async function waitForReviews(flags, { recoveryDispatched = new Set() } = {}) {
   while (true) {
     let report = fetchReviewSnapshot(pr);
     report = maybeRecoverPrimaryLifecycle(report, pr, { dispatched: recoveryDispatched });
+    report = maybeRecoverSecondaryActuator(report, pr, { dispatched: recoveryDispatched });
     if (report.readyForTriage) return report;
     const limitMin = report.reviewers.cursor.state === 'pending' ? Math.max(timeoutMin, fallbackTimeoutMin) : timeoutMin;
     if (Date.now() >= startedAt + limitMin * 60 * 1000) {
       report = fetchReviewSnapshot(pr, { timedOut: true });
-      return maybeRecoverPrimaryLifecycle(report, pr, { dispatched: recoveryDispatched });
+      report = maybeRecoverPrimaryLifecycle(report, pr, { dispatched: recoveryDispatched });
+      return maybeRecoverSecondaryActuator(report, pr, { dispatched: recoveryDispatched });
     }
     await sleepMs(intervalSec * 1000);
   }

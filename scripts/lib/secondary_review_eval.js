@@ -2,64 +2,16 @@
 
 const { getSecondaryReviewConfig, POLICY_REV } = require('./secondary_review_config');
 const { assessCodexCoverage, isCodexBotLogin } = require('./codex_review_adapter');
+const { assessClaudeCoverage } = require('./secondary_review_claude_lib');
+const { assessSecondaryControls } = require('./secondary_review_controls');
+const {
+  findProviderSignal,
+  isProviderUnavailableClassification,
+} = require('./secondary_review_request_lib');
+const { evaluateSecondaryRequirement } = require('./secondary_review_requirement');
 const { isExecutePlanV2ProgrammePull } = require('./execute_plan_programme_pull');
 
-const CLAUDE_SECONDARY_MARKER = '<!-- claude-secondary-review:v1 -->';
-
-/**
- * @param {object} pull REST pull
- * @param {object} [opts]
- */
-function evaluateSecondaryRequirement(pull, opts = {}) {
-  const env = opts.env || process.env;
-  const config = getSecondaryReviewConfig(env);
-  const effectiveMode = opts.effectiveMode || config.effectiveMode;
-  const baseRef = pull?.base?.ref || '';
-
-  if (effectiveMode === 'off') {
-    return {
-      required: false,
-      state: 'not-required',
-      reason: 'mode-off',
-      policyRev: POLICY_REV,
-    };
-  }
-
-  if (isExecutePlanV2ProgrammePull(pull)) {
-    return {
-      required: false,
-      state: 'not-required',
-      reason: 'execute-plan-v2',
-      policyRev: POLICY_REV,
-    };
-  }
-
-  if (effectiveMode === 'main-only' && baseRef !== 'main') {
-    return {
-      required: false,
-      state: 'not-required',
-      reason: 'main-only-base',
-      policyRev: POLICY_REV,
-    };
-  }
-
-  if (pull?.state !== 'open' || pull?.draft) {
-    return {
-      required: false,
-      state: 'not-required',
-      reason: 'pr_not_eligible',
-      policyRev: POLICY_REV,
-    };
-  }
-
-  return {
-    required: true,
-    state: 'required',
-    reason: 'mode-active',
-    policyRev: POLICY_REV,
-    effectiveMode,
-  };
-}
+const { CLAUDE_SECONDARY_MARKER } = require('./secondary_review_claude_lib');
 
 /**
  * Gate decision after primary mergeReady.
@@ -89,6 +41,23 @@ function evaluateSecondaryGate({
     return { pass: true, exitCode: null, secondary: { ...secondary, state: requirement.state } };
   }
 
+  const controls = assessSecondaryControls({ pull, issueComments, env });
+  secondary.waiver = controls.waiver;
+  if (controls.blocked) {
+    return {
+      pass: false,
+      exitCode: controls.exitCode || 5,
+      secondary: { ...secondary, state: 'blocked', reason: controls.reason, controls },
+    };
+  }
+  if (controls.reason === 'waiver') {
+    return {
+      pass: true,
+      exitCode: null,
+      secondary: { ...secondary, state: 'waived', provider: 'waiver', reviewedSha: headSha },
+    };
+  }
+
   const codex = assessCodexCoverage({ headSha, reviews, issueComments });
   secondary.codex = codex;
   if (codex.blocked) {
@@ -107,6 +76,29 @@ function evaluateSecondaryGate({
       pass: false,
       exitCode: 4,
       secondary: { ...secondary, state: 'stale', reviewedSha: codex.reviewSha, reason: codex.reason },
+    };
+  }
+
+  const providerSignal = findProviderSignal(issueComments, headSha);
+  const allowClaudeFallback =
+    providerSignal && isProviderUnavailableClassification(providerSignal.classification);
+  if (allowClaudeFallback) {
+    const claude = assessClaudeCoverage({ headSha, reviews });
+    secondary.claude = claude;
+    if (claude.blocked) {
+      return { pass: false, exitCode: 5, secondary: { ...secondary, state: 'blocked', reason: claude.reason } };
+    }
+    if (claude.covered) {
+      return {
+        pass: true,
+        exitCode: null,
+        secondary: { ...secondary, state: 'completed', provider: 'claude', reviewedSha: claude.reviewSha },
+      };
+    }
+    return {
+      pass: false,
+      exitCode: 4,
+      secondary: { ...secondary, state: 'claude_pending', reason: claude.reason },
     };
   }
 

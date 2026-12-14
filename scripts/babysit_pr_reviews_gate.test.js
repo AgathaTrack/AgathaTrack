@@ -10,6 +10,7 @@ const {
   EXIT_COPILOT_UNAVAILABLE,
   EXIT_SECONDARY_PENDING,
   EXIT_SECONDARY_BLOCKED,
+  EXIT_PRIMARY_LIFECYCLE,
 } = require('./lib/babysit_pr_reviews_gate');
 
 const HEAD = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -127,6 +128,25 @@ test('gate matrix: primary complete, secondary satisfied => exit 0', () => {
   };
   const report = attachSecondary(baseReport(), pull, { reviews, issueComments });
   assert.equal(resolveBabysitGateExit(report), 0);
+});
+
+test('gate matrix: primary lifecycle exit 7 beats stale secondary exit 4', () => {
+  const pull = {
+    state: 'open',
+    draft: false,
+    base: { ref: 'main' },
+    head: { ref: 'cursor/foo-dev', sha: HEAD },
+  };
+  const report = attachSecondary(baseReport({
+    primaryLifecycle: {
+      required: true,
+      mergeAllowed: false,
+      phase: 'missing',
+      reason: 'primary_lifecycle_missing',
+    },
+    primaryLifecycleBlocksMerge: true,
+  }), pull);
+  assert.equal(resolveBabysitGateExit(report), EXIT_PRIMARY_LIFECYCLE);
 });
 
 test('gate matrix: primary unavailable with secondary satisfied => exit 3', () => {
