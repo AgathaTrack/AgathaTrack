@@ -27,5 +27,18 @@ void main() {
         '/app/resolve',
       );
     });
+
+    test('root shell returnTo does not forward onto resolve', () {
+      expect(
+        postLoginResolveLocationFromUri(Uri.parse('/landing?returnTo=%2F')),
+        '/app/resolve',
+      );
+      expect(
+        postLoginResolveLocationFromUri(
+          Uri.parse('/landing?returnTo=%2Fapp%2Fresolve'),
+        ),
+        '/app/resolve',
+      );
+    });
   });
 }

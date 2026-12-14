@@ -22,6 +22,18 @@ void main() {
       expect(parseShellReturnTo(''), isNull);
       expect(parseShellReturnTo('   '), isNull);
     });
+
+    test('rejects non-navigable post-login and root targets', () {
+      expect(parseShellReturnTo('/'), isNull);
+      expect(parseShellReturnTo(Uri.encodeComponent('/')), isNull);
+      expect(parseShellReturnTo('/app/resolve'), isNull);
+      expect(parseShellReturnTo('/landing'), isNull);
+    });
+
+    test('still accepts legitimate in-app destinations', () {
+      expect(parseShellReturnTo('/pc/home'), '/pc/home');
+      expect(parseShellReturnTo(Uri.encodeComponent('/pet/abc')), '/pet/abc');
+    });
   });
 
   group('petDetailLocation', () {

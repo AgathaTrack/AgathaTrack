@@ -618,7 +618,9 @@ list) must use `openPetDetail` / `openVetDetail` (`context.push` + encoded
 `returnTo`) or pass `returnTo` on deep links. Default when neither pop nor
 `returnTo` applies: **Pet Care dashboard** (`/pc/home`).
 
-Reject external URLs and protocol-relative paths in `returnTo` parsing.
+Reject external URLs, protocol-relative paths, and non-navigable in-app roots
+(`/`, `/app/resolve`, `/landing`) in `returnTo` parsing so post-login resolve
+and shell back navigation never target auth or resolve hops.
 
 Help (`/help`) and Subscription (`/subscription`) use [ShellSubscreenBackButton]
 with `defaultPath` `/account`. Account entry points call `openHelp` /
