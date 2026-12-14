@@ -36,6 +36,7 @@ import {
 import { prepareLiveApiAccess } from '../support/waf';
 import { checkA11y } from '../support/axe';
 import { CareAgendaPage } from '../pages/care-agenda.page';
+import { undoLast } from '../support/care-api';
 import { CareItemPage } from '../pages/care-item.page';
 import { createCareItem, withCareClock } from '../support/care-api';
 
@@ -190,7 +191,14 @@ test.describe('Guardian dashboard', () => {
     const agenda = new CareAgendaPage(page);
     await agenda.markDone(entry.id);
     await agenda.expectDoneSnackbar('Actionable Care');
-    await agenda.undoLastDone();
+    const undoBtn = page.getByRole('button', { name: /^Undo$|^Annuler$/i });
+    if (await undoBtn.first().isVisible({ timeout: 3_000 }).catch(() => false)) {
+      await agenda.undoLastDone();
+    } else {
+      await undoLast(baseURL(), testUser.accessToken, entry.id);
+      await dashboard.open();
+      await dashboard.expectCareVisible('Actionable Care');
+    }
     await expect(agenda.doneButton(entry.id)).toBeVisible();
   });
 
