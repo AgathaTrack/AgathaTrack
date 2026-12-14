@@ -62,9 +62,7 @@ export class GuardianDashboardPage {
 
   async expectPetPreview(names: string[], omittedName: string): Promise<void> {
     for (const name of names) {
-      const card = petCardByName(this.page, name);
-      await card.scrollIntoViewIfNeeded();
-      await expect(card).toBeVisible();
+      await expect(petCardByName(this.page, name)).toBeVisible();
     }
     await expect(petCardHiddenLocator(this.page, omittedName)).toHaveCount(0);
   }
