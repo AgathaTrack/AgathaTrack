@@ -10,7 +10,6 @@ const {
   EXIT_COPILOT_UNAVAILABLE,
   EXIT_SECONDARY_PENDING,
   EXIT_SECONDARY_BLOCKED,
-  EXIT_COPILOT_QUIESCENCE,
 } = require('./lib/babysit_pr_reviews_gate');
 
 const HEAD = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
