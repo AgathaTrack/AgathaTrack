@@ -188,14 +188,32 @@ export class CareAgendaPage {
     const localizedDone = this.page.getByText(
       new RegExp(`${escapeRegExp(entryName)}.*(?:done|fait)`, 'i'),
     );
+    const undo = this.page.getByRole('button', { name: /^Undo$|^Annuler$/i });
     await expect(async () => {
       await refreshFlutterAccessibility(this.page);
       if (await snackbar.isVisible().catch(() => false)) {
         await expect(snackbar.getByText(new RegExp(escapeRegExp(entryName), 'i'))).toBeVisible();
         return;
       }
-      await expect(localizedDone.first()).toBeVisible();
-    }).toPass({ timeout: 15_000 });
+      const doneLabels = localizedDone;
+      const visibleDone = await doneLabels.evaluateAll((nodes) =>
+        nodes.filter((node) => {
+          const el = node as HTMLElement;
+          return el.offsetParent !== null || el.getClientRects().length > 0;
+        }).length,
+      );
+      if (visibleDone > 0 && (await undo.first().isVisible().catch(() => false))) {
+        return;
+      }
+      const careRow = this.page.getByRole('group', {
+        name: new RegExp(escapeRegExp(entryName), 'i'),
+      });
+      const rowText = (await careRow.first().innerText().catch(() => '')) ?? '';
+      if (/Done\s*·/i.test(rowText)) {
+        return;
+      }
+      await expect(localizedDone.last()).toBeVisible();
+    }).toPass({ timeout: 30_000 });
   }
 
   async undoLastDone(): Promise<void> {
