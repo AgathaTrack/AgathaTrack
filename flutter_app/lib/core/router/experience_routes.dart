@@ -74,7 +74,7 @@ List<RouteBase> buildExperienceRoutes() {
           path: '/pc/home',
           name: 'petCareHome',
           redirect: (context, state) =>
-              redirectPetCareHomeForCareFirstCompact(context),
+              redirectPetCareHomeForCareFirstCompact(context, state),
           builder: (context, state) => const PetCareHomeScreen(),
         ),
         GoRoute(

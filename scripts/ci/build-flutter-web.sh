@@ -3,6 +3,7 @@
 #
 # Environment:
 #   POSTHOG_API_KEY   — optional; when set, injects snippet and dart-define
+#   CARE_FIRST_COMPACT — true to pass --dart-define=CARE_FIRST_COMPACT=true (pilot shell; default off)
 #   RUN_CLEAN         — true|false (default false)
 #   RUN_CODEGEN       — true|false (default true)
 #   WRITE_MANIFEST    — true|false (default true)
@@ -50,12 +51,19 @@ fi
   bash scripts/inject_posthog_web.sh
 )
 
+CARE_FIRST_COMPACT_DEFINE=()
+if [[ "${CARE_FIRST_COMPACT:-}" == "true" ]]; then
+  CARE_FIRST_COMPACT_DEFINE=(--dart-define=CARE_FIRST_COMPACT=true)
+  echo "build-flutter-web: CARE_FIRST_COMPACT pilot shell enabled"
+fi
+
 (
   cd flutter_app
   export POSTHOG_API_KEY="${POSTHOG_API_KEY:-}"
   flutter build web --release --no-tree-shake-icons \
     --dart-define=POSTHOG_API_KEY="${POSTHOG_API_KEY:-}" \
-    --dart-define=POSTHOG_HOST="${POSTHOG_HOST}"
+    --dart-define=POSTHOG_HOST="${POSTHOG_HOST}" \
+    "${CARE_FIRST_COMPACT_DEFINE[@]:-}"
 )
 
 # Belt-and-suspenders: FTP deploy may not sync dotfiles; also stage a visible copy for SSH rename.

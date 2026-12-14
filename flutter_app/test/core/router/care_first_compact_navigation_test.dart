@@ -17,6 +17,17 @@ void main() {
       );
     });
 
+    test('preserves query when mapping home to Care', () {
+      expect(
+        applyCareFirstCompactLandingPath(
+          path: '/pc/home?returnTo=%2Fpet%2F1',
+          flagEnabled: true,
+          width: 375,
+        ),
+        '/pc/events?returnTo=%2Fpet%2F1',
+      );
+    });
+
     test('keeps dashboard home at 600px or with flag off', () {
       expect(
         applyCareFirstCompactLandingPath(
@@ -37,27 +48,21 @@ void main() {
     });
   });
 
-  testWidgets('redirectPetCareHomeForCareFirstCompact returns Care route', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [careFirstCompactEnabledProvider.overrideWithValue(true)],
-        child: MaterialApp(
-          home: MediaQuery(
-            data: const MediaQueryData(size: Size(375, 812)),
-            child: Builder(
-              builder: (context) {
-                expect(
-                  redirectPetCareHomeForCareFirstCompact(context),
-                  '/pc/events',
-                );
-                return const SizedBox();
-              },
-            ),
-          ),
+  group('careFirstCompactEventsLocationFromHome', () {
+    test('maps bare home to events', () {
+      expect(
+        careFirstCompactEventsLocationFromHome(Uri.parse('/pc/home')),
+        '/pc/events',
+      );
+    });
+
+    test('preserves query parameters', () {
+      expect(
+        careFirstCompactEventsLocationFromHome(
+          Uri.parse('/pc/home?returnTo=%2Fpet%2F1&foo=bar'),
         ),
-      ),
-    );
+        '/pc/events?returnTo=%2Fpet%2F1&foo=bar',
+      );
+    });
   });
 }

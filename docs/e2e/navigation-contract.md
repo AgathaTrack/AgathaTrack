@@ -72,7 +72,7 @@ Full map: [Pet Care domain README — Wire and code map](/docs/domains/pet_care/
 
 ### Care-first pilot (`CARE_FIRST_COMPACT=true`, D-v4-1 amendment)
 
-Compile-time flag `CARE_FIRST_COMPACT` (default off; see `care_first_compact_flag.dart`). Below **600px** with the flag on, the bottom bar has **four** roots (replaces the five-tab table below). Pilot E2E builds pass `--dart-define=CARE_FIRST_COMPACT=true` in `scripts/ci/build-flutter-web.sh` or local `flutter build web`.
+Compile-time flag `CARE_FIRST_COMPACT` (default off; see `care_first_compact_flag.dart`). Below **600px** with the flag on, the bottom bar has **four** roots (replaces the five-tab table below). Pilot E2E builds set `CARE_FIRST_COMPACT=true` when invoking `scripts/ci/build-flutter-web.sh` (forwards `--dart-define=CARE_FIRST_COMPACT=true`), or pass the define on local `flutter build web` / `flutter run`.
 
 | Tab label (EN) | Tab label (FR) | Route | Semantics identifier | Ready locator |
 |----------------|----------------|-------|----------------------|---------------|
