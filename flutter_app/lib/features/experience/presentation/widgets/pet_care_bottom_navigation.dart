@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/config/care_first_compact_flag.dart';
 import '../../../../core/theme/app_color_tokens.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../config/pet_care_primary_destinations.dart';
@@ -25,20 +26,38 @@ class PetCareBottomNavigation extends ConsumerWidget {
   static bool supports(String path) =>
       PetCarePrimaryDestinations.supports(path);
 
-  static int indexFor(String path) => PetCarePrimaryDestinations.indexFor(path);
+  static int indexFor(String path, {bool careFirstCompact = false}) =>
+      PetCarePrimaryDestinations.indexFor(
+        path,
+        careFirstCompact: careFirstCompact,
+      );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final attentionCount = ref.watch(careActionsAttentionCountProvider);
-    final destinations = PetCarePrimaryDestinations.destinations();
+    final width = MediaQuery.sizeOf(context).width;
+    final careFirstCompact =
+        PetCarePrimaryDestinations.usesCareFirstCompactShell(
+          flagEnabled: ref.watch(careFirstCompactEnabledProvider),
+          width: width,
+        );
+    final destinations = PetCarePrimaryDestinations.destinations(
+      careFirstCompact: careFirstCompact,
+    );
+    final routePaths = PetCarePrimaryDestinations.routePaths(
+      careFirstCompact: careFirstCompact,
+    );
     return SafeArea(
       top: false,
       child: BottomNavigationBar(
         key: const Key('pet_care_bottom_navigation'),
         type: BottomNavigationBarType.fixed,
-        currentIndex: PetCarePrimaryDestinations.indexFor(currentLocation),
+        currentIndex: PetCarePrimaryDestinations.indexFor(
+          currentLocation,
+          careFirstCompact: careFirstCompact,
+        ),
         backgroundColor: AppColorTokens.surface,
         selectedItemColor: AppColorTokens.petCarePrimary,
         unselectedItemColor: theme.colorScheme.onSurfaceVariant,
@@ -46,7 +65,7 @@ class PetCareBottomNavigation extends ConsumerWidget {
         unselectedFontSize: 11,
         showSelectedLabels: true,
         showUnselectedLabels: true,
-        onTap: (index) => context.go(PetCarePrimaryDestinations.routes[index]),
+        onTap: (index) => context.go(routePaths[index]),
         items: [
           for (final destination in destinations)
             BottomNavigationBarItem(

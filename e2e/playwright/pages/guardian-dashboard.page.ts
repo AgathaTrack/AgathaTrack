@@ -228,7 +228,10 @@ export class GuardianDashboardPage {
       case 'Care':
         return 'pet_care_nav_care';
       case 'People':
+      case 'Contacts':
         return 'pet_care_nav_people';
+      case 'Away':
+        return 'pet_care_nav_away';
       case 'Fostering':
         return 'pet_care_nav_fostering';
       case 'Account':

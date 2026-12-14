@@ -2618,6 +2618,18 @@ abstract class AppLocalizations {
   /// **'Care'**
   String get careNavLabelShort;
 
+  /// No description provided for @awayNavLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Away plans'**
+  String get awayNavLabel;
+
+  /// No description provided for @awayNavLabelShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Away'**
+  String get awayNavLabelShort;
+
   /// No description provided for @peopleNavLabel.
   ///
   /// In en, this message translates to:

@@ -583,6 +583,8 @@
   "dashboardNavLabelShort": "Accueil",
   "careNavLabel": "Soins",
   "careNavLabelShort": "Soins",
+  "awayNavLabel": "Plans d'absence",
+  "awayNavLabelShort": "Absence",
   "peopleNavLabel": "Personnes",
   "peopleNavLabelShort": "Contacts",
   "petsNavLabelShort": "Animaux",

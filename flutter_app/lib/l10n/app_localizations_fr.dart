@@ -1518,6 +1518,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get careNavLabelShort => 'Soins';
 
   @override
+  String get awayNavLabel => 'Plans d\'absence';
+
+  @override
+  String get awayNavLabelShort => 'Absence';
+
+  @override
   String get peopleNavLabel => 'Personnes';
 
   @override

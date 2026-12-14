@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/config/care_first_compact_flag.dart';
+import '../../../../core/router/care_first_compact_navigation.dart';
 import '../../../../core/router/invite_return.dart';
 import '../../../../core/router/shell_return_navigation.dart';
 import '../../../../core/widgets/invite_recipient_block.dart';
@@ -43,6 +45,11 @@ class _ExperienceResolveScreenState
       eligibility: eligibility,
       pets: pets,
       petCareOnboardingCompleted: petCareOnboardingCompleted,
+    );
+    path = applyCareFirstCompactLandingPath(
+      path: path,
+      flagEnabled: ref.read(careFirstCompactEnabledProvider),
+      width: MediaQuery.sizeOf(context).width,
     );
 
     if (returnTo != null) {

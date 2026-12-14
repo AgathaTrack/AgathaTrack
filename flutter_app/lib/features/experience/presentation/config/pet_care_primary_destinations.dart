@@ -36,6 +36,21 @@ class PetCarePrimaryDestinations {
     '/account',
   ];
 
+  static const careFirstCompactRoutes = [
+    '/pc/events',
+    '/pc/away',
+    '/pc/people',
+    '/account',
+  ];
+
+  static bool usesCareFirstCompactShell({
+    required bool flagEnabled,
+    required double width,
+  }) => flagEnabled && isCompact(width);
+
+  static List<String> routePaths({bool careFirstCompact = false}) =>
+      careFirstCompact ? careFirstCompactRoutes : routes;
+
   static bool isCompact(double width) => width < compactBreakpoint;
 
   static bool isMedium(double width) =>
@@ -62,9 +77,20 @@ class PetCarePrimaryDestinations {
   }
 
   /// Exact-match primary tab roots (no back control).
-  static bool isPrimarySectionRoot(String path) => routes.contains(path);
+  static bool isPrimarySectionRoot(
+    String path, {
+    bool careFirstCompact = false,
+  }) {
+    if (careFirstCompact) {
+      return careFirstCompactRoutes.contains(path);
+    }
+    return routes.contains(path);
+  }
 
-  static int indexFor(String path) {
+  static int indexFor(String path, {bool careFirstCompact = false}) {
+    if (careFirstCompact) {
+      return _indexForCareFirstCompact(path);
+    }
     if (path == '/account' ||
         (path.startsWith('/account/') && !_isPeopleLegacyAccountPath(path))) {
       return 4;
@@ -74,6 +100,21 @@ class PetCarePrimaryDestinations {
     if (_isPetsPath(path)) return 1;
     return 0;
   }
+
+  static int _indexForCareFirstCompact(String path) {
+    if (path == '/account' ||
+        (path.startsWith('/account/') && !_isPeopleLegacyAccountPath(path))) {
+      return 3;
+    }
+    if (_isPeoplePath(path)) return 2;
+    if (_isAwayPath(path)) return 1;
+    if (_isCarePath(path)) return 0;
+    if (_isPetsPath(path)) return 3;
+    return 0;
+  }
+
+  static bool _isAwayPath(String path) =>
+      path == '/pc/away' || path.startsWith('/pc/away/');
 
   static bool _isPeoplePath(String path) {
     if (path == '/pc/people' || path.startsWith('/pc/people/')) return true;
@@ -95,43 +136,79 @@ class PetCarePrimaryDestinations {
     return path.startsWith('/pet/');
   }
 
-  static List<PetCarePrimaryDestination> destinations() => const [
-    PetCarePrimaryDestination(
-      route: '/pc/home',
-      icon: Icons.home_outlined,
-      selectedIcon: Icons.home,
-      labelBuilder: _dashboardLabel,
-      shortLabelBuilder: _dashboardShortLabel,
-    ),
-    PetCarePrimaryDestination(
-      route: '/pc/pets',
-      icon: Icons.pets_outlined,
-      selectedIcon: Icons.pets,
-      labelBuilder: _petsLabel,
-      shortLabelBuilder: _petsShortLabel,
-    ),
-    PetCarePrimaryDestination(
-      route: '/pc/events',
-      icon: Icons.favorite_border,
-      selectedIcon: Icons.favorite,
-      labelBuilder: _careLabel,
-      shortLabelBuilder: _careShortLabel,
-    ),
-    PetCarePrimaryDestination(
-      route: '/pc/people',
-      icon: Icons.groups_outlined,
-      selectedIcon: Icons.groups,
-      labelBuilder: _peopleLabel,
-      shortLabelBuilder: _peopleShortLabel,
-    ),
-    PetCarePrimaryDestination(
-      route: '/account',
-      icon: Icons.settings_outlined,
-      selectedIcon: Icons.settings,
-      labelBuilder: _accountLabel,
-      shortLabelBuilder: _accountShortLabel,
-    ),
-  ];
+  static List<PetCarePrimaryDestination> destinations({
+    bool careFirstCompact = false,
+  }) {
+    if (careFirstCompact) {
+      return const [
+        PetCarePrimaryDestination(
+          route: '/pc/events',
+          icon: Icons.favorite_border,
+          selectedIcon: Icons.favorite,
+          labelBuilder: _careLabel,
+          shortLabelBuilder: _careShortLabel,
+        ),
+        PetCarePrimaryDestination(
+          route: '/pc/away',
+          icon: Icons.flight_takeoff_outlined,
+          selectedIcon: Icons.flight_takeoff,
+          labelBuilder: _awayLabel,
+          shortLabelBuilder: _awayShortLabel,
+        ),
+        PetCarePrimaryDestination(
+          route: '/pc/people',
+          icon: Icons.groups_outlined,
+          selectedIcon: Icons.groups,
+          labelBuilder: _peopleLabel,
+          shortLabelBuilder: _peopleShortLabel,
+        ),
+        PetCarePrimaryDestination(
+          route: '/account',
+          icon: Icons.settings_outlined,
+          selectedIcon: Icons.settings,
+          labelBuilder: _accountLabel,
+          shortLabelBuilder: _accountShortLabel,
+        ),
+      ];
+    }
+    return const [
+      PetCarePrimaryDestination(
+        route: '/pc/home',
+        icon: Icons.home_outlined,
+        selectedIcon: Icons.home,
+        labelBuilder: _dashboardLabel,
+        shortLabelBuilder: _dashboardShortLabel,
+      ),
+      PetCarePrimaryDestination(
+        route: '/pc/pets',
+        icon: Icons.pets_outlined,
+        selectedIcon: Icons.pets,
+        labelBuilder: _petsLabel,
+        shortLabelBuilder: _petsShortLabel,
+      ),
+      PetCarePrimaryDestination(
+        route: '/pc/events',
+        icon: Icons.favorite_border,
+        selectedIcon: Icons.favorite,
+        labelBuilder: _careLabel,
+        shortLabelBuilder: _careShortLabel,
+      ),
+      PetCarePrimaryDestination(
+        route: '/pc/people',
+        icon: Icons.groups_outlined,
+        selectedIcon: Icons.groups,
+        labelBuilder: _peopleLabel,
+        shortLabelBuilder: _peopleShortLabel,
+      ),
+      PetCarePrimaryDestination(
+        route: '/account',
+        icon: Icons.settings_outlined,
+        selectedIcon: Icons.settings,
+        labelBuilder: _accountLabel,
+        shortLabelBuilder: _accountShortLabel,
+      ),
+    ];
+  }
 
   static String _dashboardLabel(AppLocalizations l) => l.dashboardNavLabel;
   static String _dashboardShortLabel(AppLocalizations l) =>
@@ -142,6 +219,8 @@ class PetCarePrimaryDestinations {
   static String _careShortLabel(AppLocalizations l) => l.careNavLabelShort;
   static String _peopleLabel(AppLocalizations l) => l.peopleNavLabel;
   static String _peopleShortLabel(AppLocalizations l) => l.peopleNavLabelShort;
+  static String _awayLabel(AppLocalizations l) => l.awayNavLabel;
+  static String _awayShortLabel(AppLocalizations l) => l.awayNavLabelShort;
   static String _accountLabel(AppLocalizations l) => l.accountTitle;
   static String _accountShortLabel(AppLocalizations l) =>
       l.accountNavLabelShort;
@@ -155,6 +234,8 @@ class PetCarePrimaryDestinations {
         return 'pet_care_nav_pets';
       case '/pc/events':
         return 'pet_care_nav_care';
+      case '/pc/away':
+        return 'pet_care_nav_away';
       case '/pc/people':
         return 'pet_care_nav_people';
       case '/account':
