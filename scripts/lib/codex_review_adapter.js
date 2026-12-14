@@ -10,6 +10,9 @@ const STATE_PREFIX = '<!-- codex-review-state:v1 ';
 const RECEIPT_MARKER = '<!-- codex-review-receipt:v1 -->';
 const SHA40 = /^[0-9a-f]{40}$/i;
 
+/** When true, allow status-only completed reviews without receipts (requires live contract verification). */
+const ENABLE_STATUS_ONLY_CLEAN_COVERAGE = false;
+
 function isCodexBotLogin(login) {
   return login === CODEX_BOT_LOGIN;
 }
@@ -29,6 +32,23 @@ function parseJsonMarker(body, prefix) {
 }
 
 /**
+ * @param {unknown} value
+ * @param {string} field
+ * @param {string[]} errors
+ * @returns {boolean|null}
+ */
+function strictBooleanField(value, field, errors) {
+  if (value === true) return true;
+  if (value === false) return false;
+  if (value === null || value === undefined) {
+    errors.push(`missing_${field}`);
+    return null;
+  }
+  errors.push(`invalid_${field}`);
+  return null;
+}
+
+/**
  * @param {object} issueComment REST issue comment
  */
 function parseCodexStatusComment(issueComment) {
@@ -43,12 +63,18 @@ function parseCodexStatusComment(issueComment) {
   if (!code || typeof code !== 'object') return { state: 'unknown', reason: 'missing_code_review' };
   const commitSha = code.commit_sha;
   if (!SHA40.test(String(commitSha || ''))) return { state: 'unknown', reason: 'bad_commit_sha' };
+  const errors = [];
+  const hasAnyFindings = strictBooleanField(code.has_any_findings, 'has_any_findings', errors);
+  const hasUnresolvedFindings = strictBooleanField(code.has_unresolved_findings, 'has_unresolved_findings', errors);
+  const findingsComplete = errors.length === 0;
   return {
-    state: 'parsed',
+    state: findingsComplete ? 'parsed' : 'unknown',
+    reason: findingsComplete ? undefined : errors[0],
     commitSha: String(commitSha).toLowerCase(),
     status: code.status || null,
-    hasAnyFindings: Boolean(code.has_any_findings),
-    hasUnresolvedFindings: Boolean(code.has_unresolved_findings),
+    hasAnyFindings,
+    hasUnresolvedFindings,
+    findingsComplete,
   };
 }
 
@@ -71,6 +97,45 @@ function parseCodexReceiptReview(review) {
 }
 
 /**
+ * @param {object[]} statusComments parsed status comments (newest last)
+ * @param {string} head lowercase sha
+ */
+function latestStatusForSha(statusComments, head) {
+  for (let i = statusComments.length - 1; i >= 0; i -= 1) {
+    const row = statusComments[i];
+    if (row.commitSha === head) return row;
+  }
+  return null;
+}
+
+/**
+ * @param {object} receipt
+ * @param {object|null} status
+ */
+function reconcileReceiptWithStatus(receipt, status) {
+  if (!status) {
+    return { covered: false, blocked: true, reason: 'missing_status_for_receipt' };
+  }
+  if (status.commitSha !== receipt.commitSha) {
+    return { covered: false, blocked: true, reason: 'status_commit_mismatch' };
+  }
+  if (status.status === 'running') {
+    return { covered: false, blocked: false, reason: 'review_running' };
+  }
+  if (!status.findingsComplete) {
+    return { covered: false, blocked: true, reason: 'incomplete_finding_metadata' };
+  }
+  if (status.status !== 'completed') {
+    return { covered: false, blocked: false, reason: 'status_not_completed' };
+  }
+  return {
+    covered: true,
+    blocked: false,
+    reason: status.hasAnyFindings ? 'receipt_with_findings' : 'receipt_clean',
+  };
+}
+
+/**
  * Assess Codex coverage for a head SHA from reviews + status comment.
  * @returns {{ covered: boolean, stale: boolean, blocked: boolean, reason: string, reviewSha: string|null }}
  */
@@ -89,25 +154,25 @@ function assessCodexCoverage({ headSha, reviews = [], issueComments = [] }) {
 
   const receiptForHead = receipts.find((r) => r.commitSha === head);
   if (receiptForHead) {
-    const status = statusComments[statusComments.length - 1];
-    if (status && status.commitSha !== head) {
-      return {
-        covered: false,
-        stale: false,
-        blocked: true,
-        reason: 'status_commit_mismatch',
-        reviewSha: head,
-      };
-    }
-    return { covered: true, stale: false, blocked: false, reason: 'receipt', reviewSha: head };
+    const status = latestStatusForSha(statusComments, head);
+    const reconciled = reconcileReceiptWithStatus(receiptForHead, status);
+    return {
+      covered: reconciled.covered,
+      stale: false,
+      blocked: reconciled.blocked,
+      reason: reconciled.reason,
+      reviewSha: head,
+    };
   }
 
-  const latestStatus = statusComments[statusComments.length - 1];
+  const latestStatus = latestStatusForSha(statusComments, head);
   if (
-    latestStatus
-    && latestStatus.commitSha === head
+    ENABLE_STATUS_ONLY_CLEAN_COVERAGE
+    && latestStatus
     && latestStatus.status === 'completed'
-    && !latestStatus.hasUnresolvedFindings
+    && latestStatus.findingsComplete
+    && latestStatus.hasAnyFindings === false
+    && latestStatus.hasUnresolvedFindings === false
   ) {
     return { covered: true, stale: false, blocked: false, reason: 'status_completed_clean', reviewSha: head };
   }
@@ -128,8 +193,11 @@ function assessCodexCoverage({ headSha, reviews = [], issueComments = [] }) {
 module.exports = {
   CODEX_BOT_LOGIN,
   SHA40,
+  ENABLE_STATUS_ONLY_CLEAN_COVERAGE,
   isCodexBotLogin,
   parseCodexStatusComment,
   parseCodexReceiptReview,
   assessCodexCoverage,
+  reconcileReceiptWithStatus,
+  latestStatusForSha,
 };

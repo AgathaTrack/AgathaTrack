@@ -42,3 +42,35 @@ test('spoofed human codex marker rejected', () => {
   });
   assert.equal(parsed.state, 'unknown');
 });
+
+test('missing finding flags cannot imply clean status-only coverage', () => {
+  const head = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+  const result = assessCodexCoverage({
+    headSha: head,
+    reviews: [],
+    issueComments: [{
+      user: { login: 'chatgpt-codex-connector[bot]', type: 'Bot' },
+      body: `<!-- codex-pull-request-review-summary --><!-- codex-review-state:v1 {"code_review":{"commit_sha":"${head}","status":"completed"}} -->`,
+    }],
+  });
+  assert.equal(result.covered, false);
+  assert.notEqual(result.reason, 'status_completed_clean');
+});
+
+test('running status prevents receipt from satisfying coverage', () => {
+  const head = 'cccccccccccccccccccccccccccccccccccccccc';
+  const result = assessCodexCoverage({
+    headSha: head,
+    reviews: [{
+      user: { login: 'chatgpt-codex-connector[bot]', type: 'Bot' },
+      body: '<!-- codex-review-receipt:v1 -->',
+      commit_id: head,
+    }],
+    issueComments: [{
+      user: { login: 'chatgpt-codex-connector[bot]', type: 'Bot' },
+      body: `<!-- codex-pull-request-review-summary --><!-- codex-review-state:v1 {"code_review":{"commit_sha":"${head}","has_any_findings":false,"has_unresolved_findings":false,"status":"running"}} -->`,
+    }],
+  });
+  assert.equal(result.covered, false);
+  assert.equal(result.reason, 'review_running');
+});

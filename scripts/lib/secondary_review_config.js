@@ -50,7 +50,7 @@ function resolveEffectiveMode(env = process.env) {
     return committed;
   }
   const variable = String(raw).trim();
-  if (!(variable in MODE_RANK)) {
+  if (!Object.hasOwn(MODE_RANK, variable)) {
     throw new Error(`SECONDARY_REVIEW_MODE invalid: ${variable}`);
   }
   const committedRank = MODE_RANK[committed];

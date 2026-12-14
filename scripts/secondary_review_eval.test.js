@@ -17,17 +17,30 @@ test('mode off => not required', () => {
   assert.equal(req.reason, 'mode-off');
 });
 
-test('execute-plan v2 integration head => not required', () => {
+test('execute-plan v2 programme PR (snapshot-bound) => not required', () => {
   const req = evaluateSecondaryRequirement(
     {
       base: { ref: 'main' },
-      head: { ref: 'cursor/my-plan-integration-13e3' },
+      head: { ref: 'cursor/proof-build-label-7f3a-integration-7f3a' },
       state: 'open',
     },
     { effectiveMode: 'all' },
   );
   assert.equal(req.required, false);
   assert.equal(req.reason, 'execute-plan-v2');
+});
+
+test('light-plan release head shape without execute-plan snapshot => required under all', () => {
+  const req = evaluateSecondaryRequirement(
+    {
+      base: { ref: 'main' },
+      head: { ref: 'cursor/light-plan-example-integration-13e3' },
+      state: 'open',
+    },
+    { effectiveMode: 'all' },
+  );
+  assert.equal(req.required, true);
+  assert.equal(req.reason, 'mode-active');
 });
 
 test('when mode all and stale codex => gate exit 4', () => {

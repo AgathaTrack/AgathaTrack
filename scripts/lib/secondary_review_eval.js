@@ -2,17 +2,9 @@
 
 const { getSecondaryReviewConfig, POLICY_REV } = require('./secondary_review_config');
 const { assessCodexCoverage, isCodexBotLogin } = require('./codex_review_adapter');
+const { isExecutePlanV2ProgrammePull } = require('./execute_plan_programme_pull');
 
 const CLAUDE_SECONDARY_MARKER = '<!-- claude-secondary-review:v1 -->';
-const EXECUTE_PLAN_INTEGRATION_RE = /^cursor\/.*-integration-/;
-
-/**
- * @param {string} headRef
- * @returns {boolean}
- */
-function isExecutePlanV2IntegrationHead(headRef) {
-  return EXECUTE_PLAN_INTEGRATION_RE.test(String(headRef || ''));
-}
 
 /**
  * @param {object} pull REST pull
@@ -34,7 +26,7 @@ function evaluateSecondaryRequirement(pull, opts = {}) {
     };
   }
 
-  if (isExecutePlanV2IntegrationHead(headRef)) {
+  if (isExecutePlanV2ProgrammePull(pull)) {
     return {
       required: false,
       state: 'not-required',
@@ -78,7 +70,6 @@ function evaluateSecondaryGate({
   pull,
   reviews = [],
   issueComments = [],
-  waiver = null,
   env = process.env,
   effectiveMode = undefined,
 }) {
@@ -91,16 +82,12 @@ function evaluateSecondaryGate({
     requestedSha: headSha,
     reviewedSha: null,
     provider: null,
-    waiver: waiver || null,
+    waiver: null,
     codex: null,
   };
 
   if (!requirement.required) {
     return { pass: true, exitCode: null, secondary: { ...secondary, state: requirement.state } };
-  }
-
-  if (waiver?.sha && waiver.sha === headSha) {
-    return { pass: true, exitCode: null, secondary: { ...secondary, state: 'waived', reviewedSha: headSha } };
   }
 
   const codex = assessCodexCoverage({ headSha, reviews, issueComments });
@@ -140,7 +127,7 @@ function isClaudeSecondaryReview(review) {
 module.exports = {
   evaluateSecondaryRequirement,
   evaluateSecondaryGate,
-  isExecutePlanV2IntegrationHead,
+  isExecutePlanV2ProgrammePull,
   isClaudeSecondaryReview,
   isCodexBotLogin,
   CLAUDE_SECONDARY_MARKER,

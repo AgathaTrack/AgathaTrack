@@ -25,6 +25,7 @@ const { assessCursorReviewStatus } = require('./lib/pr_review_request_lib');
 const { resolveRepository } = require('./lib/execute_plan_project');
 
 const { evaluateSecondaryGate } = require('./lib/secondary_review_eval');
+const { resolveBabysitGateExit } = require('./lib/babysit_pr_reviews_gate');
 
 const EXIT_ERROR = 1;
 const EXIT_UNRESOLVED = 2;
@@ -188,14 +189,7 @@ async function run(cmd, flags) {
     case 'gate': {
       const report = await waitForReviews(flags);
       print(report);
-      if (!report.mergeReady) {
-        if (report.summary.unresolvedCount > 0) return EXIT_UNRESOLVED;
-        return EXIT_COPILOT_UNAVAILABLE;
-      }
-      if (report.secondaryGate?.exitCode === EXIT_SECONDARY_BLOCKED) return EXIT_SECONDARY_BLOCKED;
-      if (report.secondaryGate?.exitCode === EXIT_SECONDARY_PENDING) return EXIT_SECONDARY_PENDING;
-      if (!report.secondaryGate?.pass) return EXIT_SECONDARY_PENDING;
-      return 0;
+      return resolveBabysitGateExit(report);
     }
     default:
       usage();
