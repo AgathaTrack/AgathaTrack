@@ -30,6 +30,15 @@ async function applyMergedUnfinishedSetBlocked(ctx, action, { request, base, bui
     const issue = await request('GET', base);
     mergedParsed = parseIssueFields(issue, ctx.fields);
   }
+  if (
+    respectMergedUnfinishedOwnerClear({
+      blocked: mergedParsed?.blocked,
+      holds: ctx.facts?.holds,
+      alertPr: ctx.facts?.mergedUnfinishedAlertPr,
+    })
+  ) {
+    return true;
+  }
   const mergedWrites = buildWrites({ action, parsed: mergedParsed });
   if (Object.keys(mergedWrites).length > 0) {
     const earlyPatch = {

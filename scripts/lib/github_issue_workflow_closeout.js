@@ -84,12 +84,11 @@ async function validateNoOpenLinkedPrs(client, issueNumber) {
     }
     return { ok: true };
   } catch (err) {
-    if (err instanceof LinkedPrVerificationError) {
-      return refusal('finish-work-refused', 'finish-work refused: could not verify open linked PRs', {
-        detail: err.reason,
-      });
-    }
-    throw err;
+    const reason = err instanceof LinkedPrVerificationError ? err.reason : 'linked-pr-verification-failed';
+    return refusal('finish-work-refused', 'finish-work refused: could not verify open linked PRs', {
+      detail: reason,
+      message: err?.message,
+    });
   }
 }
 
@@ -99,7 +98,7 @@ function idempotentDelivered(comments, config, prNumber, trustedLogin) {
   if (!existing) {
     return null;
   }
-  if (!isPipelineTrustedLogin(existing.author, config) && !isPipelineTrustedLogin(trustedLogin, config)) {
+  if (!isPipelineTrustedLogin(existing.author, config)) {
     return refusal(
       'finish-work-refused',
       `finish-work refused: v2:delivered for PR #${prNumber} already exists from untrusted author`,
@@ -147,26 +146,29 @@ async function finishWorkCore({
   const me = await client.getAuthenticatedUser();
   const actor = by || me.login;
   const method = deliveryMethod(facts.body);
-  const shim = isAnalysisShim(facts.stage) && prNumber == null && !noWork;
   const deliveryCloseout =
     isDeliveryCloseoutStage(facts.stage) ||
     (facts.stage === 'Ready' && facts.busy) ||
     (!String(facts.stage || '').trim() && (facts.busy || prNumber != null || noWork));
 
-  if (!shim) {
-    if (deliveryCloseout) {
-      if (prNumber == null && !noWork) {
-        return refusal(
-          'finish-work-refused',
-          'finish-work refused: delivery close-out requires --pr <merged PR> or --no-work --reason',
-        );
-      }
-    } else if (prNumber != null || noWork) {
+  if (isAnalysisShim(facts.stage) && prNumber == null && !noWork) {
+    return refusal(
+      'finish-work-refused',
+      'finish-work refused: use release-work --issue <n> on To do / In analysis (not finish-work without --pr)',
+    );
+  }
+  if (deliveryCloseout) {
+    if (prNumber == null && !noWork) {
       return refusal(
         'finish-work-refused',
-        `finish-work refused: Stage ${facts.stage || '(empty)'} does not accept delivery close-out flags`,
+        'finish-work refused: delivery close-out requires --pr <merged PR> or --no-work --reason',
       );
     }
+  } else if (prNumber != null || noWork) {
+    return refusal(
+      'finish-work-refused',
+      `finish-work refused: Stage ${facts.stage || '(empty)'} does not accept delivery close-out flags`,
+    );
   }
 
   if (noWork && listActiveNoWorkMarkers(comments, workflowConfig.engine?.logins || []).length > 0) {
@@ -233,14 +235,6 @@ async function finishWorkCore({
   } else if (noWork) {
     commentPlan = buildNoWorkComment({ reason, by: actor, prose });
     markerKind = 'no-work';
-  } else if (shim) {
-    if (!dryRun && typeof process !== 'undefined' && process.stderr) {
-      process.stderr.write(
-        '[github_issue_workflow] finish-work without --pr on analyse stages is deprecated; use release-work. Shim removed after 2026-06-01.\n',
-      );
-    }
-    commentPlan = prose || 'Work finished (session release shim; no delivery marker).';
-    markerKind = 'shim';
   }
 
   const plan = {
@@ -252,6 +246,7 @@ async function finishWorkCore({
     wouldPostComment: commentPlan,
     wouldRemoveLabels: ['busy', 'queued'],
     wouldUnassignCaller: facts.assignees.includes(me.login),
+    wouldCloseNotPlanned: Boolean(noWork),
   };
 
   if (dryRun) {
@@ -273,12 +268,21 @@ async function finishWorkCore({
       ? await client.updateIssue(issueNumber, { assignees: next })
       : { skipped: true };
 
+  let closeResult = { skipped: true };
+  if (noWork) {
+    closeResult = await client.updateIssue(issueNumber, {
+      state: 'closed',
+      state_reason: 'not_planned',
+    });
+  }
+
   return {
     ok: true,
     markerKind,
     comment: commentResult,
     labels: labelResult,
     assignees: assignResult,
+    close: closeResult,
   };
 }
 

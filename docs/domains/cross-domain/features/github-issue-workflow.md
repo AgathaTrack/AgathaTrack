@@ -4,7 +4,7 @@ domain: cross-domain
 feature_id: github-issue-workflow
 status: active
 last_updated: 2026-12-14
-related_prs: [2665, 2717, 2942]
+related_prs: [2665, 2717, 2942, 3004]
 tags: [agent, pipeline, github]
 ---
 

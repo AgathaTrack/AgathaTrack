@@ -18,12 +18,27 @@ async function listOpenPullsStrict(client, { pageCap = DEFAULT_PAGE_CAP } = {}) 
   if (!client || typeof client.listOpenPullsStrict !== 'function') {
     throw new LinkedPrVerificationError('linked-pr-verification-failed', 'client.listOpenPullsStrict missing');
   }
-  return client.listOpenPullsStrict({ pageCap });
+  try {
+    return await client.listOpenPullsStrict({ pageCap });
+  } catch (err) {
+    if (err instanceof LinkedPrVerificationError) {
+      throw err;
+    }
+    throw new LinkedPrVerificationError('linked-pr-verification-failed', err?.message || String(err));
+  }
 }
 
 /** Open linked PRs for issueNumber; throws LinkedPrVerificationError on verification failure. */
 async function findOpenLinkedPrsStrict(client, issueNumber, listOpen = listOpenPullsStrict) {
-  const pulls = await listOpen(client);
+  let pulls;
+  try {
+    pulls = await listOpen(client);
+  } catch (err) {
+    if (err instanceof LinkedPrVerificationError) {
+      throw err;
+    }
+    throw new LinkedPrVerificationError('linked-pr-verification-failed', err?.message || String(err));
+  }
   return pulls.filter((pr) => prLinksIssue(pr, issueNumber));
 }
 

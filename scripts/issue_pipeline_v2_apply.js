@@ -226,6 +226,7 @@ async function applyAction({ action: decided, ctx }) {
   const deleteQueuedLabel = async () => deleteIssueLabel('queued');
   try {
     let mergedUnfinishedBlockedPatched = false;
+    let mergedUnfinishedOwnerClearSkip = false;
 
     const setAssignees = async (assignees, label) => {
       const next = assignees || [];
@@ -638,6 +639,7 @@ async function applyAction({ action: decided, ctx }) {
             alertPr: ctx.facts?.mergedUnfinishedAlertPr,
           })
         ) {
+          mergedUnfinishedOwnerClearSkip = true;
           break;
         }
         await deleteBusyLabel();
@@ -692,6 +694,7 @@ async function applyAction({ action: decided, ctx }) {
     const patch = {};
     if (
       !mergedUnfinishedBlockedPatched &&
+      !mergedUnfinishedOwnerClearSkip &&
       (Object.keys(writes).length > 0 || Object.prototype.hasOwnProperty.call(action, 'acceptance'))
     ) {
       if (!ctx.dryRun) {
