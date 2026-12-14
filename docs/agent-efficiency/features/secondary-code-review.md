@@ -3,7 +3,7 @@ title: Secondary code review (Babysit+)
 domain: agent-efficiency
 feature_id: secondary-code-review
 status: active
-related_prs: []
+related_prs: [2999]
 last_updated: 2026-12-14
 tags: [babysit, reviews]
 ---
@@ -30,15 +30,15 @@ tags: [babysit, reviews]
 
 | Given / When / Then | Requirement | Coverage |
 |---------------------|-------------|----------|
-| Given `mode: off` When `gate` runs Then primary review rules unchanged and secondary is `not-required` | R-001 | test: scripts/secondary_review_eval.test.js |
-| Given secondary required and head uncovered When `gate` runs Then exit `4` | R-002 | test: scripts/secondary_review_eval.test.js |
-| Given v2 integration PR When secondary evaluated Then `not-required: execute-plan-v2` | R-004 | test: scripts/secondary_review_eval.test.js |
+| Given `mode: off` When `gate` runs Then primary review rules unchanged and secondary is `not-required` | SECONDARY-CODE-REVIEW-R-001 | none — #3000 |
+| Given secondary required and head uncovered When `gate` runs Then exit `4` | SECONDARY-CODE-REVIEW-R-002 | none — #3000 |
+| Given v2 integration PR When secondary evaluated Then `not-required: execute-plan-v2` | SECONDARY-CODE-REVIEW-R-004 | none — #3000 |
 
 ## Decision log
 
 | ID | Decision | Status |
 |----|----------|--------|
-| SECONDARY-CODE-REVIEW-D-001 | Phase 0 fixtures sourced from PR #2994 API payloads; malformed 39-char sample SHA rejected in tests | Live |
+| SECONDARY-CODE-REVIEW-D-001 | Phase 0 fixtures sourced from PR #2994 API payloads; malformed 39-char sample SHA called out in programme (adapter tests land in #3000) | Live |
 | SECONDARY-CODE-REVIEW-D-002 | Codex usage-limit strings classify as `provider-reported-limit`, not confirmed exhaustion | Live |
 | SECONDARY-CODE-REVIEW-D-003 | Patch-id equivalent coverage deferred until rebase-cost evidence | Live |
 | SECONDARY-CODE-REVIEW-D-004 | Waiver via protected workflow / admin-only store — not comment phrase signed by actuator PAT | Live |
