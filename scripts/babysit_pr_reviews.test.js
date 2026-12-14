@@ -7,6 +7,9 @@ const {
   COPILOT_REQUEST_GRACE_MS,
   classifyReviewer,
   assessCopilotStatus,
+  assessCopilotQuiescence,
+  COPILOT_REVIEW_QUIESCENCE_MS,
+  latestCopilotReviewSubmittedAt,
   normalizeReviewThreads,
   buildCollectReport,
   parsePrRef,
@@ -124,6 +127,65 @@ test('normalizeReviewThreads maps graphql nodes', () => {
   assert.equal(threads.length, 1);
   assert.equal(threads[0].reviewer, 'copilot');
   assert.equal(threads[0].path, 'lib/a.dart');
+});
+
+test('assessCopilotQuiescence blocks merge until window elapses from latest submitted review', () => {
+  const submittedAt = '2026-11-02T10:00:00Z';
+  const reviews = [{ user: { login: 'copilot-pull-request-reviewer[bot]' }, submitted_at: submittedAt }];
+  const ts = Date.parse(submittedAt);
+  const active = assessCopilotQuiescence({
+    reviews,
+    now: ts + 60 * 1000,
+  });
+  assert.equal(active.active, true);
+  assert.equal(active.reason, 'awaiting_thread_publication');
+  const elapsed = assessCopilotQuiescence({
+    reviews,
+    now: ts + COPILOT_REVIEW_QUIESCENCE_MS,
+  });
+  assert.equal(elapsed.active, false);
+  assert.equal(elapsed.reason, 'elapsed');
+});
+
+test('assessCopilotQuiescence uses the latest Copilot review after a re-review', () => {
+  const first = '2026-11-02T10:00:00Z';
+  const second = '2026-11-02T11:00:00Z';
+  const reviews = [
+    { user: { login: COPILOT_BOT }, submitted_at: first },
+    { user: { login: COPILOT_BOT }, submitted_at: second },
+  ];
+  assert.equal(latestCopilotReviewSubmittedAt(reviews), Date.parse(second));
+  const active = assessCopilotQuiescence({
+    reviews,
+    now: Date.parse(second) + 30 * 1000,
+  });
+  assert.equal(active.active, true);
+});
+
+test('assessCopilotQuiescence stays active while a stale Copilot request is still listed', () => {
+  const submittedAt = '2026-11-02T10:00:00Z';
+  const active = assessCopilotQuiescence({
+    reviews: [{ user: { login: COPILOT_BOT }, submitted_at: submittedAt }],
+    now: Date.parse(submittedAt) + 30 * 1000,
+  });
+  assert.equal(active.active, true);
+});
+
+test('buildCollectReport: quiescence allows triage but blocks merge even when threads were resolved early', () => {
+  const submittedAt = '2026-11-02T10:00:00Z';
+  const quiescence = assessCopilotQuiescence({
+    reviews: [{ user: { login: COPILOT_BOT }, submitted_at: submittedAt }],
+    now: Date.parse(submittedAt) + 30 * 1000,
+  });
+  const report = buildCollectReport({
+    prNumber: 1,
+    copilot: { state: 'complete', reason: 'review_submitted', inlineCommentCount: 1 },
+    copilotQuiescence: quiescence,
+    threads: [thread({ isResolved: true })],
+  });
+  assert.equal(report.readyForTriage, true);
+  assert.equal(report.mergeReady, false);
+  assert.equal(report.copilotQuiescence.active, true);
 });
 
 test('buildCollectReport: Copilot in progress with no threads yet is neither triage- nor merge-ready', () => {

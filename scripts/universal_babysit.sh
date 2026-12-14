@@ -310,13 +310,43 @@ sync_base() {
   fi
 }
 
+# Poll collect until Copilot publication quiescence ends (no unresolved threads).
+wait_copilot_quiescence_window() {
+  local polls=0
+  local max_polls="${QUIESCENCE_POLL_MAX:-16}"
+  local sleep_sec="${QUIESCENCE_POLL_SEC:-15}"
+  while (( polls < max_polls )); do
+    local snap status=0
+    snap=$(node "$REPO_ROOT/scripts/babysit_pr_reviews.js" collect --pr "$PR_NUMBER") || status=$?
+    if [[ $status -ne 0 ]]; then
+      echo -e "  ${RED}Review collect failed during quiescence wait${NC}"
+      return 1
+    fi
+    local unresolved
+    unresolved=$(echo "$snap" | jq -r '.summary.unresolvedCount // 0')
+    if [[ "$unresolved" -gt 0 ]]; then
+      QUIESCENCE_COLLECT_SNAP="$snap"
+      return 2
+    fi
+    if [[ "$(echo "$snap" | jq -r '.copilotQuiescence.active // false')" != "true" ]]; then
+      return 0
+    fi
+    polls=$(( polls + 1 ))
+    echo -e "  ${YELLOW}Copilot quiescence — waiting for publication window (${polls}/${max_polls})${NC}"
+    sleep "$sleep_sec"
+  done
+  echo -e "  ${RED}Copilot quiescence did not clear within the poll budget${NC}"
+  return 1
+}
+
 # Collect and triage review threads
 collect_and_triage() {
   echo -e "${YELLOW}Collecting review threads...${NC}"
   
   # gate waits for an in-progress Copilot review. Exit 0 = nothing unresolved + secondary ok; 2 = threads to triage;
   # 3 = Copilot still pending at the timeout with nothing unresolved (Copilot unavailable);
-  # 4 = secondary review does not cover head; 5 = secondary blocked; 1 = error
+  # 4 = secondary review does not cover head; 5 = secondary blocked; 6 = Copilot quiescence (merge blocked);
+  # 1 = error
   local collect_output gate_status=0
   collect_output=$(node "$REPO_ROOT/scripts/babysit_pr_reviews.js" gate --pr "$PR_NUMBER") || gate_status=$?
   
@@ -336,6 +366,44 @@ collect_and_triage() {
     5)
       echo -e "  ${RED}Secondary review blocked (exit 5)${NC}"
       return 1
+      ;;
+    6)
+      local unresolved
+      unresolved=$(echo "$collect_output" | jq -r '.summary.unresolvedCount // 0')
+      if [[ "$unresolved" -eq 0 ]]; then
+        local wait_rc=0
+        wait_copilot_quiescence_window || wait_rc=$?
+        if [[ $wait_rc -eq 0 ]]; then
+          gate_status=0
+          collect_output=$(node "$REPO_ROOT/scripts/babysit_pr_reviews.js" gate --pr "$PR_NUMBER") || gate_status=$?
+          case $gate_status in
+            0)
+              echo "  No unresolved review threads"
+              return 0
+              ;;
+            3)
+              echo -e "  ${YELLOW}Copilot review did not finish before the timeout; no unresolved threads — proceeding (Copilot unavailable)${NC}"
+              return 0
+              ;;
+            2) ;;
+            6)
+              unresolved=$(echo "$collect_output" | jq -r '.summary.unresolvedCount // 0')
+              if [[ "$unresolved" -eq 0 ]]; then
+                echo -e "  ${YELLOW}Copilot quiescence still active after wait; will retry on next iteration${NC}"
+                return 0
+              fi
+              ;;
+            *)
+              echo -e "  ${RED}Review gate failed after quiescence wait (exit $gate_status)${NC}"
+              return 1
+              ;;
+          esac
+        elif [[ $wait_rc -eq 2 ]]; then
+          collect_output="$QUIESCENCE_COLLECT_SNAP"
+        else
+          return 1
+        fi
+      fi
       ;;
     2) ;;
     *)
@@ -803,8 +871,25 @@ merge_coordinated() {
   done
 
   # 3. Review gate on the same revision. Exit 0 or 3 (Copilot unavailable with nothing unresolved) passes; 4/5 fail.
+  # Exit 6 (Copilot quiescence) polls until clear — not bypassable as unavailable (3).
   gate_rc=0
-  node "$REPO_ROOT/scripts/babysit_pr_reviews.js" gate --pr "$PR_NUMBER" >/dev/null || gate_rc=$?
+  quiescence_polls=0
+  while true; do
+    gate_rc=0
+    node "$REPO_ROOT/scripts/babysit_pr_reviews.js" gate --pr "$PR_NUMBER" >/dev/null || gate_rc=$?
+    if [[ $gate_rc -ne 6 ]]; then
+      break
+    fi
+    if (( quiescence_polls >= 16 )); then
+      echo -e "${RED}  Copilot quiescence did not clear after polling; lease released${NC}"
+      release_lease_if_owned
+      merge_outcome review_gate_failed copilot_quiescence "$expect_sha"
+      return "$MERGE_RETURN_REMEDIATE"
+    fi
+    echo -e "${YELLOW}  Copilot quiescence active; waiting before merge (${quiescence_polls})${NC}"
+    sleep 15
+    quiescence_polls=$(( quiescence_polls + 1 ))
+  done
   case "$gate_rc" in
     0 | 3) ;;
     4)

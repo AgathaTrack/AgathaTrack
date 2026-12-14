@@ -1,6 +1,6 @@
 'use strict';
 
-const { isCopilotLogin, isTrustedCursorReview, loginOf } = require('./pr_review_request_lib');
+const { isCopilotLogin, isTrustedCursorReview, loginOf, assessCursorReviewStatus } = require('./pr_review_request_lib');
 const { isCodexBotLogin } = require('./codex_review_adapter');
 /** `cursorLogin` — identity the Cursor fallback agent posts as (`reviewers.cursor.reviewerLogin`). */
 function classifyReviewer(login, body = '', cursorLogin = null) {
@@ -14,6 +14,8 @@ function classifyReviewer(login, body = '', cursorLogin = null) {
 
 // The ruleset's Copilot request lands seconds after the PR opens; until then a young PR is not "no review".
 const COPILOT_REQUEST_GRACE_MS = 3 * 60 * 1000;
+/** After a Copilot review is submitted, inline threads may lag; merging is blocked until this elapses. */
+const COPILOT_REVIEW_QUIESCENCE_MS = 3 * 60 * 1000;
 
 /**
  * A pending request wins over an earlier review: GitHub keeps Copilot in `requested_reviewers`
@@ -35,6 +37,41 @@ function assessCopilotStatus({ reviews, reviewComments, requestedReviewers, crea
     return { state: 'pending', reason: 'awaiting_request', inlineCommentCount: 0 };
   }
   return { state: 'absent', reason: 'no_review', inlineCommentCount: 0 };
+}
+
+/** Latest Copilot review submission time (epoch ms), or null when none. */
+function latestCopilotReviewSubmittedAt(reviews) {
+  let latest = null;
+  for (const review of reviews || []) {
+    if (!isCopilotLogin(loginOf(review))) continue;
+    const ts = Date.parse(review.submitted_at || review.created_at || '');
+    if (!Number.isFinite(ts)) continue;
+    if (latest === null || ts > latest) latest = ts;
+  }
+  return latest;
+}
+
+/**
+ * Temporary merge block after Copilot submits a review (overview before inline threads).
+ * Driven only by REST review submission times — not by a pending re-request or Cursor fallback.
+ * Distinct from unavailable-review exit `3`; must not bypass on timeout while active.
+ */
+function assessCopilotQuiescence({ reviews, now = Date.now() }) {
+  const submittedAt = latestCopilotReviewSubmittedAt(reviews);
+  if (submittedAt === null) {
+    return { active: false, reason: 'no_submitted_review' };
+  }
+  const untilMs = submittedAt + COPILOT_REVIEW_QUIESCENCE_MS;
+  if (now < untilMs) {
+    return {
+      active: true,
+      reason: 'awaiting_thread_publication',
+      latestReviewSubmittedAt: new Date(submittedAt).toISOString(),
+      untilMs,
+      remainingMs: untilMs - now,
+    };
+  }
+  return { active: false, reason: 'elapsed', latestReviewSubmittedAt: new Date(submittedAt).toISOString() };
 }
 
 function normalizeReviewThread(thread, { cursorLogin = null } = {}) {
@@ -89,7 +126,14 @@ const CURSOR_NOT_EVALUATED = Object.freeze({
  *   fallback on agent-authored PRs) in progress, or the wait timed out and it counts as unavailable.
  * `mergeReady` — no automated review in progress and nothing unresolved.
  */
-function buildCollectReport({ prNumber, copilot: copilotRaw, cursor = CURSOR_NOT_EVALUATED, threads, timedOut = false }) {
+function buildCollectReport({
+  prNumber,
+  copilot: copilotRaw,
+  cursor = CURSOR_NOT_EVALUATED,
+  copilotQuiescence = { active: false, reason: 'not_evaluated' },
+  threads,
+  timedOut = false,
+}) {
   const unresolvedThreads = threads.filter((thread) => !thread.isResolved);
   const countBy = (reviewer) => unresolvedThreads.filter((thread) => thread.reviewer === reviewer).length;
 
@@ -103,9 +147,16 @@ function buildCollectReport({ prNumber, copilot: copilotRaw, cursor = CURSOR_NOT
   const cursorUnavailable = cursor.state === 'unavailable' || (cursorPending && timedOut);
   const anyPending = copilotPending || cursorPending;
   const readyForTriage = !anyPending || timedOut;
-  const mergeReady = !anyPending && !cursorUnavailable && unresolvedThreads.length === 0;
+  const quiescenceBlocksMerge = Boolean(copilotQuiescence.active);
+  const mergeReady =
+    !anyPending && !cursorUnavailable && !quiescenceBlocksMerge && unresolvedThreads.length === 0;
 
   const warnings = [];
+  if (quiescenceBlocksMerge) {
+    warnings.push(
+      'Copilot review quiescence — triage threads now; merge blocked until inline publication window elapses (not Copilot unavailable).'
+    );
+  }
   if (copilotUnavailable) {
     warnings.push(
       'Copilot review still pending after the wait timeout — treat Copilot as unavailable (pr-review-cost-efficiency.md §Copilot unavailable) and triage the threads present.'
@@ -137,6 +188,7 @@ function buildCollectReport({ prNumber, copilot: copilotRaw, cursor = CURSOR_NOT
     },
     readyForTriage,
     mergeReady,
+    copilotQuiescence,
     copilotUnavailable,
     cursorUnavailable,
     timedOut,
@@ -170,13 +222,50 @@ function parsePrRef(prRef, defaultOwner, defaultRepo) {
   throw new Error(`Could not parse PR reference: ${raw}`);
 }
 
+/** Same composition as fetchReviewSnapshot (without live GitHub); for tests and tooling. */
+function buildReviewCollectReport({
+  prNumber,
+  pull = {},
+  reviews = [],
+  reviewComments = [],
+  issueComments = [],
+  threads = [],
+  timedOut = false,
+  now = Date.now(),
+  cursor: cursorInput = null,
+}) {
+  const cursor =
+    cursorInput ?? assessCursorReviewStatus({ issueComments, reviews, reviewComments });
+  const requestedReviewers = pull.requested_reviewers || [];
+  const copilot = assessCopilotStatus({
+    reviews,
+    reviewComments,
+    requestedReviewers,
+    createdAt: pull.created_at,
+    now,
+  });
+  const copilotQuiescence = assessCopilotQuiescence({ reviews, now });
+  return buildCollectReport({
+    prNumber,
+    copilot,
+    copilotQuiescence,
+    cursor,
+    threads,
+    timedOut,
+  });
+}
+
 module.exports = {
   COPILOT_REQUEST_GRACE_MS,
+  COPILOT_REVIEW_QUIESCENCE_MS,
   classifyReviewer,
   isCopilotLogin,
   assessCopilotStatus,
+  latestCopilotReviewSubmittedAt,
+  assessCopilotQuiescence,
   normalizeReviewThreads,
   buildCollectReport,
+  buildReviewCollectReport,
   parsePrRef,
   readReviewThreadPage,
 };
