@@ -95,13 +95,7 @@ async function main() {
       ? fs.readFileSync(flags['comment-body-file'], 'utf8').trimEnd()
       : DEFAULT_COMMENT);
   if (commentBody) {
-    await postIssueComment({
-      owner,
-      repo,
-      issueNumber,
-      body: commentBody,
-      token,
-    });
+    await postIssueComment(issueNumber, commentBody);
   }
 
   printJson({ ok: true, issueNumber, action: 'add', scopeLabel: plan.scopeLabel, commented: Boolean(commentBody) });
