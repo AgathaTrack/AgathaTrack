@@ -11,8 +11,9 @@ tags: [pet_care, care_intelligence, notifications, plan, audit]
 
 # Care Intelligence V2 — Phase 1: review and delivery plan
 
-**Status:** proposal, **revision 2** (2026-12-14). It applies the owner's review amendments A1–A7 (§5). The audit and
-direction are approved; the implementation plan awaits final review. No runtime code, GitHub issues or canonical
+**Status:** proposal, **revision 2 + final-review addendum** (2026-12-14). The audit, architecture and decomposition
+(1 umbrella, 2 hotfixes, 10 issues) are **approved at planning level**. §13 lists corrections that **override** §5–§10
+wherever they conflict; each issue spec must carry its §13 rows before it becomes Ready. No runtime code, GitHub issues or canonical
 docs have been changed.
 **Input:** the "Phase 1 — Care Intelligence audit and consolidation" spec (shared in chat on 2026-12-14). Called **the spec** below.
 **Checked against:** `main` at `2894589` (2026-12-14).
@@ -764,3 +765,74 @@ LLM; premium; a new tab; replacing the scheduler; a Pet Care redesign. Also out 
    links. Each issue quotes its §8 section and finding IDs.
 3. 01A records the §9 decisions; the detailed review of each issue then follows in order, using its §8 section as
    the agenda.
+
+---
+
+## 13. Final-review corrections (binding on issue specs)
+
+The final review of revision 2 (commit `beea5a0`, 2026-12-14) approved the programme. It asked for localised
+corrections, which go into each issue's detailed specification rather than another rewrite. These rows
+**override** §5–§10 wherever they conflict. Each issue's formal review checks its rows before it becomes Ready.
+
+### 13.1 Blocking corrections
+
+| ID | Correction | Issues |
+|----|-----------|--------|
+| FR-01 | **One lock contract for every operation that can change whether a recommendation applies:** manual create; acceptance; `updateHealthEntry` changing `care_family` or turning `once` into a recurring frequency (verified: both are supported, `healthEntryWriteService.js` update path); pause or resume; reopen; delete or close; lifecycle changes (memorialisation, transfer); reconciliation. **Every one** takes the pet key `ci:<pet>` first, then the family keys it touches. When an edit moves care from family X to Y, it takes both family keys **in sorted order**. Rows are locked last. §7.2's claim that manual create takes "the family lock" alone is superseded. The race outcomes stay as in §7.2: if manual creation wins, accept returns 409 and the suggestion is resolved; if acceptance wins, manual creation is not refused (accepted asymmetry). The same 409 applies when an **edit** makes care of the family exist. | 01E (also 01B `careStateFor`, 01C) |
+| FR-02 | **Bind actions to the episode and revision.** Accept, personal feedback and shared decisions carry `expected_episode_key` and `expected_revision`. The `revision` is an integer bumped whenever the actionable proposal changes: reopen, refreshed suggested values, a changed episode. A mismatch returns `409 stale_presentation` with the current state, and changes nothing. During its deprecation window the legacy `respond` endpoint and the inbox feedback path, neither of which carries these values, **only** act when the row's current episode began **before** the presentation was created: they use the notification's `created_at` (inbox) or the client's last-fetch `updated_at` (profile). Otherwise they return 409. | 01E, 01D, 01H |
+| FR-03 | **Rollback has three classes.** (a) **Evaluator rollback:** restore an earlier evaluator behind its flag. (b) **Projection rollback:** restore earlier inbox delivery. (c) **Contract rollback** (authority and personal feedback semantics): **not supported once activated.** The new authority checks and personal suppression are **monotonic**. Legacy readers are served through compatibility adapters, and no flag bypasses corrected security or personal suppression. §7.9's "rollback = flag off, legacy behaviour intact" applies only to (a) and (b). The acceptance-matrix rows "Flag turned off after migration → legacy behaviour intact" become: "Evaluator or projection flag off → previous evaluation or delivery restored; authority and personal feedback unchanged." | 01C, 01D, 01E, 01F, 01G, 01H |
+| FR-04 | **01I ships retirement with the flag off.** 01I's light-plan delivers triggers, catch-up and the retirement mechanism with the per-family retirement flag **disabled**. Turning a family's flag on is a **separately tracked operation** (a checklist item on the umbrella, one per family) after the observation gate (7 days in UAT, then production). The umbrella cannot close until every family is activated or explicitly deferred with a reason. **Freshness metric = coverage:** for every eligible (pet, family), including those **never evaluated** and those whose last attempt **failed**, the share whose last successful evaluation is within the TTL. The gate also reports counts of never-evaluated and failing pairs. A p95 over successful rows alone does not count. | 01I, umbrella |
+
+### 13.2 Hotfix corrections
+
+| ID | Correction |
+|----|-----------|
+| HF-1a | Shared recommendation changes from the inbox require **current recipient eligibility** (owner, co-parent, household full access, with prefs and mute not relevant for authority), **not** `HEALTH_EDIT`, which is too broad (NF-15). A user with current access who is not a recipient may only archive their own inbox row. |
+| HF-1b | **Conditional, atomic** updates: `UPDATE … WHERE … AND status = 'pending' RETURNING`. They never overwrite `accepted` or `adjusted`. The **same guards apply to both** the `recommendation_id` path and the dedupe-key fallback path. |
+| HF-1c | Inaccessible suggestions are excluded from the list **and** from unread and active counts (including `canCreateNewSuggestion`'s active cap). |
+| HF-1d | Revocation cleanup archives a user's suggestion rows **only if no other valid grant remains** (co-parent, household, foster, ownership). It recomputes access after the revocation and does not infer loss from the grant that was removed. |
+| HF-2a | Scope covers **every** evaluator: the three rhythm rules, S1, S2, microchip, neuter, vaccination and the safeguard. It also withdraws existing active recommendation, welfare and safeguard rows and their inbox projections for ineligible pets, and **refuses direct acceptance** of a recommendation for a memorialised pet (409). |
+| HF-2b | Species support is **per rule**: rhythm, S1, S2 and safeguard are cat and dog (canonical scope); welfare keeps its existing helpers (`speciesSupportsNeutering`, `speciesSupportsVaccinationWelfare`; microchip has no species limit today). Do not apply one global cat/dog filter to welfare. |
+
+### 13.3 Legacy migration (replaces §7.8 attribution rules)
+
+- **Ambiguous historical shared suppression is kept as `legacy_shared_suppression`**, a pet-level state clearly
+  separate from a newly expressed "Not relevant for this pet". It is **not** attributed to an audit actor, **not**
+  copied to each current recipient, and **not** promoted to a pet-level decision on the basis of the actor's role.
+- It applies to everyone who can see the candidate (profile viewers included, not only proactive recipients) until
+  it is retired under the agreed rules: the expiry 01A sets for legacy state, or a registry material-change
+  trigger, whichever comes first. It never ends in a single-day wave: retirement uses the §7.8 stagger, and budgets
+  (01H) still apply.
+- Exact per-user state migrates one-to-one: inbox rows with a future `suggestion_expires_at`.
+- §7.8 rows that infer intent from `audit_events` or from roles are **withdrawn**. `responded_by` may still be
+  back-filled from audit for **reporting only**.
+
+### 13.4 Other corrections
+
+| Priority | Correction | Issue |
+|----------|-----------|-------|
+| P2 | **Ownership of writes.** The reconciler owns **system-derived** state: candidates, evidence, withdrawal, reopening, projections. Transactional acceptance and authorised feedback or decision commands own **their** decisions and write them directly under the FR-01 locks. §7.1's "only the reconciler writes" and 01C's "every intelligence write goes through `reconcilePet`" are narrowed accordingly. | 01C |
+| P2 | **Freshness guarantees replace "unchanged".** A TTL in `ensureFresh` changes timing from today's evaluation on every read. 01A sets a guarantee per family: maximum staleness at read is the TTL, and the evaluation after a relevant write is immediate once 01I triggers exist. The permanent synchronous fallback is documented as a **bounded exception** to read-only GETs: time budget, system actor, and no work for callers without current access. | 01A, 01C, 01I |
+| P2 | **Episode gaps are not actionability.** When evidence stops supporting a finding, it is **withdrawn immediately** (not actionable). The episode gap only decides whether a reappearance **reuses the episode identity** (to stop flapping and repeated nudges) or starts a new one. `unavailable` evidence never counts as recovery and never advances an episode gap. | 01A, 01F |
+| P2 | **The clinical gate checks evidence.** A `knowledge_version` bump is necessary but not sufficient. The vector and benchmark change must cite a decision-log row with a named reviewer, a date and a linked approval record (issue comment or PR review). CI checks that the cited row exists and that its linked approval resolves. | 01F |
+| P2 | 01G method: **light-plan, 2 phases** (P1 schema + back-fill; P2 behaviour), not "PR then PR". | 01G |
+| P2 | 01J depends on the **specific** #2973 compact cutover children that touch `care_compact_contextual_*` (or an agreed stable interface for those widgets), not on closure of the whole #2973 umbrella. | 01J |
+| P3 | 01A context gathering: production counts (G1) are **optional** and need governance approval (R-019). Synthetic and UAT data are enough for the architecture work to proceed. | 01A |
+
+### 13.5 Owner decisions: reviewer recommendations
+
+These three items need explicit product-owner approval. They are recorded as `CARE-INTELLIGENCE-D-*` rows in
+01A once approved.
+
+| # | Decision | Reviewer recommendation |
+|---|----------|-------------------------|
+| OD-1 | Shared decision authority | **Approve:** record owner, co-parent, household full access (under the existing authority contract), and an active foster where foster-care authority explicitly permits that decision. Permission to log care does **not** grant shared intelligence decisions. Personal hiding is available to anyone who can legitimately see that intelligence. |
+| OD-2 | Legacy feedback migration | **Approve with amended rules:** adopt the personal-feedback store and migration principle under §13.3 (keep ambiguous shared suppression conservatively). |
+| OD-3 | HF-1 authorization correction | **Approve and fast-track:** NFR-6 already requires current-access checks for suggestion evidence and actions. |
+
+### 13.6 Order of work
+
+Create the umbrella and the 12 child issues in **Backlog**, with dependency links and each issue's §8 section plus
+its §13 rows. HF-1, HF-2 and 01A start first. Every later issue gets its own formal review before it becomes
+Ready.
+
