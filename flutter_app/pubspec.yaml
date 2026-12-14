@@ -31,7 +31,7 @@ dependencies:
   posthog_flutter: ^5.39.0
 
   web: any
-  http_parser: any
+  http_parser: 4.1.3
 dev_dependencies:
   flutter_test:
     sdk: flutter
