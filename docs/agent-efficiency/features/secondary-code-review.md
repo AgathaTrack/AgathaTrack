@@ -38,13 +38,13 @@ tags: [babysit, reviews]
 
 | ID | Decision | Status |
 |----|----------|--------|
-| SECONDARY-CODE-REVIEW-D-001 | Phase 0 fixtures sourced from PR #2994 API payloads; malformed 39-char sample SHA called out in programme | Live |
+| SECONDARY-CODE-REVIEW-D-001 | Phase 0 fixtures sourced from PR #2994 API payloads; adapter tests in #3000 | Live |
 | SECONDARY-CODE-REVIEW-D-002 | Codex usage-limit strings classify as `provider-reported-limit`, not confirmed exhaustion ([source comment](https://github.com/openai/codex/issues/26867#issuecomment-4710903783)) | Live |
 | SECONDARY-CODE-REVIEW-D-003 | Patch-id equivalent coverage deferred until rebase-cost evidence | Live |
 | SECONDARY-CODE-REVIEW-D-004 | Waiver via protected workflow / admin-only store — not comment phrase signed by actuator PAT | Live |
-| SECONDARY-CODE-REVIEW-D-005 | Phase 1 adapter tests reject 39-char SHA and parse PR #2994 fixtures (`codex_review_adapter.test.js`) | Live |
-| SECONDARY-CODE-REVIEW-D-006 | Bot-open PR account-connect errors captured (#2999/#3000); classification `provider-authentication-or-account-association-unavailable` | Live |
-| SECONDARY-CODE-REVIEW-D-007 | Status-only Codex clean coverage disabled until live zero-findings contract verified | Live |
+| SECONDARY-CODE-REVIEW-D-005 | Bot-open PR account-connect errors captured (#2999/#3000); classification `provider-authentication-or-account-association-unavailable` | Live |
+| SECONDARY-CODE-REVIEW-D-006 | Status-only Codex clean coverage disabled until live zero-findings contract verified | Live |
+| SECONDARY-CODE-REVIEW-D-007 | Phase 1 adapter tests reject 39-char SHA and parse PR #2994 fixtures (`codex_review_adapter.test.js`) | Live |
 
 ## Evidence
 
