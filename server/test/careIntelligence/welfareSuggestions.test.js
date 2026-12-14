@@ -2,6 +2,7 @@ import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { createApp } from '../../bin/server.js';
 import { handlePetAccessQuery } from '../helpers/petAccessMocks.js';
+import { createTransactionalMockPool } from '../helpers/transactionMockPool.js';
 import {
   isWelfareDedupeSuppressed,
   upsertWelfareSuggestionCandidate,
@@ -139,47 +140,67 @@ describe('Welfare suggestions API', () => {
     welfareRows = [];
     pets = [{ id: 'pet-1', species: 'Dog' }];
 
-    const mockPool = {
-      query: async (sql, params) => {
-        const access = handlePetAccessQuery(sql, params, {
-          userId,
-          ownedPetIds: ['pet-1'],
-        });
-        if (access) return access;
+    const mockPool = createTransactionalMockPool(async (sql, params) => {
+      const access = handlePetAccessQuery(sql, params, {
+        userId,
+        ownedPetIds: ['pet-1'],
+      });
+      if (access) return access;
 
-        if (sql.includes('FROM pets p') && sql.includes('WHERE p.id')) {
-          const pet = pets.find((p) => p.id === params[0]);
-          return { rows: pet ? [pet] : [] };
-        }
+      if (sql.includes('SELECT * FROM pets WHERE id = $1 FOR UPDATE')) {
+        const pet = pets.find((p) => p.id === params[0]);
+        return { rows: pet ? [pet] : [] };
+      }
 
-        if (sql.includes('FROM welfare_suggestions WHERE pet_id = $1 AND status')) {
-          return {
-            rows: welfareRows.filter(
-              (r) => r.pet_id === params[0] && r.status === 'pending',
-            ),
-          };
-        }
+      if (sql.includes('FROM pets p') && sql.includes('WHERE p.id')) {
+        const pet = pets.find((p) => p.id === params[0]);
+        return { rows: pet ? [pet] : [] };
+      }
 
-        if (sql.includes('FROM welfare_suggestions WHERE id = $1')) {
-          const row = welfareRows.find(
-            (r) => r.id === params[0] && r.pet_id === params[1],
-          );
-          return { rows: row ? [row] : [] };
-        }
-
-        if (sql.startsWith('UPDATE welfare_suggestions') && sql.includes('dismissed')) {
-          const id = params[2];
-          const row = welfareRows.find((r) => r.id === id);
-          if (!row) return { rows: [] };
-          row.status = 'dismissed';
-          row.dismissed_until = params[0];
-          row.responded_at = params[1];
-          return { rows: [row] };
-        }
-
+      if (sql.includes('pet_vaccination_records')) {
         return { rows: [] };
-      },
-    };
+      }
+
+      if (sql.includes('UPDATE notifications')
+        || sql.includes('UPDATE care_recommendations') || sql.includes('DELETE FROM care_safeguards')) {
+        return { rows: [] };
+      }
+
+      if (sql.includes('FROM welfare_suggestions WHERE pet_id = $1 AND status')) {
+        return {
+          rows: welfareRows.filter(
+            (r) => r.pet_id === params[0] && r.status === 'pending',
+          ),
+        };
+      }
+
+      if (sql.includes('FROM welfare_suggestions WHERE id = $1')) {
+        const row = welfareRows.find(
+          (r) => r.id === params[0] && r.pet_id === params[1],
+        );
+        return { rows: row ? [row] : [] };
+      }
+
+      if (sql.includes('UPDATE welfare_suggestions') && sql.includes('dismissed')) {
+        const id = params[2];
+        const row = welfareRows.find((r) => r.id === id);
+        if (!row || row.status !== 'pending') return { rows: [] };
+        row.status = 'dismissed';
+        row.dismissed_until = params[0];
+        row.responded_at = params[1];
+        return { rows: [{ ...row }] };
+      }
+
+      if (sql.includes('UPDATE welfare_suggestions') && !sql.includes('dismissed')) {
+        return { rows: [] };
+      }
+
+      if (sql.includes('FROM welfare_suggestions WHERE pet_id')) {
+        return { rows: [...welfareRows] };
+      }
+
+      return { rows: [] };
+    });
 
     app = createApp(mockPool);
   });

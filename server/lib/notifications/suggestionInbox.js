@@ -204,7 +204,7 @@ async function syncRecommendationStatusFromNotification(pool, notification, stat
     await pool.query(
       `UPDATE care_recommendations
        SET status = $1, responded_at = NOW(), updated_at = NOW()
-       WHERE id = $2 AND pet_id = $3`,
+       WHERE id = $2 AND pet_id = $3 AND status = 'pending'`,
       [status, payload.recommendation_id, notification.pet_id],
     );
     return;
@@ -214,7 +214,7 @@ async function syncRecommendationStatusFromNotification(pool, notification, stat
   await pool.query(
     `UPDATE care_recommendations
      SET status = $1, responded_at = NOW(), updated_at = NOW()
-     WHERE pet_id = $2 AND care_family = $3 AND suggestion_key = $4`,
+     WHERE pet_id = $2 AND care_family = $3 AND suggestion_key = $4 AND status = 'pending'`,
     [status, parsed.petId, parsed.careFamily, parsed.suggestionKey],
   );
 }

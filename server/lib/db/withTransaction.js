@@ -29,6 +29,16 @@ function isCheckedOutPoolClient(db) {
   );
 }
 
+/**
+ * Lock a pet row for intelligence / eligibility mutations (shared with profile writes).
+ * @param {import('pg').PoolClient} client
+ * @param {string} petId
+ */
+export async function withPetRowLock(client, petId) {
+  const { lockPetRowForIntelligence } = await import('../careIntelligence/petIntelligenceLock.js');
+  return lockPetRowForIntelligence(client, petId);
+}
+
 export async function withTransaction(pool, fn) {
   if (!pool) {
     throw new Error('withTransaction requires a pool');

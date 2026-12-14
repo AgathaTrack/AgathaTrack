@@ -1,6 +1,8 @@
 import { createHash } from 'crypto';
 import { v4 as uuidv4 } from 'uuid';
 
+import { reconcilePetIntelligenceEligibility } from '../../lib/careIntelligence/reconcileEligibility.js';
+import { runWithLockedPet } from '../../lib/careIntelligence/petIntelligenceLock.js';
 import { accessiblePetSql } from '../../lib/petAccess.js';
 import { weightContextFromPetRow } from './provenance.js';
 import { evaluateWeightSafeguard } from './weightSafeguardEvaluator.js';
@@ -93,11 +95,11 @@ async function loadPetRow(pool, userId, petId) {
 /**
  * Evaluate and upsert active safeguard when criteria met; remove stale active rows.
  */
-export async function syncPetSafeguards(pool, userId, petId) {
-  const pet = await loadPetRow(pool, userId, petId);
-  if (!pet) return null;
+async function syncPetSafeguardsOnLockedPet(db, pet) {
+  const petId = pet.id;
+  await reconcilePetIntelligenceEligibility(db, pet);
 
-  const measurements = await loadWeightMeasurements(pool, petId);
+  const measurements = await loadWeightMeasurements(db, petId);
   const weightContext = weightContextFromPetRow(pet);
   const candidate = evaluateWeightSafeguard({
     pet,
@@ -105,7 +107,7 @@ export async function syncPetSafeguards(pool, userId, petId) {
     weightContext,
   });
 
-  const existingResult = await pool.query(
+  const existingResult = await db.query(
     `SELECT * FROM care_safeguards WHERE pet_id = $1`,
     [petId],
   );
@@ -114,7 +116,7 @@ export async function syncPetSafeguards(pool, userId, petId) {
   );
 
   if (!candidate) {
-    await pool.query(
+    await db.query(
       `DELETE FROM care_safeguards WHERE pet_id = $1 AND status = 'active'`,
       [petId],
     );
@@ -134,7 +136,7 @@ export async function syncPetSafeguards(pool, userId, petId) {
       if (!shouldResurfaceDismissedWeightSafeguard(dismissedBucket, candidateBucket)) {
         return [];
       }
-      const reactivated = await pool.query(
+      const reactivated = await db.query(
         `UPDATE care_safeguards
          SET status = 'active',
              dismissed_at = NULL,
@@ -153,7 +155,7 @@ export async function syncPetSafeguards(pool, userId, petId) {
       );
       return [reactivated.rows[0]];
     }
-    const updated = await pool.query(
+    const updated = await db.query(
       `UPDATE care_safeguards
        SET evidence_json = $1::jsonb,
            policy_version = $2,
@@ -172,7 +174,7 @@ export async function syncPetSafeguards(pool, userId, petId) {
   }
 
   const id = uuidv4();
-  const inserted = await pool.query(
+  const inserted = await db.query(
     `INSERT INTO care_safeguards (
        id, pet_id, safeguard_type, safeguard_key, status,
        policy_version, copy_key, evidence_json
@@ -195,6 +197,19 @@ export async function syncPetSafeguards(pool, userId, petId) {
     ],
   );
   return [inserted.rows[0]];
+}
+
+export async function syncPetSafeguards(pool, userId, petId) {
+  const pet = await loadPetRow(pool, userId, petId);
+  if (!pet) return null;
+
+  const { pet: lockedPet, result } = await runWithLockedPet(
+    pool,
+    petId,
+    async (db, locked) => syncPetSafeguardsOnLockedPet(db, locked),
+  );
+  if (!lockedPet) return null;
+  return result;
 }
 
 export async function listActiveSafeguards(pool, userId, petId) {

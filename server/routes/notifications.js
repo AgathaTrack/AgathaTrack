@@ -16,6 +16,7 @@ import {
   markSuggestionsSeen,
   SUGGESTION_INBOX_ACTIVE_WHERE,
 } from './notifications/suggestionInbox.js';
+import { reconcileIneligibleIntelligenceForUserInbox } from '../lib/careIntelligence/reconcileEligibility.js';
 import {
   getNotificationPreferences,
   patchNotificationPreferences,
@@ -69,6 +70,7 @@ export default function notificationsRoutes(pool) {
     const userId = extractUserId(req);
     if (!userId) return res.status(401).json({ error: 'Unauthorized' });
     try {
+      await reconcileIneligibleIntelligenceForUserInbox(pool, userId);
       const petId = (req.query.pet_id || '').trim() || null;
       const params = [userId];
       let petFilter = '';
@@ -91,6 +93,7 @@ export default function notificationsRoutes(pool) {
     const userId = extractUserId(req);
     if (!userId) return res.status(401).json({ error: 'Unauthorized' });
     try {
+      await reconcileIneligibleIntelligenceForUserInbox(pool, userId);
       const petId = (req.query.pet_id || '').trim() || null;
       const params = [userId];
       let petFilter = '';
@@ -127,6 +130,7 @@ export default function notificationsRoutes(pool) {
     const userId = extractUserId(req);
     if (!userId) return res.status(401).json({ error: 'Unauthorized' });
     try {
+      await reconcileIneligibleIntelligenceForUserInbox(pool, userId);
       const result = await pool.query(
         `SELECT COUNT(*) as count FROM notifications WHERE user_id = $1 AND ${NOTIFICATION_INBOX_ACTIVE_WHERE} AND (is_read = false OR (is_read IS NULL AND read = false))`,
         [userId]

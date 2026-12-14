@@ -1,10 +1,12 @@
 import {
+  isPetEligibleForIntelligenceRule,
+  ELIGIBILITY_RULE,
+} from '../../lib/careIntelligence/eligibility.js';
+import {
   ENGINE_VERSION,
   KNOWLEDGE_VERSION,
   SUGGESTION_CATALOG,
-  SUPPORTED_SPECIES,
   monthsBetween,
-  normalizeSpecies,
   todayCalendarDate,
 } from './shared.js';
 import {
@@ -55,8 +57,7 @@ export function evaluateCareRecommendationCandidates({
   existingRecommendations,
   now = new Date(),
 }) {
-  const species = normalizeSpecies(pet.species);
-  if (!SUPPORTED_SPECIES.has(species)) {
+  if (!isPetEligibleForIntelligenceRule(pet, ELIGIBILITY_RULE.RHYTHM)) {
     return [];
   }
 

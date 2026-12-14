@@ -53,6 +53,12 @@ export function registerWelfareSuggestionRoutes(router, pool) {
       if (result.error === 'primary_outcome_required') {
         return res.status(400).json({ error: 'primary_outcome is required for complete' });
       }
+      if (result.error === 'invalid_primary_outcome') {
+        return res.status(400).json({ error: 'Invalid primary outcome' });
+      }
+      if (result.status === 409 && result.error) {
+        return res.status(409).json({ error: result.error });
+      }
       logAuditEventSafe(pool, {
         actorUserId: userId,
         action: `welfare_suggestion.${action}`,

@@ -25,6 +25,7 @@ import {
   validateManagementContext,
   validateReferenceAuthority,
 } from '../careIntelligence/provenance.js';
+import { reconcilePetIntelligenceEligibility } from '../careIntelligence/reconcileEligibility.js';
 import { petRowToMap, userInOrg } from './petPresentation.js';
 import { applyPetWeightFromPayload, rejectInvalidPetWeight } from './petWeightWriteHelpers.js';
 import {
@@ -170,7 +171,9 @@ export async function createPet(pool, userId, body, req) {
       req,
     });
     const refreshed = await db.query('SELECT * FROM pets WHERE id = $1', [pet.id]);
-    return { pet: refreshed.rows[0] || pet };
+    const savedPet = refreshed.rows[0] || pet;
+    await reconcilePetIntelligenceEligibility(db, savedPet);
+    return { pet: savedPet };
   });
   if (syncedPet.conflict) {
     return { error: 'Pet id already in use', status: 409 };
@@ -319,7 +322,9 @@ export async function updatePet(pool, userId, petId, body, req) {
       req,
     });
     const refreshed = await db.query('SELECT * FROM pets WHERE id = $1', [petId]);
-    return refreshed.rows[0] || pet;
+    const savedPet = refreshed.rows[0] || pet;
+    await reconcilePetIntelligenceEligibility(db, savedPet);
+    return savedPet;
   });
   if (!syncedPet) {
     return { error: 'Pet not found', status: 404 };

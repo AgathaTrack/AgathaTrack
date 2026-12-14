@@ -1,7 +1,7 @@
 import { evaluateS2WeightTrend } from '../../lib/suggestions/s2WeightTrend.js';
 
 describe('evaluateS2WeightTrend', () => {
-  const pet = { id: 'p1', name: 'Luna', passed_away: false };
+  const pet = { id: 'p1', name: 'Luna', species: 'dog', passed_away: false };
 
   it('detects upward trend above threshold', () => {
     const now = new Date('2026-10-01');

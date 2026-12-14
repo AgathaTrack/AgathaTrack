@@ -2,6 +2,7 @@ import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { createApp } from '../../bin/server.js';
 import { handlePetAccessQuery } from '../helpers/petAccessMocks.js';
+import { createTransactionalMockPool } from '../helpers/transactionMockPool.js';
 import { evaluateWeightSafeguard } from '../../routes/careIntelligence/weightSafeguardEvaluator.js';
 import { weightContextFromPetRow } from '../../lib/careIntelligence/provenance.js';
 import {
@@ -27,7 +28,7 @@ const decliningSeries = [
 describe('weightSafeguardEvaluator', () => {
   it('surfaces weight trend down safeguard when review relevant', () => {
     const result = evaluateWeightSafeguard({
-      pet: { id: 'pet-1', date_of_birth: '2018-01-01' },
+      pet: { id: 'pet-1', species: 'dog', date_of_birth: '2018-01-01' },
       measurements: decliningSeries,
       weightContext: {
         management_context: 'none',
@@ -217,17 +218,27 @@ describe('Care safeguards API', () => {
       weight_reference_value: null,
     }];
 
-    const mockPool = {
-      query: async (sql, params) => {
+    const mockPool = createTransactionalMockPool(async (sql, params) => {
         const access = handlePetAccessQuery(sql, params, {
           userId,
           ownedPetIds: ['pet-1'],
         });
         if (access) return access;
 
+        if (sql.includes('SELECT * FROM pets WHERE id = $1 FOR UPDATE')) {
+          const pet = pets.find((p) => p.id === params[0]);
+          return { rows: pet ? [pet] : [] };
+        }
+
         if (sql.includes('FROM pets p') && sql.includes('WHERE p.id')) {
           const pet = pets.find((p) => p.id === params[0]);
           return { rows: pet ? [pet] : [] };
+        }
+
+        if (sql.includes('UPDATE welfare_suggestions')
+          || sql.includes('UPDATE care_recommendations')
+          || sql.includes('UPDATE notifications')) {
+          return { rows: [] };
         }
 
         if (sql.includes('FROM weight_entries') && sql.includes('WHERE pet_id')) {
@@ -319,8 +330,7 @@ describe('Care safeguards API', () => {
         }
 
         return { rows: [] };
-      },
-    };
+      });
 
     app = createApp(mockPool);
   });

@@ -1,4 +1,7 @@
-import { speciesSupportsVaccinationWelfare } from '../../../lib/pets/speciesVaccination.js';
+import {
+  ELIGIBILITY_RULE,
+  isPetEligibleForIntelligenceRule,
+} from '../../../lib/careIntelligence/eligibility.js';
 
 export const VACCINATION_WELFARE_SUBJECT_KEY = 'vaccination_welfare';
 export const VACCINATION_WELFARE_ENGINE_VERSION = '1.0.0';
@@ -18,8 +21,7 @@ export function vaccinationWelfareDedupeKey(petId) {
  */
 export function evaluateVaccinationWelfare(pet, context = {}) {
   if (!pet || !pet.id) return null;
-  if (pet.passed_away) return null;
-  if (!speciesSupportsVaccinationWelfare(pet.species)) return null;
+  if (!isPetEligibleForIntelligenceRule(pet, ELIGIBILITY_RULE.VACCINATION_WELFARE)) return null;
 
   const summary = context.vaccinationSummary;
   if (!summary || typeof summary.record_count !== 'number') {
