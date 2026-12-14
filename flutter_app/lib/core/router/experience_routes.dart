@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/experience/experience.dart';
 import '../../features/people/people.dart';
 import 'away_routes.dart';
+import 'care_first_compact_navigation.dart';
 import 'share_pet_route_args.dart';
 import '../../features/sharing/sharing.dart';
 import '../../features/pet_tags/pet_tags.dart';
@@ -72,6 +73,8 @@ List<RouteBase> buildExperienceRoutes() {
         GoRoute(
           path: '/pc/home',
           name: 'petCareHome',
+          redirect: (context, state) =>
+              redirectPetCareHomeForCareFirstCompact(context),
           builder: (context, state) => const PetCareHomeScreen(),
         ),
         GoRoute(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/config/care_first_compact_flag.dart';
 import '../../../../core/router/shell_return_navigation.dart';
 import '../../../../core/widgets/app_logo_title.dart';
 import '../../../../core/widgets/shell_notification_bell.dart';
@@ -50,23 +51,34 @@ class ExperienceShellScaffold extends ConsumerWidget {
 
   static const _toolbarHeight = 64.0;
 
-  bool _isRoot() {
+  bool _isRoot({required bool careFirstCompactShell}) {
     if (experience == AppExperience.petCare &&
-        PetCarePrimaryDestinations.isPrimarySectionRoot(currentLocation)) {
+        PetCarePrimaryDestinations.isPrimarySectionRoot(
+          currentLocation,
+          careFirstCompact: careFirstCompactShell,
+        )) {
       return true;
     }
     return DrawerMenuConfig.sectionRootPaths.contains(currentLocation);
   }
 
-  String _sectionRoot() => AppExperience.petCare.homePath();
+  String _sectionRoot({required bool careFirstCompactShell}) {
+    if (careFirstCompactShell) return '/pc/events';
+    return AppExperience.petCare.homePath();
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final shellTheme = themeForAppExperience(theme, AppExperience.petCare);
-    final isRoot = _isRoot();
     final viewportWidth = MediaQuery.sizeOf(context).width;
+    final careFirstCompactShell =
+        PetCarePrimaryDestinations.usesCareFirstCompactShell(
+          flagEnabled: ref.watch(careFirstCompactEnabledProvider),
+          width: viewportWidth,
+        );
+    final isRoot = _isRoot(careFirstCompactShell: careFirstCompactShell);
     final usesPetCarePrimaryNavigation = PetCarePrimaryDestinations.isCompact(
       viewportWidth,
     );
@@ -142,7 +154,10 @@ class ExperienceShellScaffold extends ConsumerWidget {
                   key: backButtonKey ?? const Key('experience_back_button'),
                   icon: const Icon(Icons.arrow_back),
                   tooltip: l.goBack,
-                  onPressed: () => _onBack(context),
+                  onPressed: () => _onBack(
+                    context,
+                    careFirstCompactShell: careFirstCompactShell,
+                  ),
                 )
               : null)
         : _buildCompactShellLeading(context: context, l: l, isRoot: isRoot);
@@ -239,7 +254,7 @@ class ExperienceShellScaffold extends ConsumerWidget {
     ];
   }
 
-  void _onBack(BuildContext context) {
+  void _onBack(BuildContext context, {required bool careFirstCompactShell}) {
     if (onBackPressed != null) {
       onBackPressed!();
       return;
@@ -249,7 +264,9 @@ class ExperienceShellScaffold extends ConsumerWidget {
       context,
       backPath: backPath,
       returnTo: returnTo,
-      defaultPath: backPath ?? _sectionRoot(),
+      defaultPath:
+          backPath ??
+          _sectionRoot(careFirstCompactShell: careFirstCompactShell),
       forceBackPath: forceBackPath,
     );
   }
@@ -267,7 +284,16 @@ class ExperienceShellScaffold extends ConsumerWidget {
       key: backButtonKey ?? const Key('experience_back_button'),
       icon: const Icon(Icons.arrow_back),
       tooltip: l.goBack,
-      onPressed: () => _onBack(context),
+      onPressed: () {
+        final width = MediaQuery.sizeOf(context).width;
+        final shell = PetCarePrimaryDestinations.usesCareFirstCompactShell(
+          flagEnabled: ProviderScope.containerOf(
+            context,
+          ).read(careFirstCompactEnabledProvider),
+          width: width,
+        );
+        _onBack(context, careFirstCompactShell: shell);
+      },
     );
   }
 }

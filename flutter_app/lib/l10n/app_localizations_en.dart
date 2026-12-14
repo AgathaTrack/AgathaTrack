@@ -1500,6 +1500,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get careNavLabelShort => 'Care';
 
   @override
+  String get awayNavLabel => 'Away plans';
+
+  @override
+  String get awayNavLabelShort => 'Away';
+
+  @override
   String get peopleNavLabel => 'Contacts';
 
   @override

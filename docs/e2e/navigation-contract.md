@@ -70,6 +70,23 @@ Full map: [Pet Care domain README — Wire and code map](/docs/domains/pet_care/
 
 ## Pet Care compact bottom nav (D-v4-1)
 
+### Care-first pilot (`CARE_FIRST_COMPACT=true`, D-v4-1 amendment)
+
+Compile-time flag `CARE_FIRST_COMPACT` (default off; see `care_first_compact_flag.dart`). Below **600px** with the flag on, the bottom bar has **four** roots (replaces the five-tab table below). Pilot E2E builds pass `--dart-define=CARE_FIRST_COMPACT=true` in `scripts/ci/build-flutter-web.sh` or local `flutter build web`.
+
+| Tab label (EN) | Tab label (FR) | Route | Semantics identifier | Ready locator |
+|----------------|----------------|-------|----------------------|---------------|
+| Care | Soins | `/pc/events` | `pet_care_nav_care` | `HealthDashboardPage.expectLoaded()` |
+| Away | Absence | `/pc/away` | `pet_care_nav_away` | `Key('planned_absence_hub_*')` / away hub title |
+| Contacts | Contacts | `/pc/people` | `pet_care_nav_people` | People hub ready |
+| Account | Compte | `/account` | `pet_care_nav_account` | Account section rows |
+
+**Launch:** normal post-login and `/pc/home` redirect to `/pc/events` (Care on All) at compact widths with the flag on. Explicit deep links and `returnTo` are unchanged. **≥600px** or flag off keeps the five-tab shell and `/pc/home` dashboard.
+
+Page object: `openBottomNavTab('Care'|'Away'|'Contacts'|'Account')` via `pet_care_nav_*` identifiers.
+
+### Default compact shell (flag off)
+
 Viewport **&lt;600px** exposes the five-tab bottom bar (`Key('guardian_bottom_navigation')` until renamed) on all Pet Care workspace routes.
 
 | Tab label (EN) | Tab label (FR) | Route | Ready locator |

@@ -659,6 +659,8 @@
   "dashboardNavLabelShort": "Home",
   "careNavLabel": "Care",
   "careNavLabelShort": "Care",
+  "awayNavLabel": "Away plans",
+  "awayNavLabelShort": "Away",
   "peopleNavLabel": "Contacts",
   "peopleNavLabelShort": "Contacts",
   "petsNavLabelShort": "Pets",
