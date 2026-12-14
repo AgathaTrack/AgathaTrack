@@ -4,6 +4,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 export PATH="/opt/flutter/bin:$PATH"
+export E2E_BYPASS_ALLOWED="${E2E_BYPASS_ALLOWED:-true}"
+export E2E_BYPASS_TOKEN="${E2E_BYPASS_TOKEN:-local-care-first-pilot-e2e}"
 
 echo "==> PostgreSQL"
 sudo pg_ctlcluster 16 main start 2>/dev/null || true
@@ -26,6 +28,7 @@ run_suite() {
   echo "==> Starting server for ${label}"
   cd "$ROOT/server"
   export PGUSER=user PGPASSWORD=password PGHOST=localhost PGPORT=5432 PGDATABASE=agatha_db E2E=1
+  export E2E_BYPASS_ALLOWED E2E_BYPASS_TOKEN
   if fuser 3000/tcp >/dev/null 2>&1; then
     fuser -k 3000/tcp 2>/dev/null || true
     sleep 2
@@ -36,8 +39,11 @@ run_suite() {
 
   echo "==> Playwright (${label})"
   cd "$ROOT/e2e"
-  E2E_BASE_URL="${E2E_BASE_URL:-http://localhost:3000}" \
+  E2E=1 \
+    E2E_BASE_URL="${E2E_BASE_URL:-http://localhost:3000}" \
     E2E_CARE_FIRST_COMPACT="$flag" \
+    E2E_BYPASS_ALLOWED="$E2E_BYPASS_ALLOWED" \
+    E2E_BYPASS_TOKEN="$E2E_BYPASS_TOKEN" \
     npx playwright test --grep @care-first-pilot || {
       kill "$pid" 2>/dev/null || true
       return 1

@@ -509,6 +509,11 @@
     "CFJ-05 — dock report picker and record weight flows open": "P1",
     "CFJ-06 — Manage pets, share pet, and passed-away section": "P1",
     "CSR-599 — compact width shell roots match build flag": "P1",
-    "CSR-home — legacy /pc/home respects flag redirect": "P1"
+    "CSR-home — legacy /pc/home respects flag redirect": "P1",
+    "CFS-01 — all-clear state is distinct from overdue": "P1",
+    "CFS-04 — filtered empty offers working reset": "P1",
+    "CFR-01 — browser Back restores Poppy scope, filters and scroll": "P1",
+    "CFI-01 — Account Manage pets, tags, bulk share and passed-away access": "P1",
+    "CSR-600 — rail shell at medium width keeps five destinations in both flag modes": "P1"
   }
 }
