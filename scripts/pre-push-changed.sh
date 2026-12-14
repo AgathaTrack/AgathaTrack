@@ -214,11 +214,12 @@ run_governance() {
   node --test scripts/ci/flutter-shards.test.mjs scripts/ci/flutter-shard-runner.test.mjs
   node --test scripts/ci/detect-deploy-package-changed.test.js
   node scripts/check_cursor_fast_model_ban.js
+  node scripts/check_secondary_review_config.js
   node --test scripts/lib/agent_usage_report_lib.test.js scripts/lib/agent_usage_report_window.test.js scripts/lib/agent_usage_report_comparison.test.js
   node scripts/check_skill_frontmatter.js
   node scripts/check_delivery_issue_skill.js
   node --test scripts/check_babysit_skill_family.test.js
-  node --test scripts/babysit_pr_reviews.test.js scripts/ccr_gh_shim.test.js scripts/pr_review_request.test.js scripts/lib/pr_review_request_lib.test.js
+  node --test scripts/babysit_pr_reviews.test.js scripts/ccr_gh_shim.test.js scripts/pr_review_request.test.js scripts/lib/pr_review_request_lib.test.js scripts/codex_review_adapter.test.js scripts/secondary_review_eval.test.js scripts/check_secondary_review_config.test.js
   node scripts/validate_openapi.js
   node --test scripts/validate_openapi.test.js
   run_prepush_gate eslint

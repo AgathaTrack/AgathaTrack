@@ -260,7 +260,7 @@ Copilot does not start (threads marked `cursor-pr-review`, reported as `reviewer
 | Command | Use | Exit |
 |---------|-----|------|
 | `wait --pr <url>` | Before triage — polls until no Copilot or Cursor-fallback review is in progress (a PR younger than 3 min counts as awaiting the Copilot request) | `0` ready · `3` a review still pending at the timeout (default 15 min; 25 min while the Cursor fallback is pending) — threads listed are triageable · `1` error |
-| `gate --pr <url>` | Merge gate — `wait`, then require no unresolved threads (`mergeReady`) | `0` merge-ready · `2` unresolved threads → triage · `3` a review still pending at the timeout, nothing unresolved · `1` error |
+| `gate --pr <url>` | Merge gate — `wait`, then require no unresolved threads (`mergeReady`) and secondary review when enabled (`secondary` in JSON; default `mode: off`) | `0` merge-ready · `2` unresolved threads → triage · `3` a review still pending at the timeout, nothing unresolved · `4` secondary does not cover head · `5` secondary blocked · `1` error |
 | `collect --pr <url>` | One snapshot (no waiting) | `0` · `1` error |
 
 Every review-thread page is read. A fetch or GraphQL error exits `1` and is never “no threads”: fix the error (identity, network) before continuing.

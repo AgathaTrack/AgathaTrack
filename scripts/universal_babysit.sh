@@ -314,8 +314,9 @@ sync_base() {
 collect_and_triage() {
   echo -e "${YELLOW}Collecting review threads...${NC}"
   
-  # gate waits for an in-progress Copilot review. Exit 0 = nothing unresolved; 2 = threads to triage;
-  # 3 = Copilot still pending at the timeout with nothing unresolved (Copilot unavailable); 1 = error
+  # gate waits for an in-progress Copilot review. Exit 0 = nothing unresolved + secondary ok; 2 = threads to triage;
+  # 3 = Copilot still pending at the timeout with nothing unresolved (Copilot unavailable);
+  # 4 = secondary review does not cover head; 5 = secondary blocked; 1 = error
   local collect_output gate_status=0
   collect_output=$(node "$REPO_ROOT/scripts/babysit_pr_reviews.js" gate --pr "$PR_NUMBER") || gate_status=$?
   
@@ -327,6 +328,14 @@ collect_and_triage() {
     3)
       echo -e "  ${YELLOW}Copilot review did not finish before the timeout; no unresolved threads — proceeding (Copilot unavailable)${NC}"
       return 0
+      ;;
+    4)
+      echo -e "  ${RED}Secondary review does not cover PR head (exit 4)${NC}"
+      return 1
+      ;;
+    5)
+      echo -e "  ${RED}Secondary review blocked (exit 5)${NC}"
+      return 1
       ;;
     2) ;;
     *)
@@ -793,11 +802,23 @@ merge_coordinated() {
     esac
   done
 
-  # 3. Review gate on the same revision. Exit 0 or 3 (Copilot unavailable with nothing unresolved) passes.
+  # 3. Review gate on the same revision. Exit 0 or 3 (Copilot unavailable with nothing unresolved) passes; 4/5 fail.
   gate_rc=0
   node "$REPO_ROOT/scripts/babysit_pr_reviews.js" gate --pr "$PR_NUMBER" >/dev/null || gate_rc=$?
   case "$gate_rc" in
     0 | 3) ;;
+    4)
+      echo -e "${YELLOW}  secondary review pending or stale for head; lease released${NC}"
+      release_lease_if_owned
+      merge_outcome secondary_review_pending secondary_review_pending "$expect_sha"
+      return "$MERGE_RETURN_REMEDIATE"
+      ;;
+    5)
+      echo -e "${RED}  secondary review blocked; lease released${NC}"
+      release_lease_if_owned
+      merge_outcome secondary_review_blocked secondary_review_blocked "$expect_sha"
+      return 1
+      ;;
     2)
       echo -e "${YELLOW}  unresolved review threads; lease released, back to triage${NC}"
       release_lease_if_owned
