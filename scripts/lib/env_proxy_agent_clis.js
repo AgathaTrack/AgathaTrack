@@ -12,6 +12,7 @@ const GITHUB_REQUIRE = /require\s*\([^)]*(?:github-project-lib|execute_plan_gith
  * docs/engineering/cursor-cloud-environment.md.
  */
 const AGENT_INVOKED_FETCH_CLIS = [
+  'scripts/ensure_pipeline_v2_scope.js',
   'scripts/github_issue_workflow.js',
   'scripts/execute_plan_runtime.js',
   'scripts/pipeline_verdict.js',

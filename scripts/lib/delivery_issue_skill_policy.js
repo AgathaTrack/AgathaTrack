@@ -29,6 +29,8 @@ const CURSOR_MARKERS = [
   'engine-launched run implements',
   'must not** open a delivery PR',
   'progress.duplicate-delivery',
+  'ensure_pipeline_v2_scope.js',
+  'PIPE-V2-D-DELIVER-007',
 ];
 
 /** The skill must point at policy, not copy the base-branch driver table. */

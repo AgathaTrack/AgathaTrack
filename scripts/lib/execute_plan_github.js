@@ -285,6 +285,8 @@ function createGitHubClient(opts) {
     createComment: (n, body) => rest('POST', `/issues/${n}/comments`, { body: { body } }),
     updateComment: (id, body) => rest('PATCH', `/issues/comments/${id}`, { body: { body } }),
     addLabels: (n, labels) => rest('POST', `/issues/${n}/labels`, { body: { labels } }),
+    getActionsVariable: (name) =>
+      rest('GET', `/actions/variables/${enc(name)}`, { nullOn404: true }),
     async ensureLabel(name, { color = 'FEF2C0', description = 'Execute-plan owner drill hold' } = {}) {
       const existing = await rest('GET', `/labels/${enc(name)}`, { nullOn404: true });
       if (existing) return existing;

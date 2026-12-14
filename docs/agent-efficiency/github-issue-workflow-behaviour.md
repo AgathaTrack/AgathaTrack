@@ -239,7 +239,7 @@ Grammar and helpers: `scripts/issue_pipeline_v2_ship_lease.js`. The orchestrator
 
 Pipeline agent skills and remedial scripts (including `scripts/e2e_debug_status.mjs` claim/release) use these instead of `gh issue edit --add-label` / `--remove-label`, which can rewrite the issue body.
 
-**Claim order.** `delivery-issue`, `light-plan`, `ship-issue`, and babysit-plus issue claims call `start-work` first. Delivery and light-plan call `check_duplicate_open_pr.js` immediately before opening a PR (pass `--force --reason` only when intentionally overriding).
+**Claim order.** `delivery-issue`, `light-plan`, `ship-issue`, and babysit-plus issue claims call `start-work` first. **`/delivery-issue` §Intake** then runs `ensure_pipeline_v2_scope.js` when `ISSUE_PIPELINE_V2_LABEL` is configured (PIPE-V2-D-DELIVER-007). Delivery and light-plan call `check_duplicate_open_pr.js` immediately before opening a PR (pass `--force --reason` only when intentionally overriding).
 
 **Retired labels (may still appear on old issues):** **`in-prod`** — PIPE-AAT-D-016: not added on the v2 Done path. **`AAT-progress` / `AAT-passed` / `AAT-failed`** — PIPE-AAT-D-015: not written by the pipeline CLI. Acceptance state is the org **`Acceptance`** field; the verdict record is the `<!-- v2:aat … -->` marker on the agent comment ([github-labels.md](./github-labels.md) §Agent acceptance).
 

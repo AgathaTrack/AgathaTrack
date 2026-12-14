@@ -13,7 +13,7 @@ disable-model-invocation: true
 ## Preconditions
 
 - Org **`Stage`** is **Ready** (or **In progress** for `continue delivery #n`).
-- Pawpet board; `ISSUE_PIPELINE_V2` on; not `manual-only`.
+- Pawpet board; `ISSUE_PIPELINE_V2` on; not `manual-only`. When the repo sets **`ISSUE_PIPELINE_V2_LABEL`**, the issue must carry that label before deliver wakes and **`finish-work`**, or engine ticks only **plan** (`pipeline_v2_planned`) and legacy handlers may own **`Stage`** (`v2Owns` in `.github/scripts/pipeline-v2-owner.js`).
 - **`Method:`** from **`## Delivery plan`** when present (`PR`, `light-plan`, `execute-plan`); absent section or line defaults to **`PR`** (same as `deliveryMethod()`).
 - Umbrella (sub-issues): report blockers; do not delegate on the parent (PIPE-UMB-D-001). Child slices deliver on **sub-issues** only; the parent's last direct delivery is its own consolidation PR (e.g. S14 on #2717). The orchestrator **supervises** open child PRs (`Refs #parent` + `Refs #child`); do **not** resume engine delivery on the parent while child pipeline PRs are open (`progress.umbrella-child-delivery`). Do **not** open a second **direct** parent delivery PR (only `Refs #parent` with no child ref) — that competes with child drivers and may set `progress.duplicate-delivery` (D1, D6).
 
@@ -21,9 +21,10 @@ disable-model-invocation: true
 
 1. `node scripts/github_issue_workflow.js start-work --issue <n> --body "…"` (pass `--lease-id` when continuing a `/ship-issue` child delivery; `--force --reason` only to override a stale holder). Exit `2` means another session still holds the issue — do not proceed without override.
 2. If **`analyse-only`** is present, remove it and comment that delivery is starting (owner act, PIPE-V2-D-DELIVER-002).
-3. Add **`delivery-issue`** (owner-invoked only — engine relaunches never set this).
-4. `node scripts/issue_pipeline_wake.js --issue <n> --mission deliver --live`
-5. Remove **`delivery-issue`** at **Done** or a human hold (not at In Main).
+3. **Pipeline scope (owner act, PIPE-V2-D-DELIVER-007)** — run `node scripts/ensure_pipeline_v2_scope.js --issue <n>` before the deliver wake. The script reads `ISSUE_PIPELINE_V2_LABEL` from the environment when set, otherwise the repo Actions variable; when the variable is unset or empty (whole-board cutover), it exits successfully with no label change. When configured, it adds the scope label if missing and posts one enrollment comment. Do **not** remove the scope label at Done.
+4. Add **`delivery-issue`** (owner-invoked only — engine relaunches never set this).
+5. `node scripts/issue_pipeline_wake.js --issue <n> --mission deliver --live`
+6. Remove **`delivery-issue`** at **Done** or a human hold (not at In Main).
 
 ## Method router (read skills; do not restate)
 
@@ -80,7 +81,7 @@ Do not wake `acceptance` or `release` missions. Subscribe to issue comments and 
 
 ## DoD before `finish-work`
 
-Tick delivery DoD, no open linked `Refs` PRs, merge to `main` when code required, `## Docs` on behaviour PRs, self-review on issue or release PR. Use `finish-work --pr <n>` so the engine records the delivery PR (`v2:delivered`).
+Re-run `node scripts/ensure_pipeline_v2_scope.js --issue <n>` if intake skipped step 3 or the scope label was removed mid-delivery. Then tick delivery DoD, no open linked `Refs` PRs, merge to `main` when code required, `## Docs` on behaviour PRs, self-review on issue or release PR. Use `finish-work --pr <n>` so the engine records the delivery PR (`v2:delivered`).
 
 ## Stop
 
