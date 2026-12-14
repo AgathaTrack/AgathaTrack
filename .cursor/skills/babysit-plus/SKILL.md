@@ -245,6 +245,7 @@ gh pr view <url> --json state,mergedAt,mergeCommit
 | `3` | Copilot still pending after the timeout, nothing unresolved → §0b step 4 comment, then merge |
 | `4` | Secondary review does not cover head → request/wait (`secondary-review-requested` label when enabled), never merge |
 | `5` | Secondary blocked (budget, providers, invalid waiver) → escalate; never merge |
+| `6` | Copilot quiescence — merge blocked until publication window elapses; triage threads; poll or retry `gate` (not exit `3`) |
 | `1` | Script error → fix and re-run; never merge on an error |
 
 Verify merge commit is ancestor of `origin/<base_branch>` before execute-plan advances to the next phase.

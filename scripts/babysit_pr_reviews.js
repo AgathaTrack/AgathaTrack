@@ -16,6 +16,7 @@ const { setTimeout: sleepMs } = require('timers/promises');
 const { parseFlags } = require('./lib/github_issue_workflow_lib');
 const {
   assessCopilotStatus,
+  assessCopilotQuiescence,
   buildCollectReport,
   normalizeReviewThreads,
   parsePrRef,
@@ -68,7 +69,7 @@ Outputs JSON with Copilot and Cursor-fallback status and unresolved review threa
   wait     poll until no automated review is in progress; exit 0, or 3 when one is still pending at the timeout.
   gate     wait, then exit 0 when mergeReady and secondary satisfied; 2 when unresolved threads remain;
            3 when an automated review is still pending at the timeout and nothing is unresolved;
-           4 when secondary review does not cover head; 5 when secondary blocked.
+           4 when secondary review does not cover head; 5 when secondary blocked; 6 Copilot quiescence (merge blocked).
 Fetch or GraphQL failures exit 1 — never read them as "no threads".`);
   process.exit(EXIT_ERROR);
 }
@@ -114,15 +115,23 @@ function fetchReviewSnapshot(pr, { timedOut = false } = {}) {
   const reviewComments = ghPaginated(`repos/${repoSlug}/pulls/${number}/comments`);
   const issueComments = ghPaginated(`repos/${repoSlug}/issues/${number}/comments`);
   const cursor = assessCursorReviewStatus({ issueComments, reviews, reviewComments });
+  const requestedReviewers = pull.requested_reviewers || [];
+  const copilot = assessCopilotStatus({
+    reviews,
+    reviewComments,
+    requestedReviewers,
+    createdAt: pull.created_at,
+  });
+  const copilotQuiescence = assessCopilotQuiescence({
+    reviews,
+    requestedReviewers,
+    copilotState: copilot.state,
+  });
 
   const report = buildCollectReport({
     prNumber: number,
-    copilot: assessCopilotStatus({
-      reviews,
-      reviewComments,
-      requestedReviewers: pull.requested_reviewers || [],
-      createdAt: pull.created_at,
-    }),
+    copilot,
+    copilotQuiescence,
     cursor,
     threads: normalizeReviewThreads(fetchReviewThreads(pr), { cursorLogin: cursor.reviewerLogin }),
     timedOut,

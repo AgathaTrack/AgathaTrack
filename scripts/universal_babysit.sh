@@ -316,7 +316,8 @@ collect_and_triage() {
   
   # gate waits for an in-progress Copilot review. Exit 0 = nothing unresolved + secondary ok; 2 = threads to triage;
   # 3 = Copilot still pending at the timeout with nothing unresolved (Copilot unavailable);
-  # 4 = secondary review does not cover head; 5 = secondary blocked; 1 = error
+  # 4 = secondary review does not cover head; 5 = secondary blocked; 6 = Copilot quiescence (merge blocked, triage ok);
+  # 1 = error
   local collect_output gate_status=0
   collect_output=$(node "$REPO_ROOT/scripts/babysit_pr_reviews.js" gate --pr "$PR_NUMBER") || gate_status=$?
   
@@ -337,7 +338,11 @@ collect_and_triage() {
       echo -e "  ${RED}Secondary review blocked (exit 5)${NC}"
       return 1
       ;;
-    2) ;;
+    2|6)
+      if [[ $gate_status -eq 6 ]]; then
+        echo -e "  ${YELLOW}Copilot quiescence — triage threads; merge blocked until publication window elapses${NC}"
+      fi
+      ;;
     *)
       echo -e "  ${RED}Review collection failed — not merge-ready${NC}"
       rm -f "/tmp/review_threads_$PR_NUMBER.json"
@@ -803,8 +808,25 @@ merge_coordinated() {
   done
 
   # 3. Review gate on the same revision. Exit 0 or 3 (Copilot unavailable with nothing unresolved) passes; 4/5 fail.
+  # Exit 6 (Copilot quiescence) polls until clear — not bypassable as unavailable (3).
   gate_rc=0
-  node "$REPO_ROOT/scripts/babysit_pr_reviews.js" gate --pr "$PR_NUMBER" >/dev/null || gate_rc=$?
+  quiescence_polls=0
+  while true; do
+    gate_rc=0
+    node "$REPO_ROOT/scripts/babysit_pr_reviews.js" gate --pr "$PR_NUMBER" >/dev/null || gate_rc=$?
+    if [[ $gate_rc -ne 6 ]]; then
+      break
+    fi
+    if (( quiescence_polls >= 16 )); then
+      echo -e "${RED}  Copilot quiescence did not clear after polling; lease released${NC}"
+      release_lease_if_owned
+      merge_outcome review_gate_failed copilot_quiescence "$expect_sha"
+      return "$MERGE_RETURN_REMEDIATE"
+    fi
+    echo -e "${YELLOW}  Copilot quiescence active; waiting before merge (${quiescence_polls})${NC}"
+    sleep 15
+    quiescence_polls=$(( quiescence_polls + 1 ))
+  done
   case "$gate_rc" in
     0 | 3) ;;
     4)
