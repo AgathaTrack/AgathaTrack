@@ -3,12 +3,10 @@
  * Lifecycle and species gates are per rule — not one global species filter.
  */
 
-import {
-  SUPPORTED_SPECIES,
-  normalizeSpecies,
-} from '../../routes/careIntelligence/shared.js';
 import { speciesSupportsNeutering } from '../pets/speciesNeutering.js';
 import { speciesSupportsVaccinationWelfare } from '../pets/speciesVaccination.js';
+
+const CAT_DOG_SPECIES = new Set(['cat', 'dog']);
 
 /** Internal-only recommendation status; never exposed on the public wire. */
 export const WITHDRAWN_INELIGIBLE_STATUS = 'withdrawn_ineligible';
@@ -30,8 +28,12 @@ export function isPetMemorialised(pet) {
   return pet?.passed_away === true;
 }
 
+function normalizeSpeciesKey(species) {
+  return (species || '').trim().toLowerCase();
+}
+
 export function isCatDogSpecies(pet) {
-  return SUPPORTED_SPECIES.has(normalizeSpecies(pet?.species));
+  return CAT_DOG_SPECIES.has(normalizeSpeciesKey(pet?.species));
 }
 
 /**

@@ -12,9 +12,17 @@ import {
   isPetEligibleForIntelligenceRule,
   isPetMemorialised,
 } from './eligibility.js';
-import { microchipWelfareDedupeKey } from '../../routes/careIntelligence/welfare/microchipWelfareEvaluator.js';
-import { neuterWelfareDedupeKey } from '../../routes/careIntelligence/welfare/neuterWelfareEvaluator.js';
-import { vaccinationWelfareDedupeKey } from '../../routes/careIntelligence/welfare/vaccinationWelfareEvaluator.js';
+function microchipWelfareDedupeKey(petId) {
+  return `welfare:microchip:${petId}`;
+}
+
+function neuterWelfareDedupeKey(petId) {
+  return `welfare:neuter:${petId}`;
+}
+
+function vaccinationWelfareDedupeKey(petId) {
+  return `welfare:vaccination:${petId}`;
+}
 
 const WELFARE_RULE_DEDUPE = [
   [ELIGIBILITY_RULE.MICROCHIP_WELFARE, microchipWelfareDedupeKey],
