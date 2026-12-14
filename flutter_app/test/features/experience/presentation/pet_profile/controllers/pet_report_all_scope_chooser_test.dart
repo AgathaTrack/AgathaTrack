@@ -71,8 +71,12 @@ void main() {
         overrides: [
           careScopeAccountIdProvider.overrideWith((ref) => 'acct'),
           careScopeSessionEpochProvider.overrideWith(_FixedEpoch.new),
-          petDetailViewerContextProvider('p1').overrideWithValue(_canReport('p1')),
-          petDetailViewerContextProvider('p2').overrideWithValue(_canReport('p2')),
+          petDetailViewerContextProvider(
+            'p1',
+          ).overrideWithValue(_canReport('p1')),
+          petDetailViewerContextProvider(
+            'p2',
+          ).overrideWithValue(_canReport('p2')),
         ],
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,

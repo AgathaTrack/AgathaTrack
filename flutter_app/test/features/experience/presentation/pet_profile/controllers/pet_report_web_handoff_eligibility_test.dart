@@ -133,7 +133,10 @@ void main() {
     container.read(canDownload.notifier).state = false;
     await tester.pumpAndSettle();
 
-    final openAfter = find.widgetWithText(FilledButton, petReportWebActionLabel(l));
+    final openAfter = find.widgetWithText(
+      FilledButton,
+      petReportWebActionLabel(l),
+    );
     expect(tester.widget<FilledButton>(openAfter).onPressed, isNull);
   });
 }

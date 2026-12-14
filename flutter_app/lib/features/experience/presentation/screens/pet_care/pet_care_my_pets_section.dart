@@ -203,6 +203,7 @@ class _PetCarePetRail extends StatelessWidget {
           : PetHorizontalRail(
               height: railHeight,
               scrollStep: tileWidth + 12,
+              cacheExtent: tileWidth * (pets.length + 1) * 2,
               itemCount: pets.length + 1,
               itemBuilder: (context, index) {
                 if (index == pets.length) {
