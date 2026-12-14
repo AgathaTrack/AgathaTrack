@@ -1,6 +1,13 @@
 'use strict';
 
-const { isCopilotLogin, isTrustedCursorReview, loginOf, assessCursorReviewStatus } = require('./pr_review_request_lib');
+const {
+  isCopilotLogin,
+  isTrustedCursorReview,
+  loginOf,
+  assessCursorReviewStatus,
+  assessPrimaryReviewLifecycle,
+  PRIMARY_PHASE,
+} = require('./pr_review_request_lib');
 const { isCodexBotLogin } = require('./codex_review_adapter');
 /** `cursorLogin` — identity the Cursor fallback agent posts as (`reviewers.cursor.reviewerLogin`). */
 function classifyReviewer(login, body = '', cursorLogin = null) {
@@ -131,6 +138,7 @@ function buildCollectReport({
   copilot: copilotRaw,
   cursor = CURSOR_NOT_EVALUATED,
   copilotQuiescence = { active: false, reason: 'not_evaluated' },
+  primaryLifecycle = { required: false, mergeAllowed: true, phase: PRIMARY_PHASE.NOT_REQUIRED, reason: 'not_evaluated' },
   threads,
   timedOut = false,
 }) {
@@ -144,12 +152,21 @@ function buildCollectReport({
   const copilotPending = copilot.state === 'pending';
   const cursorPending = cursor.state === 'pending';
   const copilotUnavailable = copilotPending && timedOut;
-  const cursorUnavailable = cursor.state === 'unavailable' || (cursorPending && timedOut);
+  const cursorUnavailable =
+    cursor.state === 'unavailable' || (cursorPending && timedOut);
+  const cursorBlocked = cursor.state === 'blocked';
   const anyPending = copilotPending || cursorPending;
   const readyForTriage = !anyPending || timedOut;
   const quiescenceBlocksMerge = Boolean(copilotQuiescence.active);
+  const primaryLifecycleBlocksMerge =
+    Boolean(primaryLifecycle.required) && !primaryLifecycle.mergeAllowed;
   const mergeReady =
-    !anyPending && !cursorUnavailable && !quiescenceBlocksMerge && unresolvedThreads.length === 0;
+    !anyPending &&
+    !cursorUnavailable &&
+    !cursorBlocked &&
+    !quiescenceBlocksMerge &&
+    !primaryLifecycleBlocksMerge &&
+    unresolvedThreads.length === 0;
 
   const warnings = [];
   if (quiescenceBlocksMerge) {
@@ -164,7 +181,16 @@ function buildCollectReport({
   } else if (copilotPending) {
     warnings.push('Copilot review in progress — more threads may arrive. Run `wait` before triage or merge.');
   }
-  if (cursor.state === 'unavailable') {
+  if (primaryLifecycleBlocksMerge) {
+    warnings.push(
+      `Primary review lifecycle not satisfied (${primaryLifecycle.phase}: ${primaryLifecycle.reason}) — merge blocked (babysit gate exit 7).`
+    );
+  }
+  if (cursor.state === 'blocked') {
+    warnings.push(
+      `Automated review configuration blocked (${cursor.reason}) — fix credentials or reconcile launch before merge.`
+    );
+  } else if (cursor.state === 'unavailable') {
     warnings.push(
       `No automated review ran (${cursor.reason}) — treat review as unavailable (pr-review-cost-efficiency.md §Copilot unavailable) and triage the threads present.`
     );
@@ -189,8 +215,11 @@ function buildCollectReport({
     readyForTriage,
     mergeReady,
     copilotQuiescence,
+    primaryLifecycle,
+    primaryLifecycleBlocksMerge,
     copilotUnavailable,
     cursorUnavailable,
+    cursorBlocked,
     timedOut,
     warnings,
   };
@@ -245,10 +274,17 @@ function buildReviewCollectReport({
     now,
   });
   const copilotQuiescence = assessCopilotQuiescence({ reviews, now });
+  const primaryLifecycle = assessPrimaryReviewLifecycle({
+    pull,
+    issueComments,
+    reviews,
+    reviewComments,
+  });
   return buildCollectReport({
     prNumber,
     copilot,
     copilotQuiescence,
+    primaryLifecycle,
     cursor,
     threads,
     timedOut,

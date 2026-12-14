@@ -30,7 +30,12 @@ async function main(env = process.env) {
     `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pulls/${prNumber}`,
     token,
   );
-  const classification = classifyPullRequest(pull, { eventHeadSha, eventNumber: prNumber });
+  const ignoreSupersededHead = workflow === 'pr-review-request.yml';
+  const classification = classifyPullRequest(pull, {
+    eventHeadSha,
+    eventNumber: prNumber,
+    ignoreSupersededHead,
+  });
   console.log(summaryLine(classification));
 
   if (isLifecycleSkip(classification.outcome)) {

@@ -139,7 +139,7 @@ test('launches the Cursor review agent on the PR head when Copilot never starts'
   assert.equal(launch.body.workOnCurrentBranch, false);
   assert.equal(launch.body.envVars.GH_TOKEN, 'bot-token');
   assert.ok(launch.body.prompt.text.includes(CURSOR_REVIEW_MARKER));
-  assert.deepEqual(stateWrites(calls), ['requested', 'cursor-launched']);
+  assert.deepEqual(stateWrites(calls), ['requested', 'cursor-launch-intent', 'cursor-launched']);
   const launched = stateBodies(calls).at(-1);
   assert.equal(launched.reviewer_login, 'pawpet-bot');
   assert.ok(launched.launched_at);
@@ -201,7 +201,7 @@ test('without an owner token, goes straight to the Cursor fallback', async () =>
     restore();
   }
   assert.ok(!calls.some((c) => c.path.endsWith('/requested_reviewers')));
-  assert.deepEqual(stateWrites(calls), ['cursor-launched']);
+  assert.deepEqual(stateWrites(calls), ['cursor-launch-intent', 'cursor-launched']);
 });
 
 test('without a Cursor key either, records the review as unavailable', async () => {
@@ -212,4 +212,35 @@ test('without a Cursor key either, records the review as unavailable', async () 
     restore();
   }
   assert.deepEqual(stateWrites(calls), ['unavailable']);
+});
+
+test('resume requested state without cancel-and-re-request', async () => {
+  const issueComments = [
+    {
+      id: 5,
+      user: { login: 'github-actions[bot]' },
+      body: '<!-- pr-review-request: {"state":"requested","requested_at":"2026-12-14T00:00:00Z"} -->',
+    },
+  ];
+  const { calls, restore } = installFetch({ issueComments, copilotStartsAfter: 1 });
+  try {
+    await run(buildContext({ pr: '7' }, ENV));
+  } finally {
+    restore();
+  }
+  assert.ok(!calls.some((c) => c.method === 'POST' && c.path.endsWith('/requested_reviewers')));
+  assert.ok(!calls.some((c) => c.method === 'DELETE' && c.path.endsWith('/requested_reviewers')));
+  assert.deepEqual(stateWrites(calls), ['copilot']);
+});
+
+test('cursor launch records intent before API call', async () => {
+  const { calls, restore } = installFetch();
+  try {
+    await run(buildContext({ pr: '7' }, ENV));
+  } finally {
+    restore();
+  }
+  const states = stateWrites(calls);
+  assert.ok(states.includes('cursor-launch-intent'));
+  assert.ok(states.indexOf('cursor-launch-intent') < states.indexOf('cursor-launched'));
 });

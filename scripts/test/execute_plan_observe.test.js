@@ -57,7 +57,7 @@ const gql = { body: { data: { repository: { pullRequest: { reviewThreads: { node
 ] } } } } } };
 
 function routes(over = {}) {
-  return {
+  const table = {
     ...workflowRunRoute('o/r'),
     'GET /repos/o/r/contents/.github/execute-plan.config.json?ref=main': file(CONFIG),
     'GET /repos/o/r/issues/9': { body: { number: 9, labels: [{ name: 'execute-plan' }] } },
@@ -78,6 +78,7 @@ function routes(over = {}) {
     'GET /repos/o/r/commits/c0/statuses?per_page=100': { body: [] },
     'GET /repos/o/r/commits/c00/statuses?per_page=100': { body: [] },
     'GET /repos/o/r/pulls/50/commits?per_page=100': { body: [{ sha: 'c00' }, { sha: 'c0' }, { sha: 'c1' }] },
+    'GET /repos/o/r/issues/50/comments?per_page=100': { body: [] },
     'GET /repos/o/r/pulls/50/reviews?per_page=100': { body: [
       { user: { login: 'copilot-pull-request-reviewer[bot]' }, state: 'COMMENTED', submitted_at: '2026-10-16T09:30:00Z' },
       { user: { login: 'KanopeeKa' }, state: 'APPROVED', submitted_at: '2026-10-16T09:31:00Z' },
@@ -88,6 +89,7 @@ function routes(over = {}) {
     'POST /graphql': gql,
     ...over,
   };
+  return table;
 }
 function setup(over) {
   const fake = createFakeFetch(routes(over));
@@ -294,6 +296,7 @@ test('observe finds release PR when integration branch ref is gone', async () =>
     ] } },
     'GET /repos/o/r/pulls/1969/commits?per_page=100': { body: [{ sha: 'r1' }] },
     'GET /repos/o/r/pulls/1969/reviews?per_page=100': { body: [] },
+    'GET /repos/o/r/issues/1969/comments?per_page=100': { body: [] },
     'GET /repos/o/r/issues/1969/timeline?per_page=100': { body: [] },
     'POST /graphql': { body: { data: { repository: { pullRequest: { reviewThreads: { nodes: [] } } } } } },
   };
@@ -355,6 +358,7 @@ test('observe prefers merged phase PR over a newer open duplicate (#2259)', asyn
     'GET /repos/o/r/commits/m2236/statuses?per_page=100': { body: [] },
     'GET /repos/o/r/pulls/2236/commits?per_page=100': { body: [{ sha: 'm2236' }] },
     'GET /repos/o/r/pulls/2236/reviews?per_page=100': { body: [] },
+    'GET /repos/o/r/issues/2236/comments?per_page=100': { body: [] },
     'GET /repos/o/r/issues/2236/timeline?per_page=100': { body: [] },
     'POST /graphql': { body: { data: { repository: { pullRequest: { reviewThreads: { nodes: [] } } } } } },
   };
