@@ -404,6 +404,39 @@ See [care-item-evolution.md](./care-item-evolution.md). DATA_MAP updated in rele
 | CARE-INTELLIGENCE-D-022 | Release pre-UAT failure remediated via #1888 (was ACJ-D-008) | Pre-UAT run #704 red on `7a6ea79`; first green pre-UAT #705 on `895977c` | Live | 2026-10-14 | #1888 |
 | CARE-INTELLIGENCE-D-023 | Compact contextual card actions invalidate via `ProviderContainer` | Collapsed sections dispose cards while async respond/dismiss runs; container invalidation keeps lists fresh | Live | 2026-12-13 | #2996 |
 
+## Care Intelligence V2 Phase 1 (planned — #3022 / #3019)
+
+**Status:** architecture and inventory in delivery on #3022; **no runtime behaviour change** until later child issues. Programme plan of record: [care-intelligence-v2-phase-1-plan.md](../changes/care-intelligence-v2-phase-1-plan.md) (imported on `main` in 01A).
+
+### Rule inventory (code, not yet wired)
+
+Nine existing evaluator families are registered in `server/lib/careIntelligence/ruleRegistry.js` with stable `ruleId` values (`routine.*`, `observation.weight_trend`, `safeguard.weight_decline`, `welfare.*`). Schema tests live in `server/test/careIntelligence/ruleRegistry.test.js`. **01A does not import the registry from production routers.**
+
+### Contracts (decision text — implementation in 01B–01J)
+
+| Concept | Outcome / keys |
+|---------|----------------|
+| Candidate | Pet-scoped actionable proposal with `candidate_key` |
+| Evidence | Source rows + freshness; `unavailable` ≠ empty |
+| Outcome enum | `applicable`, `not_applicable`, `insufficient_evidence`, `unsupported`, `explained`, `suppressed`, `unavailable` |
+| Episode / revision | FR-02: actions carry `expected_episode_key` + `expected_revision`; legacy inbox/`respond` **fail closed** (409) when episode/revision cannot be established |
+| Locks | FR-01: `ci:<pet>` then sorted family keys |
+| Rollback | FR-03: evaluator/projection flag-controlled; contract semantics monotonic once activated |
+
+### Owner decisions (pending before merge)
+
+OD-1, OD-2, OD-3 (authorization, legacy migration, inbox authority) require **explicit owner approval** before canonical **Live** decision rows and before the 01A PR merges. Reviewer recommendations: plan §13.5.
+
+### Planned requirements (child ownership)
+
+| Issue | Planned theme |
+|-------|----------------|
+| #3020 | Inbox authority / stale feedback |
+| #3021 | Eligibility silence |
+| #3023–#3031 | Context, reconcile, auth, acceptance, observations, welfare, projection, triggers, consistency |
+
+Formal `CARE-INTELLIGENCE-R-*` **Planned** rows with Given/When/Then are added in the 01A PR body of work; each child PR marks only its slice **Live**.
+
 ## Related
 
 | Kind | Link |
