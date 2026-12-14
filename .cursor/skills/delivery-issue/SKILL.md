@@ -24,7 +24,7 @@ disable-model-invocation: true
 3. **Pipeline scope (owner act, PIPE-V2-D-DELIVER-007)** — run `node scripts/ensure_pipeline_v2_scope.js --issue <n>` before the deliver wake. The script reads `ISSUE_PIPELINE_V2_LABEL` from the environment when set, otherwise the repo Actions variable; when the variable is unset or empty (whole-board cutover), it exits successfully with no label change. When configured, it adds the scope label if missing and posts one enrollment comment. Do **not** remove the scope label at Done.
 4. Add **`delivery-issue`** (owner-invoked only — engine relaunches never set this).
 5. `node scripts/issue_pipeline_wake.js --issue <n> --mission deliver --live`
-6. Remove **`delivery-issue`** at **Done** or a human hold (not at In Main).
+6. Remove **`delivery-issue`** at **Done**, a validated **`finish-work --no-work`**, or a human hold (not at In Main).
 
 ## Method router (read skills; do not restate)
 
@@ -79,9 +79,17 @@ When the run cannot complete babysit (e.g. workflow timeout), on **both** the PR
 
 Do not wake `acceptance` or `release` missions. Subscribe to issue comments and PR activity only while work remains before the handoff. [Session lifetime table](../../../docs/agent-efficiency/pr-review-cost-efficiency.md#session-lifetime-2905).
 
-## DoD before `finish-work`
+## Session release vs delivery close-out
 
-Re-run `node scripts/ensure_pipeline_v2_scope.js --issue <n>` if intake skipped step 3 or the scope label was removed mid-delivery. Then tick delivery DoD, no open linked `Refs` PRs, merge to `main` when code required, `## Docs` on behaviour PRs, self-review on issue or release PR. Use `finish-work --pr <n>` so the engine records the delivery PR (`v2:delivered`).
+- **`release-work`** — end a non-delivery session (analyse, spec, review, intent-review, blocked babysit handoff). Never posts `v2:delivered` or closes the issue.
+- **`finish-work --issue <n> --pr <merged PR>`** — validated delivery after squash merge: CLI checks DoD, linked PR, and merge into `main`, then posts `v2:delivered`.
+- **`finish-work --no-work`** — validated superseded/duplicate/already-shipped closure; closes the issue `not_planned`. Terminal for `/delivery-issue` and `/ship-issue` (remove **`delivery-issue`** on exit cleanup like **Done**).
+
+On CLI refusal, read the JSON `reason`, fix the condition, and retry. Do not call `release-work` to bypass a failed delivery close-out.
+
+## DoD before `finish-work --pr`
+
+Re-run `node scripts/ensure_pipeline_v2_scope.js --issue <n>` if intake skipped step 3 or the scope label was removed mid-delivery. Then tick delivery DoD, no open linked `Refs` PRs, merge to `main` when code required, `## Docs` on behaviour PRs, self-review on issue or release PR. Use `finish-work --issue <n> --pr <merged PR>` so the engine records the delivery PR (`v2:delivered`).
 
 ## Stop
 
@@ -98,5 +106,6 @@ Terminal states this leg hands back to its caller (`ship-issue` router, or the o
 | Terminal | Condition | Caller action |
 |----------|-----------|---------------|
 | **Done** | `Stage` = Done; `delivery-issue` label removed | Router cancels its wake and posts the final summary |
+| **No work** | Validated `finish-work --no-work`; issue closed `not_planned` | Remove **`delivery-issue`**, cancel watches, post outcome; same orchestrator cleanup as **Done** |
 | **Handoff** | Driver timeout mid-babysit; comment with the next babysit step on the PR and issue; `busy` kept; `Blocked` not set | Router re-arms its wake; engine `progress.babysit-fallback` or `continue delivery #n` resumes |
 | **Blocked** | Human hold (`question`, `decision`, `sensitive`, `paused`) or engine hold (`stalled`, `launch-failed`, `no-convergence`) | Router stops and reports; re-invoke after the human answers |

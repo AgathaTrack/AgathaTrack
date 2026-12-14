@@ -217,6 +217,14 @@ function buildForceOverrideComment(reason) {
   return [FORCE_MARKER, text].join('\n');
 }
 
+/**
+ * Close-out and release-work claim gate (A5): same foreign-holder rules as start-work, stage-aware
+ * for ship leases.
+ */
+function evaluateCloseOutClaim(params) {
+  return evaluateStartWorkClaim(params);
+}
+
 module.exports = {
   FORCE_MARKER,
   callerContextFromEnv,
@@ -227,6 +235,7 @@ module.exports = {
   findForeignShipHolder,
   findForeignLaunchHolder,
   evaluateStartWorkClaim,
+  evaluateCloseOutClaim,
   buildForceOverrideComment,
   hasAuthoredDoneVerdictAfterLaunch,
 };

@@ -56,7 +56,6 @@ const { memoComments, countEngineWip, lastAssignedAgent } = require('./issue_pip
 const { noopBlockedBy } = require('./issue_pipeline_v2_test_fixtures');
 const { planRounds } = require('./issue_pipeline_v2_round_plan');
 const { deriveHoldFacts, sinceRelease } = require('./issue_pipeline_v2_holds');
-
 const RELEASE_STAGES = new Set(['In progress', 'In Main', 'In UAT']);
 
 function mode() {
@@ -117,6 +116,7 @@ async function buildReleaseFacts({ owner, repo, entry, canonical, comments, conf
   const openPipelinePrs = prs.filter((pr) => pr.state === 'open' && PIPELINE_AUTHORS.has(pr.author));
   const deliveryBundle = deriveDeliveryFacts({ issue: entry.issue, prs, comments, engineLogins: config.engine.logins, config });
   const facts = {
+    body: entry.issue.body,
     deliveryMethod: deliveryMethod(entry.issue.body),
     linkedPrs: prs,
     ...deliveryBundle,
@@ -769,5 +769,4 @@ if (require.main === module) {
     process.exit(1);
   });
 }
-
 module.exports = { tick, buildBaseFacts, buildCommentFacts, buildReleaseFacts, buildWrites };

@@ -303,6 +303,17 @@ test('finish-work --issue 5 --pr 9 posts v2:delivered and removes busy', async (
   const fake = createFakeFetch({
     'GET /user': { body: { login: 'KanopeeKa' } },
     [`GET ${R}/issues/5`]: { body: { assignees: [{ login: 'KanopeeKa' }, { login: 'human' }] } },
+    [`GET ${R}/pulls/9`]: {
+      body: {
+        number: 9,
+        merged: true,
+        state: 'closed',
+        body: 'Refs #5',
+        title: 'delivery',
+        base: { ref: 'main' },
+      },
+    },
+    [`GET ${R}/pulls?per_page=100&state=open`]: { body: [] },
     [`DELETE ${R}/issues/5/labels/busy`]: { status: 204, body: null },
     [`DELETE ${R}/issues/5/labels/queued`]: { status: 204, body: null },
     [`PATCH ${R}/issues/5`]: { body: {} },
@@ -312,6 +323,18 @@ test('finish-work --issue 5 --pr 9 posts v2:delivered and removes busy', async (
     issueNumber: 5,
     prNumber,
     client,
+    listComments: async () => [],
+    factsLoader: async () => ({
+      issue: { assignees: [{ login: 'KanopeeKa' }, { login: 'human' }], labels: ['busy'] },
+      labels: ['busy'],
+      stage: 'In progress',
+      blocked: '',
+      manualOnly: false,
+      humanHold: false,
+      busy: true,
+      body: 'Method: PR\n\n## Definition of Done\n- [x] shipped',
+      assignees: ['KanopeeKa', 'human'],
+    }),
     postComment: async (_n, body) => {
       commentBody = body;
       return { ok: true, issueNumber: 5 };

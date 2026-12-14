@@ -33,7 +33,14 @@ const { expectedHolder, projectFacts, ownerLoginOf } = require('./issue_pipeline
 const { isRunnerQueuedError } = require('./pipeline_runners/claude');
 const { buildRoundMarker, roundFor } = require('./issue_pipeline_v2_round_markers');
 const { authorOf } = require('./issue_pipeline_v2_rounds');
-const { buildDuplicateDelivery, buildHold, buildRelease, isEngineHold } = require('./issue_pipeline_v2_holds');
+const {
+  buildDuplicateDelivery,
+  buildHold,
+  buildRelease,
+  isEngineHold,
+  respectMergedUnfinishedOwnerClear,
+} = require('./issue_pipeline_v2_holds');
+const { applyMergedUnfinishedSetBlocked } = require('./issue_pipeline_v2_merged_unfinished_apply');
 const { STAGES } = require('./issue_pipeline_v2_decide');
 
 const IN_PROGRESS_STAGE = STAGES[4];
@@ -218,6 +225,8 @@ async function applyAction({ action: decided, ctx }) {
   const deleteBusyLabel = async () => deleteIssueLabel('busy');
   const deleteQueuedLabel = async () => deleteIssueLabel('queued');
   try {
+    let mergedUnfinishedBlockedPatched = false;
+    let mergedUnfinishedOwnerClearSkip = false;
 
     const setAssignees = async (assignees, label) => {
       const next = assignees || [];
@@ -621,6 +630,18 @@ async function applyAction({ action: decided, ctx }) {
         await comment(buildRelease({ by: action.by, from: action.from, cause: action.cause }), 'comment:release');
         break;
       case 'set-blocked': {
+        if (
+          action.row === 'progress.merged-unfinished' &&
+          isEngineHold(action.reason) &&
+          respectMergedUnfinishedOwnerClear({
+            blocked: ctx.parsed?.blocked,
+            holds: ctx.facts?.holds,
+            alertPr: ctx.facts?.mergedUnfinishedAlertPr,
+          })
+        ) {
+          mergedUnfinishedOwnerClearSkip = true;
+          break;
+        }
         await deleteBusyLabel();
         applied.push('labels:busy-removed');
         const hold = String(action.reason || '').trim().toLowerCase();
@@ -629,7 +650,18 @@ async function applyAction({ action: decided, ctx }) {
         } else {
           await unassignPoolAgentsOnIssue();
         }
-        if (isEngineHold(action.reason)) {
+        if (
+          await applyMergedUnfinishedSetBlocked(ctx, action, {
+            request,
+            base,
+            buildWrites,
+            buildIssueFieldPatch,
+            comment,
+            applied,
+          })
+        ) {
+          mergedUnfinishedBlockedPatched = true;
+        } else if (isEngineHold(action.reason)) {
           await comment(
             buildHold({ reason: action.reason, row: action.row, detail: action.detail }),
             'comment:hold',
@@ -660,7 +692,11 @@ async function applyAction({ action: decided, ctx }) {
     let writes = buildWrites({ action, parsed: ctx.parsed });
     let parsedForPatch = ctx.parsed;
     const patch = {};
-    if (Object.keys(writes).length > 0 || Object.prototype.hasOwnProperty.call(action, 'acceptance')) {
+    if (
+      !mergedUnfinishedBlockedPatched &&
+      !mergedUnfinishedOwnerClearSkip &&
+      (Object.keys(writes).length > 0 || Object.prototype.hasOwnProperty.call(action, 'acceptance'))
+    ) {
       if (!ctx.dryRun) {
         const issue = await request('GET', base);
         parsedForPatch = parseIssueFields(issue, ctx.fields);

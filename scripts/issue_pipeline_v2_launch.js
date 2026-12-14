@@ -268,7 +268,7 @@ const CLOSEOUT_PROMPT =
   'Close-out (delivery already merged into `main`, merge {{mergeSha}}, PR {{prNumbers}}). Do not open a new PR. ' +
   'Check each unticked Definition of Done row against `main`; tick it with evidence when met; when a row cannot be met by delivery ' +
   '(post-merge gate, another issue, live soak), prefix it with `<!-- dod:post-merge -->`; then run ' +
-  '`node scripts/github_issue_workflow.js finish-work --issue {{number}}`; if a row is genuinely unmet, set `Blocked=question` and list the rows.';
+  '`node scripts/github_issue_workflow.js finish-work --issue {{number}} --pr <merged PR>`; if a row is genuinely unmet, set `Blocked=question` and list the rows.';
 
 const RESUME_DELIVERY_NOTE =
   'This is a resume of an existing delivery. Read the issue comments and linked PRs first. Continue the existing PR, light-plan integration branch or execute-plan programme; never open a second one. ' +
@@ -329,7 +329,7 @@ const STAGE_PROMPTS = {
     '`.cursor/skills/intent-review-agent/SKILL.md`: review what shipped (the merged PRs named in the engine\'s latest ' +
     '`v2:intent-review` comment) against the issue\'s original intent, file each real finding as a follow-up issue that ' +
     'starts with `<!-- v2:follow-up of=#<this issue> -->`, post one summary comment. Reactions are not read: intent review is non-gating (PIPE-V2-D-2428-004). ' +
-    'When finished, remove the `busy` label (`node scripts/github_issue_workflow.js finish-work --issue <n>`). ' +
+    'When finished, release the session (`node scripts/github_issue_workflow.js release-work --issue <n>`). ' +
     'As your last action, record `node scripts/pipeline_verdict.js done complete`; it reveals your run nonce from `PIPELINE_RUN_NONCE`, never type or print it.',
   acceptance:
     'Stage task: AGENT ACCEPTANCE (non-interactive; do not ask questions and do not implement). Follow ' +

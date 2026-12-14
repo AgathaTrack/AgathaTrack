@@ -12,6 +12,7 @@
  */
 
 const { ShimError, buildReviewThreadsResponse } = require('./ccr_gh_shim_lib');
+const { listOpenPullsStrict: listOpenPullsStrictImpl } = require('./github_pulls_strict');
 
 const DEFAULT_BASE_URL = 'https://api.github.com';
 const RETRY_DELAYS_MS = [2000, 4000, 8000];
@@ -274,11 +275,12 @@ function createGitHubClient(opts) {
     // Issues, comments, labels
     getIssue: (n) => rest('GET', `/issues/${n}`),
     createIssue: ({ title, body, labels }) => rest('POST', '/issues', { body: { title, body, labels } }),
-    updateIssue: (n, { title, body, state, labels, assignees } = {}) => {
-      const patch = { title, body, state, labels, assignees };
+    updateIssue: (n, { title, body, state, state_reason, labels, assignees } = {}) => {
+      const patch = { title, body, state, state_reason, labels, assignees };
       for (const key of Object.keys(patch)) if (patch[key] === undefined) delete patch[key];
       return rest('PATCH', `/issues/${n}`, { body: patch });
     },
+    listOpenPullsStrict: (opts) => listOpenPullsStrictImpl(send, repoPath, opts),
     closeIssue: (n) => rest('PATCH', `/issues/${n}`, { body: { state: 'closed' } }),
     listIssueComments: (n, { pages } = {}) => paginate(`/issues/${n}/comments`, { pages }),
     getIssueComment: (id) => rest('GET', `/issues/comments/${id}`),

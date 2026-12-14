@@ -15,6 +15,8 @@
  */
 
 const { buildProgressFinishChecklist } = require('./lib/list_linked_prs');
+const { untickedDeliveryDoDRows } = require('./lib/delivery_dod');
+const { buildMergedUnfinishedMarker } = require('./lib/github_issue_workflow_markers');
 
 const ENGINE_HOLDS = new Set(['stalled', 'launch-failed']);
 const HOLD = 'v2:hold';
@@ -60,7 +62,12 @@ function deriveHoldFacts(comments, engineLogins) {
     const at = Date.parse(comment.created_at);
     if (!marker || !Number.isFinite(at)) continue;
     if (marker.name === HOLD && (!hold || at >= hold.at)) {
-      hold = { reason: String(marker.attrs.reason || '').toLowerCase(), at };
+      hold = {
+        reason: String(marker.attrs.reason || '').toLowerCase(),
+        row: marker.attrs.row || null,
+        pr: marker.attrs.pr != null ? String(marker.attrs.pr) : null,
+        at,
+      };
     } else if (marker.name === RELEASE && (releasedAt == null || at >= releasedAt)) {
       releasedAt = at;
     }
@@ -108,7 +115,9 @@ function decideEngineHold(facts, config, decideStage) {
 
 function buildHold({ reason, row, detail }) {
   const missing = detail?.missing ? ` missing=${detail.missing}` : '';
-  const marker = `<!-- ${HOLD} reason=${reason} row=${row}${missing} -->`;
+  const prAttr =
+    row === 'progress.merged-unfinished' && detail?.pr != null ? ` pr=${detail.pr}` : '';
+  const marker = `<!-- ${HOLD} reason=${reason} row=${row}${prAttr}${missing} -->`;
   const intro =
     `The engine set \`Blocked: ${reason}\` (${row}). It releases the hold itself when the cause changes, ` +
     'for example a newer merge or an agent back at work. Clearing `Blocked` asks for a retry.';
@@ -127,6 +136,44 @@ function buildHold({ reason, row, detail }) {
  * Posted with `Blocked=question` (`progress.duplicate-delivery`, PIPE-V2-D-CLOSE-003). A human closes
  * one of the PRs, or clears the hold once only one driver is left. Not an engine hold: no release.
  */
+/**
+ * Engine alert for hand-driven merged-not-finished delivery (dedupe on `v2:merged-unfinished pr=`).
+ * Lists unticked delivery DoD rows from `delivery_dod.untickedDeliveryDoDRows`.
+ */
+function buildMergedUnfinishedAlert({ pr, issueBody }) {
+  const prNum = Number(pr);
+  if (!Number.isInteger(prNum) || prNum < 1) {
+    throw new RangeError('buildMergedUnfinishedAlert: pr must be a positive integer');
+  }
+  const unticked = untickedDeliveryDoDRows(issueBody);
+  const lines = [
+    buildMergedUnfinishedMarker(prNum),
+    `PR #${prNum} is merged into \`main\` but delivery Definition of Done is still incomplete.`,
+    `Tick the remaining rows against \`main\`, mark post-merge rows with \`<!-- dod:post-merge -->\`, then run \`finish-work --pr ${prNum}\`.`,
+  ];
+  if (unticked.length > 0) {
+    lines.push('', 'Unticked rows:', ...unticked.map((line) => `- ${line}`));
+  }
+  return lines.join('\n');
+}
+
+/**
+ * E4 (simplified): owner cleared `Blocked` while alert and matching `v2:hold` remain — do not restore.
+ */
+function respectMergedUnfinishedOwnerClear({ blocked, holds, alertPr }) {
+  if (String(blocked || '').trim()) {
+    return false;
+  }
+  if (alertPr == null) {
+    return false;
+  }
+  const hold = holds?.hold;
+  if (!hold || hold.row !== 'progress.merged-unfinished') {
+    return false;
+  }
+  return String(hold.pr) === String(alertPr);
+}
+
 function buildDuplicateDelivery({ duplicates = [] }) {
   const marker = '<!-- v2:duplicate-delivery row=progress.duplicate-delivery -->';
   const lines = duplicates.map(
@@ -158,6 +205,8 @@ module.exports = {
   sinceRelease,
   decideEngineHold,
   buildHold,
+  buildMergedUnfinishedAlert,
+  respectMergedUnfinishedOwnerClear,
   buildDuplicateDelivery,
   buildRelease,
 };

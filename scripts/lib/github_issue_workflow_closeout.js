@@ -1,0 +1,298 @@
+'use strict';
+
+const { unassignPoolAgents } = require('../issue_pipeline_v2_apply');
+const { loadConfig } = require('../issue_pipeline_v2_config');
+const { deliveryMethod } = require('../issue_pipeline_v2_launch');
+const { dodComplete, untickedDeliveryDoDRows } = require('./delivery_dod');
+const { prLinksIssue } = require('./list_linked_prs');
+const { findOpenLinkedPrsStrict, LinkedPrVerificationError } = require('./strict_open_linked_prs');
+const { editIssueLabels } = require('./github_issue_workflow_labels');
+const {
+  callerContextFromEnv,
+  evaluateCloseOutClaim,
+} = require('./github_issue_workflow_claim');
+const { loadIssueWorkflowFacts } = require('./github_issue_workflow_issue_facts');
+const {
+  buildDeliveredComment,
+  buildNoWorkComment,
+  buildMergedUnfinishedComment,
+  findDeliveredMarkerForPr,
+  listActiveNoWorkMarkers,
+} = require('./github_issue_workflow_markers');
+const { refusal } = require('./github_issue_workflow_strict_cli');
+const { isPipelineTrustedLogin } = require('./github_issue_workflow_trusted_identity');
+
+const SHIM_STAGES = new Set(['To do', 'In analysis']);
+const DELIVERY_STAGES = new Set(['In progress', 'In Main', 'In UAT']);
+
+function isAnalysisShim(stage) {
+  return SHIM_STAGES.has(String(stage || '').trim());
+}
+
+function isDeliveryCloseoutStage(stage) {
+  return DELIVERY_STAGES.has(String(stage || '').trim());
+}
+
+function evaluateIssueGate(facts) {
+  if (facts.manualOnly) {
+    return refusal('finish-work-refused', 'finish-work refused: issue is manual-only');
+  }
+  if (facts.humanHold) {
+    return refusal(
+      'finish-work-refused',
+      `finish-work refused: human hold Blocked=${facts.blocked || 'paused'}`,
+    );
+  }
+  return { ok: true };
+}
+
+async function validateDeliveryPr({ client, issueNumber, prNumber }) {
+  let pull;
+  try {
+    pull = await client.getPull(prNumber);
+  } catch {
+    return refusal('finish-work-refused', `finish-work refused: PR #${prNumber} not found`);
+  }
+  if (!prLinksIssue(pull, issueNumber)) {
+    return refusal(
+      'finish-work-refused',
+      `finish-work refused: PR #${prNumber} does not link issue #${issueNumber}`,
+    );
+  }
+  if (!pull.merged) {
+    return refusal('finish-work-refused', `finish-work refused: PR #${prNumber} is not merged`);
+  }
+  const base = pull.base?.ref || pull.base?.label?.split(':').pop();
+  if (base !== 'main') {
+    return refusal(
+      'finish-work-refused',
+      `finish-work refused: PR #${prNumber} merged into ${base}, not main`,
+    );
+  }
+  return { ok: true, pull };
+}
+
+async function validateNoOpenLinkedPrs(client, issueNumber) {
+  try {
+    const open = await findOpenLinkedPrsStrict(client, issueNumber);
+    if (open.length > 0) {
+      return refusal(
+        'finish-work-refused',
+        `finish-work refused: open linked PR(s) #${open.map((pr) => pr.number).join(', #')}`,
+        { openLinkedPrs: open.map((pr) => pr.number) },
+      );
+    }
+    return { ok: true };
+  } catch (err) {
+    const reason = err instanceof LinkedPrVerificationError ? err.reason : 'linked-pr-verification-failed';
+    return refusal('finish-work-refused', 'finish-work refused: could not verify open linked PRs', {
+      detail: reason,
+      message: err?.message,
+    });
+  }
+}
+
+/** C6: trusted delivered marker for this PR already on the issue. */
+function idempotentDelivered(comments, config, prNumber, trustedLogin) {
+  const existing = findDeliveredMarkerForPr(comments, prNumber);
+  if (!existing) {
+    return null;
+  }
+  if (!isPipelineTrustedLogin(existing.author, config)) {
+    return refusal(
+      'finish-work-refused',
+      `finish-work refused: v2:delivered for PR #${prNumber} already exists from untrusted author`,
+    );
+  }
+  return { ok: true, idempotent: 'delivered-marker', existing };
+}
+
+/** C7: busy already clear with no new delivery action requested. */
+function idempotentBusyClear(facts, { prNumber, noWork }) {
+  if (facts.busy || prNumber != null || noWork) {
+    return null;
+  }
+  return { ok: true, idempotent: 'busy-already-clear' };
+}
+
+async function finishWorkCore({
+  issueNumber,
+  client,
+  config,
+  prNumber,
+  noWork = false,
+  reason,
+  body: prose,
+  by,
+  dryRun = false,
+  postComment,
+  listComments,
+  factsLoader = loadIssueWorkflowFacts,
+  now = Date.now(),
+  caller = callerContextFromEnv(),
+}) {
+  const workflowConfig = config || loadConfig();
+  const facts = await factsLoader({ client, issueNumber, config: workflowConfig });
+  const gate = evaluateIssueGate(facts);
+  if (!gate.ok) {
+    return gate;
+  }
+
+  const comments =
+    typeof listComments === 'function'
+      ? await listComments(issueNumber)
+      : await client.listIssueComments(issueNumber);
+
+  const me = await client.getAuthenticatedUser();
+  const actor = by || me.login;
+  const method = deliveryMethod(facts.body);
+  const deliveryCloseout =
+    isDeliveryCloseoutStage(facts.stage) ||
+    (facts.stage === 'Ready' && facts.busy) ||
+    (!String(facts.stage || '').trim() && (facts.busy || prNumber != null || noWork));
+
+  if (isAnalysisShim(facts.stage) && prNumber == null && !noWork) {
+    return refusal(
+      'finish-work-refused',
+      'finish-work refused: use release-work --issue <n> on To do / In analysis (not finish-work without --pr)',
+    );
+  }
+  if (deliveryCloseout) {
+    if (prNumber == null && !noWork) {
+      return refusal(
+        'finish-work-refused',
+        'finish-work refused: delivery close-out requires --pr <merged PR> or --no-work --reason',
+      );
+    }
+  } else if (prNumber != null || noWork) {
+    return refusal(
+      'finish-work-refused',
+      `finish-work refused: Stage ${facts.stage || '(empty)'} does not accept delivery close-out flags`,
+    );
+  }
+
+  if (noWork && listActiveNoWorkMarkers(comments, workflowConfig.engine?.logins || []).length > 0) {
+    return refusal('finish-work-refused', 'finish-work refused: v2:no-work already recorded');
+  }
+
+  const claim = evaluateCloseOutClaim({
+    comments,
+    now,
+    config: workflowConfig,
+    issueBody: facts.body,
+    labels: facts.labels,
+    stage: facts.stage,
+    engineLogins: workflowConfig.engine?.logins || [],
+    limits: workflowConfig.limits,
+    caller,
+    leaseId: null,
+    force: false,
+    method,
+  });
+  if (!claim.ok) {
+    return refusal('finish-work-refused', claim.reason, { holder: claim.holder });
+  }
+
+  const idle = idempotentBusyClear(facts, { prNumber, noWork });
+  if (idle) {
+    if (dryRun) {
+      return { ...idle, dryRun: true, issueNumber, stage: facts.stage };
+    }
+    return idle;
+  }
+
+  let commentPlan = null;
+  let markerKind = null;
+  let skipComment = false;
+
+  if (prNumber != null) {
+    const dup = idempotentDelivered(comments, workflowConfig, prNumber, actor);
+    if (dup && !dup.ok) {
+      return dup;
+    }
+    if (dup?.idempotent) {
+      markerKind = 'delivered';
+      skipComment = true;
+    } else {
+      const prCheck = await validateDeliveryPr({ client, issueNumber, prNumber });
+      if (!prCheck.ok) {
+        return prCheck;
+      }
+      const openCheck = await validateNoOpenLinkedPrs(client, issueNumber);
+      if (!openCheck.ok) {
+        return openCheck;
+      }
+      if (!dodComplete(facts.body)) {
+        const sample = untickedDeliveryDoDRows(facts.body);
+        return refusal('finish-work-refused', 'finish-work refused: delivery Definition of Done incomplete', {
+          missing: sample,
+          hint: buildMergedUnfinishedComment(prNumber),
+        });
+      }
+      commentPlan = buildDeliveredComment(prNumber, prose);
+      markerKind = 'delivered';
+    }
+  } else if (noWork) {
+    commentPlan = buildNoWorkComment({ reason, by: actor, prose });
+    markerKind = 'no-work';
+  }
+
+  const plan = {
+    ok: true,
+    dryRun,
+    issueNumber,
+    stage: facts.stage,
+    markerKind,
+    wouldPostComment: commentPlan,
+    wouldRemoveLabels: ['busy', 'queued'],
+    wouldUnassignCaller: facts.assignees.includes(me.login),
+    wouldCloseNotPlanned: Boolean(noWork),
+  };
+
+  if (dryRun) {
+    return plan;
+  }
+
+  let commentResult = { skipped: true };
+  if (commentPlan && !skipComment) {
+    commentResult = await postComment(issueNumber, commentPlan);
+  } else if (skipComment) {
+    commentResult = { skipped: true, idempotent: 'delivered-marker' };
+  }
+
+  const labelResult = await editIssueLabels(client, issueNumber, { remove: ['busy', 'queued'] });
+  const assignees = unassignPoolAgents(facts.assignees, workflowConfig);
+  const next = assignees.filter((login) => login !== me.login);
+  const assignResult =
+    next.length !== facts.assignees.length
+      ? await client.updateIssue(issueNumber, { assignees: next })
+      : { skipped: true };
+
+  let closeResult = { skipped: true };
+  if (noWork) {
+    closeResult = await client.updateIssue(issueNumber, {
+      state: 'closed',
+      state_reason: 'not_planned',
+    });
+  }
+
+  return {
+    ok: true,
+    markerKind,
+    comment: commentResult,
+    labels: labelResult,
+    assignees: assignResult,
+    close: closeResult,
+  };
+}
+
+module.exports = {
+  SHIM_STAGES,
+  DELIVERY_STAGES,
+  isAnalysisShim,
+  isDeliveryCloseoutStage,
+  evaluateIssueGate,
+  validateDeliveryPr,
+  finishWork: finishWorkCore,
+  finishWorkCore,
+};

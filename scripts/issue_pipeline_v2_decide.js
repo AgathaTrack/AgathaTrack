@@ -37,7 +37,19 @@ const { launchableAgents, resolveAgent, nextInLine, startableIds, reviewPoolIds 
 const { progressStallMissing } = require('./issue_pipeline_v2_release');
 const { aatGateOn, acceptanceInMain, acceptanceInProgress, pathsWaiveBinds } = require('./issue_pipeline_v2_acceptance');
 const { decideRound, cursorLastUsed } = require('./issue_pipeline_v2_rounds');
-const { decideEngineHold, holdCleared, launchBackoffMs } = require('./issue_pipeline_v2_holds');
+const {
+  decideEngineHold,
+  holdCleared,
+  launchBackoffMs,
+} = require('./issue_pipeline_v2_holds');
+const { decideMergedUnfinishedHandDriven: decideMergedUnfinishedHandDrivenImpl } = require('./issue_pipeline_v2_merged_unfinished_decide');
+const duplicateDelivery = require('./issue_pipeline_v2_duplicate_delivery');
+const {
+  PIPELINE_AUTHORS,
+  duplicateDeliveryGroups,
+  duplicateGroupsNeedHumanHold,
+  umbrellaChildDeliveryInFlight,
+} = duplicateDelivery;
 
 const STAGES = [
   'Backlog',
@@ -484,57 +496,6 @@ function decideMergedCloseout(facts, config) {
   return none('progress.closeout-wait');
 }
 
-/** Logins that author pipeline PRs (same set as `buildReleaseFacts` in issue_pipeline_v2.js). */
-const PIPELINE_AUTHORS = new Set(['pawpet-claude', 'pawpet-bot']);
-
-/**
- * PIPE-V2-D-CLOSE-003 (D6): two or more open pipeline-authored linked PRs into the same base mean two
- * drivers for one issue. Returns `[{ base, numbers }]` for each such base, empty when there is none.
- * Different bases (a light-plan phase into integration plus a release into main) do not count.
- */
-function duplicateDeliveryGroups(facts) {
-  const byBase = new Map();
-  for (const pr of facts.linkedPrs || []) {
-    if (pr.state !== 'open' || !PIPELINE_AUTHORS.has(pr.author) || !pr.base) continue;
-    byBase.set(pr.base, [...(byBase.get(pr.base) || []), pr.number]);
-  }
-  return [...byBase]
-    .filter(([, numbers]) => numbers.length >= 2)
-    .map(([base, numbers]) => ({ base, numbers }));
-}
-
-/** True when duplicate groups are only distinct child-slice PRs (each `Refs` a different sub-issue). */
-function duplicateGroupsNeedHumanHold(facts, duplicates) {
-  if (!duplicates.length) {
-    return false;
-  }
-  const children = facts.umbrella?.children || [];
-  if (!children.length) {
-    return true;
-  }
-  const byNumber = new Map((facts.linkedPrs || []).map((pr) => [pr.number, pr]));
-  for (const { numbers } of duplicates) {
-    const refs = numbers.map((n) => byNumber.get(n)?.refsChild ?? null);
-    if (refs.some((r) => r == null)) {
-      return true;
-    }
-    if (new Set(refs).size !== refs.length) {
-      return true;
-    }
-  }
-  return false;
-}
-
-function umbrellaChildDeliveryInFlight(facts) {
-  const children = facts.umbrella?.children || [];
-  if (!children.length) {
-    return false;
-  }
-  return (facts.linkedPrs || []).some(
-    (pr) => pr.state === 'open' && PIPELINE_AUTHORS.has(pr.author) && pr.refsChild != null,
-  );
-}
-
 function decideInProgress(facts, config) {
   const held = acceptanceInProgress(facts, config);
   if (held) return held;
@@ -578,6 +539,14 @@ function decideInProgress(facts, config) {
   const closeout = decideMergedCloseout(facts, config);
   if (closeout) {
     return closeout;
+  }
+  const mergedUnfinishedHand = decideMergedUnfinishedHandDrivenImpl(facts, config, {
+    none,
+    setBlocked,
+    stalledDetail,
+  });
+  if (mergedUnfinishedHand) {
+    return mergedUnfinishedHand;
   }
   const inactive =
     delivery.lastActivityAt != null &&
@@ -804,6 +773,12 @@ function decide(facts, config) {
     const held = decideEngineHold(facts, config, decideStage);
     if (held) {
       return held;
+    }
+    if (
+      blockedHold === 'stalled' &&
+      facts.holds?.hold?.row === 'progress.merged-unfinished'
+    ) {
+      return none('blocked.merged-unfinished');
     }
     // Otherwise only a human comment wakes a blocked issue, once per comment.
     const answered = (facts.wokenFor || []).includes(facts.humanCommentId);
