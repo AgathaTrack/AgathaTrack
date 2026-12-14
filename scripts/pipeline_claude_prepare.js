@@ -97,6 +97,9 @@ async function main() {
   appendEnv('PIPELINE_RUN_NONCE', nonce);
   appendEnv('PIPELINE_ISSUE', String(issueNumber));
   appendEnv('PIPELINE_STAGE', stage);
+  if (purpose === 'doorbell') {
+    appendEnv('PIPELINE_DOORBELL_V2', '1');
+  }
   // The task is built before the run starts, so an acceptance run without a valid merge stops here.
   const prompts = stagePromptsForConfig(config, agent);
   const mergeDir = process.env.MERGE_UNDER_TEST_DIR || '';

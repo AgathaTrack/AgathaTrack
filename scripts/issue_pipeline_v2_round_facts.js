@@ -1,5 +1,7 @@
 'use strict';
 
+const { agentLogins } = require('./issue_pipeline_v2_config');
+
 /**
  * Review process v3, P4 wiring: derive round records from what the engine already keeps, for
  * `decideRound` (`issue_pipeline_v2_rounds.js`). Pure: the caller passes in parsed comments and
@@ -99,4 +101,36 @@ function deriveRoundRecords({ spec, requests = [], verdicts = [], launches = [],
   return rounds;
 }
 
-module.exports = { deriveRoundRecords };
+/**
+ * Current body provenance when round records do not name a producing run (PIPE-V2-2997).
+ * Returns `{ human, type, nonce, brand, unattributed, editor? }` for `authorOf` / `decideRound`.
+ */
+function deriveBodyProvenance({ bodyHash, rounds, edits, bodyAuthor, config, sinceMs = 0 }) {
+  for (let r = (rounds || []).length - 1; r >= 0; r -= 1) {
+    for (const attempt of rounds[r].attempts || []) {
+      if (attempt.hashOut && attempt.hashOut === bodyHash && attempt.type) {
+        return { human: false, type: attempt.type, nonce: attempt.nonce, brand: null, unattributed: false };
+      }
+    }
+  }
+  const agents = new Set(agentLogins(config).map((login) => String(login).toLowerCase()));
+  const relevant = (edits || []).filter((edit) => Number.isFinite(Date.parse(edit.editedAt)) && Date.parse(edit.editedAt) >= sinceMs);
+  const lastEdit = relevant.at(-1);
+  const editor = lastEdit?.editor || bodyAuthor;
+  if (editor && agents.has(String(editor).toLowerCase())) {
+    const entry = (config.agents || []).find(
+      (agent) => String(agent.actsAs || '').toLowerCase() === String(editor).toLowerCase(),
+    );
+    return {
+      human: false,
+      type: null,
+      nonce: null,
+      brand: entry?.runner ?? null,
+      unattributed: true,
+      editor,
+    };
+  }
+  return { human: true, type: null, nonce: null, brand: null, unattributed: false };
+}
+
+module.exports = { deriveRoundRecords, deriveBodyProvenance };

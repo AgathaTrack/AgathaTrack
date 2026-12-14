@@ -351,9 +351,9 @@ function decideInAnalysis(facts, config) {
     now: facts.now,
     lastUsed: cursorLastUsed(facts.roundRobinOrder || startableIds(config), facts.roundRobinAfter),
     config,
-    // A doorbell marked busy is still working: its silence window is doubled (soak-6, #2485).
     silenceMs: (facts.labels || []).includes('busy') ? BUSY_HOLD_TIMEOUTS * timeoutMs : timeoutMs,
     holderFailed: Boolean(facts.review?.ringFailed),
+    bodyAuthor: facts.roundPlan?.bodyProvenance ?? null,
   });
   return toLiveAction(plan, facts);
 }

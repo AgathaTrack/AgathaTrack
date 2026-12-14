@@ -26,6 +26,15 @@ const fs = require('node:fs');
 const { bodySha } = require('./issue_pipeline_v2_hash');
 const { rest, parseRepo } = require('../.github/scripts/github-project-lib');
 const { commitOf } = require('./issue_pipeline_v2_secrets');
+const { loadConfig } = require('./issue_pipeline_v2_config');
+const {
+  getVerifiedLaunch,
+  resolveDoorbellLifecycles,
+  isLaunchConfirmedForCommit,
+} = require('./issue_pipeline_v2_doorbell_launch');
+
+const AWAIT_LAUNCH_TIMEOUT_MS = 5 * 60 * 1000;
+const AWAIT_LAUNCH_POLL_MS = 2000;
 
 function requireEnv(name) {
   const value = process.env[name];
@@ -60,7 +69,54 @@ function issueApi(repo, number) {
     body: async (token) => (await rest('GET', base, token)).body || '',
     setBody: (token, body) => rest('PATCH', base, token, { body }),
     comment: (token, body) => rest('POST', `${base}/comments`, token, { body }),
+    listComments: async (token) => {
+      const out = [];
+      for (let page = 1; page <= 20; page += 1) {
+        const batch = await rest('GET', `${base}/comments?per_page=100&page=${page}`, token);
+        if (!Array.isArray(batch) || batch.length === 0) break;
+        out.push(...batch);
+        if (batch.length < 100) break;
+      }
+      return out;
+    },
   };
+}
+
+function isVersionedDoorbellRun(env = process.env) {
+  return String(env.PIPELINE_DOORBELL_V2 || '') === '1';
+}
+
+async function awaitLaunchConfirmation({ api, token, agentId, stage, commit, engineLogins, sleepMs = AWAIT_LAUNCH_POLL_MS, deadline = Date.now() + AWAIT_LAUNCH_TIMEOUT_MS }) {
+  while (Date.now() < deadline) {
+    const comments = await api.listComments(token);
+    const life = resolveDoorbellLifecycles({ comments, engineLogins }).get(commit);
+    if (life?.state === 'failed' || life?.state === 'invalid') {
+      throw new Error(`launch not confirmed: ${life.state}`);
+    }
+    if (isLaunchConfirmedForCommit({ comments, engineLogins, commit, agent: agentId, stage })) {
+      return getVerifiedLaunch({ comments, engineLogins, commit });
+    }
+    await new Promise((resolve) => setTimeout(resolve, sleepMs));
+  }
+  throw new Error('launch confirmation timeout');
+}
+
+async function ensureLaunchConfirmed(api, token) {
+  if (!isVersionedDoorbellRun()) return;
+  const agentId = requireEnv('PIPELINE_AGENT_ID');
+  const nonce = requireEnv('PIPELINE_RUN_NONCE');
+  const stage = process.env.PIPELINE_STAGE;
+  if (!stage) throw new Error('missing PIPELINE_STAGE for versioned doorbell');
+  const config = loadConfig();
+  const commit = commitOf(nonce);
+  await awaitLaunchConfirmation({
+    api,
+    token,
+    agentId,
+    stage,
+    commit,
+    engineLogins: config.engine.logins,
+  });
 }
 
 async function main() {
@@ -81,10 +137,28 @@ async function main() {
     process.stdout.write(`hash=${bodySha(body)}\n\n${body}`);
     return;
   }
+
+  if (cmd === 'await-launch') {
+    const agentId = requireEnv('PIPELINE_AGENT_ID');
+    const nonce = requireEnv('PIPELINE_RUN_NONCE');
+    const stage = requireEnv('PIPELINE_STAGE');
+    const config = loadConfig();
+    await awaitLaunchConfirmation({
+      api,
+      token,
+      agentId,
+      stage,
+      commit: commitOf(nonce),
+      engineLogins: config.engine.logins,
+    });
+    return;
+  }
+
   const agentId = requireEnv('PIPELINE_AGENT_ID');
   const nonce = requireEnv('PIPELINE_RUN_NONCE');
 
   if (cmd === 'edit') {
+    await ensureLaunchConfirmed(api, token);
     const from = flag('from');
     const file = flag('file');
     if (!from || !file) throw new Error('edit requires --from <hash> and --file <path>');
@@ -101,9 +175,13 @@ async function main() {
   const kinds = { spec: ['up'], review: ['up', 'down'], done: ['complete', 'handoff'] };
   if (!kinds[cmd]?.includes(sub)) throw new Error(`unknown command: ${cmd} ${sub || ''}`.trim());
   if (cmd === 'done') {
+    if (isVersionedDoorbellRun()) {
+      await ensureLaunchConfirmed(api, token);
+    }
     await api.comment(token, buildDoneComment({ agentId, nonce, value: sub }));
     return;
   }
+  await ensureLaunchConfirmed(api, token);
   const hash = flag('hash');
   if (!hash) throw new Error('--hash is required');
   if (bodySha(await api.body(token)) !== hash) throw new Error('body changed since you read it; run read again');
@@ -117,4 +195,10 @@ if (require.main === module) {
   });
 }
 
-module.exports = { buildVerdictComment, buildClaimComment, buildDoneComment };
+module.exports = {
+  buildVerdictComment,
+  buildClaimComment,
+  buildDoneComment,
+  awaitLaunchConfirmation,
+  isVersionedDoorbellRun,
+};

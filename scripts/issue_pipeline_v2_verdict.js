@@ -19,6 +19,7 @@
 
 const { resolveAgent } = require('./issue_pipeline_v2_config');
 const { listLaunchRecords } = require('./issue_pipeline_v2_launch');
+const { buildLaunchIndex } = require('./issue_pipeline_v2_doorbell_launch');
 const { commitOf } = require('./issue_pipeline_v2_secrets');
 
 const VERDICT =
@@ -47,25 +48,44 @@ function parseClaim(body) {
  * computed here so verdicts from runs already in flight still verify.
  */
 function launchesByCommit(comments, engineLogins) {
-  const map = new Map();
+  const legacyRecords = [];
   for (const record of listLaunchRecords({ comments, engineLogins })) {
     if (record.kind !== 'launch' || !record.agent) continue;
+    const body = record.comment?.body || '';
+    if (/\bv=2\b/.test(body)) continue;
     const commit = record.commit || (record.nonce ? commitOf(record.nonce) : null);
-    if (commit) map.set(commit, record);
+    if (commit) {
+      legacyRecords.push({
+        agent: record.agent,
+        stage: record.stage,
+        purpose: record.purpose,
+        at: record.at,
+        runId: record.runId,
+        commit,
+        nonce: record.nonce,
+      });
+    }
   }
-  return map;
+  return buildLaunchIndex({
+    comments,
+    engineLogins,
+    parseLegacyLaunch: () => legacyRecords,
+  });
 }
 
 /** The launch a post belongs to, when its author, stage and timing fit that launch; otherwise null. */
-function launchFor({ launches, commit, agentId, kind, author, at, config, timeoutMs }) {
+function launchFor({ launches, commit, agentId, kind, author, at, config, timeoutMs, requireClaimBound = false }) {
   const launch = launches.get(commit);
   const agent = resolveAgent(config, agentId);
   if (!launch || !agent || launch.agent !== agent.id) return null;
   if (String(author || '').toLowerCase() !== String(agent.actsAs || '').toLowerCase()) return null;
   if ((launch.stage || 'To do') !== KIND_STAGE[kind]) return null;
   if (kind === 'done' && launch.purpose !== 'doorbell') return null;
-  // Judged at the time the post was made, not when a later tick reads it.
-  if (!Number.isFinite(at) || at < launch.at || at - launch.at > timeoutMs) return null;
+  const windowStart = launch.v2 ? launch.startedAt : launch.at;
+  if (!Number.isFinite(at) || at < windowStart || at - windowStart > timeoutMs) return null;
+  if (launch.v2 && requireClaimBound) {
+    if (!Number.isFinite(launch.confirmedAt) || at < launch.confirmedAt) return null;
+  }
   return { launch, agent };
 }
 
@@ -94,7 +114,9 @@ function verifiedReveals({ comments, config, engineLogins, limits }) {
       actsAs: fit.agent.actsAs,
       commit,
       at,
-      launchAt: fit.launch.at,
+      launchAt: fit.launch.v2 ? fit.launch.confirmedAt : fit.launch.at,
+      startedAt: fit.launch.startedAt ?? fit.launch.at,
+      confirmedAt: fit.launch.confirmedAt ?? fit.launch.at,
       commentId: comment.id,
     });
   }
@@ -129,7 +151,17 @@ function findConfirmedClaims({ comments, config, engineLogins, limits }) {
     const claim = parseClaim(comment.body);
     if (!claim) continue;
     const at = Date.parse(comment.created_at);
-    const fit = launchFor({ launches, commit: claim.commit, agentId: claim.agentId, kind: claim.kind, author: comment.user?.login, at, config, timeoutMs });
+    const fit = launchFor({
+      launches,
+      commit: claim.commit,
+      agentId: claim.agentId,
+      kind: claim.kind,
+      author: comment.user?.login,
+      at,
+      config,
+      timeoutMs,
+      requireClaimBound: true,
+    });
     if (!fit || revealedBy.get(claim.commit) !== fit.agent.id) continue;
     out.push({ ...claim, agentId: fit.agent.id, actsAs: fit.agent.actsAs, at, commentId: comment.id });
   }
@@ -150,7 +182,17 @@ function findLaunchVerifiedClaims({ comments, config, engineLogins, limits }) {
     const claim = parseClaim(comment.body);
     if (!claim) continue;
     const at = Date.parse(comment.created_at);
-    const fit = launchFor({ launches, commit: claim.commit, agentId: claim.agentId, kind: claim.kind, author: comment.user?.login, at, config, timeoutMs });
+    const fit = launchFor({
+      launches,
+      commit: claim.commit,
+      agentId: claim.agentId,
+      kind: claim.kind,
+      author: comment.user?.login,
+      at,
+      config,
+      timeoutMs,
+      requireClaimBound: true,
+    });
     if (!fit) continue;
     out.push({ ...claim, agentId: fit.agent.id, actsAs: fit.agent.actsAs, at, commentId: comment.id });
   }

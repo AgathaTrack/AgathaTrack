@@ -70,19 +70,19 @@ function tierPool(config, tier) {
     .map((agent) => agent.id);
 }
 
-/** Author of the current body: the run that produced `bodyHash`, or a human when none did. */
-function authorOf(rounds, bodyHash) {
+/** Author of the current body: the run that produced `bodyHash`, or provenance from `external`. */
+function authorOf(rounds, bodyHash, external = null) {
   for (let r = rounds.length - 1; r >= 0; r -= 1) {
     const attempts = rounds[r].attempts;
     for (let a = attempts.length - 1; a >= 0; a -= 1) {
       if (attempts[a].hashOut && attempts[a].hashOut === bodyHash) {
-        // A spec pass with no known writer (type null) is a human author.
-        if (!attempts[a].type) return { human: true, type: null, nonce: null, brand: null };
-        return { human: false, type: attempts[a].type, nonce: attempts[a].nonce, brand: null };
+        if (!attempts[a].type) return { human: true, type: null, nonce: null, brand: null, unattributed: false };
+        return { human: false, type: attempts[a].type, nonce: attempts[a].nonce, brand: null, unattributed: false };
       }
     }
   }
-  return { human: true, type: null, nonce: null, brand: null };
+  if (external && !external.human) return external;
+  return { human: true, type: null, nonce: null, brand: null, unattributed: false };
 }
 
 /**
@@ -131,7 +131,7 @@ function selectType({ config, tier, prevBrand, excluded, rounds, lastUsed, now, 
  * `silenceMs` is how long the holder may stay silent (default reviewTimeoutMin; the live caller doubles
  * it while `busy`, as soak-6 did). `holderFailed` means the holder's doorbell did not start.
  */
-function decideRound({ bodyHash, rounds, now, lastUsed = {}, config, silenceMs, holderFailed = false }) {
+function decideRound({ bodyHash, rounds, now, lastUsed = {}, config, silenceMs, holderFailed = false, bodyAuthor = null }) {
   const timeoutMs = silenceMs ?? config.limits.reviewTimeoutMin * MIN;
   if (!rounds || rounds.length === 0) {
     return { type: 'none', reason: 'analysis.no-spec' };
@@ -139,8 +139,8 @@ function decideRound({ bodyHash, rounds, now, lastUsed = {}, config, silenceMs, 
   const last = rounds[rounds.length - 1];
   const lastAttempt = last.attempts[last.attempts.length - 1];
   const state = attemptState(last, lastAttempt, now, timeoutMs);
-  const author = authorOf(rounds, bodyHash);
-  const prevBrand = author.human ? null : brandOf(config, author.type);
+  const author = authorOf(rounds, bodyHash, bodyAuthor);
+  const prevBrand = author.unattributed ? author.brand : author.human ? null : brandOf(config, author.type);
 
   // A holder outside the round's tier pool (a tier-b id on a tier-a round, or one that cannot be
   // started) is not waited for and its verdict does not count: it is reassigned at once (REV3-004).
@@ -149,6 +149,9 @@ function decideRound({ bodyHash, rounds, now, lastUsed = {}, config, silenceMs, 
   // 1. Convergence: one green on the current hash, from a run other than the one that wrote it,
   //    and from a pool identity.
   if (last.kind === 'review' && state === 'green' && !holderOut && last.hashIn === bodyHash) {
+    if (author.unattributed && brandOf(config, lastAttempt.type) === author.brand) {
+      return { type: 'none', reason: 'analysis.green-by-unattributed-brand' };
+    }
     // Only compare nonces that are known; an unknown nonce cannot prove the same run.
     if (!author.human && lastAttempt.nonce && author.nonce && lastAttempt.nonce === author.nonce) {
       return { type: 'none', reason: 'analysis.green-by-author-ignored' };
