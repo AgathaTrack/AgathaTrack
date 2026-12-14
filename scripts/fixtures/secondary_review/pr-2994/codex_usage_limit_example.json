@@ -1,6 +1,8 @@
 {
   "classification": "provider-reported-limit",
   "example_message": "You have reached your Codex usage limits for code reviews.",
-  "reference_url": "https://github.com/openai/codex/issues/26867",
-  "note": "Not proof of balance exhaustion; do not invent reset timestamps."
+  "reference_issue": "https://github.com/openai/codex/issues/26867",
+  "reference_comment": "https://github.com/openai/codex/issues/26867#issuecomment-4710903783",
+  "attribution": "Public report by d3ming (2026-06-15) quoting the connector message; not an AgathaTrack API capture or provider contract.",
+  "note": "Not proof of balance exhaustion; similar text has been reported while allowance still appeared available."
 }
