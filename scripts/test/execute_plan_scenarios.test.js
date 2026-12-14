@@ -161,6 +161,10 @@ test('prLadder rules 1–10 each', () => {
   assert.equal(ladder({}, { kind: 'release', snapPatch: { settings: { release_owner_review: true } } }).action.args.reason, 'owner-review'); // 8
   assert.equal(ladder({ owner_approved: true, ready_at: '2026-10-16T08:00:00Z' }, { kind: 'release', snapPatch: { settings: { release_owner_review: true } } }).action.kind, 'arm-auto-merge'); // 8 approved
   assert.equal(ladder({}).action.kind, 'arm-auto-merge'); // 9
+  assert.equal(
+    ladder({ base_ref: 'main', primary_review_required: true, primary_review_merge_allowed: false }).action.args.reason,
+    'primary-review',
+  ); // 9 agent PR without lifecycle
   assert.equal(ladder({ auto_merge_enabled: true }).action.args.reason, 'checks'); // 10 young
   assert.equal(
     ladder(

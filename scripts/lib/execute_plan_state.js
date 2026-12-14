@@ -277,7 +277,12 @@ function prLadder(pr, rawCtx) {
   // PR-ladder 9
   if (!pr.auto_merge_enabled) {
     const young = pr.ready_at && Date.parse(opts.now) - Date.parse(pr.ready_at) < COPILOT_WAIT_MS;
-    if (pr.base_ref === 'main' && !pr.copilot_review_submitted && young) return finish(ctx, { ...base, action: wait('copilot'), looked });
+    if (pr.base_ref === 'main' && pr.primary_review_required && !pr.primary_review_merge_allowed) {
+      return finish(ctx, { ...base, action: wait('primary-review'), looked });
+    }
+    if (pr.base_ref === 'main' && !pr.copilot_review_submitted && young) {
+      return finish(ctx, { ...base, action: wait('copilot'), looked });
+    }
     const args = { pr: pr.number, method: ctx.method, head_sha: pr.head_sha, scope_republished: republished };
     return finish(ctx, { ...base, action: driver('arm-auto-merge', args), looked });
   }

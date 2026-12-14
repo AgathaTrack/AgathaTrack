@@ -12,6 +12,7 @@ const { loadSnapshotAtRef } = require('./execute_plan_snapshot_v2');
 const { parseStatusComment, STATUS_MARKER } = require('./execute_plan_status');
 const { SCOPE_CONTEXT, scopeEntryFromStatuses, scopeFailedSince } = require('./execute_plan_scope_status');
 const { isRequiredCheckFailure } = require('./execute_plan_checks');
+const { assessPrimaryReviewLifecycle } = require('./pr_review_request_lib');
 
 const CONFIG_PATH = '.github/execute-plan.config.json';
 const SCOPE_CHECK = SCOPE_CONTEXT;
@@ -147,12 +148,14 @@ async function observePr(client, pr, { requiredChecks, epoch, owners = [], sleep
   const headStatuses = requiredChecks.includes(SCOPE_CHECK) ? await client.listCommitStatuses(headSha) : [];
   const commits = await client.listPullCommits(pull.number);
   const headCommit = commits.find((c) => c.sha === headSha);
-  const [threads, reviews, ready, attempts] = await Promise.all([
+  const [threads, reviews, issueComments, ready, attempts] = await Promise.all([
     client.listUnresolvedThreads(pull.number),
     client.listPullReviews(pull.number),
+    client.listIssueComments(pull.number),
     readyAt(client, pull),
     failedAttempts(client, { number: pull.number, head: { sha: headSha } }, requiredChecks, epoch, headRuns, headStatuses, commits),
   ]);
+  const primaryLifecycle = assessPrimaryReviewLifecycle({ pull, issueComments, reviews });
   const lastByUser = new Map();
   for (const r of reviews) {
     if (!r.user || !['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state)) continue;
@@ -184,6 +187,8 @@ async function observePr(client, pr, { requiredChecks, epoch, owners = [], sleep
     failed_attempts_since_epoch: attempts,
     unresolved_threads: threads,
     copilot_review_submitted: reviews.some((r) => r.user && /^copilot/i.test(r.user.login)),
+    primary_review_required: primaryLifecycle.required,
+    primary_review_merge_allowed: primaryLifecycle.mergeAllowed,
     owner_approved: owners.some((o) => lastByUser.has(o) && lastByUser.get(o).state === 'APPROVED'),
   };
 }

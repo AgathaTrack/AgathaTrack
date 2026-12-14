@@ -346,6 +346,7 @@ collect_and_triage() {
   # gate waits for an in-progress Copilot review. Exit 0 = nothing unresolved + secondary ok; 2 = threads to triage;
   # 3 = Copilot still pending at the timeout with nothing unresolved (Copilot unavailable);
   # 4 = secondary review does not cover head; 5 = secondary blocked; 6 = Copilot quiescence (merge blocked);
+  # 7 = primary review lifecycle missing or configuration-blocked on an eligible agent PR;
   # 1 = error
   local collect_output gate_status=0
   collect_output=$(node "$REPO_ROOT/scripts/babysit_pr_reviews.js" gate --pr "$PR_NUMBER") || gate_status=$?
@@ -406,6 +407,11 @@ collect_and_triage() {
       fi
       ;;
     2) ;;
+    7)
+      echo -e "  ${RED}Primary review lifecycle not satisfied (exit 7) — dispatch recovery or fix configuration${NC}"
+      rm -f "/tmp/review_threads_$PR_NUMBER.json"
+      return 1
+      ;;
     *)
       echo -e "  ${RED}Review collection failed — not merge-ready${NC}"
       rm -f "/tmp/review_threads_$PR_NUMBER.json"
@@ -892,6 +898,12 @@ merge_coordinated() {
   done
   case "$gate_rc" in
     0 | 3) ;;
+    7)
+      echo -e "${RED}  primary review lifecycle not satisfied (exit 7); lease released${NC}"
+      release_lease_if_owned
+      merge_outcome review_gate_failed primary_lifecycle_missing "$expect_sha"
+      return "$MERGE_RETURN_REMEDIATE"
+      ;;
     4)
       echo -e "${YELLOW}  secondary review pending or stale for head; lease released${NC}"
       release_lease_if_owned

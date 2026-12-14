@@ -25,9 +25,32 @@ const MAX_REVIEW_COMMENTS = 8;
 const STATES = Object.freeze({
   REQUESTED: 'requested',
   COPILOT: 'copilot',
+  CURSOR_LAUNCH_INTENT: 'cursor-launch-intent',
   CURSOR_LAUNCHED: 'cursor-launched',
   UNAVAILABLE: 'unavailable',
 });
+
+/** Primary-review lifecycle phases for merge gates (issue #3032). */
+const PRIMARY_PHASE = Object.freeze({
+  NOT_REQUIRED: 'not_required',
+  MISSING: 'missing',
+  CONFIG_BLOCKED: 'config_blocked',
+  IN_PROGRESS: 'in_progress',
+  MERGE_ALLOWED: 'merge_allowed',
+});
+
+/** Unavailable reasons that block merge until credentials or reconciliation — not exit `3`. */
+const CONFIG_FAILURE_REASONS = Object.freeze(
+  new Set(['missing_cursor_api_key', 'cursor_launch_unknown_outcome']),
+);
+
+function isConfigurationFailureReason(reason) {
+  return CONFIG_FAILURE_REASONS.has(String(reason || ''));
+}
+
+function buildReviewLaunchKey(prNumber) {
+  return `pr-review:${prNumber}`;
+}
 
 function loginOf(entry) {
   return entry?.user?.login || entry?.author?.login || entry?.actor?.login || entry?.login || '';
@@ -81,9 +104,14 @@ function describeState(state) {
       return 'Requested a Copilot review on behalf of the repo owner (agent-authored PR). A Cursor review agent runs if Copilot has not started within the wait window.';
     case STATES.COPILOT:
       return 'Copilot is reviewing this PR.';
+    case STATES.CURSOR_LAUNCH_INTENT:
+      return 'Recording Cursor review launch intent before calling the API (recovery-safe).';
     case STATES.CURSOR_LAUNCHED:
       return `Copilot did not start; launched a Cursor review agent${state.agent_url ? ` (${state.agent_url})` : ''}. Its review is marked \`cursor-pr-review\`.`;
     case STATES.UNAVAILABLE:
+      if (isConfigurationFailureReason(state.reason)) {
+        return `Automated review blocked (${state.reason}). Fix configuration before merge.`;
+      }
       return `No automated review available (${state.reason || 'unknown'}). Babysit proceeds on self-review + CI.`;
     default:
       return 'Automated review state updated.';
@@ -163,8 +191,15 @@ function assessCursorReviewStatus({ issueComments = [], reviews = [], reviewComm
       return result({ state: 'pending', reason: 'awaiting_copilot_or_fallback' });
     case STATES.COPILOT:
       return result({ state: 'skipped', reason: 'copilot_reviewing' });
-    case STATES.UNAVAILABLE:
-      return result({ state: 'unavailable', reason: state.reason || 'unavailable', supersedesCopilot: true });
+    case STATES.UNAVAILABLE: {
+      const reason = state.reason || 'unavailable';
+      if (isConfigurationFailureReason(reason)) {
+        return result({ state: 'blocked', reason, supersedesCopilot: true });
+      }
+      return result({ state: 'unavailable', reason, supersedesCopilot: true });
+    }
+    case STATES.CURSOR_LAUNCH_INTENT:
+      return result({ state: 'pending', reason: 'cursor_launch_intent', supersedesCopilot: true });
     case STATES.CURSOR_LAUNCHED: {
       const reviewerLogin = state.reviewer_login || DEFAULT_CURSOR_REVIEWER_LOGIN;
       const launchedAt = Date.parse(state.launched_at || '') || 0;
@@ -184,6 +219,98 @@ function assessCursorReviewStatus({ issueComments = [], reviews = [], reviewComm
   }
 }
 
+/**
+ * Whether an eligible agent PR has completed the trusted primary-review dispatch lifecycle.
+ * @returns {{ required: boolean, phase: string, reason: string, mergeAllowed: boolean, recoveryRecommended: boolean }}
+ */
+function assessPrimaryReviewLifecycle({ pull, issueComments = [], reviews = [], reviewComments = [] }) {
+  const gate = shouldHandlePr(pull);
+  if (!gate.ok) {
+    return {
+      required: false,
+      phase: PRIMARY_PHASE.NOT_REQUIRED,
+      reason: gate.reason,
+      mergeAllowed: true,
+      recoveryRecommended: false,
+    };
+  }
+
+  const { state } = parseStateMarker(issueComments);
+  if (!state) {
+    return {
+      required: true,
+      phase: PRIMARY_PHASE.MISSING,
+      reason: 'primary_lifecycle_missing',
+      mergeAllowed: false,
+      recoveryRecommended: true,
+    };
+  }
+
+  switch (state.state) {
+    case STATES.REQUESTED:
+    case STATES.CURSOR_LAUNCH_INTENT:
+      return {
+        required: true,
+        phase: PRIMARY_PHASE.IN_PROGRESS,
+        reason: state.state,
+        mergeAllowed: false,
+        recoveryRecommended: false,
+      };
+    case STATES.COPILOT:
+      return {
+        required: true,
+        phase: PRIMARY_PHASE.MERGE_ALLOWED,
+        reason: 'copilot',
+        mergeAllowed: true,
+        recoveryRecommended: false,
+      };
+    case STATES.CURSOR_LAUNCHED: {
+      const cursor = assessCursorReviewStatus({ issueComments, reviews, reviewComments });
+      if (cursor.state === 'complete') {
+        return {
+          required: true,
+          phase: PRIMARY_PHASE.MERGE_ALLOWED,
+          reason: 'cursor_complete',
+          mergeAllowed: true,
+          recoveryRecommended: false,
+        };
+      }
+      return {
+        required: true,
+        phase: PRIMARY_PHASE.IN_PROGRESS,
+        reason: cursor.reason,
+        mergeAllowed: false,
+        recoveryRecommended: false,
+      };
+    }
+    case STATES.UNAVAILABLE:
+      if (isConfigurationFailureReason(state.reason)) {
+        return {
+          required: true,
+          phase: PRIMARY_PHASE.CONFIG_BLOCKED,
+          reason: state.reason,
+          mergeAllowed: false,
+          recoveryRecommended: true,
+        };
+      }
+      return {
+        required: true,
+        phase: PRIMARY_PHASE.MERGE_ALLOWED,
+        reason: state.reason || 'unavailable',
+        mergeAllowed: true,
+        recoveryRecommended: false,
+      };
+    default:
+      return {
+        required: true,
+        phase: PRIMARY_PHASE.MISSING,
+        reason: 'unknown_marker_state',
+        mergeAllowed: false,
+        recoveryRecommended: true,
+      };
+  }
+}
+
 module.exports = {
   STATE_MARKER_PREFIX,
   CURSOR_REVIEW_MARKER,
@@ -193,8 +320,12 @@ module.exports = {
   COPILOT_REVIEWER_LOGINS,
   COPILOT_CANCEL_LOGINS,
   STATES,
+  PRIMARY_PHASE,
+  CONFIG_FAILURE_REASONS,
   loginOf,
   isCopilotLogin,
+  isConfigurationFailureReason,
+  buildReviewLaunchKey,
   parseBotAuthors,
   shouldHandlePr,
   copilotStarted,
@@ -206,4 +337,5 @@ module.exports = {
   isTrustedCursorReview,
   buildCursorReviewPrompt,
   assessCursorReviewStatus,
+  assessPrimaryReviewLifecycle,
 };

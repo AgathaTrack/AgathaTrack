@@ -1,0 +1,54 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const cp = require('child_process');
+
+test('pr-review-request relay proceeds when event head was superseded', async () => {
+  const calls = [];
+  const originalFetch = global.fetch;
+  global.fetch = async (url, init = {}) => {
+    const { pathname } = new URL(url);
+    const method = init.method || 'GET';
+    if (method === 'GET' && pathname === '/repos/o/r/pulls/42') {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          number: 42,
+          state: 'open',
+          merged_at: null,
+          head: { sha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' },
+        }),
+        text: async () => '',
+      };
+    }
+    throw new Error(`unexpected fetch ${method} ${pathname}`);
+  };
+
+  const originalExec = cp.execFileSync;
+  cp.execFileSync = (...args) => {
+    calls.push(args);
+    return Buffer.from('');
+  };
+
+  let main;
+  try {
+    delete require.cache[require.resolve('../../.github/scripts/dispatch-pr-handler-relay.js')];
+    ({ main } = require('../../.github/scripts/dispatch-pr-handler-relay'));
+    await main({
+      WORKFLOW_FILE: 'pr-review-request.yml',
+      PR_NUMBER: '42',
+      EVENT_HEAD_SHA: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      GITHUB_REPOSITORY: 'o/r',
+      GITHUB_TOKEN: 't',
+    });
+  } finally {
+    global.fetch = originalFetch;
+    cp.execFileSync = originalExec;
+    delete require.cache[require.resolve('../../.github/scripts/dispatch-pr-handler-relay.js')];
+  }
+
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0][1].slice(0, 6), ['workflow', 'run', 'pr-review-request.yml', '--repo', 'o/r', '--ref']);
+});

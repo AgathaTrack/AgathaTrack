@@ -56,7 +56,12 @@ function classifyPullRequest(pull, opts = {}) {
       headSha,
     };
   }
-  if (eventHeadSha && headSha && eventHeadSha !== headSha) {
+  if (
+    eventHeadSha &&
+    headSha &&
+    eventHeadSha !== headSha &&
+    !opts.ignoreSupersededHead
+  ) {
     return {
       outcome: OUTCOMES.SKIP_SUPERSEDED,
       reason: 'head_sha_superseded',
