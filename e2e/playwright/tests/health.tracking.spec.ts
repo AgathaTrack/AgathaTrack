@@ -329,8 +329,15 @@ test.describe('Health tracking', () => {
     await dashboard.expectEntryVisible(entryName);
     await dashboard.clickMarkDoneForEntry(entry.id);
 
-    const agenda = new CareAgendaPage(page);
-    await agenda.expectDoneSnackbar(entryName);
+    await expect(async () => {
+      const completed = await listHealthEntryOccurrences(
+        baseURL,
+        testUser.accessToken,
+        entry.id,
+        { status: 'past' },
+      );
+      expect(completed.some((row) => row.status === 'completed')).toBe(true);
+    }).toPass({ timeout: 20_000 });
 
     const occurrencesAfter = await listHealthEntryOccurrences(
       baseURL,
