@@ -500,5 +500,12 @@
     "Bell panel opens notification settings from the shell": "P0",
     "Bell panel opens the full inbox from the shell": "P0",
     "Reject optional on the consent banner dismisses and persists the choice": "P0"
+  },
+  "care_first_compact_pilot.feature": {
+    "CFJ-01 — compact launch opens Care on All with filter and overdue row above dock": "P1",
+    "CFJ-02 — record and undo update status, household summary and Care badge": "P1",
+    "CFJ-03 — muted pet stays visible and recordable but excluded from badge count": "P1",
+    "CSR-599 — compact width shell roots match build flag": "P1",
+    "CSR-home — legacy /pc/home respects flag redirect": "P1"
   }
 }
