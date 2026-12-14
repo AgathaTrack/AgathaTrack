@@ -93,6 +93,8 @@ export const AREAS = {
       'care.date.spec.ts',
       'guardian.onboarding.spec.ts',
       'account.area.spec.ts',
+      'care-first-compact.golden-journey.spec.ts',
+      'care-first-compact.shell-regression.spec.ts',
     ],
   },
   auth: {
