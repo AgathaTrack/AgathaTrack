@@ -3618,6 +3618,47 @@ export async function patchPeopleContact(
   }
 }
 
+/** Notification prefs: muted pets are excluded from Care household / nav badge (#2974). */
+export async function setMutedPetIds(
+  baseURL: string,
+  token: string,
+  petIds: string[],
+): Promise<void> {
+  const res = await apiFetch(apiUrl('/notifications/preferences', baseURL), {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ muted_pet_ids: petIds }),
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`setMutedPetIds failed (${res.status}): ${text}`);
+  }
+}
+
+/** Upload a pet hero photo (POST /pets/:id/photo). */
+export async function uploadPetPhoto(
+  baseURL: string,
+  token: string,
+  petId: string,
+  imageBytes: Buffer,
+  mimeType = 'image/png',
+): Promise<void> {
+  const form = new FormData();
+  form.append('photo', new Blob([imageBytes], { type: mimeType }), 'pet.png');
+  const res = await apiFetch(apiUrl(`/pets/${petId}/photo`, baseURL), {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`uploadPetPhoto failed (${res.status}): ${text}`);
+  }
+}
+
 export async function seedHappyPawsClinic(baseURL: string): Promise<{
   alice: TestUser;
   bob: TestUser;

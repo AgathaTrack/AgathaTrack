@@ -83,7 +83,7 @@ Compile-time flag `CARE_FIRST_COMPACT` (default off; see `care_first_compact_fla
 
 **Launch:** normal post-login and `/pc/home` redirect to `/pc/events` (Care on All) at compact widths with the flag on. Explicit deep links and `returnTo` are unchanged. **≥600px** or flag off keeps the five-tab shell and `/pc/home` dashboard.
 
-Page object: `openBottomNavTab('Care'|'Away'|'Contacts'|'Account')` via `pet_care_nav_*` identifiers.
+Page object: `openBottomNavTab('Care'|'Away'|'Contacts'|'Account')` via `pet_care_nav_*` identifiers. Integrated pilot journeys: `CareFirstCompactPage` + `care-first-compact-pilot.seed.ts`; run `e2e/scripts/run-care-first-pilot-e2e.sh` (builds flag-off then flag-on web before Playwright `@care-first-pilot`).
 
 ### Default compact shell (flag off)
 

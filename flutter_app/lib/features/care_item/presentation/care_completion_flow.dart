@@ -250,6 +250,20 @@ class CareCompletionFlow {
     final linkColor =
         Theme.of(context).snackBarTheme.actionTextColor ??
         AppColorTokens.inverse;
+    Future<void> undoLastCompletion() async {
+      final undone = await _service.undo(
+        entryId: schedule.entryId,
+        undoToken: undoToken!,
+      );
+      if (undone is CareSucceeded) {
+        _track('care_done_undone', {
+          'family': schedule.careFamily ?? 'unknown',
+        });
+        _refreshWeightIfWeighIn(schedule);
+      }
+      await onChanged();
+    }
+
     final doneContent = Semantics(
       identifier: 'care_done_snackbar',
       container: true,
@@ -285,37 +299,35 @@ class CareCompletionFlow {
                 ),
               ),
             ),
+          if (undoToken != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Semantics(
+                identifier: 'care_done_undo',
+                button: true,
+                label: l.snackbarUndo,
+                child: TextButton(
+                  key: const Key('care_done_undo'),
+                  style: TextButton.styleFrom(foregroundColor: linkColor),
+                  onPressed: () async {
+                    messenger.hideCurrentSnackBar();
+                    await undoLastCompletion();
+                  },
+                  child: Text(l.snackbarUndo),
+                ),
+              ),
+            ),
         ],
       ),
     );
-    if (undoToken == null) {
-      messenger.showAppSnackBar(
-        snackBarKey: const Key('care_done_snackbar'),
-        content: doneContent,
-      );
-      return;
-    }
-    messenger.showUndoSnackBar(
+    messenger.showAppSnackBar(
       snackBarKey: const Key('care_done_snackbar'),
       content: doneContent,
-      undoLabel: l.snackbarUndo,
-      undoActionKey: const Key('care_done_undo'),
-      duration: changeOccurrenceId != null
-          ? const Duration(seconds: 15)
-          : kUndoSnackBarDuration,
-      onUndo: () async {
-        final undone = await _service.undo(
-          entryId: schedule.entryId,
-          undoToken: undoToken,
-        );
-        if (undone is CareSucceeded) {
-          _track('care_done_undone', {
-            'family': schedule.careFamily ?? 'unknown',
-          });
-          _refreshWeightIfWeighIn(schedule);
-        }
-        await onChanged();
-      },
+      duration: undoToken == null
+          ? null
+          : (changeOccurrenceId != null
+                ? const Duration(seconds: 15)
+                : kUndoSnackBarDuration),
     );
   }
 

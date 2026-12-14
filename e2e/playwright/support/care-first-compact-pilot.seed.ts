@@ -1,0 +1,149 @@
+/**
+ * Deterministic integrated fixture for Care-first compact pilot (#2982 / #2973).
+ */
+import { Buffer } from 'node:buffer';
+
+import {
+  acceptPetShareInviteByCode,
+  createPet,
+  createPetShareInvite,
+  setMutedPetIds,
+  signupUser,
+  type TestPet,
+  type TestUser,
+  uploadPetPhoto,
+} from './api';
+import { createCareItem, postpone, type CareItem, withCareClock } from './care-api';
+import { TINY_PNG_BASE64, updatePetFields } from '../pages/pet-profile.seed';
+
+export interface CareFirstCompactPilotFixture {
+  dino: TestPet;
+  dinoOverdue: CareItem;
+  poppy: TestPet;
+  poppyToday: CareItem;
+  mutedPet: TestPet;
+  mutedOverdue: CareItem;
+  sharedPet: TestPet;
+  sharedFrom: TestUser;
+  passedAway: TestPet;
+}
+
+const TINY_PNG = Buffer.from(TINY_PNG_BASE64, 'base64');
+
+export type PilotSeedVariant = 'normal' | 'all_clear' | 'no_care_planned' | 'paused_only';
+
+export async function seedCareFirstCompactPilotFixture(
+  baseURL: string,
+  guardian: TestUser,
+  options: {
+    variant?: PilotSeedVariant;
+    /** Pin care "today" for overdue rows (YYYY-MM-DD). */
+    careToday?: string;
+  } = {},
+): Promise<CareFirstCompactPilotFixture> {
+  const variant = options.variant ?? 'normal';
+  const careToday = options.careToday ?? '2026-06-10';
+  const overdueDay = '2026-06-08';
+
+  await withCareClock(`${careToday}T10:00`);
+
+  const dino = await createPet(baseURL, guardian.accessToken, 'Dino', 'Dog');
+  await uploadPetPhoto(baseURL, guardian.accessToken, dino.id, TINY_PNG);
+
+  const poppy = await createPet(baseURL, guardian.accessToken, 'Poppy', 'Cat');
+  const mutedPet = await createPet(baseURL, guardian.accessToken, 'Oscar', 'Dog');
+  const passedAway = await createPet(baseURL, guardian.accessToken, 'Rainbow', 'Cat');
+  await updatePetFields(baseURL, guardian.accessToken, passedAway.id, {
+    name: 'Rainbow',
+    species: 'Cat',
+    passedAway: true,
+  });
+
+  const sharedFrom = await signupUser(baseURL);
+  const sharedPet = await createPet(baseURL, sharedFrom.accessToken, 'Cooper', 'Dog');
+  const invite = await createPetShareInvite(
+    baseURL,
+    sharedFrom.accessToken,
+    [sharedPet.id],
+    guardian.email,
+    'carer',
+  );
+  await acceptPetShareInviteByCode(baseURL, guardian.accessToken, invite.code);
+
+  let dinoOverdue: CareItem;
+  let mutedOverdue: CareItem;
+  let poppyToday: CareItem;
+
+  if (variant === 'no_care_planned') {
+    dinoOverdue = await createCareItem(baseURL, guardian.accessToken, dino.id, {
+      name: 'Historical once',
+      careFamily: 'grooming',
+      frequency: 'once',
+      completedOn: '2020-01-01',
+    });
+    mutedOverdue = dinoOverdue;
+    poppyToday = dinoOverdue;
+  } else if (variant === 'paused_only') {
+    dinoOverdue = await createCareItem(baseURL, guardian.accessToken, dino.id, {
+      name: 'Paused groom',
+      careFamily: 'grooming',
+      frequency: 'weekly',
+      dueDate: overdueDay,
+    });
+    await postpone(baseURL, guardian.accessToken, dinoOverdue.id, '2026-12-31', {
+      reason: 'pause',
+    });
+    mutedOverdue = dinoOverdue;
+    poppyToday = dinoOverdue;
+  } else if (variant === 'all_clear') {
+    dinoOverdue = await createCareItem(baseURL, guardian.accessToken, dino.id, {
+      name: 'Antiparasitaire',
+      careFamily: 'medication',
+      frequency: 'once',
+      completedOn: careToday,
+    });
+    await createCareItem(baseURL, guardian.accessToken, mutedPet.id, {
+      name: 'Muted dose',
+      careFamily: 'medication',
+      frequency: 'once',
+      completedOn: careToday,
+    });
+    mutedOverdue = dinoOverdue;
+    poppyToday = dinoOverdue;
+  } else {
+    dinoOverdue = await createCareItem(baseURL, guardian.accessToken, dino.id, {
+      name: 'Antiparasitaire',
+      careFamily: 'medication',
+      frequency: 'weekly',
+      dueDate: overdueDay,
+    });
+    mutedOverdue = await createCareItem(baseURL, guardian.accessToken, mutedPet.id, {
+      name: 'Muted overdue',
+      careFamily: 'medication',
+      frequency: 'once',
+      dueDate: overdueDay,
+    });
+    poppyToday = await createCareItem(baseURL, guardian.accessToken, poppy.id, {
+      name: 'Brossage',
+      careFamily: 'grooming',
+      frequency: 'once',
+      dueDate: careToday,
+    });
+  }
+
+  await setMutedPetIds(baseURL, guardian.accessToken, [mutedPet.id]);
+
+  await withCareClock(null);
+
+  return {
+    dino,
+    dinoOverdue,
+    poppy,
+    poppyToday,
+    mutedPet,
+    mutedOverdue,
+    sharedPet,
+    sharedFrom,
+    passedAway,
+  };
+}

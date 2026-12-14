@@ -8,6 +8,7 @@ import {
   semanticsByName,
   waitForFlutterRoutePattern,
 } from '../support/flutter';
+import { CompletionDateSheetPage } from './completion-date.sheet';
 
 /**
  * Shared care agenda rows (dashboard, pet profile, All Actions).
@@ -159,29 +160,59 @@ export class CareAgendaPage {
       .or(this.page.locator('[key="care_agenda_upcoming"]'));
   }
 
-  async markDone(entryId: string): Promise<void> {
+  async markDone(entryId: string, options?: { postRefresh?: boolean }): Promise<void> {
+    const postRefresh = options?.postRefresh ?? true;
     await refreshFlutterAccessibility(this.page);
     await this.doneButton(entryId).click();
-    await refreshFlutterAccessibility(this.page);
+    await this.dismissCompletionDateSheetIfPresent();
+    if (postRefresh) {
+      await refreshFlutterAccessibility(this.page);
+    }
+  }
+
+  private async dismissCompletionDateSheetIfPresent(): Promise<void> {
+    const sheetTitle = this.page.getByText(/When was this done\?|Quand cela a été fait/i);
+    if (await sheetTitle.isVisible({ timeout: 2_000 }).catch(() => false)) {
+      await new CompletionDateSheetPage(this.page).chooseToday();
+    }
   }
 
   async expectDoneSnackbar(entryName: string): Promise<void> {
+    const snackbar = this.page.locator('[flt-semantics-identifier="care_done_snackbar"]');
+    const localizedDone = this.page.getByText(
+      new RegExp(`${escapeRegExp(entryName)}.*(?:done|fait)`, 'i'),
+    );
     await expect(async () => {
       await refreshFlutterAccessibility(this.page);
-      await expect(
-        this.page.locator('[flt-semantics-identifier="care_done_snackbar"]').or(
-          this.page.getByText(new RegExp(`${escapeRegExp(entryName)}.*done`, 'i')),
-        ).first(),
-      ).toBeVisible();
-    }).toPass({ timeout: 45_000 });
+      if (await snackbar.isVisible().catch(() => false)) {
+        await expect(snackbar.getByText(new RegExp(escapeRegExp(entryName), 'i'))).toBeVisible();
+        return;
+      }
+      await expect(localizedDone.first()).toBeVisible();
+    }).toPass({ timeout: 15_000 });
   }
 
   async undoLastDone(): Promise<void> {
-    const undo = this.page
-      .locator('[flt-semantics-identifier="care_done_undo"]')
-      .or(this.page.getByRole('button', { name: /^Undo$|^Annuler$/i }));
-    await expect(undo.first()).toBeVisible({ timeout: 45_000 });
-    await undo.first().click();
+    await expect(async () => {
+      await refreshFlutterAccessibility(this.page);
+      const scopedUndo = this.page
+        .locator('[flt-semantics-identifier="care_done_snackbar"]')
+        .getByRole('button', { name: /^Undo$|^Annuler$/i });
+      if (await scopedUndo.first().isVisible().catch(() => false)) {
+        await scopedUndo.first().click();
+        return;
+      }
+      const keyedUndo = this.page
+        .locator('[flt-semantics-identifier="care_done_undo"]')
+        .or(this.page.locator('[key="care_done_undo"]'));
+      if (await keyedUndo.first().isVisible().catch(() => false)) {
+        await keyedUndo.first().click();
+        return;
+      }
+      const looseUndo = this.page.getByRole('button', { name: /^Undo$|^Annuler$/i });
+      await expect(looseUndo.first()).toBeVisible();
+      await looseUndo.first().click();
+    }).toPass({ timeout: 8_000 });
     await refreshFlutterAccessibility(this.page);
   }
 }

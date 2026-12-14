@@ -199,7 +199,10 @@ export function homeShellLocator(page: Page): Locator {
     .or(page.getByRole('group', { name: DASHBOARD_SECTION_NAMES.myPets }))
     .or(page.getByText('No pets yet'))
     .or(page.getByRole('button', { name: /^(Home|Accueil)$/i }))
-    .or(page.getByRole('button', { name: /^(Settings|Paramètres)/i }));
+    .or(page.getByRole('button', { name: /^(Settings|Paramètres)/i }))
+    .or(page.locator('[flt-semantics-identifier="pet_care_nav_care"]'))
+    .or(page.getByRole('checkbox', { name: /^All$|^Tous$/i }))
+    .or(page.getByRole('button', { name: /^All$|^Tous$/i }));
 }
 
 /** Wait until the user has landed on a home surface after login or signup. */
@@ -341,6 +344,7 @@ export async function waitForPostLoginRoute(page: Page, timeout?: number): Promi
     const path = flutterRoutePath(page.url());
     if (
       /\/(pc|o)\/home/.test(path) ||
+      /^\/pc\/events(?:\?|$)/.test(path) ||
       path === '/app/choose' ||
       path === '/pc/onboarding' ||
       path === '/o/onboarding'
