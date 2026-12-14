@@ -140,14 +140,8 @@ class PetReportExportController {
       return;
     }
 
-    Pet? chosen;
     try {
-      await showPetPickerForReport(
-        context,
-        pets: pets,
-        onSelected: (pet) => chosen = pet,
-      );
-      final pet = chosen;
+      final pet = await showPetPickerForReport(context, pets: pets);
       if (pet != null && _canDownload(pet.id, session)) {
         ref.read(petReportExportGuardProvider.notifier).bindPet(pet.id);
         await _run(

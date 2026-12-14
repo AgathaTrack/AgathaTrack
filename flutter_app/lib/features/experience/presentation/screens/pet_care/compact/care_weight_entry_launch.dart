@@ -48,7 +48,7 @@ bool launchWeightEntryFromCare(
   return true;
 }
 
-Future<void> showPetPickerForWeight(
+Future<Pet?> showPetPickerForWeight(
   BuildContext context, {
   required List<Pet> pets,
   void Function(Pet pet)? onSelected,
@@ -61,7 +61,7 @@ Future<void> showPetPickerForWeight(
   );
 }
 
-Future<void> showPetPickerForReport(
+Future<Pet?> showPetPickerForReport(
   BuildContext context, {
   required List<Pet> pets,
   void Function(Pet pet)? onSelected,
@@ -74,13 +74,13 @@ Future<void> showPetPickerForReport(
   );
 }
 
-Future<void> showPetPickerSheet(
+Future<Pet?> showPetPickerSheet(
   BuildContext context, {
   required List<Pet> pets,
   required String title,
   void Function(Pet pet)? onSelected,
-}) {
-  return showModalBottomSheet<void>(
+}) async {
+  final selected = await showModalBottomSheet<Pet>(
     context: context,
     showDragHandle: true,
     builder: (sheetContext) {
@@ -101,22 +101,7 @@ Future<void> showPetPickerSheet(
             ...pets.map(
               (pet) => ListTile(
                 title: Text(pet.name),
-                onTap: () {
-                  final petId = pet.id;
-                  Navigator.pop(sheetContext);
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (!context.mounted) return;
-                    final resolved = pets
-                        .where((p) => p.id == petId)
-                        .firstOrNull;
-                    if (resolved == null) return;
-                    if (onSelected != null) {
-                      onSelected(resolved);
-                    } else {
-                      openPetDetail(context, resolved.id);
-                    }
-                  });
-                },
+                onTap: () => Navigator.pop(sheetContext, pet),
               ),
             ),
             const SizedBox(height: 8),
@@ -125,4 +110,9 @@ Future<void> showPetPickerSheet(
       );
     },
   );
+  if (selected == null || !context.mounted) return null;
+  final resolved = pets.where((p) => p.id == selected.id).firstOrNull;
+  if (resolved == null) return null;
+  onSelected?.call(resolved);
+  return resolved;
 }

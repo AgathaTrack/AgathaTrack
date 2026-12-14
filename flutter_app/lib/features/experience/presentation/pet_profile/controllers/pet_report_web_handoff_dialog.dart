@@ -12,6 +12,28 @@ import 'pet_report_export_session.dart';
 import 'pet_report_generation.dart';
 import 'pet_report_prepared_handoff.dart';
 
+bool petReportMayHandoff(
+  WidgetRef ref,
+  Pet pet,
+  PetReportSessionBinding binding,
+) =>
+    petReportSessionValid(ref, binding) &&
+    ref
+        .read(petDetailViewerContextProvider(pet.id))
+        .can(PetDetailAction.downloadReport);
+
+bool watchPetReportMayHandoff(
+  WidgetRef ref,
+  Pet pet,
+  PetReportSessionBinding binding,
+) {
+  ref.watch(careScopeAccountIdProvider);
+  ref.watch(careScopeSessionEpochProvider);
+  final ctx = ref.watch(petDetailViewerContextProvider(pet.id));
+  return petReportSessionValid(ref, binding) &&
+      ctx.can(PetDetailAction.downloadReport);
+}
+
 bool petReportWebOpensNewTab() =>
     shouldOpenPdfInNewBrowserTab(browserUserAgent());
 
@@ -38,16 +60,26 @@ Future<void> showPetReportWebHandoffDialog(
 
   await showDialog<void>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(actionLabel),
-      content: Text(l.careDockOpenPetReportBody(pet.name)),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l.cancel)),
-        FilledButton(
-          onPressed: () => _retryOpen(ctx, context, ref, handoff, l),
-          child: Text(actionLabel),
-        ),
-      ],
+    builder: (ctx) => Consumer(
+      builder: (context, ref, _) {
+        final allowed = watchPetReportMayHandoff(ref, pet, binding);
+        return AlertDialog(
+          title: Text(actionLabel),
+          content: Text(l.careDockOpenPetReportBody(pet.name)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(l.cancel),
+            ),
+            FilledButton(
+              onPressed: allowed
+                  ? () => _retryOpen(ctx, context, ref, handoff, binding, l)
+                  : null,
+              child: Text(actionLabel),
+            ),
+          ],
+        );
+      },
     ),
   );
 
@@ -59,11 +91,10 @@ Future<void> _retryOpen(
   BuildContext hostContext,
   WidgetRef ref,
   PetReportPreparedHandoff handoff,
+  PetReportSessionBinding binding,
   AppLocalizations l,
 ) async {
-  final liveAccount = ref.read(careScopeAccountIdProvider);
-  final liveEpoch = ref.read(careScopeSessionEpochProvider);
-  if (!handoff.sessionMatches(liveAccount, liveEpoch)) {
+  if (!petReportMayHandoff(ref, handoff.pet, binding)) {
     if (dialogContext.mounted) Navigator.pop(dialogContext);
     return;
   }
