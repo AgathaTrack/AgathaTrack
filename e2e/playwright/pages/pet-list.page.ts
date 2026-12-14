@@ -426,8 +426,11 @@ export class PetListPage {
     await refreshFlutterAccessibility(this.page);
     // Pet Care `/pc/pets` uses PetListSectionHeader "Passed away"; legacy list uses collapsible "Rainbow Bridge".
     const sectionLabel = this.page
-      .getByText(/^(?:Passed away|Rainbow Bridge|Décédé\(e\))/i)
-      .or(this.page.getByText(/(?:Passed away|Rainbow Bridge|Décédé\(e\))\s+\d+/i));
+      .getByRole('button', {
+        name: /^(?:Passed away|Rainbow Bridge|Rainbow bridge|Décédé\(e\)|Au-delà des nuages)(?:\s+\d+)?$/i,
+      })
+      .or(this.page.getByText(/^(?:Passed away|Rainbow Bridge|Décédé\(e\)|Au-delà des nuages)/i))
+      .or(this.page.getByText(/(?:Passed away|Rainbow Bridge|Décédé\(e\)|Au-delà des nuages)\s+\d+/i));
     await sectionLabel.first().waitFor({ timeout: 15_000 });
   }
 
@@ -438,8 +441,16 @@ export class PetListPage {
       await legacyTile.click();
       await this.page.waitForTimeout(500);
       await refreshFlutterAccessibility(this.page);
+      return;
     }
-    // Guardian shell: GuardianPassedAwaySection is always expanded — no-op.
+    const collapsible = this.page.getByRole('button', {
+      name: /^(?:Au-delà des nuages|Passed away|Rainbow [Bb]ridge)(?:\s+\d+)?$/i,
+    });
+    if (await collapsible.isVisible({ timeout: 2_000 }).catch(() => false)) {
+      await collapsible.click();
+      await this.page.waitForTimeout(500);
+      await refreshFlutterAccessibility(this.page);
+    }
   }
 
   async expectPassedAwayPetVisible(name: string): Promise<void> {

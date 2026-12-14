@@ -87,8 +87,11 @@ void main() {
     expect(box.width, greaterThanOrEqualTo(48));
     expect(box.height, greaterThanOrEqualTo(48));
 
-    final undo = tester.widget<SnackBarAction>(find.byType(SnackBarAction));
-    expect(undo.label, 'Undo');
+    final undoButton = tester.widget<TextButton>(
+      find.byKey(const Key('care_done_undo')),
+    );
+    final undoLabel = undoButton.child! as Text;
+    expect(undoLabel.data, 'Undo');
   });
 
   testWidgets('done shows planned vet health-issue prompt when eligible', (
