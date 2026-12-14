@@ -1,9 +1,10 @@
 /**
  * Care Intelligence V2 — inventory-only rule registry (01A).
  * No runtime consumers in 01A; evaluators remain authoritative until later issues wire this in.
+ *
+ * Fields distinguish **shipped** (today's code paths) from **planned** (approved programme contract).
  */
 
-/** Inventory versions mirror today’s shipped evaluators; not wired into runtime in 01A. */
 const REGISTRY_ENGINE_VERSION = '1.0.0';
 const REGISTRY_KNOWLEDGE_VERSION = '1.0.0';
 
@@ -15,39 +16,53 @@ const REGISTRY_KNOWLEDGE_VERSION = '1.0.0';
  * @property {string} ruleId
  * @property {RuleFamily} family
  * @property {RuleKind} kind
- * @property {string[]} species
- * @property {number} minAgeMonths
+ * @property {string[] | 'unrestricted' | 'species_helper:neuter' | 'species_helper:vaccination'} speciesShipped
+ * @property {number} minAgeMonthsShipped
  * @property {{ id: string, required: boolean }[]} sources
- * @property {string[]} triggers
+ * @property {string[]} triggersShipped
+ * @property {string[]} triggersPlanned
  * @property {string | null} freshnessTtl
  * @property {string} candidateKey
- * @property {{ start: string, end: string, gapDays: number | null }} episode
- * @property {{ later: boolean, notRelevant: boolean, reopenTriggers: string[] }} lifecycle
- * @property {{ decide: string, personal: string }} authority
+ * @property {{ start: string, end: string, gapDaysApproved: number | null, gapDaysShipped: null }} episode
+ * @property {{ shipped: object, planned: object }} lifecycle
+ * @property {{ shipped: { decide: string, personal: string }, planned: { decide: string, personal: string } }} authority
  * @property {string[]} surfaces
  * @property {boolean} projectToInbox
  * @property {string} engineVersion
  * @property {string} knowledgeVersion
  * @property {string} clinicalOwner
  * @property {string[]} tests
- * @property {string[]} [legacyAliases]
+ * @property {string[]} legacyDedupeKeys
  */
 
-const DEFAULT_AUTHORITY = {
+const ROUTINE_EPISODE_APPROVED = {
+  start: 'first_applicable_evidence',
+  end: 'accepted_resolved_or_withdrawn',
+  gapDaysApproved: 7,
+  gapDaysShipped: null,
+};
+
+const PLANNED_AUTHORITY = {
   decide: 'pet_capability_policy.shared_decision',
   personal: 'intelligence_feedback.personal_suppression',
 };
 
-const DEFAULT_EPISODE = {
-  start: 'first_applicable_evidence',
-  end: 'not_applicable_or_suppressed',
-  gapDays: null,
+const SHIPPED_ROUTINE_AUTHORITY = {
+  decide: 'care_recommendations.respond',
+  personal: 'care_recommendations.dismiss_or_not_relevant',
 };
 
-const DEFAULT_LIFECYCLE = {
-  later: true,
-  notRelevant: true,
+const PLANNED_LIFECYCLE = {
+  laterCooldownDays: 30,
+  notRelevantPersonalDays: 90,
+  notRelevantPetRequiresMaterialChange: true,
   reopenTriggers: ['material_change', 'registry_material_change'],
+};
+
+const SHIPPED_ROUTINE_LIFECYCLE = {
+  dismissIndefinite: true,
+  notRelevantPetLevel: true,
+  reopenTriggersShipped: ['material_change_inferred'],
 };
 
 /** @type {RuleRegistryEntry[]} */
@@ -56,18 +71,19 @@ export const RULE_REGISTRY = [
     ruleId: 'routine.weight_monitoring',
     family: 'routine',
     kind: 'suggestion',
-    species: ['cat', 'dog'],
-    minAgeMonths: 0,
+    speciesShipped: ['cat', 'dog'],
+    minAgeMonthsShipped: 6,
     sources: [
-      { id: 'health_entries.weight_monitoring', required: true },
+      { id: 'health_entries.care_family', required: true },
       { id: 'care_recommendations.status', required: false },
     ],
-    triggers: ['read_recommendations', 'health_entry_change'],
+    triggersShipped: ['GET care-intelligence/recommendations (evaluate on read)'],
+    triggersPlanned: ['health_entry_change', 'reconcile_pet'],
     freshnessTtl: null,
-    candidateKey: 'care_family:weight_monitoring',
-    episode: DEFAULT_EPISODE,
-    lifecycle: DEFAULT_LIFECYCLE,
-    authority: DEFAULT_AUTHORITY,
+    candidateKey: 'routine.weight_monitoring:weight_monitoring:<petId>',
+    episode: ROUTINE_EPISODE_APPROVED,
+    lifecycle: { shipped: SHIPPED_ROUTINE_LIFECYCLE, planned: PLANNED_LIFECYCLE },
+    authority: { shipped: SHIPPED_ROUTINE_AUTHORITY, planned: PLANNED_AUTHORITY },
     surfaces: ['profile', 'care_wide', 'care_compact'],
     projectToInbox: false,
     engineVersion: REGISTRY_ENGINE_VERSION,
@@ -77,63 +93,66 @@ export const RULE_REGISTRY = [
       'server/test/careIntelligence/recommendations.test.js',
       'e2e/bdd/features/pet_care/agatha_care_journey.feature',
     ],
-    legacyAliases: ['weight_monitoring_rhythm'],
+    legacyDedupeKeys: ['weight_monitoring_rhythm'],
   },
   {
     ruleId: 'routine.dental_review',
     family: 'routine',
     kind: 'suggestion',
-    species: ['cat', 'dog'],
-    minAgeMonths: 0,
-    sources: [{ id: 'health_entries.dental', required: true }],
-    triggers: ['read_recommendations', 'health_entry_change'],
+    speciesShipped: ['cat', 'dog'],
+    minAgeMonthsShipped: 12,
+    sources: [{ id: 'health_entries.care_family', required: true }],
+    triggersShipped: ['GET care-intelligence/recommendations (evaluate on read)'],
+    triggersPlanned: ['health_entry_change', 'reconcile_pet'],
     freshnessTtl: null,
-    candidateKey: 'care_family:dental',
-    episode: DEFAULT_EPISODE,
-    lifecycle: DEFAULT_LIFECYCLE,
-    authority: DEFAULT_AUTHORITY,
+    candidateKey: 'routine.dental_review:dental:<petId>',
+    episode: ROUTINE_EPISODE_APPROVED,
+    lifecycle: { shipped: SHIPPED_ROUTINE_LIFECYCLE, planned: PLANNED_LIFECYCLE },
+    authority: { shipped: SHIPPED_ROUTINE_AUTHORITY, planned: PLANNED_AUTHORITY },
     surfaces: ['profile', 'care_wide'],
     projectToInbox: false,
     engineVersion: REGISTRY_ENGINE_VERSION,
     knowledgeVersion: REGISTRY_KNOWLEDGE_VERSION,
     clinicalOwner: 'product',
     tests: ['server/test/careIntelligence/recommendations.test.js'],
-    legacyAliases: ['dental_review_rhythm'],
+    legacyDedupeKeys: ['dental_review_rhythm'],
   },
   {
     ruleId: 'routine.wellness_review',
     family: 'routine',
     kind: 'suggestion',
-    species: ['cat', 'dog'],
-    minAgeMonths: 0,
-    sources: [{ id: 'health_entries.wellness_review', required: true }],
-    triggers: ['read_recommendations', 'health_entry_change'],
+    speciesShipped: ['cat', 'dog'],
+    minAgeMonthsShipped: 12,
+    sources: [{ id: 'health_entries.care_family', required: true }],
+    triggersShipped: ['GET care-intelligence/recommendations (evaluate on read)'],
+    triggersPlanned: ['health_entry_change', 'reconcile_pet'],
     freshnessTtl: null,
-    candidateKey: 'care_family:wellness_review',
-    episode: DEFAULT_EPISODE,
-    lifecycle: DEFAULT_LIFECYCLE,
-    authority: DEFAULT_AUTHORITY,
+    candidateKey: 'routine.wellness_review:wellness_review:<petId>',
+    episode: ROUTINE_EPISODE_APPROVED,
+    lifecycle: { shipped: SHIPPED_ROUTINE_LIFECYCLE, planned: PLANNED_LIFECYCLE },
+    authority: { shipped: SHIPPED_ROUTINE_AUTHORITY, planned: PLANNED_AUTHORITY },
     surfaces: ['profile', 'care_wide'],
     projectToInbox: false,
     engineVersion: REGISTRY_ENGINE_VERSION,
     knowledgeVersion: REGISTRY_KNOWLEDGE_VERSION,
     clinicalOwner: 'product',
     tests: ['server/test/careIntelligence/recommendations.test.js'],
-    legacyAliases: ['wellness_review_rhythm'],
+    legacyDedupeKeys: ['wellness_review_rhythm'],
   },
   {
     ruleId: 'routine.parasite_prevention',
     family: 'routine',
     kind: 'suggestion',
-    species: ['cat', 'dog'],
-    minAgeMonths: 0,
+    speciesShipped: ['cat', 'dog'],
+    minAgeMonthsShipped: 3,
     sources: [{ id: 'health_entries.parasite_prevention', required: true }],
-    triggers: ['read_suggestions', 'health_entry_change'],
+    triggersShipped: ['daily suggestionGeneration job'],
+    triggersPlanned: ['health_entry_change', 'read_suggestions_with_ensureFresh'],
     freshnessTtl: null,
-    candidateKey: 'care_family:parasite_prevention',
-    episode: DEFAULT_EPISODE,
-    lifecycle: DEFAULT_LIFECYCLE,
-    authority: DEFAULT_AUTHORITY,
+    candidateKey: 'routine.parasite_prevention:parasite_prevention:<petId>',
+    episode: ROUTINE_EPISODE_APPROVED,
+    lifecycle: { shipped: SHIPPED_ROUTINE_LIFECYCLE, planned: PLANNED_LIFECYCLE },
+    authority: { shipped: SHIPPED_ROUTINE_AUTHORITY, planned: PLANNED_AUTHORITY },
     surfaces: ['for_you', 'notifications_inbox'],
     projectToInbox: true,
     engineVersion: REGISTRY_ENGINE_VERSION,
@@ -143,121 +162,154 @@ export const RULE_REGISTRY = [
       'server/test/suggestions/s1MissingRecurringCare.test.js',
       'server/test/notifications/suggestionDismissSuppress.test.js',
     ],
-    legacyAliases: ['parasite_prevention:s1'],
+    legacyDedupeKeys: ['missing_recurring:parasite_prevention:<petId>'],
   },
   {
     ruleId: 'observation.weight_trend',
     family: 'observation',
     kind: 'suggestion',
-    species: ['cat', 'dog'],
-    minAgeMonths: 0,
+    speciesShipped: ['cat', 'dog'],
+    minAgeMonthsShipped: 0,
     sources: [
       { id: 'weight_entries.series', required: true },
       { id: 'care_intelligence.review_relevance', required: false },
     ],
-    triggers: ['read_suggestions', 'weight_entry_change'],
+    triggersShipped: ['daily suggestionGeneration job'],
+    triggersPlanned: ['weight_entry_change', 'read_suggestions_with_ensureFresh'],
     freshnessTtl: null,
-    candidateKey: 'weight_trend_window',
-    episode: DEFAULT_EPISODE,
-    lifecycle: DEFAULT_LIFECYCLE,
-    authority: DEFAULT_AUTHORITY,
+    candidateKey: 'observation.weight_trend:weight_trend:<petId>',
+    episode: {
+      start: 'observation_segment_start',
+      end: 'trend_below_threshold_or_segment_ends',
+      gapDaysApproved: 14,
+      gapDaysShipped: null,
+    },
+    lifecycle: { shipped: SHIPPED_ROUTINE_LIFECYCLE, planned: PLANNED_LIFECYCLE },
+    authority: { shipped: SHIPPED_ROUTINE_AUTHORITY, planned: PLANNED_AUTHORITY },
     surfaces: ['for_you', 'notifications_inbox'],
     projectToInbox: true,
     engineVersion: REGISTRY_ENGINE_VERSION,
     knowledgeVersion: REGISTRY_KNOWLEDGE_VERSION,
     clinicalOwner: 'clinical',
     tests: [
-      'server/lib/suggestions/s2WeightTrend.js',
+      'server/test/suggestions/s2WeightTrend.test.js',
       'server/test/careIntelligence/reviewRelevance.test.js',
     ],
-    legacyAliases: ['weight_trend', 'review_relevance.weight_trend'],
+    legacyDedupeKeys: ['weight_trend:<petId>:<window>'],
   },
   {
     ruleId: 'safeguard.weight_decline',
     family: 'safeguard',
     kind: 'safeguard',
-    species: ['cat', 'dog'],
-    minAgeMonths: 0,
+    speciesShipped: ['cat', 'dog'],
+    minAgeMonthsShipped: 0,
     sources: [{ id: 'weight_entries.trend', required: true }],
-    triggers: ['read_safeguards', 'weight_entry_change'],
+    triggersShipped: ['GET care-intelligence/safeguards (evaluate on read)'],
+    triggersPlanned: ['weight_entry_change', 'reconcile_pet'],
     freshnessTtl: null,
-    candidateKey: 'safeguard:weight_trend_down',
-    episode: { ...DEFAULT_EPISODE, gapDays: 90 },
-    lifecycle: { ...DEFAULT_LIFECYCLE, later: false },
-    authority: DEFAULT_AUTHORITY,
+    candidateKey: 'safeguard.weight_decline:weight_trend_down:<petId>',
+    episode: {
+      start: 'material_decline_segment_start',
+      end: 'not_classified_full_gap',
+      gapDaysApproved: 30,
+      gapDaysShipped: null,
+    },
+    lifecycle: {
+      shipped: { dismissPetLevel: true, later: false, reopenTriggersShipped: ['hysteresis_bucket_crossing'] },
+      planned: PLANNED_LIFECYCLE,
+    },
+    authority: { shipped: SHIPPED_ROUTINE_AUTHORITY, planned: PLANNED_AUTHORITY },
     surfaces: ['profile', 'care_wide', 'care_compact'],
     projectToInbox: false,
     engineVersion: REGISTRY_ENGINE_VERSION,
     knowledgeVersion: REGISTRY_KNOWLEDGE_VERSION,
     clinicalOwner: 'clinical',
     tests: ['server/test/careIntelligence/safeguards.test.js'],
-    legacyAliases: ['weight_trend_down'],
+    legacyDedupeKeys: ['weight_trend_down:<petId>'],
   },
   {
     ruleId: 'welfare.microchip',
     family: 'welfare',
     kind: 'welfare',
-    species: ['cat', 'dog'],
-    minAgeMonths: 0,
+    speciesShipped: 'unrestricted',
+    minAgeMonthsShipped: 0,
     sources: [{ id: 'pets.identification_status', required: true }],
-    triggers: ['welfare_sync', 'pet_profile_change'],
+    triggersShipped: ['GET welfare suggestions + syncPetWelfareSuggestions', 'pet profile update path'],
+    triggersPlanned: ['vaccination_record_change'],
     freshnessTtl: null,
-    candidateKey: 'welfare:microchip',
-    episode: DEFAULT_EPISODE,
-    lifecycle: DEFAULT_LIFECYCLE,
-    authority: DEFAULT_AUTHORITY,
+    candidateKey: 'welfare.microchip:microchip:<petId>',
+    episode: {
+      start: 'fact_enters_triggering_state',
+      end: 'fact_leaves_state',
+      gapDaysApproved: 0,
+      gapDaysShipped: null,
+    },
+    lifecycle: { shipped: SHIPPED_ROUTINE_LIFECYCLE, planned: PLANNED_LIFECYCLE },
+    authority: { shipped: SHIPPED_ROUTINE_AUTHORITY, planned: PLANNED_AUTHORITY },
     surfaces: ['profile', 'care_wide'],
     projectToInbox: false,
     engineVersion: REGISTRY_ENGINE_VERSION,
     knowledgeVersion: REGISTRY_KNOWLEDGE_VERSION,
     clinicalOwner: 'product',
     tests: ['server/test/careIntelligence/welfare/microchipWelfareEvaluator.test.js'],
-    legacyAliases: ['microchip_welfare'],
+    legacyDedupeKeys: ['welfare:microchip:<petId>'],
   },
   {
     ruleId: 'welfare.neuter',
     family: 'welfare',
     kind: 'welfare',
-    species: ['cat', 'dog'],
-    minAgeMonths: 0,
+    speciesShipped: 'species_helper:neuter',
+    minAgeMonthsShipped: 0,
     sources: [
       { id: 'pets.neuter_status', required: true },
       { id: 'pets.neutered_date', required: false },
     ],
-    triggers: ['welfare_sync', 'pet_profile_change'],
+    triggersShipped: ['GET welfare suggestions + syncPetWelfareSuggestions', 'pet profile update path'],
+    triggersPlanned: [],
     freshnessTtl: null,
-    candidateKey: 'welfare:neuter',
-    episode: DEFAULT_EPISODE,
-    lifecycle: DEFAULT_LIFECYCLE,
-    authority: DEFAULT_AUTHORITY,
+    candidateKey: 'welfare.neuter:neuter:<petId>',
+    episode: {
+      start: 'fact_enters_triggering_state',
+      end: 'fact_leaves_state',
+      gapDaysApproved: 0,
+      gapDaysShipped: null,
+    },
+    lifecycle: { shipped: SHIPPED_ROUTINE_LIFECYCLE, planned: PLANNED_LIFECYCLE },
+    authority: { shipped: SHIPPED_ROUTINE_AUTHORITY, planned: PLANNED_AUTHORITY },
     surfaces: ['profile', 'care_wide'],
     projectToInbox: false,
     engineVersion: REGISTRY_ENGINE_VERSION,
     knowledgeVersion: REGISTRY_KNOWLEDGE_VERSION,
     clinicalOwner: 'product',
     tests: ['server/test/careIntelligence/welfare/neuterWelfareEvaluator.test.js'],
-    legacyAliases: ['neuter_welfare'],
+    legacyDedupeKeys: ['welfare:neuter:<petId>'],
   },
   {
     ruleId: 'welfare.vaccination',
     family: 'welfare',
     kind: 'welfare',
-    species: ['cat', 'dog'],
-    minAgeMonths: 0,
+    speciesShipped: 'species_helper:vaccination',
+    minAgeMonthsShipped: 0,
     sources: [{ id: 'pet_vaccination_records', required: true }],
-    triggers: ['welfare_sync', 'vaccination_record_change'],
+    triggersShipped: ['GET welfare suggestions + syncPetWelfareSuggestions', 'pet profile update path'],
+    triggersPlanned: ['vaccination_record_write (01I)'],
     freshnessTtl: null,
-    candidateKey: 'welfare:vaccination',
-    episode: DEFAULT_EPISODE,
-    lifecycle: DEFAULT_LIFECYCLE,
-    authority: DEFAULT_AUTHORITY,
+    candidateKey: 'welfare.vaccination:vaccination:<petId>',
+    episode: {
+      start: 'fact_enters_triggering_state',
+      end: 'fact_leaves_state',
+      gapDaysApproved: 0,
+      gapDaysShipped: null,
+    },
+    lifecycle: { shipped: SHIPPED_ROUTINE_LIFECYCLE, planned: PLANNED_LIFECYCLE },
+    authority: { shipped: SHIPPED_ROUTINE_AUTHORITY, planned: PLANNED_AUTHORITY },
     surfaces: ['profile', 'care_wide'],
     projectToInbox: false,
     engineVersion: REGISTRY_ENGINE_VERSION,
     knowledgeVersion: REGISTRY_KNOWLEDGE_VERSION,
     clinicalOwner: 'clinical',
     tests: ['server/test/careIntelligence/welfare/vaccinationWelfareEvaluator.test.js'],
-    legacyAliases: ['vaccination_welfare'],
+    legacyDedupeKeys: ['welfare:vaccination:<petId>'],
   },
 ];
 
@@ -271,6 +323,49 @@ const REQUIRED_STRING_FIELDS = [
   'clinicalOwner',
 ];
 
+function validateSpeciesShipped(speciesShipped, errors) {
+  if (Array.isArray(speciesShipped)) {
+    if (speciesShipped.length === 0) errors.push('speciesShipped array must be non-empty');
+    return;
+  }
+  if (typeof speciesShipped === 'string' && speciesShipped.length > 0) return;
+  errors.push('speciesShipped must be a non-empty array or scope string');
+}
+
+function validateAuthority(authority, errors, prefix) {
+  if (!authority || typeof authority !== 'object') {
+    errors.push(`${prefix} authority must be an object`);
+    return;
+  }
+  for (const side of ['shipped', 'planned']) {
+    const row = authority[side];
+    if (!row || typeof row !== 'object') {
+      errors.push(`${prefix} authority.${side} must be an object`);
+      continue;
+    }
+    if (typeof row.decide !== 'string' || !row.decide.trim()) {
+      errors.push(`${prefix} authority.${side}.decide required`);
+    }
+    if (typeof row.personal !== 'string' || !row.personal.trim()) {
+      errors.push(`${prefix} authority.${side}.personal required`);
+    }
+  }
+}
+
+function validateEpisode(episode, errors, prefix) {
+  if (!episode || typeof episode !== 'object') {
+    errors.push(`${prefix} episode must be an object`);
+    return;
+  }
+  if (typeof episode.start !== 'string' || !episode.start.trim()) errors.push(`${prefix} episode.start required`);
+  if (typeof episode.end !== 'string' || !episode.end.trim()) errors.push(`${prefix} episode.end required`);
+  if (episode.gapDaysShipped !== null) errors.push(`${prefix} episode.gapDaysShipped must stay null in 01A inventory`);
+  const gap = episode.gapDaysApproved;
+  if (gap !== null && (typeof gap !== 'number' || gap < 0)) {
+    errors.push(`${prefix} episode.gapDaysApproved must be null or non-negative number`);
+  }
+}
+
 /**
  * @param {unknown} entry
  * @returns {{ ok: true, entry: RuleRegistryEntry } | { ok: false, errors: string[] }}
@@ -281,40 +376,50 @@ export function validateRuleRegistryEntry(entry) {
     return { ok: false, errors: ['entry must be an object'] };
   }
   const e = /** @type {RuleRegistryEntry} */ (entry);
+  const prefix = e.ruleId ? `[${e.ruleId}]` : '[entry]';
   for (const field of REQUIRED_STRING_FIELDS) {
     if (typeof e[field] !== 'string' || !e[field].trim()) {
-      errors.push(`${field} must be a non-empty string`);
+      errors.push(`${prefix} ${field} must be a non-empty string`);
     }
   }
-  if (!Array.isArray(e.species) || e.species.length === 0) {
-    errors.push('species must be a non-empty array');
-  }
-  if (typeof e.minAgeMonths !== 'number' || e.minAgeMonths < 0) {
-    errors.push('minAgeMonths must be a non-negative number');
+  validateSpeciesShipped(e.speciesShipped, errors);
+  if (typeof e.minAgeMonthsShipped !== 'number' || e.minAgeMonthsShipped < 0) {
+    errors.push(`${prefix} minAgeMonthsShipped must be a non-negative number`);
   }
   if (!Array.isArray(e.sources) || e.sources.length === 0) {
-    errors.push('sources must be a non-empty array');
+    errors.push(`${prefix} sources must be a non-empty array`);
+  } else {
+    for (const [i, src] of e.sources.entries()) {
+      if (!src || typeof src.id !== 'string' || typeof src.required !== 'boolean') {
+        errors.push(`${prefix} sources[${i}] needs id string and required boolean`);
+      }
+    }
   }
-  if (!Array.isArray(e.triggers) || e.triggers.length === 0) {
-    errors.push('triggers must be a non-empty array');
+  if (!Array.isArray(e.triggersShipped) || e.triggersShipped.length === 0) {
+    errors.push(`${prefix} triggersShipped must be a non-empty array`);
   }
-  if (!e.episode || typeof e.episode !== 'object') {
-    errors.push('episode must be an object');
+  if (!Array.isArray(e.triggersPlanned)) {
+    errors.push(`${prefix} triggersPlanned must be an array`);
   }
-  if (!e.lifecycle || typeof e.lifecycle !== 'object') {
-    errors.push('lifecycle must be an object');
+  validateEpisode(e.episode, errors, prefix);
+  if (!e.lifecycle || typeof e.lifecycle !== 'object' || !e.lifecycle.shipped || !e.lifecycle.planned) {
+    errors.push(`${prefix} lifecycle must include shipped and planned objects`);
   }
-  if (!e.authority || typeof e.authority !== 'object') {
-    errors.push('authority must be an object');
-  }
+  validateAuthority(e.authority, errors, prefix);
   if (!Array.isArray(e.surfaces) || e.surfaces.length === 0) {
-    errors.push('surfaces must be a non-empty array');
+    errors.push(`${prefix} surfaces must be a non-empty array`);
   }
   if (typeof e.projectToInbox !== 'boolean') {
-    errors.push('projectToInbox must be boolean');
+    errors.push(`${prefix} projectToInbox must be boolean`);
+  }
+  if (e.freshnessTtl !== null && typeof e.freshnessTtl !== 'string') {
+    errors.push(`${prefix} freshnessTtl must be null or string`);
   }
   if (!Array.isArray(e.tests) || e.tests.length === 0) {
-    errors.push('tests must be a non-empty array');
+    errors.push(`${prefix} tests must be a non-empty array`);
+  }
+  if (!Array.isArray(e.legacyDedupeKeys) || e.legacyDedupeKeys.length === 0) {
+    errors.push(`${prefix} legacyDedupeKeys must be a non-empty array`);
   }
   if (errors.length) return { ok: false, errors };
   return { ok: true, entry: e };

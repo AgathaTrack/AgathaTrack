@@ -41,13 +41,23 @@ describe('care intelligence rule registry (01A inventory)', () => {
     expect(getRuleById('missing.rule')).toBeNull();
   });
 
-  test('no duplicate legacy alias collisions across rules', () => {
+  test('no duplicate legacy dedupe key templates across rules', () => {
     const seen = new Map();
     for (const entry of RULE_REGISTRY) {
-      for (const alias of entry.legacyAliases ?? []) {
+      for (const alias of entry.legacyDedupeKeys ?? []) {
         expect(seen.has(alias)).toBe(false);
         seen.set(alias, entry.ruleId);
       }
+    }
+  });
+
+  test('validator rejects malformed nested contract fields', () => {
+    const base = RULE_REGISTRY[0];
+    const bad = { ...base, minAgeMonthsShipped: -1 };
+    const result = validateRuleRegistryEntry(bad);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.some((e) => e.includes('minAgeMonthsShipped'))).toBe(true);
     }
   });
 });

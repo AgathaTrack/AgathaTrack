@@ -226,7 +226,6 @@ Benchmark curation, evidence traces, and production safeguard persistence must a
 | CIM-14 — When pet is memorialised or rule-ineligible then every evaluator returns no candidate | CARE-INTELLIGENCE-R-029 | test: server/test/careIntelligence/eligibility.test.js |
 | CIM-15 — When pet is memorialised with stale recommendation then accept returns 409 and no care item is created | CARE-INTELLIGENCE-R-030 | test: server/test/db/careIntelligenceEligibility.integration.test.js |
 
-
 ## Still open
 
 - Complete D3 progressive capture widgets in pet profile weight flow before full Phase E persistence.
@@ -435,7 +434,7 @@ OD-1, OD-2, OD-3 (authorization, legacy migration, inbox authority) require **ex
 | #3021 | Eligibility silence |
 | #3023–#3031 | Context, reconcile, auth, acceptance, observations, welfare, projection, triggers, consistency |
 
-Formal `CARE-INTELLIGENCE-R-*` **Planned** rows with Given/When/Then are added in the 01A PR body of work; each child PR marks only its slice **Live**.
+Full `CARE-INTELLIGENCE-R-*` **Planned** rows with Given/When/Then land in follow-up commits on the 01A PR (or a stacked doc PR) before merge; this section records themes only until that map is posted on #3022.
 
 ## Related
 

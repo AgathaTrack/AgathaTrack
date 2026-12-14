@@ -231,10 +231,16 @@ Pet-scoped welfare nudges (microchip, neuter, vaccination) separate from Phase C
 | `id` | UUID | Row identifier |
 | `pet_id` | UUID | Associated pet |
 | `subject_key` | VARCHAR(100) | Welfare subject (e.g. `microchip_welfare`) |
-| `dedupe_key` | VARCHAR(255) | Stable dedupe namespace |
+| `dedupe_key` | VARCHAR(200) | Stable dedupe namespace (`UNIQUE` with `pet_id`) |
 | `status` | VARCHAR(30) | Presentation / completion state |
+| `primary_outcome` | VARCHAR(100) | Completion outcome when status is completed |
+| `rationale_key` | VARCHAR(100) | l10n key for copy |
 | `engine_version` | VARCHAR(20) | Evaluator version |
-| `created_at` / `updated_at` | TIMESTAMPTZ | Audit timestamps |
+| `severity` | INTEGER | Ordering / emphasis (default 0) |
+| `dismissed_until` | TIMESTAMPTZ | Cooldown for dismissed rows |
+| `responded_at` | TIMESTAMPTZ | When the guardian responded |
+| `created_at` | TIMESTAMPTZ | Row creation timestamp |
+| `updated_at` | TIMESTAMPTZ | Last update timestamp |
 
 ### 1.6e Care Recommendations (care_recommendations table) — Phase C
 
