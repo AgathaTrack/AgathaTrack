@@ -167,6 +167,15 @@ test('prLadder rules 1–10 each', () => {
   ); // 9 agent PR without lifecycle
   assert.equal(ladder({ auto_merge_enabled: true }).action.args.reason, 'checks'); // 10 young
   assert.equal(
+    ladder({
+      auto_merge_enabled: true,
+      base_ref: 'main',
+      primary_review_required: true,
+      primary_review_merge_allowed: false,
+    }).action.args.reason,
+    'primary-review',
+  ); // 10 blocks merge when lifecycle incomplete
+  assert.equal(
     ladder(
       { auto_merge_enabled: true, checks: [{ name: 'ci-gate / CI passed', status: 'completed', conclusion: 'success', completed_at: '2026-10-16T09:45:00Z' }, { name: 'execute-plan-scope', status: 'completed', conclusion: 'success', reason: 'ok', completed_at: '2026-10-16T09:46:00Z' }] },
       { opts: { actor: 'driver', lease: null, now: '2026-10-16T10:00:00Z' } },

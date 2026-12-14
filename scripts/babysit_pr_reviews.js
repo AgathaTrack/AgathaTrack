@@ -152,8 +152,15 @@ function print(report) {
 }
 
 function dispatchPrimaryReviewRecovery(prNumber) {
-  const repo = process.env.GITHUB_REPOSITORY;
-  if (!repo) return false;
+  let repo = process.env.GITHUB_REPOSITORY;
+  if (!repo) {
+    try {
+      const { owner, repo: name } = resolveRepository();
+      repo = `${owner}/${name}`;
+    } catch {
+      return false;
+    }
+  }
   try {
     execSync(
       `gh workflow run pr-review-request.yml --repo ${repo} --ref main -f pr_number=${prNumber}`,

@@ -60,11 +60,22 @@ test('gate exit 7 when configuration blocked (missing Cursor key)', () => {
   assert.equal(resolveBabysitGateExit(report), EXIT_PRIMARY_LIFECYCLE);
 });
 
-test('gate exit 3 still allowed when lifecycle exception path recorded', () => {
+test('gate exit 7 when Cursor launch failed is not a confirmed exception', () => {
   const comment = {
     id: 1,
     user: { login: 'github-actions[bot]' },
     body: buildStateCommentBody({ state: STATES.UNAVAILABLE, reason: 'cursor_launch_failed' }),
+  };
+  const report = gateReport({ issueComments: [comment] });
+  assert.equal(report.primaryLifecycle.mergeAllowed, false);
+  assert.equal(resolveBabysitGateExit(report), EXIT_PRIMARY_LIFECYCLE);
+});
+
+test('gate exit 3 still allowed when lifecycle exception path recorded', () => {
+  const comment = {
+    id: 1,
+    user: { login: 'github-actions[bot]' },
+    body: buildStateCommentBody({ state: STATES.UNAVAILABLE, reason: 'primary_providers_unavailable' }),
   };
   const report = gateReport({ issueComments: [comment] });
   assert.equal(report.primaryLifecycle.mergeAllowed, true);

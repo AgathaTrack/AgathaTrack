@@ -25,7 +25,7 @@ Living metrics for Agatha Track quality. Update when CI or test counts change ma
 | Flutter frozen / excluded tests | 0 / 2 | frozen-domains manifest |
 | Flutter unowned tests | 0 | `flutter-shards.mjs check` |
 | Flutter integration flows | 1 | `flutter-integration` job |
-| Jest (active / frozen) | 330 / 9 | `jest.config.active.cjs` |
+| Jest (active / frozen) | 333 / 9 | `jest.config.active.cjs` |
 | Playwright (active / frozen) | 45 / 0 | `shard-files.mjs` + frozen list |
 | BDD active scenarios | 259 (16 frozen excluded) | `check_bdd_coverage.js` |
 | BDD mapped (active) | 86.9% (225/259) | gate **176/259 (68%)** |

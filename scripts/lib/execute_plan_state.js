@@ -274,10 +274,13 @@ function prLadder(pr, rawCtx) {
   if (kind === 'release' && snapshot.settings.release_owner_review && !pr.owner_approved) {
     return finish(ctx, { ...base, action: wait('owner-review'), looked });
   }
+  const primaryReviewBlocked =
+    pr.base_ref === 'main' && pr.primary_review_required && !pr.primary_review_merge_allowed;
+
   // PR-ladder 9
   if (!pr.auto_merge_enabled) {
     const young = pr.ready_at && Date.parse(opts.now) - Date.parse(pr.ready_at) < COPILOT_WAIT_MS;
-    if (pr.base_ref === 'main' && pr.primary_review_required && !pr.primary_review_merge_allowed) {
+    if (primaryReviewBlocked) {
       return finish(ctx, { ...base, action: wait('primary-review'), looked });
     }
     if (pr.base_ref === 'main' && !pr.copilot_review_submitted && young) {
@@ -285,6 +288,9 @@ function prLadder(pr, rawCtx) {
     }
     const args = { pr: pr.number, method: ctx.method, head_sha: pr.head_sha, scope_republished: republished };
     return finish(ctx, { ...base, action: driver('arm-auto-merge', args), looked });
+  }
+  if (primaryReviewBlocked) {
+    return finish(ctx, { ...base, action: wait('primary-review'), looked });
   }
   // PR-ladder 10a
   const missing = checks.filter((c) => c.status === 'missing').map((c) => c.name);

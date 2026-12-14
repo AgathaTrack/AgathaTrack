@@ -36,7 +36,7 @@ const {
 
 const DEFAULT_REVIEW_MODEL = 'composer-2.5';
 const MAX_PAGES = 10;
-const RUNNING_LAUNCH_STATUSES = new Set(['CREATING', 'RUNNING', 'FINISHED']);
+const ACTIVE_LAUNCH_STATUSES = new Set(['CREATING', 'RUNNING']);
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -118,12 +118,76 @@ async function resolveReviewerLogin(ctx) {
   }
 }
 
+async function listCursorAgents(apiKey, { limit = 40 } = {}) {
+  const items = [];
+  let cursor;
+  const fetchFn = globalThis.fetch;
+  do {
+    const qs = new URLSearchParams({ limit: String(Math.min(limit, 50)), includeArchived: 'false' });
+    if (cursor) qs.set('cursor', cursor);
+    const response = await fetchFn(`https://api.cursor.com/v1/agents?${qs}`, {
+      headers: { Authorization: `Bearer ${apiKey}` },
+      signal: AbortSignal.timeout(30_000),
+    });
+    const text = await response.text();
+    if (!response.ok) break;
+    const page = text ? JSON.parse(text) : {};
+    items.push(...(page.items || []));
+    cursor = page.nextCursor;
+    if (items.length >= limit) break;
+  } while (cursor);
+  return items.slice(0, limit);
+}
+
+async function reconcileLaunchIntentFromCursorApi(ctx, markerState) {
+  if (!ctx.cursorApiKey || ctx.dryRun) return null;
+  const launchKey = markerState.launch_key || buildReviewLaunchKey(ctx.prNumber);
+  const repoNeedle = String(ctx.repoSlug).toLowerCase();
+  const prNeedle = `pull request #${ctx.prNumber}`;
+  const summaries = await listCursorAgents(ctx.cursorApiKey);
+  for (const summary of summaries) {
+    const agentId = summary.id || summary.agent?.id;
+    if (!agentId) continue;
+    const detailRes = await fetch(`https://api.cursor.com/v1/agents/${agentId}`, {
+      headers: { Authorization: `Bearer ${ctx.cursorApiKey}` },
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!detailRes.ok) continue;
+    const agent = JSON.parse(await detailRes.text());
+    const repos = agent.repos || [];
+    const repoMatch = repos.some((entry) => String(entry?.url || entry || '').toLowerCase().includes(repoNeedle));
+    const promptText = agent.prompt?.text || agent.lastPrompt || '';
+    if (!repoMatch || (!promptText.includes(launchKey) && !promptText.toLowerCase().includes(prNeedle.toLowerCase()))) {
+      continue;
+    }
+    const runId = agent.run?.id || summary.run?.id || agent.latestRunId;
+    if (!runId) continue;
+    return { agentId, runId, agentUrl: agent.url || summary.url || null };
+  }
+  return null;
+}
+
 async function reconcileCursorLaunchIntent(ctx, snap, markerState) {
-  const { agent_id: agentId, run_id: runId, head_sha: intentHeadSha } = markerState;
+  let agentId = markerState.agent_id;
+  let runId = markerState.run_id;
+  const intentHeadSha = markerState.head_sha;
   if (!agentId || !runId) {
-    await writeState(ctx, { state: STATES.UNAVAILABLE, reason: 'cursor_launch_unknown_outcome' });
-    process.exitCode = 1;
-    return;
+    const reconciled = await reconcileLaunchIntentFromCursorApi(ctx, markerState);
+    if (reconciled) {
+      agentId = reconciled.agentId;
+      runId = reconciled.runId;
+      await writeState(ctx, {
+        ...markerState,
+        state: STATES.CURSOR_LAUNCH_INTENT,
+        agent_id: agentId,
+        run_id: runId,
+        agent_url: reconciled.agentUrl,
+      });
+    } else {
+      await writeState(ctx, { state: STATES.UNAVAILABLE, reason: 'cursor_launch_unknown_outcome' });
+      process.exitCode = 1;
+      return;
+    }
   }
   if (intentHeadSha && snap.pull.head.sha !== intentHeadSha) {
     console.log('Head moved since launch intent; leaving marker for operator review');
@@ -135,7 +199,7 @@ async function reconcileCursorLaunchIntent(ctx, snap, markerState) {
     agentId,
     runId,
   });
-  if (RUNNING_LAUNCH_STATUSES.has(status)) {
+  if (ACTIVE_LAUNCH_STATUSES.has(status)) {
     await writeState(ctx, {
       state: STATES.CURSOR_LAUNCHED,
       agent_url: markerState.agent_url || null,
@@ -198,6 +262,15 @@ async function launchCursorReview(ctx, pull) {
     process.exitCode = 1;
     return;
   }
+  await writeState(ctx, {
+    state: STATES.CURSOR_LAUNCH_INTENT,
+    launch_key: launchKey,
+    intent_at: intentAt,
+    head_sha: pull.head.sha,
+    agent_id: launched.agentId,
+    run_id: launched.runId,
+    agent_url: launched.agentUrl,
+  });
   await writeState(ctx, {
     state: STATES.CURSOR_LAUNCHED,
     agent_url: launched.agentUrl,

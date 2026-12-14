@@ -131,12 +131,36 @@ test('assessPrimaryReviewLifecycle blocks merge when marker missing on agent PR'
   assert.equal(lifecycle.recoveryRecommended, true);
 });
 
-test('assessPrimaryReviewLifecycle allows merge after confirmed unavailable', () => {
+test('assessPrimaryReviewLifecycle blocks retryable Cursor launch failure', () => {
   const lifecycle = assessPrimaryReviewLifecycle({
     pull: pull(),
     issueComments: [markerComment({ state: STATES.UNAVAILABLE, reason: 'cursor_launch_failed' })],
   });
+  assert.equal(lifecycle.mergeAllowed, false);
+  assert.equal(lifecycle.phase, PRIMARY_PHASE.CONFIG_BLOCKED);
+});
+
+test('assessPrimaryReviewLifecycle allows merge after confirmed provider unavailability', () => {
+  const lifecycle = assessPrimaryReviewLifecycle({
+    pull: pull(),
+    issueComments: [markerComment({ state: STATES.UNAVAILABLE, reason: 'primary_providers_unavailable' })],
+  });
   assert.equal(lifecycle.mergeAllowed, true);
+});
+
+test('assessPrimaryReviewLifecycle keeps copilot marker in progress until review submitted', () => {
+  const lifecycle = assessPrimaryReviewLifecycle({
+    pull: pull(),
+    issueComments: [markerComment({ state: STATES.COPILOT })],
+    reviews: [],
+  });
+  assert.equal(lifecycle.mergeAllowed, false);
+  const done = assessPrimaryReviewLifecycle({
+    pull: pull(),
+    issueComments: [markerComment({ state: STATES.COPILOT })],
+    reviews: [{ user: { login: 'copilot-pull-request-reviewer[bot]' }, submitted_at: '2026-11-16T10:00:00Z' }],
+  });
+  assert.equal(done.mergeAllowed, true);
 });
 
 test('assessPrimaryReviewLifecycle blocks configuration failures', () => {

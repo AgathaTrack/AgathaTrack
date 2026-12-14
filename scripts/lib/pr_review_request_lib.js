@@ -41,8 +41,11 @@ const PRIMARY_PHASE = Object.freeze({
 
 /** Unavailable reasons that block merge until credentials or reconciliation — not exit `3`. */
 const CONFIG_FAILURE_REASONS = Object.freeze(
-  new Set(['missing_cursor_api_key', 'cursor_launch_unknown_outcome']),
+  new Set(['missing_cursor_api_key', 'cursor_launch_unknown_outcome', 'cursor_launch_failed']),
 );
+
+/** Recorded only after both primary paths are confirmed exhausted (babysit exit `3` exception). */
+const CONFIRMED_UNAVAILABLE_REASONS = Object.freeze(new Set(['primary_providers_unavailable']));
 
 function isConfigurationFailureReason(reason) {
   return CONFIG_FAILURE_REASONS.has(String(reason || ''));
@@ -256,7 +259,17 @@ function assessPrimaryReviewLifecycle({ pull, issueComments = [], reviews = [], 
         mergeAllowed: false,
         recoveryRecommended: false,
       };
-    case STATES.COPILOT:
+    case STATES.COPILOT: {
+      const copilotReviewSubmitted = (reviews || []).some((r) => isCopilotLogin(loginOf(r)));
+      if (!copilotReviewSubmitted) {
+        return {
+          required: true,
+          phase: PRIMARY_PHASE.IN_PROGRESS,
+          reason: 'copilot_awaiting_submitted_review',
+          mergeAllowed: false,
+          recoveryRecommended: false,
+        };
+      }
       return {
         required: true,
         phase: PRIMARY_PHASE.MERGE_ALLOWED,
@@ -264,6 +277,7 @@ function assessPrimaryReviewLifecycle({ pull, issueComments = [], reviews = [], 
         mergeAllowed: true,
         recoveryRecommended: false,
       };
+    }
     case STATES.CURSOR_LAUNCHED: {
       const cursor = assessCursorReviewStatus({ issueComments, reviews, reviewComments });
       if (cursor.state === 'complete') {
@@ -293,12 +307,21 @@ function assessPrimaryReviewLifecycle({ pull, issueComments = [], reviews = [], 
           recoveryRecommended: true,
         };
       }
+      if (CONFIRMED_UNAVAILABLE_REASONS.has(String(state.reason || ''))) {
+        return {
+          required: true,
+          phase: PRIMARY_PHASE.MERGE_ALLOWED,
+          reason: state.reason,
+          mergeAllowed: true,
+          recoveryRecommended: false,
+        };
+      }
       return {
         required: true,
-        phase: PRIMARY_PHASE.MERGE_ALLOWED,
+        phase: PRIMARY_PHASE.CONFIG_BLOCKED,
         reason: state.reason || 'unavailable',
-        mergeAllowed: true,
-        recoveryRecommended: false,
+        mergeAllowed: false,
+        recoveryRecommended: true,
       };
     default:
       return {
