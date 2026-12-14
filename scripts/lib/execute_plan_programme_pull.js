@@ -3,7 +3,11 @@
 const fs = require('fs');
 const path = require('path');
 const { planIdFromRefs } = require('./execute_plan_plans');
-const { isV2 } = require('./execute_plan_snapshot_v2');
+
+/** Avoid execute_plan_snapshot_v2 (pulls agent-safety-lib); gate only needs schema_version. */
+function isV2Snapshot(snapshot) {
+  return Boolean(snapshot) && snapshot.schema_version === 2;
+}
 
 const PLANS_DIR = path.join(__dirname, '../../.agents/plans');
 
@@ -16,7 +20,7 @@ function loadV2Snapshot(planId) {
   if (!fs.existsSync(file)) return null;
   try {
     const snapshot = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (!isV2(snapshot) || snapshot.plan_id !== planId) return null;
+    if (!isV2Snapshot(snapshot) || snapshot.plan_id !== planId) return null;
     return snapshot;
   } catch {
     return null;
