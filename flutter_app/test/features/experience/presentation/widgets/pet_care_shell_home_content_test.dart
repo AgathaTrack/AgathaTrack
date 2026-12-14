@@ -377,7 +377,7 @@ void main() {
   });
 
   testWidgets(
-    'My Pets rail shows all active pets with eyebrow and All pets link',
+    'My Pets rail shows capped preview pets with eyebrow and All pets link',
     (tester) async {
       await tester.pumpWidget(buildDashboard());
       await tester.pumpAndSettle();
@@ -385,7 +385,14 @@ void main() {
       expect(find.text('My pets'), findsOneWidget);
       expect(find.text('All pets'), findsOneWidget);
       expect(find.text('Pet 0'), findsOneWidget);
-      expect(find.text('Pet 5'), findsOneWidget);
+      expect(find.text('Pet 3'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(PetCareMyPetsSection),
+          matching: find.text('Pet 5'),
+        ),
+        findsNothing,
+      );
       expect(
         find.descendant(
           of: find.byType(PetCareMyPetsSection),
