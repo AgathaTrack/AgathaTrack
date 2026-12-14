@@ -413,6 +413,10 @@ export async function resume(baseURL: string, token: string, entryId: string, da
   return expectOk('resume', await send(baseURL, token, 'POST', `/${entryId}/resume`, date ? { date } : {}));
 }
 
+export async function closeCareItem(baseURL: string, token: string, entryId: string) {
+  return expectOk('closeCareItem', await send(baseURL, token, 'POST', `/${entryId}/close`, {}));
+}
+
 export async function undoLast(baseURL: string, token: string, entryId: string, undoToken?: string) {
   return expectOk('undoLast', await send(baseURL, token, 'POST', `/${entryId}/schedule/undo`, {
     undo_token: undoToken,

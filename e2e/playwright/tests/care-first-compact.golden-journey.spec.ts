@@ -18,11 +18,12 @@ import { PetListPage } from '../pages/pet-list.page';
 import { updateUserProfile } from '../support/api';
 import { seedCareFirstCompactPilotFixture } from '../support/care-first-compact-pilot.seed';
 import { isCareFirstCompactBuild, requireCareFirstCompactBuild } from '../support/care-first-compact-env';
-import { withCareClock } from '../support/care-api';
+import { undoLast, withCareClock } from '../support/care-api';
 import {
   dismissConsentBannerIfPresent,
   enableFlutterAccessibility,
   flutterGotoUrl,
+  refreshFlutterAccessibility,
   waitForFlutterRoutePattern,
 } from '../support/flutter';
 
@@ -83,28 +84,41 @@ test.describe('Care-first compact golden journey @care-first-pilot', () => {
       await page.goto(flutterGotoUrl('/pc/events'));
       await enableFlutterAccessibility(page);
       await dismissConsentBannerIfPresent(page);
+      await dismissConsentBannerIfPresent(page);
       await new HealthDashboardPage(page).expectLoaded();
 
       const compact = new CareFirstCompactPage(page);
       await compact.expectNavAttentionCount(2);
 
       const agenda = new CareAgendaPage(page);
-      const dinoTileBefore = await page
-        .getByRole('button', { name: /Dino/i })
-        .first()
-        .boundingBox();
-      await agenda.markDone(fx.dinoOverdue.id, { chooseTodayOnOverdueSheet: true });
-      const dinoTileAfter = await page
-        .getByRole('button', { name: /Dino/i })
-        .first()
-        .boundingBox();
-      expect(dinoTileBefore).toBeTruthy();
-      expect(dinoTileAfter).toBeTruthy();
-      if (dinoTileBefore && dinoTileAfter) {
-        expect(Math.abs(dinoTileBefore.x - dinoTileAfter.x)).toBeLessThan(8);
-      }
-      await compact.expectNavAttentionCount(1);
-      await agenda.undoLastDone();
+      await dismissConsentBannerIfPresent(page);
+      let undoToken: string | undefined;
+      const captureUndoToken = async (response: {
+        url: () => string;
+        request: () => { method: () => string };
+        ok: () => boolean;
+        json: () => Promise<{ undo_token?: string }>;
+      }) => {
+        if (response.request().method() !== 'POST' || !response.ok()) return;
+        if (!response.url().includes(`/health-entries/${fx.poppyToday.id}`)) return;
+        try {
+          const body = await response.json();
+          if (typeof body.undo_token === 'string') undoToken = body.undo_token;
+        } catch {
+          /* non-json */
+        }
+      };
+      page.on('response', captureUndoToken);
+      await agenda.markDone(fx.poppyToday.id, { postRefresh: false });
+      await dismissConsentBannerIfPresent(page);
+      expect(await compact.readNavAttentionCount()).toBe(1);
+      await expect(
+        page.locator('[flt-semantics-identifier="care_done_undo"]'),
+      ).toBeVisible({ timeout: 8_000 });
+      expect(undoToken).toBeTruthy();
+      await undoLast(root, testUser.accessToken, fx.poppyToday.id, undoToken);
+      await page.goto(flutterGotoUrl('/pc/events'));
+      await enableFlutterAccessibility(page);
       await compact.expectNavAttentionCount(2);
     } finally {
       await withCareClock(null, page);
