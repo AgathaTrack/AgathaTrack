@@ -24,8 +24,10 @@ const {
 const { assessCursorReviewStatus } = require('./lib/pr_review_request_lib');
 const { resolveRepository } = require('./lib/execute_plan_project');
 
+const { evaluateSecondaryGate } = require('./lib/secondary_review_eval');
+const { resolveBabysitGateExit } = require('./lib/babysit_pr_reviews_gate');
+
 const EXIT_ERROR = 1;
-const EXIT_UNRESOLVED = 2;
 const EXIT_COPILOT_UNAVAILABLE = 3;
 const THREAD_PAGE_CAP = 20;
 
@@ -64,8 +66,9 @@ function usage() {
 Outputs JSON with Copilot and Cursor-fallback status and unresolved review threads (Copilot, Cursor, human).
   collect  one snapshot; exit 0 on success.
   wait     poll until no automated review is in progress; exit 0, or 3 when one is still pending at the timeout.
-  gate     wait, then exit 0 when mergeReady; 2 when unresolved threads remain;
-           3 when an automated review is still pending at the timeout and nothing is unresolved.
+  gate     wait, then exit 0 when mergeReady and secondary satisfied; 2 when unresolved threads remain;
+           3 when an automated review is still pending at the timeout and nothing is unresolved;
+           4 when secondary review does not cover head; 5 when secondary blocked.
 Fetch or GraphQL failures exit 1 — never read them as "no threads".`);
   process.exit(EXIT_ERROR);
 }
@@ -112,7 +115,7 @@ function fetchReviewSnapshot(pr, { timedOut = false } = {}) {
   const issueComments = ghPaginated(`repos/${repoSlug}/issues/${number}/comments`);
   const cursor = assessCursorReviewStatus({ issueComments, reviews, reviewComments });
 
-  return buildCollectReport({
+  const report = buildCollectReport({
     prNumber: number,
     copilot: assessCopilotStatus({
       reviews,
@@ -124,6 +127,17 @@ function fetchReviewSnapshot(pr, { timedOut = false } = {}) {
     threads: normalizeReviewThreads(fetchReviewThreads(pr), { cursorLogin: cursor.reviewerLogin }),
     timedOut,
   });
+  const secondaryDecision = evaluateSecondaryGate({
+    pull,
+    reviews,
+    issueComments,
+  });
+  report.secondary = secondaryDecision.secondary;
+  report.secondaryGate = {
+    pass: secondaryDecision.pass,
+    exitCode: secondaryDecision.exitCode,
+  };
+  return report;
 }
 
 function parsePositiveInt(value, flagName) {
@@ -172,9 +186,7 @@ async function run(cmd, flags) {
     case 'gate': {
       const report = await waitForReviews(flags);
       print(report);
-      if (report.mergeReady) return 0;
-      if (report.summary.unresolvedCount > 0) return EXIT_UNRESOLVED;
-      return EXIT_COPILOT_UNAVAILABLE;
+      return resolveBabysitGateExit(report);
     }
     default:
       usage();

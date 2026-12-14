@@ -1,10 +1,14 @@
 'use strict';
 
 const { isCopilotLogin, isTrustedCursorReview, loginOf } = require('./pr_review_request_lib');
-
+const { isCodexBotLogin } = require('./codex_review_adapter');
 /** `cursorLogin` — identity the Cursor fallback agent posts as (`reviewers.cursor.reviewerLogin`). */
 function classifyReviewer(login, body = '', cursorLogin = null) {
   if (isCopilotLogin(login)) return 'copilot';
+  if (isCodexBotLogin(login)) return 'codex';
+  if (login === 'pawpet-claude' && String(body || '').includes('<!-- claude-secondary-review:v1 -->')) {
+    return 'claude';
+  }
   return isTrustedCursorReview(login, body, cursorLogin) ? 'cursor' : 'human';
 }
 

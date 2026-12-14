@@ -260,7 +260,7 @@ Copilot does not start (threads marked `cursor-pr-review`, reported as `reviewer
 | Command | Use | Exit |
 |---------|-----|------|
 | `wait --pr <url>` | Before triage — polls until no Copilot or Cursor-fallback review is in progress (a PR younger than 3 min counts as awaiting the Copilot request) | `0` ready · `3` a review still pending at the timeout (default 15 min; 25 min while the Cursor fallback is pending) — threads listed are triageable · `1` error |
-| `gate --pr <url>` | Merge gate — `wait`, then require no unresolved threads (`mergeReady`) | `0` merge-ready · `2` unresolved threads → triage · `3` a review still pending at the timeout, nothing unresolved · `1` error |
+| `gate --pr <url>` | Merge gate — `wait`, then require no unresolved threads and secondary review when enabled (`secondary` in JSON; default `mode: off`) | `0` merge-ready · `2` unresolved threads → triage · `3` primary review unavailable at timeout and **all other applicable** requirements satisfied (including secondary when required) · `4` secondary does not cover head · `5` secondary blocked · `1` error |
 | `collect --pr <url>` | One snapshot (no waiting) | `0` · `1` error |
 
 Every review-thread page is read. A fetch or GraphQL error exits `1` and is never “no threads”: fix the error (identity, network) before continuing.
@@ -270,7 +270,7 @@ Every review-thread page is read. A fetch or GraphQL error exits `1` and is neve
 3. **Close every thread** — reply on the thread (fixed in `<sha>` / false positive because … / deferred to #issue) and resolve it. Unresolved threads block merge (ruleset) and the merge gate.
 4. **After every push** — run `wait` again and triage any new threads before entering or continuing the CI wait loop (human or re-requested Copilot reviews arrive at any time).
 5. **Before merge** — `gate --pr <url>` must exit `0` as the last step before `gh pr merge`, after any sync push (§Merge gates → Execution). Exit `2` → back to triage.
-6. **Copilot unavailable** — `wait` / `gate` exit `3`: comment `Copilot review did not finish within 15 min; proceeding on triage + CI + pre-push.` once; triage the listed threads; `gate` exit `3` (nothing unresolved) then counts as passing. Copilot absent (never requested, no credits): proceed. A Cursor fallback that is unavailable or still pending at the timeout (`cursorUnavailable`) is handled the same way. See [pr-review-cost-efficiency.md](./pr-review-cost-efficiency.md) §Copilot unavailable.
+6. **Copilot unavailable** — `wait` / `gate` exit `3`: comment `Copilot review did not finish within 15 min; proceeding on triage + CI + pre-push.` once; triage the listed threads; `gate` exit `3` (nothing unresolved, secondary satisfied when required) then counts as passing. Exit `3` never waives mandatory secondary review. Copilot absent (never requested, no credits): proceed. A Cursor fallback that is unavailable or still pending at the timeout (`cursorUnavailable`) is handled the same way. See [pr-review-cost-efficiency.md](./pr-review-cost-efficiency.md) §Copilot unavailable.
 7. **Cursor Bugbot:** Retired — the script ignores it; never wait on it.
 8. **Autofix:** Off by policy — babysit+ owns fixes (no duplicate Cloud Agent spend).
 

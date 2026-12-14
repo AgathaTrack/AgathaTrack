@@ -34,6 +34,11 @@ test('classifyReviewer maps copilot logins and everyone else to human', () => {
   assert.equal(classifyReviewer('copilot-pull-request-reviewer'), 'copilot');
   assert.equal(classifyReviewer(COPILOT_BOT), 'copilot');
   assert.equal(classifyReviewer('Copilot'), 'copilot');
+  assert.equal(classifyReviewer('chatgpt-codex-connector[bot]'), 'codex');
+  assert.equal(
+    classifyReviewer('pawpet-claude', '<!-- claude-secondary-review:v1 --> findings'),
+    'claude',
+  );
   assert.equal(classifyReviewer('cursor[bot]'), 'human');
   assert.equal(classifyReviewer('human-dev'), 'human');
 });

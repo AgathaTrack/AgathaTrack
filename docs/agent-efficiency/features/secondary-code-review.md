@@ -30,9 +30,9 @@ tags: [babysit, reviews]
 
 | Given / When / Then | Requirement | Coverage |
 |---------------------|-------------|----------|
-| Given `mode: off` When `gate` runs Then primary review rules unchanged and secondary is `not-required` | SECONDARY-CODE-REVIEW-R-001 | none — #3000 |
-| Given secondary required and head uncovered When `gate` runs Then exit `4` | SECONDARY-CODE-REVIEW-R-002 | none — #3000 |
-| Given execute-plan v2 programme PR When secondary evaluated Then `not-required: execute-plan-v2` | SECONDARY-CODE-REVIEW-R-004 | none — #3000 |
+| Given `mode: off` When `gate` runs Then primary review rules unchanged and secondary is `not-required` | SECONDARY-CODE-REVIEW-R-001 | test: scripts/secondary_review_eval.test.js |
+| Given secondary required and head uncovered When `gate` runs Then exit `4` | SECONDARY-CODE-REVIEW-R-002 | test: scripts/secondary_review_eval.test.js |
+| Given execute-plan v2 programme PR When secondary evaluated Then `not-required: execute-plan-v2` | SECONDARY-CODE-REVIEW-R-004 | test: scripts/secondary_review_eval.test.js |
 
 ## Decision log
 
@@ -44,6 +44,7 @@ tags: [babysit, reviews]
 | SECONDARY-CODE-REVIEW-D-004 | Waiver via protected workflow / admin-only store — not comment phrase signed by actuator PAT | Live |
 | SECONDARY-CODE-REVIEW-D-005 | Bot-open PR account-connect errors captured (#2999/#3000); classification `provider-authentication-or-account-association-unavailable` | Live |
 | SECONDARY-CODE-REVIEW-D-006 | Status-only Codex clean coverage disabled until live zero-findings contract verified | Live |
+| SECONDARY-CODE-REVIEW-D-007 | Phase 1 adapter tests reject 39-char SHA and parse PR #2994 fixtures (`codex_review_adapter.test.js`) | Live |
 
 ## Evidence
 
