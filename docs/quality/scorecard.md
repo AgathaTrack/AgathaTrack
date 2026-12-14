@@ -21,14 +21,14 @@ Living metrics for Agatha Track quality. Update when CI or test counts change ma
 
 | Metric | Value | Enforced by |
 |--------|------:|-------------|
-| Flutter unit/widget (active CI) | 454 | 6 shards (`ci_shards.json`) |
+| Flutter unit/widget (active CI) | 456 | 6 shards (`ci_shards.json`) |
 | Flutter frozen / excluded tests | 0 / 2 | frozen-domains manifest |
 | Flutter unowned tests | 0 | `flutter-shards.mjs check` |
 | Flutter integration flows | 1 | `flutter-integration` job |
 | Jest (active / frozen) | 330 / 9 | `jest.config.active.cjs` |
-| Playwright (active / frozen) | 43 / 0 | `shard-files.mjs` + frozen list |
-| BDD active scenarios | 251 (16 frozen excluded) | `check_bdd_coverage.js` |
-| BDD mapped (active) | 86.5% (217/251) | gate **170/251 (68%)** |
+| Playwright (active / frozen) | 45 / 0 | `shard-files.mjs` + frozen list |
+| BDD active scenarios | 259 (16 frozen excluded) | `check_bdd_coverage.js` |
+| BDD mapped (active) | 86.9% (225/259) | gate **176/259 (68%)** |
 | BDD title drift (active) | 0 | `generate-scorecard-metrics.mjs --check` |
 | BDD uncovered (active) | 34 | informational |
 | Pre-UAT shard orphans | 0 | `validate-shard-manifest.mjs` |

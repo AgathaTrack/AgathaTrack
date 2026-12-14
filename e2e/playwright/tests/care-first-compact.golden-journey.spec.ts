@@ -1,5 +1,11 @@
 /**
  * @bdd care_first_compact_pilot.feature
+ * Scenario: CFJ-01 — compact launch opens Care on All with filter and overdue row above dock
+ * Scenario: CFJ-02 — record and undo update status, household summary and Care badge
+ * Scenario: CFJ-03 — muted pet stays visible and recordable but excluded from badge count
+ * Scenario: CFJ-04 — profile return restores scope after Poppy selection
+ * Scenario: CFJ-05 — dock report picker and record weight flows open
+ * Scenario: CFJ-06 — Manage pets, share pet, and passed-away section
  * Integrated golden journey for #2982 (Care-first compact pilot).
  * Requires web build with CARE_FIRST_COMPACT=true — see e2e/scripts/run-care-first-pilot-e2e.sh
  */
@@ -17,7 +23,6 @@ import {
   dismissConsentBannerIfPresent,
   enableFlutterAccessibility,
   flutterGotoUrl,
-  flutterRoutePath,
   waitForFlutterRoutePattern,
 } from '../support/flutter';
 
@@ -52,6 +57,8 @@ test.describe('Care-first compact golden journey @care-first-pilot', () => {
       const compact = new CareFirstCompactPage(page);
       await compact.expectFourTabShell();
       await compact.expectCompactSelectorVisible();
+      await compact.applyMedicationFamilyFilter();
+      await compact.expectActiveListFiltersVisible();
       const agenda = new CareAgendaPage(page);
       await agenda.expectRowVisible('Antiparasitaire');
       await compact.expectOverdueRecordAboveDock(fx.dinoOverdue.id);
@@ -86,7 +93,7 @@ test.describe('Care-first compact golden journey @care-first-pilot', () => {
         .getByRole('button', { name: /Dino/i })
         .first()
         .boundingBox();
-      await agenda.markDone(fx.dinoOverdue.id);
+      await agenda.markDone(fx.dinoOverdue.id, { chooseTodayOnOverdueSheet: true });
       const dinoTileAfter = await page
         .getByRole('button', { name: /Dino/i })
         .first()
@@ -97,8 +104,8 @@ test.describe('Care-first compact golden journey @care-first-pilot', () => {
         expect(Math.abs(dinoTileBefore.x - dinoTileAfter.x)).toBeLessThan(8);
       }
       await compact.expectNavAttentionCount(1);
-      // Undo tap: care_compact_review_regressions_test.dart (compact Care UI, non-web).
-      // Flutter web snackbar overlays are not in the Playwright semantics tree.
+      await agenda.undoLastDone();
+      await compact.expectNavAttentionCount(2);
     } finally {
       await withCareClock(null, page);
     }
@@ -123,7 +130,7 @@ test.describe('Care-first compact golden journey @care-first-pilot', () => {
       await compact.expectNavAttentionCount(2);
       const agenda = new CareAgendaPage(page);
       await agenda.expectRowVisible('Muted overdue');
-      await agenda.markDone(fx.mutedOverdue.id);
+      await agenda.markDone(fx.mutedOverdue.id, { chooseTodayOnOverdueSheet: true });
       await compact.expectNavAttentionCount(2);
     } finally {
       await withCareClock(null, page);

@@ -160,11 +160,17 @@ export class CareAgendaPage {
       .or(this.page.locator('[key="care_agenda_upcoming"]'));
   }
 
-  async markDone(entryId: string, options?: { postRefresh?: boolean }): Promise<void> {
+  async markDone(
+    entryId: string,
+    options?: { postRefresh?: boolean; chooseTodayOnOverdueSheet?: boolean },
+  ): Promise<void> {
     const postRefresh = options?.postRefresh ?? true;
+    const chooseTodayOnOverdueSheet = options?.chooseTodayOnOverdueSheet ?? false;
     await refreshFlutterAccessibility(this.page);
     await this.doneButton(entryId).click();
-    await this.dismissCompletionDateSheetIfPresent();
+    if (chooseTodayOnOverdueSheet) {
+      await this.dismissCompletionDateSheetIfPresent();
+    }
     if (postRefresh) {
       await refreshFlutterAccessibility(this.page);
     }

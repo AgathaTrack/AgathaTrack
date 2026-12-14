@@ -82,6 +82,31 @@ export class CareFirstCompactPage {
     ).toBeVisible({ timeout: 30_000 });
   }
 
+  async applyMedicationFamilyFilter(): Promise<void> {
+    await this.openFilterSheet();
+    await this.page
+      .locator('[key="filter_sheet_family_medication"]')
+      .or(this.page.locator('[flt-semantics-identifier="filter_sheet_family_medication"]'))
+      .click();
+    await this.page
+      .locator('[key="collection_filter_sheet_done"]')
+      .or(this.page.locator('[flt-semantics-identifier="collection_filter_sheet_done"]'))
+      .click();
+    await refreshFlutterAccessibility(this.page);
+  }
+
+  async expectActiveListFiltersVisible(): Promise<void> {
+    const activeFilters = this.page
+      .locator('[key="care_compact_active_filters"]')
+      .or(this.page.locator('[flt-semantics-identifier="care_compact_active_filters"]'));
+    await expect(activeFilters).toBeVisible({ timeout: 15_000 });
+    await expect(
+      this.page
+        .locator('[key="active_filter_family_medication"]')
+        .or(this.page.locator('[flt-semantics-identifier="active_filter_family_medication"]')),
+    ).toBeVisible();
+  }
+
   careTabButton() {
     return this.page
       .locator('[flt-semantics-identifier="pet_care_nav_care"]')
@@ -131,11 +156,11 @@ export class CareFirstCompactPage {
     return this.dockExpandButton().first().boundingBox();
   }
 
-  async expectOverdueRecordAboveDock(_entryId: string): Promise<void> {
+  async expectOverdueRecordAboveDock(entryId: string): Promise<void> {
     await refreshFlutterAccessibility(this.page);
-    const markDone = this.page
-      .getByRole('button', { name: /Mark .+ as done|Marquer .+ comme fait/i })
-      .first();
+    const markDone = this.page.locator(
+      `[flt-semantics-identifier="pet_care_action_done_${entryId}"]`,
+    );
     const dock = this.page
       .getByRole('button', { name: /New care|Nouveau soin/i })
       .first();

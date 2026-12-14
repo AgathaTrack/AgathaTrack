@@ -81,8 +81,18 @@ export async function seedCareFirstCompactPilotFixture(
       frequency: 'once',
       completedOn: '2020-01-01',
     });
-    mutedOverdue = dinoOverdue;
-    poppyToday = dinoOverdue;
+    mutedOverdue = await createCareItem(baseURL, guardian.accessToken, mutedPet.id, {
+      name: 'Muted historical',
+      careFamily: 'grooming',
+      frequency: 'once',
+      completedOn: '2020-01-01',
+    });
+    poppyToday = await createCareItem(baseURL, guardian.accessToken, poppy.id, {
+      name: 'Poppy historical',
+      careFamily: 'grooming',
+      frequency: 'once',
+      completedOn: '2020-01-01',
+    });
   } else if (variant === 'paused_only') {
     dinoOverdue = await createCareItem(baseURL, guardian.accessToken, dino.id, {
       name: 'Paused groom',
@@ -93,8 +103,18 @@ export async function seedCareFirstCompactPilotFixture(
     await postpone(baseURL, guardian.accessToken, dinoOverdue.id, '2026-12-31', {
       reason: 'pause',
     });
-    mutedOverdue = dinoOverdue;
-    poppyToday = dinoOverdue;
+    mutedOverdue = await createCareItem(baseURL, guardian.accessToken, mutedPet.id, {
+      name: 'Muted paused',
+      careFamily: 'grooming',
+      frequency: 'once',
+      completedOn: '2020-01-01',
+    });
+    poppyToday = await createCareItem(baseURL, guardian.accessToken, poppy.id, {
+      name: 'Poppy paused note',
+      careFamily: 'grooming',
+      frequency: 'once',
+      completedOn: '2020-01-01',
+    });
   } else if (variant === 'all_clear') {
     dinoOverdue = await createCareItem(baseURL, guardian.accessToken, dino.id, {
       name: 'Antiparasitaire',
@@ -102,14 +122,18 @@ export async function seedCareFirstCompactPilotFixture(
       frequency: 'once',
       completedOn: careToday,
     });
-    await createCareItem(baseURL, guardian.accessToken, mutedPet.id, {
+    mutedOverdue = await createCareItem(baseURL, guardian.accessToken, mutedPet.id, {
       name: 'Muted dose',
       careFamily: 'medication',
       frequency: 'once',
       completedOn: careToday,
     });
-    mutedOverdue = dinoOverdue;
-    poppyToday = dinoOverdue;
+    poppyToday = await createCareItem(baseURL, guardian.accessToken, poppy.id, {
+      name: 'Poppy clear',
+      careFamily: 'grooming',
+      frequency: 'once',
+      completedOn: careToday,
+    });
   } else {
     dinoOverdue = await createCareItem(baseURL, guardian.accessToken, dino.id, {
       name: 'Antiparasitaire',

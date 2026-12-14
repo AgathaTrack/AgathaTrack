@@ -505,6 +505,9 @@
     "CFJ-01 — compact launch opens Care on All with filter and overdue row above dock": "P1",
     "CFJ-02 — record and undo update status, household summary and Care badge": "P1",
     "CFJ-03 — muted pet stays visible and recordable but excluded from badge count": "P1",
+    "CFJ-04 — profile return restores scope after Poppy selection": "P1",
+    "CFJ-05 — dock report picker and record weight flows open": "P1",
+    "CFJ-06 — Manage pets, share pet, and passed-away section": "P1",
     "CSR-599 — compact width shell roots match build flag": "P1",
     "CSR-home — legacy /pc/home respects flag redirect": "P1"
   }

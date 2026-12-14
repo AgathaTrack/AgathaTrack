@@ -1,5 +1,7 @@
 /**
  * @bdd care_first_compact_pilot.feature
+ * Scenario: CSR-599 — compact width shell roots match build flag
+ * Scenario: CSR-home — legacy /pc/home respects flag redirect
  * Responsive shell regression for flag on/off (#2982 DoD criterion 5).
  */
 import { test, expect } from '../fixtures/auth.fixture';
