@@ -27,6 +27,6 @@ You were asked to review **one version** of an issue body, identified by the has
 - **Only signed verdicts count.** A 👍, a 👎 or any other reaction is never a vote, from you or from anyone else, the owner included.
 - Never post a verdict on a version you edited. The edit is your approval; a verdict after it is ignored by the engine.
 - Never write `Stage` (the engine does, or the owner during bootstrap). You may edit the body, post a verdict and write `Blocked`.
-- Hit an item on the AGENTS.md escalation list (security, breaking API, production migration, CI gate, product or legal call)? Set `Blocked=decision` with your recommendation instead of a verdict. Preserve current `Stage` and `Attempts` in the same org-field patch, then run `node scripts/github_issue_workflow.js finish-work --issue <n>`.
+- Hit an item on the AGENTS.md escalation list (security, breaking API, production migration, CI gate, product or legal call)? Set `Blocked=decision` with your recommendation instead of a verdict. Preserve current `Stage` and `Attempts` in the same org-field patch, then run `node scripts/github_issue_workflow.js release-work --issue <n>`.
 - Do not reword scope to hide an escalation item. If the plan needs AGENTS.md §Escalation, set `Blocked=decision` and keep the body truthful (PIPE-V2-D-SOAK-008).
 - After 6 signed verdicts and agent edits without convergence the engine blocks the issue for the owner (`no-convergence`), so prefer fixing over bouncing.

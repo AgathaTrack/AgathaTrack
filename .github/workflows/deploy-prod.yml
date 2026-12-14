@@ -80,6 +80,11 @@ jobs:
             scripts/issue_pipeline_v2_intent.js
             scripts/issue_pipeline_v2_launch.js
             scripts/issue_pipeline_v2_release.js
+            scripts/issue_pipeline_v2_duplicate_delivery.js
+            scripts/issue_pipeline_v2_merged_unfinished_decide.js
+            scripts/lib/delivery_dod.js
+            scripts/lib/github_issue_workflow_markers.js
+            scripts/lib/github_pulls_strict.js
             scripts/lib/list_linked_prs.js
             scripts/issue_pipeline_v2_secrets.js
             scripts/issue_pipeline_v2_verdict.js

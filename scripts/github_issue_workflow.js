@@ -6,7 +6,8 @@
  *
  *   node scripts/github_issue_workflow.js comment --issue <n> --body "..."
  *   node scripts/github_issue_workflow.js start-work --issue <n> --body "..."
- *   node scripts/github_issue_workflow.js finish-work --issue <n> [--pr <m>]
+ *   node scripts/github_issue_workflow.js finish-work --issue <n> [--pr <m> | --no-work --reason "<text>"]
+ *   node scripts/github_issue_workflow.js release-work --issue <n> [--reason "<text>"]
  *   node scripts/github_issue_workflow.js clear-queued --issue <n>
  *   node scripts/github_issue_workflow.js add-label --issue <n> --label <name> [--label <name> ...]
  *   node scripts/github_issue_workflow.js remove-label --issue <n> --label <name> [--label <name> ...]
@@ -15,7 +16,6 @@
  *   node scripts/github_issue_workflow.js aat-inconclusive --issue <n> --body-file <path> [--merge <sha>]
  */
 
-// CLI only — before any GitHub fetch: sandbox egress needs NODE_USE_ENV_PROXY at process start.
 if (require.main === module) {
   require('./lib/env_proxy_reexec').reexecWithEnvProxy();
 }
@@ -36,6 +36,12 @@ const {
   callerContextFromEnv,
   buildForceOverrideComment,
 } = require('./lib/github_issue_workflow_claim');
+const { finishWork } = require('./lib/github_issue_workflow_closeout');
+const { releaseWork } = require('./lib/github_issue_workflow_release');
+const {
+  validateFinishWorkArgv,
+  validateReleaseWorkArgv,
+} = require('./lib/github_issue_workflow_strict_cli');
 
 function usage() {
   console.error(`Usage:
@@ -43,6 +49,8 @@ function usage() {
   node scripts/github_issue_workflow.js start-work --issue <n> [--body text | --body-file path]
     [--lease-id <id>] [--force --reason "<text>"]
   node scripts/github_issue_workflow.js finish-work --issue <n>
+    [--pr <merged-pr> | --no-work --reason "<text>"] [--by <login>] [--dry-run]
+  node scripts/github_issue_workflow.js release-work --issue <n> [--reason "<text>"] [--by <login>] [--dry-run]
   node scripts/github_issue_workflow.js clear-queued --issue <n>
   node scripts/github_issue_workflow.js add-label --issue <n> --label <name> [--label <name> ...]
   node scripts/github_issue_workflow.js remove-label --issue <n> --label <name> [--label <name> ...]
@@ -57,6 +65,16 @@ See docs/agent-efficiency/github-labels.md`);
 
 function printJson(obj) {
   console.log(JSON.stringify(obj, null, 2));
+}
+
+function exitRefusal(result, { stderrMessage } = {}) {
+  if (stderrMessage) {
+    console.error(stderrMessage);
+  } else if (result?.message) {
+    console.error(result.message);
+  }
+  printJson(result);
+  process.exit(2);
 }
 
 function makeWorkflowClient() {
@@ -131,24 +149,6 @@ async function startWork({
   };
 }
 
-async function finishWork({ issueNumber, prNumber, client, postComment = postIssueComment }) {
-  const me = await client.getAuthenticatedUser();
-  const issue = await client.getIssue(issueNumber);
-  const current = (issue.assignees || []).map((user) => user.login);
-  const assignees = current.filter((login) => login !== me.login);
-  let commentResult = { skipped: true };
-  if (Number.isInteger(prNumber) && prNumber > 0) {
-    const body = `<!-- v2:delivered pr=${prNumber} -->\nDelivery recorded for PR #${prNumber}.`;
-    commentResult = await postComment(issueNumber, body);
-  }
-  const labelResult = await editIssueLabels(client, issueNumber, { remove: ['busy', 'queued'] });
-  const assignResult =
-    assignees.length !== current.length
-      ? await client.updateIssue(issueNumber, { assignees })
-      : { skipped: true };
-  return { comment: commentResult, labels: labelResult, assignees: assignResult };
-}
-
 /** Post comment with marker. Marker is authoritative for the engine. */
 async function aatVerdict({ issueNumber, verdict, flags, reason }) {
   const body = readBody(flags);
@@ -169,12 +169,15 @@ async function aatVerdict({ issueNumber, verdict, flags, reason }) {
 
 async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
-  const flags = parseFlags(rest);
-  const issueNumber = Number(flags.issue);
-  if (!Number.isInteger(issueNumber) || issueNumber < 1) usage();
+  if (!cmd) {
+    usage();
+  }
 
   switch (cmd) {
     case 'comment': {
+      const flags = parseFlags(rest);
+      const issueNumber = Number(flags.issue);
+      if (!Number.isInteger(issueNumber) || issueNumber < 1) usage();
       const body = readBody(flags);
       if (!body) usage();
       printJson(await postIssueComment(issueNumber, body));
@@ -182,6 +185,9 @@ async function main() {
     }
 
     case 'start-work': {
+      const flags = parseFlags(rest);
+      const issueNumber = Number(flags.issue);
+      if (!Number.isInteger(issueNumber) || issueNumber < 1) usage();
       if (flags.force && !flags.reason) {
         console.error('start-work: --force requires --reason');
         process.exit(1);
@@ -208,22 +214,66 @@ async function main() {
     }
 
     case 'finish-work': {
+      const parsed = validateFinishWorkArgv(rest);
+      if (!parsed.ok) {
+        exitRefusal(parsed.refusal);
+      }
       const client = makeWorkflowClient();
-      const prNumber = flags.pr != null ? Number(flags.pr) : null;
-      printJson(await finishWork({ issueNumber, prNumber, client }));
+      const result = await finishWork({
+        issueNumber: parsed.issueNumber,
+        prNumber: parsed.prNumber,
+        noWork: parsed.noWork,
+        reason: parsed.reason,
+        body: parsed.body,
+        by: parsed.by,
+        dryRun: parsed.dryRun,
+        client,
+        postComment: postIssueComment,
+      });
+      if (result.refused) {
+        exitRefusal(result);
+      }
+      printJson(result);
+      break;
+    }
+
+    case 'release-work': {
+      const parsed = validateReleaseWorkArgv(rest);
+      if (!parsed.ok) {
+        exitRefusal(parsed.refusal);
+      }
+      const client = makeWorkflowClient();
+      const result = await releaseWork({
+        issueNumber: parsed.issueNumber,
+        reason: parsed.reason,
+        body: parsed.body,
+        by: parsed.by,
+        dryRun: parsed.dryRun,
+        client,
+        postComment: postIssueComment,
+      });
+      if (result.refused) {
+        exitRefusal(result);
+      }
+      printJson(result);
       break;
     }
 
     case 'clear-queued': {
+      const flags = parseFlags(rest);
+      const issueNumber = Number(flags.issue);
+      if (!Number.isInteger(issueNumber) || issueNumber < 1) usage();
       const client = makeWorkflowClient();
       const labelResult = await editIssueLabels(client, issueNumber, { remove: ['queued'] });
       printJson({ labels: labelResult });
       break;
     }
 
-    // Label-only REST edits: editIssueLabels never sends an issue body, so a label change cannot blank it.
     case 'add-label':
     case 'remove-label': {
+      const flags = parseFlags(rest);
+      const issueNumber = Number(flags.issue);
+      if (!Number.isInteger(issueNumber) || issueNumber < 1) usage();
       const labels = repeatedFlag(rest, 'label');
       if (labels.length === 0) usage();
       const client = makeWorkflowClient();
@@ -233,17 +283,26 @@ async function main() {
     }
 
     case 'aat-pass': {
+      const flags = parseFlags(rest);
+      const issueNumber = Number(flags.issue);
+      if (!Number.isInteger(issueNumber) || issueNumber < 1) usage();
       printJson(await aatVerdict({ issueNumber, verdict: 'pass', flags }));
       break;
     }
 
     case 'aat-fail': {
+      const flags = parseFlags(rest);
+      const issueNumber = Number(flags.issue);
+      if (!Number.isInteger(issueNumber) || issueNumber < 1) usage();
       const reason = normalizeAatFailReason(flags.reason);
       printJson(await aatVerdict({ issueNumber, verdict: 'fail', flags, reason }));
       break;
     }
 
     case 'aat-inconclusive': {
+      const flags = parseFlags(rest);
+      const issueNumber = Number(flags.issue);
+      if (!Number.isInteger(issueNumber) || issueNumber < 1) usage();
       printJson(await aatVerdict({ issueNumber, verdict: 'inconclusive', flags }));
       break;
     }
@@ -260,4 +319,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { aatVerdict, finishWork, startWork };
+module.exports = { aatVerdict, finishWork, releaseWork, startWork };

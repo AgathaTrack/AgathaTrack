@@ -3,7 +3,7 @@ title: GitHub issue workflow (pipeline v2)
 domain: cross-domain
 feature_id: github-issue-workflow
 status: active
-last_updated: 2026-12-09
+last_updated: 2026-12-14
 related_prs: [2665, 2717, 2942]
 tags: [agent, pipeline, github]
 ---
@@ -26,6 +26,7 @@ Product behaviour and wire decisions for the v2 issue pipeline live in the agent
 | GITHUB-ISSUE-WORKFLOW-R-001 | Pipeline v2 stage machine, acceptance, and promotion behaviour is specified in the agent-efficiency behaviour and wire docs linked above | Live |
 | GITHUB-ISSUE-WORKFLOW-R-002 | `start-work` runs a claim preflight over existing issue records before any write. It refuses with exit `2` when a foreign live `v2:launch` or another session's fresh `v2:ship` lease exists. The caller's own launch may proceed; stale or completed launches do not hold the claim; `busy` alone does not block. A matching `--lease-id` identifies the caller's own ship lease but leaves the foreign-launch check in effect. `--force --reason "<text>"` bypasses the check and posts the reason on the issue before proceeding. CLI usage and claim order: [Labels (v2)](../../../agent-efficiency/github-issue-workflow-behaviour.md#labels-v2) | Live |
 | GITHUB-ISSUE-WORKFLOW-R-003 | Immediately before opening a delivery or light-plan PR, the duplicate open-PR guard (`scripts/check_duplicate_open_pr.js`) compares open PRs. On the same base it blocks with exit `2` when an existing PR's head branch has an `issue-<n>` or `issue_<n>` task ID, its title starts with `#<n>`, or normalized-title Jaccard similarity is at least `0.6`. Issue-reference overlap alone (for example `Refs #<n>`) warns with exit `0`. Across different bases, a matching task ID or issue reference warns with exit `0`. PRs whose head matches the proposed head or the supplied integration branch are skipped. `--force --reason "<text>"` bypasses blocking matches and prints the reason to stderr. Usage: [Labels (v2)](../../../agent-efficiency/github-issue-workflow-behaviour.md#labels-v2) | Live |
+| GITHUB-ISSUE-WORKFLOW-R-004 | Delivery close-out uses `finish-work --pr` (validated delivery), `finish-work --no-work` (validated closure), or `release-work` (session release). The CLI refuses before any mutation and never writes `Stage`. Hand-driven merged-but-unfinished issues raise `progress.merged-unfinished` without launching agents | Live |
 
 ## Decision log
 
@@ -35,6 +36,7 @@ Assignee display semantics (current holder, assign-after-success): **PIPE-V2-D-2
 |----|----------|-----------|--------|------|-----|
 | GITHUB-ISSUE-WORKFLOW-D-001 | Canonical product spec for this capability remains in `docs/agent-efficiency/github-issue-workflow-behaviour.md` and `github-issue-workflow-wire.md` until `/canonical-docs consolidate` | Split wire vs behaviour predates domain feature docs | Live | 2026-11-26 | 2665 |
 | GITHUB-ISSUE-WORKFLOW-D-002 | Consolidate pointer: behaviour + wire + operations index are canonical; CD runbooks under `docs/pipelines/`; change docs use `folds_into` on behaviour or wire | Umbrella #2717 S14 R3 | Live | 2026-11-29 | 2717 |
+| GITHUB-ISSUE-WORKFLOW-D-003 | `release-work`, validated `finish-work --pr`, and `finish-work --no-work` are separate CLI contracts; analyse skills use `release-work`; delivery uses `--pr`; hand-driven merge without DoD raises `progress.merged-unfinished` (no agent launch) | Prevent #2975-style silent handoff | Live | 2026-12-14 | — |
 
 ## Acceptance criteria
 
@@ -61,3 +63,5 @@ See [Labels (v2)](../../../agent-efficiency/github-issue-workflow-behaviour.md#l
 | Given a light-plan phase PR on an integration branch, when the release PR into `main` is checked, then it is not blocked. | GITHUB-ISSUE-WORKFLOW-R-003 | test: scripts/lib/check_duplicate_open_pr_lib.test.js#phase PR on integration does not block release PR on main for same issue |
 | Given an open PR whose head is the integration branch, when the guard runs, then it is skipped. | GITHUB-ISSUE-WORKFLOW-R-003 | test: scripts/lib/check_duplicate_open_pr_lib.test.js#exempts caller integration branch head from comparison |
 | Given a blocking match and `--force`, when the guard runs, then it exits `0`. | GITHUB-ISSUE-WORKFLOW-R-003 | test: scripts/lib/check_duplicate_open_pr_lib.test.js#--force skips block on shared task id |
+| Given delivery DoD complete and a merged linked PR into `main`, when `finish-work --pr` runs, then it posts `v2:delivered` and clears `busy` without writing `Stage`. | GITHUB-ISSUE-WORKFLOW-R-004 | test: scripts/github_issue_workflow.test.js#finish-work --issue 5 --pr 9 posts v2:delivered and removes busy |
+| Given hand-driven merge into `main` with incomplete DoD and quiet elapsed, when the engine ticks, then it sets `Blocked=stalled` at most once per merge PR and does not wake a delivery agent. | GITHUB-ISSUE-WORKFLOW-R-004 | test: scripts/issue_pipeline_v2_merged_unfinished.test.js |

@@ -23,6 +23,18 @@ const {
   normalizeListLinkedPrsResult,
 } = require('./lib/list_linked_prs');
 
+const {
+  dodComplete,
+  isDeferredSoakDoDLine,
+  isDeferredPostMergeDoDLine,
+  DEFERRED_SOAK_DOOD_UNTICKED,
+  DEFERRED_POST_MERGE_DOD_UNTICKED,
+} = require('./lib/delivery_dod');
+const {
+  latestMergedUnfinishedAlertPr,
+  mergedUnfinishedAlertPrs,
+} = require('./lib/github_issue_workflow_markers');
+
 const PULL_FILES_LIMIT = 3000;
 
 const RESUME = 'v2:resume';
@@ -30,46 +42,6 @@ const CLOSEOUT = 'v2:closeout';
 const REOPENED = 'v2:reopened';
 const INTENT_REVIEW = 'v2:intent-review';
 const CLOSEOUT_MARKER = /<!--\s*v2:closeout\b[^>]*\bmerge=([0-9a-f]+)\b[^>]*\bok=(0|1)\b/i;
-
-/**
- * Deferred live soaks may stay unticked in delivery DoD without blocking In Main (PIPE-V2-D-SOAK-010).
- * Only the explicit engine marker at the start of the checkbox line counts (not SOAK-REG-* ids — those are catalog metadata).
- */
-const DEFERRED_SOAK_DOOD_UNTICKED =
-  /^\s*[-*]\s+\[ \]\s*<!--\s*soak-dod:defer\s*-->/i;
-const DEFERRED_POST_MERGE_DOD_UNTICKED =
-  /^\s*[-*]\s+\[ \]\s*<!--\s*dod:post-merge\s*-->/i;
-
-function isDeferredSoakDoDLine(line) {
-  return DEFERRED_SOAK_DOOD_UNTICKED.test(String(line || ''));
-}
-
-function isDeferredPostMergeDoDLine(line) {
-  return DEFERRED_POST_MERGE_DOD_UNTICKED.test(String(line || ''));
-}
-
-/** True when the checklist sections have no unticked box; no boxes at all counts as complete. */
-function dodComplete(body) {
-  const lines = String(body || '').split(/\r?\n/);
-  let inSection = false;
-  for (const line of lines) {
-    const heading = /^#{1,4}\s*(.+?)\s*$/.exec(line);
-    if (heading) {
-      inSection = /definition of done|checklist/i.test(heading[1]);
-      continue;
-    }
-    if (inSection && /^\s*[-*]\s+\[ \]/.test(line)) {
-      if (isDeferredSoakDoDLine(line)) {
-        continue;
-      }
-      if (isDeferredPostMergeDoDLine(line)) {
-        continue;
-      }
-      return false;
-    }
-  }
-  return true;
-}
 
 /** An intent review counts only for the merge it was requested for (a later merge needs a new one). */
 /**
@@ -193,6 +165,8 @@ function deriveDeliveryFacts({ issue, prs, comments, engineLogins, config }) {
     },
     intentReview: deriveIntentReviewFacts(comments, engineLogins, merges.at(-1)?.mergeSha, config),
     prAuthors: [...new Set(prs.filter((pr) => pr.merged).map((pr) => pr.author).filter(Boolean))],
+    mergedUnfinishedAlertPr: latestMergedUnfinishedAlertPr(comments, engineLogins),
+    mergedUnfinishedAlertPrs: mergedUnfinishedAlertPrs(comments),
   };
 }
 
@@ -363,6 +337,9 @@ module.exports = {
   loadMergedPrChangedPaths,
   dodComplete,
   isDeferredSoakDoDLine,
+  isDeferredPostMergeDoDLine,
+  DEFERRED_SOAK_DOOD_UNTICKED,
+  DEFERRED_POST_MERGE_DOD_UNTICKED,
   deriveDeliveryFacts,
   closeoutRecords,
   buildCloseout,
