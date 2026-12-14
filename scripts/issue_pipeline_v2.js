@@ -115,7 +115,6 @@ async function buildReleaseFacts({ owner, repo, entry, canonical, comments, conf
   const labels = (entry.issue.labels || []).map((label) => (typeof label === 'string' ? label : label.name));
   const openPipelinePrs = prs.filter((pr) => pr.state === 'open' && PIPELINE_AUTHORS.has(pr.author));
   const deliveryBundle = deriveDeliveryFacts({ issue: entry.issue, prs, comments, engineLogins: config.engine.logins, config });
-  const engineLogins = config.engine?.logins || [];
   const facts = {
     body: entry.issue.body,
     deliveryMethod: deliveryMethod(entry.issue.body),

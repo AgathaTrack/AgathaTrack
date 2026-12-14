@@ -17,10 +17,6 @@ const FINISH_WORK_FLAGS = new Set([
 
 const RELEASE_WORK_FLAGS = new Set(['issue', 'reason', 'by', 'body', 'body-file', 'dry-run']);
 
-function unknownFlags(flags, allowed) {
-  return Object.keys(flags || {}).filter((key) => !allowed.has(key));
-}
-
 function parseBooleanFlag(value) {
   return value === true || value === 'true';
 }
