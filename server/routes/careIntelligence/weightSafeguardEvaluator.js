@@ -3,6 +3,10 @@
  * Reuses Phase D review-relevance pipeline; surfaces only when high bar met.
  */
 
+import {
+  ELIGIBILITY_RULE,
+  isPetEligibleForIntelligenceRule,
+} from '../../lib/careIntelligence/eligibility.js';
 import { evaluateReviewRelevance } from './reviewRelevance.js';
 
 export const SAFEGUARD_POLICY_VERSION = '1.0.0';
@@ -22,6 +26,9 @@ export const SAFEGUARD_TYPES = {
  * }}
  */
 export function evaluateWeightSafeguard({ pet, measurements, weightContext = null }) {
+  if (!isPetEligibleForIntelligenceRule(pet, ELIGIBILITY_RULE.WEIGHT_SAFEGUARD)) {
+    return null;
+  }
   const result = evaluateReviewRelevance({
     pet,
     measurements,

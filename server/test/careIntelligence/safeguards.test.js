@@ -27,7 +27,7 @@ const decliningSeries = [
 describe('weightSafeguardEvaluator', () => {
   it('surfaces weight trend down safeguard when review relevant', () => {
     const result = evaluateWeightSafeguard({
-      pet: { id: 'pet-1', date_of_birth: '2018-01-01' },
+      pet: { id: 'pet-1', species: 'dog', date_of_birth: '2018-01-01' },
       measurements: decliningSeries,
       weightContext: {
         management_context: 'none',

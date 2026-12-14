@@ -1,6 +1,11 @@
 import { v4 as uuidv4 } from 'uuid';
 
 import { accessiblePetSql } from '../../lib/petAccess.js';
+import {
+  WITHDRAWN_INELIGIBLE_OUTCOME,
+  isWelfareRowEligibleWithdrawal,
+} from '../../lib/careIntelligence/eligibility.js';
+import { reconcilePetIntelligenceEligibility } from '../../lib/careIntelligence/reconcileEligibility.js';
 import { syncPetWelfareSuggestions } from './welfare/syncPetWelfareSuggestions.js';
 
 export const WELFARE_SUGGESTION_STATUSES = new Set([
@@ -66,7 +71,7 @@ export async function upsertWelfareSuggestionCandidate(pool, petId, candidate, n
     if (isWelfareDedupeSuppressed(row, now)) {
       return row;
     }
-    if (row.status === 'completed') {
+    if (row.status === 'completed' && !isWelfareRowEligibleWithdrawal(row)) {
       return row;
     }
     const updated = await pool.query(
@@ -76,6 +81,8 @@ export async function upsertWelfareSuggestionCandidate(pool, petId, candidate, n
            engine_version = $3,
            severity = $4,
            status = 'pending',
+           primary_outcome = NULL,
+           responded_at = NULL,
            dismissed_until = NULL,
            updated_at = NOW()
        WHERE id = $5
@@ -114,6 +121,7 @@ export async function upsertWelfareSuggestionCandidate(pool, petId, candidate, n
 export async function listPendingWelfareSuggestions(pool, userId, petId, now = new Date()) {
   const pet = await loadPetRow(pool, userId, petId);
   if (!pet) return null;
+  await reconcilePetIntelligenceEligibility(pool, pet);
   await syncPetWelfareSuggestions(pool, pet, now);
   const result = await pool.query(
     `SELECT * FROM welfare_suggestions WHERE pet_id = $1 AND status = 'pending'`,
@@ -160,6 +168,9 @@ export async function respondToWelfareSuggestion(
     const outcome = (primaryOutcome || '').trim();
     if (!outcome) {
       return { error: 'primary_outcome_required' };
+    }
+    if (outcome === WITHDRAWN_INELIGIBLE_OUTCOME) {
+      return { error: 'invalid_primary_outcome', status: 400 };
     }
     const updated = await pool.query(
       `UPDATE welfare_suggestions

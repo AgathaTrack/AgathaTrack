@@ -1,4 +1,7 @@
-import { speciesSupportsNeutering } from '../../../lib/pets/speciesNeutering.js';
+import {
+  ELIGIBILITY_RULE,
+  isPetEligibleForIntelligenceRule,
+} from '../../../lib/careIntelligence/eligibility.js';
 
 export const NEUTER_WELFARE_SUBJECT_KEY = 'neuter_welfare';
 export const NEUTER_WELFARE_ENGINE_VERSION = '1.0.0';
@@ -16,7 +19,7 @@ export function neuterWelfareDedupeKey(petId) {
  */
 export function evaluateNeuterWelfare(pet) {
   if (!pet || !pet.id) return null;
-  if (!speciesSupportsNeutering(pet.species)) return null;
+  if (!isPetEligibleForIntelligenceRule(pet, ELIGIBILITY_RULE.NEUTER_WELFARE)) return null;
   const status = String(pet.neuter_status ?? 'unknown').toLowerCase();
   if (status !== 'unknown') return null;
   if (pet.neuter_dismissed) return null;

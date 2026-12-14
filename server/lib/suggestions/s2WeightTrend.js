@@ -1,4 +1,8 @@
 import {
+  ELIGIBILITY_RULE,
+  isPetEligibleForIntelligenceRule,
+} from '../careIntelligence/eligibility.js';
+import {
   SUGGESTION_TYPE_WEIGHT_TREND,
   WEIGHT_TREND_MIN_ENTRIES,
   WEIGHT_TREND_THRESHOLD_PCT,
@@ -29,7 +33,7 @@ function monthLabel(dateStr) {
  * @returns {null | { dedupeKey, title, message, confidence, payload }}
  */
 export function evaluateS2WeightTrend(pet, weightEntries, now = new Date()) {
-  if (pet.passed_away) return null;
+  if (!isPetEligibleForIntelligenceRule(pet, ELIGIBILITY_RULE.S2)) return null;
   if (!weightEntries || weightEntries.length < WEIGHT_TREND_MIN_ENTRIES) return null;
 
   const windowStart = new Date(now);

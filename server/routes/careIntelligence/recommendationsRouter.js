@@ -3,6 +3,12 @@ import { v4 as uuidv4 } from 'uuid';
 import { publicError } from '../../config/security.js';
 import { logAuditEventSafe } from '../../lib/audit.js';
 import { normalizeCalendarDateInput } from '../../lib/calendarDate.js';
+import {
+  isRecommendationEligibleForPet,
+  WITHDRAWN_INELIGIBLE_STATUS,
+} from '../../lib/careIntelligence/eligibility.js';
+import { reconcilePetIntelligenceEligibility } from '../../lib/careIntelligence/reconcileEligibility.js';
+import { withPetRowLock, withTransaction } from '../../lib/db/withTransaction.js';
 import { hasPetCapability, PET_CAPABILITIES } from '../../lib/petCapabilityPolicy.js';
 import { accessiblePetSql } from '../../lib/petAccess.js';
 import {
@@ -45,7 +51,7 @@ async function loadPetContext(pool, userId, petId) {
   };
 }
 
-async function syncPendingRecommendations(pool, petId, candidates) {
+async function syncPendingRecommendations(pool, petId, candidates, pet) {
   const pending = [];
   for (const candidate of candidates) {
     const existing = await pool.query(
@@ -55,6 +61,36 @@ async function syncPendingRecommendations(pool, petId, candidates) {
     );
     if (existing.rows.length > 0) {
       const row = existing.rows[0];
+      if (row.status === WITHDRAWN_INELIGIBLE_STATUS) {
+        if (!isRecommendationEligibleForPet(pet, row)) {
+          continue;
+        }
+        const reactivated = await pool.query(
+          `UPDATE care_recommendations
+           SET status = 'pending',
+               suggested_name = $1,
+               rationale_key = $2,
+               engine_version = $3,
+               knowledge_version = $4,
+               suggested_frequency = $5,
+               suggested_frequency_interval = $6,
+               responded_at = NULL,
+               updated_at = NOW()
+           WHERE id = $7
+           RETURNING *`,
+          [
+            candidate.suggested_name,
+            candidate.rationale_key,
+            candidate.engine_version,
+            candidate.knowledge_version,
+            candidate.suggested_frequency,
+            candidate.suggested_frequency_interval,
+            row.id,
+          ],
+        );
+        pending.push(reactivated.rows[0]);
+        continue;
+      }
       if (row.status === 'pending') {
         const copyStale = row.knowledge_version === candidate.knowledge_version
           && (row.suggested_name !== candidate.suggested_name
@@ -92,7 +128,7 @@ async function syncPendingRecommendations(pool, petId, candidates) {
   return pending;
 }
 
-async function createRhythmFromRecommendation(pool, recommendation, userId, adjust) {
+async function createRhythmFromRecommendation(db, recommendation, userId, adjust) {
   const entryId = uuidv4();
   const payload = buildAcceptedHealthEntry({
     petId: recommendation.pet_id,
@@ -102,7 +138,7 @@ async function createRhythmFromRecommendation(pool, recommendation, userId, adju
   });
   const startDate = normalizeCalendarDateInput(payload.startDate);
   const nextDueDate = normalizeCalendarDateInput(payload.nextDueDate);
-  const insertEntry = (db) => db.query(
+  const insertEntry = (txn) => txn.query(
     `INSERT INTO care_items (
        id, pet_id, user_id, name, type, dosage, frequency, frequency_interval,
        start_date, next_due_date, recurrence_anchor, remind_days_before,
@@ -129,9 +165,22 @@ async function createRhythmFromRecommendation(pool, recommendation, userId, adju
       defaultRecurrenceAnchorForCareFamily(payload.careFamily),
     ],
   );
-  await runCareCommand(pool, { entryId, userId, beforeLock: insertEntry }, (ctx) =>
+  await runCareCommand(db, { entryId, userId, beforeLock: insertEntry }, (ctx) =>
     createInitialOccurrences(ctx, { firstDate: nextDueDate || startDate || null }));
   return entryId;
+}
+
+function recommendationAcceptForbidden(recommendation, pet) {
+  if (recommendation.status === WITHDRAWN_INELIGIBLE_STATUS) {
+    return true;
+  }
+  if (!isRecommendationEligibleForPet(pet, recommendation)) {
+    return true;
+  }
+  if (recommendation.status !== 'pending') {
+    return recommendation.status !== 'accepted' && recommendation.status !== 'adjusted';
+  }
+  return false;
 }
 
 export function registerCareIntelligenceRoutes(router, pool) {
@@ -146,12 +195,19 @@ export function registerCareIntelligenceRoutes(router, pool) {
       const context = await loadPetContext(pool, userId, petId);
       if (!context) return res.status(404).json({ error: 'Pet not found' });
 
+      await reconcilePetIntelligenceEligibility(pool, context.pet);
+
       const candidates = evaluateCareRecommendationCandidates({
         pet: context.pet,
         healthEntries: context.healthEntries,
         existingRecommendations: context.existingRecommendations,
       });
-      const pending = await syncPendingRecommendations(pool, petId, candidates);
+      const pending = await syncPendingRecommendations(
+        pool,
+        petId,
+        candidates,
+        context.pet,
+      );
       await syncPetRecommendationsToInbox(pool, userId, petId);
       res.json(pending.map(recommendationToMap));
     } catch (err) {
@@ -174,33 +230,76 @@ export function registerCareIntelligenceRoutes(router, pool) {
       if (!(await hasPetCapability(pool, userId, petId, PET_CAPABILITIES.HEALTH_EDIT))) {
         return res.status(403).json({ error: 'Forbidden' });
       }
-      const recResult = await pool.query(
-        `SELECT * FROM care_recommendations WHERE id = $1 AND pet_id = $2`,
-        [recommendationId, petId],
-      );
-      if (recResult.rows.length === 0) {
-        return res.status(404).json({ error: 'Recommendation not found' });
-      }
-      const recommendation = recResult.rows[0];
 
-      if (action === 'accept' || action === 'adjust') {
-        if (recommendation.health_entry_id) {
-          return res.json(recommendationToMap(recommendation));
+      const outcome = await withTransaction(pool, async (db) => {
+        const pet = await withPetRowLock(db, petId);
+        if (!pet) {
+          return { error: 'Pet not found', status: 404 };
         }
-        const adjust = req.body?.adjust ?? null;
-        const healthEntryId = await createRhythmFromRecommendation(
-          pool,
-          recommendation,
-          userId,
-          adjust,
+        await reconcilePetIntelligenceEligibility(db, pet);
+
+        const recResult = await db.query(
+          `SELECT * FROM care_recommendations WHERE id = $1 AND pet_id = $2`,
+          [recommendationId, petId],
         );
-        const status = action === 'adjust' ? 'adjusted' : 'accepted';
-        const updated = await pool.query(
+        if (recResult.rows.length === 0) {
+          return { error: 'Recommendation not found', status: 404 };
+        }
+        const recommendation = recResult.rows[0];
+
+        if (action === 'accept') {
+          if (recommendation.health_entry_id) {
+            return { body: recommendationToMap(recommendation) };
+          }
+          if (recommendationAcceptForbidden(recommendation, pet)) {
+            if (recommendation.status === 'accepted' || recommendation.status === 'adjusted') {
+              return { body: recommendationToMap(recommendation) };
+            }
+            return { error: 'Pet is not eligible for this recommendation', status: 409 };
+          }
+
+          const adjust = req.body?.adjust ?? null;
+          const healthEntryId = await createRhythmFromRecommendation(
+            db,
+            recommendation,
+            userId,
+            adjust,
+          );
+          const updated = await db.query(
+            `UPDATE care_recommendations
+             SET status = 'accepted', health_entry_id = $1, responded_at = NOW(), updated_at = NOW()
+             WHERE id = $2
+             RETURNING *`,
+            [healthEntryId, recommendationId],
+          );
+          const updatedRow = updated.rows[0];
+          logAuditEventSafe(pool, {
+            actorUserId: userId,
+            action: 'care_recommendation.accepted',
+            resourceType: 'care_recommendation',
+            resourceId: recommendationId,
+            petId,
+            metadata: {
+              care_family: updatedRow.care_family,
+              suggestion_key: updatedRow.suggestion_key,
+              health_entry_id: healthEntryId,
+            },
+            req,
+          });
+          return { body: recommendationToMap(updatedRow) };
+        }
+
+        if (recommendation.status === WITHDRAWN_INELIGIBLE_STATUS) {
+          return { error: 'Recommendation is no longer actionable', status: 409 };
+        }
+
+        const status = action === 'not_relevant' ? 'not_relevant' : 'dismissed';
+        const updated = await db.query(
           `UPDATE care_recommendations
-           SET status = $1, health_entry_id = $2, responded_at = NOW(), updated_at = NOW()
-           WHERE id = $3
+           SET status = $1, responded_at = NOW(), updated_at = NOW()
+           WHERE id = $2
            RETURNING *`,
-          [status, healthEntryId, recommendationId],
+          [status, recommendationId],
         );
         const updatedRow = updated.rows[0];
         logAuditEventSafe(pool, {
@@ -212,35 +311,16 @@ export function registerCareIntelligenceRoutes(router, pool) {
           metadata: {
             care_family: updatedRow.care_family,
             suggestion_key: updatedRow.suggestion_key,
-            health_entry_id: healthEntryId,
           },
           req,
         });
-        return res.json(recommendationToMap(updatedRow));
-      }
-
-      const status = action === 'not_relevant' ? 'not_relevant' : 'dismissed';
-      const updated = await pool.query(
-        `UPDATE care_recommendations
-         SET status = $1, responded_at = NOW(), updated_at = NOW()
-         WHERE id = $2
-         RETURNING *`,
-        [status, recommendationId],
-      );
-      const updatedRow = updated.rows[0];
-      logAuditEventSafe(pool, {
-        actorUserId: userId,
-        action: `care_recommendation.${status}`,
-        resourceType: 'care_recommendation',
-        resourceId: recommendationId,
-        petId,
-        metadata: {
-          care_family: updatedRow.care_family,
-          suggestion_key: updatedRow.suggestion_key,
-        },
-        req,
+        return { body: recommendationToMap(updatedRow) };
       });
-      return res.json(recommendationToMap(updatedRow));
+
+      if (outcome.error) {
+        return res.status(outcome.status).json({ error: outcome.error });
+      }
+      return res.json(outcome.body);
     } catch (err) {
       res.status(500).json({ error: publicError(err) });
     }

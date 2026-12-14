@@ -182,9 +182,36 @@ describe('Care recommendations API', () => {
         });
         if (access) return access;
 
+        if (sql.includes('FROM pets') && sql.includes('WHERE id = $1')) {
+          const pet = pets.find((p) => p.id === params[0]);
+          return { rows: pet ? [pet] : [] };
+        }
+
         if (sql.includes('FROM pets p') && sql.includes('WHERE p.id')) {
           const pet = pets.find((p) => p.id === params[0]);
           return { rows: pet ? [pet] : [] };
+        }
+
+        if (sql.includes('UPDATE care_recommendations')
+          && sql.includes('withdrawn_ineligible')) {
+          const rows = recommendations.filter((r) => r.pet_id === params[1] && r.status === 'pending');
+          for (const row of rows) {
+            row.status = params[0];
+            row.responded_at = new Date();
+          }
+          return { rows };
+        }
+
+        if (sql.includes('UPDATE welfare_suggestions')) {
+          return { rows: [] };
+        }
+
+        if (sql.includes('UPDATE notifications')) {
+          return { rows: [] };
+        }
+
+        if (sql.includes('DELETE FROM care_safeguards')) {
+          return { rows: [] };
         }
 
         if (sql.includes('FROM care_items he') && sql.includes('WHERE he.pet_id')) {
@@ -255,7 +282,10 @@ describe('Care recommendations API', () => {
         if (sql.includes('UPDATE care_recommendations')) {
           const row = recommendations.find((r) => r.id === params[params.length - 1]);
           if (!row) return { rows: [] };
-          if (sql.includes('health_entry_id')) {
+          if (sql.includes("status = 'accepted'") && sql.includes('health_entry_id = $1')) {
+            row.status = 'accepted';
+            row.health_entry_id = params[0];
+          } else if (sql.includes('health_entry_id')) {
             row.status = params[0];
             row.health_entry_id = params[1];
           } else {
@@ -344,6 +374,39 @@ describe('Care recommendations API', () => {
       .send({ action: 'adjust' });
     expect(res.status).toBe(400);
     expect(res.body.error).toMatch(/adjust is not available yet/i);
+  });
+
+  test('POST accept returns 409 for memorialised pet without creating care item', async () => {
+    pets[0] = { ...makePet(), passed_away: true };
+    const list = await request(app)
+      .get('/api/pets/pet-1/care-recommendations')
+      .set('Authorization', `Bearer ${token}`);
+    expect(list.body).toEqual([]);
+    recommendations.push({
+      id: 'stale-rec',
+      pet_id: 'pet-1',
+      care_family: 'dental',
+      suggestion_key: 'dental_review_rhythm',
+      status: 'pending',
+      engine_version: '1.0.0',
+      knowledge_version: '1.0.0',
+      suggested_name: 'Annual dental check-in',
+      suggested_frequency: 'yearly',
+      suggested_frequency_interval: 1,
+      rationale_key: 'careSuggestionDentalWhy',
+      health_entry_id: null,
+      responded_at: null,
+      created_at: new Date(),
+      updated_at: new Date(),
+    });
+    const beforeEntries = healthEntries.length;
+    const res = await request(app)
+      .post('/api/pets/pet-1/care-recommendations/stale-rec/respond')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ action: 'accept' });
+    expect(res.status).toBe(409);
+    expect(healthEntries.length).toBe(beforeEntries);
+    pets[0] = makePet();
   });
 
   test('POST not_relevant writes an audit event', async () => {

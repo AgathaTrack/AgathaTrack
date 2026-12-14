@@ -5,7 +5,7 @@ audience: both
 domain: pet_care
 feature_id: care_intelligence
 status: active
-last_updated: 2026-10-14
+last_updated: 2026-12-14
 related_prs: [1875, 1888, 1889]
 ---
 
@@ -161,7 +161,9 @@ Candidate ranked families: activity/exercise, appetite, BCS — none have reliab
 ## Species scope
 
 - **Suggestions (Phase C):** cats and dogs only; unsupported species must not crash Care Status or rhythms.
-- **Safeguards:** follow Phase D/E evaluation scope; do not generalise from cat/dog benchmarks without explicit approval.
+- **Safeguards and wave-1 suggestions (S1/S2):** cats and dogs only; do not generalise weight benchmarks to other species.
+- **Welfare:** species support is **per subject** — microchip welfare has no species limit; neuter and vaccination use existing species helpers; see `server/lib/careIntelligence/eligibility.js`.
+- **Lifecycle:** memorialised pets (`passed_away`) produce **no** intelligence from any evaluator; pending rows are withdrawn using internal markers (`withdrawn_ineligible` / welfare outcome `withdrawn_ineligible`), never exposed on the public API or accepted from client feedback. Restoration only reopens rows withdrawn by that marker when eligibility returns.
 
 ## Regulatory and privacy
 
@@ -201,6 +203,8 @@ Benchmark curation, evidence traces, and production safeguard persistence must a
 | CARE-INTELLIGENCE-R-026 | Phase E scope lock requires D5b approval (`model_selection_approval_required`) on control issue #1082 | Live |
 | CARE-INTELLIGENCE-R-027 | D6 benchmark preserves reviewer disagreement; do not force consensus labels for training | Live |
 | CARE-INTELLIGENCE-R-028 | Pet Care P0 security hardening complete before live test with real health data alongside safeguards | Planned |
+| CARE-INTELLIGENCE-R-029 | Every intelligence evaluator applies shared per-rule eligibility (memorialised pet or unsupported species → no candidate) | Live |
+| CARE-INTELLIGENCE-R-030 | Ineligible pets withdraw pending recommendations, welfare and safeguards and archive active suggestion inbox rows; eligibility-only internal markers are not client-facing | Live |
 
 ## Acceptance criteria
 
@@ -219,6 +223,8 @@ Benchmark curation, evidence traces, and production safeguard persistence must a
 | CIM-11 — When weight provenance enums parsed then Flutter aligns with server contract | CARE-INTELLIGENCE-R-020 | test: flutter_app/test/features/care_intelligence/weight_provenance_test.dart |
 | CIM-12 — When pet profile suggestion section loads then Provider surfaces suggestion state | CARE-INTELLIGENCE-R-009 | test: flutter_app/test/features/care_intelligence/presentation/providers/care_recommendations_provider_test.dart |
 | CIM-13 — When guardian sees production safeguard then Presentation respects safeguard-first slot order | CARE-INTELLIGENCE-R-010 | test: flutter_app/test/features/pet_care/presentation/pet_care_presentation_policy_test.dart#CIM-13 / CP-6 profileSuggestion suppressed when safeguard active |
+| CIM-14 — When pet is memorialised or rule-ineligible then every evaluator returns no candidate | CARE-INTELLIGENCE-R-029 | test: server/test/careIntelligence/eligibility.test.js |
+| CIM-15 — When pet is memorialised with stale recommendation then accept returns 409 and no care item is created | CARE-INTELLIGENCE-R-030 | test: server/test/db/careIntelligenceEligibility.integration.test.js |
 
 
 ## Still open

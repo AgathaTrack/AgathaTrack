@@ -1,8 +1,11 @@
 import {
+  ELIGIBILITY_RULE,
+  isPetEligibleForIntelligenceRule,
+} from '../careIntelligence/eligibility.js';
+import {
   S1_CARE_FAMILY,
   S1_MIN_AGE_MONTHS,
   SUGGESTION_TYPE_MISSING_RECURRING,
-  SUPPORTED_SPECIES,
 } from './suggestionConstants.js';
 
 function monthsBetween(startDate, endDate) {
@@ -27,9 +30,8 @@ export function buildS1DedupeKey(petId) {
  * @returns {null | { dedupeKey, title, message, confidence, payload }}
  */
 export function evaluateS1MissingRecurringCare(pet, healthEntries, now = new Date()) {
+  if (!isPetEligibleForIntelligenceRule(pet, ELIGIBILITY_RULE.S1)) return null;
   const species = (pet.species || '').trim().toLowerCase();
-  if (!SUPPORTED_SPECIES.has(species)) return null;
-  if (pet.passed_away) return null;
 
   const ageMonths = monthsBetween(pet.date_of_birth, now);
   if (ageMonths < S1_MIN_AGE_MONTHS) return null;

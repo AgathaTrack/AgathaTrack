@@ -14,8 +14,14 @@ export function microchipWelfareDedupeKey(petId) {
  * @param {Record<string, unknown>} pet
  * @returns {null | { subject_key: string, dedupe_key: string, rationale_key: string, engine_version: string, severity: number }}
  */
+import {
+  ELIGIBILITY_RULE,
+  isPetEligibleForIntelligenceRule,
+} from '../../../lib/careIntelligence/eligibility.js';
+
 export function evaluateMicrochipWelfare(pet) {
   if (!pet || !pet.id) return null;
+  if (!isPetEligibleForIntelligenceRule(pet, ELIGIBILITY_RULE.MICROCHIP_WELFARE)) return null;
   const status = String(pet.identification_status ?? 'unknown').toLowerCase();
   if (status !== 'no') return null;
   const chip = String(pet.chip_id ?? '').trim();

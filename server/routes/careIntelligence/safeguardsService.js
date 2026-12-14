@@ -1,6 +1,7 @@
 import { createHash } from 'crypto';
 import { v4 as uuidv4 } from 'uuid';
 
+import { reconcilePetIntelligenceEligibility } from '../../lib/careIntelligence/reconcileEligibility.js';
 import { accessiblePetSql } from '../../lib/petAccess.js';
 import { weightContextFromPetRow } from './provenance.js';
 import { evaluateWeightSafeguard } from './weightSafeguardEvaluator.js';
@@ -96,6 +97,8 @@ async function loadPetRow(pool, userId, petId) {
 export async function syncPetSafeguards(pool, userId, petId) {
   const pet = await loadPetRow(pool, userId, petId);
   if (!pet) return null;
+
+  await reconcilePetIntelligenceEligibility(pool, pet);
 
   const measurements = await loadWeightMeasurements(pool, petId);
   const weightContext = weightContextFromPetRow(pet);

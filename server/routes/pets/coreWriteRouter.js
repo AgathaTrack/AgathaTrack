@@ -19,6 +19,10 @@ export function registerCoreWriteRoutes(router, pool) {
       if (rejectInvalidPetWeight(weight, res)) return;
       const out = await createPet(pool, userId, req.body, req);
       if (out.error) return res.status(out.status).json({ error: out.error });
+      const refreshed = await pool.query('SELECT * FROM pets WHERE id = $1', [out.pet.id]);
+      if (refreshed.rows[0]) {
+        await reconcilePetWelfareAfterProfileUpdate(pool, refreshed.rows[0]);
+      }
       res.status(out.status).json(out.pet);
     } catch (err) {
       if (err.status && err.body) {

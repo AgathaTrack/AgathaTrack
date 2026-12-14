@@ -17,6 +17,10 @@ import {
   upsertWave1Suggestion,
 } from './suggestionUpsert.js';
 import { MIN_SUGGESTION_CONFIDENCE } from './suggestionConstants.js';
+import {
+  reconcileMemorialisedIntelligenceBacklog,
+  reconcilePetIntelligenceEligibility,
+} from '../careIntelligence/reconcileEligibility.js';
 
 async function loadEligiblePets(pool, {
   petId = null,
@@ -79,6 +83,7 @@ function isRecurringParasitePrevention(entries) {
 export async function runSuggestionGeneration(pool, options = {}) {
   const now = options.now || new Date();
   await expireStaleSuggestions(pool, now);
+  await reconcileMemorialisedIntelligenceBacklog(pool);
 
   const batchSize = options.limit ?? 200;
   const maxPets = options.maxPets ?? 50_000;
@@ -99,6 +104,7 @@ export async function runSuggestionGeneration(pool, options = {}) {
     stats.pets += pets.length;
 
     for (const pet of pets) {
+      await reconcilePetIntelligenceEligibility(pool, pet);
       const healthEntries = await loadHealthEntries(pool, pet.id);
       const weightEntries = await loadWeightEntries(pool, pet.id);
 
