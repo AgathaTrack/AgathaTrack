@@ -21,6 +21,8 @@ import {
   reconcileMemorialisedIntelligenceBacklog,
   reconcilePetIntelligenceEligibility,
 } from '../careIntelligence/reconcileEligibility.js';
+import { runWithLockedPet } from '../careIntelligence/petIntelligenceLock.js';
+import { isPetEligibleForIntelligenceRule, ELIGIBILITY_RULE } from '../careIntelligence/eligibility.js';
 
 async function loadEligiblePets(pool, {
   petId = null,
@@ -104,79 +106,98 @@ export async function runSuggestionGeneration(pool, options = {}) {
     stats.pets += pets.length;
 
     for (const pet of pets) {
-      await reconcilePetIntelligenceEligibility(pool, pet);
       const healthEntries = await loadHealthEntries(pool, pet.id);
       const weightEntries = await loadWeightEntries(pool, pet.id);
 
-      const toComplete = [];
-      if (isRecurringParasitePrevention(healthEntries)) {
-        toComplete.push(buildS1DedupeKey(pet.id));
-      }
-      if (toComplete.length) {
-        await completeSuggestionsForDedupeKeys(pool, toComplete);
-        stats.completed += toComplete.length;
-      }
+      const { result: generationResult } = await runWithLockedPet(
+        pool,
+        pet.id,
+        async (db, lockedPet) => {
+          await reconcilePetIntelligenceEligibility(db, lockedPet);
 
-      const candidates = [];
-      const s1 = evaluateS1MissingRecurringCare(pet, healthEntries, now);
-      if (s1 && s1.confidence >= MIN_SUGGESTION_CONFIDENCE) candidates.push(s1);
-      const s2 = evaluateS2WeightTrend(pet, weightEntries);
-      if (s2 && s2.confidence >= MIN_SUGGESTION_CONFIDENCE) candidates.push(s2);
-
-      if (!candidates.length) continue;
-
-      const recipientIds = await listSuggestionRecipientUserIds(pool, pet.id);
-      for (const userId of recipientIds) {
-        const prefs = await loadNotificationPreferences(pool, userId);
-        if (!isAgathaSuggestionsInAppEnabled(prefs)) continue;
-        const muted = prefs.muted_pet_ids || [];
-        if (muted.includes(String(pet.id))) continue;
-
-        for (const candidate of candidates) {
-          if (!isSuggestionTypeEnabled(prefs, candidate.wireType)) continue;
-          if (await isSuggestionDedupeSuppressedForUser(
-            pool,
-            userId,
-            candidate.dedupeKey,
-            now,
-          )) {
-            continue;
+          const toComplete = [];
+          if (isRecurringParasitePrevention(healthEntries)) {
+            toComplete.push(buildS1DedupeKey(lockedPet.id));
+          }
+          if (toComplete.length) {
+            await completeSuggestionsForDedupeKeys(db, toComplete);
           }
 
-          const existingActive = await pool.query(
-            `SELECT id FROM notifications
-             WHERE user_id = $1 AND suggestion_dedupe_key = $2
-               AND kind = $3 AND archived_at IS NULL
-               AND suggestion_state IN ('new', 'seen')
-             LIMIT 1`,
-            [userId, candidate.dedupeKey, NOTIFICATION_KIND_SUGGESTION],
-          );
-          const isUpdate = existingActive.rows.length > 0;
-          if (!isUpdate) {
-            const rate = await canCreateNewSuggestion(pool, {
-              userId,
-              petId: pet.id,
-            });
-            if (!rate.allowed) {
-              stats.skipped_rate += 1;
-              continue;
+          const candidates = [];
+          if (isPetEligibleForIntelligenceRule(lockedPet, ELIGIBILITY_RULE.S1)) {
+            const s1 = evaluateS1MissingRecurringCare(lockedPet, healthEntries, now);
+            if (s1 && s1.confidence >= MIN_SUGGESTION_CONFIDENCE) candidates.push(s1);
+          }
+          if (isPetEligibleForIntelligenceRule(lockedPet, ELIGIBILITY_RULE.S2)) {
+            const s2 = evaluateS2WeightTrend(lockedPet, weightEntries, now);
+            if (s2 && s2.confidence >= MIN_SUGGESTION_CONFIDENCE) candidates.push(s2);
+          }
+
+          let upserted = 0;
+          let skippedRate = 0;
+          if (candidates.length) {
+            const recipientIds = await listSuggestionRecipientUserIds(db, lockedPet.id);
+            for (const userId of recipientIds) {
+              const prefs = await loadNotificationPreferences(db, userId);
+              if (!isAgathaSuggestionsInAppEnabled(prefs)) continue;
+              const muted = prefs.muted_pet_ids || [];
+              if (muted.includes(String(lockedPet.id))) continue;
+
+              for (const candidate of candidates) {
+                if (!isSuggestionTypeEnabled(prefs, candidate.wireType)) continue;
+                if (await isSuggestionDedupeSuppressedForUser(
+                  db,
+                  userId,
+                  candidate.dedupeKey,
+                  now,
+                )) {
+                  continue;
+                }
+
+                const existingActive = await db.query(
+                  `SELECT id FROM notifications
+                   WHERE user_id = $1 AND suggestion_dedupe_key = $2
+                     AND kind = $3 AND archived_at IS NULL
+                     AND suggestion_state IN ('new', 'seen')
+                   LIMIT 1`,
+                  [userId, candidate.dedupeKey, NOTIFICATION_KIND_SUGGESTION],
+                );
+                const isUpdate = existingActive.rows.length > 0;
+                if (!isUpdate) {
+                  const rate = await canCreateNewSuggestion(db, {
+                    userId,
+                    petId: lockedPet.id,
+                  });
+                  if (!rate.allowed) {
+                    skippedRate += 1;
+                    continue;
+                  }
+                }
+
+                const { created } = await upsertWave1Suggestion(db, {
+                  userId,
+                  petId: lockedPet.id,
+                  petName: lockedPet.name,
+                  wireType: candidate.wireType,
+                  dedupeKey: candidate.dedupeKey,
+                  title: candidate.title,
+                  message: candidate.message,
+                  confidence: candidate.confidence,
+                  payload: candidate.payload,
+                });
+
+                if (created || isUpdate) upserted += 1;
+              }
             }
           }
+          return { completed: toComplete.length, upserted, skippedRate };
+        },
+      );
 
-          const { created } = await upsertWave1Suggestion(pool, {
-            userId,
-            petId: pet.id,
-            petName: pet.name,
-            wireType: candidate.wireType,
-            dedupeKey: candidate.dedupeKey,
-            title: candidate.title,
-            message: candidate.message,
-            confidence: candidate.confidence,
-            payload: candidate.payload,
-          });
-
-          if (created || isUpdate) stats.upserted += 1;
-        }
+      if (generationResult) {
+        stats.completed += generationResult.completed;
+        stats.upserted += generationResult.upserted;
+        stats.skipped_rate += generationResult.skippedRate;
       }
     }
     if (options.petId) break;

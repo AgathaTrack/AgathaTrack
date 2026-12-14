@@ -8,6 +8,7 @@ import {
   WITHDRAWN_INELIGIBLE_STATUS,
 } from '../../lib/careIntelligence/eligibility.js';
 import { reconcilePetIntelligenceEligibility } from '../../lib/careIntelligence/reconcileEligibility.js';
+import { runWithLockedPet } from '../../lib/careIntelligence/petIntelligenceLock.js';
 import { withPetRowLock, withTransaction } from '../../lib/db/withTransaction.js';
 import { hasPetCapability, PET_CAPABILITIES } from '../../lib/petCapabilityPolicy.js';
 import { accessiblePetSql } from '../../lib/petAccess.js';
@@ -62,7 +63,7 @@ async function syncPendingRecommendations(pool, petId, candidates, pet) {
     if (existing.rows.length > 0) {
       const row = existing.rows[0];
       if (row.status === WITHDRAWN_INELIGIBLE_STATUS) {
-        if (!isRecommendationEligibleForPet(pet, row)) {
+        if (!isRecommendationEligibleForPet(pet)) {
           continue;
         }
         const reactivated = await pool.query(
@@ -174,7 +175,7 @@ function recommendationAcceptForbidden(recommendation, pet) {
   if (recommendation.status === WITHDRAWN_INELIGIBLE_STATUS) {
     return true;
   }
-  if (!isRecommendationEligibleForPet(pet, recommendation)) {
+  if (!isRecommendationEligibleForPet(pet)) {
     return true;
   }
   if (recommendation.status !== 'pending') {
@@ -195,21 +196,29 @@ export function registerCareIntelligenceRoutes(router, pool) {
       const context = await loadPetContext(pool, userId, petId);
       if (!context) return res.status(404).json({ error: 'Pet not found' });
 
-      await reconcilePetIntelligenceEligibility(pool, context.pet);
-
-      const candidates = evaluateCareRecommendationCandidates({
-        pet: context.pet,
-        healthEntries: context.healthEntries,
-        existingRecommendations: context.existingRecommendations,
-      });
-      const pending = await syncPendingRecommendations(
+      const { pet: lockedPet, result: pending } = await runWithLockedPet(
         pool,
         petId,
-        candidates,
-        context.pet,
+        async (db, pet) => {
+          await reconcilePetIntelligenceEligibility(db, pet);
+          const recsResult = await db.query(
+            'SELECT * FROM care_recommendations WHERE pet_id = $1',
+            [petId],
+          );
+          const candidates = evaluateCareRecommendationCandidates({
+            pet,
+            healthEntries: context.healthEntries,
+            existingRecommendations: recsResult.rows,
+          });
+          if (!isRecommendationEligibleForPet(pet)) {
+            return [];
+          }
+          return syncPendingRecommendations(db, petId, candidates, pet);
+        },
       );
+      if (!lockedPet) return res.status(404).json({ error: 'Pet not found' });
       await syncPetRecommendationsToInbox(pool, userId, petId);
-      res.json(pending.map(recommendationToMap));
+      res.json((pending || []).map(recommendationToMap));
     } catch (err) {
       res.status(500).json({ error: publicError(err) });
     }

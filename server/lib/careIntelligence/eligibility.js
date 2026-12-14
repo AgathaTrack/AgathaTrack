@@ -69,10 +69,6 @@ export function isWelfareRowEligibleWithdrawal(row) {
     && row?.primary_outcome === WITHDRAWN_INELIGIBLE_OUTCOME;
 }
 
-/**
- * @param {Record<string, unknown>} row care_recommendations row
- */
-export function isRecommendationEligibleForPet(pet, row) {
-  if (!row) return false;
+export function isRecommendationEligibleForPet(pet) {
   return isPetEligibleForIntelligenceRule(pet, ELIGIBILITY_RULE.RHYTHM);
 }

@@ -6,6 +6,11 @@ import {
   isWelfareRowEligibleWithdrawal,
 } from '../../lib/careIntelligence/eligibility.js';
 import { reconcilePetIntelligenceEligibility } from '../../lib/careIntelligence/reconcileEligibility.js';
+import {
+  lockPetRowForIntelligence,
+  runWithLockedPet,
+} from '../../lib/careIntelligence/petIntelligenceLock.js';
+import { withTransaction } from '../../lib/db/withTransaction.js';
 import { syncPetWelfareSuggestions } from './welfare/syncPetWelfareSuggestions.js';
 
 export const WELFARE_SUGGESTION_STATUSES = new Set([
@@ -121,15 +126,23 @@ export async function upsertWelfareSuggestionCandidate(pool, petId, candidate, n
 export async function listPendingWelfareSuggestions(pool, userId, petId, now = new Date()) {
   const pet = await loadPetRow(pool, userId, petId);
   if (!pet) return null;
-  await reconcilePetIntelligenceEligibility(pool, pet);
-  await syncPetWelfareSuggestions(pool, pet, now);
-  const result = await pool.query(
-    `SELECT * FROM welfare_suggestions WHERE pet_id = $1 AND status = 'pending'`,
-    [petId],
+  const { pet: lockedPet, result } = await runWithLockedPet(
+    pool,
+    petId,
+    async (db, locked) => {
+      await reconcilePetIntelligenceEligibility(db, locked);
+      await syncPetWelfareSuggestions(db, locked, now);
+      const rows = await db.query(
+        `SELECT * FROM welfare_suggestions WHERE pet_id = $1 AND status = 'pending'`,
+        [petId],
+      );
+      return rows.rows
+        .filter((row) => !isWelfareDedupeSuppressed(row, now))
+        .map(welfareSuggestionToMap);
+    },
   );
-  return result.rows
-    .filter((row) => !isWelfareDedupeSuppressed(row, now))
-    .map(welfareSuggestionToMap);
+  if (!lockedPet) return null;
+  return result;
 }
 
 export async function respondToWelfareSuggestion(
@@ -143,48 +156,68 @@ export async function respondToWelfareSuggestion(
   const pet = await loadPetRow(pool, userId, petId);
   if (!pet) return null;
 
-  const recResult = await pool.query(
-    `SELECT * FROM welfare_suggestions WHERE id = $1 AND pet_id = $2`,
-    [suggestionId, petId],
-  );
-  if (recResult.rows.length === 0) return undefined;
+  return withTransaction(pool, async (db) => {
+    const lockedPet = await lockPetRowForIntelligence(db, petId);
+    if (!lockedPet) return null;
+    await reconcilePetIntelligenceEligibility(db, lockedPet);
 
-  if (action === 'dismiss') {
-    const dismissedUntil = addSuppressDays(now);
-    const updated = await pool.query(
-      `UPDATE welfare_suggestions
-       SET status = 'dismissed',
-           dismissed_until = $1,
-           responded_at = $2,
-           updated_at = NOW()
-       WHERE id = $3
-       RETURNING *`,
-      [dismissedUntil, now, suggestionId],
+    const recResult = await db.query(
+      `SELECT * FROM welfare_suggestions WHERE id = $1 AND pet_id = $2`,
+      [suggestionId, petId],
     );
-    return welfareSuggestionToMap(updated.rows[0]);
-  }
+    if (recResult.rows.length === 0) return undefined;
+    const row = recResult.rows[0];
 
-  if (action === 'complete') {
-    const outcome = (primaryOutcome || '').trim();
-    if (!outcome) {
-      return { error: 'primary_outcome_required' };
+    if (row.status === 'completed' && isWelfareRowEligibleWithdrawal(row)) {
+      return { error: 'Welfare suggestion is no longer actionable', status: 409 };
     }
-    if (outcome === WITHDRAWN_INELIGIBLE_OUTCOME) {
-      return { error: 'invalid_primary_outcome', status: 400 };
+    if (row.status !== 'pending') {
+      return { error: 'Welfare suggestion is no longer actionable', status: 409 };
     }
-    const updated = await pool.query(
-      `UPDATE welfare_suggestions
-       SET status = 'completed',
-           primary_outcome = $1,
-           responded_at = $2,
-           dismissed_until = NULL,
-           updated_at = NOW()
-       WHERE id = $3
-       RETURNING *`,
-      [outcome, now, suggestionId],
-    );
-    return welfareSuggestionToMap(updated.rows[0]);
-  }
 
-  return { error: 'invalid_action' };
+    if (action === 'dismiss') {
+      const dismissedUntil = addSuppressDays(now);
+      const updated = await db.query(
+        `UPDATE welfare_suggestions
+         SET status = 'dismissed',
+             dismissed_until = $1,
+             responded_at = $2,
+             updated_at = NOW()
+         WHERE id = $3 AND status = 'pending'
+         RETURNING *`,
+        [dismissedUntil, now, suggestionId],
+      );
+      if (updated.rows.length === 0) {
+        return { error: 'Welfare suggestion is no longer actionable', status: 409 };
+      }
+      return welfareSuggestionToMap(updated.rows[0]);
+    }
+
+    if (action === 'complete') {
+      const outcome = (primaryOutcome || '').trim();
+      if (!outcome) {
+        return { error: 'primary_outcome_required' };
+      }
+      if (outcome === WITHDRAWN_INELIGIBLE_OUTCOME) {
+        return { error: 'invalid_primary_outcome', status: 400 };
+      }
+      const updated = await db.query(
+        `UPDATE welfare_suggestions
+         SET status = 'completed',
+             primary_outcome = $1,
+             responded_at = $2,
+             dismissed_until = NULL,
+             updated_at = NOW()
+         WHERE id = $3 AND status = 'pending'
+         RETURNING *`,
+        [outcome, now, suggestionId],
+      );
+      if (updated.rows.length === 0) {
+        return { error: 'Welfare suggestion is no longer actionable', status: 409 };
+      }
+      return welfareSuggestionToMap(updated.rows[0]);
+    }
+
+    return { error: 'invalid_action' };
+  });
 }

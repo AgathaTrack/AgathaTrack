@@ -168,22 +168,13 @@ export async function reconcileIneligibleIntelligenceForUserInbox(pool, userId) 
   const result = await pool.query(
     `SELECT DISTINCT ON (p.id) p.*
      FROM pets p
-     WHERE p.id IN (
-       SELECT n.pet_id FROM notifications n
-       WHERE n.user_id = $1
-         AND n.kind = $2
-         AND n.archived_at IS NULL
-         AND (n.suggestion_state IS NULL OR n.suggestion_state IN ('new', 'seen'))
-         AND n.pet_id IS NOT NULL
-       UNION
-       SELECT cr.pet_id FROM care_recommendations cr
-       WHERE cr.status IN ('pending', $3)
-       UNION
-       SELECT ws.pet_id FROM welfare_suggestions ws
-       WHERE ws.status = 'pending'
-     )
+     INNER JOIN notifications n ON n.pet_id = p.id
+     WHERE n.user_id = $1
+       AND n.kind = $2
+       AND n.archived_at IS NULL
+       AND (n.suggestion_state IS NULL OR n.suggestion_state IN ('new', 'seen'))
      ORDER BY p.id ASC`,
-    [userId, NOTIFICATION_KIND_SUGGESTION, WITHDRAWN_INELIGIBLE_STATUS],
+    [userId, NOTIFICATION_KIND_SUGGESTION],
   );
   for (const pet of result.rows) {
     await reconcilePetIntelligenceEligibility(pool, pet);
