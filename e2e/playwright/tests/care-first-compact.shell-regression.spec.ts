@@ -208,7 +208,7 @@ test.describe('Care-first shell regression @care-first-pilot', () => {
     const cases: Array<{ width: number; path: string; pattern: RegExp }> = [
       { width: 599, path: '/pc/events', pattern: /\/pc\/events/ },
       { width: 599, path: `/pc/events?pet=${pet.id}`, pattern: /\/pc\/events/ },
-      { width: 600, path: '/pc/home', pattern: /\/pc\/(?:home|events)/ },
+      { width: 600, path: '/pc/home', pattern: /\/pc\/home/ },
       { width: 600, path: '/pc/pets', pattern: /\/pc\/pets/ },
     ];
 

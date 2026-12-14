@@ -15,7 +15,6 @@ import { PetDetailPage } from '../pages/pet-detail.page';
 import { PetListPage } from '../pages/pet-list.page';
 import {
   createPlannedAbsence,
-  createPet,
   updatePetProfile,
   waitForPendingCareRecommendation,
 } from '../support/api';
@@ -27,7 +26,6 @@ import {
   dismissConsentBannerIfPresent,
   enableFlutterAccessibility,
   flutterGotoUrl,
-  flutterRoutePath,
   waitForFlutterRoutePattern,
 } from '../support/flutter';
 
