@@ -38,7 +38,13 @@ class PetCareShellHomeContent extends ConsumerWidget {
             entries: entriesAsync.valueOrNull!,
             pets: shellPets,
           );
-    final previewPets = petCareTodayRailPets(allPets, controller, careSummary);
+    final cappedPreview = careSummary != null
+        ? petCareTodayPetPreview(allPets, controller, careSummary)
+        : null;
+    final previewPets =
+        cappedPreview?.visiblePets ??
+        petCareTodayRailPets(allPets, controller, careSummary);
+    final previewOverflowCount = cappedPreview?.overflowCount;
     final hasActivePets = shellPets.any((pet) => !pet.passedAway);
     final entries = entriesAsync.valueOrNull;
     final hasPlannedCare =
@@ -104,6 +110,7 @@ class PetCareShellHomeContent extends ConsumerWidget {
                       allPets: allPets,
                       controller: controller,
                       previewPets: previewPets,
+                      previewOverflowCount: previewOverflowCount,
                       careSummary: careSummary,
                       careEntries: entriesAsync.valueOrNull,
                     ),

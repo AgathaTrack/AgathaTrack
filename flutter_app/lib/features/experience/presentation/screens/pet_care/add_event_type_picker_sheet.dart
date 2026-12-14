@@ -49,7 +49,7 @@ Future<void> showAddEventTypePickerSheet(
                 launchWeightEntryFromCare(
                   context,
                   scope: const CareScope.all(),
-                  shellPets: pets,
+                  readShellPets: () => pets,
                 );
               },
             ),

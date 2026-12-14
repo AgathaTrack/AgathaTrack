@@ -13,16 +13,18 @@ List<Pet> activePetsForWeight(Iterable<Pet> shellPets) =>
 bool launchWeightEntryFromCare(
   BuildContext context, {
   required CareScope scope,
-  required List<Pet> shellPets,
+  required List<Pet> Function() readShellPets,
 }) {
-  final active = activePetsForWeight(shellPets);
+  List<Pet> activeNow() => activePetsForWeight(readShellPets());
 
   bool openForPetId(String petId) {
-    final pet = active.where((p) => p.id == petId).firstOrNull;
+    final pet = activeNow().where((p) => p.id == petId).firstOrNull;
     if (pet == null) return false;
     openPetDetail(context, pet.id);
     return true;
   }
+
+  final active = activeNow();
 
   if (active.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -43,12 +45,16 @@ bool launchWeightEntryFromCare(
     context,
     pets: active,
     title: AppLocalizations.of(context)!.selectPetForWeight,
-    onSelected: (pet) => openForPetId(pet.id),
-  );
+    resolvePetsForSelection: activeNow,
+  ).then((chosen) {
+    if (chosen != null && context.mounted) {
+      openForPetId(chosen.id);
+    }
+  });
   return true;
 }
 
-Future<void> showPetPickerForWeight(
+Future<Pet?> showPetPickerForWeight(
   BuildContext context, {
   required List<Pet> pets,
   void Function(Pet pet)? onSelected,
@@ -61,7 +67,7 @@ Future<void> showPetPickerForWeight(
   );
 }
 
-Future<void> showPetPickerForReport(
+Future<Pet?> showPetPickerForReport(
   BuildContext context, {
   required List<Pet> pets,
   void Function(Pet pet)? onSelected,
@@ -74,13 +80,14 @@ Future<void> showPetPickerForReport(
   );
 }
 
-Future<void> showPetPickerSheet(
+Future<Pet?> showPetPickerSheet(
   BuildContext context, {
   required List<Pet> pets,
   required String title,
   void Function(Pet pet)? onSelected,
-}) {
-  return showModalBottomSheet<void>(
+  List<Pet> Function()? resolvePetsForSelection,
+}) async {
+  final selected = await showModalBottomSheet<Pet>(
     context: context,
     showDragHandle: true,
     builder: (sheetContext) {
@@ -101,22 +108,7 @@ Future<void> showPetPickerSheet(
             ...pets.map(
               (pet) => ListTile(
                 title: Text(pet.name),
-                onTap: () {
-                  final petId = pet.id;
-                  Navigator.pop(sheetContext);
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (!context.mounted) return;
-                    final resolved = pets
-                        .where((p) => p.id == petId)
-                        .firstOrNull;
-                    if (resolved == null) return;
-                    if (onSelected != null) {
-                      onSelected(resolved);
-                    } else {
-                      openPetDetail(context, resolved.id);
-                    }
-                  });
-                },
+                onTap: () => Navigator.pop(sheetContext, pet),
               ),
             ),
             const SizedBox(height: 8),
@@ -125,4 +117,10 @@ Future<void> showPetPickerSheet(
       );
     },
   );
+  if (selected == null || !context.mounted) return null;
+  final pool = resolvePetsForSelection?.call() ?? pets;
+  final resolved = pool.where((p) => p.id == selected.id).firstOrNull;
+  if (resolved == null) return null;
+  onSelected?.call(resolved);
+  return resolved;
 }
