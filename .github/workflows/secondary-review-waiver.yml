@@ -1,0 +1,46 @@
+name: Secondary review waiver (protected)
+
+# Environment-protected workflow_dispatch — not owner-PAT comments.
+on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: PR number
+        required: true
+      head_sha:
+        description: 40-char head SHA the waiver covers
+        required: true
+      expires_at:
+        description: ISO-8601 expiry (UTC)
+        required: true
+      reason:
+        description: Short justification
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  waive:
+    name: secondary-review-waiver
+    runs-on: ubuntu-latest
+    environment: secondary-review-waiver
+    timeout-minutes: 10
+    permissions:
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: { node-version: 22 }
+      - name: Post waiver marker
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          HEAD_SHA: ${{ inputs.head_sha }}
+          EXPIRES_AT: ${{ inputs.expires_at }}
+          REASON: ${{ inputs.reason }}
+        run: |
+          set -euo pipefail
+          body="<!-- secondary-review-waiver:v1:{\"approved\":true,\"head_sha\":\"${HEAD_SHA}\",\"expires_at\":\"${EXPIRES_AT}\",\"reason\":\"${REASON}\"} -->
+          **Secondary review waiver** recorded for head \`${HEAD_SHA:0:12}\` until ${EXPIRES_AT}."
+          gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" -f body="$body"

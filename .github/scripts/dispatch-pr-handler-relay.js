@@ -30,7 +30,8 @@ async function main(env = process.env) {
     `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pulls/${prNumber}`,
     token,
   );
-  const ignoreSupersededHead = workflow === 'pr-review-request.yml';
+  const ignoreSupersededHead =
+    workflow === 'pr-review-request.yml' || workflow === 'secondary-review-request.yml';
   const classification = classifyPullRequest(pull, {
     eventHeadSha,
     eventNumber: prNumber,
@@ -47,7 +48,10 @@ async function main(env = process.env) {
   }
 
   const extra =
-    workflow === 'auto-babysit.yml' || workflow === 'pr-review-request.yml' || workflow === 'issue-agent-pr-merge.yml'
+    workflow === 'auto-babysit.yml'
+    || workflow === 'pr-review-request.yml'
+    || workflow === 'secondary-review-request.yml'
+    || workflow === 'issue-agent-pr-merge.yml'
       ? ['-f', `pr_number=${prNumber}`]
       : [];
 

@@ -44,7 +44,9 @@ async function main() {
     token,
   );
   const ignoreSupersededHead =
-    args.ignoreSupersededHead || args.workflow === 'pr-review-request.yml';
+    args.ignoreSupersededHead
+    || args.workflow === 'pr-review-request.yml'
+    || args.workflow === 'secondary-review-request.yml';
   const classification = classifyPullRequest(pull, {
     eventHeadSha: args.headSha,
     eventNumber: args.pr,
@@ -64,7 +66,11 @@ async function main() {
   }
 
   const extra = [];
-  if (args.workflow === 'auto-babysit.yml' || args.workflow === 'pr-review-request.yml') {
+  if (
+    args.workflow === 'auto-babysit.yml'
+    || args.workflow === 'pr-review-request.yml'
+    || args.workflow === 'secondary-review-request.yml'
+  ) {
     extra.push('-f', `pr_number=${args.pr}`);
   } else if (args.workflow === 'issue-agent-pr-merge.yml') {
     extra.push('-f', `pr_number=${args.pr}`);
