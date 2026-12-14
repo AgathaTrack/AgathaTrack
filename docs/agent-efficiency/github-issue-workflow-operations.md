@@ -86,6 +86,8 @@ Scoped delivery for one issue at **Ready** or **In progress** only. Wake with `n
 
 Remove **`analyse-only`** before the first deliver wake when present. The engine still checks that label on every Ready tick. Cron ticks stay **`board`** (opt-in `/delivery-issue` only; PIPE-V2-D-DELIVER-002).
 
+**Scoped cutover (`ISSUE_PIPELINE_V2_LABEL`).** When the repo variable names a soak scope label, only labelled issues receive **live** engine writes; others still tick but log `pipeline_v2_planned` only (`issue_pipeline_v2.js` `inScope`). **`/delivery-issue` §Intake** runs `node scripts/ensure_pipeline_v2_scope.js --issue <n>` after `analyse-only` removal and before the **`delivery-issue`** label and deliver wake (PIPE-V2-D-DELIVER-007). Re-run before **`finish-work`** if enrollment was missed. Whole-board cutover (variable deleted / empty) skips the step. Owner invocation opts the issue into live v2 for that soak.
+
 ### Ship mission (`/ship-issue`)
 
 Owner-invoked router only. Skill: [`.cursor/skills/ship-issue/SKILL.md`](../../.cursor/skills/ship-issue/SKILL.md). Chains [`analyse-issue`](../../.cursor/skills/analyse-issue/SKILL.md) and [`delivery-issue`](../../.cursor/skills/delivery-issue/SKILL.md) by re-reading `Stage`, `Blocked`, and labels on every entry — no new engine mission, no duplicated wake or babysit procedure.

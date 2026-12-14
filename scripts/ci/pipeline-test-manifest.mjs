@@ -19,6 +19,7 @@ export const REPO_ROOT = path.resolve(__dirname, '..', '..');
 export const PIPELINE_TEST_GLOBS = Object.freeze([
   'scripts/issue_pipeline*.test.js',
   'scripts/pipeline_*.test.js',
+  'scripts/ensure_pipeline_v2_scope.test.js',
   'scripts/pipeline_runners/*.test.js',
   'scripts/github_issue_workflow*.test.js',
   'scripts/issue_busy_watchdog*.test.js',

@@ -109,12 +109,14 @@ Intake checklist (orchestrator, before the first wake):
 Label order, enforced by the skill:
 
 1. If `analyse-only` is set, remove it **as the owner's act**, recorded in the issue comment (PIPE-V2-D-ANALYSE-004).
-2. Add `delivery-issue` (new label, §7 D2). It is set **only** when the owner invokes `/delivery-issue`, and marks an owner-invoked
+2. When `ISSUE_PIPELINE_V2_LABEL` is set on the repo, ensure the issue carries that label (`ensure_pipeline_v2_scope.js`;
+   **PIPE-V2-D-DELIVER-007**, shipped 2026-12-14) before the deliver wake and again before `finish-work` if missed at intake.
+3. Add `delivery-issue` (new label, §7 D2). It is set **only** when the owner invokes `/delivery-issue`, and marks an owner-invoked
    orchestrator holding the issue. Engine-launched runs, including the one-time `aat-relaunch` for an AAT `scope` fail, do
    not set it, and the orchestrator does not act on them. The label does not mean "a delivery agent is running"; `busy` does that.
-3. Wake: `node scripts/issue_pipeline_wake.js --issue <n> --mission deliver --live`.
-4. Remove `delivery-issue` when the issue reaches Done, or when the orchestrator stops at a human hold (§4.8). It stays through
-   In Main and In UAT, because the orchestrator monitors until Done.
+4. Wake: `node scripts/issue_pipeline_wake.js --issue <n> --mission deliver --live`.
+5. Remove `delivery-issue` when the issue reaches Done, or when the orchestrator stops at a human hold (§4.8). It stays through
+   In Main and In UAT, because the orchestrator monitors until Done. The pipeline scope label is **not** removed at Done.
 
 Wake order matters. A `deliver` wake before step 1 is a no-op at Ready, because the `analyse-only` check runs on every tick.
 
