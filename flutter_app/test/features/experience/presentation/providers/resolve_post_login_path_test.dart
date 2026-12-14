@@ -118,7 +118,8 @@ void main() {
       const pets = [Pet(id: '1', name: 'Mine', species: 'Cat')];
       final returnTo = parseShellReturnTo('/');
       expect(returnTo, isNull);
-      final path = returnTo ??
+      final path =
+          returnTo ??
           resolvePostLoginPath(
             eligibility: _guardianOnly(),
             pets: pets,

@@ -34,11 +34,7 @@ const accountHubLocation = '/account';
 
 /// Paths that are valid URLs but must not be used as shell `returnTo` targets
 /// (post-login resolve, landing correction, or back-navigation fallbacks).
-const nonNavigableShellReturnPaths = {
-  '/',
-  '/app/resolve',
-  '/landing',
-};
+const nonNavigableShellReturnPaths = {'/', '/app/resolve', '/landing'};
 
 /// Parses a safe in-app return path from a `returnTo` query parameter.
 ///
