@@ -28,10 +28,7 @@ const { evaluateSecondaryGate } = require('./lib/secondary_review_eval');
 const { resolveBabysitGateExit } = require('./lib/babysit_pr_reviews_gate');
 
 const EXIT_ERROR = 1;
-const EXIT_UNRESOLVED = 2;
 const EXIT_COPILOT_UNAVAILABLE = 3;
-const EXIT_SECONDARY_PENDING = 4;
-const EXIT_SECONDARY_BLOCKED = 5;
 const THREAD_PAGE_CAP = 20;
 
 const REVIEW_THREADS_QUERY = `

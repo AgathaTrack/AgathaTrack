@@ -15,7 +15,6 @@ function evaluateSecondaryRequirement(pull, opts = {}) {
   const config = getSecondaryReviewConfig(env);
   const effectiveMode = opts.effectiveMode || config.effectiveMode;
   const baseRef = pull?.base?.ref || '';
-  const headRef = pull?.head?.ref || '';
 
   if (effectiveMode === 'off') {
     return {
