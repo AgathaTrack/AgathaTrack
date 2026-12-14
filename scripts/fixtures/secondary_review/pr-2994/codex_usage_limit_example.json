@@ -1,0 +1,6 @@
+{
+  "classification": "provider-reported-limit",
+  "example_message": "You have reached your Codex usage limits for code reviews.",
+  "reference_url": "https://github.com/openai/codex/issues/26867",
+  "note": "Not proof of balance exhaustion; do not invent reset timestamps."
+}
