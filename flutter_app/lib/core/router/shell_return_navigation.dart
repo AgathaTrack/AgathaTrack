@@ -32,10 +32,15 @@ final beforeShellGoFallbackProvider =
 /// Account hub — default fallback for Help / Subscription when `returnTo` is absent.
 const accountHubLocation = '/account';
 
+/// Paths that are valid URLs but must not be used as shell `returnTo` targets
+/// (post-login resolve, landing correction, or back-navigation fallbacks).
+const nonNavigableShellReturnPaths = {'/', '/app/resolve', '/landing'};
+
 /// Parses a safe in-app return path from a `returnTo` query parameter.
 ///
 /// Rejects empty values, protocol-relative paths, external URLs, malformed
-/// encodings, and trailing whitespace.
+/// encodings, non-navigable roots ([nonNavigableShellReturnPaths]), and
+/// trailing whitespace.
 String? parseShellReturnTo(String? raw) {
   if (raw == null || raw.isEmpty) return null;
   final trimmed = raw.trim();
@@ -52,6 +57,10 @@ String? parseShellReturnTo(String? raw) {
   if (decoded.isEmpty) return null;
   if (!decoded.startsWith('/') || decoded.startsWith('//')) return null;
   if (decoded.contains('://')) return null;
+
+  final pathOnly = decoded.split('?').first.split('#').first;
+  if (nonNavigableShellReturnPaths.contains(pathOnly)) return null;
+
   return decoded;
 }
 

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pet_profile_app/core/router/shell_return_navigation.dart';
 import 'package:pet_profile_app/features/experience/domain/services/experience_eligibility.dart';
 import 'package:pet_profile_app/features/experience/presentation/providers/experience_providers.dart';
 import 'package:pet_profile_app/features/pet_profile/domain/entities/pet.dart';
@@ -109,6 +110,22 @@ void main() {
         ),
         '/pc/home',
       );
+    });
+  });
+
+  group('post-login resolve with shell returnTo', () {
+    test('root returnTo is ignored so resolve reaches /pc/home', () {
+      const pets = [Pet(id: '1', name: 'Mine', species: 'Cat')];
+      final returnTo = parseShellReturnTo('/');
+      expect(returnTo, isNull);
+      final path =
+          returnTo ??
+          resolvePostLoginPath(
+            eligibility: _guardianOnly(),
+            pets: pets,
+            petCareOnboardingCompleted: true,
+          );
+      expect(path, '/pc/home');
     });
   });
 }
