@@ -30,15 +30,15 @@ tags: [babysit, reviews]
 
 | Given / When / Then | Requirement | Coverage |
 |---------------------|-------------|----------|
-| Given `mode: off` When `gate` runs Then primary review rules unchanged and secondary is `not-required` | SECONDARY-CODE-REVIEW-R-001 | none — #3000 |
-| Given secondary required and head uncovered When `gate` runs Then exit `4` | SECONDARY-CODE-REVIEW-R-002 | none — #3000 |
-| Given execute-plan v2 programme PR When secondary evaluated Then `not-required: execute-plan-v2` | SECONDARY-CODE-REVIEW-R-004 | none — #3000 |
+| Given `mode: off` When `gate` runs Then primary review rules unchanged and secondary is `not-required` | SECONDARY-CODE-REVIEW-R-001 | test: scripts/secondary_review_eval.test.js |
+| Given secondary required and head uncovered When `gate` runs Then exit `4` | SECONDARY-CODE-REVIEW-R-002 | test: scripts/secondary_review_eval.test.js |
+| Given execute-plan v2 programme PR When secondary evaluated Then `not-required: execute-plan-v2` | SECONDARY-CODE-REVIEW-R-004 | test: scripts/secondary_review_eval.test.js |
 
 ## Decision log
 
 | ID | Decision | Status |
 |----|----------|--------|
-| SECONDARY-CODE-REVIEW-D-001 | Phase 0 fixtures sourced from PR #2994 API payloads; adapter tests in #3000 | Live |
+| SECONDARY-CODE-REVIEW-D-001 | Phase 0 fixtures sourced from PR #2994 API payloads; adapter tests in `codex_review_adapter.test.js` | Live |
 | SECONDARY-CODE-REVIEW-D-002 | Codex usage-limit strings classify as `provider-reported-limit`, not confirmed exhaustion ([source comment](https://github.com/openai/codex/issues/26867#issuecomment-4710903783)) | Live |
 | SECONDARY-CODE-REVIEW-D-003 | Patch-id equivalent coverage deferred until rebase-cost evidence | Live |
 | SECONDARY-CODE-REVIEW-D-004 | Waiver via protected workflow / admin-only store — not comment phrase signed by actuator PAT | Live |
