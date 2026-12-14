@@ -1,0 +1,12 @@
+{
+  "pr_number": 2994,
+  "capture_source": "gh api repos/AgathaTrack/AgathaTrack/pulls/2994/*",
+  "codex_review_commit_id": "4f22333ccc794529e5b564a484686c86f86c0f70",
+  "stale_fixture": {
+    "reviewed_sha": "4f22333ccc794529e5b564a484686c86f86c0f70",
+    "current_head_at_gate": "2331e95d859f21131c3e92b51f16ac75952427ba",
+    "expected_gate": "stale / uncovered"
+  },
+  "owner_codex_manual_trigger_confirmed": true,
+  "bot_auto_review_observed_on_pr_batch_2992_2996": false
+}

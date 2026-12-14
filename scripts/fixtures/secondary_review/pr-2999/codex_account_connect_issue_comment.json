@@ -1,0 +1,16 @@
+{
+  "url": "https://api.github.com/repos/AgathaTrack/AgathaTrack/issues/comments/7683522819",
+  "html_url": "https://github.com/AgathaTrack/AgathaTrack/pull/2999#issuecomment-7683522819",
+  "issue_url": "https://api.github.com/repos/AgathaTrack/AgathaTrack/issues/2999",
+  "id": 7683522819,
+  "user": {
+    "login": "chatgpt-codex-connector[bot]",
+    "id": 199175422,
+    "type": "Bot"
+  },
+  "created_at": "2026-12-14T00:24:31Z",
+  "author_association": "NONE",
+  "body": "To use Codex here, [create a Codex account and connect to github](https://chatgpt.com/codex/cloud/settings/connectors).",
+  "classification": "provider-authentication-or-account-association-unavailable",
+  "capture_notes": "Automatic connector comment ~4s after pawpet-bot opened PR #2999; no observed manual @codex review request on this PR."
+}
