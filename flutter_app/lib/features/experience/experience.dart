@@ -16,6 +16,7 @@ export 'presentation/screens/pet_care_onboarding_screen.dart';
 export 'presentation/screens/pet_care/pet_care_due_events_screen.dart';
 export 'presentation/screens/pet_care/pet_care_events_screen.dart';
 export 'presentation/screens/pet_care/compact/care_compact_slots.dart';
+export 'presentation/screens/pet_care/care_compact_profile_return.dart';
 export 'presentation/screens/pet_care/compact/care_origin_navigation.dart';
 export 'presentation/widgets/experience_shell_scaffold.dart';
 export 'presentation/screens/pet_care/pet_care_desk_preview_screen.dart';

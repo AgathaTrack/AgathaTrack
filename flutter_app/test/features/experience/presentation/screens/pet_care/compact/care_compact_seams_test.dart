@@ -223,7 +223,9 @@ void main() {
 
     testWidgets('without a callback has no Add a pet button', (tester) async {
       setViewport(tester, 599);
-      await tester.pumpWidget(buildCompactCare(pets: const []));
+      await tester.pumpWidget(
+        buildCompactCare(pets: const [], slots: const CareCompactSlots()),
+      );
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('care_compact_no_pets')), findsOneWidget);

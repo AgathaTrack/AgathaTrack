@@ -15,6 +15,7 @@ import '../care_list/global_events_retry_view.dart';
 import '../contracts/care_scope_contract.dart';
 import '../contracts/care_scope_state.dart';
 import '../pet_care_due_events_screen.dart';
+import '../care_compact_profile_return.dart';
 import 'care_compact_filter_controls.dart';
 import 'care_compact_filters.dart';
 import 'care_compact_list_state.dart';
@@ -36,12 +37,39 @@ class CareCompactList extends ConsumerStatefulWidget {
 }
 
 class _CareCompactListState extends ConsumerState<CareCompactList> {
+  late final ScrollController _scrollController = ScrollController()
+    ..addListener(_trackScrollOffset);
+
   CareScopeController get _scopeController =>
       ref.read(careScopeControllerProvider.notifier);
+
+  void _trackScrollOffset() {
+    if (!_scrollController.hasClients) return;
+    ref
+        .read(careCompactScrollOffsetLiveProvider.notifier)
+        .update(_scrollController.offset);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   void _afterFrame(void Function() action) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) action();
+    });
+  }
+
+  void _scheduleScrollRestore() {
+    final target = ref.read(careCompactScrollRestorePrimeProvider);
+    if (target == null) return;
+    ref.read(careCompactScrollRestorePrimeProvider.notifier).clear();
+    _afterFrame(() {
+      if (!_scrollController.hasClients) return;
+      final max = _scrollController.position.maxScrollExtent;
+      _scrollController.jumpTo(target.clamp(0, max));
     });
   }
 
@@ -62,6 +90,14 @@ class _CareCompactListState extends ConsumerState<CareCompactList> {
     final eligibleIds = [for (final pet in eligible) pet.id];
     final uri = GoRouterState.of(context).uri;
     final raw = uri.queryParameters[GlobalEventsPetQuery.queryParam] ?? '';
+
+    final linkPrime = peekCompactCareLinkPrime(ref, context);
+    if (linkPrime != null) {
+      _afterFrame(() => applyCompactCareLinkPrime(ref, entry, linkPrime));
+      final restoredScope = held ?? const CareScope.all();
+      _scheduleScrollRestore();
+      return _reconcile(restoredScope, eligibleIds);
+    }
 
     var scope = held;
     if (entries.consumedIn(entry) != raw) {
@@ -171,6 +207,7 @@ class _CareCompactListState extends ConsumerState<CareCompactList> {
       final onAddPet = slots.onAddPet;
       return SingleChildScrollView(
         key: const Key('care_compact_scroll'),
+        controller: _scrollController,
         child: CareCompactNoPetsView(
           onAddPet: onAddPet == null ? null : () => onAddPet(context),
         ),
@@ -178,6 +215,7 @@ class _CareCompactListState extends ConsumerState<CareCompactList> {
     }
 
     final scope = _resolveScope(eligible);
+    scheduleClearStaleCompactCareLinkPrime(ref, context);
     final listFilters = ref.watch(careCompactListFiltersProvider);
     final dimensions = careCompactFilterDimensions(
       l: l,
@@ -213,6 +251,7 @@ class _CareCompactListState extends ConsumerState<CareCompactList> {
         onRefresh: _refresh,
         child: SingleChildScrollView(
           key: const Key('care_compact_scroll'),
+          controller: _scrollController,
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.only(bottom: 24),
           child: Column(

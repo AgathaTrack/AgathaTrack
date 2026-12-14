@@ -1,7 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../l10n/app_localizations.dart';
+
+/// Optional hook before opening pet detail (compact Care profile return, 02C).
+final beforeOpenPetDetailProvider =
+    Provider<void Function(BuildContext context)?>((ref) => null);
+
+/// Optional hook before stack pop on shell back (compact Care snapshot cleanup).
+final beforeShellPopProvider = Provider<void Function(BuildContext context)?>(
+  (ref) => null,
+);
+
+/// Optional hook before `context.go` fallback navigation (compact Care restore).
+final beforeShellGoFallbackProvider =
+    Provider<void Function(BuildContext context, String fallback)?>(
+      (ref) => null,
+    );
 
 /// Canonical in-app `returnTo` handling for experience shell back navigation.
 ///
@@ -94,8 +110,24 @@ void handleShellBack(
     return;
   }
   if (context.canPop()) {
+    try {
+      ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(beforeShellPopProvider)?.call(context);
+    } on Object {
+      // Routes built without a ProviderScope skip compact Care cleanup.
+    }
     context.pop();
     return;
+  }
+  try {
+    ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(beforeShellGoFallbackProvider)?.call(context, fallback);
+  } on Object {
+    // Routes built without a ProviderScope (unit tests) skip compact Care restore.
   }
   context.go(fallback);
 }
@@ -135,6 +167,14 @@ String petDetailLocation(String petId, {String? returnTo}) {
 
 /// Opens pet detail preserving the current screen as `returnTo`.
 void openPetDetail(BuildContext context, String petId) {
+  try {
+    ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(beforeOpenPetDetailProvider)?.call(context);
+  } on Object {
+    // Routes built without a ProviderScope skip compact Care capture.
+  }
   final returnTo = currentShellLocation(context);
   context.push(petDetailLocation(petId, returnTo: returnTo));
 }

@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:pet_profile_app/core/config/care_first_compact_flag.dart';
 import 'package:pet_profile_app/core/theme/app_theme.dart';
 import 'package:pet_profile_app/features/care_item/care_item.dart';
+import 'package:pet_profile_app/features/experience/experience.dart';
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/compact/care_compact_slots.dart';
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/contracts/care_attention_contract.dart';
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/contracts/care_attention_providers.dart';
@@ -155,6 +156,7 @@ Widget buildCompactCare({
   );
   final overrides = <Override>[
     careFirstCompactEnabledProvider.overrideWithValue(flag),
+    ...careFirstCompactNavigationOverrides(),
     if (!registerCompactSlots && slots != null)
       careCompactSlotsProvider.overrideWithValue(slots),
     careScopeAccountIdProvider.overrideWithValue('account-1'),

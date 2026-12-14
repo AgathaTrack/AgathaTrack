@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_care_origin_exit.dart';
 import 'app_care_provider_contacts.dart';
+import 'package:pet_profile_app/features/experience/experience.dart';
 import 'app_care_suggestion_accept.dart';
 import 'app_pet_care_sync.dart';
 import 'app_planned_vet_completion_prompt.dart';
@@ -72,6 +73,7 @@ Future<void> main() async {
           },
         ),
         petCareSyncProvider.overrideWith((ref) => AppPetCareSync(ref)),
+        ...careFirstCompactNavigationOverrides(),
         careOriginExitOverride(),
         careOriginAbandonOverride(),
         careProviderContactOptionsOverride(),

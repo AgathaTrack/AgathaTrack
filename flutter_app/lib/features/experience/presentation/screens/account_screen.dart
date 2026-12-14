@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/config/care_first_compact_flag.dart';
+import '../../../../core/layout/pet_care_viewport.dart';
 import '../../../../core/router/shell_return_navigation.dart';
 import '../../../../core/widgets/dashboard_section.dart';
 import '../../../../core/widgets/layout/app_content_width.dart';
@@ -22,6 +24,9 @@ class AccountScreen extends ConsumerWidget {
     final l = AppLocalizations.of(context)!;
     final experience =
         AppExperience.petCare; // Default fallback for account screen
+    final showManagePets =
+        ref.watch(careFirstCompactEnabledProvider) &&
+        PetCareViewport.isCompact(MediaQuery.sizeOf(context).width);
 
     return ExperienceShellScaffold(
       experience: experience,
@@ -43,11 +48,23 @@ class AccountScreen extends ConsumerWidget {
               DashboardSection(
                 title: l.accountProfileSection,
                 accentColor: Theme.of(context).colorScheme.outlineVariant,
-                previewBuilder: (context) => _AccountRow(
-                  key: const Key('account_my_details'),
-                  icon: Icons.person_outline,
-                  label: l.myDetails,
-                  onTap: () => context.push('/my-details'),
+                previewBuilder: (context) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _AccountRow(
+                      key: const Key('account_my_details'),
+                      icon: Icons.person_outline,
+                      label: l.myDetails,
+                      onTap: () => context.push('/my-details'),
+                    ),
+                    if (showManagePets)
+                      _AccountRow(
+                        key: const Key('account_manage_pets'),
+                        icon: Icons.pets_outlined,
+                        label: l.managePets,
+                        onTap: () => context.push('/pc/pets'),
+                      ),
+                  ],
                 ),
               ),
               DashboardSection(
