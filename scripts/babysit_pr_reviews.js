@@ -15,9 +15,7 @@ const { execSync, spawnSync } = require('child_process');
 const { setTimeout: sleepMs } = require('timers/promises');
 const { parseFlags } = require('./lib/github_issue_workflow_lib');
 const {
-  assessCopilotStatus,
-  assessCopilotQuiescence,
-  buildCollectReport,
+  buildReviewCollectReport,
   normalizeReviewThreads,
   parsePrRef,
   readReviewThreadPage,
@@ -115,24 +113,12 @@ function fetchReviewSnapshot(pr, { timedOut = false } = {}) {
   const reviewComments = ghPaginated(`repos/${repoSlug}/pulls/${number}/comments`);
   const issueComments = ghPaginated(`repos/${repoSlug}/issues/${number}/comments`);
   const cursor = assessCursorReviewStatus({ issueComments, reviews, reviewComments });
-  const requestedReviewers = pull.requested_reviewers || [];
-  const copilot = assessCopilotStatus({
+  const report = buildReviewCollectReport({
+    prNumber: number,
+    pull,
     reviews,
     reviewComments,
-    requestedReviewers,
-    createdAt: pull.created_at,
-  });
-  const copilotQuiescence = assessCopilotQuiescence({
-    reviews,
-    requestedReviewers,
-    copilotState: copilot.state,
-  });
-
-  const report = buildCollectReport({
-    prNumber: number,
-    copilot,
-    copilotQuiescence,
-    cursor,
+    issueComments,
     threads: normalizeReviewThreads(fetchReviewThreads(pr), { cursorLogin: cursor.reviewerLogin }),
     timedOut,
   });

@@ -1,6 +1,6 @@
 'use strict';
 
-const { isCopilotLogin, isTrustedCursorReview, loginOf } = require('./pr_review_request_lib');
+const { isCopilotLogin, isTrustedCursorReview, loginOf, assessCursorReviewStatus } = require('./pr_review_request_lib');
 const { isCodexBotLogin } = require('./codex_review_adapter');
 /** `cursorLogin` — identity the Cursor fallback agent posts as (`reviewers.cursor.reviewerLogin`). */
 function classifyReviewer(login, body = '', cursorLogin = null) {
@@ -53,20 +53,10 @@ function latestCopilotReviewSubmittedAt(reviews) {
 
 /**
  * Temporary merge block after Copilot submits a review (overview before inline threads).
- * Distinct from `pending` and from unavailable-review exit `3` — must not bypass on timeout.
+ * Driven only by REST review submission times — not by a pending re-request or Cursor fallback.
+ * Distinct from unavailable-review exit `3`; must not bypass on timeout while active.
  */
-function assessCopilotQuiescence({
-  reviews,
-  requestedReviewers,
-  copilotState,
-  now = Date.now(),
-}) {
-  if (copilotState === 'pending' || copilotState === 'absent' || copilotState === 'skipped') {
-    return { active: false, reason: 'not_applicable' };
-  }
-  if ((requestedReviewers || []).some((r) => isCopilotLogin(loginOf(r)))) {
-    return { active: false, reason: 'review_requested' };
-  }
+function assessCopilotQuiescence({ reviews, now = Date.now() }) {
   const submittedAt = latestCopilotReviewSubmittedAt(reviews);
   if (submittedAt === null) {
     return { active: false, reason: 'no_submitted_review' };
@@ -232,6 +222,39 @@ function parsePrRef(prRef, defaultOwner, defaultRepo) {
   throw new Error(`Could not parse PR reference: ${raw}`);
 }
 
+/** Same composition as fetchReviewSnapshot (without live GitHub); for tests and tooling. */
+function buildReviewCollectReport({
+  prNumber,
+  pull = {},
+  reviews = [],
+  reviewComments = [],
+  issueComments = [],
+  threads = [],
+  timedOut = false,
+  now = Date.now(),
+  cursor: cursorInput = null,
+}) {
+  const cursor =
+    cursorInput ?? assessCursorReviewStatus({ issueComments, reviews, reviewComments });
+  const requestedReviewers = pull.requested_reviewers || [];
+  const copilot = assessCopilotStatus({
+    reviews,
+    reviewComments,
+    requestedReviewers,
+    createdAt: pull.created_at,
+    now,
+  });
+  const copilotQuiescence = assessCopilotQuiescence({ reviews, now });
+  return buildCollectReport({
+    prNumber,
+    copilot,
+    copilotQuiescence,
+    cursor,
+    threads,
+    timedOut,
+  });
+}
+
 module.exports = {
   COPILOT_REQUEST_GRACE_MS,
   COPILOT_REVIEW_QUIESCENCE_MS,
@@ -242,6 +265,7 @@ module.exports = {
   assessCopilotQuiescence,
   normalizeReviewThreads,
   buildCollectReport,
+  buildReviewCollectReport,
   parsePrRef,
   readReviewThreadPage,
 };

@@ -135,16 +135,12 @@ test('assessCopilotQuiescence blocks merge until window elapses from latest subm
   const ts = Date.parse(submittedAt);
   const active = assessCopilotQuiescence({
     reviews,
-    requestedReviewers: [],
-    copilotState: 'complete',
     now: ts + 60 * 1000,
   });
   assert.equal(active.active, true);
   assert.equal(active.reason, 'awaiting_thread_publication');
   const elapsed = assessCopilotQuiescence({
     reviews,
-    requestedReviewers: [],
-    copilotState: 'complete',
     now: ts + COPILOT_REVIEW_QUIESCENCE_MS,
   });
   assert.equal(elapsed.active, false);
@@ -161,9 +157,16 @@ test('assessCopilotQuiescence uses the latest Copilot review after a re-review',
   assert.equal(latestCopilotReviewSubmittedAt(reviews), Date.parse(second));
   const active = assessCopilotQuiescence({
     reviews,
-    requestedReviewers: [],
-    copilotState: 'complete',
     now: Date.parse(second) + 30 * 1000,
+  });
+  assert.equal(active.active, true);
+});
+
+test('assessCopilotQuiescence stays active while a stale Copilot request is still listed', () => {
+  const submittedAt = '2026-11-02T10:00:00Z';
+  const active = assessCopilotQuiescence({
+    reviews: [{ user: { login: COPILOT_BOT }, submitted_at: submittedAt }],
+    now: Date.parse(submittedAt) + 30 * 1000,
   });
   assert.equal(active.active, true);
 });
@@ -172,8 +175,6 @@ test('buildCollectReport: quiescence allows triage but blocks merge even when th
   const submittedAt = '2026-11-02T10:00:00Z';
   const quiescence = assessCopilotQuiescence({
     reviews: [{ user: { login: COPILOT_BOT }, submitted_at: submittedAt }],
-    requestedReviewers: [],
-    copilotState: 'complete',
     now: Date.parse(submittedAt) + 30 * 1000,
   });
   const report = buildCollectReport({

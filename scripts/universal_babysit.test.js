@@ -26,7 +26,7 @@ const GIT_ENV = {
 const FAKE_GH = `#!/usr/bin/env bash
 echo "gh $*" >> "$GH_LOG"
 case "$*" in
-  *"--json comments"*) cat "$GH_COMMENTS" ;;
+  *"pr view"*"--json comments"*) cat "$GH_COMMENTS" ;;
   *"pr comment"*) n=$(ls "$GH_BODY_DIR" | wc -l); cat > "$GH_BODY_DIR/body-$n.md" ;;
   *"--jq"*) printf 'main\\tfeature\\n' ;;
   *"pr view"*) cat "$GH_PR_JSON" ;;
@@ -261,6 +261,84 @@ test('merge preflight evaluation error (exit 3): no sync attempted, stops with m
     assert.match(r.stdout, /"outcome":"permanent_sync_failure".*"class":"merge_preflight_stop"/);
     assert.doesNotMatch(r.stdout, /Transient sync failure/);
     assert.equal(git(fx.work, 'rev-parse', 'HEAD'), fx.headSha);
+  }));
+
+function writeFakeReviewsNode(fx, realNode) {
+  const gateCount = path.join(fx.root, 'reviews-gate.count');
+  const collectCount = path.join(fx.root, 'reviews-collect.count');
+  fs.writeFileSync(gateCount, '0');
+  fs.writeFileSync(collectCount, '0');
+  const script = `#!/usr/bin/env bash
+REAL_NODE="${realNode}"
+GATE_COUNT="${gateCount}"
+COLLECT_COUNT="${collectCount}"
+if [[ "$1" == *babysit_pr_reviews.js* ]]; then
+  case "$2" in
+    gate)
+      n=$(cat "$GATE_COUNT" 2>/dev/null || echo 0)
+      if [[ "$n" == "0" ]]; then
+        echo '{"summary":{"unresolvedCount":0,"copilotCount":0},"copilotQuiescence":{"active":true},"threads":[]}'
+        echo 1 > "$GATE_COUNT"
+        exit 6
+      fi
+      echo '{"summary":{"unresolvedCount":0},"threads":[]}'
+      exit 0
+      ;;
+    collect)
+      c=$(cat "$COLLECT_COUNT" 2>/dev/null || echo 0)
+      if [[ "$c" == "0" ]]; then
+        echo '{"summary":{"unresolvedCount":0},"copilotQuiescence":{"active":true}}'
+        echo 1 > "$COLLECT_COUNT"
+        exit 0
+      fi
+      echo '{"summary":{"unresolvedCount":0},"copilotQuiescence":{"active":false}}'
+      exit 0
+      ;;
+  esac
+fi
+exec "$REAL_NODE" "$@"
+`;
+  fs.writeFileSync(path.join(fx.bin, 'node'), script, { mode: 0o755 });
+}
+
+test('Copilot quiescence with zero threads waits without triage comment or remediation', () =>
+  withRepo('clean', (fx) => {
+    writeFakeReviewsNode(fx, process.execPath);
+    fs.writeFileSync(
+      path.join(fx.work, 'scripts', 'babysit_sync_base.sh'),
+      '#!/usr/bin/env bash\necho "stub sync ok"\nexit 0\n',
+      { mode: 0o755 },
+    );
+  fs.copyFileSync(path.join(SCRIPTS, 'babysit_pr_reviews.js'), path.join(fx.work, 'scripts', 'babysit_pr_reviews.js'));
+    const pr = JSON.parse(fs.readFileSync(fx.prJson, 'utf8'));
+    pr.statusCheckRollup = { nodes: [{ state: 'COMPLETED', conclusion: 'SUCCESS' }] };
+    fs.writeFileSync(fx.prJson, JSON.stringify(pr));
+
+    const r = spawnSync(
+      'bash',
+      [path.join(fx.work, 'scripts', 'universal_babysit.sh'), '--pr', '2900', '--iterations', '1'],
+      {
+        cwd: fx.work,
+        encoding: 'utf8',
+        timeout: 60_000,
+        env: {
+          ...process.env,
+          ...GIT_ENV,
+          PATH: `${fx.bin}:${process.env.PATH}`,
+          GITHUB_REPOSITORY: 'AgathaTrack/AgathaTrack',
+          GH_LOG: fx.ghLog,
+          GH_BODY_DIR: fx.bodyDir,
+          GH_COMMENTS: fx.comments,
+          GH_PR_JSON: fx.prJson,
+          QUIESCENCE_POLL_SEC: '0',
+        },
+      },
+    );
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /Copilot quiescence — waiting for publication window/);
+    assert.doesNotMatch(r.stdout, /Babysit Triage Summary/);
+    assert.match(r.stdout, /READY FOR MERGE/);
+    assert.equal(readBodies(fx).length, 0);
   }));
 
 test('babysit_sync_base.sh: a missing remote head branch is wrong_branch (exit 2), not a retried transient failure', () =>

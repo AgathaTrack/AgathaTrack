@@ -113,30 +113,6 @@ test('gate matrix: secondary blocked => exit 5', () => {
   assert.equal(resolveBabysitGateExit(report), EXIT_SECONDARY_BLOCKED);
 });
 
-test('gate matrix: Copilot quiescence blocks merge and is not bypassed as unavailable (3)', () => {
-  const pull = {
-    state: 'open',
-    draft: false,
-    base: { ref: 'main' },
-    head: { ref: 'cursor/foo-dev', sha: HEAD },
-  };
-  const report = attachSecondary(
-    baseReport({
-      copilotQuiescence: {
-        active: true,
-        reason: 'awaiting_thread_publication',
-        remainingMs: 120_000,
-      },
-      timedOut: true,
-      copilot: { state: 'pending', reason: 'review_requested', inlineCommentCount: 0 },
-    }),
-    pull,
-    { effectiveMode: 'off' },
-  );
-  assert.equal(report.copilotUnavailable, true);
-  assert.equal(resolveBabysitGateExit(report), EXIT_COPILOT_QUIESCENCE);
-});
-
 test('gate matrix: primary complete, secondary satisfied => exit 0', () => {
   const fs = require('fs');
   const path = require('path');
