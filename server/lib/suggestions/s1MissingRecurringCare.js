@@ -1,3 +1,4 @@
+import { ageMonthsAsOf } from '../careIntelligence/calendarAge.js';
 import {
   ELIGIBILITY_RULE,
   isPetEligibleForIntelligenceRule,
@@ -7,14 +8,6 @@ import {
   S1_MIN_AGE_MONTHS,
   SUGGESTION_TYPE_MISSING_RECURRING,
 } from './suggestionConstants.js';
-
-function monthsBetween(startDate, endDate) {
-  if (!startDate || !endDate) return 0;
-  const start = new Date(startDate);
-  const end = new Date(endDate);
-  return (end.getFullYear() - start.getFullYear()) * 12
-    + (end.getMonth() - start.getMonth());
-}
 
 function isRecurringEntry(entry) {
   return Boolean(entry.frequency && entry.frequency !== 'once');
@@ -33,8 +26,8 @@ export function evaluateS1MissingRecurringCare(pet, healthEntries, now = new Dat
   if (!isPetEligibleForIntelligenceRule(pet, ELIGIBILITY_RULE.S1)) return null;
   const species = (pet.species || '').trim().toLowerCase();
 
-  const ageMonths = monthsBetween(pet.date_of_birth, now);
-  if (ageMonths < S1_MIN_AGE_MONTHS) return null;
+  const ageMonths = ageMonthsAsOf(pet.date_of_birth, now);
+  if (ageMonths === null || ageMonths < S1_MIN_AGE_MONTHS) return null;
 
   const hasRecurring = healthEntries.some(
     (e) => e.care_family === S1_CARE_FAMILY && isRecurringEntry(e),

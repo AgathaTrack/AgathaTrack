@@ -2,11 +2,11 @@ import {
   isPetEligibleForIntelligenceRule,
   ELIGIBILITY_RULE,
 } from '../../lib/careIntelligence/eligibility.js';
+import { ageMonthsAsOf } from '../../lib/careIntelligence/calendarAge.js';
 import {
   ENGINE_VERSION,
   KNOWLEDGE_VERSION,
   SUGGESTION_CATALOG,
-  monthsBetween,
   todayCalendarDate,
 } from './shared.js';
 import {
@@ -61,7 +61,8 @@ export function evaluateCareRecommendationCandidates({
     return [];
   }
 
-  const ageMonths = monthsBetween(pet.date_of_birth, now);
+  // Unknown age (null) meets no threshold (D-029).
+  const ageMonths = ageMonthsAsOf(pet.date_of_birth, now);
   const candidates = [];
 
   const maybeAdd = (catalogKey, predicate) => {
@@ -80,9 +81,9 @@ export function evaluateCareRecommendationCandidates({
     });
   };
 
-  maybeAdd('weight_monitoring_rhythm', () => ageMonths >= 6);
-  maybeAdd('dental_review_rhythm', () => ageMonths >= 12);
-  maybeAdd('wellness_review_rhythm', () => ageMonths >= 12);
+  maybeAdd('weight_monitoring_rhythm', () => ageMonths !== null && ageMonths >= 6);
+  maybeAdd('dental_review_rhythm', () => ageMonths !== null && ageMonths >= 12);
+  maybeAdd('wellness_review_rhythm', () => ageMonths !== null && ageMonths >= 12);
 
   return candidates;
 }
