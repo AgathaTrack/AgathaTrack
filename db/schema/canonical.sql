@@ -524,6 +524,19 @@ CREATE TABLE public.households (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
+CREATE TABLE public.intelligence_evaluations (
+    pet_id uuid NOT NULL,
+    rule_family text NOT NULL,
+    evaluated_at timestamp with time zone,
+    engine_version text,
+    outcome_digest text,
+    last_attempt_at timestamp with time zone,
+    last_error text,
+    last_failure_at timestamp with time zone,
+    attempts integer DEFAULT 0 NOT NULL,
+    CONSTRAINT intelligence_evaluations_error_len_chk CHECK (((last_error IS NULL) OR (char_length(last_error) <= 64))),
+    CONSTRAINT intelligence_evaluations_family_chk CHECK ((rule_family = ANY (ARRAY['rhythm'::text, 'safeguard'::text, 'welfare'::text, 's1'::text, 's2'::text])))
+);
 CREATE TABLE public.notification_preferences (
     id uuid NOT NULL,
     user_id uuid NOT NULL,
@@ -1226,6 +1239,8 @@ ALTER TABLE ONLY public.household_pets
     ADD CONSTRAINT household_pets_pkey PRIMARY KEY (pet_id);
 ALTER TABLE ONLY public.households
     ADD CONSTRAINT households_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY public.intelligence_evaluations
+    ADD CONSTRAINT intelligence_evaluations_pkey PRIMARY KEY (pet_id, rule_family);
 ALTER TABLE ONLY public.notification_preferences
     ADD CONSTRAINT notification_preferences_pkey PRIMARY KEY (id);
 ALTER TABLE ONLY public.notifications
@@ -1472,6 +1487,7 @@ CREATE INDEX idx_support_tickets_user_created ON public.support_tickets USING bt
 CREATE INDEX idx_users_pinned_organization_id ON public.users USING btree (pinned_organization_id) WHERE (pinned_organization_id IS NOT NULL);
 CREATE INDEX idx_vets_organization_id ON public.vets USING btree (organization_id);
 CREATE UNIQUE INDEX idx_weight_entries_health_occurrence_id ON public.weight_entries USING btree (health_occurrence_id) WHERE (health_occurrence_id IS NOT NULL);
+CREATE INDEX intelligence_evaluations_evaluated_at_idx ON public.intelligence_evaluations USING btree (rule_family, evaluated_at);
 CREATE UNIQUE INDEX people_directories_household_unique ON public.people_directories USING btree (household_id) WHERE (household_id IS NOT NULL);
 CREATE UNIQUE INDEX people_directories_owner_user_unique ON public.people_directories USING btree (owner_user_id) WHERE (owner_user_id IS NOT NULL);
 CREATE INDEX pet_vaccination_records_pet_administered_idx ON public.pet_vaccination_records USING btree (pet_id, administered_on DESC);
@@ -1649,6 +1665,8 @@ ALTER TABLE ONLY public.household_pets
     ADD CONSTRAINT household_pets_household_id_fkey FOREIGN KEY (household_id) REFERENCES public.households(id) ON DELETE CASCADE;
 ALTER TABLE ONLY public.household_pets
     ADD CONSTRAINT household_pets_pet_id_fkey FOREIGN KEY (pet_id) REFERENCES public.pets(id) ON DELETE CASCADE;
+ALTER TABLE ONLY public.intelligence_evaluations
+    ADD CONSTRAINT intelligence_evaluations_pet_id_fkey FOREIGN KEY (pet_id) REFERENCES public.pets(id) ON DELETE CASCADE;
 ALTER TABLE ONLY public.notification_preferences
     ADD CONSTRAINT notification_preferences_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 ALTER TABLE ONLY public.notifications
