@@ -935,7 +935,8 @@ merge_coordinated() {
 
   # 4. Recheck immediately before merging: PR state, revision, lease ownership and mergeability.
   check_out=$("$MERGE_PREFLIGHT" --pr "$PR_NUMBER" --recheck --expect-sha "$expect_sha" --json) || check_rc=$?
-  check_reason=$(echo "$check_out" | jq -r '.reason // "unknown"' 2>/dev/null || echo unknown)
+  # A delivery-guard refusal carries its reason under delivery_guard (no_delivery_linkage, delivery_launch_pending, ...).
+  check_reason=$(echo "$check_out" | jq -r '.reason // .delivery_guard.reason // "unknown"' 2>/dev/null || echo unknown)
   if [[ $check_rc -ne 0 ]]; then
     echo -e "${RED}  recheck failed (exit $check_rc): $check_reason; not merging${NC}"
     release_lease_if_owned
