@@ -24,7 +24,7 @@ tags: [babysit, reviews]
 | SECONDARY-CODE-REVIEW-R-002 | Gate exit `4` means secondary does not cover head; exit `5` means blocked (budget, providers) | Live |
 | SECONDARY-CODE-REVIEW-R-003 | Coverage requires exact full 40-hex head SHA (no patch-id equivalent in initial rollout) | Live |
 | SECONDARY-CODE-REVIEW-R-004 | Execute-plan v2 programme PRs evaluate secondary as `not-required` (snapshot-bound, not branch-name alone) | Live |
-| SECONDARY-CODE-REVIEW-R-005 | Waivers use automation-inaccessible approval (environment-protected dispatch), not owner-PAT comments | Planned |
+| SECONDARY-CODE-REVIEW-R-005 | Waivers use automation-inaccessible approval (environment-protected dispatch), not owner-PAT comments | Live |
 | SECONDARY-CODE-REVIEW-R-006 | Claude fallback coverage requires a successful `secondary-review-claude.yml` run attestation on the PR head, not a marker-only `pawpet-claude` review | Live |
 
 ## Acceptance criteria
