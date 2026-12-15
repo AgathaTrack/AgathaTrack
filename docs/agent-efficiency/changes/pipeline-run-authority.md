@@ -482,8 +482,9 @@ ruleset can name that identity is a Phase 2 discovery item.
 
 Moving from 1 to 2, and from 2 to 3, needs all of these (D6):
 
-- at least one week of live traffic, **and** at least N runs of each route in §3 that exists in that period
-  (the owner sets N);
+- at least one week of live traffic, **and** at least 5 live runs of engine delivery and 3 of every other route
+  in §3 (D6). The gate applies per route: a route below its count stays in shadow on its own while the others
+  move on;
 - zero false refusals (a valid run refused) and zero false grants (an invalid claim accepted), per route;
 - the adversarial suite in §7 passing against the live verifiers in dry-run mode, including the #2997 replay;
 - every "Phase 2 discovery" item in §10 resolved.
@@ -586,7 +587,7 @@ Implementation (B-2 onward) starts only after PR A (#3047) has merged and this d
 | D3 | Merge enforcement: M1 controller + just-in-time required status (reconciler, auto-merge disarmed); M1b trusted merge principal via a ruleset restriction | Approved: M1 for the rollout; prefer M1b if Phase 2 confirms it is feasible. The ruleset change needs a **separate owner go-ahead** after shadow mode |
 | D4 | Provider attestation (Cursor API) | Approved: optional supporting evidence, never a merge dependency |
 | D5 | Heads made by named Actions workflows | Approved: attested only under the §6.5 verified-merge rule |
-| D6 | Shadow-to-enforcement acceptance criteria | Approved: §6.8 including the final-amendment regression cases (§7). **N (minimum runs per route) is still open**: the comment left the placeholder unfilled; the owner sets it before the shadow exit |
+| D6 | Shadow-to-enforcement acceptance criteria | Approved: §6.8 including the final-amendment regression cases (§7). N set in comment `7719654497`: at least 5 live runs for engine delivery and 3 for every other route in §3 within the shadow window. A route below its count stays in shadow on its own; the other routes may move to enforcement |
 | D7 | Engine-only Project fields: `Run authority` per issue and `Pipeline binding` per PR | Approved |
 | D8 | One exclusive grant per issue, no concurrent or delegated authority | Approved |
 | D9 | Disguised standalone agent PRs (R5) | Approved as a **temporary exception only**; PR C must resolve it (owner authorisation or standalone task grants) |
