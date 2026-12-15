@@ -49,7 +49,6 @@ function installFetch({
   let eventPolls = 0;
   let pullPolls = 0;
   const listPages = cursor.listPages ?? null;
-  let listPageIndex = 0;
   const agentDetails = cursor.agentDetails ?? new Map();
   const runStatuses = cursor.runStatuses ?? new Map();
   const defaultRunStatus = cursor.defaultRunStatus ?? 'RUNNING';
@@ -84,8 +83,14 @@ function installFetch({
       }
       if (method === 'GET' && path === '/v1/agents') {
         if (listPages) {
-          const page = listPages[listPageIndex] ?? { items: [] };
-          listPageIndex += 1;
+          const reqCursor = searchParams.get('cursor');
+          let page;
+          if (!reqCursor) {
+            page = listPages[0] ?? { items: [] };
+          } else {
+            const pageIndex = listPages.findIndex((_, i) => i > 0 && listPages[i - 1]?.nextCursor === reqCursor);
+            page = pageIndex >= 0 ? listPages[pageIndex] : { items: [] };
+          }
           return json({ items: page.items || [], nextCursor: page.nextCursor ?? null });
         }
         return json({ items: [], nextCursor: null });

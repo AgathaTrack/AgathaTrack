@@ -179,6 +179,9 @@ test('restart without ids finds matching agent on a later list page', async () =
       restore();
     }
     assert.equal(cursorPosts(calls).length, 0);
+    const listCalls = calls.filter((c) => c.hostname === 'api.cursor.com' && c.path === '/v1/agents');
+    assert.equal(listCalls.length, 2);
+    assert.match(listCalls[1].search, /cursor=p2/);
     assert.equal(stateWrites(calls).at(-1), 'cursor-launched');
     assert.equal(stateBodies(calls).at(-1).agent_id, 'recovered');
   }));
