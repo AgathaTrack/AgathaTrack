@@ -45,7 +45,7 @@ const SEES_ROLES = new Set([
   INTELLIGENCE_ROLE.ORG_VIEWER,
 ]);
 
-const ALLOWED = {
+const ALLOWED = Object.freeze({
   [INTELLIGENCE_ACTION.SEES]: SEES_ROLES,
   [INTELLIGENCE_ACTION.PERSONAL_FEEDBACK]: SEES_ROLES,
   [INTELLIGENCE_ACTION.RECEIVES_INBOX]: SHARED_DECISION_ROLES,
@@ -53,12 +53,12 @@ const ALLOWED = {
   [INTELLIGENCE_ACTION.NOT_RELEVANT_PET]: SHARED_DECISION_ROLES,
   [INTELLIGENCE_ACTION.DISMISS_SAFEGUARD]: SHARED_DECISION_ROLES,
   [INTELLIGENCE_ACTION.COMPLETE_WELFARE]: SHARED_DECISION_ROLES,
-};
+});
 
 /**
  * @returns {boolean} true only when the role's matrix row allows the action
  */
 export function authorizeIntelligence(role, action) {
-  const roles = ALLOWED[action];
-  return Boolean(roles) && roles.has(role);
+  if (!Object.hasOwn(ALLOWED, action)) return false;
+  return ALLOWED[action].has(role);
 }

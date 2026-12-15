@@ -31,4 +31,10 @@ describe('authorizeIntelligence matrix (R-034)', () => {
     expect(authorizeIntelligence('mystery', A.SEES)).toBe(false);
     expect(authorizeIntelligence(R.OWNER, 'delete_everything')).toBe(false);
   });
+
+  test('prototype keys are denied, not thrown', () => {
+    for (const key of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+      expect(authorizeIntelligence(R.OWNER, key)).toBe(false);
+    }
+  });
 });
