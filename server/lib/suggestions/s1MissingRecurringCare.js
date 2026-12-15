@@ -1,4 +1,5 @@
 import { ageMonthsAsOf } from '../careIntelligence/calendarAge.js';
+import { hasCurrentRecurringCare } from '../careIntelligence/careFamilyFacts.js';
 import {
   ELIGIBILITY_RULE,
   isPetEligibleForIntelligenceRule,
@@ -8,10 +9,6 @@ import {
   S1_MIN_AGE_MONTHS,
   SUGGESTION_TYPE_MISSING_RECURRING,
 } from './suggestionConstants.js';
-
-function isRecurringEntry(entry) {
-  return Boolean(entry.frequency && entry.frequency !== 'once');
-}
 
 export function buildS1DedupeKey(petId) {
   return `missing_recurring:${S1_CARE_FAMILY}:${petId}`;
@@ -29,10 +26,7 @@ export function evaluateS1MissingRecurringCare(pet, healthEntries, now = new Dat
   const ageMonths = ageMonthsAsOf(pet.date_of_birth, now);
   if (ageMonths === null || ageMonths < S1_MIN_AGE_MONTHS) return null;
 
-  const hasRecurring = healthEntries.some(
-    (e) => e.care_family === S1_CARE_FAMILY && isRecurringEntry(e),
-  );
-  if (hasRecurring) return null;
+  if (hasCurrentRecurringCare(healthEntries, S1_CARE_FAMILY)) return null;
 
   const petName = pet.name || 'your pet';
   const speciesHint = species === 'cat'

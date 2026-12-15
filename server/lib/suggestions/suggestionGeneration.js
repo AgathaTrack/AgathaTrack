@@ -16,7 +16,8 @@ import {
   expireStaleSuggestions,
   upsertWave1Suggestion,
 } from './suggestionUpsert.js';
-import { MIN_SUGGESTION_CONFIDENCE } from './suggestionConstants.js';
+import { MIN_SUGGESTION_CONFIDENCE, S1_CARE_FAMILY } from './suggestionConstants.js';
+import { hasCurrentRecurringCare } from '../careIntelligence/careFamilyFacts.js';
 import {
   reconcileMemorialisedIntelligenceBacklog,
   reconcilePetIntelligenceEligibility,
@@ -71,14 +72,6 @@ async function loadWeightEntries(pool, petId) {
   return result.rows;
 }
 
-function isRecurringParasitePrevention(entries) {
-  return entries.some(
-    (e) => e.care_family === 'parasite_prevention'
-      && e.frequency
-      && e.frequency !== 'once',
-  );
-}
-
 /**
  * Run wave-1 suggestion generation (S1, S2) for one or all pets.
  */
@@ -116,7 +109,7 @@ export async function runSuggestionGeneration(pool, options = {}) {
           await reconcilePetIntelligenceEligibility(db, lockedPet);
 
           const toComplete = [];
-          if (isRecurringParasitePrevention(healthEntries)) {
+          if (hasCurrentRecurringCare(healthEntries, S1_CARE_FAMILY)) {
             toComplete.push(buildS1DedupeKey(lockedPet.id));
           }
           if (toComplete.length) {
