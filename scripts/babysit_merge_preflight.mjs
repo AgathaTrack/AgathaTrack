@@ -44,6 +44,7 @@ import {
 } from './lib/babysit_merge_preflight_lib.js';
 import {
   behindCountFromCompare,
+  evaluateDeliveryMergeGuard,
   evaluateMergeRecheck,
   summarizeCiRollup,
 } from './lib/babysit_merge_recheck_lib.js';
@@ -299,6 +300,22 @@ function sleepMs(ms) {
  * Gate evaluation in order: remote gates (no local work), then the base-branch decision.
  * `behindBase` is queried only when every remote gate passes. `force` keeps its existing meaning.
  */
+function pipelineDeliveryMergeBlock(pr, { waitLaunch = true } = {}) {
+  const issueNumber = primaryRefsIssue(pr);
+  if (!issueNumber) {
+    return null;
+  }
+  const run = runPipelineDeliveryGuardSync({
+    operation: 'merge',
+    issueNumber,
+    role: 'babysit-worker',
+    prNumber: pr.number,
+    waitLaunch,
+    repoRoot,
+  });
+  return mapGuardExitToMergeBlock(run.status);
+}
+
 function evaluateFor(state, force) {
   const input = {
     prNumber: state.pr.number,
@@ -317,8 +334,15 @@ function evaluateFor(state, force) {
   }
   const behindBase = behindCountRemote(state.pr.baseRefName, state.pr.headRefName) > 0;
   const behind = evaluateBehindBase({ ...input, behindBase });
+  const evaluation = behind || { allowed: true, exitCode: 0, reason: 'clear', action: 'merge' };
+  if (evaluation.allowed) {
+    const deliveryBlock = pipelineDeliveryMergeBlock(state.pr);
+    if (deliveryBlock) {
+      return { evaluation: deliveryBlock, behindBase };
+    }
+  }
   return {
-    evaluation: behind || { allowed: true, exitCode: 0, reason: 'clear', action: 'merge' },
+    evaluation,
     behindBase,
   };
 }
@@ -329,7 +353,7 @@ function loadContext(prRef) {
     'view',
     String(prRef),
     '--json',
-    'number,url,baseRefName,headRefName,labels,updatedAt,mergeable,statusCheckRollup',
+    'number,url,baseRefName,headRefName,labels,updatedAt,mergeable,statusCheckRollup,body,title',
   ]);
   const baseBranch = pr.baseRefName;
   const openPrs = listOpenPrsOnBase(baseBranch);
@@ -568,8 +592,56 @@ function runRecheck(opts) {
     'view',
     prNumber,
     '--json',
-    'number,baseRefName,headRefName,state,isDraft,headRefOid,mergeable,labels',
+    'number,baseRefName,headRefName,state,isDraft,headRefOid,mergeable,labels,body,title',
   ]);
+  const deliveryGuard = evaluateDeliveryMergeGuard({
+    pr,
+    evaluateForIssue: (issueNumber) => {
+      const guard = spawnSync(
+        process.execPath,
+        [
+          path.join(repoRoot, 'scripts', 'pipeline_delivery_guard.js'),
+          '--operation',
+          'merge',
+          '--issue',
+          String(issueNumber),
+          '--role',
+          process.env.PIPELINE_DELIVERY_ROLE || 'babysit-worker',
+          '--pr',
+          String(pr.number),
+          '--json',
+        ],
+        { encoding: 'utf8', cwd: repoRoot },
+      );
+      if (guard.status !== 0) {
+        try {
+          return JSON.parse(guard.stdout || '{}');
+        } catch {
+          return { allowed: false, reason: 'delivery_guard_failed', row: 'delivery.guard.cli-failed' };
+        }
+      }
+      try {
+        return JSON.parse(guard.stdout || '{"allowed":true}');
+      } catch {
+        return { allowed: true };
+      }
+    },
+  });
+  if (!deliveryGuard.allowed) {
+    const payload = {
+      command: 'recheck',
+      pr: pr.number,
+      delivery_guard: deliveryGuard,
+    };
+    if (opts.json) {
+      console.log(JSON.stringify(payload, null, 2));
+    } else {
+      console.log(
+        `babysit_merge_preflight: recheck blocked ${deliveryGuard.reason} (PR #${pr.number})`,
+      );
+    }
+    process.exit(deliveryGuard.exitCode);
+  }
   const holders = listOpenPrsOnBase(pr.baseRefName);
   const decision = evaluateMergeRecheck({
     prNumber: pr.number,

@@ -44,7 +44,7 @@ Multi-phase body with **`Method: PR`** → engine sets **`Blocked=question`** (P
 
 ### Method `PR` — in-session driver (mandatory)
 
-Before `create_pr`, run `node scripts/check_duplicate_open_pr.js --issue <n> --head <branch> --base <base> --title "<title>"` (add `--integration-branch` when the head is the programme integration branch; `--force --reason` only when intentionally overriding). Exit `2` blocks opening a second PR into the same base.
+Before `create_pr`, run `node scripts/check_duplicate_open_pr.js --issue <n> --head <branch> --base <base> --title "<title>" --role delivery-worker` (add `--integration-branch` when the head is the programme integration branch; add `--wait-launch` for engine delivery workers; `--force` does not bypass Stage). Exit `2` blocks duplicate or ineligible delivery. Orchestrators must not pass `delivery-worker` to open a PR (PIPE-V2-D-CLOSE-003).
 
 Opening the delivery PR does **not** end the run. Read [babysit-plus/SKILL.md](../babysit-plus/SKILL.md) from disk (not the Skill tool — `disable-model-invocation: true`) and follow it through squash merge.
 

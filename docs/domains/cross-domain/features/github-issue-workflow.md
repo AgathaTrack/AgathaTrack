@@ -3,7 +3,7 @@ title: GitHub issue workflow (pipeline v2)
 domain: cross-domain
 feature_id: github-issue-workflow
 status: active
-last_updated: 2026-12-14
+last_updated: 2026-12-15
 related_prs: [2665, 2717, 2942, 3004]
 tags: [agent, pipeline, github]
 ---
@@ -27,6 +27,7 @@ Product behaviour and wire decisions for the v2 issue pipeline live in the agent
 | GITHUB-ISSUE-WORKFLOW-R-002 | `start-work` runs a claim preflight over existing issue records before any write. It refuses with exit `2` when a foreign live `v2:launch` or another session's fresh `v2:ship` lease exists. The caller's own launch may proceed; stale or completed launches do not hold the claim; `busy` alone does not block. A matching `--lease-id` identifies the caller's own ship lease but leaves the foreign-launch check in effect. `--force --reason "<text>"` bypasses the check and posts the reason on the issue before proceeding. CLI usage and claim order: [Labels (v2)](../../../agent-efficiency/github-issue-workflow-behaviour.md#labels-v2) | Live |
 | GITHUB-ISSUE-WORKFLOW-R-003 | Immediately before opening a delivery or light-plan PR, the duplicate open-PR guard (`scripts/check_duplicate_open_pr.js`) compares open PRs. On the same base it blocks with exit `2` when an existing PR's head branch has an `issue-<n>` or `issue_<n>` task ID, its title starts with `#<n>`, or normalized-title Jaccard similarity is at least `0.6`. Issue-reference overlap alone (for example `Refs #<n>`) warns with exit `0`. Across different bases, a matching task ID or issue reference warns with exit `0`. PRs whose head matches the proposed head or the supplied integration branch are skipped. `--force --reason "<text>"` bypasses blocking matches and prints the reason to stderr. Usage: [Labels (v2)](../../../agent-efficiency/github-issue-workflow-behaviour.md#labels-v2) | Live |
 | GITHUB-ISSUE-WORKFLOW-R-004 | Delivery close-out uses `finish-work --pr` (validated delivery), `finish-work --no-work` (validated closure), or `release-work` (session release). The CLI refuses before any mutation and never writes `Stage`. Hand-driven merged-but-unfinished issues raise `progress.merged-unfinished` without launching agents | Live |
+| GITHUB-ISSUE-WORKFLOW-R-005 | Cooperative delivery eligibility (`pipeline_delivery_guard.js`) enforces Stage and coarse actor rules at supported mutation points for v2-owned issues. Ship/delivery orchestrators must not implement or open delivery PRs; workers require engine launch evidence; premature merges cannot receive `v2:delivered` without a pre-merge delivery launch. Does not replace authenticated per-run authority (PR B) | Live |
 
 ## Decision log
 

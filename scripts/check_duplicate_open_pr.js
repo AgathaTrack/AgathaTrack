@@ -13,6 +13,7 @@ if (require.main === module) {
 }
 
 const fs = require('fs');
+const path = require('path');
 const { spawnSync } = require('child_process');
 const { parseFlags } = require('./lib/github_issue_workflow_lib');
 const { buildForceOverrideComment } = require('./lib/github_issue_workflow_claim');
@@ -71,6 +72,33 @@ function main() {
   }
   if (force && flags.reason) {
     process.stderr.write(`${buildForceOverrideComment(flags.reason)}\n`);
+  }
+
+  const repoRoot = path.resolve(__dirname, '..');
+  const guardArgs = [
+    path.join(__dirname, 'pipeline_delivery_guard.js'),
+    '--operation',
+    'implement',
+    '--issue',
+    String(taskId),
+    '--role',
+    flags.role || process.env.PIPELINE_DELIVERY_ROLE || 'delivery-worker',
+  ];
+  if (flags['wait-launch']) {
+    guardArgs.push('--wait-launch');
+  }
+  if (flags['mission-deliver-premature']) {
+    guardArgs.push('--mission-deliver-premature');
+  }
+  const guard = spawnSync(process.execPath, guardArgs, {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    env: process.env,
+  });
+  if (guard.status !== 0) {
+    const msg = (guard.stderr || guard.stdout || 'pipeline delivery guard refused implement').trim();
+    console.error(msg);
+    process.exit(guard.status === null ? 2 : guard.status);
   }
 
   const evaluation = evaluateDuplicateOpenPr({
