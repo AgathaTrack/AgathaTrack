@@ -22,3 +22,14 @@ describe('calendar age (R-035, D-029)', () => {
     expect(parseCalendarDate('2025-02-29')).toBeNull();
   });
 });
+
+describe('calendar age strictness (review fixes)', () => {
+  test('trailing garbage after a date is not a valid DOB', () => {
+    expect(ageMonthsAsOf('2025-01-01garbage', '2026-06-01')).toBeNull();
+    expect(parseCalendarDate('2025-01-01x')).toBeNull();
+  });
+
+  test('a full ISO timestamp is accepted', () => {
+    expect(ageMonthsAsOf('2025-01-01T00:00:00Z', '2026-06-01')).toBe(17);
+  });
+});

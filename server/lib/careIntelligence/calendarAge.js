@@ -5,7 +5,8 @@
  * and callers must treat unknown as not meeting any age threshold (D-029).
  */
 
-const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})/;
+// Accept only YYYY-MM-DD, optionally followed by a full ISO time part (T...).
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})(?:T[0-9:.+\-Z]+)?$/;
 
 /** @returns {{ y: number, m: number, d: number } | null} */
 export function parseCalendarDate(value) {

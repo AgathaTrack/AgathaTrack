@@ -44,3 +44,11 @@ describe('buildIntelligenceContext (01B)', () => {
     await expect(buildIntelligenceContext(fakeDb({ pet: dog }), 'p1', { rules: [], clock: 'today' })).rejects.toThrow(TypeError);
   });
 });
+
+describe('unknown rules fail closed (review fix)', () => {
+  test('a rule with no declared source map is rejected, not evaluated on partial facts', async () => {
+    await expect(
+      buildIntelligenceContext(fakeDb({ pet: dog }), 'p1', { rules: ['rhythm'], clock: new Date('2026-06-01') }),
+    ).rejects.toThrow(TypeError);
+  });
+});

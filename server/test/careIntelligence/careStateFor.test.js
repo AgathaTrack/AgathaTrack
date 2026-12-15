@@ -26,3 +26,16 @@ describe('careStateFor (01B, R-036)', () => {
     expect(careStateFor([{ care_family: 'other', status: 'active' }], F)).toBe('none');
   });
 });
+
+describe('one-off items and unknown rules (review fixes)', () => {
+  test('an active one-off row does not set active care', () => {
+    expect(careStateFor([{ care_family: F, status: 'active', frequency: 'once' }], F)).toBe('none');
+  });
+
+  test('a recurring row still wins over a one-off row', () => {
+    expect(careStateFor([
+      { care_family: F, status: 'active', frequency: 'once' },
+      { care_family: F, status: 'paused', frequency: 'monthly' },
+    ], F)).toBe('paused');
+  });
+});

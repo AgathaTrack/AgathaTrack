@@ -52,8 +52,8 @@ async function loadEligiblePets(pool, {
   return result.rows;
 }
 
-async function loadHealthEntries(pool, petId) {
-  const result = await pool.query(
+async function loadHealthEntries(db, petId) {
+  const result = await db.query(
     `SELECT care_family, frequency, care_source, status
      FROM care_items WHERE pet_id = $1`,
     [petId],
@@ -61,8 +61,8 @@ async function loadHealthEntries(pool, petId) {
   return result.rows;
 }
 
-async function loadWeightEntries(pool, petId) {
-  const result = await pool.query(
+async function loadWeightEntries(db, petId) {
+  const result = await db.query(
     `SELECT weight, unit, date, created_at FROM weight_entries
      WHERE pet_id = $1
      ORDER BY date DESC, created_at DESC
@@ -99,13 +99,14 @@ export async function runSuggestionGeneration(pool, options = {}) {
     stats.pets += pets.length;
 
     for (const pet of pets) {
-      const healthEntries = await loadHealthEntries(pool, pet.id);
-      const weightEntries = await loadWeightEntries(pool, pet.id);
-
       const { result: generationResult } = await runWithLockedPet(
         pool,
         pet.id,
         async (db, lockedPet) => {
+          // Read the family facts under the pet lock, so completion and
+          // evaluation share one locked snapshot (review fix).
+          const healthEntries = await loadHealthEntries(db, pet.id);
+          const weightEntries = await loadWeightEntries(db, pet.id);
           await reconcilePetIntelligenceEligibility(db, lockedPet);
 
           const toComplete = [];
