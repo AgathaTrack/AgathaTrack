@@ -6,70 +6,58 @@ import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 import '../care_calendar_multi_pet_loader.dart'
     show careCalendarMultiPetProvider, careCalendarPetScopeKey;
+import 'package:pet_profile_app/core/utils/calendar_date.dart';
+import '../../domain/care_calendar_navigation.dart';
+import 'care_calendar_mode_toggle.dart';
 import 'care_calendar_surface.dart';
+import 'care_hub_view_mode.dart';
 
-enum CareHubViewMode { agenda, calendar }
+export 'care_hub_view_mode.dart';
 
-/// Agenda + calendar toggle beside the dashboard care block (D-CAL-001).
-class CareCalendarHubSection extends ConsumerStatefulWidget {
+/// Agenda body or multi-pet calendar for the care block (D-CAL-001).
+class CareCalendarHubSection extends ConsumerWidget {
   const CareCalendarHubSection({
     super.key,
     required this.pets,
     required this.agenda,
-    this.initialMode = CareHubViewMode.agenda,
+    required this.mode,
+    required this.onModeChanged,
+    this.showModeToggle = true,
+    this.modeToggleFullWidth = true,
   });
 
   final List<Pet> pets;
   final Widget agenda;
-  final CareHubViewMode initialMode;
+  final CareHubViewMode mode;
+  final ValueChanged<CareHubViewMode> onModeChanged;
+  final bool showModeToggle;
+  final bool modeToggleFullWidth;
 
   @override
-  ConsumerState<CareCalendarHubSection> createState() =>
-      _CareCalendarHubSectionState();
-}
-
-class _CareCalendarHubSectionState
-    extends ConsumerState<CareCalendarHubSection> {
-  late CareHubViewMode _mode = widget.initialMode;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context)!;
-    final livePets = widget.pets.where((p) => !p.passedAway).toList();
+    final livePets = pets.where((p) => !p.passedAway).toList();
     final scopeKey = careCalendarPetScopeKey(
       livePets.map((p) => (id: p.id, name: p.name)).toList(growable: false),
     );
     final calendarState =
-        _mode == CareHubViewMode.calendar && livePets.isNotEmpty
+        mode == CareHubViewMode.calendar && livePets.isNotEmpty
         ? ref.watch(careCalendarMultiPetProvider(scopeKey))
         : null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          container: true,
-          identifier: 'care_calendar_mode_toggle',
-          child: SegmentedButton<CareHubViewMode>(
-            segments: [
-              ButtonSegment(
-                value: CareHubViewMode.agenda,
-                label: Text(l.careCalendarAgendaTab),
-              ),
-              ButtonSegment(
-                value: CareHubViewMode.calendar,
-                label: Text(l.careCalendarCalendarTab),
-              ),
-            ],
-            selected: {_mode},
-            onSelectionChanged: (set) {
-              setState(() => _mode = set.first);
-            },
+        if (showModeToggle) ...[
+          CareCalendarModeToggle(
+            mode: mode,
+            onModeChanged: onModeChanged,
+            fullWidth: modeToggleFullWidth,
           ),
-        ),
-        const SizedBox(height: 12),
-        if (_mode == CareHubViewMode.agenda)
-          widget.agenda
+          const SizedBox(height: 12),
+        ],
+        if (mode == CareHubViewMode.agenda)
+          agenda
         else if (livePets.isEmpty)
           Text(l.careCalendarEmptyMonthBody)
         else if (calendarState != null && calendarState.loadError != null)
@@ -89,6 +77,14 @@ class _CareCalendarHubSectionState
           CareCalendarMultiPetSurface(
             month: calendarState.month,
             rows: calendarState.perPet,
+            accountTodayIso: calendarState.accountTodayIso,
+            canGoNextMonth: careCalendarCanGoToNextMonth(
+              visibleMonth: calendarState.month,
+              accountTodayIso:
+                  calendarState.accountTodayIso ??
+                  toCalendarDateString(DateTime.now()) ??
+                  '',
+            ),
             onPreviousMonth: () {
               final prev = DateTime(
                 calendarState.month.year,

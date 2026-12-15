@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import 'package:pet_profile_app/core/router/shell_return_navigation.dart';
+import 'package:pet_profile_app/core/theme/app_color_tokens.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
+import 'package:pet_profile_app/core/utils/calendar_date.dart';
 import '../../domain/entities/care_calendar.dart';
 import 'care_calendar_day_sheet.dart';
 
@@ -14,6 +16,7 @@ class CareCalendarMonthGrid extends StatelessWidget {
     required this.itemsByDate,
     required this.overlayByDay,
     this.asOfByPetId = const {},
+    this.accountToday,
   });
 
   final String petId;
@@ -21,6 +24,7 @@ class CareCalendarMonthGrid extends StatelessWidget {
   final Map<String, List<CareCalendarItem>> itemsByDate;
   final Map<String, List<CareCalendarDayAbsenceOverlay>> overlayByDay;
   final Map<String, DateTime> asOfByPetId;
+  final DateTime? accountToday;
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +42,7 @@ class CareCalendarMonthGrid extends StatelessWidget {
       petId: petId,
       overlayByDay: overlayByDay,
       asOfByPetId: asOfByPetId,
+      accountToday: accountToday,
     );
   }
 }
@@ -50,6 +55,7 @@ class CareCalendarMonthGridMarkers extends StatelessWidget {
     this.petId,
     this.overlayByDay = const {},
     this.asOfByPetId = const {},
+    this.accountToday,
   });
 
   final DateTime month;
@@ -61,6 +67,7 @@ class CareCalendarMonthGridMarkers extends StatelessWidget {
   final String? petId;
   final Map<String, List<CareCalendarDayAbsenceOverlay>> overlayByDay;
   final Map<String, DateTime> asOfByPetId;
+  final DateTime? accountToday;
 
   @override
   Widget build(BuildContext context) {
@@ -104,6 +111,8 @@ class CareCalendarMonthGridMarkers extends StatelessWidget {
                         const [],
                     petId: petId,
                     asOfByPetId: asOfByPetId,
+                    accountToday: accountToday,
+                    visibleMonth: month,
                   ),
                 ),
             ],
@@ -121,6 +130,8 @@ class CareCalendarDayCell extends StatelessWidget {
     required this.absenceOverlays,
     this.petId,
     this.asOfByPetId = const {},
+    this.accountToday,
+    this.visibleMonth,
   });
 
   final DateTime date;
@@ -128,11 +139,19 @@ class CareCalendarDayCell extends StatelessWidget {
   final List<CareCalendarDayAbsenceOverlay> absenceOverlays;
   final String? petId;
   final Map<String, DateTime> asOfByPetId;
+  final DateTime? accountToday;
+  final DateTime? visibleMonth;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final iso = DateFormat('yyyy-MM-dd').format(date);
+    final inVisibleMonth =
+        visibleMonth == null ||
+        (date.year == visibleMonth!.year && date.month == visibleMonth!.month);
+    final isAccountToday =
+        accountToday != null &&
+        calendarDateOnly(date) == calendarDateOnly(accountToday!);
     final count = markers.length;
     final hasAbsenceOverlay = absenceOverlays.isNotEmpty;
     final hasProjectedOnly =
@@ -166,14 +185,15 @@ class CareCalendarDayCell extends StatelessWidget {
                   : null)
             : () => _onTap(context, iso, markers),
         child: DecoratedBox(
-          decoration: hasAbsenceOverlay
-              ? BoxDecoration(
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
-                  borderRadius: BorderRadius.circular(6),
-                )
-              : const BoxDecoration(),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(6),
+            color: hasAbsenceOverlay
+                ? Theme.of(context).colorScheme.surfaceContainerHighest
+                    .withValues(alpha: 0.55)
+                : isAccountToday && inVisibleMonth
+                ? AppColorTokens.petCareCarePrimary.withValues(alpha: 0.12)
+                : null,
+          ),
           child: SizedBox(
             height: 48,
             child: Padding(
