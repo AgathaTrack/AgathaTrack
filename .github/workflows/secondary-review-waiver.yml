@@ -22,6 +22,7 @@ permissions:
 
 jobs:
   waive:
+    if: github.ref == 'refs/heads/main'
     name: secondary-review-waiver
     runs-on: ubuntu-latest
     environment: secondary-review-waiver
@@ -49,6 +50,7 @@ jobs:
             head_sha: process.env.HEAD_SHA,
             expires_at: process.env.EXPIRES_AT,
             reason: process.env.REASON,
+            waiver_run_id: String(process.env.GITHUB_RUN_ID || ''),
           };
           const marker = `<!-- secondary-review-waiver:v1:${JSON.stringify(payload)} -->`;
           const body = `${marker}\n**Secondary review waiver** recorded for head \`${process.env.HEAD_SHA.slice(0, 12)}\` until ${process.env.EXPIRES_AT}.`;

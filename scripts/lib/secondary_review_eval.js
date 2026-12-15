@@ -83,7 +83,11 @@ function evaluateSecondaryGate({
   const allowClaudeFallback =
     providerSignal && isProviderUnavailableClassification(providerSignal.classification);
   if (allowClaudeFallback) {
-    const claude = assessClaudeCoverage({ headSha, reviews });
+    const claude = assessClaudeCoverage({
+      headSha,
+      reviews,
+      prAuthorLogin: pull?.user?.login || '',
+    });
     secondary.claude = claude;
     if (claude.blocked) {
       return { pass: false, exitCode: 5, secondary: { ...secondary, state: 'blocked', reason: claude.reason } };

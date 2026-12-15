@@ -49,6 +49,7 @@ tags: [babysit, reviews]
 | SECONDARY-CODE-REVIEW-D-009 | Claude fallback via `secondary-review-claude.yml` + structured summary marker only | In delivery |
 | SECONDARY-CODE-REVIEW-D-010 | Waivers only through `secondary-review-waiver.yml` environment | In delivery |
 | SECONDARY-CODE-REVIEW-D-011 | Rebase policy: re-request with `maxReviewRounds`; patch-id deferred | Live |
+| SECONDARY-CODE-REVIEW-D-012 | Pre-activation hardening: waiver markers require successful `secondary-review-waiver.yml` run id; workflows `main`-only; relay gated when committed mode off | In delivery |
 
 ## Evidence
 
