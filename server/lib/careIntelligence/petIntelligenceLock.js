@@ -62,22 +62,7 @@ export function petIntelligenceAdvisoryKey(petId) {
  * @returns {Promise<{ pet: Record<string, unknown> | null, result: T | null }>}
  */
 export async function withPetIntelligenceWriter(db, petId, fn) {
-  const isPool = typeof db.connect === 'function' && typeof db.totalCount === 'number';
-  if (!isPool) {
-    return runLockedPetWriter(db, petId, fn);
-  }
-  const client = await db.connect();
-  try {
-    await client.query('BEGIN');
-    const out = await runLockedPetWriter(client, petId, fn);
-    await client.query('COMMIT');
-    return out;
-  } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
-    throw err;
-  } finally {
-    client.release();
-  }
+  return withTransaction(db, (client) => runLockedPetWriter(client, petId, fn));
 }
 
 async function runLockedPetWriter(client, petId, fn) {
