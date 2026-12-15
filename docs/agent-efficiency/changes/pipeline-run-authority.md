@@ -11,9 +11,9 @@ tags: [agent-efficiency, pipeline-v2, security, delivery, merge-gates]
 
 # Pipeline run authority — per-run delivery authority (PR B design)
 
-> **Proposal, draft 3 with final amendment (2026-12-15), for owner review.** This document changes no behaviour and no canonical
-> text. It is Phase 1 of PR B in the pipeline-integrity programme. Implementation (Phase 2) waits for PR A to
-> merge and for the owner to decide the questions in §9.
+> **Proposal, draft 3 with final amendment (2026-12-15). Owner decisions D1–D9 recorded 2026-12-15 (§9).** This
+> document changes no behaviour and no canonical text. It is Phase 1 of PR B in the pipeline-integrity programme.
+> Implementation (Phase 2) starts only after PR A has merged and this design is reconciled with it.
 >
 > **Incident provenance:** issue #2997 and PR #3017 (an owner-started `/ship-issue` orchestrator implemented
 > and merged delivery work while the issue was In analysis). Related: doorbell launch-race fix #3042 (merged,
@@ -574,19 +574,22 @@ The separation between Stage eligibility (PR A) and run authority (PR B); shared
 type; reuse of the launch lifecycle; publicly verifiable evidence; purpose-restricted operations; exact-head
 attestation; shadow-mode rollout; owner approval before any merge-gate change; a documentation-only PR.
 
-## 9. Decisions for the owner
+## 9. Owner decisions (recorded)
 
-| # | Decision | Recommendation |
+Recorded by the owner on 2026-12-15 in a PR comment on #3048 (comment `7719437907`, on head `000616b`).
+Implementation (B-2 onward) starts only after PR A (#3047) has merged and this design is reconciled with it.
+
+| # | Decision | Owner record |
 |---|---|---|
-| D1 | Per-run Ed25519 signatures as the authority mechanism, replacing the hash chain | Yes |
-| D2 | Owner-started sessions get **no** delivery authority on v2-owned issues. Owner authority stays explicit: adoption (§6.5), revocation and owner PRs | Yes |
-| D3 | Merge enforcement model: M1 controller + just-in-time required status (with reconciler and auto-merge disarmed), M1b trusted merge principal via a ruleset restriction, M2 event-updated status with native auto-merge, or M3 merge queue | M1 for the rollout, added to the `main` ruleset only after shadow mode (a CI-gate change). Prefer M1b if Phase 2 confirms it is feasible |
-| D4 | Provider attestation (Cursor API) as a merge dependency | No; optional supporting evidence only |
-| D5 | Heads made by named Actions workflows count as attested under the §6.5 merge rule, and keep the parent head's merge request | Yes, limited to named workflows and verified merges |
-| D6 | Acceptance criteria to move from shadow to enforcement | As in §6.8, including the regression cases added in the final amendment (§7); the owner sets N |
-| D7 | Engine-only Project fields: `Run authority` per issue and `Pipeline binding` per PR | Yes; a protected ref as fallback |
-| D8 | One exclusive grant per issue, with no concurrent or delegated authority | Yes; revisit only if a real need appears |
-| D9 | Disguised standalone agent PRs (R5). Options: unlinked agent PRs stay unrestricted; owner authorisation for every standalone agent PR; or explicit standalone task grants | Unrestricted **only as a temporary exception** during rollout. PR C must choose between owner authorisation and standalone task grants (the latter is the likely fit) |
+| D1 | Per-run Ed25519 signatures as the authority mechanism, replacing the hash chain | Approved |
+| D2 | Owner-started sessions get **no** delivery authority on v2-owned issues. Owner authority stays explicit: adoption (§6.5), revocation and owner PRs | Approved |
+| D3 | Merge enforcement: M1 controller + just-in-time required status (reconciler, auto-merge disarmed); M1b trusted merge principal via a ruleset restriction | Approved: M1 for the rollout; prefer M1b if Phase 2 confirms it is feasible. The ruleset change needs a **separate owner go-ahead** after shadow mode |
+| D4 | Provider attestation (Cursor API) | Approved: optional supporting evidence, never a merge dependency |
+| D5 | Heads made by named Actions workflows | Approved: attested only under the §6.5 verified-merge rule |
+| D6 | Shadow-to-enforcement acceptance criteria | Approved: §6.8 including the final-amendment regression cases (§7). **N (minimum runs per route) is still open**: the comment left the placeholder unfilled; the owner sets it before the shadow exit |
+| D7 | Engine-only Project fields: `Run authority` per issue and `Pipeline binding` per PR | Approved |
+| D8 | One exclusive grant per issue, no concurrent or delegated authority | Approved |
+| D9 | Disguised standalone agent PRs (R5) | Approved as a **temporary exception only**; PR C must resolve it (owner authorisation or standalone task grants) |
 
 ## 10. Phase 2 discovery (before B-3)
 
@@ -606,7 +609,7 @@ attestation; shadow-mode rollout; owner approval before any merge-gate change; a
 
 ## 11. Delivery plan
 
-- **PR B-1 (this document):** proposal only. It merges after the owner has recorded D1–D9.
+- **PR B-1 (this document):** proposal only. D1–D9 are recorded (§9); it can merge.
 - **PR B-2:** key transport check, keys, the `Run authority` and `Pipeline binding` fields, grant trail records, claims, verifiers, classifier and shadow
   logging. Plugs into PR A's `findWorkerAuthority`.
 - **PR B-3:** enforcement in the CLIs, the merge controller, hand-off from the babysit paths and the
