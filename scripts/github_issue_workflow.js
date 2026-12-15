@@ -49,7 +49,7 @@ function usage() {
   node scripts/github_issue_workflow.js start-work --issue <n> [--body text | --body-file path]
     [--lease-id <id>] [--force --reason "<text>"]
   node scripts/github_issue_workflow.js finish-work --issue <n>
-    [--pr <merged-pr> | --no-work --reason "<text>"] [--by <login>] [--dry-run]
+    [--pr <merged-pr> | --no-work --reason "<text>"] [--force --reason "<text>"] [--by <login>] [--dry-run]
   node scripts/github_issue_workflow.js release-work --issue <n> [--reason "<text>"] [--by <login>] [--dry-run]
   node scripts/github_issue_workflow.js clear-queued --issue <n>
   node scripts/github_issue_workflow.js add-label --issue <n> --label <name> [--label <name> ...]
@@ -223,9 +223,6 @@ async function main() {
         process.exit(2);
       }
       const client = makeWorkflowClient();
-      if (parsed.force) {
-        await postIssueComment(parsed.issueNumber, buildForceOverrideComment(parsed.reason));
-      }
       const result = await finishWork({
         issueNumber: parsed.issueNumber,
         prNumber: parsed.prNumber,

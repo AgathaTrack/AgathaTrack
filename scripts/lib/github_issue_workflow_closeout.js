@@ -8,6 +8,7 @@ const { prLinksIssue } = require('./list_linked_prs');
 const { findOpenLinkedPrsStrict, LinkedPrVerificationError } = require('./strict_open_linked_prs');
 const { editIssueLabels } = require('./github_issue_workflow_labels');
 const {
+  buildForceOverrideComment,
   callerContextFromEnv,
   evaluateCloseOutClaim,
 } = require('./github_issue_workflow_claim');
@@ -137,6 +138,9 @@ async function finishWorkCore({
   now = Date.now(),
   caller = callerContextFromEnv(),
 }) {
+  if (force && !String(reason || '').trim()) {
+    return refusal('finish-work-refused', 'finish-work refused: --force requires --reason');
+  }
   const workflowConfig = config || loadConfig();
   const facts = await factsLoader({ client, issueNumber, config: workflowConfig });
   const gate = evaluateIssueGate(facts);
@@ -285,12 +289,15 @@ async function finishWorkCore({
     markerKind = 'no-work';
   }
 
+  // The override marker is posted only once every check has passed, and never on a dry run (#3046 review).
+  const forceComment = force ? buildForceOverrideComment(reason) : null;
   const plan = {
     ok: true,
     dryRun,
     issueNumber,
     stage: facts.stage,
     markerKind,
+    wouldPostForceComment: forceComment,
     wouldPostComment: commentPlan,
     wouldRemoveLabels: ['busy', 'queued'],
     wouldUnassignCaller: facts.assignees.includes(me.login),
@@ -300,6 +307,8 @@ async function finishWorkCore({
   if (dryRun) {
     return plan;
   }
+
+  const forceResult = forceComment ? await postComment(issueNumber, forceComment) : { skipped: true };
 
   let commentResult = { skipped: true };
   if (commentPlan && !skipComment) {
@@ -327,6 +336,7 @@ async function finishWorkCore({
   return {
     ok: true,
     markerKind,
+    forceComment: forceResult,
     comment: commentResult,
     labels: labelResult,
     assignees: assignResult,
