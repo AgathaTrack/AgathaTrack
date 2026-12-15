@@ -1,9 +1,14 @@
 'use strict';
 
+const { execFileSync } = require('child_process');
 const { getSecondaryReviewConfig } = require('./secondary_review_config');
 
 const CLAUDE_SECONDARY_MARKER = '<!-- claude-secondary-review:v1 -->';
 const STRUCTURED_PREFIX = '<!-- claude-secondary-summary:v1:';
+const CLAUDE_ATTESTATION_PREFIX = '<!-- secondary-review-claude-attest:v1:';
+const CLAUDE_ATTESTATION_AUTHOR = 'github-actions[bot]';
+const CLAUDE_WORKFLOW_PATH = '.github/workflows/secondary-review-claude.yml';
+const SHA40 = /^[0-9a-f]{40}$/i;
 
 function buildClaudeReviewPrompt({ repoSlug, prNumber, headSha }) {
   const config = getSecondaryReviewConfig();
@@ -59,9 +64,90 @@ function parseClaudeStructuredSummary(body) {
   }
 }
 
-function assessClaudeCoverage({ headSha, reviews = [], prAuthorLogin = '' }) {
+function loginOf(entry) {
+  return entry?.user?.login || '';
+}
+
+function parseClaudeAttestation(issueComments) {
+  for (let i = (issueComments || []).length - 1; i >= 0; i -= 1) {
+    const comment = issueComments[i];
+    if (loginOf(comment) !== CLAUDE_ATTESTATION_AUTHOR) continue;
+    const body = String(comment.body || '');
+    const start = body.indexOf(CLAUDE_ATTESTATION_PREFIX);
+    if (start === -1) continue;
+    const end = body.indexOf(' -->', start);
+    if (end === -1) continue;
+    try {
+      return JSON.parse(body.slice(start + CLAUDE_ATTESTATION_PREFIX.length, end).trim());
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function attestationCoversHead(attestation, headSha, prNumber) {
+  if (!attestation || attestation.approved !== true) return false;
+  if (!/^\d+$/.test(String(attestation.claude_run_id || ''))) return false;
+  if (!SHA40.test(String(attestation.head_sha || '')) || !SHA40.test(String(headSha || ''))) return false;
+  if (String(attestation.head_sha).toLowerCase() !== String(headSha).toLowerCase()) return false;
+  if (prNumber != null && prNumber !== '') {
+    const expected = Number(prNumber);
+    const actual = Number(attestation.pr_number);
+    if (!Number.isFinite(expected) || expected <= 0 || actual !== expected) return false;
+  }
+  return true;
+}
+
+function verifyClaudeWorkflowRun(attestation, env = process.env) {
+  if (env.CLAUDE_WORKFLOW_VERIFY_STUB === 'success') return true;
+  if (env.CLAUDE_WORKFLOW_VERIFY_STUB === 'fail') return false;
+  const runId = String(attestation?.claude_run_id || '').trim();
+  if (!/^\d+$/.test(runId)) return false;
+  const repo = env.GITHUB_REPOSITORY;
+  const token = env.GH_TOKEN || env.GITHUB_TOKEN;
+  if (!repo || !token) return false;
+  try {
+    const raw = execFileSync(
+      'gh',
+      ['api', `repos/${repo}/actions/runs/${runId}`, '--jq', '{path,conclusion,event,head_branch}'],
+      { encoding: 'utf8', env: { ...process.env, GH_TOKEN: token } },
+    );
+    const run = JSON.parse(raw);
+    if (run.path !== CLAUDE_WORKFLOW_PATH) return false;
+    if (run.conclusion !== 'success') return false;
+    if (run.event !== 'workflow_dispatch') return false;
+    if (run.head_branch !== 'main') return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function hasValidClaudeSecondaryReviewAtHead({ headSha, reviews = [] }) {
+  const head = String(headSha || '').toLowerCase();
+  for (const review of reviews) {
+    if (review?.user?.login !== 'pawpet-claude') continue;
+    const body = review.body || '';
+    if (!body.includes(CLAUDE_SECONDARY_MARKER)) continue;
+    if (String(review.commit_id || '').toLowerCase() !== head) continue;
+    const structured = parseClaudeStructuredSummary(body);
+    if (structured.ok) return true;
+  }
+  return false;
+}
+
+function assessClaudeCoverage({
+  headSha,
+  prNumber,
+  reviews = [],
+  issueComments = [],
+  prAuthorLogin = '',
+  env = process.env,
+}) {
   const head = String(headSha || '').toLowerCase();
   const authorLogin = String(prAuthorLogin || '').toLowerCase();
+  const attestation = parseClaudeAttestation(issueComments);
   for (const review of reviews) {
     if (review?.user?.login !== 'pawpet-claude') continue;
     if (authorLogin && String(review.user.login || '').toLowerCase() === authorLogin) {
@@ -74,6 +160,17 @@ function assessClaudeCoverage({ headSha, reviews = [], prAuthorLogin = '' }) {
     if (!structured.ok) {
       return { covered: false, blocked: true, reason: structured.reason, reviewSha: head };
     }
+    if (
+      !attestationCoversHead(attestation, headSha, prNumber) ||
+      !verifyClaudeWorkflowRun(attestation, env)
+    ) {
+      return {
+        covered: false,
+        blocked: false,
+        reason: 'claude_attestation_missing_or_invalid',
+        reviewSha: head,
+      };
+    }
     return { covered: true, blocked: false, reason: 'claude_secondary_complete', reviewSha: head };
   }
   return { covered: false, blocked: false, reason: 'claude_uncovered', reviewSha: null };
@@ -82,8 +179,15 @@ function assessClaudeCoverage({ headSha, reviews = [], prAuthorLogin = '' }) {
 module.exports = {
   CLAUDE_SECONDARY_MARKER,
   STRUCTURED_PREFIX,
+  CLAUDE_ATTESTATION_PREFIX,
+  CLAUDE_ATTESTATION_AUTHOR,
+  CLAUDE_WORKFLOW_PATH,
   buildClaudeReviewPrompt,
   parseClaudeStructuredSummary,
+  parseClaudeAttestation,
+  attestationCoversHead,
+  verifyClaudeWorkflowRun,
   validateFindingsArray,
+  hasValidClaudeSecondaryReviewAtHead,
   assessClaudeCoverage,
 };

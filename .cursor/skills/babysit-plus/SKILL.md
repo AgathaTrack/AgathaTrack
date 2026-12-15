@@ -22,9 +22,9 @@ During `/execute-plan` (v1), use **/babysit-plus** for intermediate phase PRs an
 
 **Execute-plan v2:** After phase PR merge, return to the tick loop — not a routine babysit+ stop. See autonomous-pr-policy §Execute-plan (v2).
 
-## Session completion (user invoked babysit+ on this PR)
+## Session completion (authorized PR, or babysit+ invoked on it)
 
-When the task names **/babysit-plus** on a PR (not lightweight `/babysit` — that skill stops at merge-ready unless the user separately asks to merge):
+When the PR belongs to the current authorized task (the user asked for the change, or a handoff mechanism assigns it to you; `AGENTS.md` §Autonomy and merging), or the task names **/babysit-plus** on a PR (not lightweight `/babysit` — that skill stops at merge-ready unless the user separately asks to merge). Agent authorship alone is not authority:
 
 | Done | Not done |
 |------|----------|

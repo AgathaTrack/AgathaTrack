@@ -123,7 +123,7 @@ test('#3084 class: several references, title names #2981: #3083 gets no Stage, r
   assert.deepEqual(mutationsOf(calls), ['labels:2981', 'reopen:2981', 'stage:2981', 'comment:2981']);
   assert.ok(!calls.includes('stage:3083'), 'the contextual issue gets no Stage write');
   assert.equal(result.references.find((r) => r.number === 3083).outcome, 'reference_contextual');
-  assert.equal(saved[0].enqueuedBy, 'issue-2973,2981,2982,3083', 'UAT enqueue still attributes every reference');
+  assert.equal(saved[0].enqueuedBy, 'issue-2981', 'UAT enqueue attributes the delivering issue (#3092 candidates), not contextual references');
 });
 
 test('several references and a title naming none: fail closed, no lifecycle write, UAT enqueue kept', async (t) => {

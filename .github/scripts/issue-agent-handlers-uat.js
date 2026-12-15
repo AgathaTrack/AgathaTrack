@@ -8,7 +8,7 @@
  */
 const { upsertMarkerComment } = require('./github-project-lib');
 const { resolveCoordinationIssue } = require('../../scripts/lib/uat_queue_sync');
-const { ASSIGNEE, REFERENCE_KIND, isPlanControlIssue, ownedByV2Engine, stageIs, ioOr, parseUatTag, resolveLinkedReferences, deployContainsMergeCommit } = require('./issue-agent-handlers-shared');
+const { ASSIGNEE, REFERENCE_KIND, isPlanControlIssue, ownedByV2Engine, acceptsLegacyMergeUatTracking, stageIs, ioOr, parseUatTag, resolveLinkedReferences, deployContainsMergeCommit } = require('./issue-agent-handlers-shared');
 const { mergeBinding } = require('./issue-agent-handlers-binding');
 
 async function syncUatQueueDeployResult({
@@ -231,11 +231,17 @@ async function handleUatWorkflowResult({
   }
 
   const results = [...contextualResults];
+  const candidates = [];
   for (const issueNumber of issueNumbers) {
     const issue = await api.fetchIssue(owner, repo, issueNumber, token);
     if (ownedByV2Engine(issue)) {
       results.push({ issueNumber, status: 'skipped-v2-owned' });
       console.log(`Issue #${issueNumber}: owned by the v2 engine, UAT notify leaves it alone`);
+      continue;
+    }
+    if (!acceptsLegacyMergeUatTracking(issue)) {
+      results.push({ issueNumber, status: 'skipped-deferred-debt' });
+      console.log(`Issue #${issueNumber}: deferred debt without Delivery plan — UAT notify leaves it alone`);
       continue;
     }
     if (isPlanControlIssue(issue)) {
@@ -245,7 +251,33 @@ async function handleUatWorkflowResult({
       );
       continue;
     }
+    candidates.push({ issueNumber, issue });
+  }
 
+  if (candidates.length === 0) {
+    const coordinationIssueNumber = resolveCoordinationIssue(process.env.UAT_COORDINATION_ISSUE);
+    const coordinationNote = await postCoordinationIssueUatResult({
+      owner,
+      repo,
+      coordinationIssueNumber,
+      deployRef,
+      prNumber: parsed.prNumber,
+      conclusion,
+      workflowUrl,
+      gateFailureClass,
+      token,
+    });
+    return {
+      skipped: true,
+      reason: 'no eligible linked issues',
+      prNumber: parsed.prNumber,
+      queueSync,
+      coordinationNote,
+      results,
+    };
+  }
+
+  for (const { issueNumber } of candidates) {
     await api.reopenIssue(owner, repo, issueNumber, token);
 
     if (conclusion === 'success') {

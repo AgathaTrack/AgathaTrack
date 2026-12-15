@@ -321,7 +321,7 @@ test('multiple valid issues, title names one: only the titled issue is processed
   assert.equal(result.outcome, 'issue_processed');
   assert.deepEqual(mutationsOf(calls), ['labels:2800', 'reopen:2800', 'comment:2800']);
   assert.equal(result.references.find((r) => r.number === 2801).outcome, 'reference_contextual');
-  assert.equal(saved[0].enqueuedBy, 'issue-2800,2801');
+  assert.equal(saved[0].enqueuedBy, 'issue-2800', 'attribution lists the delivering issue only (#3092 candidates)');
 });
 
 test('a v2-owned valid issue is ineligible: no lifecycle write, no premature Stage', async (t) => {

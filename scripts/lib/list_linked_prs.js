@@ -7,6 +7,7 @@
 
 const { rest } = require('../../.github/scripts/github-project-lib');
 const { fetchAllPages } = require('../issue_pipeline_v2_comments');
+const { acceptsDeliveryPrLinkage } = require('./deferred_debt_delivery_linkage');
 
 const DELIVERED = 'v2:delivered';
 const DELIVERED_MARKER = /<!--\s*v2:delivered\b[^>]*\bpr=(\d+)\b/i;
@@ -236,8 +237,25 @@ async function listLinkedPrs({
   comments,
   stage,
   searchMemo,
+  issue,
 }) {
   const base = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+  let issueForLinkage = issue;
+  if (!issueForLinkage) {
+    issueForLinkage = await restFn('GET', `${base}/issues/${issueNumber}`, token);
+  }
+  if (issueForLinkage && !acceptsDeliveryPrLinkage(issueForLinkage)) {
+    const timeline = await fetchAllPages({ path: `${base}/issues/${issueNumber}/timeline`, token, restFn });
+    console.log(
+      JSON.stringify({
+        event: 'list_linked_prs_deferred_debt',
+        issue: issueNumber,
+        reason: 'contextual-ref-only',
+      }),
+    );
+    return { prs: [], busyReleasedAt: busyReleasedAtFromTimeline(timeline) };
+  }
+
   const timeline = await fetchAllPages({ path: `${base}/issues/${issueNumber}/timeline`, token, restFn });
   const busyReleasedAt = busyReleasedAtFromTimeline(timeline);
 

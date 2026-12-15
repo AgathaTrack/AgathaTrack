@@ -84,6 +84,7 @@ jobs:
             scripts/issue_pipeline_v2_duplicate_delivery.js
             scripts/issue_pipeline_v2_merged_unfinished_decide.js
             scripts/lib/delivery_dod.js
+            scripts/lib/deferred_debt_delivery_linkage.js
             scripts/lib/github_issue_workflow_markers.js
             scripts/lib/github_pulls_strict.js
             scripts/lib/list_linked_prs.js
