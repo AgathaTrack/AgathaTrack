@@ -98,20 +98,24 @@ Future<void> showCareCompactMoreActionsSheet(
     return PetListController().guardianShellPets(latest);
   }
 
+  final pageContext = context;
   return showModalBottomSheet<void>(
-    context: context,
+    context: pageContext,
     showDragHandle: true,
     isScrollControlled: true,
-    builder: (context) {
+    builder: (sheetContext) {
+      void dismissSheet() => Navigator.pop(sheetContext);
       return SafeArea(
         child: _CareCompactMoreActionsSheet(
+          pageContext: pageContext,
+          dismissSheet: dismissSheet,
           scope: scope,
           shellPets: shellPets,
           readShellPets: readShellPets,
           reportPetIds: reportPetIds,
           onNewCare: () {
-            Navigator.pop(context);
-            openNewCareFromCare(context, ref, scope: scope);
+            dismissSheet();
+            openNewCareFromCare(pageContext, ref, scope: scope);
           },
           title: l.careDockMoreActions,
           newCareLabel: l.careDockAddCare,
@@ -126,6 +130,8 @@ Future<void> showCareCompactMoreActionsSheet(
 
 class _CareCompactMoreActionsSheet extends ConsumerWidget {
   const _CareCompactMoreActionsSheet({
+    required this.pageContext,
+    required this.dismissSheet,
     required this.scope,
     required this.shellPets,
     required this.readShellPets,
@@ -138,6 +144,8 @@ class _CareCompactMoreActionsSheet extends ConsumerWidget {
     required this.printReportLabel,
   });
 
+  final BuildContext pageContext;
+  final VoidCallback dismissSheet;
   final CareScope scope;
   final List<Pet> shellPets;
   final List<Pet> Function() readShellPets;
@@ -169,9 +177,9 @@ class _CareCompactMoreActionsSheet extends ConsumerWidget {
           leading: const Icon(Icons.monitor_weight_outlined),
           title: Text(recordWeightLabel),
           onTap: () {
-            Navigator.pop(context);
+            dismissSheet();
             launchWeightEntryFromCare(
-              context,
+              pageContext,
               scope: scope,
               readShellPets: readShellPets,
             );
@@ -184,8 +192,8 @@ class _CareCompactMoreActionsSheet extends ConsumerWidget {
             leading: const Icon(Icons.picture_as_pdf_outlined),
             title: Text(shareReportLabel),
             onTap: () {
-              Navigator.pop(context);
-              _launchReport(ref, context, share: true);
+              dismissSheet();
+              _launchReport(ref, pageContext, share: true);
             },
           ),
           ListTile(
@@ -193,8 +201,8 @@ class _CareCompactMoreActionsSheet extends ConsumerWidget {
             leading: const Icon(Icons.print_outlined),
             title: Text(printReportLabel),
             onTap: () {
-              Navigator.pop(context);
-              _launchReport(ref, context, share: false);
+              dismissSheet();
+              _launchReport(ref, pageContext, share: false);
             },
           ),
         ],
