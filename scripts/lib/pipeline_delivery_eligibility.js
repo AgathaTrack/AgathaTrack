@@ -358,6 +358,8 @@ function evaluateDeliveryEligibility(input) {
         engineLogins: input.engineLogins,
         mergedAt: input.pull.merged_at || input.mergedAt,
         issueNumber: input.issueNumber,
+        labels: input.labels,
+        ownerAssignee: input.ownerAssignee,
       });
       if (classification === 'confirmed-premature') {
         return {

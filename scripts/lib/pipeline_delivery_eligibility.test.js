@@ -116,6 +116,28 @@ test('launch-pending returns exit launch_pending for worker implement', () => {
   assert.equal(d.reason, 'launch-pending');
 });
 
+test('ship-issue owner adoption comment makes owner-orchestrated closeout eligible', () => {
+  const mergedAt = '2026-12-14T20:22:00Z';
+  assert.equal(
+    classifyMergeCloseoutEligibility({
+      comments: [
+        comment(
+          1,
+          'KanopeeKa',
+          mergedAt,
+          'Option 1 for closure:\n(1) engine adoption comment + tick to post v2:delivered / move In Main;',
+        ),
+      ],
+      engineLogins: ENGINE,
+      mergedAt,
+      issueNumber: 3096,
+      labels: ['ship-issue', 'delivery-issue'],
+      ownerAssignee: 'KanopeeKa',
+    }),
+    'confirmed-eligible',
+  );
+});
+
 test('premature merge closeout refused without delivery launch before merge', () => {
   const mergedAt = '2026-12-14T20:22:00Z';
   assert.equal(

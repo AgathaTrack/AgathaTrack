@@ -249,6 +249,7 @@ async function finishWorkCore({
         scopeLabel: auth.scopeLabel,
         scopeReadable: auth.scopeReadable,
         env: process.env,
+        ownerAssignee: workflowConfig.limits?.ownerAssignee,
       });
       if (!closeDecision.allowed) {
         return refusal('finish-work-refused', `finish-work refused: ${closeDecision.reason}`, {
