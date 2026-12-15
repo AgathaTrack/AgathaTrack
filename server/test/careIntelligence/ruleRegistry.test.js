@@ -2,7 +2,7 @@ import {
   RULE_REGISTRY,
   validateRuleRegistryEntry,
   getRuleById,
-  FRESHNESS_TTL,
+  FRESHNESS_TTL_PRESETS,
 } from '../../lib/careIntelligence/ruleRegistry.js';
 
 const EXPECTED_RULE_IDS = [
@@ -77,9 +77,10 @@ describe('care intelligence rule registry (01A inventory)', () => {
     for (const entry of RULE_REGISTRY) {
       expect(entry.freshnessTtl).toBe(expected[entry.ruleId]);
     }
-    expect(FRESHNESS_TTL.safeguard).toBe('PT6H');
-    const bad = validateRuleRegistryEntry({ ...RULE_REGISTRY[0], freshnessTtl: null });
-    expect(bad.ok).toBe(false);
+    expect(FRESHNESS_TTL_PRESETS.safeguard).toBe('PT6H');
+    for (const ttl of [null, 'PT0M', 'P0D', 'P1W']) {
+      expect(validateRuleRegistryEntry({ ...RULE_REGISTRY[0], freshnessTtl: ttl }).ok).toBe(false);
+    }
   });
 
   test('shipped S6 projection: rhythm rules project to the inbox', () => {
@@ -104,5 +105,19 @@ describe('care intelligence rule registry (01A inventory)', () => {
       const plansVaccinationTrigger = rule.triggersPlanned.some((t) => t.startsWith('vaccination_record_write'));
       expect(plansVaccinationTrigger).toBe(ruleId === 'welfare.vaccination');
     }
+  });
+
+  test('date of birth is a source only on age-gated rules', () => {
+    for (const entry of RULE_REGISTRY) {
+      const hasDob = entry.sources.some((s) => s.id === 'pets.date_of_birth');
+      expect(hasDob).toBe(entry.minAgeMonthsShipped > 0);
+    }
+  });
+
+  test('shared registry values are frozen', () => {
+    const rule = getRuleById('routine.dental_review');
+    expect(Object.isFrozen(rule.surfaces)).toBe(true);
+    expect(Object.isFrozen(rule.triggersShipped)).toBe(true);
+    expect(Object.isFrozen(rule.sources[0])).toBe(true);
   });
 });

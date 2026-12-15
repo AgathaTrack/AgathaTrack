@@ -9,27 +9,30 @@ const REGISTRY_ENGINE_VERSION = '1.0.0';
 const REGISTRY_KNOWLEDGE_VERSION = '1.0.0';
 
 /**
- * Per-family freshness TTLs (ISO 8601 durations, days/hours/minutes subset), CARE-INTELLIGENCE-R-033; owner-approved in D-027.
+ * Freshness TTL presets (ISO 8601 durations, days/hours/minutes subset), CARE-INTELLIGENCE-R-033; owner-approved in D-027.
+ * Presets group rules by evaluation cadence and are NOT keyed by `family`: consumers read `entry.freshnessTtl`.
  * Max staleness of stored intelligence at read once `ensureFresh` (01C) replaces evaluate-on-read.
  * Until 01I triggers exist for a family, a registry source written after `evaluated_at` also makes state stale.
  */
-export const FRESHNESS_TTL = Object.freeze({
+export const FRESHNESS_TTL_PRESETS = Object.freeze({
   routine: 'P1D',
   scheduled: 'P1D',
   safeguard: 'PT6H',
   welfare: 'P1D',
 });
 
-const ELIGIBILITY_SOURCE = { id: 'pets.eligibility (species, passed_away, date_of_birth)', required: true };
-const RHYTHM_SHIPPED_TRIGGERS = [
+const ELIGIBILITY_SOURCE = Object.freeze({ id: 'pets.eligibility (species, passed_away)', required: true });
+/** Age-gated rules only; a missing or invalid DOB stays unknown (D-029). */
+const AGE_SOURCE = Object.freeze({ id: 'pets.date_of_birth', required: false });
+const RHYTHM_SHIPPED_TRIGGERS = Object.freeze([
   'GET care-intelligence/recommendations (evaluate on read)',
   'S6 inbox projection of pending rows on the same GET (syncPetRecommendationsToInbox)',
-];
-const RHYTHM_SURFACES = ['profile', 'care_wide', 'care_compact', 'for_you', 'notifications_inbox'];
-const WELFARE_SHIPPED_TRIGGERS = [
+]);
+const RHYTHM_SURFACES = Object.freeze(['profile', 'care_wide', 'care_compact', 'for_you', 'notifications_inbox']);
+const WELFARE_SHIPPED_TRIGGERS = Object.freeze([
   'GET welfare suggestions (syncPetWelfareSuggestions)',
   'pet create and profile PUT (coreWriteRouter → reconcilePetWelfareAfterProfileUpdate)',
-];
+]);
 
 /** @typedef {'routine' | 'observation' | 'safeguard' | 'welfare'} RuleFamily */
 /** @typedef {'suggestion' | 'safeguard' | 'welfare'} RuleKind */
@@ -98,12 +101,13 @@ export const RULE_REGISTRY = [
     minAgeMonthsShipped: 6,
     sources: [
       ELIGIBILITY_SOURCE,
+      AGE_SOURCE,
       { id: 'health_entries.care_family', required: true },
       { id: 'care_recommendations.status', required: false },
     ],
     triggersShipped: RHYTHM_SHIPPED_TRIGGERS,
     triggersPlanned: ['health_entry_change', 'reconcile_pet'],
-    freshnessTtl: FRESHNESS_TTL.routine,
+    freshnessTtl: FRESHNESS_TTL_PRESETS.routine,
     candidateKey: 'routine.weight_monitoring:weight_monitoring:<petId>',
     episode: ROUTINE_EPISODE_APPROVED,
     lifecycle: { shipped: SHIPPED_ROUTINE_LIFECYCLE, planned: PLANNED_LIFECYCLE },
@@ -125,10 +129,10 @@ export const RULE_REGISTRY = [
     kind: 'suggestion',
     speciesShipped: ['cat', 'dog'],
     minAgeMonthsShipped: 12,
-    sources: [ELIGIBILITY_SOURCE, { id: 'health_entries.care_family', required: true }],
+    sources: [ELIGIBILITY_SOURCE, AGE_SOURCE, { id: 'health_entries.care_family', required: true }],
     triggersShipped: RHYTHM_SHIPPED_TRIGGERS,
     triggersPlanned: ['health_entry_change', 'reconcile_pet'],
-    freshnessTtl: FRESHNESS_TTL.routine,
+    freshnessTtl: FRESHNESS_TTL_PRESETS.routine,
     candidateKey: 'routine.dental_review:dental:<petId>',
     episode: ROUTINE_EPISODE_APPROVED,
     lifecycle: { shipped: SHIPPED_ROUTINE_LIFECYCLE, planned: PLANNED_LIFECYCLE },
@@ -147,10 +151,10 @@ export const RULE_REGISTRY = [
     kind: 'suggestion',
     speciesShipped: ['cat', 'dog'],
     minAgeMonthsShipped: 12,
-    sources: [ELIGIBILITY_SOURCE, { id: 'health_entries.care_family', required: true }],
+    sources: [ELIGIBILITY_SOURCE, AGE_SOURCE, { id: 'health_entries.care_family', required: true }],
     triggersShipped: RHYTHM_SHIPPED_TRIGGERS,
     triggersPlanned: ['health_entry_change', 'reconcile_pet'],
-    freshnessTtl: FRESHNESS_TTL.routine,
+    freshnessTtl: FRESHNESS_TTL_PRESETS.routine,
     candidateKey: 'routine.wellness_review:wellness_review:<petId>',
     episode: ROUTINE_EPISODE_APPROVED,
     lifecycle: { shipped: SHIPPED_ROUTINE_LIFECYCLE, planned: PLANNED_LIFECYCLE },
@@ -169,10 +173,10 @@ export const RULE_REGISTRY = [
     kind: 'suggestion',
     speciesShipped: ['cat', 'dog'],
     minAgeMonthsShipped: 3,
-    sources: [ELIGIBILITY_SOURCE, { id: 'health_entries.parasite_prevention', required: true }],
+    sources: [ELIGIBILITY_SOURCE, AGE_SOURCE, { id: 'health_entries.parasite_prevention', required: true }],
     triggersShipped: ['daily suggestionGeneration job'],
     triggersPlanned: ['health_entry_change', 'read_suggestions_with_ensureFresh'],
-    freshnessTtl: FRESHNESS_TTL.scheduled,
+    freshnessTtl: FRESHNESS_TTL_PRESETS.scheduled,
     candidateKey: 'routine.parasite_prevention:parasite_prevention:<petId>',
     episode: ROUTINE_EPISODE_APPROVED,
     lifecycle: { shipped: SHIPPED_ROUTINE_LIFECYCLE, planned: PLANNED_LIFECYCLE },
@@ -201,7 +205,7 @@ export const RULE_REGISTRY = [
     ],
     triggersShipped: ['daily suggestionGeneration job'],
     triggersPlanned: ['weight_entry_change', 'read_suggestions_with_ensureFresh'],
-    freshnessTtl: FRESHNESS_TTL.scheduled,
+    freshnessTtl: FRESHNESS_TTL_PRESETS.scheduled,
     candidateKey: 'observation.weight_trend:weight_trend:<petId>',
     episode: {
       start: 'observation_segment_start',
@@ -231,7 +235,7 @@ export const RULE_REGISTRY = [
     sources: [ELIGIBILITY_SOURCE, { id: 'weight_entries.trend', required: true }],
     triggersShipped: ['GET care-intelligence/safeguards (evaluate on read)'],
     triggersPlanned: ['weight_entry_change', 'reconcile_pet'],
-    freshnessTtl: FRESHNESS_TTL.safeguard,
+    freshnessTtl: FRESHNESS_TTL_PRESETS.safeguard,
     candidateKey: 'safeguard.weight_decline:weight_trend_down:<petId>',
     episode: {
       start: 'material_decline_segment_start',
@@ -266,7 +270,7 @@ export const RULE_REGISTRY = [
     ],
     triggersShipped: WELFARE_SHIPPED_TRIGGERS,
     triggersPlanned: ['pet_lifecycle_change (01I)'],
-    freshnessTtl: FRESHNESS_TTL.welfare,
+    freshnessTtl: FRESHNESS_TTL_PRESETS.welfare,
     candidateKey: 'welfare.microchip:microchip:<petId>',
     episode: {
       start: 'fact_enters_triggering_state',
@@ -297,7 +301,7 @@ export const RULE_REGISTRY = [
     ],
     triggersShipped: WELFARE_SHIPPED_TRIGGERS,
     triggersPlanned: ['pet_lifecycle_change (01I)'],
-    freshnessTtl: FRESHNESS_TTL.welfare,
+    freshnessTtl: FRESHNESS_TTL_PRESETS.welfare,
     candidateKey: 'welfare.neuter:neuter:<petId>',
     episode: {
       start: 'fact_enters_triggering_state',
@@ -324,7 +328,7 @@ export const RULE_REGISTRY = [
     sources: [ELIGIBILITY_SOURCE, { id: 'pet_vaccination_records.summary.record_count', required: true }],
     triggersShipped: WELFARE_SHIPPED_TRIGGERS,
     triggersPlanned: ['vaccination_record_write (01I)', 'pet_lifecycle_change (01I)'],
-    freshnessTtl: FRESHNESS_TTL.welfare,
+    freshnessTtl: FRESHNESS_TTL_PRESETS.welfare,
     candidateKey: 'welfare.vaccination:vaccination:<petId>',
     episode: {
       start: 'fact_enters_triggering_state',
@@ -446,8 +450,8 @@ export function validateRuleRegistryEntry(entry) {
   if (typeof e.projectToInbox !== 'boolean') {
     errors.push(`${prefix} projectToInbox must be boolean`);
   }
-  if (typeof e.freshnessTtl !== 'string' || !ISO_DURATION.test(e.freshnessTtl)) {
-    errors.push(`${prefix} freshnessTtl must be an ISO 8601 duration in days, hours or minutes (e.g. P1D, PT6H, PT30M)`);
+  if (typeof e.freshnessTtl !== 'string' || !ISO_DURATION.test(e.freshnessTtl) || !/[1-9]/.test(e.freshnessTtl)) {
+    errors.push(`${prefix} freshnessTtl must be an ISO 8601 duration in days, hours or minutes (e.g. P1D, PT6H, PT30M), greater than zero`);
   }
   if (!Array.isArray(e.tests) || e.tests.length === 0) {
     errors.push(`${prefix} tests must be a non-empty array`);
