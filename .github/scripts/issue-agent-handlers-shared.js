@@ -11,6 +11,7 @@ const { loadOrgFields, parseIssueFields, writeIssueFields } = require('../../scr
 const { labelNames, v2Owns } = require('./pipeline-v2-owner');
 const { listLinkedPrs, dodComplete } = require('../../scripts/issue_pipeline_v2_release');
 const { umbrellaRollup, makeStageReader, describeBlockers } = require('../../scripts/issue_pipeline_v2_umbrella');
+const { acceptsDeliveryPrLinkage } = require('../../scripts/lib/deferred_debt_delivery_linkage');
 
 const ASSIGNEE = process.env.AGENT_ASSIGNEE || 'KanopeeKa';
 
@@ -106,6 +107,12 @@ function isPlanControlIssue(issue) {
  */
 function ownedByV2Engine(issue) {
   return v2Owns({ labels: labelNames(issue) });
+}
+
+
+/** Legacy merge / UAT tracking applies only when the issue is a real delivery target. */
+function acceptsLegacyMergeUatTracking(issue) {
+  return acceptsDeliveryPrLinkage(issue);
 }
 
 
@@ -418,6 +425,7 @@ module.exports = {
   parseLinkedIssues,
   isPlanControlIssue,
   ownedByV2Engine,
+  acceptsLegacyMergeUatTracking,
   setIssueStage,
   normalizeStageName,
   stageIs,

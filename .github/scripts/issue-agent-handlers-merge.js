@@ -13,6 +13,7 @@ const {
   parseLinkedIssues,
   isPlanControlIssue,
   ownedByV2Engine,
+  acceptsLegacyMergeUatTracking,
   ioOr,
   resolveLinkedReferences,
   logReferenceOutcome,
@@ -69,12 +70,6 @@ async function handleMergedPr({
   }
 
   const issueNumbers = references.filter((ref) => ref.kind === REFERENCE_KIND.ISSUE).map((ref) => ref.number);
-  const queueResult = await syncEnqueueAfterMergeSafe({
-    mergeSha,
-    prNumber,
-    enqueuedBy: enqueuedByFor(prNumber, issueNumbers),
-    token,
-  });
 
   const outcomeByNumber = new Map(
     references.filter((ref) => ref.kind !== REFERENCE_KIND.ISSUE).map((ref) => [
@@ -84,6 +79,12 @@ async function handleMergedPr({
   );
 
   if (references.length === 0) {
+    const queueResult = await syncEnqueueAfterMergeSafe({
+      mergeSha,
+      prNumber,
+      enqueuedBy: enqueuedByFor(prNumber, []),
+      token,
+    });
     console.log(
       `PR #${prNumber} has no linked issues — UAT queue enqueue ${queueResult.skipped ? 'skipped' : 'done'}.`,
     );
@@ -103,8 +104,31 @@ async function handleMergedPr({
       console.log(`Issue #${issueNumber}: owned by the v2 engine, merge handler leaves it alone`);
       continue;
     }
+    if (!acceptsLegacyMergeUatTracking(issue)) {
+      results.push({ issueNumber, expectedTag, status: 'skipped-deferred-debt', outcome: 'reference_ineligible' });
+      outcomeByNumber.set(issueNumber, 'reference_ineligible');
+      logReferenceOutcome({
+        source: 'merge',
+        prNumber,
+        number: issueNumber,
+        outcome: 'reference_ineligible',
+        reason: 'deferred debt issue without a Delivery plan; contextual Refs only',
+      });
+      console.log(`Issue #${issueNumber}: deferred debt without Delivery plan — merge handler leaves it alone`);
+      continue;
+    }
     candidates.push({ issueNumber, issue });
   }
+
+  const queueResult = await syncEnqueueAfterMergeSafe({
+    mergeSha,
+    prNumber,
+    enqueuedBy: enqueuedByFor(
+      prNumber,
+      candidates.map((entry) => entry.issueNumber),
+    ),
+    token,
+  });
 
   if (candidates.length === 0) {
     return {
