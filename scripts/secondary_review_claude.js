@@ -76,7 +76,7 @@ async function evaluateClaudeFallback(ctx) {
     rest('GET', `${ctx.base}/issues/${ctx.prNumber}/comments?per_page=100`, ctx.token),
   ]);
   const headSha = pull.head.sha;
-  const claude = assessClaudeCoverage({ headSha, reviews });
+  const claude = assessClaudeCoverage({ headSha, reviews, issueComments });
   if (claude.covered) return { skip: true, reason: 'already-covered' };
 
   const signal = findProviderSignal(issueComments, headSha);
@@ -105,6 +105,7 @@ async function run(ctx) {
   if (ctx.prepare) {
     appendGithubOutput('skip', 'false');
     appendGithubOutputBlock('prompt', result.prompt);
+    appendGithubOutput('head_sha', result.headSha || '');
     return;
   }
 

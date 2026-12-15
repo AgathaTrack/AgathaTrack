@@ -86,7 +86,9 @@ function evaluateSecondaryGate({
     const claude = assessClaudeCoverage({
       headSha,
       reviews,
+      issueComments,
       prAuthorLogin: pull?.user?.login || '',
+      env,
     });
     secondary.claude = claude;
     if (claude.blocked) {
