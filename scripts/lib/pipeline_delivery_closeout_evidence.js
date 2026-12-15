@@ -6,11 +6,32 @@ const { listLaunchRecords } = require('../issue_pipeline_v2_launch');
  * @typedef {'confirmed-eligible'|'confirmed-premature'|'unknown'} MergeEligibilityClass
  */
 
-const OWNER_SHIP_CLOSEOUT_ADOPTION =
-  /engine adoption.*(?:v2:delivered|post\s+v2:delivered|move\s+In\s+Main)|Option\s+1\s+for\s+closure/i;
+const SHIP_CLOSEOUT_ADOPTION_MARKER = /<!--\s*v2:ship-closeout-adoption\s*-->/i;
+const OPTION_1_CLOSEOUT_LINE = /^\s*Option\s+1\s+for\s+closure\s*:?\s*$/i;
+const OPTION_1_NEGATED_LINE =
+  /^\s*.*\b(?:not|no|don't|do not|reject|decline|deny|refuse)\b.*Option\s+1\s+for\s+closure/i;
 
 /**
- * Owner `/ship-issue` option-1: explicit engine-adoption comment on the issue (D-V2-2).
+ * Owner `/ship-issue` option-1: structured marker or exact affirmative line (D-V2-2).
+ * @param {string} body
+ */
+function commentHasShipCloseoutAdoption(body) {
+  const text = String(body || '');
+  if (SHIP_CLOSEOUT_ADOPTION_MARKER.test(text)) {
+    return true;
+  }
+  for (const line of text.split(/\r?\n/)) {
+    if (OPTION_1_NEGATED_LINE.test(line)) {
+      return false;
+    }
+    if (OPTION_1_CLOSEOUT_LINE.test(line)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * @param {object[]|undefined} comments
  * @param {string|undefined} ownerAssignee
  */
@@ -29,7 +50,7 @@ function hasOwnerShipCloseoutAdoption(comments, ownerAssignee) {
     if (login !== owner) {
       continue;
     }
-    if (OWNER_SHIP_CLOSEOUT_ADOPTION.test(comment.body || '')) {
+    if (commentHasShipCloseoutAdoption(comment.body)) {
       return true;
     }
   }
@@ -69,5 +90,6 @@ function classifyMergeCloseoutEligibility(input) {
 
 module.exports = {
   classifyMergeCloseoutEligibility,
+  commentHasShipCloseoutAdoption,
   hasOwnerShipCloseoutAdoption,
 };

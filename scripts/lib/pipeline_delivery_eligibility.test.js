@@ -125,8 +125,42 @@ test('ship-issue owner adoption comment makes owner-orchestrated closeout eligib
           1,
           'KanopeeKa',
           mergedAt,
-          'Option 1 for closure:\n(1) engine adoption comment + tick to post v2:delivered / move In Main;',
+          'Option 1 for closure :\n(1) engine adoption comment + tick to post v2:delivered / move In Main;',
         ),
+      ],
+      engineLogins: ENGINE,
+      mergedAt,
+      issueNumber: 3096,
+      labels: ['ship-issue', 'delivery-issue'],
+      ownerAssignee: 'KanopeeKa',
+    }),
+    'confirmed-eligible',
+  );
+});
+
+test('ship-issue owner negated option-1 line does not authorize closeout', () => {
+  const mergedAt = '2026-12-14T20:22:00Z';
+  assert.equal(
+    classifyMergeCloseoutEligibility({
+      comments: [
+        comment(1, 'KanopeeKa', mergedAt, 'I do not approve Option 1 for closure'),
+      ],
+      engineLogins: ENGINE,
+      mergedAt,
+      issueNumber: 3096,
+      labels: ['ship-issue', 'delivery-issue'],
+      ownerAssignee: 'KanopeeKa',
+    }),
+    'confirmed-premature',
+  );
+});
+
+test('ship-closeout-adoption hidden marker authorizes closeout', () => {
+  const mergedAt = '2026-12-14T20:22:00Z';
+  assert.equal(
+    classifyMergeCloseoutEligibility({
+      comments: [
+        comment(1, 'KanopeeKa', mergedAt, 'Proceed <!-- v2:ship-closeout-adoption -->'),
       ],
       engineLogins: ENGINE,
       mergedAt,

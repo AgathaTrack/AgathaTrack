@@ -1,7 +1,7 @@
 'use strict';
 
 const { unassignPoolAgents } = require('../issue_pipeline_v2_apply');
-const { loadConfig } = require('../issue_pipeline_v2_config');
+const { applyOwnerAssigneeOverride, loadConfig } = require('../issue_pipeline_v2_config');
 const { deliveryMethod } = require('../issue_pipeline_v2_launch');
 const { dodComplete, untickedDeliveryDoDRows } = require('./delivery_dod');
 const { prLinksIssue } = require('./list_linked_prs');
@@ -141,7 +141,7 @@ async function finishWorkCore({
   if (force && !String(reason || '').trim()) {
     return refusal('finish-work-refused', 'finish-work refused: --force requires --reason');
   }
-  const workflowConfig = config || loadConfig();
+  const workflowConfig = applyOwnerAssigneeOverride(config || loadConfig(), process.env.AGENT_ASSIGNEE);
   const facts = await factsLoader({ client, issueNumber, config: workflowConfig });
   const gate = evaluateIssueGate(facts);
   if (!gate.ok) {
