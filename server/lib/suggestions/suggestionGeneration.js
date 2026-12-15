@@ -103,11 +103,11 @@ export async function runSuggestionGeneration(pool, options = {}) {
         pool,
         pet.id,
         async (db, lockedPet) => {
-          // Read the family facts under the pet lock, so completion and
-          // evaluation share one locked snapshot (review fix).
-          const healthEntries = await loadHealthEntries(db, pet.id);
-          const weightEntries = await loadWeightEntries(db, pet.id);
           await reconcilePetIntelligenceEligibility(db, lockedPet);
+          // Source reads run after ci:<pet> and the pet row lock, so a concurrent
+          // care or weight write cannot be missed by this S1/S2 evaluation.
+          const healthEntries = await loadHealthEntries(db, lockedPet.id);
+          const weightEntries = await loadWeightEntries(db, lockedPet.id);
 
           const toComplete = [];
           if (hasCurrentRecurringCare(healthEntries, S1_CARE_FAMILY)) {
