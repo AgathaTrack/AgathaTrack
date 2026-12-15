@@ -75,7 +75,14 @@ async function runLockedPetWriter(client, petId, fn) {
   return { pet, result };
 }
 
-const FAILURE_CODE = /^[a-z_]{1,64}$/;
+/** Enforced allow-list of failure codes. Never free text, never payloads. */
+export const EVALUATION_FAILURE_CODES = Object.freeze([
+  'timeout',
+  'unavailable',
+  'source_error',
+  'evaluator_error',
+  'unknown',
+]);
 
 /**
  * Record a successful evaluation for one family. Only success advances evaluated_at.
@@ -101,17 +108,22 @@ export async function recordEvaluationSuccess(db, petId, family, { engineVersion
 }
 
 /**
- * Record a failed attempt outside the rolled-back transaction. Never touches evaluated_at,
- * so a failure cannot advance freshness or hide an older success. The code is an allow-listed
- * snake_case token (no payloads, no health data).
- * @param {import('pg').Pool | import('pg').PoolClient} db
+ * Record a failed attempt. Must run on the pool, outside the evaluation transaction, so a
+ * rollback cannot erase the failure. Never touches evaluated_at, so a failure cannot advance
+ * freshness or hide an older success. Codes come only from EVALUATION_FAILURE_CODES; any other
+ * value is stored as 'unknown'.
+ * @param {import('pg').Pool} pool
  * @param {string} petId
  * @param {string} family
  * @param {string} code
  */
-export async function recordEvaluationFailure(db, petId, family, code) {
-  const safeCode = FAILURE_CODE.test(code) ? code : 'unknown';
-  await db.query(
+export async function recordEvaluationFailure(pool, petId, family, code) {
+  const isPool = typeof pool.connect === 'function' && typeof pool.totalCount === 'number';
+  if (!isPool) {
+    throw new Error('recordEvaluationFailure requires the pool, not a transaction client');
+  }
+  const safeCode = EVALUATION_FAILURE_CODES.includes(code) ? code : 'unknown';
+  await pool.query(
     `INSERT INTO intelligence_evaluations
        (pet_id, rule_family, last_attempt_at, last_failure_at, last_error, attempts)
      VALUES ($1, $2, NOW(), NOW(), $3, 1)

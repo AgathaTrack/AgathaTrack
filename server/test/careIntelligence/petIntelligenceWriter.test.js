@@ -75,14 +75,23 @@ describe('evaluation freshness recording', () => {
     expect(calls[0].params).toEqual(['pet', 'rhythm', 'v1', 'abc']);
   });
 
-  it('failure never writes evaluated_at and sanitises the error code', async () => {
+  it('failure never writes evaluated_at and only stores allow-listed codes', async () => {
     const calls = [];
-    const db = { query: async (sql, params) => { calls.push({ sql, params }); return { rows: [] }; } };
-    await recordEvaluationFailure(db, 'pet', 'welfare', 'timeout');
-    await recordEvaluationFailure(db, 'pet', 'welfare', 'Bad Code with PII 123');
+    const pool = {
+      connect: async () => ({}),
+      totalCount: 1,
+      query: async (sql, params) => { calls.push({ sql, params }); return { rows: [] }; },
+    };
+    await recordEvaluationFailure(pool, 'pet', 'welfare', 'timeout');
+    await recordEvaluationFailure(pool, 'pet', 'welfare', 'chest_pain');
     expect(calls[0].sql).not.toMatch(/evaluated_at\s*=/);
     expect(calls[0].sql).not.toMatch(/INSERT INTO intelligence_evaluations[\s\S]*evaluated_at,/);
     expect(calls[0].params[2]).toBe('timeout');
     expect(calls[1].params[2]).toBe('unknown');
+  });
+
+  it('refuses to record failures on a transaction client', async () => {
+    const client = { query: async () => ({ rows: [] }), release: () => {} };
+    await expect(recordEvaluationFailure(client, 'pet', 'welfare', 'timeout')).rejects.toThrow(/requires the pool/);
   });
 });

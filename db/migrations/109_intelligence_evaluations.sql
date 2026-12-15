@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS intelligence_evaluations (
   attempts integer NOT NULL DEFAULT 0,
   PRIMARY KEY (pet_id, rule_family),
   CONSTRAINT intelligence_evaluations_family_chk
-    CHECK (rule_family IN ('rhythm', 'safeguard', 'welfare', 's1', 's2', 'weight')),
+    CHECK (rule_family IN ('rhythm', 'safeguard', 'welfare', 's1', 's2')),
   CONSTRAINT intelligence_evaluations_error_len_chk
     CHECK (last_error IS NULL OR char_length(last_error) <= 64)
 );
