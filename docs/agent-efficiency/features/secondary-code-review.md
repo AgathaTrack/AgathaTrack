@@ -34,6 +34,8 @@ tags: [babysit, reviews]
 | Given `mode: off` When `gate` runs Then primary review rules unchanged and secondary is `not-required` | SECONDARY-CODE-REVIEW-R-001 | test: scripts/secondary_review_eval.test.js |
 | Given secondary required and head uncovered When `gate` runs Then exit `4` | SECONDARY-CODE-REVIEW-R-002 | test: scripts/secondary_review_eval.test.js |
 | Given execute-plan v2 programme PR When secondary evaluated Then `not-required: execute-plan-v2` | SECONDARY-CODE-REVIEW-R-004 | test: scripts/secondary_review_eval.test.js |
+| Given Claude fallback required and marker-only `pawpet-claude` review at head When `gate` runs Then exit `4` | SECONDARY-CODE-REVIEW-R-006 | test: scripts/secondary_review_eval.test.js |
+| Given Claude fallback required and valid attestation plus verified workflow run When `gate` runs Then pass with provider `claude` | SECONDARY-CODE-REVIEW-R-006 | test: scripts/secondary_review_eval.test.js |
 
 ## Decision log
 
@@ -55,6 +57,7 @@ tags: [babysit, reviews]
 | SECONDARY-CODE-REVIEW-D-014 | Decisions D-008, D-009, D-010 and D-012 are Live on `main` with `COMMITTED_MODE=off`; babysit re-gate exits `4` and `7` after a quiescence wait continue as remediation | Live |
 | SECONDARY-CODE-REVIEW-D-015 | Phase 5: `assessClaudeCoverage` binds to `secondary-review-claude.yml` workflow run attestation (`secondary-review-claude-attest:v1` on PR comments) alongside the structured `pawpet-claude` review marker | In delivery |
 | SECONDARY-CODE-REVIEW-D-016 | Phase 5 attestation shipped on `main` (#3091): supersedes D-015 intent for gate behaviour | Live |
+| SECONDARY-CODE-REVIEW-D-017 | AAT remediation: removed `CLAUDE_WORKFLOW_VERIFY_STUB` trust bypass; gate and prepare-mode regression tests for R-006 | Live |
 
 ## Evidence
 

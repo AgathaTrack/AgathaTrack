@@ -29,11 +29,11 @@ const {
 
 const MAX_GITHUB_PAGES = 10;
 
-async function listAll(path, token) {
+async function listAll(path, token, restFn = rest) {
   const items = [];
   const sep = path.includes('?') ? '&' : '?';
   for (let page = 1; page <= MAX_GITHUB_PAGES; page += 1) {
-    const batch = await rest('GET', `${path}${sep}per_page=100&page=${page}`, token);
+    const batch = await restFn('GET', `${path}${sep}per_page=100&page=${page}`, token);
     items.push(...(batch || []));
     if (!batch || batch.length < 100) return items;
   }
@@ -79,19 +79,23 @@ function providerUnavailableForClaude({ signal, markerState }) {
 /**
  * @returns {Promise<{ skip: boolean, prompt?: string, reason?: string }>}
  */
-async function evaluateClaudeFallback(ctx) {
-  const config = getSecondaryReviewConfig();
+async function evaluateClaudeFallback(ctx, hooks = {}) {
+  const restFn = hooks.rest || rest;
+  const readConfig = hooks.getSecondaryReviewConfig || getSecondaryReviewConfig;
+  const config = readConfig();
   if (config.effectiveMode === 'off') return { skip: true, reason: 'mode-off' };
   if (!process.env.CLAUDE_CODE_OAUTH_TOKEN) {
     throw new Error('missing CLAUDE_CODE_OAUTH_TOKEN');
   }
 
-  const pull = await rest('GET', `${ctx.base}/pulls/${ctx.prNumber}`, ctx.token);
-  if (!evaluateSecondaryRequirement(pull).required) return { skip: true, reason: 'not-required' };
+  const pull = await restFn('GET', `${ctx.base}/pulls/${ctx.prNumber}`, ctx.token);
+  if (!evaluateSecondaryRequirement(pull, { effectiveMode: config.effectiveMode }).required) {
+    return { skip: true, reason: 'not-required' };
+  }
 
   const [reviews, issueComments] = await Promise.all([
-    listAll(`${ctx.base}/pulls/${ctx.prNumber}/reviews`, ctx.token),
-    listAll(`${ctx.base}/issues/${ctx.prNumber}/comments`, ctx.token),
+    listAll(`${ctx.base}/pulls/${ctx.prNumber}/reviews`, ctx.token, restFn),
+    listAll(`${ctx.base}/issues/${ctx.prNumber}/comments`, ctx.token, restFn),
   ]);
   const headSha = pull.head.sha;
   const claude = assessClaudeCoverage({
@@ -99,6 +103,7 @@ async function evaluateClaudeFallback(ctx) {
     prNumber: ctx.prNumber,
     reviews,
     issueComments,
+    ...(hooks.verifyClaudeRun ? { verifyClaudeRun: hooks.verifyClaudeRun } : {}),
   });
   if (claude.covered) return { skip: true, reason: 'already-covered' };
 
