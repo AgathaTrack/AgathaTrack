@@ -17,7 +17,7 @@ tags: [agent-efficiency, pipeline-v2, security, delivery, merge-gates]
 >
 > **Incident provenance:** issue #2997 and PR #3017 (an owner-started `/ship-issue` orchestrator implemented
 > and merged delivery work while the issue was In analysis). Related: doorbell launch-race fix #3042 (merged,
-> `0698be7b`); PR A (shared delivery-eligibility evaluator, in progress).
+> `0698be7b`); PR A, #3047 (shared delivery-eligibility evaluator, open; this draft reads it at `2d144eb4`).
 >
 > **Given by the owner:** every run of one agent type uses the same GitHub account (`pawpet-bot` for Cursor,
 > `pawpet-claude` for Claude). This is by design and stays. Per-run GitHub accounts or tokens are **not** an
@@ -30,6 +30,13 @@ authorised worker when an engine record names the route and the caller's `PIPELI
 shares one login, and every run of one agent type shares one agent ID. So any session of that type passes:
 another run, or an owner-started orchestrator acting as `pawpet-bot`. In #2997 the orchestrator acted as the
 same login as `cursor-a` delivery workers.
+
+In #3047 the seam is `findWorkerAuthority` (`scripts/lib/pipeline_delivery_worker_evidence.js`), which
+`evaluateDeliveryEligibility` (`scripts/lib/pipeline_delivery_eligibility.js`) calls for `implement`,
+`maintain-pr` and `merge` (and `closeout` for unidentified callers). Callers pass `--role` (orchestrator roles
+`ship-orchestrator`, `delivery-orchestrator`; worker roles `delivery-worker`, `babysit-worker`, `plan-driver`,
+`recovery-worker`) and `PIPELINE_AGENT_ID`. PR B replaces what `findWorkerAuthority` accepts as evidence; it does
+not change the Stage, ownership, hold or linkage checks.
 
 PR B makes "which run is this?" answerable. The answer must not depend on the GitHub login, and every
 enforcement point must be able to check it, including those that never see the run's environment.
