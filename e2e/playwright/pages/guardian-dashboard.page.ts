@@ -323,6 +323,7 @@ export class GuardianDashboardPage {
     return this.page
       .locator('[flt-semantics-identifier="pet_care_bottom_navigation"]')
       .or(this.page.locator('[flt-semantics-identifier="pet_care_nav_dashboard"]'))
+      .or(this.page.locator('[flt-semantics-identifier="pet_care_nav_care"]'))
       .first();
   }
 
