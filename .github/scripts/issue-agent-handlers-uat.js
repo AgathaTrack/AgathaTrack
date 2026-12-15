@@ -8,7 +8,8 @@
  */
 const { upsertMarkerComment } = require('./github-project-lib');
 const { resolveCoordinationIssue } = require('../../scripts/lib/uat_queue_sync');
-const { ASSIGNEE, REFERENCE_KIND, parseLinkedIssues, isPlanControlIssue, ownedByV2Engine, acceptsLegacyMergeUatTracking, stageIs, ioOr, parseUatTag, resolveLinkedReferences } = require('./issue-agent-handlers-shared');
+const { ASSIGNEE, REFERENCE_KIND, isPlanControlIssue, ownedByV2Engine, acceptsLegacyMergeUatTracking, stageIs, ioOr, parseUatTag, resolveLinkedReferences, deployContainsMergeCommit } = require('./issue-agent-handlers-shared');
+const { mergeBinding } = require('./issue-agent-handlers-binding');
 
 async function syncUatQueueDeployResult({
   deployRef,
@@ -143,18 +144,66 @@ async function handleUatWorkflowResult({
   });
 
   const pr = await api.fetchPullRequest(owner, repo, parsed.prNumber, token);
-  // GH-03c: only resolved issues are notified. A PR-only reference set takes the same coordination
-  // path as a PR with no references, so the UAT result is still reported.
-  const references = await resolveLinkedReferences({
+  // The binding is the PR's own merge commit (#3088 review). The workflow head SHA is never delivery
+  // identity: it is only checked below, as the deploy revision that must contain that merge.
+  const prMergeSha = pr?.merge_commit_sha || null;
+  const binding = await mergeBinding({
     api,
     owner,
     repo,
-    numbers: parseLinkedIssues(pr.body || ''),
-    token,
-    source: 'uat',
+    mergeSha: prMergeSha,
     prNumber: parsed.prNumber,
+    token,
+    bodyText: pr?.body || '',
   });
-  const issueNumbers = references.filter((ref) => ref.kind === REFERENCE_KIND.ISSUE).map((ref) => ref.number);
+  // GH-03c: only resolved issues are notified. A PR-only reference set takes the same coordination
+  // path as a PR with no references, so the UAT result is still reported.
+  const references = binding.reason
+    ? []
+    : await resolveLinkedReferences({
+        api,
+        owner,
+        repo,
+        numbers: binding.refs,
+        token,
+        source: 'uat',
+        prNumber: parsed.prNumber,
+      });
+  const referencedIssues = references.filter((ref) => ref.kind === REFERENCE_KIND.ISSUE).map((ref) => ref.number);
+  // The primary is the merge-time title's `(#n)`, so a later title or body edit or a replay cannot move it.
+  // Contextual references get no UAT write. Without a title binding, several referenced issues write nothing.
+  const primaryUat = binding.primary != null && referencedIssues.includes(binding.primary) ? binding.primary : null;
+  // No title binding and at least one referenced issue: nothing is written (fail closed, #3088).
+  let issueNumbers = primaryUat == null ? [] : [primaryUat];
+  const delivering = issueNumbers;
+  let provenanceNote = null;
+  const provenanceResults = [];
+  if (delivering.length > 0) {
+    // Deployment provenance (existing UAT contract): the deployed UAT tag must contain the PR merge commit.
+    const deployCommit = await api.resolveDeployCommit(owner, repo, deployRef, token).catch(() => null);
+    const deployed =
+      prMergeSha && deployCommit
+        ? await deployContainsMergeCommit(owner, repo, prMergeSha, deployCommit, token, (a, b, c, d, t) =>
+            api.compareCommits(a, b, c, d, t),
+          )
+        : false;
+    if (!deployed) {
+      provenanceNote = `deploy ${deployRef} does not contain the PR merge commit`;
+      for (const issueNumber of delivering) {
+        provenanceResults.push({ issueNumber, status: 'skipped-not-in-deploy' });
+      }
+      issueNumbers = [];
+    }
+  }
+  const contextualResults = [
+    ...provenanceResults,
+    ...referencedIssues
+      .filter((number) => !delivering.includes(number))
+      .map((issueNumber) => ({
+        issueNumber,
+        status: primaryUat == null && referencedIssues.length > 1 ? 'skipped-ambiguous' : 'skipped-contextual',
+      })),
+  ];
 
   if (issueNumbers.length === 0) {
     const coordinationIssueNumber = resolveCoordinationIssue(
@@ -173,15 +222,15 @@ async function handleUatWorkflowResult({
     });
     return {
       skipped: true,
-      reason: references.length === 0 ? 'no linked issues' : 'no eligible linked issues',
+      reason: binding.reason || provenanceNote || (references.length === 0 ? 'no linked issues' : 'no eligible linked issues'),
       prNumber: parsed.prNumber,
       queueSync,
       coordinationNote,
-      results: [],
+      results: contextualResults,
     };
   }
 
-  const results = [];
+  const results = [...contextualResults];
   const candidates = [];
   for (const issueNumber of issueNumbers) {
     const issue = await api.fetchIssue(owner, repo, issueNumber, token);

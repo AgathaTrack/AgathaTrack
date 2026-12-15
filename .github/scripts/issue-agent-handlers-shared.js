@@ -212,6 +212,10 @@ function ioOr(io) {
       ((o, r, base, head, tok) =>
         rest('GET', `/repos/${o}/${r}/compare/${base}...${head}`, tok)),
     fetchPullRequest: io?.fetchPullRequest || fetchPullRequest,
+    fetchCommitMessage: io?.fetchCommitMessage || fetchCommitMessage,
+    resolveDeployCommit:
+      io?.resolveDeployCommit ||
+      (async (o, r, ref, tok) => (await rest('GET', `/repos/${o}/${r}/commits/${ref}`, tok))?.sha || null),
     resolveReference: io?.resolveReference || ((args) => resolveReference(args)),
     setLabels: io?.setLabels || setLabels,
     reopenIssue: io?.reopenIssue || reopenIssue,
@@ -247,6 +251,12 @@ function parseUatTag(ref) {
   return { yymmdd: match[1], prNumber: Number(match[2]) };
 }
 
+
+/** Full message of a commit: on main, the squash commit's message is the PR title and body at merge. */
+async function fetchCommitMessage(owner, repo, sha, token) {
+  const commit = await rest('GET', `/repos/${owner}/${repo}/commits/${sha}`, token);
+  return String(commit?.commit?.message || '');
+}
 
 async function fetchPullRequest(owner, repo, prNumber, token) {
   return rest('GET', `/repos/${owner}/${repo}/pulls/${prNumber}`, token);
@@ -423,6 +433,7 @@ module.exports = {
   parseTrustedMergeCommitFromComments,
   deployContainsMergeCommit,
   parseLinkedIssues,
+  fetchCommitMessage,
   isPlanControlIssue,
   ownedByV2Engine,
   acceptsLegacyMergeUatTracking,

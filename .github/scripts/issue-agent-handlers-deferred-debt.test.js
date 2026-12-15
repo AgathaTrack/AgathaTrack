@@ -50,6 +50,8 @@ test('deferred [DEBT] without Delivery plan skips legacy merge tracking', async 
     upsertMarkerComment: async ({ issueNumber }) => calls.push(`comment:${issueNumber}`),
     mayEnterInMain: async () => true,
     umbrellaClear: async () => true,
+    // The squash commit on main names the delivery issue in its title (#3088 binding).
+    fetchCommitMessage: async () => `Roll out (#${deliveryNumber})\n\nRefs #${deliveryNumber}\nRefs #${debtNumber}`,
   };
 
   const result = await handleMergedPr(mergeArgs(`Refs #${deliveryNumber}\nRefs #${debtNumber}`, io));
@@ -58,6 +60,7 @@ test('deferred [DEBT] without Delivery plan skips legacy merge tracking', async 
     calls.filter((c) => !c.startsWith('fetch:')),
     [`labels:${deliveryNumber}`, `reopen:${deliveryNumber}`, `comment:${deliveryNumber}`],
   );
-  assert.equal(result.references.find((ref) => ref.number === debtNumber)?.outcome, 'reference_ineligible');
+  // The title binding makes the debt issue contextual before eligibility runs; still no write (#3088).
+  assert.equal(result.references.find((ref) => ref.number === debtNumber)?.outcome, 'reference_contextual');
   assert.equal(saved[0].enqueuedBy, `issue-${deliveryNumber}`);
 });

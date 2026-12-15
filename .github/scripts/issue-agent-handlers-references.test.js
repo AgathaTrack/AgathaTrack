@@ -22,6 +22,8 @@ const { shouldWakeFromEvent } = require('../../scripts/issue_pipeline_v2_event_w
 
 const OWNER = 'KanopeeKa';
 const REPO = 'AgathaTrack';
+// The PR's own merge commit on main; the UAT deploy in these tests is that commit.
+const MERGE_SHA = 'b'.repeat(40);
 const REPO_FULL_NAME = `${OWNER}/${REPO}`;
 
 // ---------- fixtures -------------------------------------------------------
@@ -89,6 +91,13 @@ function makeIo({ kinds = {}, failResolve = {}, mayMain = true, failMutation = n
     mayEnterInMain: async () => mayMain,
     umbrellaClear: async () => true,
     readIssueOrgStage: async () => ({ stage: 'In Main', fields: {} }),
+    // Immutable merge commit (#3088 review): the squash message is the subject plus the PR body given to
+    // mergeArgs (both as they were at merge). Tests may set io.commitMessage to model a later edit.
+    fetchCommitMessage: async () => io.commitMessage ?? `${io.commitSubject || ''}\n\n${io.prBody || ''}`,
+    kinds,
+    fetchPullRequest: async () => ({ merge_commit_sha: MERGE_SHA, body: io.prBody || '' }),
+    resolveDeployCommit: async () => MERGE_SHA,
+    compareCommits: async () => ({ status: 'ahead' }),
   };
   return { io, calls };
 }
@@ -109,12 +118,14 @@ function captureQueue(t) {
 }
 
 function mergeArgs(prBody, io, prNumber = 2916) {
+  io.prBody = prBody;
+  const first = [...prBody.matchAll(/refs\s+#(\d+)/gi)].map((m) => Number(m[1])).find((n) => (io.kinds?.[n] || 'issue') === 'issue'); io.commitSubject ??= first ? `Change (#${first})` : 'Change';
   return {
     owner: OWNER,
     repo: REPO,
     prNumber,
     prBody,
-    mergeSha: 'a'.repeat(40),
+    mergeSha: MERGE_SHA,
     token: 'test-token',
     botToken: null,
     projectsPat: null,
@@ -301,21 +312,16 @@ test('conclusively nonexistent reference: controlled skip with reference_not_fou
   assert.deepEqual(result.references.find((r) => r.number === 9999).outcome, 'reference_not_found');
 });
 
-test('multiple valid issues and duplicate references: each issue is processed exactly once, in parse order', async (t) => {
+test('multiple valid issues, title names one: only the titled issue is processed, once; the rest are contextual', async (t) => {
   const saved = captureQueue(t);
   const { io, calls } = makeIo();
+  io.commitSubject = 'Roll out compact Care-first (#2800)';
   const result = await handleMergedPr(mergeArgs('Refs #2800, Fixes #2801, closes #2800', io));
 
   assert.equal(result.outcome, 'issue_processed');
-  assert.deepEqual(mutationsOf(calls), [
-    'labels:2800',
-    'reopen:2800',
-    'comment:2800',
-    'labels:2801',
-    'reopen:2801',
-    'comment:2801',
-  ]);
-  assert.equal(saved[0].enqueuedBy, 'issue-2800,2801');
+  assert.deepEqual(mutationsOf(calls), ['labels:2800', 'reopen:2800', 'comment:2800']);
+  assert.equal(result.references.find((r) => r.number === 2801).outcome, 'reference_contextual');
+  assert.equal(saved[0].enqueuedBy, 'issue-2800', 'attribution lists the delivering issue only (#3092 candidates)');
 });
 
 test('a v2-owned valid issue is ineligible: no lifecycle write, no premature Stage', async (t) => {
@@ -401,7 +407,7 @@ test('UAT workflow result for a PR-only body: the no-issue path still runs (no l
     if (prior !== undefined) process.env.UAT_COORDINATION_ISSUE = prior;
   });
   const { io, calls } = makeIo({ kinds: { 2913: 'pull_request' } });
-  io.fetchPullRequest = async () => ({ body: 'Refs #2913' });
+  io.prBody = 'Refs #2913';
 
   const result = await handleUatWorkflowResult({
     owner: OWNER,
@@ -424,7 +430,7 @@ test('UAT workflow result for a PR-only body: the no-issue path still runs (no l
 test('UAT workflow result for a mixed body: only the resolved valid issue is notified', async (t) => {
   stubSyncDeployResult(t);
   const { io, calls } = makeIo({ kinds: { 2913: 'pull_request' } });
-  io.fetchPullRequest = async () => ({ body: 'Refs #2913\nRefs #2800' });
+  io.prBody = 'Refs #2913\nRefs #2800';
 
   const result = await handleUatWorkflowResult({
     owner: OWNER,
