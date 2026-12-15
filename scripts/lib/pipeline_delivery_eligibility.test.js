@@ -327,3 +327,17 @@ test('local ISSUE_PIPELINE_V2=off does not downgrade authoritative on', () => {
   });
   assert.equal(o.ownership, 'live-v2');
 });
+
+test('local ISSUE_PIPELINE_V2=dry-run does not downgrade authoritative on', () => {
+  const { resolveOwnershipFromConfig } = require('./pipeline_authoritative_v2_config');
+  const o = resolveOwnershipFromConfig({
+    authoritativeMode: 'on',
+    authoritativeModeReadable: true,
+    scopeLabel: '',
+    scopeReadable: true,
+    issueLabels: ['go'],
+    env: { ISSUE_PIPELINE_V2: 'dry-run' },
+  });
+  assert.equal(o.ownership, 'live-v2');
+  assert.equal(o.mode, 'on');
+});
