@@ -2,6 +2,7 @@ import {
   RULE_REGISTRY,
   validateRuleRegistryEntry,
   getRuleById,
+  FRESHNESS_TTL,
 } from '../../lib/careIntelligence/ruleRegistry.js';
 
 const EXPECTED_RULE_IDS = [
@@ -58,6 +59,38 @@ describe('care intelligence rule registry (01A inventory)', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.errors.some((e) => e.includes('minAgeMonthsShipped'))).toBe(true);
+    }
+  });
+
+  test('every rule has an approved freshness TTL (R-033)', () => {
+    for (const entry of RULE_REGISTRY) {
+      expect(Object.values(FRESHNESS_TTL)).toContain(entry.freshnessTtl);
+    }
+    expect(getRuleById('safeguard.weight_decline').freshnessTtl).toBe(FRESHNESS_TTL.safeguard);
+    const bad = validateRuleRegistryEntry({ ...RULE_REGISTRY[0], freshnessTtl: null });
+    expect(bad.ok).toBe(false);
+  });
+
+  test('shipped S6 projection: rhythm rules project to the inbox', () => {
+    for (const ruleId of ['routine.weight_monitoring', 'routine.dental_review', 'routine.wellness_review']) {
+      const rule = getRuleById(ruleId);
+      expect(rule.projectToInbox).toBe(true);
+      expect(rule.surfaces).toEqual(expect.arrayContaining(['for_you', 'notifications_inbox']));
+    }
+  });
+
+  test('welfare sources match the evaluator facts and profile triggers', () => {
+    const sourceIds = (ruleId) => getRuleById(ruleId).sources.map((s) => s.id);
+    expect(sourceIds('welfare.microchip')).toEqual(
+      expect.arrayContaining(['pets.identification_status', 'pets.chip_id', 'pets.chip_dismissed']),
+    );
+    expect(sourceIds('welfare.neuter')).toEqual(
+      expect.arrayContaining(['pets.neuter_status', 'pets.neuter_dismissed']),
+    );
+    for (const ruleId of ['welfare.microchip', 'welfare.neuter', 'welfare.vaccination']) {
+      const rule = getRuleById(ruleId);
+      expect(rule.triggersShipped.some((t) => t.includes('profile PUT'))).toBe(true);
+      expect(rule.triggersPlanned.some((t) => t.includes('vaccination') && ruleId !== 'welfare.vaccination')).toBe(false);
     }
   });
 });
