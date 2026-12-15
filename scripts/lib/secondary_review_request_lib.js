@@ -120,22 +120,6 @@ function classifyCodexConnectorComment(comment) {
   return null;
 }
 
-function findProviderSignal(issueComments, headSha) {
-  const head = String(headSha || '').toLowerCase();
-  for (let i = (issueComments || []).length - 1; i >= 0; i -= 1) {
-    const comment = issueComments[i];
-    const classification = classifyCodexConnectorComment(comment);
-    if (!classification) continue;
-    const created = Date.parse(comment.created_at || '');
-    return { classification, createdAt: Number.isFinite(created) ? created : 0, headSha: head };
-  }
-  return null;
-}
-
-function countCodexRequestRounds(markerStatesForPr) {
-  return (markerStatesForPr || []).filter((s) => s?.state === STATES.CODEX_REQUESTED).length;
-}
-
 function hasCodexTriggerForHead(issueComments, headSha) {
   const head = String(headSha || '').toLowerCase();
   const headNeedle = `<!-- head:${head} -->`;
@@ -150,6 +134,28 @@ function hasCodexTriggerForHead(issueComments, headSha) {
 function buildCodexTriggerComment(headSha, config) {
   const phrase = config.codex?.triggerPhrase || CODEX_TRIGGER_PHRASE_DEFAULT;
   return `${phrase}\n\n${CODEX_REQUEST_MARKER}\n<!-- head:${String(headSha).toLowerCase()} -->`;
+}
+
+function findProviderSignal(issueComments, headSha) {
+  const head = String(headSha || '').toLowerCase();
+  if (!hasCodexTriggerForHead(issueComments, headSha)) return null;
+  let triggerAt = 0;
+  const headNeedle = `<!-- head:${head} -->`;
+  for (const comment of issueComments || []) {
+    const body = String(comment.body || '');
+    if (!body.includes(CODEX_REQUEST_MARKER) || !body.includes(headNeedle)) continue;
+    const created = Date.parse(comment.created_at || '');
+    if (Number.isFinite(created)) triggerAt = Math.max(triggerAt, created);
+  }
+  for (let i = (issueComments || []).length - 1; i >= 0; i -= 1) {
+    const comment = issueComments[i];
+    const classification = classifyCodexConnectorComment(comment);
+    if (!classification) continue;
+    const created = Date.parse(comment.created_at || '');
+    if (triggerAt && Number.isFinite(created) && created < triggerAt) continue;
+    return { classification, createdAt: Number.isFinite(created) ? created : 0, headSha: head };
+  }
+  return null;
 }
 
 /**
