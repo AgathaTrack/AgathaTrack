@@ -36,6 +36,16 @@ const accountHubLocation = '/account';
 /// (post-login resolve, landing correction, or back-navigation fallbacks).
 const nonNavigableShellReturnPaths = {'/', '/app/resolve', '/landing'};
 
+/// Collapses redundant trailing slashes for non-navigable root checks only.
+String shellReturnPathForNonNavigableCheck(String pathOnly) {
+  if (pathOnly == '/') return pathOnly;
+  var normalized = pathOnly;
+  while (normalized.length > 1 && normalized.endsWith('/')) {
+    normalized = normalized.substring(0, normalized.length - 1);
+  }
+  return normalized;
+}
+
 /// Parses a safe in-app return path from a `returnTo` query parameter.
 ///
 /// Rejects empty values, protocol-relative paths, external URLs, malformed
@@ -59,7 +69,11 @@ String? parseShellReturnTo(String? raw) {
   if (decoded.contains('://')) return null;
 
   final pathOnly = decoded.split('?').first.split('#').first;
-  if (nonNavigableShellReturnPaths.contains(pathOnly)) return null;
+  if (nonNavigableShellReturnPaths.contains(
+    shellReturnPathForNonNavigableCheck(pathOnly),
+  )) {
+    return null;
+  }
 
   return decoded;
 }

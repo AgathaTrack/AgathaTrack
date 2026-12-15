@@ -39,6 +39,12 @@ void main() {
         ),
         '/app/resolve',
       );
+      expect(
+        postLoginResolveLocationFromUri(
+          Uri.parse('/landing?returnTo=%2Flanding%2F'),
+        ),
+        '/app/resolve',
+      );
     });
   });
 }

@@ -30,6 +30,13 @@ void main() {
       expect(parseShellReturnTo('/landing'), isNull);
     });
 
+    test('rejects trailing-slash non-navigable targets', () {
+      expect(parseShellReturnTo('/landing/'), isNull);
+      expect(parseShellReturnTo('/app/resolve/'), isNull);
+      expect(parseShellReturnTo(Uri.encodeComponent('/landing/')), isNull);
+      expect(parseShellReturnTo(Uri.encodeComponent('/app/resolve/')), isNull);
+    });
+
     test('rejects non-navigable targets carrying a query string', () {
       expect(parseShellReturnTo('/?x=1'), isNull);
       expect(parseShellReturnTo(Uri.encodeComponent('/?x=1')), isNull);
