@@ -31,7 +31,7 @@ test('plan: add when scoped on and label missing', () => {
   });
 });
 
-test('resolveConfiguredScopeLabel prefers env over fetch', async () => {
+test('resolveConfiguredScopeLabel prefers env over fetch when not repoAuthoritative', async () => {
   let fetched = false;
   const value = await resolveConfiguredScopeLabel({
     env: { ISSUE_PIPELINE_V2_LABEL: ' pipeline-beta ' },
@@ -42,6 +42,15 @@ test('resolveConfiguredScopeLabel prefers env over fetch', async () => {
   });
   assert.equal(value, 'pipeline-beta');
   assert.equal(fetched, false);
+});
+
+test('resolveConfiguredScopeLabel uses repo when repoAuthoritative', async () => {
+  const value = await resolveConfiguredScopeLabel({
+    env: { ISSUE_PIPELINE_V2_LABEL: 'pipeline-beta' },
+    repoAuthoritative: true,
+    fetchVariable: async () => 'soak4',
+  });
+  assert.equal(value, 'soak4');
 });
 
 test('resolveConfiguredScopeLabel reads the repo variable when env is empty', async () => {

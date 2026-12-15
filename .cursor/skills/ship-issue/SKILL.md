@@ -55,6 +55,7 @@ AAT `implementation` and `quality` fails file no follow-up issues: the engine re
 
 ## Rules
 
+- At **Ready**, do not implement delivery work (open PRs, phase branches, or code) until the engine has launched a delivery worker (`v2:launch` / `v2:launch-pending` with `purpose=delivery`) and the issue has a confirmed handoff. Your `v2:ship` lease and `start-work` `busy` label do not move **Stage** to In progress; wait for `ready.launch` / engine delivery (#3096).
 - Evidence on the issue, not only in chat.
 - **Cursor orchestration:** `composer-2.5` for poll and triage per `pr-review-cost-efficiency.md`.
 - Decision rows **PIPE-V2-D-SHIP-*** in `github-issue-workflow-wire.md`.
