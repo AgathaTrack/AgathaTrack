@@ -15,6 +15,7 @@
 const { graphql, rest } = require('../.github/scripts/github-project-lib');
 const { fetchAllPages } = require('./issue_pipeline_v2_comments');
 const { assessCursorReviewStatus, isCopilotLogin, loginOf } = require('./lib/pr_review_request_lib');
+const { isClaudeCodeSession } = require('./lib/execute_plan_github');
 
 const THREAD_PAGE_CAP = 20;
 
@@ -33,8 +34,62 @@ query($owner: String!, $repo: String!, $number: Int!, $after: String) {
   }
 }`;
 
-/** Oldest unresolved review thread (epoch ms), or null. Every page is read, up to the cap. */
-async function oldestUnresolvedThreadAt({ owner, repo, prNumber, token, graphqlFn = graphql }) {
+/**
+ * Oldest unresolved review thread (epoch ms) from the CCR route (`ccr/review_threads`, resolved state
+ * and comment ids) joined with the REST review comments (creation times). Claude Code cloud sessions
+ * cannot reach GraphQL, so they read this route instead. A thread comment missing from the REST
+ * comments fails the read.
+ */
+async function oldestUnresolvedThreadAtCcr({ owner, repo, prNumber, token, restFn = rest }) {
+  const base = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+  const threads = await restFn('GET', `${base}/pulls/${Number(prNumber)}/ccr/review_threads`, token);
+  if (!Array.isArray(threads)) throw new Error(`ccr review_threads did not return an array for PR #${prNumber}`);
+  const comments = await fetchAllPages({ path: `${base}/pulls/${Number(prNumber)}/comments`, token, restFn });
+  const createdById = new Map(comments.map((c) => [c.id, Date.parse(c.created_at)]));
+  // Coverage first, as the CCR join in ccr_gh_shim_lib does: every thread comment is listed once, and
+  // every REST review comment belongs to a thread. A truncated thread list must fail, not read as no debt.
+  const accounted = new Set();
+  for (const thread of threads) {
+    const ids = thread?.comment_ids;
+    if (typeof thread?.resolved !== 'boolean' || !Array.isArray(ids) || ids.length === 0) {
+      throw new Error(`malformed ccr review thread for PR #${prNumber}`);
+    }
+    for (const id of ids) {
+      if (accounted.has(id)) throw new Error(`review comment ${id} appears in more than one thread for PR #${prNumber}`);
+      accounted.add(id);
+    }
+  }
+  let oldest = null;
+  for (const thread of threads) {
+    if (thread.resolved) continue;
+    const times = thread.comment_ids.map((id) => {
+      if (!createdById.has(id)) throw new Error(`review thread comment ${id} missing for PR #${prNumber}`);
+      return createdById.get(id);
+    });
+    const first = Math.min(...times);
+    if (Number.isFinite(first) && (oldest === null || first < oldest)) oldest = first;
+  }
+  const orphans = comments.filter((c) => !accounted.has(c.id));
+  if (orphans.length > 0) {
+    throw new Error(`${orphans.length} review comment(s) belong to no thread for PR #${prNumber} (e.g. ${orphans[0].id})`);
+  }
+  return oldest;
+}
+
+/**
+ * Oldest unresolved review thread (epoch ms), or null. In a Claude Code session the CCR route is used;
+ * elsewhere GraphQL. Every page is read, up to the cap.
+ */
+async function oldestUnresolvedThreadAt({
+  owner,
+  repo,
+  prNumber,
+  token,
+  graphqlFn = graphql,
+  restFn = rest,
+  ccr = isClaudeCodeSession(),
+}) {
+  if (ccr) return oldestUnresolvedThreadAtCcr({ owner, repo, prNumber, token, restFn });
   let oldest = null;
   let after = null;
   for (let page = 0; page < THREAD_PAGE_CAP; page += 1) {
@@ -82,8 +137,8 @@ async function copilotRequestSince({ owner, repo, prNumber, token, restFn = rest
  * Epoch ms of the oldest review debt on one PR, or null when the PR carries none.
  * @returns {Promise<number|null>}
  */
-async function prReviewDebtSince({ owner, repo, prNumber, token, graphqlFn = graphql, restFn = rest }) {
-  const threadAt = await oldestUnresolvedThreadAt({ owner, repo, prNumber, token, graphqlFn });
+async function prReviewDebtSince({ owner, repo, prNumber, token, graphqlFn = graphql, restFn = rest, ccr }) {
+  const threadAt = await oldestUnresolvedThreadAt({ owner, repo, prNumber, token, graphqlFn, restFn, ccr });
   const copilotAt = await copilotRequestSince({ owner, repo, prNumber, token, restFn });
   const times = [threadAt, copilotAt].filter((t) => t != null);
   return times.length > 0 ? Math.min(...times) : null;
@@ -108,6 +163,7 @@ async function readReviewDebtSince({ owner, repo, prNumbers, token, log = consol
 
 module.exports = {
   oldestUnresolvedThreadAt,
+  oldestUnresolvedThreadAtCcr,
   copilotRequestSince,
   prReviewDebtSince,
   readReviewDebtSince,
