@@ -55,6 +55,30 @@ void main() {
         PetCareBottomNavigation.indexFor('/pet/p1', careFirstCompact: true),
         3,
       );
+      expect(
+        PetCareBottomNavigation.indexFor(
+          '/pet/p1',
+          careFirstCompact: true,
+          returnTo: '/pc/events',
+        ),
+        0,
+      );
+      expect(
+        PetCareBottomNavigation.indexFor(
+          '/pet/p1/timeline',
+          careFirstCompact: true,
+          returnTo: '/pc/events?pet=p1',
+        ),
+        0,
+      );
+      expect(
+        PetCareBottomNavigation.indexFor(
+          '/pet/p1',
+          careFirstCompact: true,
+          returnTo: '/pc/pets',
+        ),
+        3,
+      );
     });
 
     test('section roots exclude legacy dashboard when care-first compact', () {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/router/pet_care_nav_paths.dart';
+import '../../../../core/router/shell_return_navigation.dart';
 import '../../../../l10n/app_localizations.dart';
 
 /// Shared Guardian primary navigation destinations for compact bottom bar,
@@ -87,9 +88,13 @@ class PetCarePrimaryDestinations {
     return routes.contains(path);
   }
 
-  static int indexFor(String path, {bool careFirstCompact = false}) {
+  static int indexFor(
+    String path, {
+    bool careFirstCompact = false,
+    String? returnTo,
+  }) {
     if (careFirstCompact) {
-      return _indexForCareFirstCompact(path);
+      return _indexForCareFirstCompact(path, returnTo: returnTo);
     }
     if (path == '/account' ||
         (path.startsWith('/account/') && !_isPeopleLegacyAccountPath(path))) {
@@ -101,7 +106,7 @@ class PetCarePrimaryDestinations {
     return 0;
   }
 
-  static int _indexForCareFirstCompact(String path) {
+  static int _indexForCareFirstCompact(String path, {String? returnTo}) {
     if (path == '/account' ||
         (path.startsWith('/account/') && !_isPeopleLegacyAccountPath(path))) {
       return 3;
@@ -109,8 +114,27 @@ class PetCarePrimaryDestinations {
     if (_isPeoplePath(path)) return 2;
     if (_isAwayPath(path)) return 1;
     if (_isCarePath(path)) return 0;
-    if (_isPetsPath(path)) return 3;
+    if (_isPetsPath(path)) {
+      return _careFirstCompactSectionFromReturnTo(returnTo) ?? 3;
+    }
     return 0;
+  }
+
+  /// Maps `returnTo` from a pet/manage-pets sub-screen to a compact tab index.
+  static int? _careFirstCompactSectionFromReturnTo(String? returnTo) {
+    final safe = parseShellReturnTo(returnTo);
+    if (safe == null) return null;
+    final origin = safe.split('?').first;
+    if (_isCarePath(origin)) return 0;
+    if (_isAwayPath(origin)) return 1;
+    if (_isPeoplePath(origin)) return 2;
+    if (origin == '/account' ||
+        (origin.startsWith('/account/') && !_isPeopleLegacyAccountPath(origin))) {
+      return 3;
+    }
+    if (origin == '/pc/pets' || origin.startsWith('/pc/pets/')) return 3;
+    if (origin == '/add' || origin.startsWith('/edit/')) return 3;
+    return null;
   }
 
   static bool _isAwayPath(String path) =>
