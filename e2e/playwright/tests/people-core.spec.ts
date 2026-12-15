@@ -234,10 +234,8 @@ test.describe('People core journeys @people', () => {
     });
     await loginAs(page, user);
 
-    // The dashboard no longer previews vets (D-desk-12); Contacts is reached from navigation.
-    const dashboard = new GuardianDashboardPage(page);
-    await dashboard.expectLoaded();
-    await dashboard.expectMyPetsAndCareWithoutContacts();
+    // Below 600px with Care-first default-on, login lands on Care (`/pc/events`), not the desk.
+    // Contacts is reached from navigation (D-desk-12).
     await new PetListPage(page).openVets();
     const people = new PeoplePage(page);
     await people.expectLoaded();
