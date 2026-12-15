@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pet_profile_app/core/config/care_first_compact_flag.dart';
 import 'package:pet_profile_app/core/theme/app_color_tokens.dart';
 import 'package:pet_profile_app/core/providers/shared_preferences_provider.dart';
 import 'package:pet_profile_app/features/auth/presentation/providers/auth_providers.dart';
@@ -59,6 +60,7 @@ Widget _buildApp({
 
   return ProviderScope(
     overrides: [
+      careFirstCompactEnabledProvider.overrideWithValue(false),
       sharedPreferencesProvider.overrideWithValue(prefs),
       experienceEligibilityProvider.overrideWith(
         (ref) => AsyncValue.data(
@@ -1143,6 +1145,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          careFirstCompactEnabledProvider.overrideWithValue(false),
           sharedPreferencesProvider.overrideWithValue(prefs),
           experienceEligibilityProvider.overrideWith(
             (ref) => AsyncValue.data(
