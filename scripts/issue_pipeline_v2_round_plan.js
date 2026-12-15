@@ -14,16 +14,31 @@
 
 const { findVerifiedVerdicts, findLaunchVerifiedClaims } = require('./issue_pipeline_v2_verdict');
 const { parseLaunchComment } = require('./issue_pipeline_v2_launch');
+const { getVerifiedLaunch, resolveDoorbellLifecycles } = require('./issue_pipeline_v2_doorbell_launch');
 const { deriveSpecFacts } = require('./issue_pipeline_v2_comments');
 const { findReviewRequests } = require('./issue_pipeline_v2_review');
-const { deriveRoundRecords } = require('./issue_pipeline_v2_round_facts');
+const { deriveRoundRecords, deriveBodyProvenance } = require('./issue_pipeline_v2_round_facts');
 const { decideRound, cursorLastUsed } = require('./issue_pipeline_v2_rounds');
 const { resolveAgent, startableIds } = require('./issue_pipeline_v2_config');
 
 /**
  * @returns {{plan: object, rounds: number, reviews: number, derived: object[], ignored: object[]}}
  */
-function planRounds({ comments, config, engineLogins, editors, bodyHash, issueNumber, limits, now, roundRobinAfter, roundRobinOrder, releasedAt = null }) {
+function planRounds({
+  comments,
+  config,
+  engineLogins,
+  editors,
+  edits,
+  bodyAuthor,
+  bodyHash,
+  issueNumber,
+  limits,
+  now,
+  roundRobinAfter,
+  roundRobinOrder,
+  releasedAt = null,
+}) {
   const requests = findReviewRequests(comments, engineLogins, editors);
   const idOf = (value) => (value ? resolveAgent(config, value)?.id || value : null);
 
@@ -33,7 +48,11 @@ function planRounds({ comments, config, engineLogins, editors, bodyHash, issueNu
 
   // The assignee's edit in its request's window, when it changed the body. The first such claim is the
   // edit; a later one belongs to a later request. A claim by anyone else, or after the next request, is not this round's.
-  const claims = findLaunchVerifiedClaims({ comments, config, engineLogins, limits });
+  const claims = findLaunchVerifiedClaims({ comments, config, engineLogins, limits }).filter((claim) => {
+    const life = getVerifiedLaunch({ comments, engineLogins, commit: claim.commit });
+    if (!life) return true;
+    return claim.at >= life.confirmedAt;
+  });
   const requestsIn = requests.map((request, i) => {
     const assignee = idOf(request.parsed.assigned);
     const from = Date.parse(request.comment.updated_at || request.comment.created_at);
@@ -76,17 +95,40 @@ function planRounds({ comments, config, engineLogins, editors, bodyHash, issueNu
     }
   }
 
+  const launches = [];
+  for (const life of resolveDoorbellLifecycles({ comments, engineLogins }).values()) {
+    if (life.state !== 'confirmed' || life.stage !== 'In analysis') continue;
+    launches.push({ agentId: idOf(life.agent), nonce: null, at: life.startedAt });
+  }
   const launchRecords = (comments || []).map((c) => parseLaunchComment(c)).filter((r) => r && r.kind === 'launch' && r.agent);
-  const doorbells = launchRecords.filter((r) => r.purpose === 'doorbell');
-  const launches = doorbells
-    .filter((r) => r.stage === 'In analysis')
-    .map((r) => ({ agentId: idOf(r.agent), nonce: r.nonce, at: r.at }));
+  for (const record of launchRecords) {
+    if (record.purpose !== 'doorbell' || record.stage !== 'In analysis') continue;
+    if (/\bv=2\b/.test(record.comment?.body || '')) continue;
+    launches.push({ agentId: idOf(record.agent), nonce: record.nonce, at: record.at });
+  }
   // The same recency the live action uses: the board's round-robin cursor (PIPE-V2-D-SOAK-006).
   const lastUsed = cursorLastUsed(roundRobinOrder || startableIds(config), roundRobinAfter);
 
   const rounds = deriveRoundRecords({ spec, requests: requestsIn, verdicts, launches, releasedAt });
-  const plan = decideRound({ bodyHash, rounds, now, lastUsed, config });
-  return { plan, rounds: rounds.length, reviews: rounds.filter((r) => r.kind === 'review').length, derived: rounds, ignored };
+  const enteredAt =
+    requests.length > 0 ? Date.parse(requests[0].comment.created_at) : 0;
+  const bodyProvenance = deriveBodyProvenance({
+    bodyHash,
+    rounds,
+    edits: edits || [],
+    bodyAuthor: bodyAuthor || null,
+    config,
+    sinceMs: enteredAt,
+  });
+  const plan = decideRound({ bodyHash, rounds, now, lastUsed, config, bodyAuthor: bodyProvenance });
+  return {
+    plan,
+    bodyProvenance,
+    rounds: rounds.length,
+    reviews: rounds.filter((r) => r.kind === 'review').length,
+    derived: rounds,
+    ignored,
+  };
 }
 
 module.exports = { planRounds };

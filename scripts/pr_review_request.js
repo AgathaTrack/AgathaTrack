@@ -12,7 +12,11 @@
  */
 
 const { rest } = require('../.github/scripts/github-project-lib');
-const { launchPlanAgent, workerLaunchEnvVars } = require('../.github/scripts/execute-plan-launch');
+const {
+  launchPlanAgent,
+  getAgentRunStatus,
+  workerLaunchEnvVars,
+} = require('../.github/scripts/execute-plan-launch');
 const { parseFlags } = require('./lib/github_issue_workflow_lib');
 const {
   COPILOT_CANCEL_LOGINS,
@@ -20,9 +24,11 @@ const {
   DEFAULT_CURSOR_REVIEWER_LOGIN,
   STATES,
   buildCursorReviewPrompt,
+  buildReviewLaunchKey,
   buildStateCommentBody,
   copilotRequested,
   copilotStarted,
+  isConfigurationFailureReason,
   parseBotAuthors,
   parseStateMarker,
   shouldHandlePr,
@@ -30,6 +36,7 @@ const {
 
 const DEFAULT_REVIEW_MODEL = 'composer-2.5';
 const MAX_PAGES = 10;
+const ACTIVE_LAUNCH_STATUSES = new Set(['CREATING', 'RUNNING']);
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -111,9 +118,113 @@ async function resolveReviewerLogin(ctx) {
   }
 }
 
+async function listCursorAgents(apiKey, { limit = 40 } = {}) {
+  const items = [];
+  let cursor;
+  const fetchFn = globalThis.fetch;
+  do {
+    const qs = new URLSearchParams({ limit: String(Math.min(limit, 50)), includeArchived: 'false' });
+    if (cursor) qs.set('cursor', cursor);
+    const response = await fetchFn(`https://api.cursor.com/v1/agents?${qs}`, {
+      headers: { Authorization: `Bearer ${apiKey}` },
+      signal: AbortSignal.timeout(30_000),
+    });
+    const text = await response.text();
+    if (!response.ok) break;
+    const page = text ? JSON.parse(text) : {};
+    items.push(...(page.items || []));
+    cursor = page.nextCursor;
+    if (items.length >= limit) break;
+  } while (cursor);
+  return items.slice(0, limit);
+}
+
+async function reconcileLaunchIntentFromCursorApi(ctx, markerState) {
+  if (!ctx.cursorApiKey || ctx.dryRun) return null;
+  const launchKey = markerState.launch_key || buildReviewLaunchKey(ctx.prNumber);
+  const repoNeedle = String(ctx.repoSlug).toLowerCase();
+  const prNeedle = `pull request #${ctx.prNumber}`;
+  const summaries = await listCursorAgents(ctx.cursorApiKey);
+  for (const summary of summaries) {
+    const agentId = summary.id || summary.agent?.id;
+    if (!agentId) continue;
+    const detailRes = await fetch(`https://api.cursor.com/v1/agents/${agentId}`, {
+      headers: { Authorization: `Bearer ${ctx.cursorApiKey}` },
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!detailRes.ok) continue;
+    const agent = JSON.parse(await detailRes.text());
+    const repos = agent.repos || [];
+    const repoMatch = repos.some((entry) => String(entry?.url || entry || '').toLowerCase().includes(repoNeedle));
+    const promptText = agent.prompt?.text || agent.lastPrompt || '';
+    if (!repoMatch || (!promptText.includes(launchKey) && !promptText.toLowerCase().includes(prNeedle.toLowerCase()))) {
+      continue;
+    }
+    const runId = agent.run?.id || summary.run?.id || agent.latestRunId;
+    if (!runId) continue;
+    return { agentId, runId, agentUrl: agent.url || summary.url || null };
+  }
+  return null;
+}
+
+async function reconcileCursorLaunchIntent(ctx, snap, markerState) {
+  let agentId = markerState.agent_id;
+  let runId = markerState.run_id;
+  const intentHeadSha = markerState.head_sha;
+  if (!agentId || !runId) {
+    const reconciled = await reconcileLaunchIntentFromCursorApi(ctx, markerState);
+    if (reconciled) {
+      agentId = reconciled.agentId;
+      runId = reconciled.runId;
+      await writeState(ctx, {
+        ...markerState,
+        state: STATES.CURSOR_LAUNCH_INTENT,
+        agent_id: agentId,
+        run_id: runId,
+        agent_url: reconciled.agentUrl,
+      });
+    } else {
+      await writeState(ctx, { state: STATES.UNAVAILABLE, reason: 'cursor_launch_unknown_outcome' });
+      process.exitCode = 1;
+      return;
+    }
+  }
+  if (intentHeadSha && snap.pull.head.sha !== intentHeadSha) {
+    console.log('Head moved since launch intent; leaving marker for operator review');
+    process.exitCode = 1;
+    return;
+  }
+  const status = await getAgentRunStatus({
+    apiKey: ctx.cursorApiKey,
+    agentId,
+    runId,
+  });
+  const reconciledAsLaunched = ACTIVE_LAUNCH_STATUSES.has(status) || status === 'FINISHED';
+  if (reconciledAsLaunched) {
+    await writeState(ctx, {
+      state: STATES.CURSOR_LAUNCHED,
+      agent_url: markerState.agent_url || null,
+      launched_at: markerState.intent_at || markerState.launched_at || new Date().toISOString(),
+      reviewer_login: markerState.reviewer_login || (await resolveReviewerLogin(ctx)),
+      agent_id: agentId,
+      run_id: runId,
+      head_sha: intentHeadSha || snap.pull.head.sha,
+    });
+    return;
+  }
+  if (status === 'UNKNOWN') {
+    await writeState(ctx, { state: STATES.UNAVAILABLE, reason: 'cursor_launch_unknown_outcome' });
+    process.exitCode = 1;
+    return;
+  }
+  await writeState(ctx, { state: STATES.UNAVAILABLE, reason: 'cursor_launch_failed' });
+  process.exitCode = 1;
+}
+
 async function launchCursorReview(ctx, pull) {
   if (!ctx.cursorApiKey) {
     await writeState(ctx, { state: STATES.UNAVAILABLE, reason: 'missing_cursor_api_key' });
+    process.exitCode = 1;
     return;
   }
   const prompt = buildCursorReviewPrompt({
@@ -126,7 +237,16 @@ async function launchCursorReview(ctx, pull) {
     console.log(`[dry-run] would launch ${ctx.model} review agent on ${pull.head.ref}`);
     return;
   }
-  const launchedAt = new Date().toISOString();
+
+  const launchKey = buildReviewLaunchKey(ctx.prNumber);
+  const intentAt = new Date().toISOString();
+  await writeState(ctx, {
+    state: STATES.CURSOR_LAUNCH_INTENT,
+    launch_key: launchKey,
+    intent_at: intentAt,
+    head_sha: pull.head.sha,
+  });
+
   let launched;
   try {
     launched = await launchPlanAgent({
@@ -145,11 +265,74 @@ async function launchCursorReview(ctx, pull) {
     return;
   }
   await writeState(ctx, {
+    state: STATES.CURSOR_LAUNCH_INTENT,
+    launch_key: launchKey,
+    intent_at: intentAt,
+    head_sha: pull.head.sha,
+    agent_id: launched.agentId,
+    run_id: launched.runId,
+    agent_url: launched.agentUrl,
+  });
+  await writeState(ctx, {
     state: STATES.CURSOR_LAUNCHED,
     agent_url: launched.agentUrl,
-    launched_at: launchedAt,
+    launched_at: intentAt,
     reviewer_login: await resolveReviewerLogin(ctx),
+    launch_key: launchKey,
+    agent_id: launched.agentId,
+    run_id: launched.runId,
+    head_sha: pull.head.sha,
   });
+}
+
+async function waitForCopilotOrFallback(ctx, initialSnap) {
+  let latest = initialSnap;
+  if (copilotStarted(latest)) {
+    await writeState(ctx, { state: STATES.COPILOT });
+    return;
+  }
+
+  const deadline = Date.now() + ctx.waitMs;
+  do {
+    await sleep(ctx.pollMs);
+    latest = await snapshot(ctx);
+    if (latest.pull.state !== 'open') {
+      console.log('PR closed while waiting; stopping');
+      return;
+    }
+    if (copilotStarted(latest)) {
+      await writeState(ctx, { state: STATES.COPILOT });
+      return;
+    }
+  } while (Date.now() < deadline);
+
+  if (!ctx.dryRun) await cancelCopilotRequest(ctx);
+  await launchCursorReview(ctx, latest.pull);
+}
+
+async function beginCopilotRequest(ctx, snap) {
+  if (copilotStarted(snap)) {
+    await writeState(ctx, { state: STATES.COPILOT });
+    return false;
+  }
+
+  if (!ctx.ownerToken) {
+    console.log('No OWNER_COPILOT_REQUEST_TOKEN; Copilot cannot review an agent PR');
+    await launchCursorReview(ctx, snap.pull);
+    return false;
+  }
+
+  if (!ctx.dryRun) {
+    if (copilotRequested(snap.pull)) await cancelCopilotRequest(ctx);
+    const error = await requestCopilot(ctx);
+    if (error) {
+      console.log(`Copilot request failed: ${error}`);
+      await launchCursorReview(ctx, snap.pull);
+      return false;
+    }
+  }
+  await writeState(ctx, { state: STATES.REQUESTED, requested_at: new Date().toISOString() });
+  return true;
 }
 
 async function run(ctx) {
@@ -168,52 +351,36 @@ async function run(ctx) {
   const issueComments = await listAll(`${ctx.base}/issues/${ctx.prNumber}/comments`, ctx.token);
   const marker = parseStateMarker(issueComments);
   ctx.stateCommentId = marker.commentId;
-  if (marker.state && marker.state.state !== STATES.REQUESTED) {
-    console.log(`skip: already handled (${marker.state.state})`);
+  const markerState = marker.state;
+
+  if (markerState?.state === STATES.COPILOT) {
+    console.log('skip: already handled (copilot)');
     return;
   }
-
-  if (copilotStarted(first)) {
-    await writeState(ctx, { state: STATES.COPILOT });
+  if (markerState?.state === STATES.CURSOR_LAUNCHED) {
+    console.log('skip: already handled (cursor-launched)');
     return;
   }
-
-  if (!ctx.ownerToken) {
-    console.log('No OWNER_COPILOT_REQUEST_TOKEN; Copilot cannot review an agent PR');
-    await launchCursorReview(ctx, first.pull);
+  if (markerState?.state === STATES.UNAVAILABLE) {
+    if (isConfigurationFailureReason(markerState.reason)) {
+      console.log(`skip: configuration failure (${markerState.reason})`);
+      process.exitCode = 1;
+      return;
+    }
+    console.log(`skip: unavailable (${markerState.reason || 'unknown'})`);
     return;
   }
-  if (!ctx.dryRun) {
-    // The ruleset's request was made as the unlicensed author and never starts; replace it with the owner's.
-    if (copilotRequested(first.pull)) await cancelCopilotRequest(ctx);
-    const error = await requestCopilot(ctx);
-    if (error) {
-      console.log(`Copilot request failed: ${error}`);
-      await launchCursorReview(ctx, first.pull);
-      return;
-    }
+  if (markerState?.state === STATES.CURSOR_LAUNCH_INTENT) {
+    return reconcileCursorLaunchIntent(ctx, first, markerState);
   }
-  await writeState(ctx, { state: STATES.REQUESTED, requested_at: new Date().toISOString() });
+  if (markerState?.state === STATES.REQUESTED) {
+    console.log('resume: Copilot request already recorded; waiting without re-request');
+    return waitForCopilotOrFallback(ctx, first);
+  }
 
-  // The last snapshot is taken after the deadline, so a PR closed or a Copilot start in the final
-  // interval never gets its request withdrawn or a paid agent run.
-  const deadline = Date.now() + ctx.waitMs;
-  let latest;
-  do {
-    await sleep(ctx.pollMs);
-    latest = await snapshot(ctx);
-    if (latest.pull.state !== 'open') {
-      console.log('PR closed while waiting; stopping');
-      return;
-    }
-    if (copilotStarted(latest)) {
-      await writeState(ctx, { state: STATES.COPILOT });
-      return;
-    }
-  } while (Date.now() < deadline);
-
-  if (!ctx.dryRun) await cancelCopilotRequest(ctx);
-  await launchCursorReview(ctx, latest.pull);
+  const startedWait = await beginCopilotRequest(ctx, first);
+  if (!startedWait) return;
+  return waitForCopilotOrFallback(ctx, first);
 }
 
 function buildContext(flags, env = process.env) {

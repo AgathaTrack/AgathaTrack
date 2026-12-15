@@ -182,6 +182,9 @@ Grammar and helpers: `scripts/issue_pipeline_v2_ship_lease.js`. The orchestrator
 
 - **Launch:** the engine starts a Cursor run through `launch-cursor-agent.js` for agents whose runner is in `launchRunners`,
   with the method's skill procedure appended to the prompt. It records `v2:launch-pending` before the handoff, then `v2:launch`
+  when the handoff succeeds.
+
+**Versioned doorbell lifecycle (`v=2`, Refs #2997).** Spec, adversarial-review and intent-review doorbells use a two-phase record in `scripts/issue_pipeline_v2_doorbell_launch.js`: engine `v2:launch-pending v=2 … commit=sha256(nonce)` before provider handoff, then `v2:launch v=2 …` only after model verification succeeds (`startedAt` = pending `created_at`, `confirmedAt` = confirmation `created_at`). Terminal `v2:launch-failed` / `v2:launch-deferred` close the attempt. Verdicts may arrive after `startedAt` but only count once the pair is confirmed; edit claims require `confirmedAt`. Unverified agent body edits attribute by brand, never as human. Agents run `node scripts/pipeline_verdict.js await-launch` before writes (`PIPELINE_DOORBELL_V2=1`); the engine enforces convergence. Delivery, babysit and closeout keep unversioned pending/launch markers unchanged.
   (run id) after it, or `v2:launch-failed`; `v2:launch-acked` follows the agent's busy report. `Attempts` holds the failed-run
   count. A pending record with no `busy` label is one failed start (the handoff never happened). An issue that is already
   `busy` is never launched again.

@@ -40,6 +40,11 @@ test('head sha change after dispatch is superseded', () => {
   assert.equal(c.outcome, OUTCOMES.SKIP_SUPERSEDED);
 });
 
+test('pr-review-request relay may ignore superseded head (recovery)', () => {
+  const c = classifyPullRequest(pull(), { eventHeadSha: '000000000000', ignoreSupersededHead: true });
+  assert.equal(c.outcome, OUTCOMES.PROCEED);
+});
+
 test('missing pull fails closed as api error', () => {
   const c = classifyPullRequest(null, { eventNumber: 9 });
   assert.equal(c.outcome, OUTCOMES.API_ERROR);

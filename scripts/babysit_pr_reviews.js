@@ -24,7 +24,10 @@ const { assessCursorReviewStatus } = require('./lib/pr_review_request_lib');
 const { resolveRepository } = require('./lib/execute_plan_project');
 
 const { evaluateSecondaryGate } = require('./lib/secondary_review_eval');
-const { resolveBabysitGateExit } = require('./lib/babysit_pr_reviews_gate');
+const {
+  resolveBabysitGateExit,
+  resolveBabysitWaitExit,
+} = require('./lib/babysit_pr_reviews_gate');
 
 const EXIT_ERROR = 1;
 const EXIT_COPILOT_UNAVAILABLE = 3;
@@ -67,7 +70,8 @@ Outputs JSON with Copilot and Cursor-fallback status and unresolved review threa
   wait     poll until no automated review is in progress; exit 0, or 3 when one is still pending at the timeout.
   gate     wait, then exit 0 when mergeReady and secondary satisfied; 2 when unresolved threads remain;
            3 when an automated review is still pending at the timeout and nothing is unresolved;
-           4 when secondary review does not cover head; 5 when secondary blocked; 6 Copilot quiescence (merge blocked).
+           4 when secondary review does not cover head; 5 when secondary blocked; 6 Copilot quiescence (merge blocked);
+           7 when primary review lifecycle missing or configuration-blocked on an eligible agent PR.
 Fetch or GraphQL failures exit 1 — never read them as "no threads".`);
   process.exit(EXIT_ERROR);
 }
@@ -147,11 +151,43 @@ function print(report) {
   console.log(JSON.stringify(report, null, 2));
 }
 
+function dispatchPrimaryReviewRecovery(prNumber) {
+  let repo = process.env.GITHUB_REPOSITORY;
+  if (!repo) {
+    try {
+      const { owner, repo: name } = resolveRepository();
+      repo = `${owner}/${name}`;
+    } catch {
+      return false;
+    }
+  }
+  try {
+    execSync(
+      `gh workflow run pr-review-request.yml --repo ${repo} --ref main -f pr_number=${prNumber}`,
+      { stdio: 'pipe', encoding: 'utf8' },
+    );
+    console.error(`dispatched pr-review-request.yml for PR #${prNumber} (primary lifecycle recovery)`);
+    return true;
+  } catch (error) {
+    console.error(`primary lifecycle recovery dispatch failed: ${error.stderr || error.message}`);
+    return false;
+  }
+}
+
+function maybeRecoverPrimaryLifecycle(report, pr, { dispatched }) {
+  if (dispatched.has(pr.number)) return report;
+  const lifecycle = report.primaryLifecycle || {};
+  if (!lifecycle.recoveryRecommended) return report;
+  if (lifecycle.phase !== 'missing' && lifecycle.phase !== 'config_blocked') return report;
+  if (dispatchPrimaryReviewRecovery(pr.number)) dispatched.add(pr.number);
+  return report;
+}
+
 /**
  * Polls until no automated review is in progress; returns the last report (timedOut when the deadline passed).
  * While the Cursor fallback is pending the deadline stretches to --fallback-timeout-min (Copilot wait + agent run).
  */
-async function waitForReviews(flags) {
+async function waitForReviews(flags, { recoveryDispatched = new Set() } = {}) {
   const timeoutMin = parsePositiveInt(flags['timeout-min'] || 15, '--timeout-min');
   const fallbackTimeoutMin = parsePositiveInt(flags['fallback-timeout-min'] || 25, '--fallback-timeout-min');
   const intervalSec = parsePositiveInt(flags['interval-sec'] || 30, '--interval-sec');
@@ -159,10 +195,14 @@ async function waitForReviews(flags) {
   const pr = resolvePr(flags);
 
   while (true) {
-    const report = fetchReviewSnapshot(pr);
+    let report = fetchReviewSnapshot(pr);
+    report = maybeRecoverPrimaryLifecycle(report, pr, { dispatched: recoveryDispatched });
     if (report.readyForTriage) return report;
     const limitMin = report.reviewers.cursor.state === 'pending' ? Math.max(timeoutMin, fallbackTimeoutMin) : timeoutMin;
-    if (Date.now() >= startedAt + limitMin * 60 * 1000) return fetchReviewSnapshot(pr, { timedOut: true });
+    if (Date.now() >= startedAt + limitMin * 60 * 1000) {
+      report = fetchReviewSnapshot(pr, { timedOut: true });
+      return maybeRecoverPrimaryLifecycle(report, pr, { dispatched: recoveryDispatched });
+    }
     await sleepMs(intervalSec * 1000);
   }
 }
@@ -176,7 +216,7 @@ async function run(cmd, flags) {
     case 'wait': {
       const report = await waitForReviews(flags);
       print(report);
-      return report.copilotUnavailable || report.cursorUnavailable ? EXIT_COPILOT_UNAVAILABLE : 0;
+      return resolveBabysitWaitExit(report);
     }
     case 'gate': {
       const report = await waitForReviews(flags);
