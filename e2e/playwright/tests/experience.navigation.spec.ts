@@ -25,6 +25,7 @@ import {
   refreshFlutterAccessibility,
   skipOrgOnboardingIfPresent,
   waitForFlutterRoutePattern,
+  waitForGuardianPrimaryLanding,
   welcomeAgathaTrackText,
   flutterGotoUrl,
   workspaceToggleLocator,
@@ -52,7 +53,7 @@ test.describe('Experience navigation', () => {
     testUser,
   }) => {
     await loginFromLanding(page, testUser.email, testUser.password);
-    await waitForFlutterRoutePattern(page, /\/pc\/home/, 60_000);
+    await waitForGuardianPrimaryLanding(page, 60_000);
     const experience = new ExperiencePage(page);
     await experience.expectGuardianShell();
   });
@@ -64,7 +65,7 @@ test.describe('Experience navigation', () => {
     const { alice } = await seedRescueHearts(baseURL());
     await loginFromLanding(page, alice.email, alice.password);
     // D-v5-WORKSPACE-2: login always lands on Pet Care first.
-    await waitForFlutterRoutePattern(page, /\/pc\/home/, 60_000);
+    await waitForGuardianPrimaryLanding(page, 60_000);
     const experience = new ExperiencePage(page);
     await experience.openDrawerOrgView();
     await experience.expectOrgShell();
@@ -78,7 +79,7 @@ test.describe('Experience navigation', () => {
     const user = await signupUser(baseURL());
     await createPet(baseURL(), user.accessToken, 'Personal Pet');
     await loginFromLanding(page, user.email, user.password);
-    await waitForFlutterRoutePattern(page, /\/pc\/home/, 60_000);
+    await waitForGuardianPrimaryLanding(page, 60_000);
     const experience = new ExperiencePage(page);
     await experience.expectGuardianShell();
     await expect(page.getByText(welcomeAgathaTrackText)).not.toBeVisible();
@@ -92,7 +93,7 @@ test.describe('Experience navigation', () => {
     const user = await signupUser(baseURL());
     await createPet(baseURL(), user.accessToken, 'Drawer MVP Pet');
     await loginFromLanding(page, user.email, user.password);
-    await waitForFlutterRoutePattern(page, /\/pc\/home/, 60_000);
+    await waitForGuardianPrimaryLanding(page, 60_000);
     const experience = new ExperiencePage(page);
     await experience.expectDrawerWithoutOrganisation();
   });
@@ -105,7 +106,7 @@ test.describe('Experience navigation', () => {
     const user = await signupUser(baseURL());
     await createPet(baseURL(), user.accessToken, 'Drawer Pet');
     await loginFromLanding(page, user.email, user.password);
-    await waitForFlutterRoutePattern(page, /\/pc\/home/, 60_000);
+    await waitForGuardianPrimaryLanding(page, 60_000);
     const experience = new ExperiencePage(page);
     await experience.expectUnifiedDrawerItems();
   });
@@ -117,7 +118,7 @@ test.describe('Experience navigation', () => {
     const user = await signupUser(baseURL());
     await createPet(baseURL(), user.accessToken, 'Home Pet');
     await loginFromLanding(page, user.email, user.password);
-    await waitForFlutterRoutePattern(page, /\/pc\/home/, 60_000);
+    await waitForGuardianPrimaryLanding(page, 60_000);
     const experience = new ExperiencePage(page);
     await experience.expectGuardianShell();
     await expect(page.getByText(welcomeAgathaTrackText)).not.toBeVisible();
@@ -129,7 +130,7 @@ test.describe('Experience navigation', () => {
     await prepareLiveApiAccess(page, baseURL());
     const { user } = await seedDualRoleUser(baseURL());
     await loginFromLanding(page, user.email, user.password);
-    await waitForFlutterRoutePattern(page, /\/pc\/home/, 60_000);
+    await waitForGuardianPrimaryLanding(page, 60_000);
     const experience = new ExperiencePage(page);
     await experience.openDrawerOrgView();
     await expect(
@@ -162,7 +163,7 @@ test.describe('Experience navigation', () => {
     expect(seededUnread).toBeGreaterThanOrEqual(3);
 
     await loginFromLanding(page, user.email, user.password);
-    await waitForFlutterRoutePattern(page, /\/pc\/home/, 60_000);
+    await waitForGuardianPrimaryLanding(page, 60_000);
     const unreadAfterLogin = await getUnreadNotificationCount(baseURL(), user.accessToken);
     expect(unreadAfterLogin).toBeGreaterThanOrEqual(seededUnread);
     const notificationsPage = new NotificationsPage(page);
@@ -174,7 +175,7 @@ test.describe('Experience navigation', () => {
     testUser,
   }) => {
     await loginFromLanding(page, testUser.email, testUser.password);
-    await waitForFlutterRoutePattern(page, /\/pc\/home/, 60_000);
+    await waitForGuardianPrimaryLanding(page, 60_000);
     await expect(workspaceToggleLocator(page)).not.toBeVisible();
 
     await page.goto(flutterGotoUrl('/pc/pets'));

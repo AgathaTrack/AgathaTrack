@@ -6,6 +6,7 @@ import {
   PEOPLE_HUB_SECTION_NAME,
   flutterGotoUrl,
   flutterRoutePath,
+  guardianPrimaryLandingRoutePattern,
   petCardByName,
   petCardHiddenLocator,
   refreshFlutterAccessibility,
@@ -14,6 +15,7 @@ import {
   skipOrgOnboardingIfPresent,
   waitForFlutterRoutePattern,
 } from '../support/flutter';
+import { careFirstCompactActiveAtWidth } from '../support/care-first-compact-env';
 
 /**
  * Focused vocabulary for the Pet Care operations desk.
@@ -27,21 +29,35 @@ export class GuardianDashboardPage {
   }
 
   async open(): Promise<void> {
-    await this.page.goto(flutterGotoUrl('/pc/home'));
+    const width = this.page.viewportSize()?.width ?? 1280;
+    const careFirstLanding = careFirstCompactActiveAtWidth(width);
+    const path = careFirstLanding ? '/pc/events' : '/pc/home';
+    await this.page.goto(flutterGotoUrl(path));
     await refreshFlutterAccessibility(this.page);
     await skipGuardianOnboardingIfPresent(this.page);
     await skipOrgOnboardingIfPresent(this.page);
-    if (!/\/pc\/home(?:\?|$)/.test(flutterRoutePath(this.page.url()))) {
-      await this.page.goto(flutterGotoUrl('/pc/home'));
+    const landingPattern = guardianPrimaryLandingRoutePattern(this.page);
+    if (!landingPattern.test(flutterRoutePath(this.page.url()))) {
+      await this.page.goto(flutterGotoUrl(path));
       await refreshFlutterAccessibility(this.page);
     }
     await this.expectLoaded();
   }
 
-  /** Pet Care home desk visible — use after login when already on `/pc/home`. */
+  /** Pet Care home desk visible — dashboard at `/pc/home` or Care root at `/pc/events` when compact care-first is on. */
   async expectLoaded(): Promise<void> {
-    await waitForFlutterRoutePattern(this.page, /\/pc\/home(?:\?|$)/, 60_000);
-    await this.section(/My pets|My Pets|Mes animaux/i).waitFor({ state: 'visible', timeout: 60_000 });
+    const width = this.page.viewportSize()?.width ?? 1280;
+    await waitForFlutterRoutePattern(
+      this.page,
+      guardianPrimaryLandingRoutePattern(this.page),
+      60_000,
+    );
+    if (!careFirstCompactActiveAtWidth(width)) {
+      await this.section(/My pets|My Pets|Mes animaux/i).waitFor({
+        state: 'visible',
+        timeout: 60_000,
+      });
+    }
   }
 
   async expectTodayCareRegions(): Promise<void> {
@@ -144,7 +160,11 @@ export class GuardianDashboardPage {
   async goBackToDashboard(): Promise<void> {
     await this.page.goBack();
     await refreshFlutterAccessibility(this.page);
-    await waitForFlutterRoutePattern(this.page, /\/pc\/home(?:\?|$)/, 30_000);
+    await waitForFlutterRoutePattern(
+      this.page,
+      guardianPrimaryLandingRoutePattern(this.page),
+      30_000,
+    );
   }
 
   async openNotifications(): Promise<void> {
@@ -303,6 +323,7 @@ export class GuardianDashboardPage {
     return this.page
       .locator('[flt-semantics-identifier="pet_care_bottom_navigation"]')
       .or(this.page.locator('[flt-semantics-identifier="pet_care_nav_dashboard"]'))
+      .or(this.page.locator('[flt-semantics-identifier="pet_care_nav_care"]'))
       .first();
   }
 

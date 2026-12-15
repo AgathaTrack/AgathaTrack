@@ -72,7 +72,7 @@ Full map: [Pet Care domain README — Wire and code map](/docs/domains/pet_care/
 
 ### Care-first compact shell (D-v4-1 amendment)
 
-Compile-time flag `CARE_FIRST_COMPACT` (default **on** as of #2981; see `care_first_compact_flag.dart`). Below **600px** with the flag on, the bottom bar has **four** roots (replaces the five-tab table below). Production CI builds use the shipped default (no dart-define). Rollback or legacy-shell checks pass `CARE_FIRST_COMPACT=false` to `scripts/ci/build-flutter-web.sh` (`--dart-define=CARE_FIRST_COMPACT=false`). Pilot E2E (`e2e/scripts/run-care-first-pilot-e2e.sh`) builds **both** modes before `@care-first-pilot` Playwright.
+Compile-time flag `CARE_FIRST_COMPACT` (default **on** as of #2981; see `care_first_compact_flag.dart`). Below **600px** with the flag on, the bottom bar has **four** roots (replaces the five-tab table below). Production CI builds use the shipped default (no dart-define). Pre-UAT and default localhost E2E treat the build as care-first **on** when `E2E_CARE_FIRST_COMPACT` is unset (`care-first-compact-env.ts`); pilot rollback builds set `E2E_CARE_FIRST_COMPACT=false` with `CARE_FIRST_COMPACT=false`. Rollback or legacy-shell checks pass `CARE_FIRST_COMPACT=false` to `scripts/ci/build-flutter-web.sh` (`--dart-define=CARE_FIRST_COMPACT=false`). Pilot E2E (`e2e/scripts/run-care-first-pilot-e2e.sh`) builds **both** modes before `@care-first-pilot` Playwright.
 
 | Tab label (EN) | Tab label (FR) | Route | Semantics identifier | Ready locator |
 |----------------|----------------|-------|----------------------|---------------|

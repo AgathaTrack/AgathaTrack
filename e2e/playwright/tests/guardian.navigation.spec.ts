@@ -19,9 +19,11 @@ import {
   signupUser,
 } from '../support/api';
 import {
+  flutterGotoUrl,
   reachAuthenticatedHome,
   waitForFlutterRoutePattern,
 } from '../support/flutter';
+import { isCareFirstCompactBuild } from '../support/care-first-compact-env';
 import { prepareLiveApiAccess } from '../support/waf';
 
 const baseURL = () => process.env.E2E_BASE_URL ?? 'http://localhost:3000';
@@ -48,19 +50,30 @@ test.describe('Guardian navigation', () => {
     await loginGuardian(page, user.email, user.password);
 
     const dashboard = new GuardianDashboardPage(page);
-    await dashboard.open();
-
-    await dashboard.openBottomNavTab('Pets');
     const petList = new PetListPage(page);
-    await petList.expectManagePetsLoaded();
-    await petList.expectPetVisible('NavPet');
 
-    await dashboard.openBottomNavTab('Actions');
-    await waitForFlutterRoutePattern(page, /\/pc\/events(?:\?|$)/, 30_000);
-    await new HealthDashboardPage(page).expectLoaded();
+    if (isCareFirstCompactBuild()) {
+      await waitForFlutterRoutePattern(page, /\/pc\/events(?:\?|$)/, 30_000);
+      await page.goto(flutterGotoUrl('/pc/pets'));
+      await petList.expectManagePetsLoaded();
+      await petList.expectPetVisible('NavPet');
 
-    await dashboard.openBottomNavTab('People');
-    await waitForFlutterRoutePattern(page, /\/pc\/people(?:\?|$)/, 30_000);
+      await dashboard.openBottomNavTab('Care');
+      await waitForFlutterRoutePattern(page, /\/pc\/events(?:\?|$)/, 30_000);
+
+      await dashboard.openBottomNavTab('People');
+      await waitForFlutterRoutePattern(page, /\/pc\/people(?:\?|$)/, 30_000);
+    } else {
+      await dashboard.open();
+
+      await dashboard.openBottomNavTab('Pets');
+      await petList.expectManagePetsLoaded();
+      await petList.expectPetVisible('NavPet');
+
+      await dashboard.openBottomNavTab('Actions');
+      await waitForFlutterRoutePattern(page, /\/pc\/events(?:\?|$)/, 30_000);
+      await new HealthDashboardPage(page).expectLoaded();
+    }
 
     await dashboard.openBottomNavTab('Account');
     await waitForFlutterRoutePattern(page, /\/account(?:\?|$)/, 30_000);

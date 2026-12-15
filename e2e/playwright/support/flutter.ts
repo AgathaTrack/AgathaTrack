@@ -1,11 +1,43 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
+import { careFirstCompactActiveAtWidth } from './care-first-compact-env';
 import { isLiveHostingTarget, isLiveUatTarget } from './hosting';
 import { passHostingWaf } from './waf';
 
 /** Welcome title on FTUE chooser and guardian onboarding (`AgathaTrack` on wire). */
 export const welcomeAgathaTrackText =
   /Welcome to Agatha\s*Track|Bienvenue sur Agatha\s*Track/i;
+
+function viewportWidth(page: Page): number {
+  return page.viewportSize()?.width ?? 1280;
+}
+
+/** Guardian landing route after auth at the current viewport (care-first → `/pc/events` below 600px). */
+export function guardianPrimaryLandingRoutePattern(page: Page): RegExp {
+  if (careFirstCompactActiveAtWidth(viewportWidth(page))) {
+    return /\/pc\/events(?:\?|$)/;
+  }
+  return /\/pc\/home(?:\?|$)/;
+}
+
+/** Guardian routes allowed immediately after FTUE chooser or onboarding skip. */
+export function guardianPostAuthRoutePattern(page: Page): RegExp {
+  if (careFirstCompactActiveAtWidth(viewportWidth(page))) {
+    return /\/pc\/(?:onboarding|events)(?:\?|$)/;
+  }
+  return /\/pc\/(?:home|onboarding)(?:\?|$)/;
+}
+
+export async function waitForGuardianPrimaryLanding(
+  page: Page,
+  timeout?: number,
+): Promise<void> {
+  await waitForFlutterRoutePattern(
+    page,
+    guardianPrimaryLandingRoutePattern(page),
+    timeout,
+  );
+}
 
 function postLoginTimeout(fallback = 60_000): number {
   // Longer timeouts on any live host (UAT or prod).
@@ -319,7 +351,7 @@ export async function completeExperienceChooserIfPresent(
   }
   const homePattern =
     choice === 'guardian'
-      ? /\/pc\/(home|onboarding)/
+      ? guardianPostAuthRoutePattern(page)
       : /\/o\/(home|onboarding)/;
   await waitForFlutterRoutePattern(page, homePattern, effectiveTimeout);
   const route = flutterRoutePath(page.url());
@@ -484,7 +516,7 @@ export async function skipGuardianOnboardingIfPresent(
   if (!(await skipButton.isVisible({ timeout: 3_000 }).catch(() => false))) return;
 
   await skipButton.click();
-  await waitForFlutterRoutePattern(page, /\/pc\/home/, effectiveTimeout);
+  await waitForGuardianPrimaryLanding(page, effectiveTimeout);
   await refreshFlutterAccessibility(page);
 }
 
@@ -508,7 +540,7 @@ export async function completeGuardianOnboarding(
   await page
     .getByRole('button', { name: /finish setup|terminer la configuration/i })
     .click();
-  await waitForFlutterRoutePattern(page, /\/pc\/home/, effectiveTimeout);
+  await waitForGuardianPrimaryLanding(page, effectiveTimeout);
   await refreshFlutterAccessibility(page);
 }
 
