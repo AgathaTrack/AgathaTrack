@@ -30,11 +30,11 @@ import {
   updatePetVet,
 } from '../support/api';
 import {
-  flutterGotoUrl,
   refreshFlutterAccessibility,
   waitForFlutterRoutePattern,
   waitForFlutterSemantics,
 } from '../support/flutter';
+import { gotoAndAwaitSessionRestore } from '../support/session-restore';
 import { prepareLiveApiAccess } from '../support/waf';
 
 const baseURL = () => process.env.E2E_BASE_URL ?? 'http://localhost:3000';
@@ -68,9 +68,9 @@ test.describe('People core journeys @people', () => {
     const user = await signupUser(baseURL());
     await createVetFull(baseURL(), user.accessToken, { name: 'Filter Vet' });
     await loginAs(page, user);
-    await page.goto(flutterGotoUrl('/pc/people'));
+    await gotoAndAwaitSessionRestore(page, '/pc/people');
 
-    await page.goto(flutterGotoUrl('/pc/people?q=Vet&filter=professionals'));
+    await gotoAndAwaitSessionRestore(page, '/pc/people?q=Vet&filter=professionals');
     const people = new PeoplePage(page);
     await people.expectLoaded();
     await people.expectVetVisible('Filter Vet');
@@ -90,8 +90,8 @@ test.describe('People core journeys @people', () => {
       user.accessToken,
       'Pane Vet',
     );
-    await page.goto(flutterGotoUrl(`/pc/people?q=Pane&filter=professionals`));
-    await page.goto(flutterGotoUrl(`/pc/people/${contactId}?q=Pane`));
+    await gotoAndAwaitSessionRestore(page, `/pc/people?q=Pane&filter=professionals`);
+    await gotoAndAwaitSessionRestore(page, `/pc/people/${contactId}?q=Pane`);
 
     await waitForFlutterSemantics(page);
     await expect(page.getByText('Pane Vet').first()).toBeVisible({ timeout: 30_000 });
@@ -102,7 +102,7 @@ test.describe('People core journeys @people', () => {
     const user = await signupUser(baseURL());
     const pet = await createPet(baseURL(), user.accessToken, 'Buddy', 'Dog');
     await loginAs(page, user);
-    await page.goto(flutterGotoUrl('/pc/people'));
+    await gotoAndAwaitSessionRestore(page, '/pc/people');
 
     const vet = await createVetFull(baseURL(), user.accessToken, { name: 'Buddy Primary Vet' });
     await updatePetVet(baseURL(), user.accessToken, pet.id, {
@@ -110,10 +110,10 @@ test.describe('People core journeys @people', () => {
       species: 'Dog',
       vetId: vet.id,
     });
-    await page.goto(flutterGotoUrl('/pc/people?filter=professionals'));
+    await gotoAndAwaitSessionRestore(page, '/pc/people?filter=professionals');
     const people = new PeoplePage(page);
     await people.expectLoaded();
-    await page.goto(flutterGotoUrl(`/pc/vets/${vet.id}`));
+    await gotoAndAwaitSessionRestore(page, `/pc/vets/${vet.id}`);
     await waitForFlutterRoutePattern(page, /\/pc\/people\/[^/?]+/, 45_000);
     await people.expectLinkedPetNames('Buddy');
   });
@@ -124,7 +124,7 @@ test.describe('People core journeys @people', () => {
     const inviteeEmail = `carer-${Date.now()}@example.com`;
     await createPetShareInvite(baseURL(), user.accessToken, [buddy.id], inviteeEmail);
     await loginAs(page, user);
-    await page.goto(flutterGotoUrl('/pc/people'));
+    await gotoAndAwaitSessionRestore(page, '/pc/people');
 
     const people = new PeoplePage(page);
     await people.expectLoaded();
@@ -135,7 +135,7 @@ test.describe('People core journeys @people', () => {
     const user = await signupUser(baseURL());
     await createVetFull(baseURL(), user.accessToken, { name: 'Dr. Before' });
     await loginAs(page, user);
-    await page.goto(flutterGotoUrl('/pc/people'));
+    await gotoAndAwaitSessionRestore(page, '/pc/people');
 
     const people = new PeoplePage(page);
     await people.expectLoaded();
@@ -148,7 +148,7 @@ test.describe('People core journeys @people', () => {
       (c) => c.id === contactId,
     );
     await people.openVetDetail('Dr. Before');
-    await page.goto(flutterGotoUrl(`/pc/people/${contactId}/edit`));
+    await gotoAndAwaitSessionRestore(page, `/pc/people/${contactId}/edit`);
     await people.expectFormLoaded();
     await people.fillName('Dr. After');
     await people.saveForm();
@@ -170,7 +170,7 @@ test.describe('People core journeys @people', () => {
       vetId: vet.id,
     });
     await loginAs(page, user);
-    await page.goto(flutterGotoUrl('/pc/people'));
+    await gotoAndAwaitSessionRestore(page, '/pc/people');
 
     const people = new PeoplePage(page);
     await people.expectLoaded();
@@ -179,7 +179,7 @@ test.describe('People core journeys @people', () => {
       user.accessToken,
       'InUse Vet',
     );
-    await page.goto(flutterGotoUrl(`/pc/people/${contactId}/edit`));
+    await gotoAndAwaitSessionRestore(page, `/pc/people/${contactId}/edit`);
     await people.expectFormLoaded();
     await patchPeopleContact(baseURL(), user.accessToken, contactId, { active: false });
     await expect(async () => {
@@ -202,7 +202,7 @@ test.describe('People core journeys @people', () => {
 
     const household = await createHousehold(baseURL(), owner.accessToken, 'E2E Home');
     const people = new PeoplePage(page);
-    await page.goto(flutterGotoUrl(`/pc/people/households/${household.id}`));
+    await gotoAndAwaitSessionRestore(page, `/pc/people/households/${household.id}`);
     await refreshFlutterAccessibility(page);
     const householdId = household.id;
 
