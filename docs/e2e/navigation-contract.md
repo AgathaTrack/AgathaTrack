@@ -3,7 +3,7 @@ title: E2E navigation contract
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-01
+last_updated: 2026-12-15
 tags: [documentation]
 ---
 # E2E navigation contract
@@ -70,9 +70,9 @@ Full map: [Pet Care domain README — Wire and code map](/docs/domains/pet_care/
 
 ## Pet Care compact bottom nav (D-v4-1)
 
-### Care-first pilot (`CARE_FIRST_COMPACT=true`, D-v4-1 amendment)
+### Care-first compact shell (D-v4-1 amendment)
 
-Compile-time flag `CARE_FIRST_COMPACT` (default off; see `care_first_compact_flag.dart`). Below **600px** with the flag on, the bottom bar has **four** roots (replaces the five-tab table below). Pilot E2E builds set `CARE_FIRST_COMPACT=true` when invoking `scripts/ci/build-flutter-web.sh` (forwards `--dart-define=CARE_FIRST_COMPACT=true`), or pass the define on local `flutter build web` / `flutter run`.
+Compile-time flag `CARE_FIRST_COMPACT` (default **on** as of #2981; see `care_first_compact_flag.dart`). Below **600px** with the flag on, the bottom bar has **four** roots (replaces the five-tab table below). Production CI builds use the shipped default (no dart-define). Rollback or legacy-shell checks pass `CARE_FIRST_COMPACT=false` to `scripts/ci/build-flutter-web.sh` (`--dart-define=CARE_FIRST_COMPACT=false`). Pilot E2E (`e2e/scripts/run-care-first-pilot-e2e.sh`) builds **both** modes before `@care-first-pilot` Playwright.
 
 | Tab label (EN) | Tab label (FR) | Route | Semantics identifier | Ready locator |
 |----------------|----------------|-------|----------------------|---------------|
@@ -81,7 +81,7 @@ Compile-time flag `CARE_FIRST_COMPACT` (default off; see `care_first_compact_fla
 | Contacts | Contacts | `/pc/people` | `pet_care_nav_people` | People hub ready |
 | Account | Compte | `/account` | `pet_care_nav_account` | Account section rows |
 
-**Launch:** normal post-login and `/pc/home` redirect to `/pc/events` (Care on All) at compact widths with the flag on. Explicit deep links and `returnTo` are unchanged. **≥600px** or flag off keeps the five-tab shell and `/pc/home` dashboard.
+**Launch:** normal post-login and `/pc/home` redirect to `/pc/events` (Care on All) at compact widths with the flag on (shipped default). Explicit deep links and `returnTo` are unchanged. **≥600px** or flag off keeps the five-tab shell and `/pc/home` dashboard.
 
 **Section highlight (compact, flag on):** path-based rules apply to workspace routes (Care detail → Care; away descendants → Away). Pet profile and other manage-pets sub-routes use safe `returnTo` to keep the originating tab selected (Care when opened from `/pc/events`, Account from Manage pets or when `returnTo` is absent). Bottom bar destinations expose `Semantics.selected` (`aria-current="true"` on Flutter web); assert with `CareFirstCompactPage.expectNavTabSelected('care'|'away'|'people'|'account')`.
 

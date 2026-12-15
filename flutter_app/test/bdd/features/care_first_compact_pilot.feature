@@ -1,6 +1,6 @@
 @care-first-compact @2982
 Feature: Care-first compact pilot golden journey
-  Umbrella #2973 integrated acceptance with CARE_FIRST_COMPACT compile-time flag.
+  Umbrella #2973 integrated acceptance; pilot builds may set CARE_FIRST_COMPACT explicitly (shipped default is on, #2981).
 
   @P1
   Scenario: CFJ-01 — compact launch opens Care on All with filter and overdue row above dock

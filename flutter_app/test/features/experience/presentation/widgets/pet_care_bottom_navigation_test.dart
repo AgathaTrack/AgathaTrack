@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pet_profile_app/core/config/care_first_compact_flag.dart';
 import 'package:pet_profile_app/core/providers/shared_preferences_provider.dart';
 import 'package:pet_profile_app/features/auth/presentation/providers/auth_providers.dart';
 import 'package:pet_profile_app/features/experience/domain/entities/app_experience.dart';
@@ -23,6 +24,7 @@ Widget _buildCompactShell({
 }) {
   return ProviderScope(
     overrides: [
+      careFirstCompactEnabledProvider.overrideWithValue(false),
       sharedPreferencesProvider.overrideWithValue(prefs),
       experienceEligibilityProvider.overrideWith(
         (ref) => AsyncValue.data(
@@ -122,6 +124,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            careFirstCompactEnabledProvider.overrideWithValue(false),
             careActionsAttentionCountProvider.overrideWith((ref) => 0),
           ],
           child: MaterialApp(
