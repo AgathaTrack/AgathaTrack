@@ -41,6 +41,7 @@ Decision IDs **D12–D16** are already taken (roles and permissions), so new dec
 | **N12** | Subscription notices only cover **what the app store or billing provider doesn't already tell the user**: entitlement changes and payment problems that affect Agatha. No receipts. The design is independent of the billing provider (RevenueCat today, possibly an EU provider later). |
 | **N13** | "New device" detection stores only a coarse device label (OS + browser/app) and the first-seen time, with no IP and no location. Location is deferred pending a DPIA. |
 | **N14** | `suggestion_expires_at` means "active suggestion TTL" on live rows and "quiet window ends at" on archived rows (`dismissed`, `not_relevant`, `expired`). Scheduler expiry overwrites the prior TTL on archive — intentional single column (no `suggestion_suppress_until`). Constant: `SUGGESTION_EXPIRY_QUIET_WINDOW_DAYS` (30) in `server/lib/suggestions/suggestionConstants.js`. |
+| **N18** | For `kind = suggestion`, **NFR-6 overrides FR-AC-3**: former carers do not retain visible or actionable suggestion inbox rows after access ends; shared care decisions from the inbox require current suggestion-recipient eligibility (owner, co-parent, household full access), not broad `HEALTH_EDIT`. Shipped in care-intelligence HF-1. |
 | **N15** | In active Pet Care, the inbox and bell hide Shelter/Fostering wire types (`NotificationPetCareInboxFilter`). Product announcements (`adminMessageReceived`) collapse to one dismissible banner; row chips use v2 kind labels (People, Update, Account security). |
 
 Accepting this spec includes the documentation checklist in AC-MG-5.
@@ -371,7 +372,7 @@ Activity count = needs response + urgent + unanswered **A1**.
 |---|---|
 | FR-AC-1 | Each event in §3.2 MUST create exactly one row per recipient (idempotent on `type + object_id + recipient + event_version`). |
 | FR-AC-2 | The actor MUST NOT receive a notification for their own action (e.g. the inviter is not told they invited). |
-| FR-AC-3 | Recipients are computed at event time from the access model (`petAccess`). Someone who loses access afterwards still keeps rows they already received, but their targets fall back to FR-AR-4. |
+| FR-AC-3 | Recipients are computed at event time from the access model (`petAccess`). Someone who loses access afterwards still keeps rows they already received, but their targets fall back to FR-AR-4. **Exception (N18):** for `kind = suggestion`, NFR-6 overrides this — users without current pet access cannot see or act on suggestion rows; losing the last grant archives active suggestion inbox rows (`suppressed`). |
 | FR-AC-4 | Rows MUST store a snapshot of actor display name, pet name and role label, so the text stays readable if the source is later renamed or deleted. |
 | FR-AC-5 | Events for a pet in an org/foster context take the scope of that context, as today. |
 
@@ -1030,6 +1031,7 @@ Source: §0 above.
 | **N15** | For you **suggestion** cards: **Accept** requires `pet_id` and payload `recommendation_id`; otherwise show a localized error snackbar (no silent no-op). Dismiss / not-relevant guard against double-submit and show a localized failure snackbar. Inbox pet group headers use localized `petLabel` when the pet name is missing. | locked | review-followups-programme-9100 phase 5 |
 | **N16** | **Mark all read** (panel + full inbox): success shows `notificationsMarkedRead`; repository failure shows `notificationsMarkReadFailed` (no false success). Shared `performMarkAllRead` helper. | locked | truthful-release-debt P1 |
 | **N17** | Care reminder and care-linked inbox taps deep-link to the **occurrence screen** when an occurrence id is resolved (`health_occurrence_id` on the wire — from `suggestion_payload.health_occurrence_id` or earliest pending occurrence for the entry) with `source=notification`; otherwise care item detail. Refs #1540 / DEBT-D-NOTIF. Dedicated DB column deferred (forbidden-path migration). | locked | notification-occurrence-deeplink |
+| **N18** | For `kind = suggestion`, NFR-6 overrides FR-AC-3: inaccessible users cannot list, count, or mutate suggestion rows; inbox feedback that changes `care_recommendations` requires suggestion-recipient eligibility. | locked | care-intelligence-v2 HF-1 |
 
 ## 19. Programme & rollout index
 

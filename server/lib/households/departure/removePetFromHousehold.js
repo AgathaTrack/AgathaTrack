@@ -34,6 +34,11 @@ export async function removePetFromHousehold(client, {
     detail: { household_id: householdId },
   });
 
+  const { reconcileSuggestionsAfterHouseholdPetRemoved } = await import(
+    '../../notifications/suggestionInboxAccess.js'
+  );
+  await reconcileSuggestionsAfterHouseholdPetRemoved(client, householdId, petId);
+
   return {
     notices: [{
       kind: DEPARTURE_NOTICE_HOUSEHOLD_PET_REMOVED,
