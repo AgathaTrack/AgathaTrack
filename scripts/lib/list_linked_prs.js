@@ -242,17 +242,7 @@ async function listLinkedPrs({
   const base = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
   let issueForLinkage = issue;
   if (!issueForLinkage) {
-    try {
-      issueForLinkage = await restFn('GET', `${base}/issues/${issueNumber}`, token);
-    } catch (error) {
-      console.log(
-        JSON.stringify({
-          event: 'list_linked_prs_issue_read_failed',
-          issue: issueNumber,
-          error: String(error?.message || error),
-        }),
-      );
-    }
+    issueForLinkage = await restFn('GET', `${base}/issues/${issueNumber}`, token);
   }
   if (issueForLinkage && !acceptsDeliveryPrLinkage(issueForLinkage)) {
     const timeline = await fetchAllPages({ path: `${base}/issues/${issueNumber}/timeline`, token, restFn });
