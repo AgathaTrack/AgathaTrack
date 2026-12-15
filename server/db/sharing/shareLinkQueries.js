@@ -145,4 +145,10 @@ export async function updatePetAccessHidden(db, { hidden, petId, userId, role })
     'UPDATE pet_access SET hidden = $1 WHERE pet_id = $2 AND user_id = $3 AND role = $4',
     [hidden, petId, userId, role],
   );
+  if (hidden) {
+    const { archiveActiveSuggestionsIfUserLostPetAccess } = await import(
+      '../../lib/notifications/suggestionInboxAccess.js'
+    );
+    await archiveActiveSuggestionsIfUserLostPetAccess(db, userId, petId);
+  }
 }

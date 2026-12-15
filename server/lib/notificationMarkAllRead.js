@@ -1,4 +1,5 @@
 import { NOTIFICATION_INBOX_ACTIVE_WHERE } from './notificationHelper.js';
+import { accessibleActiveSuggestionSql } from './notifications/suggestionInboxAccess.js';
 import { SUGGESTION_INBOX_ACTIVE_WHERE } from './notifications/suggestionInbox.js';
 
 const ACTIVITY_KINDS = "kind IN ('relationship', 'administrative', 'account')";
@@ -9,7 +10,7 @@ const ACTIVITY_KINDS = "kind IN ('relationship', 'administrative', 'account')";
  */
 export function markAllReadKindFilter(scope) {
   if (scope === 'for_you') {
-    return `kind = 'suggestion' AND ${SUGGESTION_INBOX_ACTIVE_WHERE}`;
+    return `kind = 'suggestion' AND ${SUGGESTION_INBOX_ACTIVE_WHERE} AND ${accessibleActiveSuggestionSql('$1')}`;
   }
   return `${ACTIVITY_KINDS} AND ${NOTIFICATION_INBOX_ACTIVE_WHERE}`;
 }

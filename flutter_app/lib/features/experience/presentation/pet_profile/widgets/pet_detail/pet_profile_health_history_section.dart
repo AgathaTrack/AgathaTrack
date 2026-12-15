@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-
+import 'package:pet_profile_app/core/router/shell_return_navigation.dart';
 import 'package:pet_profile_app/core/widgets/pet_care_dashboard_section_header.dart';
 import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
@@ -53,14 +52,14 @@ class PetProfileHealthHistorySection extends ConsumerWidget {
             label: l.healthIssues,
             semanticLabel: l.healthIssues,
             trailingDetail: healthIssuesTrailing,
-            onTap: () => context.push('/pet/$petId/health-issues'),
+            onTap: () => pushPetProfileSub(context, petId, '/health-issues'),
           ),
           const Divider(height: 1),
           CareDestinationRow(
             key: const Key('pet_profile_nav_timeline'),
             label: l.petTimelineTitle,
             semanticLabel: l.petTimelineTitle,
-            onTap: () => context.push('/pet/$petId/timeline'),
+            onTap: () => pushPetProfileSub(context, petId, '/timeline'),
           ),
         ],
       ),

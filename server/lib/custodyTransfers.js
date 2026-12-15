@@ -323,10 +323,16 @@ export async function applyIndividualGuardianshipTransfer(db, {
     notes,
   });
   await setIndividualGuardianAndCare(db, pet.id, toUserId);
-  await db.query('DELETE FROM pet_access WHERE pet_id = $1 AND user_id = $2', [
-    pet.id,
-    toUserId,
-  ]);
+  const removedAccess = await db.query(
+    'DELETE FROM pet_access WHERE pet_id = $1 AND user_id = $2 RETURNING id',
+    [pet.id, toUserId],
+  );
+  if (removedAccess.rows.length > 0) {
+    const { archiveActiveSuggestionsIfUserLostPetAccess } = await import(
+      './notifications/suggestionInboxAccess.js'
+    );
+    await archiveActiveSuggestionsIfUserLostPetAccess(db, toUserId, pet.id);
+  }
   await clearOrgPetHomeHiddenForPet(db, pet.id);
 }
 

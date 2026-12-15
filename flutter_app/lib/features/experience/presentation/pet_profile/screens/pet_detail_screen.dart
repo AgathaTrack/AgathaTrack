@@ -3,6 +3,7 @@ import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:pet_profile_app/core/router/shell_return_navigation.dart';
 import 'package:pet_profile_app/core/widgets/async_state/async_state.dart';
 import 'package:pet_profile_app/core/widgets/screen_overflow_actions.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
@@ -111,7 +112,8 @@ class _PetDetailScreenState extends ConsumerState<PetDetailScreen> {
               semanticsIdentifier: 'pet_detail_sharing_menu_item',
               label: l.sharingSection,
               icon: Icons.people_outline,
-              onPressed: () => context.push('/pet/${widget.petId}/share'),
+              onPressed: () =>
+                  pushPetProfileSub(context, widget.petId, '/share'),
             ),
           if (showExport)
             ScreenOverflowAction(
