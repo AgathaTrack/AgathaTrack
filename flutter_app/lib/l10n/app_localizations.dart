@@ -17228,6 +17228,18 @@ abstract class AppLocalizations {
   /// **'New care'**
   String get careDockNewCare;
 
+  /// No description provided for @careDockAddCare.
+  ///
+  /// In en, this message translates to:
+  /// **'Add care'**
+  String get careDockAddCare;
+
+  /// No description provided for @careAwayPlanFabLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Away plan'**
+  String get careAwayPlanFabLabel;
+
   /// No description provided for @careDockRecordWeight.
   ///
   /// In en, this message translates to:

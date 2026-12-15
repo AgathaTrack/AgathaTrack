@@ -6,6 +6,7 @@ import '../../../../../core/widgets/async_state/async_state.dart';
 import '../../../../../l10n/app_localizations.dart';
 import 'package:pet_profile_app/core/experience/app_experience.dart';
 import 'package:pet_profile_app/core/router/experience_shell_scaffold.dart';
+import 'package:pet_profile_app/core/widgets/pet_care_extended_fab_icons.dart';
 import 'package:pet_profile_app/features/pet_care/presentation/widgets/away_context_icon_chip.dart';
 import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
 import '../planned_absence_hub_partition.dart';
@@ -49,8 +50,8 @@ class PlannedAbsenceHubScreen extends ConsumerWidget {
           return FloatingActionButton.extended(
             key: const Key('planned_absence_hub_add'),
             onPressed: () => context.push('/pc/away/new'),
-            icon: const Icon(Icons.add),
-            label: Text(l.careContextAwayEntryTitle),
+            icon: const PetCareAwayPlanFabIcon(),
+            label: Text(l.careAwayPlanFabLabel),
           );
         },
         orElse: () => null,

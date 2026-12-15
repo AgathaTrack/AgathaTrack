@@ -203,6 +203,9 @@ void main() {
       expect(find.text(l.careContextHubYourAbsences), findsNothing);
       expect(find.text(l.careContextHubOtherPeoplesAbsences), findsNothing);
       expect(find.byKey(const Key('planned_absence_hub_add')), findsOneWidget);
+      expect(find.text(l.careAwayPlanFabLabel), findsOneWidget);
+      expect(find.byIcon(Icons.flight_takeoff), findsOneWidget);
+      expect(find.byIcon(Icons.add_circle), findsOneWidget);
     },
   );
 

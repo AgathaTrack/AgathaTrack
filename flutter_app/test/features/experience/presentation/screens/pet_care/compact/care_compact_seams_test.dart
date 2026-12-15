@@ -24,23 +24,36 @@ Widget _contextual(BuildContext context, CareCompactSeamContext seam) =>
     );
 
 void main() {
-  testWidgets('empty defaults keep the Filter trigger and the Add footer', (
+  testWidgets('compact flag off keeps the Filter trigger and Add footer', (
     tester,
   ) async {
+    setViewport(tester, 599);
+    await tester.pumpWidget(
+      buildCompactCare(
+        entries: allFixture(),
+        flag: false,
+        slots: const CareCompactSlots(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('care_compact_list')), findsNothing);
+    expect(find.byKey(const Key('global_events_add_footer')), findsOneWidget);
+    expect(find.byKey(const Key('care_compact_selector_slot')), findsNothing);
+    expect(contextualSlot, findsNothing);
+    expect(find.byKey(const Key('care_compact_dock')), findsNothing);
+    expect(find.byKey(const Key('care_compact_add_care_fab')), findsNothing);
+  });
+
+  testWidgets('compact flag on uses shell Add care FAB', (tester) async {
     setViewport(tester, 599);
     await tester.pumpWidget(
       buildCompactCare(entries: allFixture(), slots: const CareCompactSlots()),
     );
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('care_compact_list')), findsOneWidget);
-    expect(
-      find.byKey(const Key('care_compact_filter_trigger')),
-      findsOneWidget,
-    );
-    expect(find.byKey(const Key('global_events_add_footer')), findsOneWidget);
-    expect(find.byKey(const Key('care_compact_selector_slot')), findsNothing);
-    expect(contextualSlot, findsNothing);
+    expect(find.byKey(const Key('care_compact_add_care_fab')), findsOneWidget);
+    expect(find.byKey(const Key('global_events_add_footer')), findsNothing);
     expect(find.byKey(const Key('care_compact_dock')), findsNothing);
   });
 

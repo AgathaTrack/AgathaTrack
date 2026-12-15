@@ -3794,6 +3794,8 @@
   "@careCompactMutedAttentionQualifier": {"placeholders": {"count": {"type": "int"}}},
   "careCompactContextualSuggestionsSection": "Suggéré par Agatha",
   "careDockNewCare": "Nouveau soin",
+  "careDockAddCare": "Ajouter un soin",
+  "careAwayPlanFabLabel": "Plan d'absence",
   "careDockRecordWeight": "Enregistrer le poids",
   "careDockExpandActions": "Développer les actions de soins",
   "careDockCollapseActions": "Réduire les actions de soins",

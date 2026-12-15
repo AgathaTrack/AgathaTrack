@@ -10183,6 +10183,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get careDockNewCare => 'Nouveau soin';
 
   @override
+  String get careDockAddCare => 'Ajouter un soin';
+
+  @override
+  String get careAwayPlanFabLabel => 'Plan d\'absence';
+
+  @override
   String get careDockRecordWeight => 'Enregistrer le poids';
 
   @override
