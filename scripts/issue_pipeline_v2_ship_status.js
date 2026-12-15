@@ -81,17 +81,19 @@ async function shipIssueStatus({ issueNumber, leaseId, retire, client, config, r
   const status = buildShipStatus({ facts, auth, comments, engineLogins: config.engine.logins, leaseId });
   if (!retire || status.action !== 'engine-handoff') return status;
 
-  const lease = findLatestShipLease(comments);
-  const [comment, actor] = await Promise.all([
-    client.getIssueComment(lease.commentId),
-    client.getAuthenticatedUser(),
-  ]);
+  const actor = await client.getAuthenticatedUser();
+  // Re-validate ownership right before the write: a newer coordinator lease may have landed since the snapshot.
+  const fresh = await client.listIssueComments(issueNumber);
+  const guard = shipLeaseWakeGuard({ comments: fresh, lease: leaseId });
+  if (!guard.ok) return { ...status, action: 'stop-wake', reason: guard.reason };
+  const { commentId } = findLatestShipLease(fresh);
+  const comment = await client.getIssueComment(commentId);
   if (comment.user?.login !== actor.login) throw new Error('ship lease must be retired by its author');
   const result = releaseShipLeaseBody(comment.body, {
     lease: leaseId,
     handoff: `Engine delivery ${status.delivery.runId} owns #${issueNumber} (In progress).`,
   });
-  if (result.changed) await client.updateComment(lease.commentId, result.body);
+  if (result.changed) await client.updateComment(commentId, result.body);
   return { ...status, leaseRetired: true };
 }
 
