@@ -137,16 +137,16 @@ async function handleMergedPr({
       number: issueNumber,
       outcome,
       reason: ambiguous
-        ? 'PR names several issues and its title names none; no delivery binding, so no Stage, reopen or busy write'
+        ? 'PR names several issues with no single title binding (title missing, unreadable, or naming none or several); no Stage, reopen or busy write'
         : `PR title names #${primaryIssue} as its delivery; this reference is contextual, so no lifecycle write`,
     });
   }
   if (ambiguous) {
-    console.log(`PR #${prNumber} names ${issueNumbers.length} issues without a title binding: no lifecycle writes`);
+    console.log(`PR #${prNumber} names ${issueNumbers.length} issues with no single title binding: no lifecycle writes`);
     return {
       skipped: true,
       outcome: 'ambiguous_delivery_binding',
-      reason: 'PR names several issues and its title names none',
+      reason: 'PR names several issues with no single title binding',
       references: referenceReport(references, outcomeByNumber),
       results,
       queueSync: queueResult,

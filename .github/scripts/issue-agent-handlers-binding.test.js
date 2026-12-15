@@ -37,8 +37,9 @@ function makeIo(title) {
   return { io, calls };
 }
 
+// Project configuration is set, so the production Stage write path is reachable (Copilot #3088).
 function mergeArgs(prBody, io, prNumber) {
-  return { owner: OWNER, repo: REPO, prNumber, prBody, mergeSha: 'a'.repeat(40), token: 't', botToken: null, projectsPat: null, projectId: null, statusFieldId: null, io };
+  return { owner: OWNER, repo: REPO, prNumber, prBody, mergeSha: 'a'.repeat(40), token: 't', botToken: 'bot', projectsPat: 'pat', projectId: 'proj', statusFieldId: 'field', io };
 }
 
 /** Captures the UAT queue enqueue input without touching the coordination issue. */
@@ -66,7 +67,8 @@ test('#3084 class: several references, title names #2981: #3083 gets no Stage, r
   const body = 'Refs #2973\nRefs #2981\nRefs #2982\nRefs #3083';
   const result = await handleMergedPr(mergeArgs(body, io, 3084));
 
-  assert.deepEqual(mutationsOf(calls), ['labels:2981', 'reopen:2981', 'comment:2981']);
+  assert.deepEqual(mutationsOf(calls), ['labels:2981', 'reopen:2981', 'stage:2981', 'comment:2981']);
+  assert.ok(!calls.includes('stage:3083'), 'the contextual issue gets no Stage write');
   assert.equal(result.references.find((r) => r.number === 3083).outcome, 'reference_contextual');
   assert.equal(saved[0].enqueuedBy, 'issue-2973,2981,2982,3083', 'UAT enqueue still attributes every reference');
 });
