@@ -26,7 +26,7 @@ Production today uses issue **#313** and repo Actions variable `UAT_COORDINATION
 | Repo admin | Pin the issue; optional labels `uat-coordinator`, `governance` |
 | Repo admin | `gh variable set UAT_COORDINATION_ISSUE --body "<issue_number>" --repo AgathaTrack/AgathaTrack` |
 
-No bootstrap script or ledger marker is required. Merge and UAT handlers read only the variable; `deploy-uat.yml` and `issue-agent-pr-merge.yml` pass it through.
+No bootstrap script or ledger marker is required. Only the **UAT result** handler (`deploy-uat.yml` **Notify linked agent issue**) reads `UAT_COORDINATION_ISSUE` to post PR-only success/failure markers. The merge handler does not use it after ledger retirement (#3099).
 
 ## PR-only UAT reporting
 

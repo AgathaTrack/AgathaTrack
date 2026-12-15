@@ -231,29 +231,29 @@ Acquiring a 90-minute lease **before** a successful agent launch blocked all pro
 
 ---
 
-## Operator recovery cheat sheet
+## Operator recovery cheat sheet (current)
 
-### Queue stuck (promote or deploy skipped)
+Ledger queue CLI was removed in #3099. Use CI and workflow dispatch instead.
+
+### Promote or deploy did not run
+
+1. Confirm **Pre-UAT E2E** and **Promote UAT** on the merge commit (`promote-uat.yml` on push to `main`).
+2. If promotion was skipped, check the promote job summary and [uat-promote-manual.md](./uat-promote-manual.md).
+3. Manual tag + deploy (repo admin; `<merge-sha>` must be on `main`):
 
 ```bash
-# Inspect ledger on coordination issue (default #313)
-node scripts/uat_queue_runtime.js reconcile --issue 313
-node scripts/uat_queue_runtime.js health-check
-
-# If head is failed and blocking:
-node scripts/uat_queue_runtime.js set-barrier --sha <merge-on-main> --write --issue 313
-
-# Manual tag if promote already skipped (repo admin); <merge-sha> must be on main
 git tag uat-YYMMDD-<pr> <merge-sha>
 git push origin uat-YYMMDD-<pr>
 gh workflow run deploy-uat.yml --ref main -f deploy_ref=uat-YYMMDD-<pr>
 ```
 
+PR-only results without a linked issue are reported on the coordination issue (`UAT_COORDINATION_ISSUE`, default **#313**), not on a queue ledger.
+
 ### After merging a WAF fix
 
-1. Merge lands → `enqueue` runs (or `node scripts/uat_queue_runtime.js enqueue --merge … --pr … --write`)
-2. Wait for `deploy-uat` → `run-live-uat-gate.sh` (warmup + smoke, auto-retry on WAF)
-3. If still WAF after retry → lower Tiger Protect sensitivity in cPanel or wait for rate-limit cooldown — **not** CI IP whitelist
+1. Merge lands → wait for `promote-uat` tag → `deploy-uat` → `run-live-uat-gate.sh` (warmup + smoke, auto-retry on WAF).
+2. If still WAF after retry → lower Tiger Protect sensitivity in cPanel or wait for rate-limit cooldown — **not** CI IP whitelist.
+3. Check `gate_failure_class` in the **Prod ready** job log (`infra_only` vs `code`) — see `scripts/ci/assert-uat-gates.sh`.
 
 ---
 
@@ -276,9 +276,9 @@ gh workflow run deploy-uat.yml --ref main -f deploy_ref=uat-YYMMDD-<pr>
 2. **Curl or Node retries** on `/backend/api/auth/signup` in CI
 3. **`failed` ledger state** for pure WAF/infra smoke failures
 4. **`main()` at module load** in scripts that are both CLI and `require()` libraries
-5. **Polling UAT prod-ready** in agent sessions — enqueue and continue (`babysit-plus` §8)
-6. **Running `uat-queue-health` mid-deploy** — race with in-flight smoke
-7. **Expecting coordinator auto-fix for `infra_failed`** — apply workflow/code mitigations; never request CI IP whitelist
+5. **Polling UAT prod-ready** in agent sessions — subscribe or babysit CI; do not maintain a local queue ledger
+6. **Following retired queue/coordinator runbooks** — ledger CLI and dispatch were removed (#3099)
+7. **Requesting CI IP HTTP whitelist on o2switch** — use in-host smoke, WAF warmup, and `gate_failure_class=infra_only` retries instead
 
 ---
 
@@ -293,8 +293,6 @@ gh workflow run deploy-uat.yml --ref main -f deploy_ref=uat-YYMMDD-<pr>
 | Deploy smoke job | `.github/workflows/deploy-uat.yml` (`smoke`, `uat-e2e-smoke`) |
 | Live gate + WAF retry | `scripts/ci/run-live-uat-gate.sh` |
 | Gate classification | `scripts/ci/assert-uat-gates.sh`, `scripts/ci/classify-uat-smoke-failure.sh` |
-| Queue library | `scripts/lib/uat_queue_lib.js` |
-| Queue recovery | `scripts/ci/uat-queue-recovery.js` |
-| Coordinator dispatch | `.github/scripts/uat-coordinator-dispatch.js` |
-| Agent launch guard | `.github/scripts/launch-cursor-agent.js` |
-| Coordinator plan | `docs/agent-efficiency/uat-coordinator-plan.md` |
+| PR-only UAT reporting | `scripts/lib/uat_coordination_issue.js`, coordination issue (#313) |
+| UAT operations (current) | [uat-deploy-operations.md](../pipelines/uat-deploy-operations.md) |
+| Queue ledger (historical) | [uat-coordinator-plan.md](../agent-efficiency/uat-coordinator-plan.md) |
