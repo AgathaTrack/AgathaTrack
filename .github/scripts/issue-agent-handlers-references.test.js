@@ -89,6 +89,8 @@ function makeIo({ kinds = {}, failResolve = {}, mayMain = true, failMutation = n
     mayEnterInMain: async () => mayMain,
     umbrellaClear: async () => true,
     readIssueOrgStage: async () => ({ stage: 'In Main', fields: {} }),
+    // Default title names no issue, so a multi-issue PR has no delivery binding (#3084 class).
+    fetchPullRequest: async () => ({ title: 'Unbound title', body: '' }),
   };
   return { io, calls };
 }
@@ -301,20 +303,15 @@ test('conclusively nonexistent reference: controlled skip with reference_not_fou
   assert.deepEqual(result.references.find((r) => r.number === 9999).outcome, 'reference_not_found');
 });
 
-test('multiple valid issues and duplicate references: each issue is processed exactly once, in parse order', async (t) => {
+test('multiple valid issues, title names one: only the titled issue is processed, once; the rest are contextual', async (t) => {
   const saved = captureQueue(t);
   const { io, calls } = makeIo();
+  io.fetchPullRequest = async () => ({ title: 'Roll out compact Care-first (#2800)', body: '' });
   const result = await handleMergedPr(mergeArgs('Refs #2800, Fixes #2801, closes #2800', io));
 
   assert.equal(result.outcome, 'issue_processed');
-  assert.deepEqual(mutationsOf(calls), [
-    'labels:2800',
-    'reopen:2800',
-    'comment:2800',
-    'labels:2801',
-    'reopen:2801',
-    'comment:2801',
-  ]);
+  assert.deepEqual(mutationsOf(calls), ['labels:2800', 'reopen:2800', 'comment:2800']);
+  assert.equal(result.references.find((r) => r.number === 2801).outcome, 'reference_contextual');
   assert.equal(saved[0].enqueuedBy, 'issue-2800,2801');
 });
 

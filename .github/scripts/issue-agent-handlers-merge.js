@@ -19,6 +19,29 @@ const {
   enqueuedByFor,
 } = require('./issue-agent-handlers-shared');
 
+/**
+ * The PR's primary delivery issue: the single issue number written as `(#n)` in the title, the
+ * squash-title convention (`Roll out ... (#2981) (#3084)`). The PR's own number is not an issue
+ * binding, and a title issue that the body does not reference is not one either. Returns null when
+ * there is no single binding, or when the title cannot be read (fail closed).
+ */
+async function primaryIssueFromTitle({ api, owner, repo, prNumber, token, issueNumbers }) {
+  let title = '';
+  try {
+    const pull = await api.fetchPullRequest(owner, repo, prNumber, token);
+    title = String(pull?.title || '');
+  } catch (error) {
+    console.error(`PR #${prNumber}: title unreadable, no delivery binding (${error.message})`);
+    return null;
+  }
+  // Squash titles append the PR number: `Roll out ... (#2981) (#3084)`. Only issue numbers count.
+  const named = [...title.matchAll(/\(#(\d+)\)/g)]
+    .map((m) => Number(m[1]))
+    .filter((n) => n !== Number(prNumber) && issueNumbers.includes(n));
+  const unique = [...new Set(named)];
+  return unique.length === 1 ? unique[0] : null;
+}
+
 async function syncEnqueueAfterMergeSafe({
   mergeSha,
   prNumber,
@@ -90,11 +113,50 @@ async function handleMergedPr({
     return { skipped: true, outcome: 'no_issue_reference', reason: 'no linked issues', references: [], results: [], queueSync: queueResult };
   }
 
-  // Phase 2 (read-only): eligibility for every resolved issue, before any write.
+  // Phase 2a (read-only): one primary delivery binding per PR (#3084 named #2973, #2981, #2982 and
+  // #3083; #3083 was moved to In Main by this handler). A PR naming several issues is delivery for
+  // the one its title names in trailing `(#n)`, the squash-title convention. Every other reference is
+  // contextual and gets no Stage, reopen, label or comment write. No binding means fail closed. The
+  // UAT enqueue above already ran, so the release request is not lost.
   const expectedTag = `uat-YYMMDD-${Number(prNumber)}`;
   const results = [];
+  let primaryIssue = null;
+  if (issueNumbers.length > 1) {
+    primaryIssue = await primaryIssueFromTitle({ api, owner, repo, prNumber, token, issueNumbers });
+  }
+  const ambiguous = issueNumbers.length > 1 && primaryIssue == null;
+  const contextual = issueNumbers.filter((n) => primaryIssue != null && n !== primaryIssue);
+  const skipped = ambiguous ? issueNumbers : contextual;
+  for (const issueNumber of skipped) {
+    const outcome = ambiguous ? 'reference_ambiguous' : 'reference_contextual';
+    results.push({ issueNumber, expectedTag, status: `skipped-${outcome.replace('reference_', '')}`, outcome });
+    outcomeByNumber.set(issueNumber, outcome);
+    logReferenceOutcome({
+      source: 'merge',
+      prNumber,
+      number: issueNumber,
+      outcome,
+      reason: ambiguous
+        ? 'PR names several issues and its title names none; no delivery binding, so no Stage, reopen or busy write'
+        : `PR title names #${primaryIssue} as its delivery; this reference is contextual, so no lifecycle write`,
+    });
+  }
+  if (ambiguous) {
+    console.log(`PR #${prNumber} names ${issueNumbers.length} issues without a title binding: no lifecycle writes`);
+    return {
+      skipped: true,
+      outcome: 'ambiguous_delivery_binding',
+      reason: 'PR names several issues and its title names none',
+      references: referenceReport(references, outcomeByNumber),
+      results,
+      queueSync: queueResult,
+    };
+  }
+  const primaryNumbers = primaryIssue != null ? [primaryIssue] : issueNumbers;
+
+  // Phase 2 (read-only): eligibility for every resolved issue, before any write.
   const candidates = [];
-  for (const issueNumber of issueNumbers) {
+  for (const issueNumber of primaryNumbers) {
     const issue = await api.fetchIssue(owner, repo, issueNumber, token);
     if (ownedByV2Engine(issue)) {
       results.push({ issueNumber, expectedTag, status: 'skipped-v2-owned', outcome: 'reference_ineligible' });

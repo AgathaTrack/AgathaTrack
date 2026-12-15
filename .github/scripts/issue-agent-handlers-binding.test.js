@@ -1,0 +1,115 @@
+'use strict';
+
+/**
+ * Delivery binding for the merged-PR handler (#3084 class): a PR that names several issues delivers
+ * only the issue its title names. Split from issue-agent-handlers-references.test.js (500-line gate).
+ * Uses the production entry point handleMergedPr with injected IO; no network.
+ */
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { handleMergedPr } = require('./issue-agent-handlers');
+
+const OWNER = 'KanopeeKa';
+const REPO = 'AgathaTrack';
+
+function ticket(number) {
+  return { id: `I_${number}`, number, title: `Ticket ${number}`, body: 'DoD ✓', labels: { nodes: [] }, assignees: { nodes: [] }, projectItems: { nodes: [] } };
+}
+
+function makeIo(title) {
+  const calls = [];
+  const io = {
+    resolveReference: async ({ number }) => ({ kind: 'issue', number }),
+    fetchIssue: async (_o, _r, number) => ticket(number),
+    fetchPullRequest: async () => {
+      if (title instanceof Error) throw title;
+      return { title, body: '' };
+    },
+    setLabels: async (_o, _r, number) => calls.push(`labels:${number}`),
+    reopenIssue: async (_o, _r, number) => calls.push(`reopen:${number}`),
+    setIssueStage: async ({ issueNumber }) => calls.push(`stage:${issueNumber}`),
+    upsertMarkerComment: async ({ issueNumber }) => calls.push(`comment:${issueNumber}`),
+    mayEnterInMain: async () => true,
+    umbrellaClear: async () => true,
+    readIssueOrgStage: async () => ({ stage: 'In Main', fields: {} }),
+  };
+  return { io, calls };
+}
+
+function mergeArgs(prBody, io, prNumber) {
+  return { owner: OWNER, repo: REPO, prNumber, prBody, mergeSha: 'a'.repeat(40), token: 't', botToken: null, projectsPat: null, projectId: null, statusFieldId: null, io };
+}
+
+/** Captures the UAT queue enqueue input without touching the coordination issue. */
+function captureQueue(t) {
+  const mod = require('../../scripts/lib/uat_queue_apply');
+  const original = mod.syncEnqueueAfterMerge;
+  const saved = [];
+  mod.syncEnqueueAfterMerge = async (input) => {
+    saved.push(input);
+    return { skipped: false, entry: { seq: 1 }, issueNumber: 313 };
+  };
+  t.after(() => {
+    mod.syncEnqueueAfterMerge = original;
+  });
+  return saved;
+}
+
+const MUTATIONS = /^(labels|reopen|stage|comment):/;
+const mutationsOf = (calls) => calls.filter((c) => MUTATIONS.test(c));
+
+test('#3084 class: several references, title names #2981: #3083 gets no Stage, reopen, busy or comment write', async (t) => {
+  const saved = captureQueue(t);
+  const { io, calls } = makeIo();
+  io.fetchPullRequest = async () => ({ title: 'Roll out compact Care-first (#2981) (#3084)', body: '' });
+  const body = 'Refs #2973\nRefs #2981\nRefs #2982\nRefs #3083';
+  const result = await handleMergedPr(mergeArgs(body, io, 3084));
+
+  assert.deepEqual(mutationsOf(calls), ['labels:2981', 'reopen:2981', 'comment:2981']);
+  assert.equal(result.references.find((r) => r.number === 3083).outcome, 'reference_contextual');
+  assert.equal(saved[0].enqueuedBy, 'issue-2973,2981,2982,3083', 'UAT enqueue still attributes every reference');
+});
+
+test('several references and a title naming none: fail closed, no lifecycle write, UAT enqueue kept', async (t) => {
+  const saved = captureQueue(t);
+  const { io, calls } = makeIo();
+  const result = await handleMergedPr(mergeArgs('Refs #2800\nRefs #2801', io, 3084));
+
+  assert.equal(result.outcome, 'ambiguous_delivery_binding');
+  assert.deepEqual(mutationsOf(calls), []);
+  assert.equal(result.references.find((r) => r.number === 2800).outcome, 'reference_ambiguous');
+  assert.equal(saved.length, 1, 'UAT enqueue ran before the binding check');
+});
+
+test('title that ends in the PR number is not an issue binding', async (t) => {
+  captureQueue(t);
+  const { io, calls } = makeIo();
+  io.fetchPullRequest = async () => ({ title: 'docs: something (#3084)', body: '' });
+  const result = await handleMergedPr(mergeArgs('Refs #2800\nRefs #2801', io, 3084));
+
+  assert.equal(result.outcome, 'ambiguous_delivery_binding');
+  assert.deepEqual(mutationsOf(calls), []);
+});
+
+test('title names an issue the body does not reference: no binding, fail closed', async (t) => {
+  captureQueue(t);
+  const { io, calls } = makeIo();
+  io.fetchPullRequest = async () => ({ title: 'Work (#2999)', body: '' });
+  const result = await handleMergedPr(mergeArgs('Refs #2800\nRefs #2801', io, 3084));
+
+  assert.equal(result.outcome, 'ambiguous_delivery_binding');
+  assert.deepEqual(mutationsOf(calls), []);
+});
+
+test('title unreadable with several references: fail closed, no lifecycle write', async (t) => {
+  captureQueue(t);
+  const { io, calls } = makeIo();
+  io.fetchPullRequest = async () => {
+    throw new Error('HTTP 502');
+  };
+  const result = await handleMergedPr(mergeArgs('Refs #2800\nRefs #2801', io, 3084));
+
+  assert.equal(result.outcome, 'ambiguous_delivery_binding');
+  assert.deepEqual(mutationsOf(calls), []);
+});
