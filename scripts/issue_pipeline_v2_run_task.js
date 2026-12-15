@@ -52,6 +52,7 @@ function buildRunTask({
   mergeDir,
   mergedPrNumbers,
   openPrNumbers,
+  unlinkedPrNumbers,
   scopeRelaunchSha,
   relaunchReason,
 }) {
@@ -71,6 +72,14 @@ function buildRunTask({
         task,
         `Babysit target: open PR ${open.map((n) => `#${n}`).join(', ')} into \`main\` for this issue. ` +
           'Run `/babysit-plus` on each of them through squash merge. Do not open a new PR or a second delivery for this issue, ' +
+          'and do not stop at "delivery already complete" while one of these PRs is open.',
+      ].join('\n\n');
+    } else if (Array.isArray(unlinkedPrNumbers) && unlinkedPrNumbers.length) {
+      // A spin-off or acceptance nit PR names this issue in prose only, so it does not link it.
+      task = [
+        task,
+        `Babysit target: open PR ${unlinkedPrNumbers.map((n) => `#${n}`).join(', ')} into \`main\`, mentioned on this issue but not linked to it (no \`Refs\`). ` +
+          'It is a spin-off or an acceptance nit. Run `/babysit-plus` on each of them through squash merge. Do not open a new PR or a second delivery for this issue, ' +
           'and do not stop at "delivery already complete" while one of these PRs is open.',
       ].join('\n\n');
     }
