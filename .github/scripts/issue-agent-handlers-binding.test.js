@@ -61,32 +61,8 @@ function mergeArgs(prBody, io, prNumber) {
   return { owner: OWNER, repo: REPO, prNumber, prBody, mergeSha: MERGE_SHA, token: 't', botToken: 'bot', projectsPat: 'pat', projectId: 'proj', statusFieldId: 'field', io };
 }
 
-/** Captures the UAT queue enqueue input without touching the coordination issue. */
-function captureQueue(t) {
-  const mod = require('../../scripts/lib/uat_queue_apply');
-  const original = mod.syncEnqueueAfterMerge;
-  const saved = [];
-  mod.syncEnqueueAfterMerge = async (input) => {
-    saved.push(input);
-    return { skipped: false, entry: { seq: 1 }, issueNumber: 313 };
-  };
-  t.after(() => {
-    mod.syncEnqueueAfterMerge = original;
-  });
-  return saved;
-}
-
-function stubSyncDeployResult(t) {
-  const mod = require('../../scripts/lib/uat_queue_apply');
-  const original = mod.syncDeployResult;
-  mod.syncDeployResult = async () => ({ skipped: true, reason: 'test' });
-  t.after(() => {
-    mod.syncDeployResult = original;
-  });
-}
-
+/** Avoid posting to the real coordination issue in UAT-only tests. */
 function silenceCoordination(t) {
-  stubSyncDeployResult(t);
   const prior = process.env.UAT_COORDINATION_ISSUE;
   delete process.env.UAT_COORDINATION_ISSUE;
   t.after(() => {
@@ -115,7 +91,6 @@ const MUTATIONS = /^(labels|reopen|stage|comment):/;
 const mutationsOf = (calls) => calls.filter((c) => MUTATIONS.test(c));
 
 test('#3084 class: several references, title names #2981: #3083 gets no Stage, reopen, busy or comment write', async (t) => {
-  const saved = captureQueue(t);
   const body = 'Refs #2973\nRefs #2981\nRefs #2982\nRefs #3083';
   const { io, calls } = makeIo({ commitMessage: squash('Roll out compact Care-first (#2981) (#3084)', [2973, 2981, 2982, 3083]), prBody: body });
   const result = await handleMergedPr(mergeArgs(body, io, 3084));
@@ -123,22 +98,18 @@ test('#3084 class: several references, title names #2981: #3083 gets no Stage, r
   assert.deepEqual(mutationsOf(calls), ['labels:2981', 'reopen:2981', 'stage:2981', 'comment:2981']);
   assert.ok(!calls.includes('stage:3083'), 'the contextual issue gets no Stage write');
   assert.equal(result.references.find((r) => r.number === 3083).outcome, 'reference_contextual');
-  assert.equal(saved[0].enqueuedBy, 'issue-2981', 'UAT enqueue attributes the delivering issue (#3092 candidates), not contextual references');
 });
 
-test('several references and a title naming none: fail closed, no lifecycle write, UAT enqueue kept', async (t) => {
-  const saved = captureQueue(t);
+test('several references and a title naming none: fail closed, no lifecycle write', async (t) => {
   const { io, calls } = makeIo({ commitMessage: squash('Two things (#3084)', [2800, 2801]), prBody: 'Refs #2800\nRefs #2801' });
   const result = await handleMergedPr(mergeArgs('Refs #2800\nRefs #2801', io, 3084));
 
   assert.equal(result.outcome, 'ambiguous_delivery_binding');
   assert.deepEqual(mutationsOf(calls), []);
   assert.equal(result.references.find((r) => r.number === 2800).outcome, 'reference_ambiguous');
-  assert.equal(saved.length, 1, 'UAT enqueue ran before the binding check');
 });
 
 test('title that ends in the PR number is not an issue binding', async (t) => {
-  captureQueue(t);
   const { io, calls } = makeIo({ commitMessage: squash('docs: something (#3084)', [2800, 2801]) });
   const result = await handleMergedPr(mergeArgs('Refs #2800\nRefs #2801', io, 3084));
 
@@ -147,7 +118,6 @@ test('title that ends in the PR number is not an issue binding', async (t) => {
 });
 
 test('subject names an issue the commit does not reference: no binding, fail closed', async (t) => {
-  captureQueue(t);
   const { io, calls } = makeIo({ commitMessage: squash('Work (#2999)', [2800, 2801]) });
   const result = await handleMergedPr(mergeArgs('Refs #2800\nRefs #2801', io, 3084));
 
@@ -156,7 +126,6 @@ test('subject names an issue the commit does not reference: no binding, fail clo
 });
 
 test('historical title shape `(02B, #2978)` is not a binding, so several references fail closed', async (t) => {
-  captureQueue(t);
   const { io, calls } = makeIo({ commitMessage: squash('Care-first pilot (02B, #2978)', [2978, 2979]) });
   const result = await handleMergedPr(mergeArgs('Refs #2978\nRefs #2979', io, 2995));
 
@@ -165,7 +134,6 @@ test('historical title shape `(02B, #2978)` is not a binding, so several referen
 });
 
 test('body edited after merge (#3088 review): immutable refs 2981 + 3083, body now names only 3083: only #2981 is written', async (t) => {
-  captureQueue(t);
   const { io, calls, commitShas } = makeIo({
     commitMessage: squash('Roll out compact Care-first (#2981) (#3084)', [2981, 3083]),
     prBody: 'Refs #3083',
@@ -191,7 +159,6 @@ test('body edited after merge, UAT replay (#3088 review): the same binding, so #
 });
 
 test('body edited so the body names only #3083 (#3088 review): the merge-time title still delivers #2981, which the PR no longer names, so nothing is written', async (t) => {
-  captureQueue(t);
   const { io, calls } = makeIo({ commitMessage: squash('Roll out compact Care-first (#2981) (#3084)', []), prBody: 'Refs #3083' });
   const result = await handleMergedPr(mergeArgs('Refs #3083', io, 3084));
 
@@ -249,7 +216,6 @@ test('UAT with no PR merge commit: no binding, fail closed', async (t) => {
 });
 
 test('merge commit unreadable with several references: fail closed on the merge handler and the UAT handler', async (t) => {
-  captureQueue(t);
   silenceCoordination(t);
   const merge = makeIo({ commitMessage: undefined, prBody: 'Refs #2800\nRefs #2801' });
   const mergeResult = await handleMergedPr(mergeArgs('Refs #2800\nRefs #2801', merge.io, 3084));
@@ -275,13 +241,11 @@ test('UAT regression with project configuration (#3088 review): primary gets its
 });
 
 test('one reference and no title issue (#3088, owner choice: fail closed): nothing is written on either handler', async (t) => {
-  const saved = captureQueue(t);
   silenceCoordination(t);
   const merge = makeIo({ commitMessage: squash('Roll out compact Care-first', [2981]), prBody: 'Refs #2981' });
   const mergeResult = await handleMergedPr(mergeArgs('Refs #2981', merge.io, 3084));
   assert.equal(mergeResult.outcome, 'ambiguous_delivery_binding');
   assert.deepEqual(mutationsOf(merge.calls), []);
-  assert.equal(saved.length, 1, 'UAT enqueue still runs');
 
   const uat = makeIo({ commitMessage: squash('Roll out compact Care-first', [2981]), prBody: 'Refs #2981' });
   await handleUatWorkflowResult(uatArgs(uat.io, 'success'));

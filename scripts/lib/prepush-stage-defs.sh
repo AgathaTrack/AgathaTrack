@@ -99,12 +99,9 @@ stage_governance() {
   node --test scripts/execute_plan_runtime.test.js
   node --test scripts/lib/env_proxy_reexec.test.js
   node --test scripts/lib/env_proxy_agent_clis.test.js
-  node --test scripts/uat_queue_runtime.test.js
-  node --test scripts/uat_queue_sync.test.js
+  node --test scripts/lib/uat_coordination_issue.test.js
   node --test scripts/babysit_merge_preflight.test.js
   node --test scripts/babysit_merge_preflight_coordination.test.js scripts/universal_babysit_merge.test.js scripts/babysit_merge_gates_lib.test.js
-  node --test scripts/uat_coordinator_payload.test.js
-  node --test scripts/ci/evaluate-uat-promote-hold.test.js
   node --test scripts/ci/resolve-promote-commit-sha.test.js
   node --test scripts/ci/assert-ci-gate.test.js
   node --test scripts/ci/ci-scope.test.js
@@ -162,7 +159,6 @@ stage_unreached() {
     scripts/check_docs_canonical.test.js \
     scripts/check_docs_canonical_instructions.test.js \
     scripts/ci/classify-uat-smoke-failure.test.js \
-    scripts/ci/evaluate-uat-queue-recovery.test.js \
     scripts/ci/uat-post-deploy-smoke.test.js \
     scripts/ci/uat-promote-tag-job-skipped.test.js \
     scripts/cursor_launch_model_audit.test.js \
@@ -170,10 +166,7 @@ stage_unreached() {
     scripts/lib/aat_prod_gate.test.js \
     scripts/lib/auto_babysit_scope.test.js \
     scripts/lib/cursor_launch_model_audit_lib.test.js \
-    scripts/lib/dependabot_batch_payload.test.js \
-    scripts/uat_coordinator_bootstrap.test.js \
-    scripts/uat_deploy_run_resolve.test.js \
-    scripts/uat_queue_apply.test.js
+    scripts/lib/dependabot_batch_payload.test.js
 }
 
 stage_flutter_codegen() {

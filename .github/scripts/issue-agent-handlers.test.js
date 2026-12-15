@@ -42,26 +42,7 @@ test('parseUatTag rejects legacy release branch names', () => {
   assert.equal(parseUatTag('release/uat-260716-issue-122'), null);
 });
 
-test('handleMergedPr enqueues UAT queue when PR has no linked issues', async (t) => {
-  const originalEnv = process.env.UAT_COORDINATION_ISSUE;
-  process.env.UAT_COORDINATION_ISSUE = '313';
-
-  const saved = [];
-  const mod = require('../../scripts/lib/uat_queue_apply');
-  const original = mod.syncEnqueueAfterMerge;
-  mod.syncEnqueueAfterMerge = async (input) => {
-    saved.push(input);
-    return { skipped: false, entry: { seq: 26 }, issueNumber: 313 };
-  };
-  t.after(() => {
-    mod.syncEnqueueAfterMerge = original;
-    if (originalEnv === undefined) {
-      delete process.env.UAT_COORDINATION_ISSUE;
-    } else {
-      process.env.UAT_COORDINATION_ISSUE = originalEnv;
-    }
-  });
-
+test('handleMergedPr skips lifecycle when PR has no linked issues', async () => {
   const result = await handleMergedPr({
     owner: 'KanopeeKa',
     repo: 'AgathaTrack',
@@ -71,14 +52,13 @@ test('handleMergedPr enqueues UAT queue when PR has no linked issues', async (t)
     token: 'test-token',
     projectsPat: null,
     projectId: null,
-    statusFieldId: null, io: { fetchCommitMessage: async () => 'Wave B integration merge — no Closes line' },
+    statusFieldId: null,
+    io: { fetchCommitMessage: async () => 'Wave B integration merge — no Closes line' },
   });
 
   assert.equal(result.skipped, true);
   assert.equal(result.reason, 'no linked issues');
-  assert.equal(saved.length, 1);
-  assert.equal(saved[0].enqueuedBy, 'pr-361');
-  assert.equal(saved[0].prNumber, 361);
+  assert.equal(result.outcome, 'no_issue_reference');
 });
 
 test('isPlanControlIssue matches execute-plan titles only', () => {
@@ -158,17 +138,7 @@ function recordingIo(issue, prBody) {
   return { calls, io };
 }
 
-function stubQueue(t, method) {
-  const mod = require('../../scripts/lib/uat_queue_apply');
-  const original = mod[method];
-  mod[method] = async () => ({ skipped: true, reason: 'test' });
-  t.after(() => {
-    mod[method] = original;
-  });
-}
-
 test('PIPE-UMB-D-001: an umbrella with a short sub-issue keeps its Stage at merge and at UAT', async (t) => {
-  stubQueue(t, 'syncEnqueueAfterMerge');
   const merged = recordingIo({ title: 'Scripts umbrella', state: 'CLOSED' }, 'Refs #2548');
   merged.io.umbrellaClear = async () => false;
   const bodies = [];
@@ -193,7 +163,6 @@ test('PIPE-UMB-D-001: an umbrella with a short sub-issue keeps its Stage at merg
   assert.equal(merged.calls.includes('comment'), true, 'the merge record is still written');
   assert.match(bodies[0], /Stage: \*\*In progress\*\* \(an umbrella waits for its sub-issues/);
 
-  stubQueue(t, 'syncDeployResult');
   const uat = recordingIo({ title: 'Scripts umbrella', state: 'CLOSED' }, 'Refs #2548');
   uat.io.umbrellaClear = async () => false;
   const uatResult = await handleUatWorkflowResult({
@@ -213,7 +182,6 @@ test('PIPE-UMB-D-001: an umbrella with a short sub-issue keeps its Stage at merg
 });
 
 test('handleMergedPr sets In Main for light-plan tracking issues', async (t) => {
-  stubQueue(t, 'syncEnqueueAfterMerge');
   const { calls, io } = recordingIo(
     { title: 'light-plan: truthful-outcomes release debt (Plan B)', state: 'CLOSED' },
     'Refs #2258',
@@ -238,7 +206,6 @@ test('handleMergedPr sets In Main for light-plan tracking issues', async (t) => 
 });
 
 test('handleMergedPr reopens execute-plan control without UAT status', async (t) => {
-  stubQueue(t, 'syncEnqueueAfterMerge');
   const { calls, io } = recordingIo(
     { title: 'execute-plan: drill-2', state: 'CLOSED' },
     'Refs #2259',
@@ -263,7 +230,6 @@ test('handleMergedPr reopens execute-plan control without UAT status', async (t)
 });
 
 test('handleUatWorkflowResult sets In UAT for light-plan tracking issues', async (t) => {
-  stubQueue(t, 'syncDeployResult');
   const { calls, io } = recordingIo(
     { title: 'light-plan: truthful-outcomes release debt (Plan B)', state: 'CLOSED' },
     'Refs #2258',
@@ -288,7 +254,6 @@ test('handleUatWorkflowResult sets In UAT for light-plan tracking issues', async
 });
 
 test('handleUatWorkflowResult writes the org Stage field to In UAT, not the board Status', async (t) => {
-  stubQueue(t, 'syncDeployResult');
   const { io } = recordingIo(
     { title: 'light-plan: truthful-outcomes release debt (Plan B)', state: 'CLOSED' },
     'Refs #2258',
@@ -323,7 +288,6 @@ test('handleUatWorkflowResult writes the org Stage field to In UAT, not the boar
 });
 
 test('handleUatWorkflowResult still reopens a closed product issue', async (t) => {
-  stubQueue(t, 'syncDeployResult');
   const { calls, io } = recordingIo(
     { title: 'Bell stays wrong after mark-all-read', state: 'CLOSED' },
     'Fixes #122',
@@ -538,7 +502,6 @@ const mergedArgs = {
 };
 
 test('v2 engine owns the issue: the merge handler leaves it alone (no busy removal, reopen, status or comment)', async (t) => {
-  stubQueue(t, 'syncEnqueueAfterMerge');
   withV2Env(t, { ISSUE_PIPELINE_V2: 'on' });
   const { calls, io } = recordingIo({ title: 'Remove orphaned helpers', state: 'OPEN' }, 'Refs #2335');
   const result = await handleMergedPr({ ...mergedArgs, io });
@@ -547,7 +510,6 @@ test('v2 engine owns the issue: the merge handler leaves it alone (no busy remov
 });
 
 test('v2 dry-run or off: the merge handler works as before', async (t) => {
-  stubQueue(t, 'syncEnqueueAfterMerge');
   for (const mode of ['dry-run', 'off']) {
     withV2Env(t, { ISSUE_PIPELINE_V2: mode });
     const { calls, io } = recordingIo({ title: 'Remove orphaned helpers', state: 'CLOSED' }, 'Refs #2335');
@@ -558,7 +520,6 @@ test('v2 dry-run or off: the merge handler works as before', async (t) => {
 });
 
 test('with a soak label only labelled issues are skipped by the merge handler', async (t) => {
-  stubQueue(t, 'syncEnqueueAfterMerge');
   withV2Env(t, { ISSUE_PIPELINE_V2: 'on', ISSUE_PIPELINE_V2_LABEL: 'pipeline-beta' });
   const unlabelled = recordingIo({ title: 'Remove orphaned helpers', state: 'CLOSED', labels: { nodes: [{ name: 'task' }] } }, 'Refs #2335');
   const a = await handleMergedPr({ ...mergedArgs, io: unlabelled.io });
@@ -571,7 +532,6 @@ test('with a soak label only labelled issues are skipped by the merge handler', 
 });
 
 test('v2 engine owns the issue: the UAT handler leaves it alone', async (t) => {
-  stubQueue(t, 'syncDeployResult');
   withV2Env(t, { ISSUE_PIPELINE_V2: 'on' });
   const { calls, io } = recordingIo({ title: 'Remove orphaned helpers', state: 'OPEN' }, 'Refs #2335');
   const result = await handleUatWorkflowResult({
@@ -640,7 +600,6 @@ test('v2 engine owns the issue: the prod fallback without project config does no
 });
 
 test('#2394 AAT: a merge that does not complete the table does not write Stage', async (t) => {
-  stubQueue(t, 'syncEnqueueAfterMerge');
   withV2Env(t, { ISSUE_PIPELINE_V2: 'off' });
   const { calls, io } = recordingIo({ title: 'Remove orphaned helpers', state: 'CLOSED' }, 'Refs #2335');
   io.mayEnterInMain = async () => false;
@@ -650,7 +609,6 @@ test('#2394 AAT: a merge that does not complete the table does not write Stage',
 });
 
 test('#2394 AAT: UAT notify leaves an issue whose Stage is still before In Main alone', async (t) => {
-  stubQueue(t, 'syncDeployResult');
   withV2Env(t, { ISSUE_PIPELINE_V2: 'off' });
   const { calls, io } = recordingIo({ title: 'Remove orphaned helpers', state: 'OPEN' }, 'Refs #2335');
   Object.assign(io, prodProjectIo({ stageByIssue: () => 'In progress' }));
@@ -673,7 +631,6 @@ test('#2394 AAT: UAT notify leaves an issue whose Stage is still before In Main 
 // #2394 AAT (#2467 review): the In Main Stage write needs the project configuration, as the #2444
 // Stage writes do. Without it the merge handler must leave Stage alone.
 test('the In Main Stage write needs the project configuration', async (t) => {
-  stubQueue(t, 'syncEnqueueAfterMerge');
   withV2Env(t, { ISSUE_PIPELINE_V2: 'off' });
   const unconfigured = recordingIo({ title: 'Remove orphaned helpers', state: 'CLOSED' }, 'Refs #2335');
   await handleMergedPr({ ...mergedArgs, projectId: undefined, io: unconfigured.io });

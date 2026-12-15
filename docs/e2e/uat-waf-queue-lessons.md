@@ -3,12 +3,14 @@ title: UAT WAF queue lessons
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-08-22
+last_updated: 2026-12-15
 tags: [e2e, uat, incident]
 ---
 # UAT WAF, smoke, and queue — lessons learned (Jul 2026)
 
 Institutional knowledge from the Jul 24–25 deploy/smoke/coordinator incident chain. Use this **before** debugging the same symptoms again.
+
+> **Dec 2026 (#3099):** The machine-state UAT queue ledger and coordinator dispatch were retired. Sections below that reference `uat_queue_runtime.js`, queue recovery, or coordinator agents describe **historical** behaviour; CI and `gate_failure_class` remain authoritative today.
 
 **Related:** [uat-live-operations-runbook.md](./uat-live-operations-runbook.md) · [uat-coordinator-plan.md](../agent-efficiency/uat-coordinator-plan.md) · `.agents/memory/uat-live-e2e-triage.md`
 
