@@ -1,0 +1,69 @@
+/**
+ * One read-only intelligence context per evaluation (01B, R-035/R-036).
+ * Loads only the sources the requested rules need, through the caller's
+ * client, so it can run inside a reconciler transaction. Never writes.
+ */
+
+import { ageMonthsAsOf } from './calendarAge.js';
+import { isPetEligibleForIntelligenceRule, ELIGIBILITY_RULE } from './eligibility.js';
+
+const SOURCES_BY_RULE = {
+  [ELIGIBILITY_RULE.S1]: ['care'],
+  [ELIGIBILITY_RULE.S2]: ['weight'],
+  [ELIGIBILITY_RULE.WEIGHT_SAFEGUARD]: ['weight'],
+};
+
+/**
+ * @param {{ query: (sql: string, params: unknown[]) => Promise<{ rows: object[] }> }} db
+ *   pool or checked-out client
+ * @param {string} petId
+ * @param {{ rules: string[], clock: Date }} options
+ */
+export async function buildIntelligenceContext(db, petId, { rules, clock }) {
+  if (!(clock instanceof Date) || Number.isNaN(clock.getTime())) {
+    throw new TypeError('buildIntelligenceContext requires a valid clock');
+  }
+  const wanted = new Set(rules || []);
+  const needed = new Set();
+  for (const rule of wanted) {
+    for (const source of SOURCES_BY_RULE[rule] || []) needed.add(source);
+  }
+
+  const petResult = await db.query(
+    'SELECT id, species, date_of_birth, passed_away, name FROM pets WHERE id = $1',
+    [petId],
+  );
+  const pet = petResult.rows[0] || null;
+
+  const context = {
+    petId,
+    clock,
+    pet,
+    ageMonths: pet ? ageMonthsAsOf(pet.date_of_birth, clock) : null,
+    eligible: {},
+    careRows: null,
+    weightRows: null,
+  };
+
+  for (const rule of wanted) {
+    context.eligible[rule] = isPetEligibleForIntelligenceRule(pet, rule);
+  }
+
+  if (needed.has('care')) {
+    const care = await db.query(
+      `SELECT care_family, frequency, status, care_closed_reason
+       FROM care_items WHERE pet_id = $1`,
+      [petId],
+    );
+    context.careRows = care.rows;
+  }
+  if (needed.has('weight')) {
+    const weight = await db.query(
+      `SELECT weight, unit, date, created_at FROM weight_entries
+       WHERE pet_id = $1 ORDER BY date DESC, created_at DESC LIMIT 24`,
+      [petId],
+    );
+    context.weightRows = weight.rows;
+  }
+  return context;
+}
