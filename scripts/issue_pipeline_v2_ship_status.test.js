@@ -78,6 +78,26 @@ test('stale queued wakes stop before a new claim even with an active delivery', 
   }
 });
 
+test('refuses retire when a newer lease superseded the wake before write', async () => {
+  const newer = comment(6, '<!-- v2:ship lease=ship-2 at=2026-12-15T20:00:06Z next=wait -->', AUTHOR);
+  let calls = 0;
+  const client = {
+    listIssueComments: async () => {
+      calls += 1;
+      return calls === 1 ? [lease, delivery] : [lease, delivery, newer];
+    },
+    getIssueComment: async () => lease,
+    getAuthenticatedUser: async () => ({ login: AUTHOR }),
+    updateComment: async () => {},
+  };
+  const result = await shipIssueStatus({
+    issueNumber: 3096, leaseId: 'ship-1', retire: true, client,
+    config: { engine: { logins: [ENGINE] } }, readFacts: async () => facts, readConfig: async () => auth,
+  });
+  assert.equal(result.action, 'stop-wake');
+  assert.equal(result.reason, 'superseded');
+});
+
 test('retires only the coordinator lease on handoff and ignores a queued replay', async () => {
   const writes = [];
   let current = lease;

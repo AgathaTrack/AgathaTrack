@@ -8,7 +8,7 @@ if (require.main === module) {
 const { parseArgs } = require('node:util');
 const { loadConfig } = require('./issue_pipeline_v2_config');
 const { deliveryMethod, deriveLaunchFacts, listLaunchRecords } = require('./issue_pipeline_v2_launch');
-const { findLatestShipLease, releaseShipLeaseBody, shipLeaseWakeGuard } = require('./issue_pipeline_v2_ship_lease');
+const { findShipLeaseComment, releaseShipLeaseBody, shipLeaseWakeGuard } = require('./issue_pipeline_v2_ship_lease');
 const { createGitHubClient, resolveToken } = require('./lib/execute_plan_github');
 const { resolveRepository } = require('./lib/execute_plan_project');
 const { loadIssueWorkflowFacts } = require('./lib/github_issue_workflow_issue_facts');
@@ -81,20 +81,31 @@ async function shipIssueStatus({ issueNumber, leaseId, retire, client, config, r
   const status = buildShipStatus({ facts, auth, comments, engineLogins: config.engine.logins, leaseId });
   if (!retire || status.action !== 'engine-handoff') return status;
 
-  const actor = await client.getAuthenticatedUser();
-  // Re-validate ownership right before the write: a newer coordinator lease may have landed since the snapshot.
-  const fresh = await client.listIssueComments(issueNumber);
-  const guard = shipLeaseWakeGuard({ comments: fresh, lease: leaseId });
-  if (!guard.ok) return { ...status, action: 'stop-wake', reason: guard.reason };
-  const { commentId } = findLatestShipLease(fresh);
-  const comment = await client.getIssueComment(commentId);
+  const freshComments = await client.listIssueComments(issueNumber);
+  const wake = shipLeaseWakeGuard({ comments: freshComments, lease: leaseId });
+  if (!wake.ok) {
+    return buildShipStatus({
+      facts, auth, comments: freshComments, engineLogins: config.engine.logins, leaseId,
+    });
+  }
+  const handoff = buildShipStatus({
+    facts, auth, comments: freshComments, engineLogins: config.engine.logins, leaseId,
+  });
+  if (handoff.action !== 'engine-handoff') return handoff;
+
+  const leaseRef = findShipLeaseComment({ comments: freshComments, lease: leaseId });
+  if (!leaseRef) throw new Error(`ship lease comment not found for ${leaseId}`);
+  const [comment, actor] = await Promise.all([
+    client.getIssueComment(leaseRef.commentId),
+    client.getAuthenticatedUser(),
+  ]);
   if (comment.user?.login !== actor.login) throw new Error('ship lease must be retired by its author');
   const result = releaseShipLeaseBody(comment.body, {
     lease: leaseId,
-    handoff: `Engine delivery ${status.delivery.runId} owns #${issueNumber} (In progress).`,
+    handoff: `Engine delivery ${handoff.delivery.runId} owns #${issueNumber} (In progress).`,
   });
-  if (result.changed) await client.updateComment(commentId, result.body);
-  return { ...status, leaseRetired: true };
+  if (result.changed) await client.updateComment(leaseRef.commentId, result.body);
+  return { ...handoff, leaseRetired: true };
 }
 
 async function main() {

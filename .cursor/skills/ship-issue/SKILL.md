@@ -31,6 +31,8 @@ Remove **`ship-issue`** at **Done** only. On human or engine holds it stays so t
 | In progress, In Main, In UAT | [delivery-issue](../delivery-issue/SKILL.md) (method router, babysit, post-finish-work monitor) |
 | Done | Remove **`ship-issue`**, cancel orchestrator wakes, post a final summary comment on the issue. |
 
+At **In progress**, always run `issue_pipeline_v2_ship_status.js` first. When it returns `engine-handoff`, follow [Engine handoff](#engine-handoff) — do not enter `delivery-issue` as the coordinator.
+
 The router depends on each leg's **[`## Exit contract`](../analyse-issue/SKILL.md#exit-contract)** only — not on procedure text above those headings.
 
 | Leg | Exit contract |
