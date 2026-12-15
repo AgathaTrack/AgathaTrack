@@ -89,6 +89,7 @@ function buildLaunchAcked({ runId }) {
 
 const RECORD = new RegExp(
   '<!--\\s*v2:(launch|launch-pending|launch-failed|launch-acked)' +
+    '(?:\\s+v=2)?' +
     '(?:\\s+run=([\\w.:-]+))?(?:\\s+agent=([\\w-]+))?(?:\\s+purpose=(delivery|doorbell|babysit|closeout|resume))?' +
     '(?:\\s+stage=(To do|In analysis|In Main|In progress|Ready|In UAT|Backlog|Done|babysit))?' +
     '(?:\\s+nonce=([a-f0-9]+))?(?:\\s+commit=([a-f0-9]{64}))?(?:\\s+cursor_agent=([\\w.:-]+))?\\s*-->',
@@ -136,52 +137,17 @@ function newestDeliveryLaunchAgentId({ comments, engineLogins }) {
   return delivery.at(-1)?.agent || null;
 }
 
-function hasDoorbellLaunchSince({ comments, engineLogins, agentId, stage, sinceMs }) {
-  return listLaunchRecords({ comments, engineLogins }).some(
-    (record) =>
-      record.kind === 'launch' &&
-      record.purpose === 'doorbell' &&
-      record.agent === agentId &&
-      (!stage || record.stage === stage) &&
-      record.at >= sinceMs,
-  );
+const {
+  hasDoorbellLaunchSince: doorbellLaunchSince,
+  doorbellRingFailed: doorbellRingFailedInner,
+} = require('./issue_pipeline_v2_doorbell_launch');
+
+function hasDoorbellLaunchSince(ctx) {
+  return doorbellLaunchSince({ ...ctx, listLaunchRecords });
 }
 
-/** Missing doorbell record, or adapter `status()` reports failure (#2428 D9). */
-async function doorbellRingFailed({ comments, engineLogins, config, agentId, stage, sinceMs, owner, repo, token, io = {} }) {
-  if (!hasDoorbellLaunchSince({ comments, engineLogins, agentId, stage, sinceMs })) {
-    return true;
-  }
-  const latest = listLaunchRecords({ comments, engineLogins })
-    .filter(
-      (record) =>
-        record.kind === 'launch' &&
-        record.purpose === 'doorbell' &&
-        record.agent === agentId &&
-        (!stage || record.stage === stage) &&
-        record.at >= sinceMs,
-    )
-    .at(-1);
-  if (!latest?.runId) {
-    return false;
-  }
-  const runnerName = resolveAgent(config, agentId)?.runner;
-  const runners = io.runners || DEFAULT_RUNNERS();
-  const runner = runners[runnerName];
-  if (!runner?.status) {
-    return false;
-  }
-  try {
-    const state = await runner.status({
-      runId: latest.runId,
-      owner,
-      repo,
-      deps: { dispatchToken: token, restFn: io.restFn },
-    });
-    return state === 'failed';
-  } catch {
-    return false;
-  }
+async function doorbellRingFailed(ctx) {
+  return doorbellRingFailedInner({ ...ctx, listLaunchRecords });
 }
 
 function deriveLaunchFacts({ comments, engineLogins, labels, attempts }) {
@@ -306,7 +272,7 @@ const STAGE_PROMPTS = {
     'question in a comment, and set `Blocked` to `question` (agent-owned write; the engine wakes you when a human replies). ' +
     'If there is enough, write the full spec into the issue body: intent, acceptance criteria, a `## Delivery plan` section ' +
     'with a `Method:` line (`PR`, `light-plan` or `execute-plan`), the planned work, an `agent-paths` block and the ' +
-    'Definition of Done checkboxes. Then run `node scripts/pipeline_verdict.js read` on this issue, review the body it prints, ' +
+    'Definition of Done checkboxes. Run `node scripts/pipeline_verdict.js await-launch` before any write, then `read` on this issue, review the body it prints, ' +
     'and, as your last action, record `node scripts/pipeline_verdict.js spec up --hash <hash>` when the Definition of Ready passes. ' +
     'Post one verdict only: it reveals your run nonce, which the CLI reads from `PIPELINE_RUN_NONCE`; never type or print it. ' +
     'Reactions are not votes. The engine moves the issue to In analysis for the first adversarial review. ' +
@@ -316,7 +282,7 @@ const STAGE_PROMPTS = {
     'Follow `docs/agent-efficiency/github-issue-workflow.md` §Pipeline v2.',
   'In analysis':
     'Stage task: ADVERSARIAL REVIEW (the engine assigned you this issue; do not implement it). Review the issue body as a spec: ' +
-    'challenge intent, scope, delivery method, acceptance criteria and risks. Run `node scripts/pipeline_verdict.js read` first. ' +
+    'challenge intent, scope, delivery method, acceptance criteria and risks. Run `node scripts/pipeline_verdict.js await-launch` before any write, then `read`. ' +
     'Post one review comment with **Blocking:** (must fix before up; you may edit once) and **Nits:** (implementer or a later PR); use `- (none)` when empty (PIPE-V2-D-REV5-001). ' +
     'Edit the body only for Blocking items you can fix in one pass: `node scripts/pipeline_verdict.js edit --from <hash> --file <path>`. Do not edit for Nits alone. ' +
     'An edit is your approval of the new version: it closes your round, another run reviews the new hash, and you post NO verdict after an edit. ' +
@@ -329,7 +295,7 @@ const STAGE_PROMPTS = {
     '`.cursor/skills/intent-review-agent/SKILL.md`: review what shipped (the merged PRs named in the engine\'s latest ' +
     '`v2:intent-review` comment) against the issue\'s original intent, file each real finding as a follow-up issue that ' +
     'starts with `<!-- v2:follow-up of=#<this issue> -->`, post one summary comment. Reactions are not read: intent review is non-gating (PIPE-V2-D-2428-004). ' +
-    'When finished, release the session (`node scripts/github_issue_workflow.js release-work --issue <n>`). ' +
+    'Run `node scripts/pipeline_verdict.js await-launch` before any write. When finished, release the session (`node scripts/github_issue_workflow.js release-work --issue <n>`). ' +
     'As your last action, record `node scripts/pipeline_verdict.js done complete`; it reveals your run nonce from `PIPELINE_RUN_NONCE`, never type or print it.',
   acceptance:
     'Stage task: AGENT ACCEPTANCE (non-interactive; do not ask questions and do not implement). Follow ' +

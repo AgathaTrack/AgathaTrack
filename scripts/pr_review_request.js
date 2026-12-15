@@ -199,7 +199,8 @@ async function reconcileCursorLaunchIntent(ctx, snap, markerState) {
     agentId,
     runId,
   });
-  if (ACTIVE_LAUNCH_STATUSES.has(status)) {
+  const reconciledAsLaunched = ACTIVE_LAUNCH_STATUSES.has(status) || status === 'FINISHED';
+  if (reconciledAsLaunched) {
     await writeState(ctx, {
       state: STATES.CURSOR_LAUNCHED,
       agent_url: markerState.agent_url || null,
@@ -207,6 +208,7 @@ async function reconcileCursorLaunchIntent(ctx, snap, markerState) {
       reviewer_login: markerState.reviewer_login || (await resolveReviewerLogin(ctx)),
       agent_id: agentId,
       run_id: runId,
+      head_sha: intentHeadSha || snap.pull.head.sha,
     });
     return;
   }

@@ -12,7 +12,7 @@ Feature: Care-first compact pilot golden journey
   @P1
   Scenario: CFJ-02 — record and undo update status, household summary and Care badge
     Given the compact pilot fixture with Dino overdue
-    When the guardian marks Dino's overdue item done and undoes it
+    When the guardian marks an unmuted due-today item done and undoes it via the snackbar token
     Then the Care nav badge and household count track only unmuted overdue units
     And Dino's selector tile stays in place
 
@@ -50,3 +50,32 @@ Feature: Care-first compact pilot golden journey
     Given a signed-in guardian at compact width
     When they open /pc/home
     Then the route matches flag-off dashboard or flag-on Care home
+
+  @P1
+  Scenario: CFS-01 — all-clear state is distinct from overdue
+    Given the compact pilot fixture with all care completed for today
+    When the guardian opens Care on All
+    Then the all-clear state is shown without a Care nav badge
+
+  @P1
+  Scenario: CFS-04 — filtered empty offers working reset
+    Given the compact pilot fixture with an active incompatible filter
+    When the guardian resets filters from the empty state
+    Then overdue care rows return
+
+  @P1
+  Scenario: CFR-01 — browser Back restores Poppy scope, filters and scroll
+    Given the compact pilot fixture with Poppy scoped, filtered and scrolled
+    When the guardian returns from Poppy's profile with browser Back
+    Then Care restores scope, filters and scroll offset
+
+  @P1
+  Scenario: CFI-01 — Account Manage pets, tags, bulk share and passed-away access
+    Given the compact pilot fixture
+    When the guardian opens Manage pets from Account
+    Then shared pets, pet tags, bulk share and passed-away profile access work
+
+  @P1
+  Scenario: CSR-600 — rail shell at medium width keeps five destinations in both flag modes
+    Given a signed-in guardian at 600px width
+    Then the navigation rail exposes Dashboard, Pets and Actions

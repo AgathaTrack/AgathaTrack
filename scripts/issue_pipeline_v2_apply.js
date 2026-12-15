@@ -22,6 +22,7 @@ const {
   buildLaunchRecord,
   buildMethodOwnerOnlyComment,
 } = require('./issue_pipeline_v2_launch');
+const { createDoorbellRinger } = require('./issue_pipeline_v2_apply_doorbell');
 const {
   buildAatLaunch,
   buildAatReset,
@@ -30,7 +31,6 @@ const {
 } = require('./issue_pipeline_v2_acceptance');
 const { randomNonceHex } = require('./issue_pipeline_v2_secrets');
 const { expectedHolder, projectFacts, ownerLoginOf } = require('./issue_pipeline_v2_holder');
-const { isRunnerQueuedError } = require('./pipeline_runners/claude');
 const { buildRoundMarker, roundFor } = require('./issue_pipeline_v2_round_markers');
 const { authorOf } = require('./issue_pipeline_v2_rounds');
 const {
@@ -267,71 +267,7 @@ async function applyAction({ action: decided, ctx }) {
       applied.push(label);
     };
 
-    // Doorbell: an agent the engine can start is also launched for the spec or review it was asked to do.
-    // A failed ring never fails the tick; the pickup timeout reassigns if nobody answers.
-    const ring = async (agent, stage, round = null) => {
-      const entry = resolveAgent(ctx.config, agent);
-      if (!entry || !(ctx.config.launchRunners || []).includes(entry.runner) || !['To do', 'In analysis', 'In Main'].includes(stage)) {
-        return;
-      }
-      const markerBase = round ? { ...round, identity: agent, brand: entry.runner } : null;
-      const nonce = randomNonceHex();
-      try {
-        let runId = 'dry-run';
-        let cursorAgentId = null;
-        if (!ctx.dryRun) {
-          const run = await ctx.launchFn({
-            agent,
-            stage,
-            purpose: 'doorbell',
-            nonce,
-            config: ctx.config,
-          });
-          runId = run?.runId;
-          cursorAgentId = run?.cursorAgentId || null;
-          if (!runId) {
-            throw new Error('doorbell launch missing run id');
-          }
-        }
-        if (ctx.dryRun) {
-          calls.push({ method: 'POST', path: `${base}/labels`, body: { labels: ['busy'] } });
-        }
-        calls.push({ method: 'POST', path: 'cursor:/v1/agents', body: { agent, stage, nonce } });
-        await comment(
-          buildLaunchRecord({
-            runId,
-            agent,
-            purpose: 'doorbell',
-            stage,
-            nonce,
-            cursorAgentId,
-          }),
-          'comment:doorbell-launch',
-        );
-        applied.push(`doorbell:${agent}`);
-        if (markerBase) {
-          // The run id is audit data. The nonce is never written to a marker (PIPE-V2-D-REV3-010).
-          await writeMarker({ ...markerBase, event: 'start', runId });
-        }
-        await deleteQueuedLabel();
-        applied.push('labels:queued-removed');
-      } catch (error) {
-        if (isRunnerQueuedError(error)) {
-          await request('POST', `${base}/labels`, { labels: ['queued'] });
-          applied.push(`runner-queued:${agent}`);
-          if (markerBase) {
-            await writeMarker({ ...markerBase, event: 'queued' });
-          }
-          return;
-        }
-        await deleteQueuedLabel();
-        applied.push('labels:queued-removed');
-        applied.push(`doorbell-failed:${agent}:${String(error?.message ?? error).slice(0, 120)}`);
-        if (markerBase) {
-          await writeMarker({ ...markerBase, event: 'fail', failure: 'ring-failed' });
-        }
-      }
-    };
+    const ring = createDoorbellRinger({ ctx, base, calls, applied, comment, writeMarker, request, deleteQueuedLabel });
 
     switch (action.type) {
       case 'request-spec':

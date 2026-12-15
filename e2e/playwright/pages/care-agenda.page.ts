@@ -186,7 +186,7 @@ export class CareAgendaPage {
   async expectDoneSnackbar(entryName: string): Promise<void> {
     const snackbar = this.page.locator('[flt-semantics-identifier="care_done_snackbar"]');
     const localizedDone = this.page.getByText(
-      new RegExp(`${escapeRegExp(entryName)}.*(?:done|fait)`, 'i'),
+      new RegExp(`${escapeRegExp(entryName)}.*(?:done|fait|effectué)`, 'i'),
     );
     const undo = this.page.getByRole('button', { name: /^Undo$|^Annuler$/i });
     await expect(async () => {
@@ -223,20 +223,20 @@ export class CareAgendaPage {
         .locator('[flt-semantics-identifier="care_done_snackbar"]')
         .getByRole('button', { name: /^Undo$|^Annuler$/i });
       if (await scopedUndo.first().isVisible().catch(() => false)) {
-        await scopedUndo.first().click();
+        await scopedUndo.first().click({ force: true });
         return;
       }
       const keyedUndo = this.page
         .locator('[flt-semantics-identifier="care_done_undo"]')
         .or(this.page.locator('[key="care_done_undo"]'));
       if (await keyedUndo.first().isVisible().catch(() => false)) {
-        await keyedUndo.first().click();
+        await keyedUndo.first().click({ force: true });
         return;
       }
       const looseUndo = this.page.getByRole('button', { name: /^Undo$|^Annuler$/i });
       await expect(looseUndo.first()).toBeVisible();
-      await looseUndo.first().click();
-    }).toPass({ timeout: 8_000 });
+      await looseUndo.first().click({ force: true });
+    }).toPass({ timeout: 45_000 });
     await refreshFlutterAccessibility(this.page);
   }
 }

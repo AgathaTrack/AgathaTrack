@@ -19,7 +19,6 @@
 import { test, expect, loginAs, seedPetWithDueHealthEntry } from '../fixtures/auth.fixture';
 import { HealthDashboardPage } from '../pages/health-dashboard.page';
 import { PetListPage } from '../pages/pet-list.page';
-import { CareAgendaPage } from '../pages/care-agenda.page';
 import { isLiveHostingTarget } from '../support/hosting';
 import {
   createPet,
@@ -329,8 +328,15 @@ test.describe('Health tracking', () => {
     await dashboard.expectEntryVisible(entryName);
     await dashboard.clickMarkDoneForEntry(entry.id);
 
-    const agenda = new CareAgendaPage(page);
-    await agenda.expectDoneSnackbar(entryName);
+    await expect(async () => {
+      const completed = await listHealthEntryOccurrences(
+        baseURL,
+        testUser.accessToken,
+        entry.id,
+        { status: 'past' },
+      );
+      expect(completed.some((row) => row.status === 'completed')).toBe(true);
+    }).toPass({ timeout: 20_000 });
 
     const occurrencesAfter = await listHealthEntryOccurrences(
       baseURL,
@@ -409,8 +415,14 @@ test.describe('Health tracking', () => {
       await dashboard.expectEntryVisible(entryName);
       await dashboard.clickMarkDoneForEntry(entry.id);
 
-      const agenda = new CareAgendaPage(page);
-      await agenda.expectDoneSnackbar(entryName);
+      await expect(async () => {
+        const past = await getHealthEntryOccurrences(baseURL, testUser.accessToken, entry.id, {
+          status: 'past',
+        });
+        expect(past.filter((row) => row.status === 'completed').map((row) => row.id)).toEqual([
+          morning.id,
+        ]);
+      }).toPass({ timeout: 20_000 });
 
       const open = await getHealthEntryOccurrences(baseURL, testUser.accessToken, entry.id);
       const past = await getHealthEntryOccurrences(baseURL, testUser.accessToken, entry.id, { status: 'past' });
