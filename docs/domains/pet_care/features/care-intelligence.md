@@ -557,3 +557,11 @@ Each child issue's spec cites these IDs before delivery. Only the owning child's
 | Security discovery | [hardening-discovery.md](../changes/hardening-discovery.md) |
 | Progression | [care-progression.md](./care-progression.md) |
 | Scheduling | [care-schedule-management.md](./care-schedule-management.md) |
+
+## Freshness and write lock contract (01C, planned)
+
+- **Single writer.** System-derived intelligence state is written only through the shared pet writer. It takes the advisory lock `ci:<pet>` first, then the pet row lock, rereads the pet, and writes in one transaction. A caller that already holds a transaction reuses it and does not nest a new one.
+- **Freshness metadata.** `intelligence_evaluations (pet_id, rule_family)` records the last **successful** evaluation (`evaluated_at`, a legitimate negative included) and separate failure metadata. A failure never advances `evaluated_at` and never overwrites a newer success. Failure codes are an allow-list.
+- **TTL per family (registry, 01A).** Routine rhythm and welfare: P1D. Safeguard: PT6H. Scheduled S1/S2: P1D. A null TTL means evaluate on every read.
+- **No-regression rule (R-033).** Until a family's triggers are live, stored state is re-evaluated when a declared source changed after `evaluated_at`, even inside the TTL.
+- **Status.** The freshness decision rule exists (`decideFreshness`). Wiring it into the GET paths, the golden comparison and p95 measurements are still open for 01C.
