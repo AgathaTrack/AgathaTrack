@@ -21,5 +21,11 @@ export async function gotoAndAwaitSessionRestore(
     { timeout },
   );
   await page.goto(flutterGotoUrl(path));
-  await restored;
+  const response = await restored;
+  if (!response.ok()) {
+    throw new Error(
+      `Session restore failed (POST /api/auth/refresh -> ${response.status()}) while opening ${path}; ` +
+        'the refresh cookie was expired or reused, so the app will redirect to /landing.',
+    );
+  }
 }
