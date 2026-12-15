@@ -106,7 +106,8 @@ async function handleMergedPr({
   const expectedTag = `uat-YYMMDD-${Number(prNumber)}`;
   const results = [];
   const primaryIssue = binding.primary != null && issueNumbers.includes(binding.primary) ? binding.primary : null;
-  const ambiguous = (issueNumbers.length > 1 || binding.primary != null) && primaryIssue == null;
+  // No primary and at least one referenced issue: fail closed (Fred's choice, #3088). Only a title-bound issue writes.
+  const ambiguous = issueNumbers.length > 0 && primaryIssue == null;
   const contextual = issueNumbers.filter((n) => primaryIssue != null && n !== primaryIssue);
   const skipped = ambiguous ? issueNumbers : contextual;
   for (const issueNumber of skipped) {

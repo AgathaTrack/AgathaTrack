@@ -173,10 +173,8 @@ async function handleUatWorkflowResult({
   // The primary is the merge-time title's `(#n)`, so a later title or body edit or a replay cannot move it.
   // Contextual references get no UAT write. Without a title binding, several referenced issues write nothing.
   const primaryUat = binding.primary != null && referencedIssues.includes(binding.primary) ? binding.primary : null;
-  let issueNumbers =
-    binding.primary != null
-      ? (primaryUat == null ? [] : [primaryUat])
-      : (referencedIssues.length > 1 ? [] : referencedIssues);
+  // No title binding and at least one referenced issue: nothing is written (fail closed, #3088).
+  let issueNumbers = primaryUat == null ? [] : [primaryUat];
   const delivering = issueNumbers;
   let provenanceNote = null;
   const provenanceResults = [];

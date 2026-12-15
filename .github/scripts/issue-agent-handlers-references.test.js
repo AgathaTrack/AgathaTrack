@@ -94,6 +94,7 @@ function makeIo({ kinds = {}, failResolve = {}, mayMain = true, failMutation = n
     // Immutable merge commit (#3088 review): the squash message is the subject plus the PR body given to
     // mergeArgs (both as they were at merge). Tests may set io.commitMessage to model a later edit.
     fetchCommitMessage: async () => io.commitMessage ?? `${io.commitSubject || ''}\n\n${io.prBody || ''}`,
+    kinds,
     fetchPullRequest: async () => ({ merge_commit_sha: MERGE_SHA, body: io.prBody || '' }),
     resolveDeployCommit: async () => MERGE_SHA,
     compareCommits: async () => ({ status: 'ahead' }),
@@ -118,6 +119,7 @@ function captureQueue(t) {
 
 function mergeArgs(prBody, io, prNumber = 2916) {
   io.prBody = prBody;
+  const first = [...prBody.matchAll(/refs\s+#(\d+)/gi)].map((m) => Number(m[1])).find((n) => (io.kinds?.[n] || 'issue') === 'issue'); io.commitSubject ??= first ? `Change (#${first})` : 'Change';
   return {
     owner: OWNER,
     repo: REPO,

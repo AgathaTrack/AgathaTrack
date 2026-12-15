@@ -273,3 +273,17 @@ test('UAT regression with project configuration (#3088 review): primary gets its
   assert.ok(calls.includes('stage:2981'), 'primary receives its Stage transition');
   assert.deepEqual(calls.filter((c) => c.endsWith(':3083')), [], 'contextual issue gets no Stage, reopen, label or comment');
 });
+
+test('one reference and no title issue (#3088, owner choice: fail closed): nothing is written on either handler', async (t) => {
+  const saved = captureQueue(t);
+  silenceCoordination(t);
+  const merge = makeIo({ commitMessage: squash('Roll out compact Care-first', [2981]), prBody: 'Refs #2981' });
+  const mergeResult = await handleMergedPr(mergeArgs('Refs #2981', merge.io, 3084));
+  assert.equal(mergeResult.outcome, 'ambiguous_delivery_binding');
+  assert.deepEqual(mutationsOf(merge.calls), []);
+  assert.equal(saved.length, 1, 'UAT enqueue still runs');
+
+  const uat = makeIo({ commitMessage: squash('Roll out compact Care-first', [2981]), prBody: 'Refs #2981' });
+  await handleUatWorkflowResult(uatArgs(uat.io, 'success'));
+  assert.deepEqual(mutationsOf(uat.calls), []);
+});

@@ -8,7 +8,8 @@
  * COMMIT_MESSAGES), so its subject is the PR title as it was at merge, and the `(#n)` it writes there is
  * the delivery declaration. The primary is that `(#n)`. A later PR title or body edit therefore cannot
  * move the primary; it can only make the binding fail closed, because the primary must still be one of
- * the PR's references. Every other reference is contextual and gets no lifecycle write.
+ * the PR's references. Every other reference is contextual and gets no lifecycle write. A PR with
+ * references and no such `(#n)` writes nothing: the handlers fail closed on a null primary.
  */
 const { parseLinkedIssues } = require('./issue-agent-handlers-shared');
 
