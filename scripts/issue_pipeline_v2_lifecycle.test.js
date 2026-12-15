@@ -107,11 +107,7 @@ function factsForRow(method, row) {
     case 'ready.launch':
       return { stage: 'Ready', deliveryMethod: method, wip: 0 };
     case 'ready.launched':
-      return {
-        stage: 'Ready',
-        deliveryMethod: method,
-        launch: { busy: true, runId: 'r1', startedAt: NOW, confirmedDeliveryLaunch: true },
-      };
+      return { stage: 'Ready', deliveryMethod: method, launch: { busy: true, runId: 'r1', startedAt: NOW, confirmedDeliveryLaunch: true } };
     case 'progress.working':
       return {
         stage: IN_PROGRESS,

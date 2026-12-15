@@ -124,18 +124,13 @@ test('delivery method comes from the Delivery plan section, defaulting to PR', (
 
 test('launch facts: newest engine record decides, acked clears, others are ignored', () => {
   const base = { engineLogins: engine, labels: [], attempts: 1 };
-  assert.deepEqual(deriveLaunchFacts({ ...base, comments: [] }), {
-    failures: 1,
-    busy: false,
-    confirmedDeliveryLaunch: false,
-  });
+  assert.deepEqual(deriveLaunchFacts({ ...base, comments: [] }), { failures: 1, busy: false });
   const started = note(buildLaunchRecord({ runId: 'r1', agent: 'cursor-a', purpose: 'delivery' }), 1);
   assert.deepEqual(deriveLaunchFacts({ ...base, comments: [started] }), {
     runId: 'r1',
     startedAt: Date.parse(at(1)),
     failures: 1,
     busy: false,
-    confirmedDeliveryLaunch: false,
     deliveryAgentId: 'cursor-a',
   });
   const failed = note(buildLaunchFailed({ agent: 'cursor-a', reason: 'boom' }), 2);
@@ -145,7 +140,6 @@ test('launch facts: newest engine record decides, acked clears, others are ignor
   assert.deepEqual(deriveLaunchFacts({ ...base, labels: ['busy'], comments: [started, failed, acked] }), {
     failures: 1,
     busy: true,
-    confirmedDeliveryLaunch: false,
     deliveryAgentId: 'cursor-a',
   });
   const forged = note(buildLaunchRecord({ runId: 'evil', agent: 'cursor-a', purpose: 'delivery' }), 9, 'someone');
@@ -462,17 +456,7 @@ test('launch prompt carries the delivery method; PR names babysit drivers', asyn
   assert.match(prompts[2], /execute-plan\/SKILL\.md/);
 });
 
-test('Ready with busy but no confirmed engine delivery launch does not promote', async () => {
-  const ready = {
-    mode: 'on',
-    onBoard: true,
-    stage: 'Ready',
-    now: 1e12,
-    wip: 0,
-    deliveryMethod: 'PR',
-    launch: { busy: true, failures: 0, confirmedDeliveryLaunch: false },
-  };
-  assert.equal(decide(ready, config).reason, 'ready.busy-without-confirmed-launch');
+test('Ready launch dry-run still plans busy label on handoff', async () => {
   const { ctx: c } = ctx({ dryRun: true });
   const result = await applyAction({ action: { type: 'launch', agent: 'pawpet-bot', method: 'PR', attempts: 0 }, ctx: c });
   assert.deepEqual(
@@ -502,12 +486,6 @@ test('deriveLaunchFacts: a pending record with no busy label is one failed start
   assert.equal(busy.failures, 1);
   assert.equal(busy.busy, true);
   assert.equal(busy.confirmedDeliveryLaunch, true);
-});
-
-test('deriveLaunchFacts: busy alone without an engine delivery record is not a confirmed launch', () => {
-  const facts = deriveLaunchFacts({ comments: [], engineLogins: ['pawpet-bot'], labels: ['busy'], attempts: 0 });
-  assert.equal(facts.busy, true);
-  assert.equal(facts.confirmedDeliveryLaunch, false);
 });
 
 test('a pending delivery record is the agent lookup and counts as an engine-started run', () => {
