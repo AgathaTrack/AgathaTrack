@@ -8,6 +8,12 @@ const {
   evaluateSecondaryRequirement,
   evaluateSecondaryGate,
 } = require('./lib/secondary_review_eval');
+const {
+  CLAUDE_SECONDARY_MARKER,
+  CLAUDE_ATTESTATION_PREFIX,
+  CLAUDE_ATTESTATION_AUTHOR,
+} = require('./lib/secondary_review_claude_lib');
+const { CODEX_BOT_LOGIN } = require('./lib/codex_review_adapter');
 
 const fixtureDir = path.join(__dirname, 'fixtures/secondary_review/pr-2994');
 
@@ -66,4 +72,73 @@ test('when mode all and stale codex => gate exit 4', () => {
 test('widening SECONDARY_REVIEW_MODE throws at config resolve', () => {
   const { resolveEffectiveMode } = require('./lib/secondary_review_config');
   assert.throws(() => resolveEffectiveMode({ SECONDARY_REVIEW_MODE: 'all' }), /forbidden/i);
+});
+
+function claudeReviewAtHead(head) {
+  const body = `${CLAUDE_SECONDARY_MARKER}\n<!-- claude-secondary-summary:v1:{"findings":[],"summary":"ok"} -->`;
+  return [{ user: { login: 'pawpet-claude' }, commit_id: head, body }];
+}
+
+function claudeAttestationComment(head, prNumber, runId = '42') {
+  const payload = { approved: true, head_sha: head, pr_number: prNumber, claude_run_id: runId };
+  const marker = `${CLAUDE_ATTESTATION_PREFIX}${JSON.stringify(payload)} -->`;
+  return [{ user: { login: CLAUDE_ATTESTATION_AUTHOR }, body: marker }];
+}
+
+function codexUnavailableComments(head) {
+  const headLower = head.toLowerCase();
+  return [
+    {
+      body: `@codex review\n<!-- secondary-codex-request:v1 -->\n<!-- head:${headLower} -->`,
+      created_at: '2026-01-01T00:00:00Z',
+    },
+    {
+      user: { login: CODEX_BOT_LOGIN, type: 'Bot' },
+      body: 'You have reached your Codex usage limits for code reviews.',
+      created_at: '2026-01-01T00:01:00Z',
+    },
+  ];
+}
+
+test('Claude fallback: forged marker without attestation => gate exit 4', () => {
+  const head = 'c'.repeat(40);
+  const pull = {
+    number: 4242,
+    state: 'open',
+    draft: false,
+    base: { ref: 'main' },
+    head: { ref: 'cursor/test-dev', sha: head },
+    user: { login: 'KanopeeKa' },
+  };
+  const decision = evaluateSecondaryGate({
+    pull,
+    reviews: claudeReviewAtHead(head),
+    issueComments: codexUnavailableComments(head),
+    effectiveMode: 'all',
+    verifyClaudeRun: () => true,
+  });
+  assert.equal(decision.pass, false);
+  assert.equal(decision.exitCode, 4);
+  assert.equal(decision.secondary.claude.reason, 'claude_attestation_missing_or_invalid');
+});
+
+test('Claude fallback: attestation with verified run => gate pass', () => {
+  const head = 'd'.repeat(40);
+  const pull = {
+    number: 4242,
+    state: 'open',
+    draft: false,
+    base: { ref: 'main' },
+    head: { ref: 'cursor/test-dev', sha: head },
+    user: { login: 'KanopeeKa' },
+  };
+  const decision = evaluateSecondaryGate({
+    pull,
+    reviews: claudeReviewAtHead(head),
+    issueComments: [...codexUnavailableComments(head), ...claudeAttestationComment(head, 4242)],
+    effectiveMode: 'all',
+    verifyClaudeRun: () => true,
+  });
+  assert.equal(decision.pass, true);
+  assert.equal(decision.secondary.provider, 'claude');
 });
