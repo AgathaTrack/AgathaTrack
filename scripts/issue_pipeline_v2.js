@@ -350,11 +350,7 @@ async function buildStageFacts({ owner, repo, entry, canonical, comments, config
   // The round model's input (PIPE-V2-D-REV3-007). A failure here is not caught: the issue errors on this
   // tick, rather than the engine deciding on a guess.
   merged.roundPlan = planRounds({
-    comments,
-    config,
-    engineLogins,
-    editors,
-    bodyHash,
+    comments, config, engineLogins, editors, edits: history.edits, bodyAuthor: history.author, bodyHash,
     issueNumber: entry.number,
     limits: config.limits,
     now,
