@@ -30,6 +30,13 @@ void main() {
       expect(parseShellReturnTo('/landing'), isNull);
     });
 
+    test('rejects non-navigable targets carrying a query string', () {
+      expect(parseShellReturnTo('/?x=1'), isNull);
+      expect(parseShellReturnTo(Uri.encodeComponent('/?x=1')), isNull);
+      expect(parseShellReturnTo('/app/resolve?returnTo=%2Fpc%2Fhome'), isNull);
+      expect(parseShellReturnTo('/landing?returnTo=%2Fpc%2Fhome'), isNull);
+    });
+
     test('still accepts legitimate in-app destinations', () {
       expect(parseShellReturnTo('/pc/home'), '/pc/home');
       expect(parseShellReturnTo(Uri.encodeComponent('/pet/abc')), '/pet/abc');
