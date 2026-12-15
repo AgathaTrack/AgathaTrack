@@ -49,6 +49,59 @@ test('pr-review-request relay proceeds when event head was superseded', async ()
     delete require.cache[require.resolve('../../.github/scripts/dispatch-pr-handler-relay.js')];
   }
 
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0][1][1], 'view');
+  assert.deepEqual(calls[1][1].slice(0, 6), ['workflow', 'run', 'pr-review-request.yml', '--repo', 'o/r', '--ref']);
+});
+
+test('secondary-review-request relay skips when workflow is absent on default branch', async () => {
+  const calls = [];
+  const originalFetch = global.fetch;
+  global.fetch = async (url, init = {}) => {
+    const { pathname } = new URL(url);
+    const method = init.method || 'GET';
+    if (method === 'GET' && pathname === '/repos/o/r/pulls/7') {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          number: 7,
+          state: 'open',
+          merged_at: null,
+          head: { sha: 'c'.repeat(40) },
+        }),
+        text: async () => '',
+      };
+    }
+    throw new Error(`unexpected fetch ${method} ${pathname}`);
+  };
+
+  const originalExec = cp.execFileSync;
+  cp.execFileSync = (...args) => {
+    calls.push(args);
+    if (args[1]?.[0] === 'workflow' && args[1]?.[1] === 'view') {
+      throw new Error('HTTP 404: not found');
+    }
+    return Buffer.from('');
+  };
+
+  let main;
+  try {
+    delete require.cache[require.resolve('../../.github/scripts/dispatch-pr-handler-relay.js')];
+    ({ main } = require('../../.github/scripts/dispatch-pr-handler-relay'));
+    await main({
+      WORKFLOW_FILE: 'secondary-review-request.yml',
+      PR_NUMBER: '7',
+      EVENT_HEAD_SHA: 'c'.repeat(40),
+      GITHUB_REPOSITORY: 'o/r',
+      GITHUB_TOKEN: 't',
+    });
+  } finally {
+    global.fetch = originalFetch;
+    cp.execFileSync = originalExec;
+    delete require.cache[require.resolve('../../.github/scripts/dispatch-pr-handler-relay.js')];
+  }
+
   assert.equal(calls.length, 1);
-  assert.deepEqual(calls[0][1].slice(0, 6), ['workflow', 'run', 'pr-review-request.yml', '--repo', 'o/r', '--ref']);
+  assert.equal(calls[0][1][1], 'view');
 });

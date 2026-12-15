@@ -30,7 +30,8 @@ async function main(env = process.env) {
     `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pulls/${prNumber}`,
     token,
   );
-  const ignoreSupersededHead = workflow === 'pr-review-request.yml';
+  const ignoreSupersededHead =
+    workflow === 'pr-review-request.yml' || workflow === 'secondary-review-request.yml';
   const classification = classifyPullRequest(pull, {
     eventHeadSha,
     eventNumber: prNumber,
@@ -47,9 +48,25 @@ async function main(env = process.env) {
   }
 
   const extra =
-    workflow === 'auto-babysit.yml' || workflow === 'pr-review-request.yml' || workflow === 'issue-agent-pr-merge.yml'
+    workflow === 'auto-babysit.yml'
+    || workflow === 'pr-review-request.yml'
+    || workflow === 'secondary-review-request.yml'
+    || workflow === 'issue-agent-pr-merge.yml'
       ? ['-f', `pr_number=${prNumber}`]
       : [];
+
+  try {
+    execFileSync(
+      'gh',
+      ['workflow', 'view', workflow, '--repo', env.GITHUB_REPOSITORY],
+      { stdio: 'pipe', env: { ...process.env, GH_TOKEN: token } },
+    );
+  } catch {
+    console.log(
+      `::notice title=Relay dispatch skipped::${workflow} is not on the default branch yet; dispatch after merge.`,
+    );
+    return;
+  }
 
   execFileSync(
     'gh',
