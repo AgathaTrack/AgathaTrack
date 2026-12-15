@@ -143,6 +143,69 @@ test('assertCursorLaunchServedNotFast fails closed when POST omits run id', asyn
   );
 });
 
+test('assertCursorLaunchServedNotFast skips the GET guard for a non-Composer model (cursor-b, #3072)', async () => {
+  let fetches = 0;
+  const fetchFn = async () => {
+    fetches += 1;
+    return { ok: true, text: async () => '{}' };
+  };
+  await assert.doesNotReject(() =>
+    assertCursorLaunchServedNotFast({
+      apiKey: 'k',
+      launched: { agent: { id: 'bc-x' }, run: { id: 'run-y' } },
+      fetchFn,
+      launcher: 'test',
+      modelSelection: { id: 'grok-4.7-medium' },
+    }),
+  );
+  assert.equal(fetches, 0, 'no GET polling and no abort for a verified non-Composer launch');
+});
+
+test('assertCursorLaunchServedNotFast still refuses a non-Composer fast id and aborts the agent', async () => {
+  const calls = [];
+  const fetchFn = async (url, options = {}) => {
+    calls.push(options.method || 'GET');
+    return { ok: true, text: async () => '{}' };
+  };
+  await assert.rejects(
+    () =>
+      assertCursorLaunchServedNotFast({
+        apiKey: 'k',
+        launched: { agent: { id: 'bc-x' }, run: { id: 'run-y' } },
+        fetchFn,
+        launcher: 'test',
+        modelSelection: { id: 'grok-4.7-fast' },
+      }),
+    /refusing Cursor launch with fast model id/,
+  );
+  assert.ok(calls.includes('DELETE'), 'agent is deleted after the refusal');
+});
+
+test('assertCursorLaunchServedNotFast still fails closed for an unpinned composer-2.5 launch', async () => {
+  const prev = { a: process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS, d: process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS };
+  process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS = '2';
+  process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS = '0';
+  const fetchFn = async () => ({ ok: true, text: async () => JSON.stringify({ id: 'bc-x' }) });
+  try {
+    await assert.rejects(
+      () =>
+        assertCursorLaunchServedNotFast({
+          apiKey: 'k',
+          launched: { agent: { id: 'bc-x' }, run: { id: 'run-y' } },
+          fetchFn,
+          launcher: 'test',
+          modelSelection: { id: 'composer-2.5' },
+        }),
+      /could not verify non-fast served model/,
+    );
+  } finally {
+    if (prev.a === undefined) delete process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS;
+    else process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS = prev.a;
+    if (prev.d === undefined) delete process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS;
+    else process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS = prev.d;
+  }
+});
+
 test('scanRepoForForbiddenFastModelId flags unlisted files only', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fast-ban-'));
   fs.mkdirSync(path.join(tmp, '.github', 'workflows'), { recursive: true });
