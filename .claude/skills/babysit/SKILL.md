@@ -34,7 +34,7 @@ Read and follow `.cursor/skills/babysit/SKILL.md`. That file is the procedure of
 | Review threads (unresolved) | `gh api repos/AgathaTrack/AgathaTrack/pulls/<n>/ccr/review_threads` |
 | Reply to a review comment | `gh api -X POST repos/AgathaTrack/AgathaTrack/pulls/<n>/comments/<comment_id>/replies -f body=…` |
 | Resolve a thread | `gh api -X POST repos/AgathaTrack/AgathaTrack/pulls/<n>/ccr/comments/<comment_id>/resolve` |
-| Squash merge | `gh api -X PUT repos/AgathaTrack/AgathaTrack/pulls/<n>/merge -f merge_method=squash` |
+| Squash merge (only after `babysit_merge_preflight.sh --claim` and `gate` pass, §Babysit scripts) | `gh api -X PUT repos/AgathaTrack/AgathaTrack/pulls/<n>/merge -f merge_method=squash` |
 
 A thread's `url` in the `babysit_pr_reviews.js` output ends in `#discussion_r<comment_id>`: that id is the one to reply on and resolve.
 

@@ -108,7 +108,8 @@ The **babysit skill family** is every agent entry that opens, updates, or merges
 | 13 | User invokes `/babysit-plus` on a PR | `/babysit-plus` | Squash merge |
 | 14 | User invokes `/babysit`, or asks for merge-ready only | `/babysit` | Gate exit `0`, no merge |
 | 14b | Snag, micro-PR, or spin-off PR opened during a session that already has a **merge-authorized** driver on another PR (rows 2, 4, 8b, 9, 10–13, or 12 — **not** row 14 alone unless the user separately authorizes merge on the spin-off) | The **opening run** — on the spin-off use `/babysit-plus` when targeting `main` unless the spin-off itself matches row 2, 4, 8b, or 12 | Squash merge (per spin-off base). Parent issue linkage per §Spin-off session scope below |
-| 15 | Agent PR, no invocation, no programme | **None. The user merges** ([`AGENTS.md`](../../AGENTS.md) §Autonomy and merging) | — |
+| 15 | Agent PR for an authorized implementation task, no skill named, no programme | `/babysit-plus` (default). Merge only after preflight `--claim` and `gate` pass ([`AGENTS.md`](../../AGENTS.md) §Autonomy and merging) | Squash merge; if the guard cannot run, merge-ready and say so |
+| 15b | Agent PR with no authorization for the change | **None. The user merges** ([`AGENTS.md`](../../AGENTS.md) §Autonomy and merging) | — |
 | — | Any base not listed above, for a programme or pipeline PR | `/babysit-plus`; comment the unexpected base on the issue | Squash merge |
 
 `/babysit-uat` is the driver for rows 2, 4, 8b and 12 only. Plan remedials are owned by row 1 (`tick`), not row 2. Row 2 covers standalone `/e2e-debug` remedials. **Row 14b** applies to PRs the opening run created in that session (snags and spin-offs) and wins over row 15. Do not end the run while any such PR is still open without a driver.
