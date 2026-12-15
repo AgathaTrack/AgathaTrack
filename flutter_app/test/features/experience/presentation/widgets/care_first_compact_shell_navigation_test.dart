@@ -12,30 +12,31 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Care-first compact shell navigation', () {
-    testWidgets('shipped default shows four tabs below 600px without override', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: MediaQuery(
-              data: MediaQueryData(size: Size(375, 812)),
-              child: ExperienceShellScaffold(
-                experience: AppExperience.petCare,
-                currentLocation: '/pc/events',
-                child: SizedBox(),
+    testWidgets(
+      'shipped default shows four tabs below 600px without override',
+      (tester) async {
+        await tester.pumpWidget(
+          const ProviderScope(
+            child: MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: MediaQuery(
+                data: MediaQueryData(size: Size(375, 812)),
+                child: ExperienceShellScaffold(
+                  experience: AppExperience.petCare,
+                  currentLocation: '/pc/events',
+                  child: SizedBox(),
+                ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Care'), findsOneWidget);
-      expect(find.text('Home'), findsNothing);
-    });
+        expect(find.text('Care'), findsOneWidget);
+        expect(find.text('Home'), findsNothing);
+      },
+    );
 
     testWidgets('shows four tabs with Away plans when flag on below 600px', (
       tester,
