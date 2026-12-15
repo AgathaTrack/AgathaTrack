@@ -204,6 +204,62 @@ export class PetDetailPage {
       .waitFor({ timeout: 15_000 });
   }
 
+  /** Profile nav rows (care section) — off-screen until the scroll body is wheel-scrolled. */
+  timelineNavButton() {
+    return this.page
+      .locator('[key="pet_profile_nav_timeline"]')
+      .or(this.page.locator('[flt-semantics-identifier="pet_profile_nav_timeline"]'))
+      .or(this.page.getByRole('button', { name: /Timeline|Historique|Chronologie/i }));
+  }
+
+  private async scrollProfileBodyBy(pixels: number): Promise<void> {
+    await refreshFlutterAccessibility(this.page);
+    const moved = await this.page.evaluate((px) => {
+      const ranked = Array.from(document.querySelectorAll<HTMLElement>('*'))
+        .map((el) => ({
+          el,
+          overflow: el.scrollHeight - el.clientHeight,
+        }))
+        .filter((row) => row.overflow > 80)
+        .sort((a, b) => b.overflow - a.overflow);
+      const target = ranked[0]?.el;
+      if (!target) {
+        window.scrollBy(0, px);
+        return window.scrollY;
+      }
+      const before = target.scrollTop;
+      target.scrollTop += px;
+      return target.scrollTop - before;
+    }, pixels);
+    if (!moved) {
+      const surface = this.page.locator('flt-glass-pane').first();
+      const box = await surface.boundingBox();
+      if (box) {
+        await this.page.mouse.move(
+          box.x + box.width / 2,
+          box.y + Math.min(box.height * 0.45, 280),
+        );
+      }
+      await this.page.mouse.wheel(0, pixels);
+    }
+    await refreshFlutterAccessibility(this.page);
+  }
+
+  async scrollUntilTimelineNavVisible(): Promise<void> {
+    const timeline = this.timelineNavButton().first();
+    await expect(async () => {
+      if (await timeline.isVisible().catch(() => false)) return;
+      await this.scrollProfileBodyBy(700);
+      await expect(timeline).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 45_000 });
+  }
+
+  async openTimeline(): Promise<void> {
+    await this.scrollUntilTimelineNavVisible();
+    await this.timelineNavButton().first().click();
+    await refreshFlutterAccessibility(this.page);
+  }
+
   async expectLinkedVet(vetName: string): Promise<void> {
     await refreshFlutterAccessibility(this.page);
     const vetPattern = new RegExp(escapeRegExp(vetName), 'i');

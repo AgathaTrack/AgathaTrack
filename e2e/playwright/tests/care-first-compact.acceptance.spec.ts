@@ -242,10 +242,14 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
         await page
           .getByRole('button', { name: /View profile|Voir le profil/i })
           .click();
-        await new PetDetailPage(page).expectLoaded('Poppy');
+        const petDetail = new PetDetailPage(page);
+        await petDetail.expectLoaded('Poppy');
         await compact.expectNavTabSelected('care');
-        await page.getByRole('button', { name: /Timeline|Historique/i }).click();
+        await petDetail.openTimeline();
         await waitForFlutterRoutePattern(page, /\/pet\/.*\/timeline/, 30_000);
+        await compact.expectNavTabSelected('care');
+        await page.goBack();
+        await waitForFlutterRoutePattern(page, /\/pet\/[^/?]+(?:\?|$)/, 30_000);
         await compact.expectNavTabSelected('care');
         await page.goBack();
         await waitForFlutterRoutePattern(page, /\/pc\/events(?:\?|$)/, 30_000);
