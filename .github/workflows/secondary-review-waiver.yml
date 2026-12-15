@@ -35,12 +35,31 @@ jobs:
       - name: Post waiver marker
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ inputs.pr_number }}
           HEAD_SHA: ${{ inputs.head_sha }}
           EXPIRES_AT: ${{ inputs.expires_at }}
           REASON: ${{ inputs.reason }}
         run: |
           set -euo pipefail
-          body="<!-- secondary-review-waiver:v1:{\"approved\":true,\"head_sha\":\"${HEAD_SHA}\",\"expires_at\":\"${EXPIRES_AT}\",\"reason\":\"${REASON}\"} -->
-          **Secondary review waiver** recorded for head \`${HEAD_SHA:0:12}\` until ${EXPIRES_AT}."
-          gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" -f body="$body"
+          node <<'NODE'
+          const { execFileSync } = require('child_process');
+          const payload = {
+            approved: true,
+            head_sha: process.env.HEAD_SHA,
+            expires_at: process.env.EXPIRES_AT,
+            reason: process.env.REASON,
+          };
+          const marker = `<!-- secondary-review-waiver:v1:${JSON.stringify(payload)} -->`;
+          const body = `${marker}\n**Secondary review waiver** recorded for head \`${process.env.HEAD_SHA.slice(0, 12)}\` until ${process.env.EXPIRES_AT}.`;
+          execFileSync(
+            'gh',
+            [
+              'api',
+              `repos/${process.env.GITHUB_REPOSITORY}/issues/${process.env.PR_NUMBER}/comments`,
+              '-f',
+              `body=${body}`,
+            ],
+            { stdio: 'inherit', env: process.env },
+          );
+          NODE

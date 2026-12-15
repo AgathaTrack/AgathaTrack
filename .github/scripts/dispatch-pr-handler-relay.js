@@ -55,6 +55,19 @@ async function main(env = process.env) {
       ? ['-f', `pr_number=${prNumber}`]
       : [];
 
+  try {
+    execFileSync(
+      'gh',
+      ['workflow', 'view', workflow, '--repo', env.GITHUB_REPOSITORY],
+      { stdio: 'pipe', env: { ...process.env, GH_TOKEN: token } },
+    );
+  } catch {
+    console.log(
+      `::notice title=Relay dispatch skipped::${workflow} is not on the default branch yet; dispatch after merge.`,
+    );
+    return;
+  }
+
   execFileSync(
     'gh',
     ['workflow', 'run', workflow, '--repo', env.GITHUB_REPOSITORY, '--ref', 'main', ...extra],

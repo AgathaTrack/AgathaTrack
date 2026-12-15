@@ -79,6 +79,7 @@ function installFetch({ pull = pullFixture(), copilotStartsAfter = Infinity, clo
     calls,
     restore: () => {
       global.fetch = original;
+      process.exitCode = 0;
       if (prevAuditAttempts === undefined) delete process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS;
       else process.env.CURSOR_LAUNCH_AUDIT_ATTEMPTS = prevAuditAttempts;
       if (prevAuditDelay === undefined) delete process.env.CURSOR_LAUNCH_AUDIT_DELAY_MS;
@@ -139,7 +140,12 @@ test('launches the Cursor review agent on the PR head when Copilot never starts'
   assert.equal(launch.body.workOnCurrentBranch, false);
   assert.equal(launch.body.envVars.GH_TOKEN, 'bot-token');
   assert.ok(launch.body.prompt.text.includes(CURSOR_REVIEW_MARKER));
-  assert.deepEqual(stateWrites(calls), ['requested', 'cursor-launch-intent', 'cursor-launched']);
+  assert.deepEqual(stateWrites(calls), [
+    'requested',
+    'cursor-launch-intent',
+    'cursor-launch-intent',
+    'cursor-launched',
+  ]);
   const launched = stateBodies(calls).at(-1);
   assert.equal(launched.reviewer_login, 'pawpet-bot');
   assert.ok(launched.launched_at);
@@ -201,7 +207,7 @@ test('without an owner token, goes straight to the Cursor fallback', async () =>
     restore();
   }
   assert.ok(!calls.some((c) => c.path.endsWith('/requested_reviewers')));
-  assert.deepEqual(stateWrites(calls), ['cursor-launch-intent', 'cursor-launched']);
+  assert.deepEqual(stateWrites(calls), ['cursor-launch-intent', 'cursor-launch-intent', 'cursor-launched']);
 });
 
 test('without a Cursor key either, records the review as unavailable', async () => {

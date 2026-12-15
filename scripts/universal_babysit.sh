@@ -361,8 +361,8 @@ collect_and_triage() {
       return 0
       ;;
     4)
-      echo -e "  ${YELLOW}Secondary review does not cover PR head (exit 4) — gate dispatched recovery; continuing${NC}"
-      return 0
+      echo -e "  ${YELLOW}Secondary review does not cover PR head (exit 4) — recovery dispatched; waiting${NC}"
+      return "$MERGE_RETURN_REMEDIATE"
       ;;
     5)
       echo -e "  ${RED}Secondary review blocked (exit 5)${NC}"
@@ -408,8 +408,8 @@ collect_and_triage() {
       ;;
     2) ;;
     7)
-      echo -e "  ${YELLOW}Primary review lifecycle not satisfied (exit 7) — gate dispatched recovery; continuing${NC}"
-      return 0
+      echo -e "  ${YELLOW}Primary review lifecycle not satisfied (exit 7) — recovery dispatched; waiting${NC}"
+      return "$MERGE_RETURN_REMEDIATE"
       ;;
     *)
       echo -e "  ${RED}Review collection failed — not merge-ready${NC}"
@@ -1028,7 +1028,12 @@ main() {
     sync_with_retry
     
     # Step 1: Collect and triage reviews
-    if ! collect_and_triage; then
+    triage_rc=0
+    collect_and_triage || triage_rc=$?
+    if [[ $triage_rc -eq "$MERGE_RETURN_REMEDIATE" ]]; then
+      sleep 15
+      continue
+    elif [[ $triage_rc -ne 0 ]]; then
       # Reviews need triage, apply fixes
       if apply_fixes; then
         : # Fixes applied
@@ -1078,7 +1083,9 @@ main() {
     
     # Step 6: Re-collect reviews after push
     get_pr_data >/dev/null 2>&1
-    if ! collect_and_triage; then
+    triage_rc=0
+    collect_and_triage || triage_rc=$?
+    if [[ $triage_rc -eq "$MERGE_RETURN_REMEDIATE" ]] || [[ $triage_rc -ne 0 ]]; then
       continue
     fi
     

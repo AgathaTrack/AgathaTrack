@@ -277,7 +277,7 @@ function prLadder(pr, rawCtx) {
   const primaryReviewBlocked =
     pr.base_ref === 'main' && pr.primary_review_required && !pr.primary_review_merge_allowed;
   const secondaryReviewBlocked =
-    pr.base_ref === 'main' && pr.secondary_review_required && !pr.secondary_review_merge_allowed;
+    pr.secondary_review_required && !pr.secondary_review_merge_allowed;
 
   // PR-ladder 9
   if (!pr.auto_merge_enabled) {

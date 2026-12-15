@@ -136,6 +136,17 @@ function countCodexRequestRounds(markerStatesForPr) {
   return (markerStatesForPr || []).filter((s) => s?.state === STATES.CODEX_REQUESTED).length;
 }
 
+function hasCodexTriggerForHead(issueComments, headSha) {
+  const head = String(headSha || '').toLowerCase();
+  const headNeedle = `<!-- head:${head} -->`;
+  for (let i = (issueComments || []).length - 1; i >= 0; i -= 1) {
+    const body = String(issueComments[i].body || '');
+    if (!body.includes(CODEX_REQUEST_MARKER)) continue;
+    if (body.includes(headNeedle)) return true;
+  }
+  return false;
+}
+
 function buildCodexTriggerComment(headSha, config) {
   const phrase = config.codex?.triggerPhrase || CODEX_TRIGGER_PHRASE_DEFAULT;
   return `${phrase}\n\n${CODEX_REQUEST_MARKER}\n<!-- head:${String(headSha).toLowerCase()} -->`;
@@ -176,13 +187,20 @@ function reconcileCodexActuator({
     return { action: 'request', reason: 'missing_dispatch' };
   }
   if (markerState.head_sha && markerState.head_sha !== headSha) {
-    if (countCodexRequestRounds([markerState]) >= config.maxReviewRounds) {
+    const nextRound = Number(markerState.round || 0) + 1;
+    if (nextRound > (config.maxReviewRounds || 2)) {
       return { action: 'blocked', reason: 'review_round_budget_exhausted' };
     }
-    return { action: 'request', reason: 'head_moved' };
+    return { action: 'request', reason: 'head_moved', round: nextRound };
   }
   if (markerState.state === STATES.CODEX_INTENT || markerState.state === STATES.CODEX_REQUESTED) {
-    return { action: 'wait', reason: 'intent_recorded_await_provider' };
+    if (markerState.head_sha === headSha && hasCodexTriggerForHead(issueComments, headSha)) {
+      return { action: 'wait', reason: 'intent_recorded_await_provider' };
+    }
+    if (markerState.state === STATES.CODEX_REQUESTED && markerState.head_sha === headSha) {
+      return { action: 'blocked', reason: 'codex_request_unknown_outcome' };
+    }
+    return { action: 'request', reason: 'intent_without_trigger' };
   }
   if (markerState.state === STATES.CODEX_COMPLETE) {
     return { action: 'request', reason: 'stale_after_push' };

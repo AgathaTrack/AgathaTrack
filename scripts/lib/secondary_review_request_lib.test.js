@@ -44,12 +44,41 @@ test('reconcile waits when intent recorded and head unchanged', () => {
   const head = 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
   const plan = reconcileCodexActuator({
     pull: { head: { sha: head } },
-    issueComments: [],
+    issueComments: [
+      {
+        body: `@codex review\n\n<!-- secondary-codex-request:v1 -->\n<!-- head:${head} -->`,
+      },
+    ],
     reviews: [],
     markerState: { state: STATES.CODEX_REQUESTED, head_sha: head },
     env: {},
   });
   assert.equal(plan.action, 'wait');
+});
+
+test('reconcile re-requests when intent recorded without trigger comment', () => {
+  const head = 'ffffffffffffffffffffffffffffffffffffffff';
+  const plan = reconcileCodexActuator({
+    pull: { head: { sha: head } },
+    issueComments: [],
+    reviews: [],
+    markerState: { state: STATES.CODEX_INTENT, head_sha: head },
+    env: {},
+  });
+  assert.equal(plan.action, 'request');
+  assert.equal(plan.reason, 'intent_without_trigger');
+});
+
+test('reconcile blocks when head moved past maxReviewRounds', () => {
+  const head = '1111111111111111111111111111111111111111';
+  const plan = reconcileCodexActuator({
+    pull: { head: { sha: head } },
+    issueComments: [],
+    reviews: [],
+    markerState: { state: STATES.CODEX_COMPLETE, head_sha: '0'.repeat(40), round: 2 },
+    env: { SECONDARY_REVIEW_MAX_ROUNDS: '2' },
+  });
+  assert.equal(plan.action, 'blocked');
 });
 
 test('assessSecondaryActuatorLifecycle mode off is not required', () => {
