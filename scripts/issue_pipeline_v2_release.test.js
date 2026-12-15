@@ -617,6 +617,9 @@ test('search fallback completes with zero merges and logs when search throws', a
       if (path.includes('/timeline')) {
         return [];
       }
+      if (/\/issues\/7$/.test(path)) {
+        return { number: 7, title: 'Delivery issue', body: '### Delivery plan\n\nMethod: PR\n' };
+      }
       throw new Error(`unexpected ${path}`);
     };
     const { prs } = await listLinkedPrs({
