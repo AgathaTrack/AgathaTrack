@@ -46,19 +46,32 @@ async function oldestUnresolvedThreadAtCcr({ owner, repo, prNumber, token, restF
   if (!Array.isArray(threads)) throw new Error(`ccr review_threads did not return an array for PR #${prNumber}`);
   const comments = await fetchAllPages({ path: `${base}/pulls/${Number(prNumber)}/comments`, token, restFn });
   const createdById = new Map(comments.map((c) => [c.id, Date.parse(c.created_at)]));
-  let oldest = null;
+  // Coverage first, as the CCR join in ccr_gh_shim_lib does: every thread comment is listed once, and
+  // every REST review comment belongs to a thread. A truncated thread list must fail, not read as no debt.
+  const accounted = new Set();
   for (const thread of threads) {
     const ids = thread?.comment_ids;
     if (typeof thread?.resolved !== 'boolean' || !Array.isArray(ids) || ids.length === 0) {
       throw new Error(`malformed ccr review thread for PR #${prNumber}`);
     }
+    for (const id of ids) {
+      if (accounted.has(id)) throw new Error(`review comment ${id} appears in more than one thread for PR #${prNumber}`);
+      accounted.add(id);
+    }
+  }
+  let oldest = null;
+  for (const thread of threads) {
     if (thread.resolved) continue;
-    const times = ids.map((id) => {
+    const times = thread.comment_ids.map((id) => {
       if (!createdById.has(id)) throw new Error(`review thread comment ${id} missing for PR #${prNumber}`);
       return createdById.get(id);
     });
     const first = Math.min(...times);
     if (Number.isFinite(first) && (oldest === null || first < oldest)) oldest = first;
+  }
+  const orphans = comments.filter((c) => !accounted.has(c.id));
+  if (orphans.length > 0) {
+    throw new Error(`${orphans.length} review comment(s) belong to no thread for PR #${prNumber} (e.g. ${orphans[0].id})`);
   }
   return oldest;
 }

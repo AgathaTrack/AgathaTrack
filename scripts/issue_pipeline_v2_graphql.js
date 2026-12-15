@@ -60,23 +60,24 @@ async function fetchCommentEditor({ nodeId, token, graphqlFn = graphql }) {
   return node?.lastEditedAt ? node.editor?.login || null : null;
 }
 
-const BLOCKED_BY_PAGE_CAP = 10;
+const BLOCKED_BY_MAX = 1000;
 
 /**
  * Open issues that block `issueNumber` (GitHub issue dependencies), read over REST so Claude Code
- * cloud sessions can reach it. Every page is read; past the cap the read fails closed.
+ * cloud sessions can reach it. Every page is read; more than BLOCKED_BY_MAX blockers fails closed.
+ * Exactly BLOCKED_BY_MAX is valid: the page after a full one is read, and an empty page ends the list.
  */
 async function fetchIssueBlockedBy({ owner, repo, issueNumber, token, restFn = rest }) {
   try {
     const base = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${Number(issueNumber)}`;
     const blockers = [];
     for (let page = 1; ; page += 1) {
-      if (page > BLOCKED_BY_PAGE_CAP) {
-        throw new Error(`issue #${issueNumber} has more than ${BLOCKED_BY_PAGE_CAP * 100} blocking issues`);
-      }
       const batch = await restFn('GET', `${base}/dependencies/blocked_by?per_page=100&page=${page}`, token);
       if (!Array.isArray(batch)) throw new Error(`blocked_by did not return an array for issue #${issueNumber}`);
       blockers.push(...batch);
+      if (blockers.length > BLOCKED_BY_MAX) {
+        throw new Error(`issue #${issueNumber} has more than ${BLOCKED_BY_MAX} blocking issues`);
+      }
       if (batch.length < 100) break;
     }
     const open = blockers.filter((b) => String(b.state || '').toLowerCase() === 'open').map((b) => b.number);

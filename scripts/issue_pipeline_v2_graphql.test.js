@@ -44,6 +44,24 @@ test('blocked-by: a full page is followed to the next page', async () => {
   assert.match(paths[1], /page=2$/);
 });
 
+test('blocked-by: exactly 1000 blockers is valid (the empty page after a full one ends the list)', async () => {
+  const full = (base) => Array.from({ length: 100 }, (_, i) => ({ number: base + i, state: 'open' }));
+  const pages = [...Array.from({ length: 10 }, (_, p) => full(p * 100 + 1)), []];
+  const { restFn } = blockedByRest(pages);
+  const result = await fetchIssueBlockedBy({ owner: 'o', repo: 'r', issueNumber: 9, token: 't', restFn });
+  assert.equal(result.error, null);
+  assert.equal(result.open.length, 1000);
+});
+
+test('blocked-by: more than 1000 blockers fails closed', async () => {
+  const full = (base) => Array.from({ length: 100 }, (_, i) => ({ number: base + i, state: 'open' }));
+  const pages = [...Array.from({ length: 10 }, (_, p) => full(p * 100 + 1)), [{ number: 1001, state: 'open' }]];
+  const { restFn } = blockedByRest(pages);
+  const result = await fetchIssueBlockedBy({ owner: 'o', repo: 'r', issueNumber: 9, token: 't', restFn });
+  assert.equal(result.open, null);
+  assert.match(result.error, /more than 1000/);
+});
+
 test('blocked-by: a REST error fails closed (open is null, error set)', async () => {
   const restFn = async () => {
     throw new Error('GitHub REST GET failed (403)');

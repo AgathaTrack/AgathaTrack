@@ -147,6 +147,22 @@ test('CCR: a resolved thread needs no comment lookup (it carries no debt)', asyn
   assert.equal(await oldestUnresolvedThreadAtCcr({ owner: 'o', repo: 'r', prNumber: 7, token: 't', restFn }), Date.parse(T2));
 });
 
+test('CCR: review comments with no thread (truncated or empty thread list) throw, never read as no debt', async () => {
+  const restFn = ccrRest({ threads: [], comments: [{ id: 1, created_at: T1 }] });
+  await assert.rejects(oldestUnresolvedThreadAtCcr({ owner: 'o', repo: 'r', prNumber: 7, token: 't', restFn }), /belong to no thread/);
+});
+
+test('CCR: a comment listed in two threads throws', async () => {
+  const restFn = ccrRest({
+    threads: [
+      { resolved: true, comment_ids: [1] },
+      { resolved: false, comment_ids: [1] },
+    ],
+    comments: [{ id: 1, created_at: T1 }],
+  });
+  await assert.rejects(oldestUnresolvedThreadAtCcr({ owner: 'o', repo: 'r', prNumber: 7, token: 't', restFn }), /more than one thread/);
+});
+
 test('CCR: a malformed thread or a non-array route answer throws', async () => {
   const bad = ccrRest({ threads: [{ resolved: 'no', comment_ids: [1] }], comments: [{ id: 1, created_at: T1 }] });
   await assert.rejects(oldestUnresolvedThreadAtCcr({ owner: 'o', repo: 'r', prNumber: 7, token: 't', restFn: bad }), /malformed/);
