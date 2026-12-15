@@ -30,6 +30,30 @@ describe('gdprUserExport', () => {
     expect(ticketQuery[1]).toEqual([userId, 'user@example.com']);
   });
 
+  it('includes pet-scoped intelligence state for the user\'s pets', async () => {
+    const recommendation = { id: 'cr-1', pet_id: 'pet-1' };
+    const welfare = { id: 'ws-1', pet_id: 'pet-1' };
+    const safeguard = { id: 'cs-1', pet_id: 'pet-1' };
+    const pool = poolReturning({
+      'SELECT email FROM users': [{ email: 'user@example.com' }],
+      'FROM care_recommendations': [recommendation],
+      'FROM welfare_suggestions': [welfare],
+      'FROM care_safeguards': [safeguard],
+    });
+
+    const data = await buildUserDataExport(pool, userId);
+
+    expect(data.care_recommendations).toEqual([recommendation]);
+    expect(data.welfare_suggestions).toEqual([welfare]);
+    expect(data.care_safeguards).toEqual([safeguard]);
+
+    for (const table of ['care_recommendations', 'welfare_suggestions', 'care_safeguards']) {
+      const call = pool.query.mock.calls.find(([sql]) => sql.includes(`FROM ${table}`));
+      expect(call[0]).toContain('pet_id IN (SELECT id FROM pets WHERE user_id = $1)');
+      expect(call[1]).toEqual([userId]);
+    }
+  });
+
   it('includes CARE ledger tables scoped via care_items.user_id', async () => {
     const occurrence = { id: 'occ-1', health_entry_id: 'he-1' };
     const scheduleEvent = { id: 'cse-1', health_entry_id: 'he-1', event_type: 'completed' };

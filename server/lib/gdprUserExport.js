@@ -32,6 +32,9 @@ export async function buildUserDataExport(pool, userId) {
     fosterPlacementsResult,
     orgFosterParentLinksResult,
     supportTicketsResult,
+    careRecommendationsResult,
+    welfareSuggestionsResult,
+    careSafeguardsResult,
   ] = await Promise.all([
     pool.query('SELECT * FROM pets WHERE user_id = $1', [userId]),
     pool.query('SELECT * FROM vets WHERE user_id = $1', [userId]),
@@ -105,6 +108,22 @@ export async function buildUserDataExport(pool, userId) {
           OR ($2 <> '' AND reporter_email_normalised = $2)`,
       [userId, emailNorm],
     ),
+    // Intelligence state is pet-scoped and has no user_id. Like pets above, it is exported for pets the user owns.
+    pool.query(
+      `SELECT * FROM care_recommendations
+       WHERE pet_id IN (SELECT id FROM pets WHERE user_id = $1)`,
+      [userId],
+    ),
+    pool.query(
+      `SELECT * FROM welfare_suggestions
+       WHERE pet_id IN (SELECT id FROM pets WHERE user_id = $1)`,
+      [userId],
+    ),
+    pool.query(
+      `SELECT * FROM care_safeguards
+       WHERE pet_id IN (SELECT id FROM pets WHERE user_id = $1)`,
+      [userId],
+    ),
   ]);
 
   return {
@@ -130,6 +149,9 @@ export async function buildUserDataExport(pool, userId) {
     foster_placements: fosterPlacementsResult.rows,
     org_foster_parent_records: orgFosterParentLinksResult.rows,
     support_tickets: supportTicketsResult.rows,
+    care_recommendations: careRecommendationsResult.rows,
+    welfare_suggestions: welfareSuggestionsResult.rows,
+    care_safeguards: careSafeguardsResult.rows,
   };
 }
 

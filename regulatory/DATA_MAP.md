@@ -168,6 +168,8 @@ Per-user presentation state — records when a prominent milestone card was rend
 
 ### 1.6d Care Safeguards (care_safeguards table) — Phase E
 
+**GDPR export:** included in `GET /api/auth/me/export` for pets the user owns (`server/lib/gdprUserExport.js`).
+
 | Field | Type | Purpose |
 |-------|------|---------|
 | `id` | UUID | Safeguard identifier |
@@ -224,6 +226,8 @@ Structured vaccination history for welfare evaluators (PR-10+). **No** `vaccinat
 
 ### 1.6h Welfare suggestions (welfare_suggestions table) — Agatha care journey
 
+**GDPR export:** included in `GET /api/auth/me/export` for pets the user owns (`server/lib/gdprUserExport.js`).
+
 Pet-scoped welfare nudges (microchip, neuter, vaccination) separate from Phase C rhythm suggestions ([CARE-INTELLIGENCE-D-020](../docs/domains/pet_care/features/care-intelligence.md)).
 
 | Field | Type | Purpose |
@@ -243,6 +247,8 @@ Pet-scoped welfare nudges (microchip, neuter, vaccination) separate from Phase C
 | `updated_at` | TIMESTAMPTZ | Last update timestamp |
 
 ### 1.6e Care Recommendations (care_recommendations table) — Phase C
+
+**GDPR export:** included in `GET /api/auth/me/export` for pets the user owns (`server/lib/gdprUserExport.js`).
 
 Pet-scoped care-intelligence state: server-authored care rhythm suggestions
 ("Suggested by Agatha"). Retained with the pet (`ON DELETE CASCADE`). A suggestion
