@@ -12,10 +12,7 @@ void main() {
   ) async {
     setViewport(tester, 599);
     await tester.pumpWidget(
-      buildCompactCare(
-        entries: allFixture(),
-        flag: true,
-      ),
+      buildCompactCare(entries: allFixture(), flag: true),
     );
     await tester.pumpAndSettle();
 

@@ -61,9 +61,7 @@ class PetCareEventsScreen extends ConsumerWidget {
       screenTitle: l.allCare,
       backPath: '/pc/home',
       contextualActions: compactCare
-          ? [
-              CareCompactMoreActionsButton(dock: dockContext),
-            ]
+          ? [CareCompactMoreActionsButton(dock: dockContext)]
           : isCompact
           ? const []
           : [

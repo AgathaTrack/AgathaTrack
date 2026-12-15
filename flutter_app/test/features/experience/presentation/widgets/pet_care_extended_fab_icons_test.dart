@@ -8,10 +8,7 @@ void main() {
       const MaterialApp(
         home: Scaffold(
           body: Row(
-            children: [
-              PetCareAddCareFabIcon(),
-              PetCareAwayPlanFabIcon(),
-            ],
+            children: [PetCareAddCareFabIcon(), PetCareAwayPlanFabIcon()],
           ),
         ),
       ),
