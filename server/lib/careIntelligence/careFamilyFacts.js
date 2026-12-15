@@ -23,7 +23,10 @@ export function hasCurrentRecurringCare(entries, family) {
  * @returns {'active' | 'paused' | 'closed_ended' | 'closed_stopped' | 'none'}
  */
 export function careStateFor(entries, family) {
-  const rows = (entries || []).filter((e) => e && e.care_family === family);
+  // One-off items are not current care (R-036): they never set active or paused.
+  const rows = (entries || []).filter(
+    (e) => e && e.care_family === family && e.frequency !== 'once',
+  );
   if (rows.some((e) => e.status === 'active')) return 'active';
   if (rows.some((e) => e.status === 'paused')) return 'paused';
   if (rows.some((e) => e.status === 'closed' && e.care_closed_reason === 'stopped_by_user')) {

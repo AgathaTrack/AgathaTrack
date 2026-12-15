@@ -24,9 +24,9 @@ function roundDeltaPct(value) {
 }
 
 function isLifeStageGrowthOrdinary(pet, direction, asOf) {
-  if (!pet?.date_of_birth) return false;
-  // Unknown age keeps today's behaviour (treated as 0 months), per D-029 interim.
-  const ageMonths = ageMonthsAsOf(pet.date_of_birth, asOf) ?? 0;
+  // Unknown age (missing, invalid or future DOB) never fires an age-based rule (D-029).
+  const ageMonths = ageMonthsAsOf(pet?.date_of_birth, asOf);
+  if (ageMonths === null) return false;
   return ageMonths < CHANGE_THRESHOLDS.PUPPY_KITTEN_MONTHS && direction === 'up';
 }
 

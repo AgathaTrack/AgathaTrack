@@ -26,7 +26,11 @@ export async function buildIntelligenceContext(db, petId, { rules, clock }) {
   const wanted = new Set(rules || []);
   const needed = new Set();
   for (const rule of wanted) {
-    for (const source of SOURCES_BY_RULE[rule] || []) needed.add(source);
+    // Fail closed: a rule without a declared source map is not evaluated on partial facts.
+    if (!Object.hasOwn(SOURCES_BY_RULE, rule)) {
+      throw new TypeError(`buildIntelligenceContext: no declared sources for rule ${rule}`);
+    }
+    for (const source of SOURCES_BY_RULE[rule]) needed.add(source);
   }
 
   const petResult = await db.query(
