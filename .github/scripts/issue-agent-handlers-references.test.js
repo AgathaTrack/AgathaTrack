@@ -102,21 +102,6 @@ function makeIo({ kinds = {}, failResolve = {}, mayMain = true, failMutation = n
   return { io, calls };
 }
 
-/** Captures the UAT queue enqueue input (attribution) without touching the coordination issue. */
-function captureQueue(t) {
-  const mod = require('../../scripts/lib/uat_queue_apply');
-  const original = mod.syncEnqueueAfterMerge;
-  const saved = [];
-  mod.syncEnqueueAfterMerge = async (input) => {
-    saved.push(input);
-    return { skipped: false, entry: { seq: 1 }, issueNumber: 313 };
-  };
-  t.after(() => {
-    mod.syncEnqueueAfterMerge = original;
-  });
-  return saved;
-}
-
 function mergeArgs(prBody, io, prNumber = 2916) {
   io.prBody = prBody;
   const first = [...prBody.matchAll(/refs\s+#(\d+)/gi)].map((m) => Number(m[1])).find((n) => (io.kinds?.[n] || 'issue') === 'issue'); io.commitSubject ??= first ? `Change (#${first})` : 'Change';
@@ -235,19 +220,16 @@ test('resolveReference: a malformed or mismatched 200 body is an explicit malfor
 
 // ---------- 2. handler: valid, PR, mixed, duplicate and empty reference sets ----
 
-test('valid linked issue: existing lifecycle runs unchanged and attribution is the issue', async (t) => {
-  const saved = captureQueue(t);
+test('valid linked issue: existing lifecycle runs unchanged', async (t) => {
   const { io, calls } = makeIo();
   const result = await handleMergedPr(mergeArgs('Refs #2800', io));
 
   assert.deepEqual(mutationsOf(calls), ['labels:2800', 'reopen:2800', 'comment:2800']);
   assert.equal(result.outcome, 'issue_processed');
   assert.equal(result.results[0].status, 'In Main');
-  assert.equal(saved[0].enqueuedBy, 'issue-2800');
 });
 
 test('the #2916 incident shape: Refs #2913 (a PR) is a controlled skip, the run does not fail', async (t) => {
-  const saved = captureQueue(t);
   const { io, calls } = makeIo({ kinds: { 2913: 'pull_request' } });
   const result = await handleMergedPr(mergeArgs('Refs #2913', io));
 
@@ -256,54 +238,43 @@ test('the #2916 incident shape: Refs #2913 (a PR) is a controlled skip, the run 
   assert.deepEqual(mutationsOf(calls), []);
   assert.equal(calls.includes('fetch:2913'), false, 'a PR is never read as an issue');
   assert.deepEqual(result.references, [{ number: 2913, kind: 'pull_request', outcome: 'reference_is_pull_request' }]);
-  assert.equal(saved[0].enqueuedBy, 'pr-2916');
 });
 
 test('PR reference before a valid issue: the valid issue is still processed', async (t) => {
-  const saved = captureQueue(t);
   const { io, calls } = makeIo({ kinds: { 2913: 'pull_request' } });
   const result = await handleMergedPr(mergeArgs('Refs #2913\nRefs #2800', io));
 
   assert.equal(result.outcome, 'issue_processed');
   assert.deepEqual(mutationsOf(calls), ['labels:2800', 'reopen:2800', 'comment:2800']);
-  assert.equal(saved[0].enqueuedBy, 'issue-2800');
 });
 
 test('PR reference after a valid issue: the same outcome as the reverse order', async (t) => {
-  const saved = captureQueue(t);
   const { io, calls } = makeIo({ kinds: { 2913: 'pull_request' } });
   const result = await handleMergedPr(mergeArgs('Refs #2800\nRefs #2913', io));
 
   assert.equal(result.outcome, 'issue_processed');
   assert.deepEqual(mutationsOf(calls), ['labels:2800', 'reopen:2800', 'comment:2800']);
-  assert.equal(saved[0].enqueuedBy, 'issue-2800');
 });
 
-test('PR-only reference set: controlled no-op, no lifecycle write, attribution pr-N', async (t) => {
-  const saved = captureQueue(t);
+test('PR-only reference set: controlled no-op, no lifecycle write', async (t) => {
   const { io, calls } = makeIo({ kinds: { 2913: 'pull_request', 2914: 'pull_request' } });
   const result = await handleMergedPr(mergeArgs('Refs #2913\nFixes #2914', io));
 
   assert.equal(result.skipped, true);
   assert.equal(result.outcome, 'no_eligible_issue');
   assert.deepEqual(mutationsOf(calls), []);
-  assert.equal(saved[0].enqueuedBy, 'pr-2916');
 });
 
-test('no reference: controlled no-op with outcome no_issue_reference; UAT enqueue still runs', async (t) => {
-  const saved = captureQueue(t);
+test('no reference: controlled no-op with outcome no_issue_reference', async (t) => {
   const { io, calls } = makeIo();
   const result = await handleMergedPr(mergeArgs('Docs only, no linked issue', io));
 
   assert.equal(result.skipped, true);
   assert.equal(result.outcome, 'no_issue_reference');
   assert.deepEqual(calls, []);
-  assert.equal(saved.length, 1, 'release validation is not suppressed without an issue');
-  assert.equal(saved[0].enqueuedBy, 'pr-2916');
 });
 
 test('conclusively nonexistent reference: controlled skip with reference_not_found, valid issue still processed', async (t) => {
-  captureQueue(t);
   const { io, calls } = makeIo({ kinds: { 9999: 'not_found' } });
   const result = await handleMergedPr(mergeArgs('Refs #9999\nRefs #2800', io));
 
@@ -313,7 +284,6 @@ test('conclusively nonexistent reference: controlled skip with reference_not_fou
 });
 
 test('multiple valid issues, title names one: only the titled issue is processed, once; the rest are contextual', async (t) => {
-  const saved = captureQueue(t);
   const { io, calls } = makeIo();
   io.commitSubject = 'Roll out compact Care-first (#2800)';
   const result = await handleMergedPr(mergeArgs('Refs #2800, Fixes #2801, closes #2800', io));
@@ -321,11 +291,9 @@ test('multiple valid issues, title names one: only the titled issue is processed
   assert.equal(result.outcome, 'issue_processed');
   assert.deepEqual(mutationsOf(calls), ['labels:2800', 'reopen:2800', 'comment:2800']);
   assert.equal(result.references.find((r) => r.number === 2801).outcome, 'reference_contextual');
-  assert.equal(saved[0].enqueuedBy, 'issue-2800', 'attribution lists the delivering issue only (#3092 candidates)');
 });
 
 test('a v2-owned valid issue is ineligible: no lifecycle write, no premature Stage', async (t) => {
-  captureQueue(t);
   const prior = { ISSUE_PIPELINE_V2: process.env.ISSUE_PIPELINE_V2, ISSUE_PIPELINE_V2_LABEL: process.env.ISSUE_PIPELINE_V2_LABEL };
   process.env.ISSUE_PIPELINE_V2 = 'on';
   process.env.ISSUE_PIPELINE_V2_LABEL = 'pipeline-beta';
@@ -344,7 +312,6 @@ test('a v2-owned valid issue is ineligible: no lifecycle write, no premature Sta
 });
 
 test('a valid issue whose DoD or open-PR gate is not met: no In Main Stage write', async (t) => {
-  captureQueue(t);
   const { io, calls } = makeIo({ mayMain: false });
   io.setIssueStage = async ({ issueNumber }) => calls.push(`stage:${issueNumber}`);
   const result = await handleMergedPr({ ...mergeArgs('Refs #2800', io), projectsPat: 'pat', projectId: 'p', statusFieldId: 's' });
@@ -356,7 +323,6 @@ test('a valid issue whose DoD or open-PR gate is not met: no In Main Stage write
 // ---------- 3. failures: visible, and before any lifecycle write -----------
 
 test('unexpected resolution failure after an earlier valid reference: no lifecycle mutation has started', async (t) => {
-  const saved = captureQueue(t);
   const failure = new ReferenceResolutionError('resolving #2999 failed with HTTP 403', {
     classification: 'permission',
     status: 403,
@@ -366,11 +332,9 @@ test('unexpected resolution failure after an earlier valid reference: no lifecyc
 
   await assert.rejects(handleMergedPr(mergeArgs('Refs #2800\nRefs #2999', io)), (error) => error === failure);
   assert.deepEqual(mutationsOf(calls), [], 'validation is complete before the first write');
-  assert.equal(saved[0].enqueuedBy, 'pr-2916', 'UAT enqueue is kept, attributed to the PR');
 });
 
 test('permission and authentication failures are raised, never converted into a skip', async (t) => {
-  captureQueue(t);
   for (const classification of ['permission', 'authentication']) {
     const { io } = makeIo({
       failResolve: { 2800: new ReferenceResolutionError('denied', { classification, status: 403, number: 2800 }) },
@@ -380,7 +344,6 @@ test('permission and authentication failures are raised, never converted into a 
 });
 
 test('unexpected mutation failure is not concealed: the handler rejects and the run stays red', async (t) => {
-  captureQueue(t);
   const { io } = makeIo({ failMutation: new Error('labels API 500') });
   await assert.rejects(handleMergedPr(mergeArgs('Refs #2800', io)), /labels API 500/);
 });
@@ -388,7 +351,6 @@ test('unexpected mutation failure is not concealed: the handler rejects and the 
 // ---------- 4. repeated execution -----------------------------------------
 
 test('repeated handler execution with the same body issues the same writes (idempotent inputs)', async (t) => {
-  captureQueue(t);
   const first = makeIo();
   const second = makeIo();
   await handleMergedPr(mergeArgs('Refs #2800\nRefs #2800', first.io));
@@ -400,7 +362,6 @@ test('repeated handler execution with the same body issues the same writes (idem
 // ---------- 5. UAT attribution and the no-issue UAT path -------------------
 
 test('UAT workflow result for a PR-only body: the no-issue path still runs (no lifecycle write)', async (t) => {
-  stubSyncDeployResult(t);
   const prior = process.env.UAT_COORDINATION_ISSUE;
   delete process.env.UAT_COORDINATION_ISSUE;
   t.after(() => {
@@ -428,7 +389,11 @@ test('UAT workflow result for a PR-only body: the no-issue path still runs (no l
 });
 
 test('UAT workflow result for a mixed body: only the resolved valid issue is notified', async (t) => {
-  stubSyncDeployResult(t);
+  const prior = process.env.UAT_COORDINATION_ISSUE;
+  delete process.env.UAT_COORDINATION_ISSUE;
+  t.after(() => {
+    if (prior !== undefined) process.env.UAT_COORDINATION_ISSUE = prior;
+  });
   const { io, calls } = makeIo({ kinds: { 2913: 'pull_request' } });
   io.prBody = 'Refs #2913\nRefs #2800';
 
@@ -449,19 +414,9 @@ test('UAT workflow result for a mixed body: only the resolved valid issue is not
   assert.equal(calls.some((c) => c.includes('2913') && MUTATIONS.test(c)), false);
 });
 
-function stubSyncDeployResult(t) {
-  const mod = require('../../scripts/lib/uat_queue_apply');
-  const original = mod.syncDeployResult;
-  mod.syncDeployResult = async () => ({ skipped: true, reason: 'test' });
-  t.after(() => {
-    mod.syncDeployResult = original;
-  });
-}
-
 // ---------- 6. GH-03b wake compatibility -----------------------------------
 
 test('GH-03b compatibility: a controlled no-op resolves (green run); the merged-PR wake is the merge handler completion', async (t) => {
-  captureQueue(t);
   const { io } = makeIo({ kinds: { 2913: 'pull_request' } });
   const result = await handleMergedPr(mergeArgs('Refs #2913', io));
   assert.equal(result.skipped, true, 'no-op returns normally; it does not fail the merge-handler step');

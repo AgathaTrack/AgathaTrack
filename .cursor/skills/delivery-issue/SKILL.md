@@ -97,6 +97,7 @@ Same human holds as analyse-issue (`decision`, `sensitive`, `paused`, `question`
 
 ## Rules
 
+- At **Ready**, ship/delivery orchestrators supervise and wake `mission=deliver`; they do **not** implement or open delivery PRs until the engine records a confirmed delivery launch. `busy` from `start-work` alone must not be treated as In progress delivery (#3096).
 - **Cursor orchestration:** `composer-2.5` for wake, poll, triage ([`pr-review-cost-efficiency.md`](../../../docs/agent-efficiency/pr-review-cost-efficiency.md)).
 - Evidence on the issue.
 ## Exit contract

@@ -327,3 +327,15 @@ test('merge observed as MERGED but the lease label cannot be removed: merge_comp
     assert.equal(last.merged, true);
     assert.equal(f.readState().prs['900'].merged, true, 'the PR itself merged');
   }));
+
+test('standalone PR with no linked issue: claim succeeds, recheck refused by the delivery guard, lease released, no merge', () =>
+  withFixture({ behind: 0 }, (f) => {
+    f.writeState((s) => {
+      s.prs['900'].body = 'Standalone PR with no linked pipeline issue';
+    });
+    const r = f.runUniversal(['--merge']);
+    assert.notEqual(r.status, 0, r.stdout);
+    assert.equal(outcomes(r.stdout).at(-1).outcome, 'no_delivery_linkage');
+    assert.equal(calls(f, MERGE_PUT).length, 0, 'nothing merged without a delivery route');
+    assert.match(f.mutations().at(-1), LABEL_DELETE, 'the lease this run claimed is released');
+  }));

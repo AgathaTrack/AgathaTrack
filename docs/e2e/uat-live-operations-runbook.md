@@ -44,7 +44,7 @@ uat-live-e2e.yml (nightly / manual — advisory)
 | **Token shape** | `401` after login; E2E “unexpected token shape” | `e2e/playwright/support/normalize-stored-token.ts` |
 | **E2E test pattern** | Timeout on `expectPetVisible` with no API error | Spec order: seed **before** `loginAs` |
 | **Flutter / WAF** | WAF challenge HTML; semantics timeout; stuck `#/landing` after signup | `e2e/playwright/support/waf.ts`, `e2e/playwright/support/waf-markers.ts`, [uat-waf-queue-lessons.md](./uat-waf-queue-lessons.md) |
-| **UAT queue** | `promote-uat` skipped; `head_entry_failed`; coordinator never launches | `scripts/uat_queue_runtime.js`, [uat-waf-queue-lessons.md](./uat-waf-queue-lessons.md) |
+| **Promotion / deploy gate** | `promote-uat` skipped; deploy red; `gate_failure_class=infra_only` | `promote-uat.yml`, `deploy-uat.yml`, [uat-waf-queue-lessons.md](./uat-waf-queue-lessons.md) (ledger retired #3099) |
 
 ---
 

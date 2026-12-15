@@ -16,30 +16,8 @@ const {
   ioOr,
   resolveLinkedReferences,
   logReferenceOutcome,
-  enqueuedByFor,
 } = require('./issue-agent-handlers-shared');
 const { mergeBinding } = require('./issue-agent-handlers-binding');
-
-async function syncEnqueueAfterMergeSafe({
-  mergeSha,
-  prNumber,
-  enqueuedBy,
-  token,
-}) {
-  try {
-    const { syncEnqueueAfterMerge } = require('../../scripts/lib/uat_queue_apply');
-    return await syncEnqueueAfterMerge({
-      mergeSha,
-      prNumber: Number(prNumber),
-      enqueuedBy,
-      token,
-    });
-  } catch (error) {
-    console.warn(`UAT queue enqueue skipped: ${error.message}`);
-    return { skipped: true, reason: error.message };
-  }
-}
-
 
 async function handleMergedPr({
   owner,
@@ -57,22 +35,19 @@ async function handleMergedPr({
   const api = ioOr(io);
 
   // Phase 0 (read-only): the reference set comes from the merge commit, not the mutable PR body (#3088
-  // review). Unreadable or contradicted evidence fails closed: the UAT enqueue still runs, nothing else.
+  // review). Unreadable or contradicted evidence fails closed: nothing else writes.
   const binding = await mergeBinding({ api, owner, repo, mergeSha, prNumber, token, bodyText: prBody });
   if (binding.reason) {
-    const queueSync = await syncEnqueueAfterMergeSafe({ mergeSha, prNumber, enqueuedBy: enqueuedByFor(prNumber, []), token });
     console.error(`PR #${prNumber}: no delivery binding (${binding.reason}); no issue was changed`);
-    return { skipped: true, outcome: 'ambiguous_delivery_binding', reason: binding.reason, references: [], results: [], queueSync };
+    return { skipped: true, outcome: 'ambiguous_delivery_binding', reason: binding.reason, references: [], results: [] };
   }
 
   // Phase 1 (read-only): resolve every linked number to a typed kind. An unexpected failure is
-  // re-thrown after the UAT enqueue, attributed to the PR, so release validation is not lost; no
-  // issue lifecycle write has started at this point.
+  // re-thrown with the PR attribution; no issue lifecycle write has started at this point.
   let references;
   try {
     references = await resolveLinkedReferences({ api, owner, repo, numbers: binding.refs, token, source: 'merge', prNumber });
   } catch (error) {
-    await syncEnqueueAfterMergeSafe({ mergeSha, prNumber, enqueuedBy: enqueuedByFor(prNumber, []), token });
     console.error(`PR #${prNumber}: linked reference resolution failed; no issue was changed (${error.message})`);
     throw error;
   }
@@ -87,23 +62,15 @@ async function handleMergedPr({
   );
 
   if (references.length === 0) {
-    const queueResult = await syncEnqueueAfterMergeSafe({
-      mergeSha,
-      prNumber,
-      enqueuedBy: enqueuedByFor(prNumber, []),
-      token,
-    });
-    console.log(
-      `PR #${prNumber} has no linked issues — UAT queue enqueue ${queueResult.skipped ? 'skipped' : 'done'}.`,
-    );
-    return { skipped: true, outcome: 'no_issue_reference', reason: 'no linked issues', references: [], results: [], queueSync: queueResult };
+    console.log(`PR #${prNumber} has no linked issues — merge handler has no lifecycle work.`);
+    return { skipped: true, outcome: 'no_issue_reference', reason: 'no linked issues', references: [], results: [] };
   }
 
   // Phase 2a (read-only): one primary delivery binding per PR (#3084 named #2973, #2981, #2982 and
   // #3083; #3083 was moved to In Main by this handler). A PR naming several issues is delivery for
   // the one its merge-commit title names in trailing `(#n)`, the squash-title convention. Every other
   // reference is contextual and gets no Stage, reopen, label or comment write. No binding means fail
-  // closed. The UAT enqueue above already ran, so the release request is not lost.
+  // closed.
   const expectedTag = `uat-YYMMDD-${Number(prNumber)}`;
   const results = [];
   const primaryIssue = binding.primary != null && issueNumbers.includes(binding.primary) ? binding.primary : null;
@@ -127,15 +94,12 @@ async function handleMergedPr({
   }
   if (ambiguous) {
     console.log(`PR #${prNumber} has no delivery binding among ${issueNumbers.length} issues: no lifecycle writes`);
-    // No eligibility check ran, so the release request is attributed to no issue (fail closed, #3088).
-    const queueSync = await syncEnqueueAfterMergeSafe({ mergeSha, prNumber, enqueuedBy: enqueuedByFor(prNumber, []), token });
     return {
       skipped: true,
       outcome: 'ambiguous_delivery_binding',
       reason: 'no delivery binding among the PR references',
       references: referenceReport(references, outcomeByNumber),
       results,
-      queueSync,
     };
   }
   const primaryNumbers = primaryIssue != null ? [primaryIssue] : issueNumbers;
@@ -168,19 +132,8 @@ async function handleMergedPr({
       candidates.push({ issueNumber, issue });
     }
   } catch (error) {
-    await syncEnqueueAfterMergeSafe({ mergeSha, prNumber, enqueuedBy: enqueuedByFor(prNumber, []), token });
     throw error;
   }
-
-  const queueResult = await syncEnqueueAfterMergeSafe({
-    mergeSha,
-    prNumber,
-    enqueuedBy: enqueuedByFor(
-      prNumber,
-      candidates.map((entry) => entry.issueNumber),
-    ),
-    token,
-  });
 
   if (candidates.length === 0) {
     return {
@@ -189,7 +142,6 @@ async function handleMergedPr({
       reason: 'no eligible linked issue (pull requests, missing references or v2-owned issues only)',
       references: referenceReport(references, outcomeByNumber),
       results,
-      queueSync: queueResult,
     };
   }
 
@@ -279,17 +231,10 @@ UAT deploy runs automatically when the tag is pushed.`,
     logReferenceOutcome({ source: 'merge', prNumber, number: issueNumber, outcome: 'issue_processed', reason: 'reopened for UAT tracking' });
   }
 
-  if (!queueResult.skipped) {
-    console.log(
-      `UAT queue: enqueued PR #${prNumber} merge ${mergeSha} on issue #${queueResult.issueNumber}`,
-    );
-  }
-
   return {
     outcome: 'issue_processed',
     results,
     references: referenceReport(references, outcomeByNumber),
-    queueSync: queueResult,
   };
 }
 

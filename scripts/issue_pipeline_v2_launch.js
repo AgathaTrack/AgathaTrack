@@ -21,6 +21,7 @@ const {
 } = require('./issue_pipeline_v2_delivery_plan');
 const { resolveAgent } = require('./issue_pipeline_v2_config');
 const { commitOf } = require('./issue_pipeline_v2_secrets');
+const { DELIVERED_MARKER } = require('./lib/github_issue_workflow_markers');
 
 const DEFAULT_RUNNERS = () => ({
   cursor: require('./pipeline_runners/cursor'),
@@ -150,6 +151,28 @@ async function doorbellRingFailed(ctx) {
   return doorbellRingFailedInner({ ...ctx, listLaunchRecords });
 }
 
+/** Newest `v2:delivered` comment time; delivery launches before this are from a prior programme. */
+function newestDeliveredCommentAt(comments) {
+  let newest = 0;
+  for (const comment of comments || []) {
+    if (!DELIVERED_MARKER.test(comment.body || '')) {
+      continue;
+    }
+    const at = Date.parse(comment.created_at);
+    if (Number.isFinite(at) && at > newest) {
+      newest = at;
+    }
+  }
+  return newest;
+}
+
+function launchRecordCountsForCurrentAttempt(latest, deliveredAt) {
+  if (!latest || !Number.isFinite(latest.at)) {
+    return false;
+  }
+  return latest.at > deliveredAt;
+}
+
 function deriveLaunchFacts({ comments, engineLogins, labels, attempts }) {
   const deliveryRecords = listLaunchRecords({ comments, engineLogins }).filter(
     (record) =>
@@ -159,27 +182,51 @@ function deriveLaunchFacts({ comments, engineLogins, labels, attempts }) {
   const latest = deliveryRecords.at(-1);
   const busy = (labels || []).includes('busy');
   const failures = Number.isFinite(attempts) ? attempts : 0;
+  const deliveredAt = newestDeliveredCommentAt(comments);
+  const currentAttempt = launchRecordCountsForCurrentAttempt(latest, deliveredAt);
   // #2727: the agent that holds a busy run, for the derived assignee (`expectedHolder`).
   const holder = currentHolderAgent({ comments, engineLogins, records: deliveryRecords });
-  if (!latest || latest.kind === 'launch-acked') {
-    return { failures, busy, ...(holder ? { deliveryAgentId: holder } : {}) };
+  if (!latest) {
+    return { failures, busy, confirmedDeliveryLaunch: false, ...(holder ? { deliveryAgentId: holder } : {}) };
+  }
+  if (latest.kind === 'launch-acked') {
+    // Receipt is written before the stage PATCH; `busy` means the agent handoff completed.
+    return {
+      failures,
+      busy,
+      confirmedDeliveryLaunch: busy && currentAttempt,
+      ...(holder ? { deliveryAgentId: holder } : {}),
+    };
   }
   if (latest.kind === 'launch-pending') {
     // `busy` is set right after the pending record. Without it the handoff never happened, so the
     // attempt is one failed start; with it, the run is in flight and `busy` holds the issue.
-    return busy
-      ? { failures, busy, ...(holder ? { deliveryAgentId: holder } : {}) }
-      : { failures: failures + 1, busy, lastFailureAt: latest.at };
+    return busy && currentAttempt
+      ? { failures, busy, confirmedDeliveryLaunch: true, ...(holder ? { deliveryAgentId: holder } : {}) }
+      : {
+          failures: busy ? failures : failures + 1,
+          busy,
+          confirmedDeliveryLaunch: false,
+          ...(busy ? {} : { lastFailureAt: latest.at }),
+        };
   }
   if (latest.kind === 'launch-failed') {
     return {
       failures,
       busy,
+      confirmedDeliveryLaunch: false,
       lastFailureAt: latest.at,
       riskyScopePreflight: isRiskyScopeLaunchFailure(latest.comment),
     };
   }
-  return { runId: latest.runId, startedAt: latest.at, failures, busy, deliveryAgentId: latest.agent };
+  return {
+    runId: latest.runId,
+    startedAt: latest.at,
+    failures,
+    busy,
+    confirmedDeliveryLaunch: busy && currentAttempt,
+    deliveryAgentId: latest.agent,
+  };
 }
 
 /**
