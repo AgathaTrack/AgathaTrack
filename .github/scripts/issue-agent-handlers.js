@@ -26,6 +26,7 @@ async function main() {
       repo,
       prNumber: process.env.PR_NUMBER,
       prBody: process.env.PR_BODY || '',
+      prTitle: process.env.PR_TITLE || '',
       mergeSha: process.env.MERGE_SHA,
       token,
       botToken: process.env.EXECUTE_PLAN_BOT_TOKEN || null,

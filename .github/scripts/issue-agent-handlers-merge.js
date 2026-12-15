@@ -11,6 +11,7 @@ const {
   TRUSTED_UAT_BRANCH_AUTHORS,
   REFERENCE_KIND,
   parseLinkedIssues,
+  resolvePrimaryIssue,
   isPlanControlIssue,
   ownedByV2Engine,
   ioOr,
@@ -18,29 +19,6 @@ const {
   logReferenceOutcome,
   enqueuedByFor,
 } = require('./issue-agent-handlers-shared');
-
-/**
- * The PR's primary delivery issue: the single issue number written as `(#n)` in the title, the
- * squash-title convention (`Roll out ... (#2981) (#3084)`). The PR's own number is not an issue
- * binding, and a title issue that the body does not reference is not one either. Returns null when
- * there is no single binding, or when the title cannot be read (fail closed).
- */
-async function primaryIssueFromTitle({ api, owner, repo, prNumber, token, issueNumbers }) {
-  let title = '';
-  try {
-    const pull = await api.fetchPullRequest(owner, repo, prNumber, token);
-    title = String(pull?.title || '');
-  } catch (error) {
-    console.error(`PR #${prNumber}: title unreadable, no delivery binding (${error.message})`);
-    return null;
-  }
-  // Squash titles append the PR number: `Roll out ... (#2981) (#3084)`. Only issue numbers count.
-  const named = [...title.matchAll(/\(#(\d+)\)/g)]
-    .map((m) => Number(m[1]))
-    .filter((n) => n !== Number(prNumber) && issueNumbers.includes(n));
-  const unique = [...new Set(named)];
-  return unique.length === 1 ? unique[0] : null;
-}
 
 async function syncEnqueueAfterMergeSafe({
   mergeSha,
@@ -68,6 +46,7 @@ async function handleMergedPr({
   repo,
   prNumber,
   prBody,
+  prTitle,
   mergeSha,
   token,
   botToken,
@@ -120,10 +99,9 @@ async function handleMergedPr({
   // UAT enqueue above already ran, so the release request is not lost.
   const expectedTag = `uat-YYMMDD-${Number(prNumber)}`;
   const results = [];
-  let primaryIssue = null;
-  if (issueNumbers.length > 1) {
-    primaryIssue = await primaryIssueFromTitle({ api, owner, repo, prNumber, token, issueNumbers });
-  }
+  // The title comes from the same snapshot as the body (PR_TITLE, set by the workflow).
+  const primaryIssue =
+    issueNumbers.length > 1 ? resolvePrimaryIssue({ title: prTitle, prNumber, issueNumbers }) : null;
   const ambiguous = issueNumbers.length > 1 && primaryIssue == null;
   const contextual = issueNumbers.filter((n) => primaryIssue != null && n !== primaryIssue);
   const skipped = ambiguous ? issueNumbers : contextual;

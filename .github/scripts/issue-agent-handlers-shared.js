@@ -104,6 +104,20 @@ function isPlanControlIssue(issue) {
  * Issues the v2 engine owns (ISSUE_PIPELINE_V2=on, within the soak label if one is set) are left to
  * it: these handlers would move Status after the first merged PR, remove `busy` and reopen.
  */
+/**
+ * One primary delivery binding per PR (#3088 review). Pure: the caller passes the title from the same
+ * snapshot as the body. Returns the single issue number written `(#n)` in the title that the body
+ * also references, or null when there is no single binding (title missing or unreadable, none named,
+ * or several). The PR's own number is never a binding, because squash titles append it.
+ */
+function resolvePrimaryIssue({ title, prNumber, issueNumbers }) {
+  const named = [...String(title || '').matchAll(/\(#(\d+)\)/g)]
+    .map((m) => Number(m[1]))
+    .filter((n) => n !== Number(prNumber) && issueNumbers.includes(n));
+  const unique = [...new Set(named)];
+  return unique.length === 1 ? unique[0] : null;
+}
+
 function ownedByV2Engine(issue) {
   return v2Owns({ labels: labelNames(issue) });
 }
@@ -416,6 +430,7 @@ module.exports = {
   parseTrustedMergeCommitFromComments,
   deployContainsMergeCommit,
   parseLinkedIssues,
+  resolvePrimaryIssue,
   isPlanControlIssue,
   ownedByV2Engine,
   setIssueStage,

@@ -8,7 +8,7 @@
  */
 const { upsertMarkerComment } = require('./github-project-lib');
 const { resolveCoordinationIssue } = require('../../scripts/lib/uat_queue_sync');
-const { ASSIGNEE, REFERENCE_KIND, parseLinkedIssues, isPlanControlIssue, ownedByV2Engine, stageIs, ioOr, parseUatTag, resolveLinkedReferences } = require('./issue-agent-handlers-shared');
+const { ASSIGNEE, REFERENCE_KIND, parseLinkedIssues, isPlanControlIssue, ownedByV2Engine, stageIs, ioOr, parseUatTag, resolveLinkedReferences, resolvePrimaryIssue } = require('./issue-agent-handlers-shared');
 
 async function syncUatQueueDeployResult({
   deployRef,
@@ -154,7 +154,15 @@ async function handleUatWorkflowResult({
     source: 'uat',
     prNumber: parsed.prNumber,
   });
-  const issueNumbers = references.filter((ref) => ref.kind === REFERENCE_KIND.ISSUE).map((ref) => ref.number);
+  const referencedIssues = references.filter((ref) => ref.kind === REFERENCE_KIND.ISSUE).map((ref) => ref.number);
+  // One primary delivery binding, as in the merge handler (#3088 review). The title comes from the same
+  // `pr` snapshot as the body. Contextual references get no UAT write, and no single binding means none.
+  const primaryUat =
+    referencedIssues.length > 1 ? resolvePrimaryIssue({ title: pr.title, prNumber: parsed.prNumber, issueNumbers: referencedIssues }) : null;
+  const issueNumbers = referencedIssues.length > 1 ? (primaryUat == null ? [] : [primaryUat]) : referencedIssues;
+  const contextualResults = referencedIssues
+    .filter((number) => !issueNumbers.includes(number))
+    .map((issueNumber) => ({ issueNumber, status: primaryUat == null ? 'skipped-ambiguous' : 'skipped-contextual' }));
 
   if (issueNumbers.length === 0) {
     const coordinationIssueNumber = resolveCoordinationIssue(
@@ -177,11 +185,11 @@ async function handleUatWorkflowResult({
       prNumber: parsed.prNumber,
       queueSync,
       coordinationNote,
-      results: [],
+      results: contextualResults,
     };
   }
 
-  const results = [];
+  const results = [...contextualResults];
   for (const issueNumber of issueNumbers) {
     const issue = await api.fetchIssue(owner, repo, issueNumber, token);
     if (ownedByV2Engine(issue)) {
