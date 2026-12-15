@@ -227,9 +227,15 @@ Written by `promote-uat.yml`; updated downstream with run IDs:
   "artifact_name": "web-build-abc1234",
   "promote_run_id": "12345678",
   "uat_deploy_run_id": "",
-  "prod_run_id": ""
+  "prod_run_id": "",
+  "promotion_status": "promoted",
+  "covered_pr_numbers": [169, 168],
+  "window_base_sha": "full40charsha",
+  "covered_note": "ok"
 }
 ```
+
+`covered_pr_numbers` lists the PRs merged since the previous green Pre-UAT head (`window_base_sha`). It is approximate and fails open to an empty list. `covered_note` says how the list was computed, such as `ok`, `no previous green Pre-UAT head` or `compare truncated; list may be partial`.
 
 ---
 
