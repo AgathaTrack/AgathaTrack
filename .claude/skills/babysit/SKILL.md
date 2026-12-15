@@ -54,15 +54,15 @@ Exit codes mean what the policy says, so the review gate is the policy's gate he
 
 ## Merge in Claude Code sessions
 
-Merge only through this sequence, run in order. Each step has its own exit code and any non-zero exit stops the merge (`scripts/babysit_merge_preflight.sh` and `scripts/babysit_pr_reviews.js` set them; §Babysit scripts gives the `PATH` prefix):
+Merge only through this sequence, run in order. Each step has its own exit code. Follow the policy's meaning for each code (`scripts/babysit_merge_preflight.sh` and `scripts/babysit_pr_reviews.js` set them; §Babysit scripts gives the `PATH` prefix). A code the policy does not allow, or a guard error, stops the merge:
 
 1. `babysit_merge_preflight.sh --pr <n> --claim`: exit `0` only. Exit `2` waits; exit `1` follows the policy (rebase once, or recheck); exit `3` or `4` stops.
 2. `babysit_pr_reviews.js gate --pr <n>`: exit `0`, or `3` where the policy allows it.
 3. Read the validated head: `gh api repos/AgathaTrack/AgathaTrack/pulls/<n> --jq .head.sha`.
 4. `babysit_merge_preflight.sh --pr <n> --recheck --expect-sha <sha>`: exit `0` only. This runs the delivery guard. If the guard cannot run here (for example a `/orgs` 403), stop at merge-ready and say so.
 5. `gh api -X PUT repos/AgathaTrack/AgathaTrack/pulls/<n>/merge -f merge_method=squash -f sha=<sha>`. GitHub refuses if the head moved.
-6. `babysit_merge_preflight.sh --pr <n> --release` (also after any failed step 5).
-7. Observe the merge: `gh api repos/AgathaTrack/AgathaTrack/pulls/<n> --jq '{merged, merge_commit_sha}'`. Report success only when `merged` is `true`.
+6. Observe the merge: `gh api repos/AgathaTrack/AgathaTrack/pulls/<n> --jq '{merged, merge_commit_sha}'`. Report success only when `merged` is `true`.
+7. `babysit_merge_preflight.sh --pr <n> --release`, only after step 6 shows `merged` is `true`. On any failed step 5 or 6, release too, so the lease is not left held.
 
 Never fall back to a bare merge call when a step cannot run, and never merge on a claim or recheck that did not confirm.
 
