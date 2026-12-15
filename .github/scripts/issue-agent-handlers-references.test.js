@@ -22,6 +22,8 @@ const { shouldWakeFromEvent } = require('../../scripts/issue_pipeline_v2_event_w
 
 const OWNER = 'KanopeeKa';
 const REPO = 'AgathaTrack';
+// The PR's own merge commit on main; the UAT deploy in these tests is that commit.
+const MERGE_SHA = 'b'.repeat(40);
 const REPO_FULL_NAME = `${OWNER}/${REPO}`;
 
 // ---------- fixtures -------------------------------------------------------
@@ -89,8 +91,12 @@ function makeIo({ kinds = {}, failResolve = {}, mayMain = true, failMutation = n
     mayEnterInMain: async () => mayMain,
     umbrellaClear: async () => true,
     readIssueOrgStage: async () => ({ stage: 'In Main', fields: {} }),
-    // Merge-commit subject, the binding source (#3088 review). Read at call time from the test's io.
-    fetchCommitSubject: async () => io.commitSubject || '',
+    // Immutable merge commit (#3088 review): the squash message is the subject plus the PR body given to
+    // mergeArgs (both as they were at merge). Tests may set io.commitMessage to model a later edit.
+    fetchCommitMessage: async () => io.commitMessage ?? `${io.commitSubject || ''}\n\n${io.prBody || ''}`,
+    fetchPullRequest: async () => ({ merge_commit_sha: MERGE_SHA, body: io.prBody || '' }),
+    resolveDeployCommit: async () => MERGE_SHA,
+    compareCommits: async () => ({ status: 'ahead' }),
   };
   return { io, calls };
 }
@@ -111,12 +117,13 @@ function captureQueue(t) {
 }
 
 function mergeArgs(prBody, io, prNumber = 2916) {
+  io.prBody = prBody;
   return {
     owner: OWNER,
     repo: REPO,
     prNumber,
     prBody,
-    mergeSha: 'a'.repeat(40),
+    mergeSha: MERGE_SHA,
     token: 'test-token',
     botToken: null,
     projectsPat: null,
@@ -398,7 +405,7 @@ test('UAT workflow result for a PR-only body: the no-issue path still runs (no l
     if (prior !== undefined) process.env.UAT_COORDINATION_ISSUE = prior;
   });
   const { io, calls } = makeIo({ kinds: { 2913: 'pull_request' } });
-  io.fetchPullRequest = async () => ({ body: 'Refs #2913' });
+  io.prBody = 'Refs #2913';
 
   const result = await handleUatWorkflowResult({
     owner: OWNER,
@@ -421,7 +428,7 @@ test('UAT workflow result for a PR-only body: the no-issue path still runs (no l
 test('UAT workflow result for a mixed body: only the resolved valid issue is notified', async (t) => {
   stubSyncDeployResult(t);
   const { io, calls } = makeIo({ kinds: { 2913: 'pull_request' } });
-  io.fetchPullRequest = async () => ({ body: 'Refs #2913\nRefs #2800' });
+  io.prBody = 'Refs #2913\nRefs #2800';
 
   const result = await handleUatWorkflowResult({
     owner: OWNER,

@@ -71,7 +71,7 @@ test('handleMergedPr enqueues UAT queue when PR has no linked issues', async (t)
     token: 'test-token',
     projectsPat: null,
     projectId: null,
-    statusFieldId: null,
+    statusFieldId: null, io: { fetchCommitMessage: async () => 'Wave B integration merge — no Closes line' },
   });
 
   assert.equal(result.skipped, true);
@@ -134,7 +134,7 @@ function prodProjectIo(extra = {}) {
 function recordingIo(issue, prBody) {
   const calls = [];
   const io = {
-    fetchPullRequest: async () => ({ body: prBody }), resolveReference: async ({ number }) => ({ kind: 'issue', number }),
+    fetchPullRequest: async () => ({ merge_commit_sha: 'b'.repeat(40), body: prBody }), fetchCommitMessage: async () => `\n\n${prBody}`, resolveDeployCommit: async () => 'b'.repeat(40), compareCommits: async () => ({ status: 'ahead' }), resolveReference: async ({ number }) => ({ kind: 'issue', number }),
     fetchIssue: async () => issue,
     setLabels: async () => {
       calls.push('labels');

@@ -10,8 +10,6 @@
 const {
   TRUSTED_UAT_BRANCH_AUTHORS,
   REFERENCE_KIND,
-  parseLinkedIssues,
-  primaryIssueFromMergeCommit,
   isPlanControlIssue,
   ownedByV2Engine,
   ioOr,
@@ -19,6 +17,7 @@ const {
   logReferenceOutcome,
   enqueuedByFor,
 } = require('./issue-agent-handlers-shared');
+const { mergeBinding } = require('./issue-agent-handlers-binding');
 
 async function syncEnqueueAfterMergeSafe({
   mergeSha,
@@ -55,14 +54,22 @@ async function handleMergedPr({
   io,
 }) {
   const api = ioOr(io);
-  const numbers = parseLinkedIssues(prBody || '');
+
+  // Phase 0 (read-only): the reference set comes from the merge commit, not the mutable PR body (#3088
+  // review). Unreadable or contradicted evidence fails closed: the UAT enqueue still runs, nothing else.
+  const binding = await mergeBinding({ api, owner, repo, mergeSha, prNumber, token, bodyText: prBody });
+  if (binding.reason) {
+    const queueSync = await syncEnqueueAfterMergeSafe({ mergeSha, prNumber, enqueuedBy: enqueuedByFor(prNumber, []), token });
+    console.error(`PR #${prNumber}: no delivery binding (${binding.reason}); no issue was changed`);
+    return { skipped: true, outcome: 'ambiguous_delivery_binding', reason: binding.reason, references: [], results: [], queueSync };
+  }
 
   // Phase 1 (read-only): resolve every linked number to a typed kind. An unexpected failure is
   // re-thrown after the UAT enqueue, attributed to the PR, so release validation is not lost; no
   // issue lifecycle write has started at this point.
   let references;
   try {
-    references = await resolveLinkedReferences({ api, owner, repo, numbers, token, source: 'merge', prNumber });
+    references = await resolveLinkedReferences({ api, owner, repo, numbers: binding.refs, token, source: 'merge', prNumber });
   } catch (error) {
     await syncEnqueueAfterMergeSafe({ mergeSha, prNumber, enqueuedBy: enqueuedByFor(prNumber, []), token });
     console.error(`PR #${prNumber}: linked reference resolution failed; no issue was changed (${error.message})`);
@@ -93,17 +100,13 @@ async function handleMergedPr({
 
   // Phase 2a (read-only): one primary delivery binding per PR (#3084 named #2973, #2981, #2982 and
   // #3083; #3083 was moved to In Main by this handler). A PR naming several issues is delivery for
-  // the one its title names in trailing `(#n)`, the squash-title convention. Every other reference is
-  // contextual and gets no Stage, reopen, label or comment write. No binding means fail closed. The
-  // UAT enqueue above already ran, so the release request is not lost.
+  // the one its merge-commit title names in trailing `(#n)`, the squash-title convention. Every other
+  // reference is contextual and gets no Stage, reopen, label or comment write. No binding means fail
+  // closed. The UAT enqueue above already ran, so the release request is not lost.
   const expectedTag = `uat-YYMMDD-${Number(prNumber)}`;
   const results = [];
-  // The binding comes from the merge commit's subject: fixed at merge, stable across replays and title edits.
-  const primaryIssue =
-    issueNumbers.length > 1
-      ? await primaryIssueFromMergeCommit({ api, owner, repo, mergeSha, prNumber, token, issueNumbers })
-      : null;
-  const ambiguous = issueNumbers.length > 1 && primaryIssue == null;
+  const primaryIssue = binding.primary != null && issueNumbers.includes(binding.primary) ? binding.primary : null;
+  const ambiguous = (issueNumbers.length > 1 || binding.primary != null) && primaryIssue == null;
   const contextual = issueNumbers.filter((n) => primaryIssue != null && n !== primaryIssue);
   const skipped = ambiguous ? issueNumbers : contextual;
   for (const issueNumber of skipped) {
@@ -116,16 +119,16 @@ async function handleMergedPr({
       number: issueNumber,
       outcome,
       reason: ambiguous
-        ? 'PR names several issues with no single title binding (title missing, unreadable, or naming none or several); no Stage, reopen or busy write'
+        ? 'no delivery binding: the merge-time title does not name one referenced issue; no Stage, reopen or busy write'
         : `PR title names #${primaryIssue} as its delivery; this reference is contextual, so no lifecycle write`,
     });
   }
   if (ambiguous) {
-    console.log(`PR #${prNumber} names ${issueNumbers.length} issues with no single title binding: no lifecycle writes`);
+    console.log(`PR #${prNumber} has no delivery binding among ${issueNumbers.length} issues: no lifecycle writes`);
     return {
       skipped: true,
       outcome: 'ambiguous_delivery_binding',
-      reason: 'PR names several issues with no single title binding',
+      reason: 'no delivery binding among the PR references',
       references: referenceReport(references, outcomeByNumber),
       results,
       queueSync: queueResult,
