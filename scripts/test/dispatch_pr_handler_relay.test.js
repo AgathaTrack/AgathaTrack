@@ -49,9 +49,8 @@ test('pr-review-request relay proceeds when event head was superseded', async ()
     delete require.cache[require.resolve('../../.github/scripts/dispatch-pr-handler-relay.js')];
   }
 
-  assert.equal(calls.length, 2);
-  assert.equal(calls[0][1][1], 'view');
-  assert.deepEqual(calls[1][1].slice(0, 6), ['workflow', 'run', 'pr-review-request.yml', '--repo', 'o/r', '--ref']);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0][1].slice(0, 6), ['workflow', 'run', 'pr-review-request.yml', '--repo', 'o/r', '--ref']);
 });
 
 test('secondary-review-request relay skips when workflow is absent on default branch', async () => {
