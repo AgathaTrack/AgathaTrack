@@ -13,7 +13,13 @@ import {
   type TestUser,
   uploadPetPhoto,
 } from './api';
-import { createCareItem, postpone, type CareItem, withCareClock } from './care-api';
+import {
+  closeCareItem,
+  createCareItem,
+  postpone,
+  type CareItem,
+  withCareClock,
+} from './care-api';
 import { TINY_PNG_BASE64, updatePetFields } from '../pages/pet-profile.seed';
 
 export interface CareFirstCompactPilotFixture {
@@ -26,6 +32,8 @@ export interface CareFirstCompactPilotFixture {
   sharedPet: TestPet;
   sharedFrom: TestUser;
   passedAway: TestPet;
+  pausedCare?: CareItem;
+  closedCare?: CareItem;
 }
 
 const TINY_PNG = Buffer.from(TINY_PNG_BASE64, 'base64');
@@ -39,6 +47,10 @@ export async function seedCareFirstCompactPilotFixture(
     variant?: PilotSeedVariant;
     /** Pin care "today" for overdue rows (YYYY-MM-DD). */
     careToday?: string;
+    /** Add a paused rhythm row for lifecycle coverage (normal variant). */
+    includePausedLifecycle?: boolean;
+    /** Add a closed item surfaced under Closed care (normal variant). */
+    includeClosedLifecycle?: boolean;
   } = {},
 ): Promise<CareFirstCompactPilotFixture> {
   const variant = options.variant ?? 'normal';
@@ -100,7 +112,7 @@ export async function seedCareFirstCompactPilotFixture(
       frequency: 'weekly',
       dueDate: overdueDay,
     });
-    await postpone(baseURL, guardian.accessToken, dinoOverdue.id, '2026-12-31', {
+    await postpone(baseURL, guardian.accessToken, dinoOverdue.id, null, {
       reason: 'pause',
     });
     mutedOverdue = await createCareItem(baseURL, guardian.accessToken, mutedPet.id, {
@@ -157,6 +169,31 @@ export async function seedCareFirstCompactPilotFixture(
 
   await setMutedPetIds(baseURL, guardian.accessToken, [mutedPet.id]);
 
+  let pausedCare: CareItem | undefined;
+  let closedCare: CareItem | undefined;
+
+  if (variant === 'normal' && options.includePausedLifecycle) {
+    pausedCare = await createCareItem(baseURL, guardian.accessToken, dino.id, {
+      name: 'Paused nail trim',
+      careFamily: 'grooming',
+      frequency: 'monthly',
+      dueDate: '2026-12-01',
+    });
+    await postpone(baseURL, guardian.accessToken, pausedCare.id, null, {
+      reason: 'pause',
+    });
+  }
+
+  if (variant === 'normal' && options.includeClosedLifecycle) {
+    closedCare = await createCareItem(baseURL, guardian.accessToken, dino.id, {
+      name: 'Closed flea program',
+      careFamily: 'parasite_prevention',
+      frequency: 'monthly',
+      dueDate: '2026-12-01',
+    });
+    await closeCareItem(baseURL, guardian.accessToken, closedCare.id);
+  }
+
   await withCareClock(null);
 
   return {
@@ -169,5 +206,7 @@ export async function seedCareFirstCompactPilotFixture(
     sharedPet,
     sharedFrom,
     passedAway,
+    pausedCare,
+    closedCare,
   };
 }

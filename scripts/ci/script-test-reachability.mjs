@@ -368,6 +368,7 @@ export const ALLOWLIST = Object.freeze([
   { path: 'scripts/lib/env_proxy_reexec.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/lib/pr_review_request_lib.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/pr_review_request.test.js', reason: PREPUSH_ONLY, issue: 2750 },
+  { path: 'scripts/pr_review_request_restart.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/uat_coordinator_payload.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/uat_queue_runtime.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/uat_queue_sync.test.js', reason: PREPUSH_ONLY, issue: 2750 },

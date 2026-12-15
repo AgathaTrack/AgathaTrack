@@ -5,7 +5,7 @@ audience: both
 domain: pet_care
 feature_id: care_intelligence
 status: active
-last_updated: 2026-12-14
+last_updated: 2026-12-15
 related_prs: [1875, 1888, 1889]
 ---
 
@@ -226,7 +226,6 @@ Benchmark curation, evidence traces, and production safeguard persistence must a
 | CIM-14 — When pet is memorialised or rule-ineligible then every evaluator returns no candidate | CARE-INTELLIGENCE-R-029 | test: server/test/careIntelligence/eligibility.test.js |
 | CIM-15 — When pet is memorialised with stale recommendation then accept returns 409 and no care item is created | CARE-INTELLIGENCE-R-030 | test: server/test/db/careIntelligenceEligibility.integration.test.js |
 
-
 ## Still open
 
 - Complete D3 progressive capture widgets in pet profile weight flow before full Phase E persistence.
@@ -403,6 +402,42 @@ See [care-item-evolution.md](./care-item-evolution.md). DATA_MAP updated in rele
 | CARE-INTELLIGENCE-D-021 | Vet visit complete does not bulk-complete linked occurrences (was ACJ-D-007) | AC-FB-02 | Live | 2026-10-13 | PR-14 |
 | CARE-INTELLIGENCE-D-022 | Release pre-UAT failure remediated via #1888 (was ACJ-D-008) | Pre-UAT run #704 red on `7a6ea79`; first green pre-UAT #705 on `895977c` | Live | 2026-10-14 | #1888 |
 | CARE-INTELLIGENCE-D-023 | Compact contextual card actions invalidate via `ProviderContainer` | Collapsed sections dispose cards while async respond/dismiss runs; container invalidation keeps lists fresh | Live | 2026-12-13 | #2996 |
+| CARE-INTELLIGENCE-D-024 | V2 shared decision authority (OD-1) | Owner, co-parent, household full access (per authority contract), and active foster when foster authority permits may record **shared** intelligence decisions; care logging alone does not. Personal hide/dismiss for anyone who may legitimately see the intelligence. Owner approval [#3022 (comment)](https://github.com/AgathaTrack/AgathaTrack/issues/3022#issuecomment-7718153239). | Live | 2026-12-15 | #3037 |
+| CARE-INTELLIGENCE-D-025 | V2 legacy feedback migration (OD-2) | Adopt planned `intelligence_feedback` personal store and §13.3 migration (`legacy_shared_suppression`); keep ambiguous historical shared suppression conservative. Owner approval [#3022 (comment)](https://github.com/AgathaTrack/AgathaTrack/issues/3022#issuecomment-7718153239). | Live | 2026-12-15 | #3037 |
+| CARE-INTELLIGENCE-D-026 | V2 HF-1 inbox authority fast-track (OD-3) | Enforce current-access on suggestion evidence and actions (NFR-6); deliver via #3020. Owner approval [#3022 (comment)](https://github.com/AgathaTrack/AgathaTrack/issues/3022#issuecomment-7718153239). | Live | 2026-12-15 | #3037 |
+
+## Care Intelligence V2 Phase 1 (planned — #3022 / #3019)
+
+**Status:** architecture and inventory in delivery on #3022; **no runtime behaviour change** until later child issues. Programme plan of record: [care-intelligence-v2-phase-1-plan.md](../changes/care-intelligence-v2-phase-1-plan.md) (imported on `main` in 01A).
+
+### Rule inventory (code, not yet wired)
+
+Nine existing evaluator families are registered in `server/lib/careIntelligence/ruleRegistry.js` with stable `ruleId` values (`routine.*`, `observation.weight_trend`, `safeguard.weight_decline`, `welfare.*`). Schema tests live in `server/test/careIntelligence/ruleRegistry.test.js`. **01A does not import the registry from production routers.**
+
+### Contracts (decision text — implementation in 01B–01J)
+
+| Concept | Outcome / keys |
+|---------|----------------|
+| Candidate | Pet-scoped actionable proposal with `candidate_key` |
+| Evidence | Source rows + freshness; `unavailable` ≠ empty |
+| Outcome enum | `applicable`, `not_applicable`, `insufficient_evidence`, `unsupported`, `explained`, `suppressed`, `unavailable` |
+| Episode / revision | FR-02: actions carry `expected_episode_key` + `expected_revision`; legacy inbox/`respond` **fail closed** (409) when episode/revision cannot be established |
+| Locks | FR-01: `ci:<pet>` then sorted family keys |
+| Rollback | FR-03: evaluator/projection flag-controlled; contract semantics monotonic once activated |
+
+### Owner decisions (recorded — 01A)
+
+OD-1, OD-2, OD-3 approved by owner on [#3022](https://github.com/AgathaTrack/AgathaTrack/issues/3022#issuecomment-7718153239) (plan §13.5). Canonical rows: **CARE-INTELLIGENCE-D-024** (authority), **D-025** (migration), **D-026** (HF-1 fast-track).
+
+### Planned requirements (child ownership)
+
+| Issue | Planned theme |
+|-------|----------------|
+| #3020 | Inbox authority / stale feedback |
+| #3021 | Eligibility silence |
+| #3023–#3031 | Context, reconcile, auth, acceptance, observations, welfare, projection, triggers, consistency |
+
+Full `CARE-INTELLIGENCE-R-*` **Planned** rows with Given/When/Then land in follow-up commits on the 01A PR (or a stacked doc PR) before merge; this section records themes only until that map is posted on #3022.
 
 ## Related
 

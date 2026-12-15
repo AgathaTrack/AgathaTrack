@@ -76,20 +76,22 @@ function launchReportedDone(record, { comments, config, engineLogins, limits }) 
   if (record.purpose === 'doorbell') {
     const ctx = { comments, config, engineLogins, limits };
     const { reveals } = verifiedReveals(ctx);
+    const v2 = record.commit && /\bv=2\b/.test(record.comment?.body || '');
     if (
-      reveals.some(
-        (verdict) =>
-          verdict.launchAt === record.at &&
-          verdict.agentId === record.agent &&
-          verdict.at >= record.at &&
-          (verdict.kind === 'done' || verdict.kind === 'spec' || verdict.kind === 'review'),
-      )
+      reveals.some((verdict) => {
+        if (verdict.agentId !== record.agent) return false;
+        if (verdict.kind !== 'done' && verdict.kind !== 'spec' && verdict.kind !== 'review') return false;
+        if (v2 && record.commit) return verdict.commit === record.commit;
+        return verdict.launchAt === record.at && verdict.at >= record.at;
+      })
     ) {
       return true;
     }
-    return findLaunchVerifiedClaims(ctx).some(
-      (claim) => claim.agentId === record.agent && claim.at >= record.at,
-    );
+    return findLaunchVerifiedClaims(ctx).some((claim) => {
+      if (claim.agentId !== record.agent) return false;
+      if (v2 && record.commit) return claim.commit === record.commit;
+      return claim.at >= record.at;
+    });
   }
   if (record.purpose === 'delivery' || record.purpose === 'babysit' || record.purpose === 'closeout') {
     return hasAuthoredDoneVerdictAfterLaunch(record, comments, config);

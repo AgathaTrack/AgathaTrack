@@ -11,10 +11,9 @@ const SCRIPT = path.join(__dirname, 'check_docs_canonical.js');
 const FIX = path.join(__dirname, 'test/fixtures/docs-canonical');
 
 function run(env, args = []) {
-  const res = spawnSync(process.execPath, [SCRIPT, ...args], {
-    encoding: 'utf8',
-    env: { ...process.env, ...env },
-  });
+  // CI gate inputs (e.g. GITHUB_ACTOR=dependabot[bot], an exempt author) must not leak in.
+  const { GITHUB_ACTOR, DOCS_GATE_LABELS, DOCS_GATE_MODE, PR_BODY, ...inherited } = process.env;
+  const res = spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8', env: { ...inherited, ...env } });
   return { code: res.status, out: `${res.stdout}${res.stderr}` };
 }
 
