@@ -2,7 +2,7 @@
  * WeightChangeSpec — D2 material, persistent weight change evaluation.
  */
 
-import { monthsBetween } from './shared.js';
+import { ageMonthsAsOf } from '../../lib/careIntelligence/calendarAge.js';
 import { parseDateMs } from '../../lib/care/observations/weightPrimitives.js';
 
 export const CHANGE_THRESHOLDS = {
@@ -24,8 +24,9 @@ function roundDeltaPct(value) {
 }
 
 function isLifeStageGrowthOrdinary(pet, direction, asOf) {
-  if (!pet?.date_of_birth) return false;
-  const ageMonths = monthsBetween(pet.date_of_birth, asOf);
+  // Unknown age (missing, invalid or future DOB) never fires an age-based rule (D-029).
+  const ageMonths = ageMonthsAsOf(pet?.date_of_birth, asOf);
+  if (ageMonths === null) return false;
   return ageMonths < CHANGE_THRESHOLDS.PUPPY_KITTEN_MONTHS && direction === 'up';
 }
 

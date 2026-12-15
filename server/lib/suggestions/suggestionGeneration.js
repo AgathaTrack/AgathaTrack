@@ -16,7 +16,8 @@ import {
   expireStaleSuggestions,
   upsertWave1Suggestion,
 } from './suggestionUpsert.js';
-import { MIN_SUGGESTION_CONFIDENCE } from './suggestionConstants.js';
+import { MIN_SUGGESTION_CONFIDENCE, S1_CARE_FAMILY } from './suggestionConstants.js';
+import { hasCurrentRecurringCare } from '../careIntelligence/careFamilyFacts.js';
 import {
   reconcileMemorialisedIntelligenceBacklog,
   reconcilePetIntelligenceEligibility,
@@ -51,8 +52,8 @@ async function loadEligiblePets(pool, {
   return result.rows;
 }
 
-async function loadHealthEntries(pool, petId) {
-  const result = await pool.query(
+async function loadHealthEntries(db, petId) {
+  const result = await db.query(
     `SELECT care_family, frequency, care_source, status
      FROM care_items WHERE pet_id = $1`,
     [petId],
@@ -60,8 +61,8 @@ async function loadHealthEntries(pool, petId) {
   return result.rows;
 }
 
-async function loadWeightEntries(pool, petId) {
-  const result = await pool.query(
+async function loadWeightEntries(db, petId) {
+  const result = await db.query(
     `SELECT weight, unit, date, created_at FROM weight_entries
      WHERE pet_id = $1
      ORDER BY date DESC, created_at DESC
@@ -69,14 +70,6 @@ async function loadWeightEntries(pool, petId) {
     [petId],
   );
   return result.rows;
-}
-
-function isRecurringParasitePrevention(entries) {
-  return entries.some(
-    (e) => e.care_family === 'parasite_prevention'
-      && e.frequency
-      && e.frequency !== 'once',
-  );
 }
 
 /**
@@ -106,17 +99,18 @@ export async function runSuggestionGeneration(pool, options = {}) {
     stats.pets += pets.length;
 
     for (const pet of pets) {
-      const healthEntries = await loadHealthEntries(pool, pet.id);
-      const weightEntries = await loadWeightEntries(pool, pet.id);
-
       const { result: generationResult } = await runWithLockedPet(
         pool,
         pet.id,
         async (db, lockedPet) => {
+          // Read the family facts under the pet lock, so completion and
+          // evaluation share one locked snapshot (review fix).
+          const healthEntries = await loadHealthEntries(db, pet.id);
+          const weightEntries = await loadWeightEntries(db, pet.id);
           await reconcilePetIntelligenceEligibility(db, lockedPet);
 
           const toComplete = [];
-          if (isRecurringParasitePrevention(healthEntries)) {
+          if (hasCurrentRecurringCare(healthEntries, S1_CARE_FAMILY)) {
             toComplete.push(buildS1DedupeKey(lockedPet.id));
           }
           if (toComplete.length) {

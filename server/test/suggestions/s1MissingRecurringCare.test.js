@@ -29,12 +29,12 @@ describe('evaluateS1MissingRecurringCare', () => {
     expect(result).toBeNull();
   });
 
-  it('R-025 closed recurring parasite prevention still satisfies S1 (no suggestion)', () => {
+  it('R-036 closed recurring parasite prevention no longer satisfies S1 (suggestion shows)', () => {
     const result = evaluateS1MissingRecurringCare(
       pet,
       [{ care_family: 'parasite_prevention', frequency: 'monthly', status: 'closed' }],
       new Date('2026-06-01'),
     );
-    expect(result).toBeNull();
+    expect(result).not.toBeNull();
   });
 });
