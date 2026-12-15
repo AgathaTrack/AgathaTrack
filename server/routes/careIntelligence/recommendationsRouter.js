@@ -8,8 +8,7 @@ import {
   WITHDRAWN_INELIGIBLE_STATUS,
 } from '../../lib/careIntelligence/eligibility.js';
 import { reconcilePetIntelligenceEligibility } from '../../lib/careIntelligence/reconcileEligibility.js';
-import { runWithLockedPet } from '../../lib/careIntelligence/petIntelligenceLock.js';
-import { withPetRowLock, withTransaction } from '../../lib/db/withTransaction.js';
+import { runWithLockedPet, withPetIntelligenceWriter } from '../../lib/careIntelligence/petIntelligenceLock.js';
 import { hasPetCapability, PET_CAPABILITIES } from '../../lib/petCapabilityPolicy.js';
 import { accessiblePetSql } from '../../lib/petAccess.js';
 import {
@@ -236,11 +235,8 @@ export function registerCareIntelligenceRoutes(router, pool) {
         return res.status(403).json({ error: 'Forbidden' });
       }
 
-      const outcome = await withTransaction(pool, async (db) => {
-        const pet = await withPetRowLock(db, petId);
-        if (!pet) {
-          return { error: 'Pet not found', status: 404 };
-        }
+      // 01C: advisory-first shared writer (ci:<pet> before the pet row lock).
+      const { pet: lockedPetRow, result: outcome } = await withPetIntelligenceWriter(pool, petId, async (db, pet) => {
         await reconcilePetIntelligenceEligibility(db, pet);
 
         const recResult = await db.query(
@@ -322,6 +318,9 @@ export function registerCareIntelligenceRoutes(router, pool) {
         return { body: recommendationToMap(updatedRow) };
       });
 
+      if (!lockedPetRow) {
+        return res.status(404).json({ error: 'Pet not found' });
+      }
       if (outcome.error) {
         return res.status(outcome.status).json({ error: outcome.error });
       }
