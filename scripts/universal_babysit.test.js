@@ -390,7 +390,7 @@ for (const exitCode of [4, 7]) {
 
       const r = spawnSync(
         'bash',
-        [path.join(fx.work, 'scripts', 'universal_babysit.sh'), '--pr', '2900', '--iterations', '1'],
+        [path.join(fx.work, 'scripts', 'universal_babysit.sh'), '--pr', '2900', '--iterations', '2'],
         {
           cwd: fx.work,
           encoding: 'utf8',
@@ -410,6 +410,7 @@ for (const exitCode of [4, 7]) {
       );
       assert.match(r.stdout, new RegExp(`returned exit ${exitCode} — recovery dispatched; waiting`), r.stdout + r.stderr);
       assert.doesNotMatch(r.stdout, /Review gate failed after quiescence wait/);
+      assert.match(r.stdout, /=== Iteration 2\/2 ===/, 'the loop must continue into the next iteration');
     }));
 }
 

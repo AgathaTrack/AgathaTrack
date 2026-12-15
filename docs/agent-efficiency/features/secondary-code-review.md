@@ -51,7 +51,7 @@ tags: [babysit, reviews]
 | SECONDARY-CODE-REVIEW-D-011 | Rebase policy: re-request with `maxReviewRounds`; patch-id deferred | Live |
 | SECONDARY-CODE-REVIEW-D-012 | Pre-activation hardening: waiver markers require successful `secondary-review-waiver.yml` run id; workflows `main`-only; relay gated when committed mode off | In delivery |
 | SECONDARY-CODE-REVIEW-D-013 | Phases 2–4B delivered on `main` (release #3044): D-008 Codex actuator, D-009 Claude fallback, D-010 waivers, D-012 pre-activation hardening; `COMMITTED_MODE=off` | Live |
-| SECONDARY-CODE-REVIEW-D-014 | Status of D-008, D-009, D-010 and D-012 is Live on `main` with `COMMITTED_MODE=off` (delivered in #3044; AAT remediation for #3033 made the babysit exit `6` then `4`/`7` continuation match the gate table). Recorded as a new row because R-D2 forbids changing the status of an existing decision row | Live |
+| SECONDARY-CODE-REVIEW-D-014 | Decisions D-008, D-009, D-010 and D-012 are Live on `main` with `COMMITTED_MODE=off`; babysit re-gate exits `4` and `7` after a quiescence wait continue as remediation | Live |
 
 ## Evidence
 
