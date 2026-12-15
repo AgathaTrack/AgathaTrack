@@ -337,6 +337,7 @@ export const ALLOWLIST = Object.freeze([
   { path: 'scripts/secondary_review_config.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/lib/secondary_review_request_lib.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/lib/secondary_review_claude_lib.test.js', reason: PREPUSH_ONLY, issue: 2750 },
+  { path: 'scripts/secondary_review_claude.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/lib/secondary_review_controls.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/ccr_gh_shim.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/ci/detect-deploy-package-changed.test.js', reason: PREPUSH_ONLY, issue: 2750 },

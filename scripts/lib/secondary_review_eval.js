@@ -23,6 +23,7 @@ function evaluateSecondaryGate({
   issueComments = [],
   env = process.env,
   effectiveMode = undefined,
+  verifyClaudeRun = undefined,
 }) {
   const requirement = evaluateSecondaryRequirement(pull, { env, effectiveMode });
   const headSha = pull?.head?.sha || '';
@@ -90,6 +91,7 @@ function evaluateSecondaryGate({
       issueComments,
       prAuthorLogin: pull?.user?.login || '',
       env,
+      ...(verifyClaudeRun ? { verifyClaudeRun } : {}),
     });
     secondary.claude = claude;
     if (claude.blocked) {

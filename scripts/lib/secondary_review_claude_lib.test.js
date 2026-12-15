@@ -42,6 +42,19 @@ test('assessClaudeCoverage rejects marker-only review without attestation', () =
   assert.equal(res.reason, 'claude_attestation_missing_or_invalid');
 });
 
+test('assessClaudeCoverage ignores CLAUDE_WORKFLOW_VERIFY_STUB env bypass', () => {
+  const head = 'f'.repeat(40);
+  const body = `${CLAUDE_SECONDARY_MARKER}\n<!-- claude-secondary-summary:v1:{"findings":[],"summary":"ok"} -->`;
+  const res = assessClaudeCoverage({
+    headSha: head,
+    prNumber: 1,
+    reviews: reviewAtHead(head, body),
+    issueComments: attestationComment(head, '42'),
+    env: { CLAUDE_WORKFLOW_VERIFY_STUB: 'success' },
+  });
+  assert.equal(res.covered, false);
+});
+
 test('assessClaudeCoverage rejects attestation when workflow verify fails', () => {
   const head = 'f'.repeat(40);
   const body = `${CLAUDE_SECONDARY_MARKER}\n<!-- claude-secondary-summary:v1:{"findings":[],"summary":"ok"} -->`;
@@ -66,7 +79,7 @@ test('assessClaudeCoverage rejects attestation when pr_number mismatches', () =>
     prNumber: 1,
     reviews: reviewAtHead(head, body),
     issueComments: comments,
-    env: { CLAUDE_WORKFLOW_VERIFY_STUB: 'success' },
+    verifyClaudeRun: () => true,
   });
   assert.equal(res.covered, false);
   assert.equal(res.reason, 'claude_attestation_missing_or_invalid');
@@ -80,7 +93,7 @@ test('assessClaudeCoverage accepts attestation when bindings and verify stub pas
     prNumber: 1,
     reviews: reviewAtHead(head, body),
     issueComments: attestationComment(head, '42'),
-    env: { CLAUDE_WORKFLOW_VERIFY_STUB: 'success' },
+    verifyClaudeRun: () => true,
   });
   assert.equal(res.covered, true);
   assert.equal(res.reason, 'claude_secondary_complete');
