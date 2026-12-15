@@ -97,7 +97,7 @@
     "review_date": "2027-02-28"
   },
   "scripts/issue_pipeline_v2_launch.test.js": {
-    "maxLines": 516,
+    "maxLines": 521,
     "owner": "Engineering",
     "reason": "S13 follow-up (#2776): grandfathered when scripts/** and .github/scripts/** joined the file-size gate; split in a separate hygiene issue",
     "review_date": "2027-02-28"

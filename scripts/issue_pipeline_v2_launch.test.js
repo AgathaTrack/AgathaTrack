@@ -124,13 +124,18 @@ test('delivery method comes from the Delivery plan section, defaulting to PR', (
 
 test('launch facts: newest engine record decides, acked clears, others are ignored', () => {
   const base = { engineLogins: engine, labels: [], attempts: 1 };
-  assert.deepEqual(deriveLaunchFacts({ ...base, comments: [] }), { failures: 1, busy: false });
+  assert.deepEqual(deriveLaunchFacts({ ...base, comments: [] }), {
+    failures: 1,
+    busy: false,
+    confirmedDeliveryLaunch: false,
+  });
   const started = note(buildLaunchRecord({ runId: 'r1', agent: 'cursor-a', purpose: 'delivery' }), 1);
   assert.deepEqual(deriveLaunchFacts({ ...base, comments: [started] }), {
     runId: 'r1',
     startedAt: Date.parse(at(1)),
     failures: 1,
     busy: false,
+    confirmedDeliveryLaunch: false,
     deliveryAgentId: 'cursor-a',
   });
   const failed = note(buildLaunchFailed({ agent: 'cursor-a', reason: 'boom' }), 2);
@@ -140,6 +145,7 @@ test('launch facts: newest engine record decides, acked clears, others are ignor
   assert.deepEqual(deriveLaunchFacts({ ...base, labels: ['busy'], comments: [started, failed, acked] }), {
     failures: 1,
     busy: true,
+    confirmedDeliveryLaunch: false,
     deliveryAgentId: 'cursor-a',
   });
   const forged = note(buildLaunchRecord({ runId: 'evil', agent: 'cursor-a', purpose: 'delivery' }), 9, 'someone');
