@@ -29,3 +29,20 @@ test('openPrNumbers does not change non-babysit tasks', () => {
   const args = { ...base, stage: 'In progress', purpose: 'delivery' };
   assert.equal(buildRunTask({ ...args, openPrNumbers: [3046] }), buildRunTask(args));
 });
+
+const { findOpenBabysitTargets } = require('./pipeline_claude_prepare');
+
+test('findOpenBabysitTargets keeps open PRs into main only', async () => {
+  const find = async () => [
+    { number: 3046, base: { ref: 'main' } },
+    { number: 3047, base: { ref: 'cursor/x-integration-1' } },
+  ];
+  assert.deepEqual(await findOpenBabysitTargets({ client: {}, issueNumber: 3032, find }), [3046]);
+});
+
+test('findOpenBabysitTargets fails closed when the lookup cannot be verified', async () => {
+  const find = async () => {
+    throw new Error('linked-pr-verification-failed');
+  };
+  await assert.rejects(findOpenBabysitTargets({ client: {}, issueNumber: 3032, find }), /linked-pr-verification-failed/);
+});

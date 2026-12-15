@@ -191,7 +191,7 @@ Grammar and helpers: `scripts/issue_pipeline_v2_ship_lease.js`. The orchestrator
 - **Babysit resume (`purpose=babysit`).** When an open pipeline delivery PR stalls with `busy` still set, the engine may launch
   a babysit run (`pipeline-claude-run.yml` with `stage=babysit`). Launch records use `purpose=babysit` (not a board `Stage`).
   The prompt is the same babysit-plus driver text as `METHOD_PROMPTS.PR` in `issue_pipeline_v2_launch.js`, plus a `Babysit target: open PR #n` line
-  (`pipeline_claude_prepare.js` lists the issue's open `main` PRs for `stage=babysit`), so an issue-level state such as a failed acceptance
+  (`pipeline_claude_prepare.js` lists the issue's open `main` PRs for `stage=babysit` with the strict, fail-closed lookup; an unverifiable list fails the prepare step so the run is retried rather than started unscoped), so an issue-level state such as a failed acceptance
   cannot turn the run into a new delivery that ignores the triggering PR (found on #3046 / #3032). Event-driven babysit
   on PR open/sync: `pull-request-relay.yml` relays to trusted `workflow_dispatch` on `main` (same pattern as `pr-review-request.yml`).
   Live babysit when repo variable `AUTO_BABYSIT_LIVE` is `on` and the PR is in R1 scope with one `Refs #n` (including issue `prAuthors`);

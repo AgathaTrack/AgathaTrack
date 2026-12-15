@@ -11,6 +11,8 @@ const { loadConfig, resolveAgent, isSharedActsAs } = require('./issue_pipeline_v
 const { STAGE_PROMPTS, buildRunTask, stagePromptsForConfig } = require('./issue_pipeline_v2_launch');
 const { listIssueComments } = require('./issue_pipeline_v2_comments');
 const { listLinkedPrs } = require('./issue_pipeline_v2_release');
+const { createGitHubClient } = require('./lib/execute_plan_github');
+const { findOpenLinkedPrsStrict } = require('./lib/strict_open_linked_prs');
 const {
   findRequestComment,
   reactionHint,
@@ -74,6 +76,12 @@ function buildClaudePipelineExtra({
   });
 }
 
+/** Open `main` PRs that link the issue. Throws `LinkedPrVerificationError` when the list cannot be verified complete. */
+async function findOpenBabysitTargets({ client, issueNumber, find = findOpenLinkedPrsStrict }) {
+  const open = await find(client, issueNumber);
+  return open.filter((pr) => pr.base?.ref === 'main').map((pr) => pr.number);
+}
+
 async function main() {
   const issueNumber = Number(process.env.INPUT_ISSUE);
   const stage = process.env.INPUT_STAGE;
@@ -116,18 +124,12 @@ async function main() {
       .filter((pr) => pr.merged && pr.base === 'main')
       .map((pr) => pr.number);
   }
-  let openPrNumbers;
-  if (stage === 'babysit') {
-    try {
-      const comments = await listIssueComments({ owner, repo, issueNumber, token });
-      const linked = await listLinkedPrs({ owner, repo, issueNumber, token, comments });
-      openPrNumbers = (linked.prs || linked)
-        .filter((pr) => pr.state === 'open' && pr.base === 'main')
-        .map((pr) => pr.number);
-    } catch (error) {
-      console.log(`::warning::could not list open linked PRs for babysit: ${error?.message || error}`);
-    }
-  }
+  // Fail closed (the step throws, so the run can be retried): an unknown open-PR list would fall back to the
+  // generic delivery prompt, which can open a second delivery while the PR is still open (#3075 review).
+  const openPrNumbers =
+    stage === 'babysit'
+      ? await findOpenBabysitTargets({ client: createGitHubClient({ repo: `${owner}/${repo}`, token }), issueNumber })
+      : undefined;
   const extra = buildClaudePipelineExtra({
     stage,
     method,
@@ -190,7 +192,7 @@ function buildClaudePipelineExtraFromDispatchEnv(env, { prompts, mergedPrNumbers
   });
 }
 
-module.exports = { buildClaudePipelineExtra, buildClaudePipelineExtraFromDispatchEnv };
+module.exports = { buildClaudePipelineExtra, buildClaudePipelineExtraFromDispatchEnv, findOpenBabysitTargets };
 
 if (require.main === module) {
   main().catch((error) => {
