@@ -3,7 +3,7 @@
 #
 # Environment:
 #   POSTHOG_API_KEY   — optional; when set, injects snippet and dart-define
-#   CARE_FIRST_COMPACT — true to pass --dart-define=CARE_FIRST_COMPACT=true (pilot shell; default off)
+#   CARE_FIRST_COMPACT — true|false passes --dart-define (shipped default is on; use false for rollback builds)
 #   RUN_CLEAN         — true|false (default false)
 #   RUN_CODEGEN       — true|false (default true)
 #   WRITE_MANIFEST    — true|false (default true)
@@ -57,7 +57,10 @@ DART_DEFINES=(
 )
 if [[ "${CARE_FIRST_COMPACT:-}" == "true" ]]; then
   DART_DEFINES+=(--dart-define=CARE_FIRST_COMPACT=true)
-  echo "build-flutter-web: CARE_FIRST_COMPACT pilot shell enabled"
+  echo "build-flutter-web: CARE_FIRST_COMPACT=true (explicit; matches shipped default)"
+elif [[ "${CARE_FIRST_COMPACT:-}" == "false" ]]; then
+  DART_DEFINES+=(--dart-define=CARE_FIRST_COMPACT=false)
+  echo "build-flutter-web: CARE_FIRST_COMPACT=false (legacy compact shell rollback build)"
 fi
 
 (

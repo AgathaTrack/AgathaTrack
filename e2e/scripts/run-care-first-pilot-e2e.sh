@@ -22,7 +22,7 @@ run_suite() {
   if [[ "$flag" == "true" ]]; then
     CARE_FIRST_COMPACT=true RUN_CODEGEN=false "$ROOT/scripts/ci/build-flutter-web.sh"
   else
-    RUN_CODEGEN=false "$ROOT/scripts/ci/build-flutter-web.sh"
+    CARE_FIRST_COMPACT=false RUN_CODEGEN=false "$ROOT/scripts/ci/build-flutter-web.sh"
   fi
 
   echo "==> Starting server for ${label}"
