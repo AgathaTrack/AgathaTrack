@@ -15,3 +15,20 @@ export function isCurrentRecurringCare(entry, family) {
 export function hasCurrentRecurringCare(entries, family) {
   return (entries || []).some((entry) => isCurrentRecurringCare(entry, family));
 }
+
+/**
+ * Deterministic effective care state for one family (R-036, 01B).
+ * Precedence: an active or paused row wins over any closed history; among
+ * closed rows, a recurring stop by the user wins over an end. Order-independent.
+ * @returns {'active' | 'paused' | 'closed_ended' | 'closed_stopped' | 'none'}
+ */
+export function careStateFor(entries, family) {
+  const rows = (entries || []).filter((e) => e && e.care_family === family);
+  if (rows.some((e) => e.status === 'active')) return 'active';
+  if (rows.some((e) => e.status === 'paused')) return 'paused';
+  if (rows.some((e) => e.status === 'closed' && e.care_closed_reason === 'stopped_by_user')) {
+    return 'closed_stopped';
+  }
+  if (rows.some((e) => e.status === 'closed')) return 'closed_ended';
+  return 'none';
+}
