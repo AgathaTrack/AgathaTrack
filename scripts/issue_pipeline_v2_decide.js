@@ -24,7 +24,7 @@
  *   review          { requestedHash, requestedAt, assignedTo, timedOut[], votes[{login,vote,hash}] }
  *   wip             In progress issues the engine launched (hand-driven and manual-only excluded)
  *   deliveryMethod  'PR' | 'light-plan' | 'execute-plan'
- *   launch          { runId, startedAt, busy, failures, lastFailureAt }
+ *   launch          { runId, startedAt, busy, failures, lastFailureAt, confirmedDeliveryLaunch }
  *   delivery        { busy, dodComplete, openLinkedPrs, mergedIntoMain, lastActivityAt, resumed }
  *   reviewDebtSince epoch ms of the oldest unresolved review thread or pending Copilot request on an open pipeline PR (#2672)
  *   intentReview    { requested }
@@ -363,11 +363,6 @@ const backoffDelayMs = launchBackoffMs;
 function decideReady(facts, config) {
   const launch = facts.launch || {};
   const failures = launch.failures || 0;
-  // `busy` is set by the launcher before the handoff, so it also covers a run whose record comment
-  // was lost: never launch again over an issue that is already busy.
-  if (launch.busy) {
-    return setStage('In progress', 'ready.launched', { evidence: { runId: launch.runId || null } });
-  }
   // An issue started by /analyse-issue carries `analyse-only` and stops at Ready. Any tick reaches this row
   // (a board tick woken by a label or an agent comment does not carry the analyse mission), so the label
   // is what holds it. Removing the label, a human decision, lets the general pipeline launch delivery.
@@ -377,6 +372,15 @@ function decideReady(facts, config) {
   const shipIssue = labelsNorm.includes('ship-issue');
   if (analyseOnly && !shipIssue) {
     return { type: 'none', reason: 'mission-analyse-complete', row: 'mission.analyse.complete' };
+  }
+  // Ready → In progress only after a confirmed engine delivery handoff (`busy` plus a launch or
+  // launch-pending record). Orchestrator `busy`, spec doorbells, or a missing launch record must not promote.
+  if (launch.confirmedDeliveryLaunch) {
+    return setStage('In progress', 'ready.launched', { evidence: { runId: launch.runId || null } });
+  }
+  // `busy` without a confirmed delivery launch still blocks a second launch.
+  if (launch.busy) {
+    return none('ready.busy-without-confirmed-launch');
   }
   if (facts.deliveryProgrammeMismatch) {
     return setBlocked('question', 'ready.method-programme-mismatch');

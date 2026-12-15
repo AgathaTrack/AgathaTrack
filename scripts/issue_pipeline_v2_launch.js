@@ -162,24 +162,32 @@ function deriveLaunchFacts({ comments, engineLogins, labels, attempts }) {
   // #2727: the agent that holds a busy run, for the derived assignee (`expectedHolder`).
   const holder = currentHolderAgent({ comments, engineLogins, records: deliveryRecords });
   if (!latest || latest.kind === 'launch-acked') {
-    return { failures, busy, ...(holder ? { deliveryAgentId: holder } : {}) };
+    return { failures, busy, confirmedDeliveryLaunch: false, ...(holder ? { deliveryAgentId: holder } : {}) };
   }
   if (latest.kind === 'launch-pending') {
     // `busy` is set right after the pending record. Without it the handoff never happened, so the
     // attempt is one failed start; with it, the run is in flight and `busy` holds the issue.
     return busy
-      ? { failures, busy, ...(holder ? { deliveryAgentId: holder } : {}) }
-      : { failures: failures + 1, busy, lastFailureAt: latest.at };
+      ? { failures, busy, confirmedDeliveryLaunch: true, ...(holder ? { deliveryAgentId: holder } : {}) }
+      : { failures: failures + 1, busy, confirmedDeliveryLaunch: false, lastFailureAt: latest.at };
   }
   if (latest.kind === 'launch-failed') {
     return {
       failures,
       busy,
+      confirmedDeliveryLaunch: false,
       lastFailureAt: latest.at,
       riskyScopePreflight: isRiskyScopeLaunchFailure(latest.comment),
     };
   }
-  return { runId: latest.runId, startedAt: latest.at, failures, busy, deliveryAgentId: latest.agent };
+  return {
+    runId: latest.runId,
+    startedAt: latest.at,
+    failures,
+    busy,
+    confirmedDeliveryLaunch: busy,
+    deliveryAgentId: latest.agent,
+  };
 }
 
 /**

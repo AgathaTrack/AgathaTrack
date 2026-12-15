@@ -400,7 +400,17 @@ test('Ready: queue, launch, ack window, backoff, blocked', () => {
   assert.equal(blockedWake.type, 'none');
   assert.equal(blockedWake.reason, 'blocked.method-owner-only');
   assert.equal(rowOf({ ...ready, launch: { runId: 'r1', startedAt: NOW - 5 * MIN } }).reason, 'ready.waiting-ack');
-  assert.equal(rowOf({ ...ready, launch: { runId: 'r1', startedAt: NOW - 5 * MIN, busy: true } }).to, 'In progress');
+  assert.equal(
+    rowOf({
+      ...ready,
+      launch: { runId: 'r1', startedAt: NOW - 5 * MIN, busy: true, confirmedDeliveryLaunch: true },
+    }).to,
+    'In progress',
+  );
+  assert.equal(
+    rowOf({ ...ready, launch: { busy: true, confirmedDeliveryLaunch: false } }).reason,
+    'ready.busy-without-confirmed-launch',
+  );
   // ack window passed without busy: one failed start, 5 min backoff counted from the window end
   const lateRun = { runId: 'r1', startedAt: NOW - 17 * MIN };
   assert.equal(rowOf({ ...ready, launch: lateRun }).reason, 'ready.backoff');
