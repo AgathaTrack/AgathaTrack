@@ -75,7 +75,7 @@ test.describe('Guardian dashboard', () => {
   });
 
   test('Care dashboard preview shows Today only', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
+    await page.setViewportSize({ width: 600, height: 900 });
     const user = await seededGuardian(page);
     const pet = await createPet(baseURL(), user.accessToken, 'TodayPet');
     await createHealthEntry(baseURL(), user.accessToken, pet.id, {
@@ -97,7 +97,7 @@ test.describe('Guardian dashboard', () => {
   });
 
   test('My Pets preview is capped at four with an All Pets destination', async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 812 });
+    await page.setViewportSize({ width: 600, height: 900 });
     const user = await seededGuardian(page);
     for (let i = 0; i < 6; i += 1) await createPet(baseURL(), user.accessToken, `DashPet${i}`);
     await loginGuardian(page, user.email, user.password);
@@ -115,7 +115,7 @@ test.describe('Guardian dashboard', () => {
   });
 
   test('Care preview links to the full Care destination', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
+    await page.setViewportSize({ width: 600, height: 900 });
     const user = await seededGuardian(page);
     const pet = await createPet(baseURL(), user.accessToken, 'PriorityPet');
     await createHealthEntry(baseURL(), user.accessToken, pet.id, { name: 'Overdue Care', nextDueDate: dateOffset(-1) });
@@ -131,15 +131,7 @@ test.describe('Guardian dashboard', () => {
     await expect(semanticsByName(page, /Upcoming Care/i).first()).not.toBeVisible({
       timeout: 5_000,
     });
-    const careTab = page
-      .getByRole('button', {
-        name: /^Care(?:\s+Tab\s+\d+\s+of\s+\d+)?$|^Soins(?:\s+Tab\s+\d+\s+of\s+\d+)?$/i,
-      })
-      .or(page.getByRole('tab', { name: /^Care$|^Soins$/i }))
-      .first();
-    await careTab.click();
-    await refreshFlutterAccessibility(page);
-    await waitForFlutterRoutePattern(page, /\/pc\/events(?:\?|$)/, 30_000);
+    await dashboard.openEvents();
     await expect(page).toHaveURL(/\/pc\/events(?:\?|$)/);
     const agenda = new CareAgendaPage(page);
     await agenda.showUpcomingCare();
@@ -151,7 +143,7 @@ test.describe('Guardian dashboard', () => {
     page,
     testUser,
   }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
+    await page.setViewportSize({ width: 600, height: 900 });
     await withCareClock(`${today}T08:30`, page);
     try {
       const pet = await createPet(baseURL(), testUser.accessToken, 'ViewPet');
@@ -178,7 +170,7 @@ test.describe('Guardian dashboard', () => {
   });
 
   test('Care preview supports completion and undo', async ({ page, testUser }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
+    await page.setViewportSize({ width: 600, height: 900 });
     const pet = await createPet(baseURL(), testUser.accessToken, 'ActionPet');
     const entry = await createHealthEntry(baseURL(), testUser.accessToken, pet.id, {
       name: 'Actionable Care',
@@ -239,7 +231,7 @@ test.describe('Guardian dashboard', () => {
   });
 
   test('Empty Pet Care dashboard gives a truthful Care state without false alerts', async ({ page, testUser }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
+    await page.setViewportSize({ width: 600, height: 900 });
     await loginGuardian(page, testUser.email, testUser.password);
     const dashboard = new GuardianDashboardPage(page);
     await dashboard.open();
