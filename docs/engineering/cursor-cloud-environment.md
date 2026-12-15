@@ -66,6 +66,7 @@ The list lives in `scripts/lib/env_proxy_agent_clis.js` (also referenced by that
 |--------|---------------|--------|--------------|
 | `scripts/ensure_pipeline_v2_scope.js` | `execute_plan_github` / `fetch` | agents (`/delivery-issue` intake) | **pass** (`reexecWithEnvProxy`) |
 | `scripts/github_issue_workflow.js` | `execute_plan_github` / `fetch` | agents (pipeline, AAT, babysit) | **pass** (`reexecWithEnvProxy`) |
+| `scripts/revert_false_deferred_debt_delivery.js` | `execute_plan_github` / `fetch` | agents (false `[DEBT]` delivery linkage remediation) | **pass** (`reexecWithEnvProxy`) |
 | `scripts/check_duplicate_open_pr.js` | `gh` subprocess (`resolveRepository` only) | agents (delivery, light-plan, babysit-plus) | **pass** (`reexecWithEnvProxy`) |
 | `scripts/execute_plan_runtime.js` | `execute_plan_github` / `fetch` | agents (execute-plan `tick`) | **pass** (`reexecWithEnvProxy`) |
 | `scripts/pipeline_verdict.js` | `github-project-lib` / `fetch` | agents (spec/review verdict CLI) | **pass** (`reexecWithEnvProxy`) |

@@ -11,6 +11,7 @@ const { loadOrgFields, parseIssueFields, writeIssueFields } = require('../../scr
 const { labelNames, v2Owns } = require('./pipeline-v2-owner');
 const { listLinkedPrs, dodComplete } = require('../../scripts/issue_pipeline_v2_release');
 const { umbrellaRollup, makeStageReader, describeBlockers } = require('../../scripts/issue_pipeline_v2_umbrella');
+const { acceptsDeliveryPrLinkage } = require('../../scripts/lib/deferred_debt_delivery_linkage');
 
 const ASSIGNEE = process.env.AGENT_ASSIGNEE || 'KanopeeKa';
 
@@ -106,6 +107,12 @@ function isPlanControlIssue(issue) {
  */
 function ownedByV2Engine(issue) {
   return v2Owns({ labels: labelNames(issue) });
+}
+
+
+/** Legacy merge / UAT tracking applies only when the issue is a real delivery target. */
+function acceptsLegacyMergeUatTracking(issue) {
+  return acceptsDeliveryPrLinkage(issue);
 }
 
 
@@ -205,6 +212,10 @@ function ioOr(io) {
       ((o, r, base, head, tok) =>
         rest('GET', `/repos/${o}/${r}/compare/${base}...${head}`, tok)),
     fetchPullRequest: io?.fetchPullRequest || fetchPullRequest,
+    fetchCommitMessage: io?.fetchCommitMessage || fetchCommitMessage,
+    resolveDeployCommit:
+      io?.resolveDeployCommit ||
+      (async (o, r, ref, tok) => (await rest('GET', `/repos/${o}/${r}/commits/${ref}`, tok))?.sha || null),
     resolveReference: io?.resolveReference || ((args) => resolveReference(args)),
     setLabels: io?.setLabels || setLabels,
     reopenIssue: io?.reopenIssue || reopenIssue,
@@ -240,6 +251,12 @@ function parseUatTag(ref) {
   return { yymmdd: match[1], prNumber: Number(match[2]) };
 }
 
+
+/** Full message of a commit: on main, the squash commit's message is the PR title and body at merge. */
+async function fetchCommitMessage(owner, repo, sha, token) {
+  const commit = await rest('GET', `/repos/${owner}/${repo}/commits/${sha}`, token);
+  return String(commit?.commit?.message || '');
+}
 
 async function fetchPullRequest(owner, repo, prNumber, token) {
   return rest('GET', `/repos/${owner}/${repo}/pulls/${prNumber}`, token);
@@ -416,8 +433,10 @@ module.exports = {
   parseTrustedMergeCommitFromComments,
   deployContainsMergeCommit,
   parseLinkedIssues,
+  fetchCommitMessage,
   isPlanControlIssue,
   ownedByV2Engine,
+  acceptsLegacyMergeUatTracking,
   setIssueStage,
   normalizeStageName,
   stageIs,

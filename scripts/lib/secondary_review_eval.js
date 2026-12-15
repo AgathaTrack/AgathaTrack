@@ -85,8 +85,11 @@ function evaluateSecondaryGate({
   if (allowClaudeFallback) {
     const claude = assessClaudeCoverage({
       headSha,
+      prNumber: pull?.number,
       reviews,
+      issueComments,
       prAuthorLogin: pull?.user?.login || '',
+      env,
     });
     secondary.claude = claude;
     if (claude.blocked) {
