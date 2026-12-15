@@ -25,14 +25,9 @@ export async function lockPetRowForIntelligence(db, petId) {
  * @returns {Promise<{ pet: Record<string, unknown> | null, result: T | null }>}
  */
 export async function runWithLockedPet(pool, petId, fn) {
-  return withTransaction(pool, async (db) => {
-    const pet = await lockPetRowForIntelligence(db, petId);
-    if (!pet) {
-      return { pet: null, result: null };
-    }
-    const result = await fn(db, pet);
-    return { pet, result };
-  });
+  // 01C: every caller of this helper (GET paths, S1/S2 job) now uses the shared
+  // advisory-first writer, so ci:<pet> is always taken before the pet row lock.
+  return withPetIntelligenceWriter(pool, petId, fn);
 }
 /**
  * Lock key for the per-pet intelligence writer. Acquired BEFORE any family or
