@@ -74,12 +74,21 @@ describe('suggestion inbox authority coverage (real PG)', () => {
     const general = await request(app).get('/api/notifications/').set(authHeader(carer.token));
     expect(general.body.some((n) => n.id === notifId)).toBe(false);
 
-    await request(app).post('/api/notifications/suggestions/seen').set(authHeader(carer.token));
-    await request(app).put(`/api/notifications/${notifId}/read`).set(authHeader(carer.token));
-    await request(app)
+    const seen = await request(app)
+      .post('/api/notifications/suggestions/seen')
+      .set(authHeader(carer.token));
+    expect(seen.status).toBe(200);
+
+    const singleRead = await request(app)
+      .put(`/api/notifications/${notifId}/read`)
+      .set(authHeader(carer.token));
+    expect(singleRead.status).toBe(200);
+
+    const forYouReadAll = await request(app)
       .post('/api/notifications/read-all')
       .set(authHeader(carer.token))
       .send({ scope: 'for_you' });
+    expect(forYouReadAll.status).toBe(200);
 
     const row = await notificationRow(pool, notifId);
     expect(row.suggestion_state).toBe('new');
@@ -162,6 +171,9 @@ describe('suggestion inbox authority coverage (real PG)', () => {
         .set(authHeader(owner.token))
         .send({ action: 'dismiss' });
       expect(res.status).toBe(200);
+      const archived = await notificationRow(pool, id);
+      expect(archived.suggestion_state).toBe('dismissed');
+      expect(archived.archived_at).not.toBeNull();
     }
 
     const status = await pool.query('SELECT status FROM care_recommendations WHERE id = $1', [recId]);
