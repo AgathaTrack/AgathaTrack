@@ -117,6 +117,19 @@ function verifyClaudeWorkflowRun(attestation, env = process.env) {
   }
 }
 
+function hasValidClaudeSecondaryReviewAtHead({ headSha, reviews = [] }) {
+  const head = String(headSha || '').toLowerCase();
+  for (const review of reviews) {
+    if (review?.user?.login !== 'pawpet-claude') continue;
+    const body = review.body || '';
+    if (!body.includes(CLAUDE_SECONDARY_MARKER)) continue;
+    if (String(review.commit_id || '').toLowerCase() !== head) continue;
+    const structured = parseClaudeStructuredSummary(body);
+    if (structured.ok) return true;
+  }
+  return false;
+}
+
 function assessClaudeCoverage({ headSha, reviews = [], issueComments = [], prAuthorLogin = '', env = process.env }) {
   const head = String(headSha || '').toLowerCase();
   const authorLogin = String(prAuthorLogin || '').toLowerCase();
@@ -158,5 +171,6 @@ module.exports = {
   attestationCoversHead,
   verifyClaudeWorkflowRun,
   validateFindingsArray,
+  hasValidClaudeSecondaryReviewAtHead,
   assessClaudeCoverage,
 };

@@ -20,7 +20,12 @@ const {
   parseStateMarker,
   STATES,
 } = require('./lib/secondary_review_request_lib');
-const { assessClaudeCoverage, buildClaudeReviewPrompt } = require('./lib/secondary_review_claude_lib');
+const {
+  assessClaudeCoverage,
+  buildClaudeReviewPrompt,
+  CLAUDE_ATTESTATION_PREFIX,
+  hasValidClaudeSecondaryReviewAtHead,
+} = require('./lib/secondary_review_claude_lib');
 
 function appendGithubOutput(key, value) {
   const file = process.env.GITHUB_OUTPUT;
@@ -93,7 +98,35 @@ async function evaluateClaudeFallback(ctx) {
   return { skip: false, prompt, headSha };
 }
 
+async function postAttestation(ctx) {
+  const runId = String(process.env.GITHUB_RUN_ID || '').trim();
+  if (!/^\d+$/.test(runId)) throw new Error('GITHUB_RUN_ID required for attestation');
+
+  const pull = await rest('GET', `${ctx.base}/pulls/${ctx.prNumber}`, ctx.token);
+  const headSha = pull.head.sha;
+  const reviews = await rest('GET', `${ctx.base}/pulls/${ctx.prNumber}/reviews?per_page=100`, ctx.token);
+  if (!hasValidClaudeSecondaryReviewAtHead({ headSha, reviews })) {
+    console.log('Claude attestation skipped: no structured review at PR head');
+    return;
+  }
+
+  const payload = {
+    approved: true,
+    head_sha: headSha,
+    pr_number: ctx.prNumber,
+    claude_run_id: runId,
+  };
+  const marker = `${CLAUDE_ATTESTATION_PREFIX}${JSON.stringify(payload)} -->`;
+  const body = `${marker}\n**Claude secondary review attestation** for head \`${headSha.slice(0, 12)}\` (workflow run \`${runId}\`).`;
+  await rest('POST', `${ctx.base}/issues/${ctx.prNumber}/comments`, ctx.token, { body });
+  console.log(`Posted Claude attestation for PR #${ctx.prNumber} at ${headSha.slice(0, 12)}`);
+}
+
 async function run(ctx) {
+  if (ctx.postAttestation) {
+    await postAttestation(ctx);
+    return;
+  }
   const result = await evaluateClaudeFallback(ctx);
   if (result.skip) {
     console.log(`Claude secondary skipped: ${result.reason}`);
@@ -131,6 +164,7 @@ function buildContext(flags, env = process.env) {
     token: env.GITHUB_TOKEN,
     dryRun: flags['dry-run'] === true,
     prepare: flags.prepare === true || env.CLAUDE_SECONDARY_PREPARE === 'true',
+    postAttestation: flags['post-attestation'] === true || env.CLAUDE_SECONDARY_POST_ATTESTATION === 'true',
   };
 }
 
@@ -144,4 +178,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { buildContext, run, evaluateClaudeFallback, providerUnavailableForClaude };
+module.exports = { buildContext, run, evaluateClaudeFallback, postAttestation, providerUnavailableForClaude };

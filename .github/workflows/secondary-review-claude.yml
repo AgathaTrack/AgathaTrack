@@ -60,33 +60,8 @@ jobs:
         if: steps.prep.outputs.skip != 'true' && steps.claude.outcome == 'success'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ inputs.pr_number }}
-          HEAD_SHA: ${{ steps.prep.outputs.head_sha }}
+          CLAUDE_SECONDARY_POST_ATTESTATION: 'true'
         run: |
           set -euo pipefail
-          if [ -z "${HEAD_SHA}" ]; then
-            echo "missing HEAD_SHA from prepare step"
-            exit 1
-          fi
-          node <<'NODE'
-          const { execFileSync } = require('child_process');
-          const payload = {
-            approved: true,
-            head_sha: process.env.HEAD_SHA,
-            pr_number: Number(process.env.PR_NUMBER),
-            claude_run_id: String(process.env.GITHUB_RUN_ID || ''),
-          };
-          const marker = `<!-- secondary-review-claude-attest:v1:${JSON.stringify(payload)} -->`;
-          const body = `${marker}\n**Claude secondary review attestation** for head \`${process.env.HEAD_SHA.slice(0, 12)}\` (workflow run \`${process.env.GITHUB_RUN_ID}\`).`;
-          execFileSync(
-            'gh',
-            [
-              'api',
-              `repos/${process.env.GITHUB_REPOSITORY}/issues/${process.env.PR_NUMBER}/comments`,
-              '-f',
-              `body=${body}`,
-            ],
-            { stdio: 'inherit', env: process.env },
-          );
-          NODE
+          node scripts/secondary_review_claude.js --pr "$PR_NUMBER" --post-attestation
