@@ -11,21 +11,38 @@ tags: [agent-efficiency, pipeline-v2, security, delivery, merge-gates]
 
 # Pipeline run authority — per-run delivery authority (PR B design)
 
-> **Proposal, draft 2 (2026-12-15), for owner review.** This document changes no behaviour and no canonical
+> **Proposal, draft 3 (2026-12-15), for owner review.** This document changes no behaviour and no canonical
 > text. It is Phase 1 of PR B in the pipeline-integrity programme. Implementation (Phase 2) waits for PR A to
 > merge and for the owner to decide the questions in §9.
 >
 > **Incident provenance:** issue #2997 and PR #3017 (an owner-started `/ship-issue` orchestrator implemented
 > and merged delivery work while the issue was In analysis). Related: doorbell launch-race fix #3042 (merged,
-> `0698be7b`); PR A, #3047 (shared delivery-eligibility evaluator, open; read at `2d144eb4`).
+> `0698be7b`); PR A, #3047 (shared delivery-eligibility evaluator, open; read at `db825fe`; the final design is reconciled with PR A as merged before Phase 2).
 >
 > **Given by the owner:** every run of one agent type uses the same GitHub account (`pawpet-bot` for Cursor,
 > `pawpet-claude` for Claude). This is by design and stays. Per-run GitHub accounts or tokens are **not** an
 > option in this design.
 
-## 0. Changes since draft 1
+## 0. Changes since earlier drafts
 
-Draft 1 proposed a hash chain built from the run nonce. Review on the PR showed it did not deliver the
+**Draft 3** keeps draft 2's architecture and fixes consistency between authority, provenance, lifecycle and
+merge enforcement, after the review of draft 2:
+
+| Review finding on draft 2 | Draft 3 answer | Where |
+|---|---|---|
+| Sticky PR binding still lived in deletable comments | Engine-only `Pipeline binding` Project field per PR, separate from the grant | §6.2, §6.6 |
+| The controller did not inherit the existing merge contract | Its merge step is the existing `universal_babysit.sh --merge` path; authority is an extra gate | §6.7 |
+| Valid claims had to match the current grant, yet provenance relied on earlier grants | Three predicates: `verifyHistoricalClaim`, `verifyCurrentGrant`, `evaluateOperationEligibility` | §6.2, §6.4, §6.5 |
+| An `always()` cleanup is not guaranteed | Reconciler for orphaned green statuses; native auto-merge disarmed on bound PRs; trusted merge principal as the alternative; R4 restated | §6.7, §6.10 |
+| Completion relied on an unauthenticated `done` verdict | The grant ends only on a signed `done` or `release` claim | §6.3, §6.4 |
+| `g` changed on every write | `g` is stable for a grant; `rev` counts writes | §6.2, §6.3 |
+| Descendant commits do not prove authorship | Attestation is defined as acceptance of the tree | §6.4 |
+| `open-pr` needed a PR number before the PR existed | `implement` allows opening; `bind-pr` binds the result | §6.4 |
+| Workflow-made heads had no merge request | A merge request carries over through a verified workflow merge only | §6.5 |
+| Key transport was only a discovery item | Verifying both transports gates live keys | §6.9, §6.8 |
+| D9 accepted R5 indefinitely | Temporary exception, which PR C must resolve; PR B is not a universal boundary while it stands | §6.10, §9 |
+
+**Draft 2** replaced draft 1. Draft 1 proposed a hash chain built from the run nonce. Review on the PR showed it did not deliver the
 guarantees it claimed. Draft 2 changes:
 
 | Review finding | Draft 2 answer | Where |
@@ -153,51 +170,84 @@ Residual risks are in §6.10.
 
 ### 6.2 Authority state
 
-**Source of truth.** The issue's Project field `Run authority` (text), written only with the engine credential:
+Draft 3 keeps three questions apart, each with its own predicate. No predicate stands in for another.
+
+| Predicate | Question | Reads |
+|---|---|---|
+| `verifyHistoricalClaim(claim)` | Was this claim signed by the key of grant `g`, inside that grant's lifetime, for an operation its purpose allowed? | audit trail (public keys, purposes, lifetimes), the claim |
+| `verifyCurrentGrant(claim)` | Is the signer authorised **now**? | `Run authority` field |
+| `evaluateOperationEligibility(op, …)` | May this operation proceed now? (PR A's evaluator, plus binding and provenance) | Stage, holds, linkage, §6.5, §6.6 |
+
+An operation needs `verifyCurrentGrant` **and** `evaluateOperationEligibility`. Provenance (§6.5) needs only
+`verifyHistoricalClaim`. An old claim can therefore prove where a PR came from without giving its former holder
+any current authority.
+
+**Current grant.** The issue's Project field `Run authority` (text), written only with the engine credential:
 
 ```
-v=1 g=<generation> state=<pending|active|ended|revoked|failed> key=<keyid|-> purpose=<p> pr=<N|-> exp=<ISO-8601 UTC>
+v=1 g=<generation> rev=<revision> state=<pending|active|ended|revoked|failed> key=<keyid|-> purpose=<p> pr=<N|-> exp=<ISO-8601 UTC>
 ```
 
-- `g` increases by one on every grant change for the issue and never goes back.
-- A verifier treats a claim as authorised only when its `g` and `key` equal the field, `state=active`, and
-  `exp` has not passed. An unreadable, missing or malformed field means **no authority** (fail closed).
+- `g` identifies a grant. It increases by one when a **new grant** starts, never on other writes, and never goes
+  back. A grant keeps its `g` from `pending` to its terminal state.
+- `rev` increases on every write to the field, so a reader can tell that the field changed under it.
+- `verifyCurrentGrant` holds when the claim's `g` and `key` equal the field, `state=active`, and `exp` has not
+  passed. An unreadable, missing or malformed field means **no authority** (fail closed).
 - The owner can revoke by setting `state=revoked` in the Project UI. Agents cannot write the field.
+
+**PR bindings.** A separate engine-only record, kept apart from the grant so that it survives supersession,
+completion, body edits and comment deletion. Each bound PR is added to the Project as an item, with the field
+`Pipeline binding` (text):
+
+```
+v=1 issue=<n> since=<ISO-8601 UTC> by=<bind-pr g=<g> | adopt | link> state=<bound|unbound-by-owner>
+```
+
+- Only the engine writes it, and only the owner's command can set `unbound-by-owner`.
+- The engine writes it the first time it sees the PR linked to a v2-owned issue (current linkage, a
+  cross-reference on the issue's timeline, or a `bind-pr` claim). From then on it does not depend on any
+  comment, body text or grant.
 
 **Audit trail.** The engine also posts versioned records (author must be in `engine.logins`; edited records
 are rejected, as in #3042):
 
 ```
-<!-- v2:grant v=3 issue=<n> g=<g> state=<…> purpose=<p> agent=<id> run=<run-id?> pub=<base64url> key=<keyid> pr=<N|-> exp=<iso> -->
+<!-- v2:grant v=3 issue=<n> g=<g> rev=<rev> state=<…> purpose=<p> agent=<id> run=<run-id?> pub=<base64url> key=<keyid> pr=<N|-> exp=<iso> -->
 ```
 
-The trail holds each generation's public key, so claims stay verifiable after the generation ends. Deleting a
-trail record can only make claims unverifiable (fail closed). It cannot restore authority, because the field
-does not change.
+The trail holds each generation's public key and lifetime, which `verifyHistoricalClaim` needs. Deleting a
+trail record can only make claims unverifiable (fail closed). It cannot restore authority or remove a binding,
+because neither Project field depends on comments.
 
 ### 6.3 Grant lifecycle
 
-**One exclusive grant per issue.** There is no concurrent or delegated authority in this version (D8). Every
-engine write below is a single field update that also increments `g`.
+**One exclusive grant per issue.** There is no concurrent or delegated authority in this version (D8).
 
-| Event | New field state | Previous grant |
+| Event | Field after the write | `g` |
 |---|---|---|
-| Engine records a launch as pending | `pending`, new key and purpose | revoked (`g` moves on) |
-| Launch confirmed | `active` | — |
-| Launch failed, deferred, or not confirmed within the PR A bound | `failed` | — |
-| `exp` passes | verifiers treat it as expired; the engine writes `ended` on its next tick | — |
-| `done` verdict, `finish-work`, completed closeout, or a `release` claim | `ended` | — |
-| Owner sets `revoked` | `revoked` | — |
+| Engine records a launch as pending | `pending`, new key and purpose; the previous grant is revoked by the same write | +1 |
+| Launch confirmed | `active` | same |
+| Launch failed, deferred, or not confirmed within the PR A bound | `failed` | same |
+| `exp` passes | verifiers treat it as expired; the engine writes `ended` on its next tick | same |
+| A signed `done` or `release` claim from the current grant (§6.4), `finish-work`, or a completed closeout | `ended` | same |
+| Owner sets `revoked` | `revoked` | same |
 
 A pending, failed, ended, revoked or expired grant authorises nothing. `exp` is set per purpose from config
-(Phase 2 values; a delivery grant might last a working day, a babysit grant a few hours).
+(Phase 2 values).
 
-**Supersession matrix.** The next grant always revokes the current one. What carries over is the **PR
-binding**:
+**Completion is authenticated.** Today `hasAuthoredDoneVerdictAfterLaunch` (`scripts/lib/github_issue_workflow_claim.js`)
+accepts a `done` verdict from the agent's login with the agent id, posted after the launch. Any session on that
+login could post it. For the grant lifecycle, the engine ends a grant only on a `done` or `release` claim that
+passes `verifyHistoricalClaim` and `verifyCurrentGrant` for that grant. The existing `done` verdict keeps its
+role in the engine's vote protocol. A forged one can no longer end a grant, and the engine does not move the
+issue on until the signed claim exists.
 
-| Previous grant | Next grant | PR binding carried over |
+**Supersession matrix.** The next grant always revokes the current one. What carries over is the PR binding
+the grant works on:
+
+| Previous grant | Next grant | Bound PR carried into the grant (`pr=`) |
 |---|---|---|
-| any | `delivery` | none; the run opens or adopts its PR through §6.5 |
+| any | `delivery` | none; the run opens and binds its PR (§6.4) or the owner adopts one |
 | `delivery`, `resume`, `aat-remediation` | `resume`, `aat-remediation` | yes, if the PR is authorised (§6.5) |
 | `delivery`, `resume`, `aat-remediation` | `babysit` (fallback, review-debt) | yes, if authorised; otherwise no babysit launch |
 | `babysit` | `babysit`, `resume` | yes, if authorised |
@@ -209,7 +259,7 @@ A run posts claims through the cooperative CLIs: on the issue for issue operatio
 operations. The wire form:
 
 ```
-<!-- v2:run-claim v=3 op=<op> issue=<n> g=<g> key=<keyid> pr=<N|-> base=<ref|-> head=<sha40|-> seq=<n> id=<uuid> at=<iso> sig=<base64url> -->
+<!-- v2:run-claim v=3 op=<op> issue=<n> g=<g> key=<keyid> pr=<N|-> base=<ref|-> head=<sha40|-> value=<v|-> seq=<n> id=<uuid> at=<iso> sig=<base64url> -->
 ```
 
 The signature covers these canonical bytes, one `name=value` per line in this order:
@@ -226,6 +276,7 @@ purpose=…
 pr=…
 base=…
 head=…
+value=…
 seq=…
 id=…
 at=…
@@ -234,78 +285,90 @@ at=…
 `purpose` is signed but not repeated on the wire; the verifier takes it from the grant. `seq` increases per
 run, and `id` is a UUID generated in code.
 
-A claim is **valid** when all of these hold:
+`verifyHistoricalClaim` holds when:
 
-- its signature verifies against the public key of generation `g` in the audit trail;
-- `g` and `key` match the current field, the grant is `active`, and `at` lies inside the grant's lifetime;
-- `repo`, `issue` and, for PR operations, `pr` and `base` match the object being checked, and `head` is a
-  full 40-character SHA equal to the PR's current head;
-- the operation is allowed for the grant's purpose (table below).
+- the signature verifies against the public key of generation `g` in the audit trail;
+- `at` lies inside that grant's lifetime (between its confirmation and its terminal write, or `exp`);
+- `repo`, `issue` and, for PR operations, `pr` and `base` match the object being checked, and `head` is a full
+  40-character SHA;
+- the operation was allowed for that grant's purpose (table below).
+
+For a current operation, `head` must also equal the PR's current head, and `verifyCurrentGrant` must hold.
 
 Claims are statements of fact about fixed parameters, so posting the same claim again is harmless. A copied
-claim cannot be reused for another operation or revision. Consumption order no longer matters, and the
-"first token wins" rule from draft 1 is gone. Verifiers ignore a duplicate `id`.
+claim cannot be reused for another operation or revision. Verifiers ignore a duplicate `id`.
 
 **Mapping of PR A operations:**
 
 | PR A operation | Claim(s) required | Required fields | Purposes |
 |---|---|---|---|
 | `analyse`, `request-delivery`, `handoff` | none (not run authority; PR A rules apply) | — | — |
-| `implement` (start work, push to the run's branch) | `implement` | issue | delivery, resume, aat-remediation |
-| opening the delivery PR (part of `implement` in PR A) | `open-pr` | pr, base, head | delivery, resume, aat-remediation |
+| `implement` (start work, push to the run's branch, open a PR) | `implement` | issue | delivery, resume, aat-remediation |
+| binding the PR the run just opened (part of `implement` in PR A) | `bind-pr`, posted after the PR exists | pr, base, head | delivery, resume, aat-remediation |
 | `maintain-pr` (push to the bound PR) | `attest-head` after each push | pr, base, head | delivery, resume, aat-remediation, babysit |
-| `merge` | `attest-head` **and** `merge-request` for the same head | pr, base, head | delivery, resume, aat-remediation, babysit |
+| `merge` | `attest-head` **and** `merge-request` for the same head (or a carried-over request, §6.5) | pr, base, head | delivery, resume, aat-remediation, babysit |
 | `closeout` | `closeout` | issue (pr optional) | closeout |
+| finishing the run | `done` with `value=complete` or `value=handoff` | issue | all |
 | ending the run early | `release` | issue | all |
 
-Attestation means "this head is my work". A merge request means "merge this head now". A merge needs both.
+`implement` is permission to open a PR. `bind-pr` binds the PR that results, once its number and head exist.
 
-### 6.5 PR binding, adoption and head provenance
+**What an attestation means.** `attest-head` says that the run accepts the tree at that head as its delivery
+for the issue. It does not prove who wrote each commit underneath. A merge request says "merge this head now".
+A merge needs both.
 
-**Authorised PR.** A PR is authorised for an issue when a valid `open-pr` claim under some grant for that
-issue bound it, or when the owner adopted it. Only an authorised PR can be carried into a new grant.
+### 6.5 Authorised PRs, adoption and head provenance
+
+**Authorised PR.** A PR is authorised for an issue when its `Pipeline binding` (§6.2) names the issue with
+`by=bind-pr` (backed by a `bind-pr` claim that passes `verifyHistoricalClaim`) or `by=adopt`. A binding with
+`by=link` marks the PR as bound for classification (§6.6) but does **not** authorise it. Only an authorised PR
+can be carried into a new grant.
 
 **Owner adoption.** The owner comments `/pipeline adopt-pr <N>` on the issue, from the `ownerAssignee` login.
-The engine records a `v2:pr-adopt` trail record and may then bind the PR into a grant. No agent and no babysit
+The engine writes `by=adopt` into the PR's binding and a `v2:pr-adopt` trail record. No agent and no babysit
 launch can adopt on its own.
 
-**Legacy PRs.** At the shadow-to-enforce cut-over, the engine lists open PRs linked to v2-owned issues that
-have no `open-pr` claim. Each one needs owner adoption, or it is closed and re-opened by a fresh run.
+**Legacy PRs.** At the shadow-to-enforce cut-over, the engine lists open PRs linked to v2-owned issues that are
+not authorised. Each one needs owner adoption, or it is closed and re-opened by a fresh run.
 
-**Head provenance.** A babysit or resume run can attest only heads that build on authorised work:
+**Head provenance.** A babysit or resume run can attest only heads that build on accepted work:
 
-- An `attest-head` for head H on PR P counts only when H descends from the last head attested on P (checked
-  with the compare API). For the first attestation after `open-pr` or an adoption, H must descend from the
-  head named in that claim or adoption.
-- A history rewrite (force push) needs a fresh `open-pr` claim from a `delivery`, `resume` or
+- An `attest-head` for head H on PR P counts only when H descends (compare API) from the last head on P that
+  has an attestation passing `verifyHistoricalClaim`. For the first attestation after `bind-pr` or an
+  adoption, H must descend from the head named in that claim or adoption.
+- A history rewrite (force push) needs a fresh `bind-pr` claim from a `delivery`, `resume` or
   `aat-remediation` grant.
 
-**Workflow-made heads** (D5). A head made by a named workflow (the `auto-babysit.yml` update-branch merge, for
-example) is covered without a run claim only when all of these hold:
+**Workflow-made heads** (D5). A head H made by a named workflow (the `auto-babysit.yml` update-branch merge, for
+example) counts as attested when all of these hold:
 
-- H has two parents: an attested head of P and a commit on the base branch;
+- H has two parents: a head P0 attested on the PR, and a commit on the base branch;
 - the trusted workflow recomputes that merge with git and gets the same tree SHA.
 
-Rebases are not covered this way and need a new attestation from the run.
+If P0 also had a valid merge request from the current grant, that request **carries over** to H, because H is
+P0's accepted tree merged with base and nothing else. Every other new head needs a new `merge-request`.
+Rebases are not covered this way and need a new attestation and request from the run.
 
 ### 6.6 Applicability
 
 A classifier workflow (Actions, on every `pull_request` event to `main`) sets `pipeline-authority` on each new
-head:
+head. It reads the PR's `Pipeline binding` and does not trust the PR body alone.
 
 | PR kind | How it is recognised | Status |
 |---|---|---|
-| Pipeline delivery | bound (below) to a v2-owned issue | `pending: awaiting merge controller` (§6.7) |
+| Pipeline delivery | `Pipeline binding` with `state=bound`, or current linkage to a v2-owned issue | `pending: awaiting merge controller` (§6.7) |
 | Ambiguous linkage | PR A reports `ambiguous`, or the PR references a v2-owned issue among others | `pending`; treated as pipeline (fail closed) |
-| Standalone agent PR | author `pawpet-bot` / `pawpet-claude`, never bound | `success: standalone-agent`; existing policy applies |
-| Owner PR | author is the owner, never bound | `success: owner` |
+| Agent PR not yet classified | author `pawpet-bot` / `pawpet-claude` and the engine has not yet recorded a binding decision for it | `pending: awaiting classification` |
+| Standalone agent PR | author `pawpet-bot` / `pawpet-claude`, the engine has classified it and found no binding | `success: standalone-agent`; existing policy applies |
+| Owner PR | author is the owner, not bound | `success: owner` |
 | Dependabot | author `dependabot[bot]`, branch `dependabot/*` | `success: dependabot` |
 | Integration and release PRs | head is an execute-plan integration or light-plan release branch | Phase 2 discovery; `pending` until a programme route exists |
 
-**Sticky binding.** A PR counts as bound when any of these holds: it currently links a v2-owned issue; an
-engine trail record ever bound it; or a run claim ever named it. Editing the issue reference out of the body
-does not unbind it. Only the owner can unbind, through a trail record the engine writes on the owner's
-command.
+The engine classifies every agent PR to `main` on its first tick after the PR opens: it writes a binding when
+the PR is linked now, or when any v2-owned issue's timeline shows a cross-reference from it. Editing the issue
+reference out of the body does not unbind a bound PR, because the binding lives in the Project field. Whether
+cross-reference timeline events survive a body edit and cannot be deleted is a Phase 2 discovery item. Until it
+is confirmed, a link seen only in a body that was edited before the engine's first tick can be missed (R5).
 
 **Shared head SHA.** A commit status belongs to the SHA, not to the PR. The controller refuses to merge when
 `GET /repos/{owner}/{repo}/commits/{sha}/pulls` lists more than one open PR, and the status description names
@@ -316,24 +379,48 @@ the PR it was set for.
 - `pipeline-authority` becomes a required status on `main`, pinned to GitHub Actions like `execute-plan-scope`.
   Statuses from any other creator are ignored when observed.
 - A pipeline PR's head stays `pending` until the merge controller sets it.
-- **Merge controller** (`pipeline-merge.yml`, Phase 2 name). It is triggered by a `merge-request` claim
-  (`issue_comment`) or by the engine. It:
-  1. reads the `Run authority` field and the PR's current head;
-  2. verifies the `attest-head` and `merge-request` claims for that exact head (§6.4) and head provenance
-     (§6.5);
-  3. runs PR A's evaluator for `merge`, and checks that exactly one open PR has this SHA;
-  4. sets `pipeline-authority: success` on the head and immediately merges with `sha=<head>`;
-  5. in an `always()` step, sets the status back to `failure` if the merge did not happen.
-- `universal_babysit.sh --merge`, `auto-babysit.yml` and the execute-plan driver's `arm-auto-merge` hand
-  pipeline PRs to the controller instead of merging them. If native auto-merge is armed anyway, it cannot fire
-  before step 4.
-- When the engine revokes or ends a grant, it sets `failure` on the bound PR's head.
-- **Stated limit:** a revocation that lands between step 1 and step 4 is not honoured. This window lasts
-  seconds, inside one job. It is recorded as R4, and nothing here claims more than that.
+- The controller and the engine **disarm native auto-merge** on bound PRs, so an orphaned green status (below)
+  cannot fire a merge by itself.
+
+**The controller adds authority to the existing merge contract. It does not replace it.** Its merge step is
+the existing merge path, `universal_babysit.sh --merge` with its `babysit_merge_preflight.sh --recheck
+--expect-sha` recheck, so every gate that path enforces today still applies: required CI on the head, primary
+and secondary review gates, Copilot quiescence, no unresolved review threads, the merge lease and base sync,
+`do-not-merge` and revocation labels, the expected head, and a check that the merge happened. Draft 3 adds no
+new copy of those gates. Phase 2 lists them against `universal_babysit.sh` and the preflight code (§10).
+
+**Controller steps** (`pipeline-merge.yml`, Phase 2 name; triggered by a `merge-request` claim or by the engine):
+
+1. Read the `Run authority` field, the PR's binding and its current head.
+2. Run the existing merge path's gates on that head (everything before its merge call); stop on any refusal.
+3. Check `verifyCurrentGrant` and `evaluateOperationEligibility` for `merge`: attestation and merge request (or
+   a carried-over request) for that exact head, head provenance, and exactly one open PR with this SHA.
+4. Set `pipeline-authority: success` on the head, with the controller's run id in the description, and merge at
+   once with `sha=<head>`.
+5. In an `always()` step, set the status back to `failure` if the merge did not happen.
+
+**Orphaned green statuses.** `always()` steps run when a job is cancelled, but not when the runner is lost or
+the status call itself fails. So:
+
+- A reconciler, run by the engine on every tick and by a scheduled workflow, sets `failure` on any
+  `pipeline-authority: success` on an open bound PR whose controller run is no longer in progress.
+- Revoking or ending a grant also sets `failure` on the bound PR's head.
+- A new push changes the head, and the new head starts `pending`.
+
+**Stated limit (R4).** Normally the window between the controller's last read and the merge is a few seconds
+inside one job. If the runner is lost after step 4, an orphaned green status can last until the next reconciler
+pass. During that time only a direct merge through the raw API could use it (R1), because auto-merge is
+disarmed.
+
+**Alternative, trusted merge principal (D3).** A ruleset "restrict updates" rule on `main`, with the controller's
+identity as the only bypass actor, would remove the status entirely: no one else could merge. It would also
+route owner, Dependabot and execute-plan merges through the controller, so it is a larger change. Whether a
+ruleset can name that identity is a Phase 2 discovery item.
 
 ### 6.8 Rollout and acceptance
 
-1. **Shadow.** Keys, field, trail records, claims and verifiers ship. Every decision is computed and logged,
+0. **Key transport verified** (§6.9). No live signing key is issued before this.
+1. **Shadow.** Keys, fields, trail records, claims and verifiers ship. Every decision is computed and logged,
    and nothing is refused. The classifier posts `pipeline-authority` as an informational status (not
    required).
 2. **Enforce in the CLIs and the controller.** Pipeline PRs merge through the controller; unversioned delivery
@@ -351,7 +438,12 @@ Moving from 1 to 2, and from 2 to 3, needs all of these (D6):
 ### 6.9 Secret handling
 
 - `PIPELINE_RUN_SIGNING_KEY` travels only in the run's environment: Cursor `envVars`, or the Claude dispatch
-  input, masked. Whether Cursor exposes `envVars` to anyone beyond the run is a Phase 2 discovery item.
+  input.
+- **Gate before any live key:** verify, for both runners, who can read the key in transit and at rest: Cursor's
+  storage and display of `envVars`, and the Claude `workflow_dispatch` input, which is visible to anyone who
+  can read the run's event payload. Log masking alone does not make a value confidential. If a transport
+  fails, that runner gets keys by another route (for example, the run fetches its key once from an
+  engine-held store at start) before it joins shadow mode.
 - `ENGINE_PAT` never reaches a worker. A test asserts the launch payloads of both runners contain no engine
   credential.
 - Test fixtures use generated keys. A scan of posted bodies and logs in tests rejects any PKCS#8 material.
@@ -364,10 +456,14 @@ Moving from 1 to 2, and from 2 to 3, needs all of these (D6):
   the owner's identity) can adopt PRs, revoke grants and merge owner PRs. Policy and PR C cover this.
 - **R3, deletion:** deleting trail records or claims only removes authority (fail closed). This is now true,
   because the current state is not held in comments.
-- **R4, controller window:** the seconds between the controller's live check and its merge call (§6.7).
+- **R4, controller window:** normally the seconds between the controller's live check and its merge call. If
+  the runner is lost after setting green, until the next reconciler pass, and then only for a raw-API merge
+  (§6.7).
 - **R5, disguised standalone PR:** an agent PR that never references a v2-owned issue but contains its work is
-  classified as standalone. Sticky binding stops reclassification afterwards, but not a PR that was disguised
-  from the start (D9).
+  classified as standalone, so it avoids the authority check entirely. That is the #2997 failure class in
+  another form. Bindings stop reclassification afterwards, but not a PR disguised from the start. **PR B is
+  therefore not a universal enforcement boundary for agent PRs.** This is a temporary exception for the
+  rollout, and PR C must resolve it (D9).
 - **R6, in-scope misbehaviour:** a run that holds a valid key can do anything its purpose allows. That is the
   agent's normal power.
 - **R7, field writers:** anyone with Project write access can change `Run authority`. Today that is the owner
@@ -376,7 +472,7 @@ Moving from 1 to 2, and from 2 to 3, needs all of these (D6):
 ## 7. Phase 2 test plan
 
 - **#2997 replay:** an owner-started orchestrator (`pawpet-bot`, no key) cannot produce a valid `implement`,
-  `open-pr`, `attest-head` or `merge-request`, including while a real `cursor-a` delivery grant is active on the
+  `bind-pr`, `attest-head` or `merge-request`, including while a real `cursor-a` delivery grant is active on the
   same issue. Its PR is never authorised, and its head stays `pending`.
 - **Binding of every field:** a valid claim copied with any one field changed (issue, PR, base, head, op, `g`,
   repo) is rejected.
@@ -387,16 +483,23 @@ Moving from 1 to 2, and from 2 to 3, needs all of these (D6):
 - **Supersession:** every row of §6.3, including cross-purpose (`delivery` → `babysit`, `delivery` →
   `resume`, `resume` → `aat-remediation`): the previous key is refused at once.
 - **Lifecycle:** pending, failed, expired, ended and owner-revoked grants authorise nothing. A field that is
-  missing, malformed or unreadable refuses.
+  missing, malformed or unreadable refuses. `g` is unchanged from pending to active.
+- **Completion:** an unsigned `done` verdict from the agent's login, or a `done` claim signed by an older
+  grant, does not end the current grant. A signed `done` from the current grant does.
+- **Predicates:** a claim from an ended grant passes `verifyHistoricalClaim` (provenance) and fails
+  `verifyCurrentGrant` (authority).
 - **Laundering:** a babysit or resume grant cannot carry over, attest or merge an unauthorised PR. An adopted
   PR works. An attested head with an unattested, non-descendant force push is refused.
-- **Workflow heads:** a correct update-branch merge is covered; a merge commit whose tree differs from the
-  recomputed merge is not.
-- **Applicability:** each row of §6.6. Removing the issue reference from a bound PR keeps it `pending`. Two open
+- **Workflow heads:** a correct update-branch merge is covered and keeps the parent's merge request; a merge
+  commit whose tree differs from the recomputed merge is not.
+- **Applicability:** each row of §6.6. Removing the issue reference from a bound PR keeps it `pending`, and so does deleting every
+  comment that mentions it. An agent PR stays `pending` until the engine has classified it. Two open
   PRs sharing a head SHA block the controller.
 - **Merge paths:** session babysit, `auto-babysit.yml` and native auto-merge cannot merge a pipeline PR
   without the controller. The controller merges a covered head and resets the status on a failed merge.
-  Engine revocation sets `failure` on the bound head.
+  Engine revocation sets `failure` on the bound head. A green status left by a killed controller run is reset
+  by the reconciler. Each existing merge gate (review, Copilot quiescence, threads, lease, CI, `do-not-merge`)
+  still refuses through the controller.
 - **Forgery:** grant records not authored by `engine.logins`, or edited, are ignored. A status set by another
   creator is ignored.
 - **Secrets:** no signing key in any posted body, log or snapshot. No engine credential in any launch payload.
@@ -414,21 +517,26 @@ attestation; shadow-mode rollout; owner approval before any merge-gate change; a
 |---|---|---|
 | D1 | Per-run Ed25519 signatures as the authority mechanism, replacing the hash chain | Yes |
 | D2 | Owner-started sessions get **no** delivery authority on v2-owned issues. Owner authority stays explicit: adoption (§6.5), revocation and owner PRs | Yes |
-| D3 | Merge enforcement model: M1 controller + just-in-time required status, M2 event-updated status with native auto-merge, or M3 merge queue | M1, added to the `main` ruleset only after shadow mode (a CI-gate change) |
+| D3 | Merge enforcement model: M1 controller + just-in-time required status (with reconciler and auto-merge disarmed), M1b trusted merge principal via a ruleset restriction, M2 event-updated status with native auto-merge, or M3 merge queue | M1, added to the `main` ruleset only after shadow mode (a CI-gate change); M1b if Phase 2 shows the ruleset supports it and the wider routing is acceptable |
 | D4 | Provider attestation (Cursor API) as a merge dependency | No; optional supporting evidence only |
-| D5 | Heads made by named Actions workflows count as covered under the §6.5 merge rule | Yes, limited to named workflows and verified merges |
+| D5 | Heads made by named Actions workflows count as attested under the §6.5 merge rule, and keep the parent head's merge request | Yes, limited to named workflows and verified merges |
 | D6 | Acceptance criteria to move from shadow to enforcement | As in §6.8; the owner sets N |
-| D7 | Current authority in an engine-only Project field `Run authority` | Yes; a protected ref as fallback |
+| D7 | Engine-only Project fields: `Run authority` per issue and `Pipeline binding` per PR | Yes; a protected ref as fallback |
 | D8 | One exclusive grant per issue, with no concurrent or delegated authority | Yes; revisit only if a real need appears |
-| D9 | Disguised standalone agent PRs (R5): accept with sticky binding, or require an owner marker on every agent PR to `main` | Accept, and record it as a residual risk for PR C |
+| D9 | Disguised standalone agent PRs (R5). Options: unlinked agent PRs stay unrestricted; owner authorisation for every standalone agent PR; or explicit standalone task grants | Unrestricted **only as a temporary exception** during rollout. PR C must choose between owner authorisation and standalone task grants (the latter is the likely fit) |
 
 ## 10. Phase 2 discovery (before B-3)
+
+- Reconcile this design with PR A as merged (read here at `db825fe`; `findWorkerAuthority` is still the seam).
+- Every gate in `universal_babysit.sh` and `babysit_merge_preflight` that the controller must keep.
+- Whether cross-reference timeline events survive a PR body edit and cannot be deleted (§6.6).
+- Whether a ruleset can restrict merges on `main` to the controller's identity (D3, M1b).
 
 - Execute-plan workers and driver: whether workers are launched per issue, and how the driver hands pipeline
   PRs to the controller.
 - AAT remediation relaunch: record shape and PR binding.
 - Integration and release PRs: a programme route for §6.6.
-- Whether Cursor `envVars` are visible to anyone beyond the run.
+- Key transport for both runners (§6.9). This one gates B-2's live keys, not only B-3.
 - That agent tokens have no Project write access, and which token the controller and classifier use to read
   the field.
 - `exp` values per purpose.
@@ -436,7 +544,7 @@ attestation; shadow-mode rollout; owner approval before any merge-gate change; a
 ## 11. Delivery plan
 
 - **PR B-1 (this document):** proposal only. It merges after the owner has recorded D1–D9.
-- **PR B-2:** keys, the `Run authority` field, grant trail records, claims, verifiers, classifier and shadow
+- **PR B-2:** key transport check, keys, the `Run authority` and `Pipeline binding` fields, grant trail records, claims, verifiers, classifier and shadow
   logging. Plugs into PR A's `findWorkerAuthority`.
 - **PR B-3:** enforcement in the CLIs, the merge controller, hand-off from the babysit paths and the
   execute-plan driver, and the legacy cut-over.
