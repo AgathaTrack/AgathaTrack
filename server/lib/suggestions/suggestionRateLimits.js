@@ -1,4 +1,6 @@
 import { NOTIFICATION_KIND_SUGGESTION } from '../notificationKind.js';
+import { accessibleActiveSuggestionSql } from '../notifications/suggestionInboxAccess.js';
+import { SUGGESTION_INBOX_ACTIVE_WHERE } from '../notifications/suggestionInbox.js';
 import {
   MAX_ACTIVE_SUGGESTIONS_PER_USER,
   MAX_NEW_SUGGESTIONS_PER_PET_7D,
@@ -38,10 +40,9 @@ export async function countActiveSuggestionsForUser(pool, userId) {
   const result = await pool.query(
     `SELECT COUNT(*)::int AS c FROM notifications
      WHERE user_id = $1
-       AND kind = $2
-       AND archived_at IS NULL
-       AND (suggestion_state IS NULL OR suggestion_state IN ('new', 'seen'))`,
-    [userId, NOTIFICATION_KIND_SUGGESTION],
+       AND ${SUGGESTION_INBOX_ACTIVE_WHERE}
+       AND ${accessibleActiveSuggestionSql('$1')}`,
+    [userId],
   );
   return result.rows[0]?.c ?? 0;
 }

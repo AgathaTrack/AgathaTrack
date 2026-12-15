@@ -185,6 +185,12 @@ export function registerTransferRoutes(router, pool) {
           recipientUserIds: transferPetNoticeRecipients,
           actorUserId: ownerId,
         });
+        const { archiveActiveSuggestionsIfUserLostPetAccess } = await import(
+          '../../lib/notifications/suggestionInboxAccess.js'
+        );
+        for (const memberId of transferPetNoticeRecipients) {
+          await archiveActiveSuggestionsIfUserLostPetAccess(pool, memberId, petId);
+        }
       }
 
       await createNotification(pool, {

@@ -32,6 +32,12 @@ export async function deleteSharedAccessForUser(db, petId, userId) {
      RETURNING id`,
     [petId, userId],
   );
+  if (result.rows.length > 0) {
+    const { archiveActiveSuggestionsIfUserLostPetAccess } = await import(
+      '../../lib/notifications/suggestionInboxAccess.js'
+    );
+    await archiveActiveSuggestionsIfUserLostPetAccess(db, userId, petId);
+  }
   return result.rows;
 }
 
@@ -66,6 +72,12 @@ export async function deleteAccessForTargetUser(db, petId, targetUserId) {
      RETURNING id`,
     [petId, targetUserId],
   );
+  if (result.rows.length > 0) {
+    const { archiveActiveSuggestionsIfUserLostPetAccess } = await import(
+      '../../lib/notifications/suggestionInboxAccess.js'
+    );
+    await archiveActiveSuggestionsIfUserLostPetAccess(db, targetUserId, petId);
+  }
   return result.rows;
 }
 

@@ -181,6 +181,7 @@ export async function syncPetRecommendationsToInbox(pool, userId, petId) {
 }
 
 export async function markSuggestionsSeen(pool, userId, { petId = null } = {}) {
+  const { accessibleActiveSuggestionSql } = await import('./suggestionInboxAccess.js');
   const params = [userId, NOTIFICATION_KIND_SUGGESTION];
   let petFilter = '';
   if (petId) {
@@ -193,69 +194,20 @@ export async function markSuggestionsSeen(pool, userId, { petId = null } = {}) {
      WHERE user_id = $1
        AND kind = $2
        AND archived_at IS NULL
-       AND suggestion_state = 'new'${petFilter}`,
+       AND suggestion_state = 'new'
+       AND ${accessibleActiveSuggestionSql('$1')}${petFilter}`,
     params,
   );
 }
 
-async function syncRecommendationStatusFromNotification(pool, notification, status) {
-  const payload = notification.suggestion_payload || {};
-  if (payload.recommendation_id) {
-    await pool.query(
-      `UPDATE care_recommendations
-       SET status = $1, responded_at = NOW(), updated_at = NOW()
-       WHERE id = $2 AND pet_id = $3 AND status = 'pending'`,
-      [status, payload.recommendation_id, notification.pet_id],
-    );
-    return;
-  }
-  const parsed = parseCareFamilySuggestionDedupeKey(notification.suggestion_dedupe_key);
-  if (!parsed) return;
-  await pool.query(
-    `UPDATE care_recommendations
-     SET status = $1, responded_at = NOW(), updated_at = NOW()
-     WHERE pet_id = $2 AND care_family = $3 AND suggestion_key = $4 AND status = 'pending'`,
-    [status, parsed.petId, parsed.careFamily, parsed.suggestionKey],
-  );
-}
-
 export async function applySuggestionFeedback(pool, userId, notificationId, action) {
-  const normalized = String(action || '').trim();
-  if (normalized !== 'dismiss' && normalized !== 'not_relevant') {
-    return { error: 'Invalid action', status: 400 };
+  const { applySuggestionFeedback: applyFeedback } = await import('./suggestionInboxFeedback.js');
+  const outcome = await applyFeedback(pool, userId, notificationId, action);
+  if (outcome.error) return outcome;
+  if (String(action || '').trim() === 'not_relevant' && outcome.allowStrike) {
+    await maybeDisableSuggestionTypeAfterNotRelevantStrikes(pool, userId, outcome.wireType);
   }
-
-  const result = await pool.query(
-    `SELECT * FROM notifications
-     WHERE id = $1 AND user_id = $2 AND kind = $3 AND archived_at IS NULL`,
-    [notificationId, userId, NOTIFICATION_KIND_SUGGESTION],
-  );
-  if (result.rows.length === 0) {
-    return { error: 'Notification not found', status: 404 };
-  }
-  const row = result.rows[0];
-  const recStatus = normalized === 'not_relevant' ? 'not_relevant' : 'dismissed';
-  const suppressDays = normalized === 'not_relevant'
-    ? NOT_RELEVANT_SUPPRESS_DAYS
-    : DISMISS_SUPPRESS_DAYS;
-  const suppressUntil = new Date();
-  suppressUntil.setUTCDate(suppressUntil.getUTCDate() + suppressDays);
-
-  const updated = await pool.query(
-    `UPDATE notifications
-     SET suggestion_state = $1,
-         archived_at = NOW(),
-         suggestion_expires_at = $2
-     WHERE id = $3
-     RETURNING *`,
-    [recStatus, suppressUntil, notificationId],
-  );
-
-  await syncRecommendationStatusFromNotification(pool, row, recStatus);
-  if (normalized === 'not_relevant') {
-    await maybeDisableSuggestionTypeAfterNotRelevantStrikes(pool, userId, row.type);
-  }
-  return { notification: updated.rows[0] };
+  return { notification: outcome.notification };
 }
 
 const SUGGESTION_SUPPRESS_STATES = ['dismissed', 'not_relevant', 'expired'];
