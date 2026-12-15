@@ -71,6 +71,7 @@ class CareCalendarMultiPetNotifier
   final Ref _ref;
   final Map<String, String> _petLabels;
   int _loadGeneration = 0;
+  bool _monthAlignedFromAccountToday = false;
 
   static CareCalendarMultiPetState _initialState(
     Map<String, String> petLabels,
@@ -131,6 +132,21 @@ class CareCalendarMultiPetNotifier
     state = state.copyWith(accountTodayIso: iso);
   }
 
+  Future<void> _maybeAlignMonthFromAccountToday(CareCalendarResult data) async {
+    _rememberAccountToday(data);
+    if (_monthAlignedFromAccountToday) return;
+    final iso = data.accountToday;
+    if (iso == null || iso.isEmpty) return;
+    _monthAlignedFromAccountToday = true;
+    final accountMonth = careCalendarMonthFromAsOf(iso);
+    if (accountMonth == null) return;
+    if (accountMonth.year == state.month.year &&
+        accountMonth.month == state.month.month) {
+      return;
+    }
+    await setMonth(accountMonth);
+  }
+
   Future<void> _reload() async {
     final generation = ++_loadGeneration;
     try {
@@ -160,7 +176,7 @@ class CareCalendarMultiPetNotifier
             view: 'month',
           );
           if (generation != _loadGeneration) return;
-          _rememberAccountToday(data);
+          await _maybeAlignMonthFromAccountToday(data);
           if (generation != _loadGeneration) return;
           pending[i] = (
             petId: row.petId,
