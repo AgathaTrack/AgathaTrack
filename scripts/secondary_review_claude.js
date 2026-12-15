@@ -103,6 +103,7 @@ async function evaluateClaudeFallback(ctx, hooks = {}) {
     prNumber: ctx.prNumber,
     reviews,
     issueComments,
+    prAuthorLogin: pull?.user?.login || '',
     ...(hooks.verifyClaudeRun ? { verifyClaudeRun: hooks.verifyClaudeRun } : {}),
   });
   if (claude.covered) return { skip: true, reason: 'already-covered' };
