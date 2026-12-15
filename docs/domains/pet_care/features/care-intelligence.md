@@ -208,7 +208,7 @@ Benchmark curation, evidence traces, and production safeguard persistence must a
 | CARE-INTELLIGENCE-R-031 | Suggestion inbox list, unread and active counts, and feedback require current pet access; shared recommendation changes from the inbox require current recipient eligibility and are conditional on `pending` (never overwrite `accepted`/`adjusted`), on both the `recommendation_id` and dedupe-key paths (HF-1, #3020) | Planned |
 | CARE-INTELLIGENCE-R-032 | Revoking access archives a user's suggestion rows for that pet only when no other valid grant remains, recomputed after the revocation (HF-1, #3020) | Planned |
 | CARE-INTELLIGENCE-R-033 | Every registry rule has a freshness TTL (§ Freshness guarantees); for the GET families (rhythm, safeguard, welfare), stored intelligence read through `ensureFresh` is never older than its TTL; S1/S2 meet theirs through the daily job, and never older than its newest registry source write until that family's 01I triggers are live (#3024, #3030) | Planned |
-| CARE-INTELLIGENCE-R-034 | Intelligence actions follow the § Role × action matrix (D-024): personal feedback for anyone with current access, shared decisions for owner, co-parent, household full access and an active foster placement only (#3020, #3025) | Planned |
+| CARE-INTELLIGENCE-R-034 | Intelligence actions follow the § Role × action matrix (D-024): personal feedback for anyone with current access, shared decisions for owner, co-parent and household full access only; fosters get none until per-decision foster permissions exist (D-028) (#3020, #3025) | Planned |
 | CARE-INTELLIGENCE-R-035 | One `IntelligenceContext` per evaluation with a single injected clock used by every evaluator, S2 included; ages are calendar months that respect the day of month (#3023) | Planned |
 | CARE-INTELLIGENCE-R-036 | `careStateFor(family)` reports active, paused, ended and `stopped_by_user` separately; ended routines and one-off items do not count as current care, and a vet instruction suppresses rhythm only while it is active and recurring (#3023) | Planned |
 | CARE-INTELLIGENCE-R-037 | Evaluators are pure and return one typed outcome; the reconciler alone writes system-derived state (candidates, evidence, withdrawal, reopen, projection); an `unavailable` outcome never withdraws state and never advances an episode gap (#3024) | Planned |
@@ -453,6 +453,7 @@ See [care-item-evolution.md](./care-item-evolution.md). DATA_MAP updated in rele
 | CARE-INTELLIGENCE-D-025 | V2 legacy feedback migration (OD-2) | Adopt planned `intelligence_feedback` personal store and §13.3 migration (`legacy_shared_suppression`); keep ambiguous historical shared suppression conservative. Owner approval [#3022 (comment)](https://github.com/AgathaTrack/AgathaTrack/issues/3022#issuecomment-7718153239). | Live | 2026-12-15 | #3037 |
 | CARE-INTELLIGENCE-D-026 | V2 HF-1 inbox authority fast-track (OD-3) | Enforce current-access on suggestion evidence and actions (NFR-6); deliver via #3020. Owner approval [#3022 (comment)](https://github.com/AgathaTrack/AgathaTrack/issues/3022#issuecomment-7718153239). | Live | 2026-12-15 | #3037 |
 | CARE-INTELLIGENCE-D-027 | V2 per-family freshness TTLs (R-033) | `P1D` rhythm, scheduled (S1/S2) and welfare; `PT6H` weight safeguard; no regression before 01I triggers (source written after `evaluated_at` = stale). Owner approval [#3054 (comment)](https://github.com/AgathaTrack/AgathaTrack/pull/3054#issuecomment-7719224528). | Live | 2026-12-15 | #3054 |
+| CARE-INTELLIGENCE-D-028 | V2 foster intelligence authority (D-024 interpretation) | Fosters, with or without an active placement, get personal feedback only and no shared intelligence decisions until per-decision foster permissions exist. Widening later is safe under FR-03; narrowing is not. Owner approval [#3054 (comment)](https://github.com/AgathaTrack/AgathaTrack/pull/3054#issuecomment-7719335621). | Live | 2026-12-15 | #3054 |
 
 ## Care Intelligence V2 Phase 1 (planned — #3022 / #3019)
 
@@ -486,8 +487,7 @@ OD-1, OD-2, OD-3 approved by owner on [#3022](https://github.com/AgathaTrack/Aga
 | Owner | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 | Co-parent | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 | Household full access | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
-| Foster, active placement | ✔ | ✘ | ✔ | ✔ | ✔ | ✔ | ✔ |
-| Foster, no active placement | ✔ | ✘ | ✔ | ✘ | ✘ | ✘ | ✘ |
+| Foster (active placement or not) | ✔ | ✘ | ✔ | ✘ | ✘ | ✘ | ✘ |
 | Household can log care | ✔ | ✘ | ✔ | ✘ | ✘ | ✘ | ✘ |
 | Carer (`pet_access`) | ✔ | ✘ | ✔ | ✘ | ✘ | ✘ | ✘ |
 | Absence guest, active | ✔ | ✘ | ✔ | ✘ | ✘ | ✘ | ✘ |
@@ -496,7 +496,7 @@ OD-1, OD-2, OD-3 approved by owner on [#3022](https://github.com/AgathaTrack/Aga
 
 - "Sees intelligence" is `HEALTH_VIEW` (`userCanAccessPet`), re-checked on every read and action, inbox included.
 - "Receives inbox" is the FR-SG-4 recipient set (`listSuggestionRecipientUserIds`) after preferences and mutes. Preferences and mutes never change authority.
-- "Active placement" uses the same predicate as `userCanSharePet` (foster `pet_access` row joined to an active `foster_placements` row).
+- Fosters get personal feedback only (D-028). `foster_placements` has no per-decision permission, so D-024's "where foster authority explicitly permits" grants nothing yet; a later issue may add such permissions and widen this.
 - Today every shared decision is gated by `HEALTH_EDIT`, which also admits carers, can-log-care members and active absence guests (NF-15). HF-1 (#3020) narrows the inbox path; 01D (#3025) applies the matrix everywhere.
 
 ### Freshness guarantees (R-033; D-027)
