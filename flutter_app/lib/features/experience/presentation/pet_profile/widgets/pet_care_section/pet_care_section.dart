@@ -32,7 +32,8 @@ class _PetCareSectionState extends ConsumerState<PetCareSection> {
   void _onModeChanged(CareHubViewMode next) {
     final previous = _mode;
     setState(() => _mode = next);
-    if (previous == CareHubViewMode.agenda && next == CareHubViewMode.calendar) {
+    if (previous == CareHubViewMode.agenda &&
+        next == CareHubViewMode.calendar) {
       final scopeKey = careCalendarPetScopeKey([
         (id: widget.pet.id, name: widget.pet.name),
       ]);

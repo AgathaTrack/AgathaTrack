@@ -188,8 +188,9 @@ class CareCalendarDayCell extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(6),
             color: hasAbsenceOverlay
-                ? Theme.of(context).colorScheme.surfaceContainerHighest
-                    .withValues(alpha: 0.55)
+                ? Theme.of(
+                    context,
+                  ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.55)
                 : isAccountToday && inVisibleMonth
                 ? AppColorTokens.petCareCarePrimary.withValues(alpha: 0.12)
                 : null,

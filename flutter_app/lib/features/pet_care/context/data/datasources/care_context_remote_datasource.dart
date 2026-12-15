@@ -75,9 +75,7 @@ class CareContextRemoteDataSource {
     String view = 'month',
     http.Client? client,
   }) async {
-    final uri = Uri.parse(
-      '$baseUrl/api/pets/$petId/care-calendar',
-    ).replace(
+    final uri = Uri.parse('$baseUrl/api/pets/$petId/care-calendar').replace(
       queryParameters: {
         'starts_on': startsOn,
         'ends_on': endsOn,

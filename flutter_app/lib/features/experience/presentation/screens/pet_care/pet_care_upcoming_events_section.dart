@@ -8,7 +8,6 @@ import '../../../../../core/theme/app_color_tokens.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../care_item/care_item.dart';
 import '../../../../health_tracking/health_tracking.dart';
-import '../../../../pet_care/calendar/presentation/care_calendar_multi_pet_loader.dart';
 import '../../../../pet_care/pet_care.dart';
 import '../../../../pet_profile/pet_profile.dart';
 import 'package:pet_profile_app/core/widgets/async_state/labelled_progress.dart';
@@ -40,7 +39,8 @@ class _PetCareUpcomingEventsSectionState
   void _onModeChanged(CareHubViewMode next) {
     final previous = _mode;
     setState(() => _mode = next);
-    if (previous == CareHubViewMode.agenda && next == CareHubViewMode.calendar) {
+    if (previous == CareHubViewMode.agenda &&
+        next == CareHubViewMode.calendar) {
       final livePets = widget.pets.where((p) => !p.passedAway).toList();
       if (livePets.isEmpty) return;
       final scopeKey = careCalendarPetScopeKey(
@@ -58,7 +58,10 @@ class _PetCareUpcomingEventsSectionState
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final entriesAsync = ref.watch(healthEntriesNotifierProvider);
-    final petIds = widget.pets.where((p) => !p.passedAway).map((p) => p.id).toSet();
+    final petIds = widget.pets
+        .where((p) => !p.passedAway)
+        .map((p) => p.id)
+        .toSet();
     final entries = entriesAsync.valueOrNull
         ?.where((e) => petIds.contains(e.petId))
         .toList();
@@ -162,7 +165,8 @@ class _PetCareUpcomingEventsSectionState
         const SizedBox(height: 8),
         Text(l.careLoadError),
         TextButton(
-          onPressed: () => ref.read(healthEntriesNotifierProvider.notifier).refresh(),
+          onPressed: () =>
+              ref.read(healthEntriesNotifierProvider.notifier).refresh(),
           child: Text(l.retry),
         ),
       ],
