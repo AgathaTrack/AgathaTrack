@@ -254,10 +254,16 @@ export class PetDetailPage {
     }).toPass({ timeout: 45_000 });
   }
 
+  async expectTimelineLoaded(): Promise<void> {
+    await waitForFlutterRoutePattern(this.page, /\/pet\/.*\/timeline/, 30_000);
+    await refreshFlutterAccessibility(this.page);
+    await expectAppBarTitle(this.page, /Timeline|Chronologie/i);
+  }
+
   async openTimeline(): Promise<void> {
     await this.scrollUntilTimelineNavVisible();
     await this.timelineNavButton().first().click();
-    await refreshFlutterAccessibility(this.page);
+    await this.expectTimelineLoaded();
   }
 
   async expectLinkedVet(vetName: string): Promise<void> {

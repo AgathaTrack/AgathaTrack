@@ -246,7 +246,6 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
         await petDetail.expectLoaded('Poppy');
         await compact.expectNavTabSelected('care');
         await petDetail.openTimeline();
-        await waitForFlutterRoutePattern(page, /\/pet\/.*\/timeline/, 30_000);
         await compact.expectNavTabSelected('care');
         await page.goBack();
         await waitForFlutterRoutePattern(page, /\/pet\/[^/?]+(?:\?|$)/, 30_000);
