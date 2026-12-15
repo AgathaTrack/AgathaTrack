@@ -9,7 +9,7 @@ const { resolveOwnershipFromConfig } = require('./pipeline_authoritative_v2_conf
 const {
   findWorkerAuthority,
   findPendingWorkerLaunch,
-  isSupersededOrFailedDeliveryLaunch,
+  findIssuePendingLaunch,
 } = require('./pipeline_delivery_worker_evidence');
 const { classifyMergeCloseoutEligibility } = require('./pipeline_delivery_closeout_evidence');
 const { linksIssue } = require('./list_linked_prs');
@@ -258,26 +258,30 @@ function evaluateDeliveryEligibility(input) {
     role === 'babysit-worker' ? ['babysit'] : ['delivery', 'babysit', 'closeout', 'resume', 'aat-remediation'];
 
   const pendingPurposes = role === 'babysit-worker' ? ['babysit'] : ['delivery'];
-  const pending = findPendingWorkerLaunch({
-    comments: input.comments,
-    engineLogins: input.engineLogins,
-    pipelineAgentId: input.pipelineAgentId,
-    purposes: pendingPurposes,
-  });
-  if (
-    pending &&
-    ['implement', 'maintain-pr', 'merge'].includes(operation) &&
-    WORKER_ROLES.has(role)
-  ) {
-    return {
-      allowed: false,
-      exitCode: EXIT.launch_pending,
-      reason: 'launch-pending',
-      row: 'delivery.guard.launch-pending',
-      operation,
-      ownership: ownership.ownership,
-      stage: stageName,
-    };
+  const needsWorkerEvidence = requiresWorkerEvidence(operation, role);
+  if (needsWorkerEvidence && ['implement', 'maintain-pr', 'merge'].includes(operation)) {
+    const pending = findPendingWorkerLaunch({
+      comments: input.comments,
+      engineLogins: input.engineLogins,
+      pipelineAgentId: input.pipelineAgentId,
+      purposes: pendingPurposes,
+    });
+    const issuePending = findIssuePendingLaunch({
+      comments: input.comments,
+      engineLogins: input.engineLogins,
+      purposes: pendingPurposes,
+    });
+    if (pending || (!WORKER_ROLES.has(role) && issuePending)) {
+      return {
+        allowed: false,
+        exitCode: EXIT.launch_pending,
+        reason: 'launch-pending',
+        row: 'delivery.guard.launch-pending',
+        operation,
+        ownership: ownership.ownership,
+        stage: stageName,
+      };
+    }
   }
 
   if (stageGate === 'aat-only') {
@@ -300,20 +304,8 @@ function evaluateDeliveryEligibility(input) {
     }
   }
 
-  if (requiresWorkerEvidence(operation, role)) {
-    const authority = findWorkerAuthority({
-      comments: input.comments,
-      engineLogins: input.engineLogins,
-      pipelineAgentId: input.pipelineAgentId,
-      purposeAllow,
-    });
-    const records = require('../issue_pipeline_v2_launch').listLaunchRecords({
-      comments: input.comments,
-      engineLogins: input.engineLogins,
-    });
-    const authorityPurpose = role === 'babysit-worker' ? 'babysit' : 'delivery';
-    const latest = records.filter((r) => r.purpose === authorityPurpose).at(-1);
-    if (isSupersededOrFailedDeliveryLaunch(latest) && !authority) {
+  if (needsWorkerEvidence) {
+    if (!WORKER_ROLES.has(role) || !input.pipelineAgentId) {
       return {
         allowed: false,
         exitCode: EXIT.refused,
@@ -324,7 +316,13 @@ function evaluateDeliveryEligibility(input) {
         stage: stageName,
       };
     }
-    if (!authority && WORKER_ROLES.has(role)) {
+    const authority = findWorkerAuthority({
+      comments: input.comments,
+      engineLogins: input.engineLogins,
+      pipelineAgentId: input.pipelineAgentId,
+      purposeAllow,
+    });
+    if (!authority) {
       return {
         allowed: false,
         exitCode: EXIT.refused,

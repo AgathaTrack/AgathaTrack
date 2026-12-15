@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { evaluateDeliveryEligibility, EXIT } = require('./pipeline_delivery_eligibility');
 const { buildLaunchPending, buildLaunchRecord } = require('../issue_pipeline_v2_launch');
+const { buildAatLaunch, buildAatRelaunch } = require('../issue_pipeline_v2_acceptance');
 const { classifyMergeCloseoutEligibility } = require('./pipeline_delivery_closeout_evidence');
 
 const ENGINE = ['pawpet-engine'];
@@ -142,6 +143,162 @@ test('premature merge closeout refused without delivery launch before merge', ()
   });
   assert.equal(d.allowed, false);
   assert.equal(d.reason, 'premature-merge');
+});
+
+const baseV2 = {
+  authoritativeMode: 'on',
+  authoritativeModeReadable: true,
+  scopeLabel: '',
+  scopeReadable: true,
+  engineLogins: ENGINE,
+  stage: 'In progress',
+  comments: [],
+};
+
+function deliveryLaunchFor(agent, ms = Date.parse('2026-12-14T19:00:00Z')) {
+  return [
+    comment(
+      1,
+      ENGINE[0],
+      ms,
+      buildLaunchRecord({ runId: 'r1', agent, purpose: 'delivery' }),
+    ),
+  ];
+}
+
+test('A1–A3: unrecognised or unidentified role never passes merge/implement (review regression)', () => {
+  const comments = deliveryLaunchFor('claude-a');
+  for (const role of ['unidentified', 'anything']) {
+    const merge = evaluateDeliveryEligibility({
+      ...baseV2,
+      operation: 'merge',
+      role,
+      comments,
+    });
+    assert.equal(merge.allowed, false, `merge role=${role}`);
+    assert.equal(merge.reason, 'no-worker-authority');
+    const implement = evaluateDeliveryEligibility({
+      ...baseV2,
+      operation: 'implement',
+      role,
+      comments,
+    });
+    assert.equal(implement.allowed, false, `implement role=${role}`);
+  }
+  const wrongAgent = evaluateDeliveryEligibility({
+    ...baseV2,
+    operation: 'implement',
+    role: 'unidentified',
+    pipelineAgentId: 'cursor-a',
+    comments,
+  });
+  assert.equal(wrongAgent.allowed, false);
+});
+
+test('A4: delivery-worker without pipelineAgentId refused', () => {
+  const d = evaluateDeliveryEligibility({
+    ...baseV2,
+    operation: 'merge',
+    role: 'delivery-worker',
+    stage: 'Ready',
+    comments: deliveryLaunchFor('cursor-a'),
+  });
+  assert.equal(d.allowed, false);
+  assert.equal(d.reason, 'no-worker-authority');
+});
+
+test('B1: In Main implement requires aat-relaunch naming caller, not aat-launch alone', () => {
+  const sha = 'a'.repeat(40);
+  const comments = [
+    ...deliveryLaunchFor('claude-a'),
+    comment(
+      2,
+      ENGINE[0],
+      Date.parse('2026-12-14T19:30:00Z'),
+      buildAatLaunch({ mergeSha: sha, runId: 'r9', agent: 'claude-a' }),
+    ),
+  ];
+  const blocked = evaluateDeliveryEligibility({
+    ...baseV2,
+    operation: 'implement',
+    role: 'delivery-worker',
+    stage: 'In Main',
+    pipelineAgentId: 'claude-a',
+    comments,
+  });
+  assert.equal(blocked.allowed, false);
+  assert.equal(blocked.reason, 'in-main-without-remediation');
+  const commentsWithRelaunch = [
+    ...comments,
+    comment(
+      3,
+      ENGINE[0],
+      Date.parse('2026-12-14T20:00:00Z'),
+      buildAatRelaunch({ mergeSha: sha, agent: 'claude-a', reason: 'implementation' }),
+    ),
+  ];
+  const allowed = evaluateDeliveryEligibility({
+    ...baseV2,
+    operation: 'implement',
+    role: 'delivery-worker',
+    stage: 'In Main',
+    pipelineAgentId: 'claude-a',
+    comments: commentsWithRelaunch,
+  });
+  assert.equal(allowed.allowed, true);
+});
+
+test('superseded launch: earlier agent refused after newer launch for another agent', () => {
+  const t0 = Date.parse('2026-12-14T18:00:00Z');
+  const t1 = Date.parse('2026-12-14T19:00:00Z');
+  const comments = [
+    comment(1, ENGINE[0], t0, buildLaunchRecord({ runId: 'r1', agent: 'cursor-a', purpose: 'delivery' })),
+    comment(2, ENGINE[0], t1, buildLaunchRecord({ runId: 'r2', agent: 'cursor-b', purpose: 'delivery' })),
+  ];
+  const d = evaluateDeliveryEligibility({
+    ...baseV2,
+    operation: 'merge',
+    role: 'delivery-worker',
+    stage: 'Ready',
+    pipelineAgentId: 'cursor-a',
+    comments,
+  });
+  assert.equal(d.allowed, false);
+  assert.equal(d.reason, 'no-worker-authority');
+});
+
+test('v2:delivered after launch ends worker authority', () => {
+  const t0 = Date.parse('2026-12-14T18:00:00Z');
+  const t1 = Date.parse('2026-12-14T19:00:00Z');
+  const comments = [
+    comment(1, ENGINE[0], t0, buildLaunchRecord({ runId: 'r1', agent: 'cursor-a', purpose: 'delivery' })),
+    comment(2, ENGINE[0], t1, '<!-- v2:delivered pr=99 -->\nFinished.'),
+  ];
+  const d = evaluateDeliveryEligibility({
+    ...baseV2,
+    operation: 'merge',
+    role: 'delivery-worker',
+    stage: 'Ready',
+    pipelineAgentId: 'cursor-a',
+    comments,
+  });
+  assert.equal(d.allowed, false);
+  assert.equal(d.reason, 'no-worker-authority');
+});
+
+test('unidentified caller waits on issue-wide delivery launch-pending', () => {
+  const comments = [
+    comment(1, ENGINE[0], Date.parse('2026-12-14T19:00:00Z'), buildLaunchPending({ agent: 'claude-a' })),
+  ];
+  const d = evaluateDeliveryEligibility({
+    ...baseV2,
+    operation: 'implement',
+    role: 'unidentified',
+    stage: 'Ready',
+    comments,
+  });
+  assert.equal(d.allowed, false);
+  assert.equal(d.exitCode, EXIT.launch_pending);
 });
 
 test('local ISSUE_PIPELINE_V2=off does not downgrade authoritative on', () => {
