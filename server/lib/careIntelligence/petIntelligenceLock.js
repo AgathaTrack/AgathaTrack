@@ -108,30 +108,40 @@ export async function recordEvaluationSuccess(db, petId, family, { engineVersion
 }
 
 /**
- * Record a failed attempt. Must run on the pool, outside the evaluation transaction, so a
- * rollback cannot erase the failure. Never touches evaluated_at, so a failure cannot advance
- * freshness or hide an older success. Codes come only from EVALUATION_FAILURE_CODES; any other
- * value is stored as 'unknown'.
+ * Record a failed attempt. Runs on the pool in its own short transaction under the same
+ * per-pet advisory lock as the writer, so it serialises with successful writers. It never
+ * touches evaluated_at, and it only updates a row whose last success is older than this attempt,
+ * so a late failure cannot overwrite metadata from a newer success.
+ * Codes come only from EVALUATION_FAILURE_CODES; any other value is stored as 'unknown'.
  * @param {import('pg').Pool} pool
  * @param {string} petId
  * @param {string} family
  * @param {string} code
+ * @param {{ attemptStartedAt: Date }} opts time the failed attempt began
  */
-export async function recordEvaluationFailure(pool, petId, family, code) {
+export async function recordEvaluationFailure(pool, petId, family, code, { attemptStartedAt }) {
   const isPool = typeof pool.connect === 'function' && typeof pool.totalCount === 'number';
   if (!isPool) {
     throw new Error('recordEvaluationFailure requires the pool, not a transaction client');
   }
+  if (!(attemptStartedAt instanceof Date) || Number.isNaN(attemptStartedAt.getTime())) {
+    throw new Error('recordEvaluationFailure requires attemptStartedAt');
+  }
   const safeCode = EVALUATION_FAILURE_CODES.includes(code) ? code : 'unknown';
-  await pool.query(
-    `INSERT INTO intelligence_evaluations
-       (pet_id, rule_family, last_attempt_at, last_failure_at, last_error, attempts)
-     VALUES ($1, $2, NOW(), NOW(), $3, 1)
-     ON CONFLICT (pet_id, rule_family) DO UPDATE SET
-       last_attempt_at = NOW(),
-       last_failure_at = NOW(),
-       last_error = EXCLUDED.last_error,
-       attempts = intelligence_evaluations.attempts + 1`,
-    [petId, family, safeCode],
-  );
+  await withTransaction(pool, async (client) => {
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [petIntelligenceAdvisoryKey(petId)]);
+    await client.query(
+      `INSERT INTO intelligence_evaluations
+         (pet_id, rule_family, last_attempt_at, last_failure_at, last_error, attempts)
+       VALUES ($1, $2, NOW(), NOW(), $3, 1)
+       ON CONFLICT (pet_id, rule_family) DO UPDATE SET
+         last_attempt_at = NOW(),
+         last_failure_at = NOW(),
+         last_error = EXCLUDED.last_error,
+         attempts = intelligence_evaluations.attempts + 1
+       WHERE intelligence_evaluations.evaluated_at IS NULL
+          OR intelligence_evaluations.evaluated_at < $4`,
+      [petId, family, safeCode, attemptStartedAt],
+    );
+  });
 }
