@@ -13,6 +13,7 @@ const {
   parseLinkedIssues,
   isPlanControlIssue,
   ownedByV2Engine,
+  acceptsLegacyMergeUatTracking,
   ioOr,
   resolveLinkedReferences,
   logReferenceOutcome,
@@ -69,12 +70,6 @@ async function handleMergedPr({
   }
 
   const issueNumbers = references.filter((ref) => ref.kind === REFERENCE_KIND.ISSUE).map((ref) => ref.number);
-  const queueResult = await syncEnqueueAfterMergeSafe({
-    mergeSha,
-    prNumber,
-    enqueuedBy: enqueuedByFor(prNumber, issueNumbers),
-    token,
-  });
 
   const outcomeByNumber = new Map(
     references.filter((ref) => ref.kind !== REFERENCE_KIND.ISSUE).map((ref) => [
@@ -84,6 +79,12 @@ async function handleMergedPr({
   );
 
   if (references.length === 0) {
+    const queueResult = await syncEnqueueAfterMergeSafe({
+      mergeSha,
+      prNumber,
+      enqueuedBy: enqueuedByFor(prNumber, []),
+      token,
+    });
     console.log(
       `PR #${prNumber} has no linked issues — UAT queue enqueue ${queueResult.skipped ? 'skipped' : 'done'}.`,
     );
@@ -94,17 +95,45 @@ async function handleMergedPr({
   const expectedTag = `uat-YYMMDD-${Number(prNumber)}`;
   const results = [];
   const candidates = [];
-  for (const issueNumber of issueNumbers) {
-    const issue = await api.fetchIssue(owner, repo, issueNumber, token);
-    if (ownedByV2Engine(issue)) {
-      results.push({ issueNumber, expectedTag, status: 'skipped-v2-owned', outcome: 'reference_ineligible' });
-      outcomeByNumber.set(issueNumber, 'reference_ineligible');
-      logReferenceOutcome({ source: 'merge', prNumber, number: issueNumber, outcome: 'reference_ineligible', reason: 'owned by the v2 engine; the merge handler leaves it alone' });
-      console.log(`Issue #${issueNumber}: owned by the v2 engine, merge handler leaves it alone`);
-      continue;
+  try {
+    for (const issueNumber of issueNumbers) {
+      const issue = await api.fetchIssue(owner, repo, issueNumber, token);
+      if (ownedByV2Engine(issue)) {
+        results.push({ issueNumber, expectedTag, status: 'skipped-v2-owned', outcome: 'reference_ineligible' });
+        outcomeByNumber.set(issueNumber, 'reference_ineligible');
+        logReferenceOutcome({ source: 'merge', prNumber, number: issueNumber, outcome: 'reference_ineligible', reason: 'owned by the v2 engine; the merge handler leaves it alone' });
+        console.log(`Issue #${issueNumber}: owned by the v2 engine, merge handler leaves it alone`);
+        continue;
+      }
+      if (!acceptsLegacyMergeUatTracking(issue)) {
+        results.push({ issueNumber, expectedTag, status: 'skipped-deferred-debt', outcome: 'reference_ineligible' });
+        outcomeByNumber.set(issueNumber, 'reference_ineligible');
+        logReferenceOutcome({
+          source: 'merge',
+          prNumber,
+          number: issueNumber,
+          outcome: 'reference_ineligible',
+          reason: 'deferred debt issue without a Delivery plan; contextual Refs only',
+        });
+        console.log(`Issue #${issueNumber}: deferred debt without Delivery plan — merge handler leaves it alone`);
+        continue;
+      }
+      candidates.push({ issueNumber, issue });
     }
-    candidates.push({ issueNumber, issue });
+  } catch (error) {
+    await syncEnqueueAfterMergeSafe({ mergeSha, prNumber, enqueuedBy: enqueuedByFor(prNumber, []), token });
+    throw error;
   }
+
+  const queueResult = await syncEnqueueAfterMergeSafe({
+    mergeSha,
+    prNumber,
+    enqueuedBy: enqueuedByFor(
+      prNumber,
+      candidates.map((entry) => entry.issueNumber),
+    ),
+    token,
+  });
 
   if (candidates.length === 0) {
     return {
