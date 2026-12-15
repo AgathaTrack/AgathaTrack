@@ -27,7 +27,7 @@ deploy-uat smoke failed on "Warm up UAT auth before live smoke"
   ├─ Stuck on #/landing 120s after UI signup
   │    └─ Same root cause — Flutter signup API still WAF-blocked; do not add curl/Node retries
   ├─ promote-uat skipped (promote_tag_skipped / head_entry_failed)
-  │    └─ See [Queue stuck](#queue-stuck-promote-or-deploy-skipped) below
+  │    └─ See [Promote or deploy did not run](#promote-or-deploy-did-not-run) below
   └─ uat-coordinator-dispatch succeeded but no agent launched
        ├─ infra_failed head? → Expected skip (infra_only_failure_no_hold)
        └─ failed head + no <!-- uat-coordinator-run -->? → Check launch-cursor-agent require guard (#346)
