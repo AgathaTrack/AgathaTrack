@@ -590,7 +590,7 @@ Implementation (B-2 onward) starts only after PR A (#3047) has merged and this d
 | D6 | Shadow-to-enforcement acceptance criteria | Approved: §6.8 including the final-amendment regression cases (§7). N set in comment `7719654497`: at least 5 live runs for engine delivery and 3 for every other route in §3 within the shadow window. A route below its count stays in shadow on its own; the other routes may move to enforcement |
 | D7 | Engine-only Project fields: `Run authority` per issue and `Pipeline binding` per PR | Approved |
 | D8 | One exclusive grant per issue, no concurrent or delegated authority | Approved |
-| D9 | Disguised standalone agent PRs (R5) | Approved as a **temporary exception only**; PR C must resolve it (owner authorisation or standalone task grants) |
+| D9 | Disguised standalone agent PRs (R5) | PR C must distinguish disguised pipeline work from legitimate standalone PRs (owner authorisation or standalone task grants). Authorized standalone PRs follow the default [babysit-plus route](../autonomous-pr-policy.md#driver-routing) |
 
 ## 10. Phase 2 discovery (before B-3)
 
