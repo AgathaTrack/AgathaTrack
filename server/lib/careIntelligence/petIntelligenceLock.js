@@ -34,3 +34,107 @@ export async function runWithLockedPet(pool, petId, fn) {
     return { pet, result };
   });
 }
+/**
+ * Lock key for the per-pet intelligence writer. Acquired BEFORE any family or
+ * pet/domain row lock (01C FR-01 order: advisory ci:<pet> → sorted families → rows).
+ * @param {string} petId
+ */
+export function petIntelligenceAdvisoryKey(petId) {
+  return `ci:${petId}`;
+}
+
+/**
+ * Shared transactional writer for system-derived intelligence state (01C).
+ *
+ * - Pool input: checks out one client, BEGIN, takes advisory lock, takes the pet row
+ *   lock, rereads the pet, runs fn(client, pet), COMMIT (ROLLBACK on error), release.
+ * - Checked-out client input: the caller already owns the transaction. No nested
+ *   BEGIN is issued; the same lock order is applied inside it.
+ *
+ * Callers must not acquire the pet row lock before calling this helper, because the
+ * advisory lock must come first. Migrating existing row-lock-first callers is tracked
+ * in the 01C PR body.
+ *
+ * @template T
+ * @param {import('pg').Pool | import('pg').PoolClient} db
+ * @param {string} petId
+ * @param {(client: import('pg').PoolClient, pet: Record<string, unknown>) => Promise<T>} fn
+ * @returns {Promise<{ pet: Record<string, unknown> | null, result: T | null }>}
+ */
+export async function withPetIntelligenceWriter(db, petId, fn) {
+  const isPool = typeof db.connect === 'function' && typeof db.totalCount === 'number';
+  if (!isPool) {
+    return runLockedPetWriter(db, petId, fn);
+  }
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const out = await runLockedPetWriter(client, petId, fn);
+    await client.query('COMMIT');
+    return out;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+async function runLockedPetWriter(client, petId, fn) {
+  await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [petIntelligenceAdvisoryKey(petId)]);
+  const pet = await lockPetRowForIntelligence(client, petId);
+  if (!pet) {
+    return { pet: null, result: null };
+  }
+  const result = await fn(client, pet);
+  return { pet, result };
+}
+
+const FAILURE_CODE = /^[a-z_]{1,64}$/;
+
+/**
+ * Record a successful evaluation for one family. Only success advances evaluated_at.
+ * @param {import('pg').PoolClient} db
+ * @param {string} petId
+ * @param {string} family
+ * @param {{ engineVersion: string, outcomeDigest: string }} meta
+ */
+export async function recordEvaluationSuccess(db, petId, family, { engineVersion, outcomeDigest }) {
+  await db.query(
+    `INSERT INTO intelligence_evaluations
+       (pet_id, rule_family, evaluated_at, engine_version, outcome_digest, last_attempt_at, last_error, attempts)
+     VALUES ($1, $2, NOW(), $3, $4, NOW(), NULL, 0)
+     ON CONFLICT (pet_id, rule_family) DO UPDATE SET
+       evaluated_at = NOW(),
+       engine_version = EXCLUDED.engine_version,
+       outcome_digest = EXCLUDED.outcome_digest,
+       last_attempt_at = NOW(),
+       last_error = NULL,
+       attempts = 0`,
+    [petId, family, engineVersion, outcomeDigest],
+  );
+}
+
+/**
+ * Record a failed attempt outside the rolled-back transaction. Never touches evaluated_at,
+ * so a failure cannot advance freshness or hide an older success. The code is an allow-listed
+ * snake_case token (no payloads, no health data).
+ * @param {import('pg').Pool | import('pg').PoolClient} db
+ * @param {string} petId
+ * @param {string} family
+ * @param {string} code
+ */
+export async function recordEvaluationFailure(db, petId, family, code) {
+  const safeCode = FAILURE_CODE.test(code) ? code : 'unknown';
+  await db.query(
+    `INSERT INTO intelligence_evaluations
+       (pet_id, rule_family, last_attempt_at, last_failure_at, last_error, attempts)
+     VALUES ($1, $2, NOW(), NOW(), $3, 1)
+     ON CONFLICT (pet_id, rule_family) DO UPDATE SET
+       last_attempt_at = NOW(),
+       last_failure_at = NOW(),
+       last_error = EXCLUDED.last_error,
+       attempts = intelligence_evaluations.attempts + 1`,
+    [petId, family, safeCode],
+  );
+}
