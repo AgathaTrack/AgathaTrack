@@ -21,16 +21,10 @@
  *   4 — integration head conflicts with its base; resolve on the release, do not rebase
  * --ci-state exit codes: 0 green, 1 red, 2 pending, 3 error.
  */
+import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-const require = createRequire(import.meta.url);
-const {
-  primaryRefsIssue,
-  runPipelineDeliveryGuardSync,
-  mapGuardExitToMergeBlock,
-} = require('./lib/babysit_pipeline_delivery_guard_lib.js');
 import {
   DEFAULT_BASE_HOT_MINUTES,
   DEFAULT_LEASE_STALE_MINUTES,
@@ -55,7 +49,27 @@ import {
   summarizeCiRollup,
 } from './lib/babysit_merge_recheck_lib.js';
 
+const require = createRequire(import.meta.url);
+
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+/** Primary linked issue from PR prose (Refs/Fixes/…); kept local to avoid heavy lib graph on plain recheck. */
+function primaryRefsIssue(pr) {
+  const pattern = /\b(?:fixes|closes|resolves|refs)\s+#(\d+)\b/gi;
+  const numbers = new Set();
+  for (const text of [pr?.body, pr?.title].filter(Boolean)) {
+    pattern.lastIndex = 0;
+    let match;
+    while ((match = pattern.exec(String(text))) !== null) {
+      const n = Number(match[1]);
+      if (Number.isInteger(n) && n > 0) {
+        numbers.add(n);
+      }
+    }
+  }
+  const sorted = [...numbers].sort((a, b) => a - b);
+  return sorted.length > 0 ? sorted[0] : null;
+}
 
 /** Bounded re-reads after a claim POST before the claim is judged unconfirmed. */
 const CONFIRM_ATTEMPTS = Math.max(1, Number(process.env.MERGE_PREFLIGHT_CONFIRM_ATTEMPTS || 3));
@@ -602,6 +616,10 @@ function runRecheck(opts) {
   ]);
   const issueNumber = primaryRefsIssue(pr);
   if (issueNumber != null) {
+    const {
+      runPipelineDeliveryGuardSync,
+      mapGuardExitToMergeBlock,
+    } = require('./lib/babysit_pipeline_delivery_guard_lib.js');
     const guardRun = runPipelineDeliveryGuardSync({
       operation: 'merge',
       issueNumber,
