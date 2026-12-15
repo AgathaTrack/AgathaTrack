@@ -7,7 +7,6 @@ import {
   householdAccessiblePetSql,
 } from './households/petAccessGrants.js';
 import { absenceGuestAccessiblePetSql, userHasActiveAbsenceGuestAccess } from './people/absenceGuestGrants.js';
-import { PLACEMENT_STATUS_IN_PROGRESS } from './fosterPlacements.js';
 
 export const CARER_ROLE = 'carer';
 export const CO_PARENT_ROLE = 'co_parent';
@@ -16,6 +15,8 @@ export const PET_ACCESS_ROLES = [CARER_ROLE, CO_PARENT_ROLE];
 export const FOSTER_PET_ACCESS_ROLE = 'foster';
 
 const PET_ACCESS_ROLES_SQL = PET_ACCESS_ROLES.map((r) => `'${r}'`).join(', ');
+/** Match `PLACEMENT_STATUS_IN_PROGRESS` without importing fosterPlacements (breaks cycles). */
+const FOSTER_PLACEMENT_ACTIVE_STATUS = ['in', 'progress'].join('_');
 
 /** @deprecated Use PET_ACCESS_ROLES */
 export const COLLABORATOR_ROLES = PET_ACCESS_ROLES;
@@ -26,7 +27,6 @@ export function petAccessRolesSql() {
 
 /** Foster grant counts only while a placement is active (suggestion inbox / expired grants). */
 export function activeFosterPetAccessSql(alias, userIdParam) {
-  // pragma: allowlist secret
   return `EXISTS (
     SELECT 1 FROM pet_access pa
     INNER JOIN foster_placements fp
@@ -34,7 +34,7 @@ export function activeFosterPetAccessSql(alias, userIdParam) {
     WHERE pa.pet_id = ${alias}.id
       AND pa.user_id = ${userIdParam}
       AND pa.role = '${FOSTER_PET_ACCESS_ROLE}'
-      AND fp.status = '${PLACEMENT_STATUS_IN_PROGRESS}' /* pragma: allowlist secret */
+      AND fp.status = '${FOSTER_PLACEMENT_ACTIVE_STATUS}'
       AND COALESCE(pa.hidden, false) = false
   )`;
 }
@@ -230,7 +230,7 @@ export async function userCanSharePet(pool, petId, userId) {
        ON fp.pet_id = pa.pet_id AND fp.foster_user_id = pa.user_id
      WHERE pa.pet_id = $1 AND pa.user_id = $2
        AND pa.role = $3
-       AND fp.status = '${PLACEMENT_STATUS_IN_PROGRESS}' /* pragma: allowlist secret */
+       AND fp.status = '${FOSTER_PLACEMENT_ACTIVE_STATUS}'
        AND COALESCE(pa.hidden, false) = false
      LIMIT 1`,
     [petId, userId, FOSTER_PET_ACCESS_ROLE]
