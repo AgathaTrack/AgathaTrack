@@ -381,3 +381,72 @@ test('ensureRepoLabels calls ensureLabel per spec', async () => {
   assert.equal(result.ok, true);
   assert.deepEqual(result.labels, ['busy']);
 });
+function forceCloseoutFixture({ dod = '- [x] shipped' } = {}) {
+  const R = '/repos/AgathaTrack/AgathaTrack';
+  const posted = [];
+  const fake = createFakeFetch({
+    'GET /user': { body: { login: 'KanopeeKa' } },
+    [`GET ${R}/pulls/9`]: {
+      body: { number: 9, merged: true, state: 'closed', body: 'Refs #5', title: 'd', base: { ref: 'main' } },
+    },
+    [`GET ${R}/pulls?per_page=100&state=open`]: { body: [] },
+    [`DELETE ${R}/issues/5/labels/busy`]: { status: 204, body: null },
+    [`DELETE ${R}/issues/5/labels/queued`]: { status: 204, body: null },
+  });
+  const args = {
+    issueNumber: 5,
+    prNumber: 9,
+    force: true,
+    reason: 'owner close-out after merge',
+    client: createGitHubClient({ repo: 'AgathaTrack/AgathaTrack', token: 't', fetchImpl: fake }),
+    listComments: async () => [],
+    factsLoader: async () => ({
+      issue: { assignees: [], labels: ['busy'] },
+      labels: ['busy'],
+      stage: 'In progress',
+      blocked: '',
+      manualOnly: false,
+      humanHold: false,
+      busy: true,
+      body: `Method: PR\n\n## Definition of Done\n${dod}`,
+      assignees: [],
+    }),
+    postComment: async (_n, body) => {
+      posted.push(body);
+      return { ok: true, issueNumber: 5 };
+    },
+  };
+  return { args, posted };
+}
+
+test('finish-work --force posts the override marker before v2:delivered', async () => {
+  const { args, posted } = forceCloseoutFixture();
+  const result = await finishWork(args);
+  assert.equal(result.ok, true);
+  assert.equal(posted.length, 2);
+  assert.equal(posted[0], buildForceOverrideComment('owner close-out after merge'));
+  assert.match(posted[1], /^<!-- v2:delivered pr=9 -->/);
+});
+
+test('finish-work --force --dry-run posts nothing and reports the override marker', async () => {
+  const { args, posted } = forceCloseoutFixture();
+  const plan = await finishWork({ ...args, dryRun: true });
+  assert.equal(plan.dryRun, true);
+  assert.equal(plan.wouldPostForceComment, buildForceOverrideComment('owner close-out after merge'));
+  assert.deepEqual(posted, []);
+});
+
+test('finish-work --force posts no override marker when close-out is refused', async () => {
+  const { args, posted } = forceCloseoutFixture({ dod: '- [ ] shipped' });
+  const result = await finishWork(args);
+  assert.equal(result.refused, true);
+  assert.deepEqual(posted, []);
+});
+
+test('finish-work --force without --reason is refused before any read', async () => {
+  const { args, posted } = forceCloseoutFixture();
+  const result = await finishWork({ ...args, reason: '  ' });
+  assert.equal(result.refused, true);
+  assert.match(result.reason || result.message || JSON.stringify(result), /--force requires --reason/);
+  assert.deepEqual(posted, []);
+});

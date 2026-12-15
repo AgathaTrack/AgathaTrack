@@ -13,6 +13,7 @@ const FINISH_WORK_FLAGS = new Set([
   'body',
   'body-file',
   'dry-run',
+  'force',
 ]);
 
 const RELEASE_WORK_FLAGS = new Set(['issue', 'reason', 'by', 'body', 'body-file', 'dry-run']);
@@ -50,7 +51,7 @@ function parseCloseoutArgv(argv, command) {
       errors.push(`unknown flag: --${key}`);
       continue;
     }
-    if (key === 'no-work') {
+    if (key === 'no-work' || key === 'force') {
       flags[key] = true;
       continue;
     }
@@ -112,6 +113,7 @@ function validateFinishWorkArgv(argv) {
     by: flags.by != null ? String(flags.by) : null,
     body,
     dryRun: parseBooleanFlag(flags['dry-run']),
+    force: parseBooleanFlag(flags.force),
     flags,
   };
 }
