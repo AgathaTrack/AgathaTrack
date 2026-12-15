@@ -102,6 +102,7 @@ jobs:
             scripts/lib/execute_plan_github.js
             scripts/lib/ccr_gh_shim_lib.js
             scripts/lib/main_ancestry.js
+            scripts/lib/github_pulls_strict.js
           sparse-checkout-cone-mode: false
 
       - name: Validate UAT tag format
