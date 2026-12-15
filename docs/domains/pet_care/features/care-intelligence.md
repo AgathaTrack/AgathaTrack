@@ -5,7 +5,7 @@ audience: both
 domain: pet_care
 feature_id: care_intelligence
 status: active
-last_updated: 2026-12-14
+last_updated: 2026-12-15
 related_prs: [1875, 1888, 1889]
 ---
 
@@ -402,6 +402,9 @@ See [care-item-evolution.md](./care-item-evolution.md). DATA_MAP updated in rele
 | CARE-INTELLIGENCE-D-021 | Vet visit complete does not bulk-complete linked occurrences (was ACJ-D-007) | AC-FB-02 | Live | 2026-10-13 | PR-14 |
 | CARE-INTELLIGENCE-D-022 | Release pre-UAT failure remediated via #1888 (was ACJ-D-008) | Pre-UAT run #704 red on `7a6ea79`; first green pre-UAT #705 on `895977c` | Live | 2026-10-14 | #1888 |
 | CARE-INTELLIGENCE-D-023 | Compact contextual card actions invalidate via `ProviderContainer` | Collapsed sections dispose cards while async respond/dismiss runs; container invalidation keeps lists fresh | Live | 2026-12-13 | #2996 |
+| CARE-INTELLIGENCE-D-024 | V2 shared decision authority (OD-1) | Owner, co-parent, household full access (per authority contract), and active foster when foster authority permits may record **shared** intelligence decisions; care logging alone does not. Personal hide/dismiss for anyone who may legitimately see the intelligence. Owner approval [#3022 (comment)](https://github.com/AgathaTrack/AgathaTrack/issues/3022#issuecomment-7718153239). | Live | 2026-12-15 | #3037 |
+| CARE-INTELLIGENCE-D-025 | V2 legacy feedback migration (OD-2) | Adopt planned `intelligence_feedback` personal store and §13.3 migration (`legacy_shared_suppression`); keep ambiguous historical shared suppression conservative. Owner approval [#3022 (comment)](https://github.com/AgathaTrack/AgathaTrack/issues/3022#issuecomment-7718153239). | Live | 2026-12-15 | #3037 |
+| CARE-INTELLIGENCE-D-026 | V2 HF-1 inbox authority fast-track (OD-3) | Enforce current-access on suggestion evidence and actions (NFR-6); deliver via #3020. Owner approval [#3022 (comment)](https://github.com/AgathaTrack/AgathaTrack/issues/3022#issuecomment-7718153239). | Live | 2026-12-15 | #3037 |
 
 ## Care Intelligence V2 Phase 1 (planned — #3022 / #3019)
 
@@ -422,9 +425,9 @@ Nine existing evaluator families are registered in `server/lib/careIntelligence/
 | Locks | FR-01: `ci:<pet>` then sorted family keys |
 | Rollback | FR-03: evaluator/projection flag-controlled; contract semantics monotonic once activated |
 
-### Owner decisions (pending before merge)
+### Owner decisions (recorded — 01A)
 
-OD-1, OD-2, OD-3 (authorization, legacy migration, inbox authority) require **explicit owner approval** before canonical **Live** decision rows and before the 01A PR merges. Reviewer recommendations: plan §13.5.
+OD-1, OD-2, OD-3 approved by owner on [#3022](https://github.com/AgathaTrack/AgathaTrack/issues/3022#issuecomment-7718153239) (plan §13.5). Canonical rows: **CARE-INTELLIGENCE-D-024** (authority), **D-025** (migration), **D-026** (HF-1 fast-track).
 
 ### Planned requirements (child ownership)
 
