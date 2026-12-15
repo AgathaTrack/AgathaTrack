@@ -17,7 +17,7 @@ Living metrics for Agatha Track quality. Update when CI or test counts change ma
 ## Live metrics
 
 <!-- scorecard-metrics:begin -->
-**Auto-generated block** — refresh with `node scripts/quality/generate-scorecard-metrics.mjs --write-scorecard` (2026-12-14).
+**Auto-generated block** — refresh with `node scripts/quality/generate-scorecard-metrics.mjs --write-scorecard` (2026-12-15).
 
 | Metric | Value | Enforced by |
 |--------|------:|-------------|
@@ -25,10 +25,10 @@ Living metrics for Agatha Track quality. Update when CI or test counts change ma
 | Flutter frozen / excluded tests | 0 / 2 | frozen-domains manifest |
 | Flutter unowned tests | 0 | `flutter-shards.mjs check` |
 | Flutter integration flows | 1 | `flutter-integration` job |
-| Jest (active / frozen) | 335 / 9 | `jest.config.active.cjs` |
-| Playwright (active / frozen) | 45 / 0 | `shard-files.mjs` + frozen list |
-| BDD active scenarios | 259 (16 frozen excluded) | `check_bdd_coverage.js` |
-| BDD mapped (active) | 86.9% (225/259) | gate **176/259 (68%)** |
+| Jest (active / frozen) | 336 / 9 | `jest.config.active.cjs` |
+| Playwright (active / frozen) | 46 / 0 | `shard-files.mjs` + frozen list |
+| BDD active scenarios | 264 (16 frozen excluded) | `check_bdd_coverage.js` |
+| BDD mapped (active) | 87.1% (230/264) | gate **179/264 (68%)** |
 | BDD title drift (active) | 0 | `generate-scorecard-metrics.mjs --check` |
 | BDD uncovered (active) | 34 | informational |
 | Pre-UAT shard orphans | 0 | `validate-shard-manifest.mjs` |
