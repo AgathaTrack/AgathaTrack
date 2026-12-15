@@ -51,6 +51,7 @@ function buildRunTask({
   mergeSha,
   mergeDir,
   mergedPrNumbers,
+  openPrNumbers,
   scopeRelaunchSha,
   relaunchReason,
 }) {
@@ -62,6 +63,17 @@ function buildRunTask({
 
   if (stage === 'babysit') {
     task = METHOD_PROMPTS.PR;
+    // A babysit run is aimed at the open PR(s) that triggered it, so an acceptance or other issue-level
+    // state never turns it into a new delivery (#3046 was missed this way: no PR in the run's task).
+    const open = Array.isArray(openPrNumbers) ? openPrNumbers : [];
+    if (open.length) {
+      task = [
+        task,
+        `Babysit target: open PR ${open.map((n) => `#${n}`).join(', ')} into \`main\` for this issue. ` +
+          'Run `/babysit-plus` on each of them through squash merge. Do not open a new PR or a second delivery for this issue, ' +
+          'and do not stop at "delivery already complete" while one of these PRs is open.',
+      ].join('\n\n');
+    }
   } else if (stage && DOORBELL_STAGES.has(stage)) {
     if (stage === 'acceptance') {
       if (!MERGE_SHA.test(String(mergeSha || ''))) {

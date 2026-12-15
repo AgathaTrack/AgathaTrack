@@ -55,6 +55,7 @@ function buildClaudePipelineExtra({
   mergeDir,
   purpose,
   mergedPrNumbers,
+  openPrNumbers,
   scopeRelaunchSha,
   relaunchReason,
 }) {
@@ -67,6 +68,7 @@ function buildClaudePipelineExtra({
     mergeDir,
     purpose,
     mergedPrNumbers,
+    openPrNumbers,
     scopeRelaunchSha: scopeRelaunchSha || undefined,
     relaunchReason: relaunchReason || undefined,
   });
@@ -114,6 +116,18 @@ async function main() {
       .filter((pr) => pr.merged && pr.base === 'main')
       .map((pr) => pr.number);
   }
+  let openPrNumbers;
+  if (stage === 'babysit') {
+    try {
+      const comments = await listIssueComments({ owner, repo, issueNumber, token });
+      const linked = await listLinkedPrs({ owner, repo, issueNumber, token, comments });
+      openPrNumbers = (linked.prs || linked)
+        .filter((pr) => pr.state === 'open' && pr.base === 'main')
+        .map((pr) => pr.number);
+    } catch (error) {
+      console.log(`::warning::could not list open linked PRs for babysit: ${error?.message || error}`);
+    }
+  }
   const extra = buildClaudePipelineExtra({
     stage,
     method,
@@ -123,6 +137,7 @@ async function main() {
     mergeDir,
     purpose,
     mergedPrNumbers,
+    openPrNumbers,
     scopeRelaunchSha,
     relaunchReason,
   });
