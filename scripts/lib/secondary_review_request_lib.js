@@ -136,10 +136,6 @@ function buildCodexTriggerComment(headSha, config) {
   return `${phrase}\n\n${CODEX_REQUEST_MARKER}\n<!-- head:${String(headSha).toLowerCase()} -->`;
 }
 
-function countCodexRequestRounds(markerStatesForPr) {
-  return (markerStatesForPr || []).filter((s) => s?.state === STATES.CODEX_REQUESTED).length;
-}
-
 function findProviderSignal(issueComments, headSha) {
   const head = String(headSha || '').toLowerCase();
   if (!hasCodexTriggerForHead(issueComments, headSha)) return null;

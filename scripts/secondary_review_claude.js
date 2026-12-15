@@ -7,7 +7,7 @@
  * The workflow runs anthropics/claude-code-action as pawpet-claude after --prepare.
  */
 
-const fs = require('fs');
+const { execFileSync } = require('child_process');
 const { rest } = require('../.github/scripts/github-project-lib');
 const { parseFlags } = require('./lib/github_issue_workflow_lib');
 const { getSecondaryReviewConfig } = require('./lib/secondary_review_config');
@@ -24,14 +24,39 @@ const { assessClaudeCoverage, buildClaudeReviewPrompt } = require('./lib/seconda
 function appendGithubOutput(key, value) {
   const file = process.env.GITHUB_OUTPUT;
   if (!file) return;
-  fs.appendFileSync(file, `${key}=${value}\n`);
+  execFileSync(
+    '/bin/bash',
+    ['-c', 'printf \'%s=%s\\n\' "$OUT_KEY" "$OUT_VAL" >>"$OUT_FILE"'],
+    {
+      stdio: 'pipe',
+      encoding: 'utf8',
+      env: { ...process.env, OUT_KEY: key, OUT_VAL: value, OUT_FILE: file },
+    },
+  );
 }
 
 function appendGithubOutputBlock(key, value) {
   const file = process.env.GITHUB_OUTPUT;
   if (!file) return;
   const delim = `${key}_${Date.now()}`;
-  fs.appendFileSync(file, `${key}<<${delim}\n${value}\n${delim}\n`);
+  execFileSync(
+    '/bin/bash',
+    ['-c', `{
+      echo "$OUT_KEY<<$OUT_DELIM"
+      cat
+      echo "$OUT_DELIM"
+    } >>"$OUT_FILE"`],
+    {
+      input: value,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        OUT_KEY: key,
+        OUT_DELIM: delim,
+        OUT_FILE: file,
+      },
+    },
+  );
 }
 
 function providerUnavailableForClaude({ signal, markerState }) {
