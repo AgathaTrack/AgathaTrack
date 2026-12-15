@@ -452,6 +452,7 @@ See [care-item-evolution.md](./care-item-evolution.md). DATA_MAP updated in rele
 | CARE-INTELLIGENCE-D-024 | V2 shared decision authority (OD-1) | Owner, co-parent, household full access (per authority contract), and active foster when foster authority permits may record **shared** intelligence decisions; care logging alone does not. Personal hide/dismiss for anyone who may legitimately see the intelligence. Owner approval [#3022 (comment)](https://github.com/AgathaTrack/AgathaTrack/issues/3022#issuecomment-7718153239). | Live | 2026-12-15 | #3037 |
 | CARE-INTELLIGENCE-D-025 | V2 legacy feedback migration (OD-2) | Adopt planned `intelligence_feedback` personal store and §13.3 migration (`legacy_shared_suppression`); keep ambiguous historical shared suppression conservative. Owner approval [#3022 (comment)](https://github.com/AgathaTrack/AgathaTrack/issues/3022#issuecomment-7718153239). | Live | 2026-12-15 | #3037 |
 | CARE-INTELLIGENCE-D-026 | V2 HF-1 inbox authority fast-track (OD-3) | Enforce current-access on suggestion evidence and actions (NFR-6); deliver via #3020. Owner approval [#3022 (comment)](https://github.com/AgathaTrack/AgathaTrack/issues/3022#issuecomment-7718153239). | Live | 2026-12-15 | #3037 |
+| CARE-INTELLIGENCE-D-027 | V2 per-family freshness TTLs (R-033) | `P1D` rhythm, scheduled (S1/S2) and welfare; `PT6H` weight safeguard; no regression before 01I triggers (source written after `evaluated_at` = stale). Owner approval [#3054 (comment)](https://github.com/AgathaTrack/AgathaTrack/pull/3054#issuecomment-7719224528). | Live | 2026-12-15 | #3054 |
 
 ## Care Intelligence V2 Phase 1 (planned — #3022 / #3019)
 
@@ -498,7 +499,7 @@ OD-1, OD-2, OD-3 approved by owner on [#3022](https://github.com/AgathaTrack/Aga
 - "Active placement" uses the same predicate as `userCanSharePet` (foster `pet_access` row joined to an active `foster_placements` row).
 - Today every shared decision is gated by `HEALTH_EDIT`, which also admits carers, can-log-care members and active absence guests (NF-15). HF-1 (#3020) narrows the inbox path; 01D (#3025) applies the matrix everywhere.
 
-### Freshness guarantees (R-033)
+### Freshness guarantees (R-033; D-027)
 
 | Family | Rules | TTL | Evaluated today | Guarantee once live |
 |--------|-------|-----|-----------------|---------------------|

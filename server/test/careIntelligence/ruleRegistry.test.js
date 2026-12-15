@@ -63,10 +63,21 @@ describe('care intelligence rule registry (01A inventory)', () => {
   });
 
   test('every rule has an approved freshness TTL (R-033)', () => {
+    const expected = {
+      'routine.weight_monitoring': 'P1D',
+      'routine.dental_review': 'P1D',
+      'routine.wellness_review': 'P1D',
+      'routine.parasite_prevention': 'P1D',
+      'observation.weight_trend': 'P1D',
+      'safeguard.weight_decline': 'PT6H',
+      'welfare.microchip': 'P1D',
+      'welfare.neuter': 'P1D',
+      'welfare.vaccination': 'P1D',
+    };
     for (const entry of RULE_REGISTRY) {
-      expect(Object.values(FRESHNESS_TTL)).toContain(entry.freshnessTtl);
+      expect(entry.freshnessTtl).toBe(expected[entry.ruleId]);
     }
-    expect(getRuleById('safeguard.weight_decline').freshnessTtl).toBe(FRESHNESS_TTL.safeguard);
+    expect(FRESHNESS_TTL.safeguard).toBe('PT6H');
     const bad = validateRuleRegistryEntry({ ...RULE_REGISTRY[0], freshnessTtl: null });
     expect(bad.ok).toBe(false);
   });
@@ -90,7 +101,8 @@ describe('care intelligence rule registry (01A inventory)', () => {
     for (const ruleId of ['welfare.microchip', 'welfare.neuter', 'welfare.vaccination']) {
       const rule = getRuleById(ruleId);
       expect(rule.triggersShipped.some((t) => t.includes('profile PUT'))).toBe(true);
-      expect(rule.triggersPlanned.some((t) => t.includes('vaccination') && ruleId !== 'welfare.vaccination')).toBe(false);
+      const plansVaccinationTrigger = rule.triggersPlanned.some((t) => t.startsWith('vaccination_record_write'));
+      expect(plansVaccinationTrigger).toBe(ruleId === 'welfare.vaccination');
     }
   });
 });

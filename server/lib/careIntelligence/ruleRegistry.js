@@ -9,7 +9,7 @@ const REGISTRY_ENGINE_VERSION = '1.0.0';
 const REGISTRY_KNOWLEDGE_VERSION = '1.0.0';
 
 /**
- * Per-family freshness TTLs (ISO 8601 durations), CARE-INTELLIGENCE-R-033.
+ * Per-family freshness TTLs (ISO 8601 durations, days/hours/minutes subset), CARE-INTELLIGENCE-R-033; owner-approved in D-027.
  * Max staleness of stored intelligence at read once `ensureFresh` (01C) replaces evaluate-on-read.
  * Until 01I triggers exist for a family, a registry source written after `evaluated_at` also makes state stale.
  */
@@ -44,7 +44,7 @@ const WELFARE_SHIPPED_TRIGGERS = [
  * @property {{ id: string, required: boolean }[]} sources
  * @property {string[]} triggersShipped
  * @property {string[]} triggersPlanned
- * @property {string} freshnessTtl ISO 8601 duration
+ * @property {string} freshnessTtl ISO 8601 duration, days/hours/minutes subset (P1D, PT6H, PT30M)
  * @property {string} candidateKey
  * @property {{ start: string, end: string, gapDaysApproved: number | null, gapDaysShipped: null }} episode
  * @property {{ shipped: object, planned: object }} lifecycle
@@ -344,6 +344,7 @@ export const RULE_REGISTRY = [
   },
 ];
 
+/** Supported subset of ISO 8601 durations: days, hours, minutes. */
 const ISO_DURATION = /^P(?=\d|T\d)(\d+D)?(T(?=\d)(\d+H)?(\d+M)?)?$/;
 
 const REQUIRED_STRING_FIELDS = [
@@ -446,7 +447,7 @@ export function validateRuleRegistryEntry(entry) {
     errors.push(`${prefix} projectToInbox must be boolean`);
   }
   if (typeof e.freshnessTtl !== 'string' || !ISO_DURATION.test(e.freshnessTtl)) {
-    errors.push(`${prefix} freshnessTtl must be an ISO 8601 duration such as P1D or PT6H`);
+    errors.push(`${prefix} freshnessTtl must be an ISO 8601 duration in days, hours or minutes (e.g. P1D, PT6H, PT30M)`);
   }
   if (!Array.isArray(e.tests) || e.tests.length === 0) {
     errors.push(`${prefix} tests must be a non-empty array`);
