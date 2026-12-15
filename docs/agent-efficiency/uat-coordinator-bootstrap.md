@@ -1,102 +1,45 @@
 ---
-title: Uat Coordinator Bootstrap
+title: UAT coordination issue setup
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-23
-tags: [agent-efficiency, policy]
----
-# UAT coordinator bootstrap (Phase 1b)
-
-**Outcome:** The deploy queue ledger is live — merges enqueue entries and `health-check` passes.
-
-Until bootstrap completes, `uat_queue_runtime.js enqueue` returns `skipped: true` and coordination is a no-op.
-
+last_updated: 2026-12-15
+tags: [uat, governance, ci]
 ---
 
-## Prerequisites
+# UAT coordination issue setup
 
-| Requirement | Notes |
-|-------------|-------|
-| `GH_TOKEN` / `GITHUB_TOKEN` | `issues:write` for issue + marker comment |
-| Repo admin (one-time) | `actions:write` to set `UAT_COORDINATION_ISSUE` variable |
-| `gh` CLI | Authenticated to the repo |
+**Outcome:** PR-only UAT deploy results (merges with no linked product issue) post to a single pinned coordination issue. The machine-state deploy queue ledger was retired in #3099; CI owns promotion and deploy.
 
----
+## When you need this
 
-## Automated bootstrap
+- New fork or org clone without the production coordination issue
+- Replacing a lost issue (keep the old marker comments as history; do not delete them)
 
-Run `--write` only when **no concurrent queue writers** are active (no in-flight merge enqueue, no `deploy-uat` queue update, no operator `uat_queue_runtime.js --write`). Overlapping writers during first marker creation can race; `commitStateMutation` skips empty bootstrap when it observes live marker content, but operator quiet time is the reliable guard.
+Production today uses issue **#313** and repo Actions variable `UAT_COORDINATION_ISSUE=313`.
 
-```bash
-# Create/update issue, pin, post empty ledger marker, run health-check
-node scripts/uat_coordinator_bootstrap.js --write --pin
-```
+## Steps
 
-Then set the repo variable (agent tokens often lack this permission):
+| Role | Action |
+|------|--------|
+| Repo admin | Create GitHub issue title `[uat-coordinator] UAT deploy queue` (or reuse #313) |
+| Repo admin | Pin the issue; optional labels `uat-coordinator`, `governance` |
+| Repo admin | `gh variable set UAT_COORDINATION_ISSUE --body "<issue_number>" --repo AgathaTrack/AgathaTrack` |
 
-```bash
-gh variable set UAT_COORDINATION_ISSUE --body "<issue_number>" --repo AgathaTrack/AgathaTrack
-```
+No bootstrap script or ledger marker is required. Only the **UAT result** handler (`deploy-uat.yml` **Notify linked agent issue**) reads `UAT_COORDINATION_ISSUE` to post PR-only success/failure markers. The merge handler does not use it after ledger retirement (#3099).
 
-Verify:
+## PR-only UAT reporting
 
-```bash
-export UAT_COORDINATION_ISSUE=<issue_number>
-node scripts/uat_queue_runtime.js health-check
-node scripts/uat_queue_runtime.js status
-```
+When a merged PR has no eligible linked issue, **Notify linked agent issue** in `deploy-uat.yml` upserts a marker comment on the coordination issue:
 
----
+- `<!-- agent-uat-result:<uat-tag> -->` for success or failure
+- Distinct from the retired `<!-- uat-queue-state:v1 -->` ledger (left on #313 as historical evidence)
 
-## Verify merge enqueue
+## Verification
 
-After the variable is set, the next merge to `main` should log in **Agent PR merge handler**:
+- Merge a PR with no `Refs #` → no ledger write; optional coordination comment only after UAT completes
+- UAT success/failure for a PR-only merge → marker comment on the coordination issue
 
-```
-UAT queue: enqueued PR #<n> merge <sha> on issue #<coordination>
-```
+## Historical context
 
-To backfill a recent merge manually:
-
-```bash
-node scripts/uat_queue_runtime.js enqueue \
-  --merge <merge_sha> --pr <pr_number> --ref "pr-<pr_number>" --write
-```
-
----
-
-## Smoke checklist
-
-- [ ] Issue `[uat-coordinator] UAT deploy queue` exists, pinned, labels `uat-coordinator` + `governance`
-- [ ] Marker comment `<!-- uat-queue-state:v1 -->` present on the issue
-- [ ] `UAT_COORDINATION_ISSUE` repo Actions variable equals issue number
-- [ ] `health-check` exits 0 locally and in CI (when wired)
-- [ ] Merge handler enqueue log shows `enqueued`, not `skipped`
-
----
-
-## Overlapping writers
-
-The ledger is one marker comment (`<!-- uat-queue-state:v1 -->`, first in the body). A comment that only quotes the marker is not the ledger: loads and saves match a body that starts with the marker (`isStateMarkerComment`), so a note cannot shadow the ledger, be overwritten as it, or be deleted as a duplicate. Writers load that comment, change the snapshot, and save it back. `commitStateMutation` (`scripts/lib/uat_queue_sync.js`) re-reads before the save. When the marker changed, it drops that attempt and reapplies the same change on the new snapshot. A duplicate `merge_sha` stays one entry. `created` comes from the attempt that landed, so an overlapping duplicate returns `created: false` when the entry is already present. Saves patch the newest marker and delete older copies of it. Bootstrap does not replace a ledger that already has entries, a barrier, a promote hold, or an active watcher. If another writer creates the marker with live content while bootstrap is initializing, the shared `commitStateMutation` helper skips the empty write (`marker_already_live`) instead of patching the marker back to empty. A store that never converges throws `uat_queue_write_conflict` after five attempts.
-
-GitHub issue comments have no conditional update. A save can still overwrite a comment that landed after the writer's last read and before its PATCH. Closing that gap would need another queue store, or a serialisation design the owner accepts. A shared Actions concurrency group is not that design: with `cancel-in-progress: false`, GitHub keeps one pending run and cancels earlier pending runs, so a queued enqueue would be dropped.
-
-The merge handler (`issue-agent-pr-merge.yml`) and the manual CLI have no concurrency group. `deploy-uat.yml` serialises only against other `deploy-uat` runs. `deploy-prod.yml` does not read or write this marker.
-
-Acceptance: `test: scripts/uat_queue_sync.test.js#two interleaved enqueues both survive`, `test: scripts/uat_queue_sync.test.js#duplicate enqueue for the same mergeSha is idempotent`, `test: scripts/uat_queue_sync.test.js#bootstrap empty init does not clobber a concurrent marker with entries`, `test: scripts/uat_queue_sync.test.js#a store that never converges throws`.
-
-## Troubleshooting
-
-| Symptom | Fix |
-|---------|-----|
-| `coordination issue not configured` | Set `UAT_COORDINATION_ISSUE` or pass `--issue` |
-| `health-check` fails on marker | Run bootstrap with `--write` to create marker |
-| Merge handler still `skipped` | Confirm repo variable visible in workflow logs (not empty) |
-| `403` on `gh variable set` | Human operator with admin must set the variable |
-
----
-
-## Next phases
-
-After bootstrap: Phase 3 (coordinator dispatch + skill), Phase 3b (promote hold / deploy back-pressure). See [uat-coordinator-plan.md](./uat-coordinator-plan.md).
+Ledger bootstrap, `scripts/uat_queue_runtime.js`, coordinator agent dispatch, and promote-hold against the ledger are removed. See [uat-coordinator-plan.md](./uat-coordinator-plan.md) (superseded) and #3099.

@@ -183,13 +183,6 @@ export const CI_REACHED = Object.freeze([
   },
   {
     workflow: '.github/workflows/_reusable-test.yml',
-    needle: 'scripts/ci/evaluate-uat-queue-recovery.test.js',
-    covers: Object.freeze([
-      'scripts/ci/evaluate-uat-queue-recovery.test.js',
-    ]),
-  },
-  {
-    workflow: '.github/workflows/_reusable-test.yml',
     needle: 'scripts/ci/uat-post-deploy-smoke.test.js',
     covers: Object.freeze([
       'scripts/ci/uat-post-deploy-smoke.test.js',
@@ -313,23 +306,9 @@ export const CI_REACHED = Object.freeze([
   },
   {
     workflow: '.github/workflows/_reusable-test.yml',
-    needle: 'scripts/uat_coordinator_bootstrap.test.js',
+    needle: 'scripts/lib/uat_coordination_issue.test.js',
     covers: Object.freeze([
-      'scripts/uat_coordinator_bootstrap.test.js',
-    ]),
-  },
-  {
-    workflow: '.github/workflows/_reusable-test.yml',
-    needle: 'scripts/uat_deploy_run_resolve.test.js',
-    covers: Object.freeze([
-      'scripts/uat_deploy_run_resolve.test.js',
-    ]),
-  },
-  {
-    workflow: '.github/workflows/_reusable-test.yml',
-    needle: 'scripts/uat_queue_apply.test.js',
-    covers: Object.freeze([
-      'scripts/uat_queue_apply.test.js',
+      'scripts/lib/uat_coordination_issue.test.js',
     ]),
   },
   {
@@ -361,7 +340,6 @@ export const ALLOWLIST = Object.freeze([
   { path: 'scripts/lib/secondary_review_controls.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/ccr_gh_shim.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/ci/detect-deploy-package-changed.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/ci/evaluate-uat-promote-hold.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/ci/prod-post-deploy-smoke.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/ci/public-access-smoke-lib.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/ci/resolve-promote-commit-sha.test.js', reason: PREPUSH_ONLY, issue: 2750 },
@@ -376,8 +354,5 @@ export const ALLOWLIST = Object.freeze([
   { path: 'scripts/lib/pr_review_request_lib.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/pr_review_request.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/pr_review_request_restart.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/uat_coordinator_payload.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/uat_queue_runtime.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/uat_queue_sync.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/validate_openapi.test.js', reason: PREPUSH_ONLY, issue: 2750 },
 ]);

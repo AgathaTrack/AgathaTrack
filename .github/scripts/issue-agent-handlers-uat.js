@@ -7,47 +7,9 @@
  * module re-exports every name, so workflows and tests keep their paths.
  */
 const { upsertMarkerComment } = require('./github-project-lib');
-const { resolveCoordinationIssue } = require('../../scripts/lib/uat_queue_sync');
+const { resolveCoordinationIssue } = require('../../scripts/lib/uat_coordination_issue');
 const { ASSIGNEE, REFERENCE_KIND, isPlanControlIssue, ownedByV2Engine, acceptsLegacyMergeUatTracking, stageIs, ioOr, parseUatTag, resolveLinkedReferences, deployContainsMergeCommit } = require('./issue-agent-handlers-shared');
 const { mergeBinding } = require('./issue-agent-handlers-binding');
-
-async function syncUatQueueDeployResult({
-  deployRef,
-  conclusion,
-  workflowUrl,
-  token,
-  prNumber,
-  gateFailureClass,
-  owner,
-  repo,
-  mergeSha,
-}) {
-  try {
-    const { syncDeployResult } = require('../../scripts/lib/uat_queue_apply');
-    const runId = process.env.GITHUB_RUN_ID || '';
-    const queueResult = await syncDeployResult({
-      deployRef,
-      conclusion: conclusion === 'success' ? 'success' : 'failure',
-      deployRunId: runId || null,
-      gateSummaryRef: workflowUrl,
-      gateFailureClass,
-      token,
-      owner,
-      repo,
-      mergeSha,
-    });
-    if (!queueResult.skipped) {
-      console.log(
-        `UAT queue: updated PR #${prNumber} → ${queueResult.entry.state} on issue #${queueResult.issueNumber}`,
-      );
-    }
-    return queueResult;
-  } catch (error) {
-    console.warn(`UAT queue deploy sync skipped: ${error.message}`);
-    return { skipped: true, reason: error.message };
-  }
-}
-
 
 async function postCoordinationIssueUatResult({
   owner,
@@ -87,7 +49,7 @@ Validate on UAT before closing related debt or roadmap items.`,
 
   const infraNote =
     gateFailureClass === 'infra_only'
-      ? '\n\n**Infra-only failure** (WAF/deploy transport) — queue recorded as `infra_failed`. Workflow retries automatically; CI IP whitelist is not available (see `docs/e2e/uat-waf-queue-lessons.md` §17).'
+      ? '\n\n**Infra-only failure** (WAF/deploy transport) — workflow may retry automatically; CI IP whitelist is not available (see `docs/e2e/uat-waf-queue-lessons.md` §17).'
       : '';
 
   await upsertMarkerComment({
@@ -103,7 +65,7 @@ Tag \`${deployRef}\` (PR #${prNumber}) did not pass all gates. No product issue 
 - Workflow: ${workflowUrl}
 - Conclusion: **${conclusion}**${infraNote}
 
-UAT coordinator may dispatch for code failures; infra WAF blocks require operator action on o2switch Tiger Protect.`,
+Investigate code failures via linked PR CI; infra WAF blocks require operator action on o2switch Tiger Protect.`,
     token,
   });
 
@@ -130,18 +92,6 @@ async function handleUatWorkflowResult({
   if (!parsed) {
     return { skipped: true, reason: 'deploy ref not UAT tag format' };
   }
-
-  const queueSync = await syncUatQueueDeployResult({
-    deployRef,
-    conclusion,
-    workflowUrl,
-    token,
-    prNumber: parsed.prNumber,
-    gateFailureClass,
-    owner,
-    repo,
-    mergeSha,
-  });
 
   const pr = await api.fetchPullRequest(owner, repo, parsed.prNumber, token);
   // The binding is the PR's own merge commit (#3088 review). The workflow head SHA is never delivery
@@ -224,7 +174,6 @@ async function handleUatWorkflowResult({
       skipped: true,
       reason: binding.reason || provenanceNote || (references.length === 0 ? 'no linked issues' : 'no eligible linked issues'),
       prNumber: parsed.prNumber,
-      queueSync,
       coordinationNote,
       results: contextualResults,
     };
@@ -271,7 +220,6 @@ async function handleUatWorkflowResult({
       skipped: true,
       reason: 'no eligible linked issues',
       prNumber: parsed.prNumber,
-      queueSync,
       coordinationNote,
       results,
     };
@@ -325,7 +273,7 @@ Validate on UAT, then move the issue to **Done** and close when complete.`,
 
     const infraNote =
       gateFailureClass === 'infra_only'
-        ? '\n\n**Infra-only failure** (WAF/deploy transport) — queue not frozen; later merges may still promote.'
+        ? '\n\n**Infra-only failure** (WAF/deploy transport) — later merges may still promote when gates pass.'
         : '';
 
     await api.upsertMarkerComment({
@@ -348,12 +296,11 @@ Assigned @${ASSIGNEE} for investigation. The \`question\` label was added and \`
     results.push({ issueNumber, status: 'failed', assigned: ASSIGNEE });
   }
 
-  return { prNumber: parsed.prNumber, results, queueSync };
+  return { prNumber: parsed.prNumber, results };
 }
 
 
 module.exports = {
-  syncUatQueueDeployResult,
   postCoordinationIssueUatResult,
   handleUatWorkflowResult,
 };

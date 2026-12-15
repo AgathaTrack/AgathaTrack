@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * Authoritative pipeline v2 mode/scope for delivery guards. Local `ISSUE_PIPELINE_V2=off`
- * cannot downgrade a live `on` read from the repo Actions variable.
+ * Authoritative pipeline v2 mode/scope for delivery guards. Repo Actions variables (when read
+ * successfully) define mode and soak scope; local env must not downgrade, upgrade, or diverge.
  */
 
 const { pipelineV2Mode, pipelineV2ScopeLabel } = require('../../.github/scripts/pipeline-v2-owner');
@@ -26,16 +26,7 @@ function resolveOwnershipFromConfig(input) {
     return { ownership: 'unknown', mode: null, scopeLabel: '', reason: 'config-unreadable' };
   }
 
-  let mode = resolvePipelineMode(input.authoritativeMode ?? 'off');
-  const localRaw = env.ISSUE_PIPELINE_V2;
-  if (localRaw !== undefined && String(localRaw).trim() !== '') {
-    const localMode = resolvePipelineMode(localRaw);
-    if (mode === 'on' && localMode === 'off') {
-      // Never downgrade live v2 from a local override.
-    } else if (localMode === 'on' || localMode === 'dry-run') {
-      mode = localMode;
-    }
-  }
+  const mode = resolvePipelineMode(input.authoritativeMode ?? 'off');
 
   if (mode === 'off') {
     return { ownership: 'confirmed-legacy', mode: 'off', scopeLabel: '' };
@@ -47,7 +38,12 @@ function resolveOwnershipFromConfig(input) {
   if (!input.scopeReadable) {
     return { ownership: 'unknown', mode: 'on', scopeLabel: '', reason: 'scope-unreadable' };
   }
-  const scope = input.scopeLabel != null ? String(input.scopeLabel).trim() : pipelineV2ScopeLabel(env);
+  const scope =
+    input.scopeReadable !== false
+      ? input.scopeLabel != null
+        ? String(input.scopeLabel).trim()
+        : ''
+      : pipelineV2ScopeLabel(env);
   if (scope && !labels.includes(scope)) {
     if (explicitV2Session) {
       return { ownership: 'pending-enrollment', mode: 'on', scopeLabel: scope, reason: 'pending-enrollment' };
@@ -75,7 +71,7 @@ async function readAuthoritativePipelineConfig({ env = process.env, fetchVariabl
       authoritativeModeReadable = false;
     }
     try {
-      scopeLabel = await resolveConfiguredScopeLabel({ env, fetchVariable });
+      scopeLabel = await resolveConfiguredScopeLabel({ env, fetchVariable, repoAuthoritative: true });
       scopeReadable = true;
     } catch {
       scopeReadable = false;

@@ -195,10 +195,7 @@ run_governance() {
   node --test scripts/test/execute_plan_approve.test.js
   node --test scripts/test/execute_plan_pipeline_approve.test.js
   node --test scripts/test/execute_plan_own_files.test.js
-  node --test scripts/uat_queue_runtime.test.js
-  node --test scripts/uat_queue_sync.test.js
-  node --test scripts/uat_coordinator_payload.test.js
-  node --test scripts/ci/evaluate-uat-promote-hold.test.js
+  node --test scripts/lib/uat_coordination_issue.test.js
   node --test scripts/ci/resolve-promote-commit-sha.test.js
   node --test scripts/ci/assert-ci-gate.test.js
   node --test scripts/ci/governance-blocking-steps.test.mjs
@@ -251,7 +248,6 @@ run_governance() {
     scripts/check_docs_canonical_instructions.test.js \
     scripts/check_ship_issue_skill.test.js \
     scripts/ci/classify-uat-smoke-failure.test.js \
-    scripts/ci/evaluate-uat-queue-recovery.test.js \
     scripts/ci/uat-post-deploy-smoke.test.js \
     scripts/ci/uat-promote-tag-job-skipped.test.js \
     scripts/cursor_launch_model_audit.test.js \
@@ -260,10 +256,7 @@ run_governance() {
     scripts/lib/auto_babysit_scope.test.js \
     scripts/lib/cursor_implementation_model.test.js \
     scripts/lib/cursor_launch_model_audit_lib.test.js \
-    scripts/lib/dependabot_batch_payload.test.js \
-    scripts/uat_coordinator_bootstrap.test.js \
-    scripts/uat_deploy_run_resolve.test.js \
-    scripts/uat_queue_apply.test.js
+    scripts/lib/dependabot_batch_payload.test.js
   run_prepush_gate bdd-coverage
   node e2e/scripts/check_test_quality.js --report-only
   node e2e/scripts/validate-shard-manifest.mjs --report-only
