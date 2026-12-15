@@ -22,7 +22,10 @@ const {
 const { refusal } = require('./github_issue_workflow_strict_cli');
 const { isPipelineTrustedLogin } = require('./github_issue_workflow_trusted_identity');
 const { evaluateDeliveryEligibility } = require('./pipeline_delivery_eligibility');
-const { readAuthoritativePipelineConfig } = require('./pipeline_authoritative_v2_config');
+const {
+  readAuthoritativePipelineConfig,
+  resolveOwnershipFromConfig,
+} = require('./pipeline_authoritative_v2_config');
 
 const SHIM_STAGES = new Set(['To do', 'In analysis']);
 const DELIVERY_STAGES = new Set(['In progress', 'In Main', 'In UAT']);
@@ -213,31 +216,41 @@ async function finishWorkCore({
         ? (name) => client.getActionsVariable(name).then((d) => d?.value ?? '')
         : undefined,
     });
-    const prForGuard = await client.getPull(prNumber).catch(() => null);
-    const closeDecision = evaluateDeliveryEligibility({
-      operation: 'closeout',
-      role: caller.pipelineAgentId ? 'delivery-worker' : 'unidentified',
-      stage: facts.stage,
-      labels: facts.labels,
-      blocked: facts.blocked,
-      manualOnly: facts.manualOnly,
-      comments,
-      engineLogins: workflowConfig.engine?.logins || [],
-      pipelineAgentId: caller.pipelineAgentId,
-      issueNumber,
-      pull: prForGuard,
-      mergedAt: prForGuard?.merged_at,
+    const ownership = resolveOwnershipFromConfig({
       authoritativeMode: auth.authoritativeMode,
       authoritativeModeReadable: auth.authoritativeModeReadable,
       scopeLabel: auth.scopeLabel,
       scopeReadable: auth.scopeReadable,
+      issueLabels: facts.labels,
       env: process.env,
     });
-    if (!closeDecision.allowed) {
-      return refusal('finish-work-refused', `finish-work refused: ${closeDecision.reason}`, {
-        row: closeDecision.row,
-        mergeClass: closeDecision.mergeClass,
+    if (ownership.ownership === 'live-v2') {
+      const prForGuard = await client.getPull(prNumber).catch(() => null);
+      const closeDecision = evaluateDeliveryEligibility({
+        operation: 'closeout',
+        role: caller.pipelineAgentId ? 'delivery-worker' : 'unidentified',
+        stage: facts.stage,
+        labels: facts.labels,
+        blocked: facts.blocked,
+        manualOnly: facts.manualOnly,
+        comments,
+        engineLogins: workflowConfig.engine?.logins || [],
+        pipelineAgentId: caller.pipelineAgentId,
+        issueNumber,
+        pull: prForGuard,
+        mergedAt: prForGuard?.merged_at,
+        authoritativeMode: auth.authoritativeMode,
+        authoritativeModeReadable: auth.authoritativeModeReadable,
+        scopeLabel: auth.scopeLabel,
+        scopeReadable: auth.scopeReadable,
+        env: process.env,
       });
+      if (!closeDecision.allowed) {
+        return refusal('finish-work-refused', `finish-work refused: ${closeDecision.reason}`, {
+          row: closeDecision.row,
+          mergeClass: closeDecision.mergeClass,
+        });
+      }
     }
 
     const dup = idempotentDelivered(comments, workflowConfig, prNumber, actor);

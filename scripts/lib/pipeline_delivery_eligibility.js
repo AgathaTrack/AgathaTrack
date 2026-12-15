@@ -89,7 +89,12 @@ function orchestratorForbidden(operation, role) {
 }
 
 function requiresWorkerEvidence(operation, role) {
-  if (operation === 'handoff' || operation === 'analyse' || operation === 'request-delivery') {
+  if (
+    operation === 'handoff' ||
+    operation === 'analyse' ||
+    operation === 'request-delivery' ||
+    operation === 'closeout'
+  ) {
     return false;
   }
   if (ORCHESTRATOR_ROLES.has(role)) {
@@ -99,7 +104,7 @@ function requiresWorkerEvidence(operation, role) {
     return ['implement', 'maintain-pr', 'merge'].includes(operation);
   }
   if (role === 'unidentified') {
-    return ['implement', 'maintain-pr', 'merge', 'closeout'].includes(operation);
+    return ['implement', 'maintain-pr', 'merge'].includes(operation);
   }
   return ['implement', 'maintain-pr', 'merge'].includes(operation);
 }
