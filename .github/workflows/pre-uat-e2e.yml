@@ -1,9 +1,11 @@
 name: Pre-UAT E2E
 
 # Full localhost Playwright E2E on merge to main — gates UAT promotion.
-# Concurrency queues rapid merges; each run tests latest origin/main HEAD.
-# Throttle: gate passes only when test_sha == origin/main (newer merges get their own run).
-# See docs/e2e/uat-deploy-tiers.md
+# Concurrency: one running run plus at most one pending run. A push never cancels a
+# running run. GitHub replaces the pending run with each newer push, and the pending
+# run tests origin/main HEAD when it starts, so it covers every merge made meanwhile.
+# A run whose head went stale while it ran ends red with a 'superseded' summary row;
+# promote-uat never tags it. See docs/e2e/uat-deploy-tiers.md Tier 1 and AEC-D-017.
 on:
   push:
     branches: [main]
@@ -16,7 +18,7 @@ on:
 
 concurrency:
   group: pre-uat-e2e
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -191,7 +193,9 @@ jobs:
           git fetch origin main --depth=1
           current_sha="$(git rev-parse origin/main)"
           if [[ "$current_sha" != "$TEST_SHA" ]]; then
-            echo "::notice::main advanced (${TEST_SHA:0:7} → ${current_sha:0:7}) during E2E — skipping promotion; a newer Pre-UAT run will gate deploy."
+            # Stays red on purpose: a green run would trigger promote-uat, and ci-full-audit counts every promote success.
+            echo "| superseded | main is now \`${current_sha}\` |" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+            echo "::notice::Superseded: main advanced (${TEST_SHA:0:7} → ${current_sha:0:7}) during E2E — skipping promotion; the queued run for the newer HEAD gates UAT."
             exit 1
           fi
           echo "Pre-UAT E2E passed for ${TEST_SHA} — promote-uat will tag on workflow_run success."

@@ -103,6 +103,9 @@ jobs:
       - name: Migration SQL transaction lint fixtures
         run: node --test scripts/check_migration_sql_transactions.test.js
 
+      - name: Pre-UAT concurrency and covered-PR fixtures
+        run: node --test scripts/promote_covered_prs.test.js
+
       - name: File size gate fixtures (blocking roots + D7 report-only)
         run: node --test scripts/check_file_size.test.js
 
