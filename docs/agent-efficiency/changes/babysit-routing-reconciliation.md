@@ -35,7 +35,7 @@ The babysit family is mostly coherent. Its real problems are:
 
 The fix is one routing table in `autonomous-pr-policy.md`, with every skill and rule that names a driver linking to it, plus a checker that fails if the table is removed or contradicted.
 
-**Default after D1.** An agent PR to `main` that has a driver gets `/babysit-plus`, except dependabot landings. Pre-UAT then runs asynchronously in Actions and nothing in the agent session watches it. Four routes use `/babysit-uat` (rows 2, 4, 8b, 12). Row 15 is now applied (PR #3087, 2026-12-15): a PR of the current authorized task, or one a handoff assigns, gets `/babysit-plus` by default, and merges only after the claim, gate and recheck pass. An unprompted agent PR with no authorization still has no driver and the user merges it. The rest of this spec, including §4 suggested text, is still open.
+**Default after D1.** An agent PR to `main` that has a driver gets `/babysit-plus`, except dependabot landings. Pre-UAT then runs asynchronously in Actions and nothing in the agent session watches it. Four routes use `/babysit-uat` (rows 2, 4, 8b, 12). Row 15 is now applied (PR #3087, 2026-12-15): a PR of the current authorized task, or one a handoff assigns, gets `/babysit-plus` by default, and merges only when the delivery guard accepts the PR. A PR with no linked pipeline issue stops at merge-ready until the run-authority implementation lands. An unprompted agent PR with no authorization still has no driver and the user merges it. The rest of this spec, including §4 suggested text, is still open.
 
 ## 2. Review of the reconciliation
 

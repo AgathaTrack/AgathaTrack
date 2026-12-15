@@ -54,15 +54,22 @@ Exit codes mean what the policy says, so the review gate is the policy's gate he
 
 ## Merge in Claude Code sessions
 
-Merge only through this sequence, run in order. Each step has its own exit code. Follow the policy's meaning for each code (`scripts/babysit_merge_preflight.sh` and `scripts/babysit_pr_reviews.js` set them; §Babysit scripts gives the `PATH` prefix). A code the policy does not allow, or a guard error, stops the merge:
+This is the Claude-side mirror of `merge_coordinated` in `scripts/universal_babysit.sh` (GH-04b), in the same order. Keep the two in sync. Until the cloud `gh` shim exposes the fields the runner reads (`mergeStateStatus`), the runner cannot be called here. `scripts/babysit_merge_preflight.sh` and `scripts/babysit_pr_reviews.js` set the exit codes (§Babysit scripts gives the `PATH` prefix). Results are WAIT (recoverable, poll or resume), REMEDIATE (fix and restart from step 0), or BLOCKED (stop, no merge, report).
 
-1. `babysit_merge_preflight.sh --pr <n> --claim`: exit `0` only. Exit `2` waits; exit `1` follows the policy (rebase once, or recheck); exit `3` or `4` stops.
-2. `babysit_pr_reviews.js gate --pr <n>`: exit `0`, or `3` where the policy allows it.
-3. Read the validated head: `gh api repos/AgathaTrack/AgathaTrack/pulls/<n> --jq .head.sha`.
-4. `babysit_merge_preflight.sh --pr <n> --recheck --expect-sha <sha>`: exit `0` only. This runs the delivery guard. If the guard cannot run here (for example a `/orgs` 403), stop at merge-ready and say so.
-5. `gh api -X PUT repos/AgathaTrack/AgathaTrack/pulls/<n>/merge -f merge_method=squash -f sha=<sha>`. GitHub refuses if the head moved.
-6. Observe the merge: `gh api repos/AgathaTrack/AgathaTrack/pulls/<n> --jq '{merged, merge_commit_sha}'`. Report success only when `merged` is `true`.
-7. `babysit_merge_preflight.sh --pr <n> --release`, only after step 6 shows `merged` is `true`. On any failed step 5 or 6, release too, so the lease is not left held.
+0. Capture the validated head once: `gh api repos/AgathaTrack/AgathaTrack/pulls/<n> --jq .head.sha`, as `<sha>`. Every later step binds to `<sha>`. If the head moves at any point, it is REMEDIATE: restart from step 0.
+1. `babysit_merge_preflight.sh --pr <n> --claim --json`.
+   - Exit `0` with `owned: true`: this run holds the lease, so it may release it later. Exit `0` with `owned: false`: an existing lease was confirmed, not claimed here. Never release it.
+   - Exit `1`: behind base. Rebase once under the lease (`babysit_sync_base.sh --pr <n> --push`), capture the new head as `<sha>`, and restart from step 2.
+   - Exit `2`: WAIT. Another PR holds the lease. Do not rebase.
+   - Exit `3`: BLOCKED. Exit `4`: REMEDIATE (integration conflict).
+2. Required CI on `<sha>`: `babysit_merge_preflight.sh --pr <n> --ci-state --json`. Exit `0` green continues. Exit `2` pending is WAIT (poll with a bound). Exit `1` red is REMEDIATE. Release the lease if owned. Exit `3` (unreadable) is BLOCKED.
+3. Review gate: `node scripts/babysit_pr_reviews.js gate --pr <n>`. Exit `0` or `3` (policy-allowed, Copilot unavailable) passes. Exit `6` (Copilot quiescence) is WAIT: poll, bounded. Exit `2` (unresolved threads), `4` or `7` is REMEDIATE. Exit `5` or any other code is BLOCKED. For every non-passing result, release the lease if owned.
+4. Recheck on `<sha>`: `babysit_merge_preflight.sh --pr <n> --recheck --expect-sha <sha> --json`. Exit `0` continues. Exit `2` is WAIT. `superseded_revision` is REMEDIATE (restart from step 0). A delivery-guard refusal (`delivery_guard.reason`, for example `no_delivery_linkage`) or any guard error is BLOCKED: never merge, and do not report the PR as merge-ready. Release the lease if owned.
+5. Squash merge pinned to `<sha>`: `gh api -X PUT repos/AgathaTrack/AgathaTrack/pulls/<n>/merge -f merge_method=squash -f sha=<sha>`. A `409` or "does not match" is REMEDIATE (release if owned, restart from step 0). Any other failure releases the lease if owned and is reported.
+6. Observe the merge: `gh api repos/AgathaTrack/AgathaTrack/pulls/<n> --jq '{merged, merge_commit_sha}'`. Report success only when `merged` is `true`. If it is not merged, release the lease if owned and report it as unobserved.
+7. After an observed merge, `babysit_merge_preflight.sh --pr <n> --release` if the lease is owned. If the release fails, report that separately: the PR is merged, but the merge-lease label needs removing.
+
+Never release a lease that step 1 did not confirm as owned. Never report merge-ready or success while a guard or authority requirement is unmet.
 
 Never fall back to a bare merge call when a step cannot run, and never merge on a claim or recheck that did not confirm.
 
