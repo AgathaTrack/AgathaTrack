@@ -36,7 +36,6 @@ const ORCHESTRATOR_ROLES = new Set(['ship-orchestrator', 'delivery-orchestrator'
 const WORKER_ROLES = new Set(['delivery-worker', 'babysit-worker', 'plan-driver', 'recovery-worker']);
 
 const ANALYSIS_STAGES = new Set(['Backlog', 'To do', 'In analysis']);
-const DELIVERY_STAGES = new Set(['Ready', 'In progress']);
 const POST_MAIN = new Set(['In Main', 'In UAT', 'Done']);
 
 function stageAllows(operation, stage) {

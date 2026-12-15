@@ -71,6 +71,10 @@ function primaryRefsIssue(pr) {
   return sorted.length > 0 ? sorted[0] : null;
 }
 
+function deliveryGuardLib() {
+  return require('./lib/babysit_pipeline_delivery_guard_lib.js');
+}
+
 /** Bounded re-reads after a claim POST before the claim is judged unconfirmed. */
 const CONFIRM_ATTEMPTS = Math.max(1, Number(process.env.MERGE_PREFLIGHT_CONFIRM_ATTEMPTS || 3));
 const CONFIRM_DELAY_MS = Math.max(0, Number(process.env.MERGE_PREFLIGHT_CONFIRM_DELAY_MS || 2000));
@@ -325,10 +329,11 @@ function pipelineDeliveryMergeBlock(pr, { waitLaunch = true } = {}) {
   if (!issueNumber) {
     return null;
   }
+  const { runPipelineDeliveryGuardSync, mapGuardExitToMergeBlock } = deliveryGuardLib();
   const run = runPipelineDeliveryGuardSync({
     operation: 'merge',
     issueNumber,
-    role: 'babysit-worker',
+    role: process.env.PIPELINE_DELIVERY_ROLE || 'babysit-worker',
     prNumber: pr.number,
     waitLaunch,
     repoRoot,
@@ -615,11 +620,29 @@ function runRecheck(opts) {
     'number,baseRefName,headRefName,state,isDraft,headRefOid,mergeable,labels,body,title',
   ]);
   const issueNumber = primaryRefsIssue(pr);
-  if (issueNumber != null) {
-    const {
-      runPipelineDeliveryGuardSync,
-      mapGuardExitToMergeBlock,
-    } = require('./lib/babysit_pipeline_delivery_guard_lib.js');
+  if (issueNumber == null) {
+    const deliveryBlock = {
+      allowed: false,
+      exitCode: 3,
+      reason: 'no_delivery_linkage',
+      action: 'halt',
+    };
+    const payload = {
+      command: 'recheck',
+      pr: pr.number,
+      delivery_guard: deliveryBlock,
+    };
+    if (opts.json) {
+      console.log(JSON.stringify(payload, null, 2));
+    } else {
+      console.log(
+        `babysit_merge_preflight: recheck blocked ${deliveryBlock.reason} (PR #${pr.number})`,
+      );
+    }
+    process.exit(deliveryBlock.exitCode);
+  }
+  {
+    const { runPipelineDeliveryGuardSync, mapGuardExitToMergeBlock } = deliveryGuardLib();
     const guardRun = runPipelineDeliveryGuardSync({
       operation: 'merge',
       issueNumber,

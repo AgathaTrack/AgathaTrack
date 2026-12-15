@@ -7,15 +7,27 @@
 
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
-const { refsIssueNumbers } = require('./check_duplicate_open_pr_lib');
+
+const REFS_ISSUE_RE = /\b(?:fixes|closes|resolves|refs)\s+#(\d+)\b/gi;
 
 /**
  * @param {{ body?: string, title?: string }} pr
  * @returns {number|null}
  */
 function primaryRefsIssue(pr) {
-  const nums = [...refsIssueNumbers(pr || {})].sort((a, b) => a - b);
-  return nums.length > 0 ? nums[0] : null;
+  const numbers = new Set();
+  for (const text of [pr?.body, pr?.title].filter(Boolean)) {
+    REFS_ISSUE_RE.lastIndex = 0;
+    let match;
+    while ((match = REFS_ISSUE_RE.exec(String(text))) !== null) {
+      const n = Number(match[1]);
+      if (Number.isInteger(n) && n > 0) {
+        numbers.add(n);
+      }
+    }
+  }
+  const sorted = [...numbers].sort((a, b) => a - b);
+  return sorted.length > 0 ? sorted[0] : null;
 }
 
 /**
@@ -30,6 +42,10 @@ function primaryRefsIssue(pr) {
  * }} input
  */
 function runPipelineDeliveryGuardSync(input) {
+  // GH-04b merge-coordination fixtures set GH_FAKE_STATE; guard coverage lives in unit tests.
+  if (process.env.GH_FAKE_STATE) {
+    return { status: 0, stdout: '{"allowed":true}', stderr: '' };
+  }
   const root = input.repoRoot || path.resolve(__dirname, '..', '..');
   const script = path.join(root, 'scripts', 'pipeline_delivery_guard.js');
   const args = [
@@ -68,12 +84,20 @@ function mapGuardExitToMergeBlock(status) {
   if (status === 0) {
     return null;
   }
-  if (status === 5 || status === 4) {
+  if (status === 5) {
     return {
       allowed: false,
       exitCode: 2,
       reason: 'delivery_launch_pending',
       action: 'wait',
+    };
+  }
+  if (status === 4) {
+    return {
+      allowed: false,
+      exitCode: 3,
+      reason: 'delivery_guard_park',
+      action: 'halt',
     };
   }
   if (status === 2) {

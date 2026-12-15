@@ -44,10 +44,10 @@ function resolveOwnershipFromConfig(input) {
     return { ownership: 'confirmed-dry-run', mode: 'dry-run', scopeLabel: '' };
   }
 
-  const scope =
-    input.scopeReadable && input.scopeLabel != null
-      ? String(input.scopeLabel).trim()
-      : pipelineV2ScopeLabel(env);
+  if (!input.scopeReadable) {
+    return { ownership: 'unknown', mode: 'on', scopeLabel: '', reason: 'scope-unreadable' };
+  }
+  const scope = input.scopeLabel != null ? String(input.scopeLabel).trim() : pipelineV2ScopeLabel(env);
   if (scope && !labels.includes(scope)) {
     if (explicitV2Session) {
       return { ownership: 'pending-enrollment', mode: 'on', scopeLabel: scope, reason: 'pending-enrollment' };

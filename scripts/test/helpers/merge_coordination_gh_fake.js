@@ -114,7 +114,8 @@ function prView(number, jsonFields) {
     labels: pr.labels.map((name) => ({ name })),
     statusCheckRollup: pr.statusCheckRollup || [],
     updatedAt: pr.updatedAt || '2026-12-01T00:00:00Z',
-    title: `fixture PR #${pr.number}`,
+    title: pr.title || `fixture PR #${pr.number}`,
+    body: pr.body ?? 'Refs #42',
     comments: (state.comments || []).map((body) => ({ body })),
   };
 }

@@ -301,6 +301,20 @@ test('unidentified caller waits on issue-wide delivery launch-pending', () => {
   assert.equal(d.exitCode, EXIT.launch_pending);
 });
 
+test('authoritative on with unreadable scope fails closed to unknown ownership', () => {
+  const { resolveOwnershipFromConfig } = require('./pipeline_authoritative_v2_config');
+  const o = resolveOwnershipFromConfig({
+    authoritativeMode: 'on',
+    authoritativeModeReadable: true,
+    scopeLabel: null,
+    scopeReadable: false,
+    issueLabels: ['go'],
+    env: {},
+  });
+  assert.equal(o.ownership, 'unknown');
+  assert.equal(o.reason, 'scope-unreadable');
+});
+
 test('local ISSUE_PIPELINE_V2=off does not downgrade authoritative on', () => {
   const { resolveOwnershipFromConfig } = require('./pipeline_authoritative_v2_config');
   const o = resolveOwnershipFromConfig({
