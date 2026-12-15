@@ -71,7 +71,9 @@ async function launch({
         ...(mergeSha ? { merge_sha: String(mergeSha) } : {}),
         ...(scopeRelaunchSha ? { scope_relaunch_sha: String(scopeRelaunchSha) } : {}),
         ...(relaunchReason ? { relaunch_reason: String(relaunchReason) } : {}),
-        ...(purpose === 'resume' || purpose === 'babysit' || purpose === 'closeout' ? { purpose } : {}),
+        ...(purpose === 'resume' || purpose === 'babysit' || purpose === 'closeout' || purpose === 'doorbell'
+          ? { purpose }
+          : {}),
       },
     });
   } catch (error) {

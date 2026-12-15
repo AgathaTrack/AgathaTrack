@@ -211,7 +211,9 @@ method `merge` (scope is always green for sync PRs). S2 `release.pr == null` and
 7. `mergeable_state == "behind"` → driver `update-branch`.
 8. Release PR and `settings.release_owner_review` and not `owner_approved` → `wait(owner-review)`.
 9. `auto_merge_enabled == false`: base `main` and not `copilot_review_submitted` and
-   `now − ready_at < 15 min` → `wait(copilot)`; else driver `arm-auto-merge`.
+   Agent-authored PR to `main` with `primary_review_required && !primary_review_merge_allowed` → driver
+  `wait(primary-review)` (issue #3032 — same lifecycle as `babysit_pr_reviews.js` exit `7`). Else
+  `now − ready_at < 15 min` → `wait(copilot)`; else driver `arm-auto-merge`.
 10a. `auto_merge_enabled == true` and a required check is `missing` and (`now − checks_settled_at ≥ 15 min`
    or `now − head_activity_at ≥ 2 h`) → the missing set includes `execute-plan-scope` and the head is not yet in
    `dispatched.scope_republish` after the epoch ? driver `republish-scope` : STOP `check-missing`.

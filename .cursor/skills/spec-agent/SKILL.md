@@ -26,7 +26,7 @@ You were asked to make an issue **ready**: a reviewer should be able to approve 
 
    Exit `0` means every required section is present and non-empty (and has a checkbox where required). Fix what it lists and re-run.
 6. **Judge** the rest: one outcome you can state in a sentence; understandable without the owner; not a duplicate of an open issue (search first); no open question only the owner can answer.
-7. **Pass:** as your last action, record `node scripts/pipeline_verdict.js spec up --hash <hash>` (one verdict, the CLI reads your run nonce). A reaction is not a pass. Do not edit the body after this verdict; if you change it, the edit is the approval instead and you post no verdict.
+7. **Pass:** run `node scripts/pipeline_verdict.js await-launch` before any body edit, comment, or field write (read-only investigation may proceed while the engine verifies the run). As your last action, record `node scripts/pipeline_verdict.js spec up --hash <hash>` (one verdict, the CLI reads your run nonce). A reaction is not a pass. Do not edit the body after this verdict; if you change it, the edit is the approval instead and you post no verdict.
 8. **Cannot pass:** post **one** consolidated comment with only the questions you could not answer yourself, each with your recommendation, then set the `Blocked` field to `question`. Do not move `Stage`. A human reply wakes you; fold the answer into the body and re-check.
 
 ## Rules

@@ -13,12 +13,13 @@ const { rest } = require('../../.github/scripts/github-project-lib');
 const { classifyPullRequest, isLifecycleSkip, summaryLine } = require('../lib/ci_pr_eligibility');
 
 function parseArgs(argv) {
-  const out = { workflow: '', pr: 0, headSha: '' };
+  const out = { workflow: '', pr: 0, headSha: '', ignoreSupersededHead: false };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--workflow') out.workflow = argv[++i] || '';
     else if (a === '--pr') out.pr = Number(argv[++i]);
     else if (a === '--head-sha') out.headSha = argv[++i] || '';
+    else if (a === '--ignore-superseded-head') out.ignoreSupersededHead = true;
   }
   if (!out.workflow) throw new Error('--workflow is required');
   if (!Number.isInteger(out.pr) || out.pr <= 0) throw new Error('--pr <number> is required');
@@ -42,9 +43,12 @@ async function main() {
     `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pulls/${args.pr}`,
     token,
   );
+  const ignoreSupersededHead =
+    args.ignoreSupersededHead || args.workflow === 'pr-review-request.yml';
   const classification = classifyPullRequest(pull, {
     eventHeadSha: args.headSha,
     eventNumber: args.pr,
+    ignoreSupersededHead,
   });
 
   const line = summaryLine(classification);

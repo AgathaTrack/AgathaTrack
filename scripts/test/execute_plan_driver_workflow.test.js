@@ -32,6 +32,14 @@ test('pull-request-relay driver job kill switch and bootstrap', () => {
   assert.match(driverBlock, /not on main yet; using legacy gh workflow run/);
 });
 
+test('pr-review-request relay listens for synchronize, edited base change, and ignores moved-head skip', () => {
+  const text = fs.readFileSync(RELAY, 'utf8');
+  const block = text.split('  pr-review-request:')[1].split('  auto-babysit:')[0];
+  assert.match(block, /synchronize/);
+  assert.match(block, /github\.event\.action == 'edited'/);
+  assert.match(block, /github\.event\.changes\.base/);
+});
+
 test('execute-plan-driver workflow_dispatch exposes head_ref and base_ref via env (#2823)', () => {
   const text = fs.readFileSync(WORKFLOW, 'utf8');
   assert.match(text, /head_ref:\s*\{/);

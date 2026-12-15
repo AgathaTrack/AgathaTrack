@@ -7,6 +7,7 @@ const {
   CURSOR_REVIEW_MARKER,
   STATES,
   assessCursorReviewStatus,
+  assessPrimaryReviewLifecycle,
   buildCursorReviewPrompt,
   buildStateCommentBody,
   copilotRequested,
@@ -14,6 +15,7 @@ const {
   parseBotAuthors,
   parseStateMarker,
   shouldHandlePr,
+  PRIMARY_PHASE,
 } = require('./pr_review_request_lib');
 
 const COPILOT_BOT = 'copilot-pull-request-reviewer[bot]';
@@ -120,4 +122,56 @@ test('assessCursorReviewStatus only counts the launched identity, after launch',
 test('assessCursorReviewStatus ignores markers posted by the PR author', () => {
   const status = assessCursorReviewStatus({ issueComments: [markerComment({ state: STATES.COPILOT }, 'pawpet-bot')] });
   assert.equal(status.reason, 'not_requested');
+});
+
+test('assessPrimaryReviewLifecycle blocks merge when marker missing on agent PR', () => {
+  const lifecycle = assessPrimaryReviewLifecycle({ pull: pull() });
+  assert.equal(lifecycle.phase, PRIMARY_PHASE.MISSING);
+  assert.equal(lifecycle.mergeAllowed, false);
+  assert.equal(lifecycle.recoveryRecommended, true);
+});
+
+test('assessPrimaryReviewLifecycle blocks retryable Cursor launch failure', () => {
+  const lifecycle = assessPrimaryReviewLifecycle({
+    pull: pull(),
+    issueComments: [markerComment({ state: STATES.UNAVAILABLE, reason: 'cursor_launch_failed' })],
+  });
+  assert.equal(lifecycle.mergeAllowed, false);
+  assert.equal(lifecycle.phase, PRIMARY_PHASE.CONFIG_BLOCKED);
+});
+
+test('assessPrimaryReviewLifecycle allows merge after confirmed provider unavailability', () => {
+  const lifecycle = assessPrimaryReviewLifecycle({
+    pull: pull(),
+    issueComments: [markerComment({ state: STATES.UNAVAILABLE, reason: 'primary_providers_unavailable' })],
+  });
+  assert.equal(lifecycle.mergeAllowed, true);
+});
+
+test('assessPrimaryReviewLifecycle keeps copilot marker in progress until review submitted', () => {
+  const lifecycle = assessPrimaryReviewLifecycle({
+    pull: pull(),
+    issueComments: [markerComment({ state: STATES.COPILOT })],
+    reviews: [],
+  });
+  assert.equal(lifecycle.mergeAllowed, false);
+  const done = assessPrimaryReviewLifecycle({
+    pull: pull(),
+    issueComments: [markerComment({ state: STATES.COPILOT })],
+    reviews: [{ user: { login: 'copilot-pull-request-reviewer[bot]' }, submitted_at: '2026-11-16T10:00:00Z' }],
+  });
+  assert.equal(done.mergeAllowed, true);
+});
+
+test('assessPrimaryReviewLifecycle blocks configuration failures', () => {
+  const lifecycle = assessPrimaryReviewLifecycle({
+    pull: pull(),
+    issueComments: [markerComment({ state: STATES.UNAVAILABLE, reason: 'missing_cursor_api_key' })],
+  });
+  assert.equal(lifecycle.phase, PRIMARY_PHASE.CONFIG_BLOCKED);
+  assert.equal(lifecycle.mergeAllowed, false);
+});
+
+test('assessCursorReviewStatus treats launch intent as pending', () => {
+  assert.equal(assessCursorReviewStatus({ issueComments: [markerComment({ state: STATES.CURSOR_LAUNCH_INTENT })] }).reason, 'cursor_launch_intent');
 });

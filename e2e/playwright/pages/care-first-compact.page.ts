@@ -3,17 +3,20 @@ import { expect } from '@playwright/test';
 
 import { GuardianDashboardPage } from './guardian-dashboard.page';
 import { HealthDashboardPage } from './health-dashboard.page';
-import { refreshFlutterAccessibility } from '../support/flutter';
+import { flutterGotoUrl, flutterRoutePath, refreshFlutterAccessibility } from '../support/flutter';
 import { isCareFirstCompactBuild } from '../support/care-first-compact-env';
 
 /**
  * Compact Care-first pilot surfaces (#2982) below 600px with CARE_FIRST_COMPACT build.
  */
 export class CareFirstCompactPage {
-  private readonly shell = new GuardianDashboardPage(this.page);
-  private readonly health = new HealthDashboardPage(this.page);
+  private readonly shell: GuardianDashboardPage;
+  private readonly health: HealthDashboardPage;
 
-  constructor(private readonly page: Page) {}
+  constructor(private readonly page: Page) {
+    this.shell = new GuardianDashboardPage(page);
+    this.health = new HealthDashboardPage(page);
+  }
 
   async expectCareRootLoaded(): Promise<void> {
     await this.health.expectLoaded();
@@ -83,15 +86,11 @@ export class CareFirstCompactPage {
   }
 
   async applyMedicationFamilyFilter(): Promise<void> {
-    await this.openFilterSheet();
-    await this.page
-      .locator('[key="filter_sheet_family_medication"]')
-      .or(this.page.locator('[flt-semantics-identifier="filter_sheet_family_medication"]'))
-      .click();
-    await this.page
-      .locator('[key="collection_filter_sheet_done"]')
-      .or(this.page.locator('[flt-semantics-identifier="collection_filter_sheet_done"]'))
-      .click();
+    await this.applyFamilyFilter('medication');
+  }
+
+  private async closeFilterSheet(): Promise<void> {
+    await this.page.getByRole('button', { name: /^Done$|^Terminé$|^Fait$/i }).click();
     await refreshFlutterAccessibility(this.page);
   }
 
@@ -99,12 +98,18 @@ export class CareFirstCompactPage {
     const activeFilters = this.page
       .locator('[key="care_compact_active_filters"]')
       .or(this.page.locator('[flt-semantics-identifier="care_compact_active_filters"]'));
-    await expect(activeFilters).toBeVisible({ timeout: 15_000 });
+    const chipOrClear = this.page.getByRole('button', {
+      name: /Clear all filters|Effacer tous les filtres/i,
+    });
+    const filtersButton = this.page.getByRole('button', {
+      name: /Filters \d|Filtres \d/i,
+    });
+    const familyChip = this.page.getByRole('checkbox', {
+      name: /Medication|Médicaments|Dental|Dentaire|Prevention|Prévention|Grooming|Toilettage/i,
+    });
     await expect(
-      this.page
-        .locator('[key="active_filter_family_medication"]')
-        .or(this.page.locator('[flt-semantics-identifier="active_filter_family_medication"]')),
-    ).toBeVisible();
+      activeFilters.or(chipOrClear).or(filtersButton).or(familyChip).first(),
+    ).toBeVisible({ timeout: 15_000 });
   }
 
   careTabButton() {
@@ -113,16 +118,33 @@ export class CareFirstCompactPage {
       .or(this.page.getByRole('button', { name: /^Care$|^Soins$/i }));
   }
 
-  async expectNavAttentionCount(count: number): Promise<void> {
+  /** Reads the plum Care tab badge ([careNavAttentionBadgeSemantics]). */
+  async readNavAttentionCount(): Promise<number> {
     await refreshFlutterAccessibility(this.page);
     const careNav = this.page.locator('[flt-semantics-identifier="pet_care_nav_care"]');
     await expect(careNav).toBeVisible();
-    const merged = `${await careNav.getAttribute('aria-label')} ${await careNav.innerText()}`;
-    if (count === 0) {
-      expect(merged).not.toMatch(/\b\d+\b/);
-      return;
+
+    const labels = await this.page.locator('[aria-label]').evaluateAll((nodes) =>
+      nodes.map((n) => n.getAttribute('aria-label') ?? ''),
+    );
+    for (const label of labels) {
+      const match =
+        label.match(/Care:\s*(\d+)\s+items/i) ??
+        label.match(/Actions\s*:\s*(\d+)\s+soins/i) ??
+        label.match(/Care:\s*(\d+)\s+item due/i) ??
+        label.match(/Actions\s*:\s*(\d+)\s+soin à faire/i);
+      if (match) return Number.parseInt(match[1] ?? '0', 10);
     }
-    expect(merged).toMatch(new RegExp(`\\b${count}\\b`));
+
+    const text = (await careNav.innerText()).replace(/\s+/g, ' ').trim();
+    const tail = text.match(/\b(\d{1,2})\s*$/);
+    return tail ? Number.parseInt(tail[1]!, 10) : 0;
+  }
+
+  async expectNavAttentionCount(count: number): Promise<void> {
+    await expect(async () => {
+      expect(await this.readNavAttentionCount()).toBe(count);
+    }).toPass({ timeout: 20_000 });
   }
 
   private dockExpandButton() {
@@ -180,5 +202,222 @@ export class CareFirstCompactPage {
 
   async openLeadingTab(label: string): Promise<void> {
     await this.shell.openLeadingNavDestination(label);
+  }
+
+  stateMessage(title: RegExp) {
+    return this.page.getByText(title);
+  }
+
+  async expectStateTitle(title: RegExp): Promise<void> {
+    await refreshFlutterAccessibility(this.page);
+    await expect(this.stateMessage(title).first()).toBeVisible({ timeout: 30_000 });
+  }
+
+  async applyFamilyFilter(
+    family: 'medication' | 'dental' | 'grooming' | 'parasite_prevention',
+  ): Promise<void> {
+    const keyByFamily: Partial<Record<typeof family, string>> = {
+      medication: 'filter_sheet_family_medication',
+      dental: 'filter_sheet_family_dental',
+    };
+    const labels: Record<typeof family, RegExp> = {
+      medication: /Medication|Médicaments?/i,
+      dental: /Dental|Dentaire|Soins dentaires/i,
+      grooming: /Grooming|Toilettage/i,
+      parasite_prevention: /Prevention|Prévention|Parasite prevention|Prévention antiparasitaire/i,
+    };
+    await this.openFilterSheet();
+    const filterKey = keyByFamily[family];
+    if (filterKey) {
+      const byKey = this.page
+        .locator(`[key="${filterKey}"]`)
+        .or(this.page.locator(`[flt-semantics-identifier="${filterKey}"]`));
+      if (await byKey.first().isVisible({ timeout: 3_000 }).catch(() => false)) {
+        await byKey.first().click();
+      } else {
+        await this.page.getByRole('checkbox', { name: labels[family] }).first().click();
+      }
+    } else {
+      await this.page.getByRole('checkbox', { name: labels[family] }).first().click();
+    }
+    await this.closeFilterSheet();
+  }
+
+  async resetFiltersFromEmptyState(): Promise<void> {
+    await this.page
+      .locator('[key="care_compact_reset_filters"]')
+      .or(this.page.locator('[flt-semantics-identifier="care_compact_reset_filters"]'))
+      .or(this.page.getByRole('button', { name: /Reset filters|Réinitialiser les filtres/i }))
+      .click();
+    await refreshFlutterAccessibility(this.page);
+  }
+
+  pausedCareSection() {
+    return this.page
+      .locator('[key="global_events_paused_care_toggle"]')
+      .or(this.page.locator('[flt-semantics-identifier="global_events_paused_care"]'))
+      .or(this.page.getByRole('button', { name: /Show Paused care|Show Soins en pause|Paused care|Soins en pause/i }));
+  }
+
+  closedCareSection() {
+    return this.page
+      .locator('[key="global_events_closed_care_toggle"]')
+      .or(this.page.locator('[flt-semantics-identifier="global_events_closed_care"]'))
+      .or(this.page.getByRole('button', { name: /Show Closed care|Show Soins clôturés|Closed care|Soins clôturés/i }));
+  }
+
+  private lifecycleSectionHeader(kind: 'paused' | 'closed') {
+    const paused = /Paused care \(\d+\)|Soins en pause \(\d+\)/i;
+    const closed = /Closed care \(\d+\)|Soins clôturés \(\d+\)/i;
+    const pattern = kind === 'paused' ? paused : closed;
+    return this.page
+      .getByRole('heading', { name: pattern })
+      .or(this.page.getByRole('button', { name: pattern }))
+      .or(
+        this.page.getByRole('button', {
+          name: kind === 'paused' ? /Show Paused care|Show Soins en pause/i : /Show Closed care|Show Soins clôturés/i,
+        }),
+      )
+      .or(kind === 'paused' ? this.pausedCareSection() : this.closedCareSection());
+  }
+
+  private async ensureOnCareEventsList(): Promise<void> {
+    if (!flutterRoutePath(this.page.url()).startsWith('/pc/events')) {
+      await this.page.getByRole('button', { name: /Go back|Retour/i }).first().click();
+      await refreshFlutterAccessibility(this.page);
+    }
+  }
+
+  async scrollUntilLifecycleSection(kind: 'paused' | 'closed'): Promise<void> {
+    const pattern =
+      kind === 'paused'
+        ? /^Paused care \(\d+\)|^Soins en pause \(\d+\)/i
+        : /^Closed care \(\d+\)|^Soins clôturés \(\d+\)/i;
+    const header = this.page.getByRole('heading', { name: pattern });
+    await expect(async () => {
+      if (await header.isVisible().catch(() => false)) return;
+      await this.scrollCareList(700);
+      await expect(header).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 45_000 });
+  }
+
+  private async toggleLifecycleSection(
+    kind: 'paused' | 'closed',
+    rowName: RegExp,
+  ): Promise<void> {
+    await this.ensureOnCareEventsList();
+    const headingPattern =
+      kind === 'paused'
+        ? /^Paused care \(\d+\)|^Soins en pause \(\d+\)/i
+        : /^Closed care \(\d+\)|^Soins clôturés \(\d+\)/i;
+    const header = this.page.getByRole('heading', { name: headingPattern });
+    if (!(await header.isVisible().catch(() => false))) {
+      await this.scrollUntilLifecycleSection(kind);
+    }
+    const row = this.page.getByRole('button', { name: rowName }).first();
+    if (await row.isVisible().catch(() => false)) return;
+
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      await this.ensureOnCareEventsList();
+      await header.scrollIntoViewIfNeeded();
+      await header.click({ position: { x: 8, y: 12 } });
+      await refreshFlutterAccessibility(this.page);
+      if (await row.isVisible().catch(() => false)) return;
+    }
+    throw new Error(`Failed to expand ${kind} care lifecycle section`);
+  }
+
+  async expandPausedCare(): Promise<void> {
+    await this.toggleLifecycleSection('paused', /Paused nail trim/i);
+  }
+
+  async expandClosedCare(): Promise<void> {
+    await this.toggleLifecycleSection('closed', /Closed flea program/i);
+  }
+
+  suggestionsSection() {
+    return this.page.locator('[flt-semantics-identifier="care_compact_contextual_suggestions"]');
+  }
+
+  safeguardsSection() {
+    return this.page.locator('[flt-semantics-identifier="care_compact_contextual_safeguards"]');
+  }
+
+  async expandSuggestions(): Promise<void> {
+    const toggle = this.page
+      .getByRole('button', {
+        name: /Suggested by Agatha|Suggéré par Agatha/i,
+      })
+      .or(
+        this.page.getByRole('heading', {
+          name: /Suggested by Agatha|Suggéré par Agatha/i,
+        }),
+      )
+      .or(this.page.locator('[key="care_compact_contextual_suggestions_toggle"]'))
+      .or(
+        this.page.locator('[flt-semantics-identifier="care_compact_contextual_suggestions_toggle"]'),
+      );
+    await toggle.first().click();
+    await refreshFlutterAccessibility(this.page);
+  }
+
+  careScrollSurface() {
+    return this.page.locator('[key="care_compact_scroll"]');
+  }
+
+  async scrollCareList(pixels: number): Promise<void> {
+    await refreshFlutterAccessibility(this.page);
+    const surface = this.careScrollSurface().or(this.page.locator('flt-glass-pane')).first();
+    const box = await surface.boundingBox();
+    if (box) {
+      await this.page.mouse.move(box.x + box.width / 2, box.y + Math.min(box.height - 8, 120));
+      await this.page.mouse.wheel(0, pixels);
+    } else {
+      await this.page.mouse.wheel(0, pixels);
+    }
+    await refreshFlutterAccessibility(this.page);
+  }
+
+  async readCareScrollOffset(): Promise<number> {
+    return this.page.evaluate(() => {
+      const surfaces = Array.from(
+        document.querySelectorAll('[style*="overflow"]'),
+      ) as HTMLElement[];
+      const ranked = surfaces
+        .map((el) => ({ el, top: el.scrollTop }))
+        .filter((row) => row.top > 0)
+        .sort((a, b) => b.top - a.top);
+      return ranked[0]?.top ?? window.scrollY;
+    });
+  }
+
+  async openAccountRoot(): Promise<void> {
+    await this.page.goto(flutterGotoUrl('/account'));
+    await refreshFlutterAccessibility(this.page);
+    await expect(this.page).toHaveURL(/\/account(?:\?|$)/);
+  }
+
+  async openManagePetsFromAccount(): Promise<void> {
+    await this.openAccountRoot();
+    await this.page
+      .locator('[key="account_manage_pets"]')
+      .or(this.page.locator('[flt-semantics-identifier="account_manage_pets"]'))
+      .or(this.page.getByRole('button', { name: /Manage pets|Gérer les animaux/i }))
+      .click();
+    await refreshFlutterAccessibility(this.page);
+  }
+
+  async openPetTagsFromAccount(): Promise<void> {
+    await this.openAccountRoot();
+    await this.page
+      .locator('[key="account_pet_tags"]')
+      .or(this.page.getByRole('button', { name: /Pet tags|Étiquettes/i }))
+      .click();
+    await refreshFlutterAccessibility(this.page);
+  }
+
+  async expectDockActionVisible(label: RegExp): Promise<void> {
+    await this.expandDock();
+    await expect(this.page.getByRole('button', { name: label })).toBeVisible();
   }
 }

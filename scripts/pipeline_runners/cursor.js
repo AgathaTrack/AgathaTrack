@@ -10,7 +10,7 @@ const PUBLIC_RUN_ENV = [
   'PIPELINE_ISSUE',
 ];
 
-function pipelineRunEnvVars({ issueNumber, agentId, stage, nonce, botToken }) {
+function pipelineRunEnvVars({ issueNumber, agentId, stage, nonce, botToken, purpose }) {
   const vars = {
     PIPELINE_AGENT_ID: String(agentId),
     PIPELINE_ISSUE: String(issueNumber),
@@ -18,6 +18,9 @@ function pipelineRunEnvVars({ issueNumber, agentId, stage, nonce, botToken }) {
   };
   if (stage) {
     vars.PIPELINE_STAGE = String(stage);
+  }
+  if (purpose === 'doorbell') {
+    vars.PIPELINE_DOORBELL_V2 = '1';
   }
   const token = botToken || process.env.EXECUTE_PLAN_BOT_TOKEN || process.env.GH_TOKEN;
   const worker = workerLaunchEnvVars(token);
@@ -80,6 +83,7 @@ async function launch({
       agentId: agent.id,
       stage: stage || 'In progress',
       nonce,
+      purpose,
     }),
     autoCreatePR: purpose !== 'doorbell' && purpose !== 'closeout',
   });
