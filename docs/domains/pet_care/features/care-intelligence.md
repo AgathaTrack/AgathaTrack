@@ -207,7 +207,7 @@ Benchmark curation, evidence traces, and production safeguard persistence must a
 | CARE-INTELLIGENCE-R-030 | Ineligible pets withdraw pending recommendations, welfare and safeguards and archive active suggestion inbox rows; eligibility-only internal markers are not client-facing | Live |
 | CARE-INTELLIGENCE-R-031 | Suggestion inbox list, unread and active counts, and feedback require current pet access; shared recommendation changes from the inbox require current recipient eligibility and are conditional on `pending` (never overwrite `accepted`/`adjusted`), on both the `recommendation_id` and dedupe-key paths (HF-1, #3020) | Planned |
 | CARE-INTELLIGENCE-R-032 | Revoking access archives a user's suggestion rows for that pet only when no other valid grant remains, recomputed after the revocation (HF-1, #3020) | Planned |
-| CARE-INTELLIGENCE-R-033 | Every registry rule has a freshness TTL (§ Freshness guarantees); stored intelligence read through `ensureFresh` is never older than its TTL, and never older than its newest registry source write until that family's 01I triggers are live (#3024, #3030) | Planned |
+| CARE-INTELLIGENCE-R-033 | Every registry rule has a freshness TTL (§ Freshness guarantees); for the GET families (rhythm, safeguard, welfare), stored intelligence read through `ensureFresh` is never older than its TTL; S1/S2 meet theirs through the daily job, and never older than its newest registry source write until that family's 01I triggers are live (#3024, #3030) | Planned |
 | CARE-INTELLIGENCE-R-034 | Intelligence actions follow the § Role × action matrix (D-024): personal feedback for anyone with current access, shared decisions for owner, co-parent, household full access and an active foster placement only (#3020, #3025) | Planned |
 | CARE-INTELLIGENCE-R-035 | One `IntelligenceContext` per evaluation with a single injected clock used by every evaluator, S2 included; ages are calendar months that respect the day of month (#3023) | Planned |
 | CARE-INTELLIGENCE-R-036 | `careStateFor(family)` reports active, paused, ended and `stopped_by_user` separately; ended routines and one-off items do not count as current care, and a vet instruction suppresses rhythm only while it is active and recurring (#3023) | Planned |
@@ -251,7 +251,7 @@ Benchmark curation, evidence traces, and production safeguard persistence must a
 | CIM-18 — Given a carer with current access who is not a recipient, when they give inbox feedback, then only their own inbox row changes | CARE-INTELLIGENCE-R-031 | none — #3020 |
 | CIM-19 — Given a co-parent who is also a household full-access member, when the co-parent grant is revoked, then their suggestion rows stay active | CARE-INTELLIGENCE-R-032 | none — #3020 |
 | CIM-20 — Given the registry, when its schema test runs, then every rule declares an ISO 8601 freshness TTL | CARE-INTELLIGENCE-R-033 | test: server/test/careIntelligence/ruleRegistry.test.js#every rule has an approved freshness TTL (R-033) |
-| CIM-21 — Given stored state older than the family TTL, when a user with access reads it, then it is reconciled before the response | CARE-INTELLIGENCE-R-033 | none — #3024 |
+| CIM-21 — Given rhythm, safeguard or welfare state older than the family TTL, when a user with access reads it, then it is reconciled before the response | CARE-INTELLIGENCE-R-033 | none — #3024 |
 | CIM-22 — Given each role in the matrix, when it calls every intelligence action, then the result matches the matrix (real PostgreSQL) | CARE-INTELLIGENCE-R-034 | none — #3025 |
 | CIM-23 — Given a pet born on 31 January, when evaluated on 1 February, then its age is 0 months | CARE-INTELLIGENCE-R-035 | none — #3023 |
 | CIM-24 — Given the daily job clock, when S2 runs, then it judges the series as of the job clock, not the wall clock | CARE-INTELLIGENCE-R-035 | none — #3023 |
@@ -508,8 +508,9 @@ OD-1, OD-2, OD-3 approved by owner on [#3022](https://github.com/AgathaTrack/Aga
 | Safeguard | `safeguard.weight_decline` | `PT6H` | every safeguards GET | at most 6 hours old at read; immediate after a weight write once 01I triggers exist |
 | Welfare | `welfare.microchip`, `welfare.neuter`, `welfare.vaccination` | `P1D` | GET, pet create and profile PUT | at most 1 day old; profile writes stay immediate; vaccination record writes immediate once 01I triggers exist |
 
+- **Which families read through `ensureFresh`.** Only the three GET families (rhythm, safeguard, welfare). S1 and S2 are never reconciled on read; their TTL is met by the daily job, and 01I adds write triggers.
 - **No regression before 01I.** Until a family's triggers are live, `ensureFresh` also treats state as stale when a registry source was written after `evaluated_at`, so a new weight or care item is reflected on the next read as it is today.
-- **Bounded synchronous fallback.** After read-path retirement (R-050), a GET reconciles only state older than 2 × TTL, as a system actor, within the time budget 01C sets, and never for a caller without current access.
+- **Bounded synchronous fallback.** After read-path retirement (R-050), a GET reconciles state older than its TTL (so the hard bound at read stays 1 × TTL), as a system actor, within the time budget 01C sets, and never for a caller without current access. Triggers and catch-up keep this path rare. This replaces plan §7.3's "2 × TTL".
 - **Failure.** A failed evaluation keeps the last good state and records `last_error`; it does not reset `evaluated_at`. The FR-04 gate measures coverage over every eligible (pet, family), including never-evaluated and failing pairs.
 - Values live in `FRESHNESS_TTL` in `server/lib/careIntelligence/ruleRegistry.js`.
 
