@@ -8,15 +8,17 @@ import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
 
 import { createApp } from '../../bin/server.js';
 import { CO_PARENT_ROLE, CARER_ROLE } from '../../lib/petAccess.js';
-import { NOTIFICATION_KIND_SUGGESTION } from '../../lib/notificationKind.js';
 import {
   buildCareFamilySuggestionDedupeKey,
-  SUGGESTION_TYPE_CARE_FAMILY,
 } from '../../lib/notifications/suggestionInbox.js';
 import { createDbPool } from './helpers/careHarness.js';
 import { insertRecommendation, seedPet } from './helpers/careEligibilityFixtures.js';
 import { deleteAccessForTargetUser } from '../../db/sharing/shareAccessQueries.js';
 import { countActiveSuggestionsForUser } from '../../lib/suggestions/suggestionRateLimits.js';
+import {
+  authHeader,
+  insertSuggestionNotification,
+} from './helpers/suggestionInboxAuthorityFixtures.js';
 
 let pool;
 let app;
@@ -37,39 +39,6 @@ afterAll(async () => {
   if (pool) await pool.end();
 });
 
-function auth(token) {
-  return { Authorization: `Bearer ${token}` };
-}
-
-async function insertSuggestionNotification({
-  userId,
-  petId,
-  recId,
-  dedupeKey,
-  payload,
-}) {
-  const id = randomUUID();
-  await pool.query(
-    `INSERT INTO notifications (
-       id, user_id, pet_id, title, message, type, kind, priority,
-       is_read, read, suggestion_dedupe_key, suggestion_state, suggestion_payload
-     ) VALUES (
-       $1, $2, $3, 'Suggest', 'Body', $4, $5, 'normal',
-       false, false, $6, 'new', $7::jsonb
-     )`,
-    [
-      id,
-      userId,
-      petId,
-      SUGGESTION_TYPE_CARE_FAMILY,
-      NOTIFICATION_KIND_SUGGESTION,
-      dedupeKey,
-      JSON.stringify(payload),
-    ],
-  );
-  return id;
-}
-
 describe('suggestion inbox authority (real PG)', () => {
   it('revoked co-parent cannot list suggestions or count them as active', async () => {
     const owner = await seedPet(pool);
@@ -81,24 +50,23 @@ describe('suggestion inbox authority (real PG)', () => {
        VALUES ($1, $2, $3, $4, $5)`,
       [randomUUID(), owner.petId, coParent.userId, CO_PARENT_ROLE, owner.userId],
     );
-    const notifId = await insertSuggestionNotification({
+    const notifId = await insertSuggestionNotification(pool, {
       userId: coParent.userId,
       petId: owner.petId,
-      recId,
       dedupeKey,
       payload: { recommendation_id: recId },
     });
 
     const listed = await request(app)
       .get('/api/notifications/suggestions')
-      .set(auth(coParent.token));
+      .set(authHeader(coParent.token));
     expect(listed.body.some((n) => n.id === notifId)).toBe(true);
 
     await deleteAccessForTargetUser(pool, owner.petId, coParent.userId);
 
     const after = await request(app)
       .get('/api/notifications/suggestions')
-      .set(auth(coParent.token));
+      .set(authHeader(coParent.token));
     expect(after.body.some((n) => n.id === notifId)).toBe(false);
 
     const active = await countActiveSuggestionsForUser(pool, coParent.userId);
@@ -106,7 +74,7 @@ describe('suggestion inbox authority (real PG)', () => {
 
     const feedback = await request(app)
       .post(`/api/notifications/${notifId}/suggestion-feedback`)
-      .set(auth(coParent.token))
+      .set(authHeader(coParent.token))
       .send({ action: 'dismiss' });
     expect(feedback.status).toBe(404);
   });
@@ -121,17 +89,16 @@ describe('suggestion inbox authority (real PG)', () => {
        VALUES ($1, $2, $3, $4, $5)`,
       [randomUUID(), owner.petId, carer.userId, CARER_ROLE, owner.userId],
     );
-    const notifId = await insertSuggestionNotification({
+    const notifId = await insertSuggestionNotification(pool, {
       userId: carer.userId,
       petId: owner.petId,
-      recId,
       dedupeKey,
       payload: { recommendation_id: recId },
     });
 
     const feedback = await request(app)
       .post(`/api/notifications/${notifId}/suggestion-feedback`)
-      .set(auth(carer.token))
+      .set(authHeader(carer.token))
       .send({ action: 'dismiss' });
     expect(feedback.status).toBe(200);
 
@@ -143,17 +110,16 @@ describe('suggestion inbox authority (real PG)', () => {
     const owner = await seedPet(pool);
     const recId = await insertRecommendation(pool, owner.petId, { status: 'accepted' });
     const dedupeKey = buildCareFamilySuggestionDedupeKey('dental', 'dental_review_rhythm', owner.petId);
-    const notifId = await insertSuggestionNotification({
+    const notifId = await insertSuggestionNotification(pool, {
       userId: owner.userId,
       petId: owner.petId,
-      recId,
       dedupeKey,
       payload: { recommendation_id: recId },
     });
 
     const feedback = await request(app)
       .post(`/api/notifications/${notifId}/suggestion-feedback`)
-      .set(auth(owner.token))
+      .set(authHeader(owner.token))
       .send({ action: 'dismiss' });
     expect(feedback.status).toBe(200);
 
@@ -166,17 +132,16 @@ describe('suggestion inbox authority (real PG)', () => {
     const ownerB = await seedPet(pool);
     const recB = await insertRecommendation(pool, ownerB.petId);
     const wrongKey = buildCareFamilySuggestionDedupeKey('dental', 'dental_review_rhythm', ownerB.petId);
-    const notifId = await insertSuggestionNotification({
+    const notifId = await insertSuggestionNotification(pool, {
       userId: ownerA.userId,
       petId: ownerA.petId,
-      recId: randomUUID(),
       dedupeKey: wrongKey,
       payload: {},
     });
 
     const feedback = await request(app)
       .post(`/api/notifications/${notifId}/suggestion-feedback`)
-      .set(auth(ownerA.token))
+      .set(authHeader(ownerA.token))
       .send({ action: 'dismiss' });
     expect(feedback.status).toBe(200);
 
@@ -209,10 +174,9 @@ describe('suggestion inbox authority (real PG)', () => {
 
     const recId = await insertRecommendation(pool, owner.petId);
     const dedupeKey = buildCareFamilySuggestionDedupeKey('dental', 'dental_review_rhythm', owner.petId);
-    const notifId = await insertSuggestionNotification({
+    const notifId = await insertSuggestionNotification(pool, {
       userId: shared.userId,
       petId: owner.petId,
-      recId,
       dedupeKey,
       payload: { recommendation_id: recId },
     });
@@ -224,7 +188,7 @@ describe('suggestion inbox authority (real PG)', () => {
 
     const listed = await request(app)
       .get('/api/notifications/suggestions')
-      .set(auth(shared.token));
+      .set(authHeader(shared.token));
     expect(listed.body.some((n) => n.id === notifId)).toBe(true);
 
     await pool.query(
@@ -238,7 +202,7 @@ describe('suggestion inbox authority (real PG)', () => {
 
     const gone = await request(app)
       .get('/api/notifications/suggestions')
-      .set(auth(shared.token));
+      .set(authHeader(shared.token));
     expect(gone.body.some((n) => n.id === notifId)).toBe(false);
   });
 });
