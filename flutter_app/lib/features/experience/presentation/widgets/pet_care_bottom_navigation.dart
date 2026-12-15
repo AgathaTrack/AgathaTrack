@@ -31,12 +31,11 @@ class PetCareBottomNavigation extends ConsumerWidget {
     String path, {
     bool careFirstCompact = false,
     String? returnTo,
-  }) =>
-      PetCarePrimaryDestinations.indexFor(
-        path,
-        careFirstCompact: careFirstCompact,
-        returnTo: returnTo,
-      );
+  }) => PetCarePrimaryDestinations.indexFor(
+    path,
+    careFirstCompact: careFirstCompact,
+    returnTo: returnTo,
+  );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

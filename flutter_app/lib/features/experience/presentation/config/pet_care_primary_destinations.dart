@@ -129,7 +129,8 @@ class PetCarePrimaryDestinations {
     if (_isAwayPath(origin)) return 1;
     if (_isPeoplePath(origin)) return 2;
     if (origin == '/account' ||
-        (origin.startsWith('/account/') && !_isPeopleLegacyAccountPath(origin))) {
+        (origin.startsWith('/account/') &&
+            !_isPeopleLegacyAccountPath(origin))) {
       return 3;
     }
     if (origin == '/pc/pets' || origin.startsWith('/pc/pets/')) return 3;
