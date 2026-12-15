@@ -81,3 +81,32 @@ test('listUnlinkedOpenPipelinePrs skips PRs that Refs the issue', async () => {
   });
   assert.equal(out.length, 0);
 });
+test('listUnlinkedOpenPipelinePrs reports each PR base', async () => {
+  const comments = [{ body: 'https://github.com/o/r/pull/88' }];
+  const out = await listUnlinkedOpenPipelinePrs({
+    owner: 'o',
+    repo: 'r',
+    issueNumber: 7,
+    token: 't',
+    comments,
+    timeline: [],
+    restFn: async () => ({ state: 'open', user: { login: 'pawpet-bot' }, title: 't', body: 'b', base: { ref: 'main' } }),
+  });
+  assert.deepEqual(out, [{ number: 88, author: 'pawpet-bot', base: 'main' }]);
+});
+
+test('listUnlinkedOpenPipelinePrs skips a failed fetch by default and throws when strict', async () => {
+  const args = {
+    owner: 'o',
+    repo: 'r',
+    issueNumber: 7,
+    token: 't',
+    comments: [{ body: 'https://github.com/o/r/pull/88' }],
+    timeline: [],
+    restFn: async () => {
+      throw new Error('boom');
+    },
+  };
+  assert.deepEqual(await listUnlinkedOpenPipelinePrs(args), []);
+  await assert.rejects(listUnlinkedOpenPipelinePrs({ ...args, strict: true }), /unlinked-pr-lookup-failed: PR #88: boom/);
+});

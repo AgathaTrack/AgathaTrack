@@ -86,12 +86,13 @@ async function findOpenBabysitTargets({ client, issueNumber, find = findOpenLink
 }
 
 /**
- * Open pipeline PRs that are mentioned on the issue but do not link it (no `Refs`): spin-offs and acceptance nits.
+ * Open `main` pipeline PRs that are mentioned on the issue but do not link it (no `Refs`): spin-offs and acceptance nits.
  * The babysit run needs them as targets, or it falls back to a generic delivery prompt (#2997 / #3035).
  */
 async function findUnlinkedBabysitTargets({ owner, repo, issueNumber, token, list = listUnlinkedOpenPipelinePrs }) {
-  const unlinked = await list({ owner, repo, issueNumber, token });
-  return unlinked.map((pr) => pr.number);
+  // Strict: a PR whose fetch failed must stop the run, not shrink the list to an empty one (generic delivery prompt).
+  const unlinked = await list({ owner, repo, issueNumber, token, strict: true });
+  return unlinked.filter((pr) => pr.base === 'main').map((pr) => pr.number);
 }
 
 async function main() {

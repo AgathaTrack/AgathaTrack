@@ -39,7 +39,9 @@ async function loadMentionedPrNumbers({ owner, repo, issueNumber, token, restFn,
 }
 
 /**
- * @returns {Promise<Array<{ number: number, author: string }>>}
+ * `strict` makes a failed PR fetch throw instead of skipping that PR, for callers that must not act on an
+ * incomplete list (a babysit run's target lookup).
+ * @returns {Promise<Array<{ number: number, author: string, base: string|null }>>}
  */
 async function listUnlinkedOpenPipelinePrs({
   owner,
@@ -49,6 +51,7 @@ async function listUnlinkedOpenPipelinePrs({
   restFn = rest,
   comments,
   timeline,
+  strict = false,
 }) {
   const base = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
   const mentioned = await loadMentionedPrNumbers({
@@ -65,7 +68,10 @@ async function listUnlinkedOpenPipelinePrs({
     let pull;
     try {
       pull = await restFn('GET', `${base}/pulls/${number}`, token);
-    } catch {
+    } catch (error) {
+      if (strict) {
+        throw new Error(`unlinked-pr-lookup-failed: PR #${number}: ${error.message}`);
+      }
       continue;
     }
     if (!pull || pull.state !== 'open') {
@@ -78,7 +84,7 @@ async function listUnlinkedOpenPipelinePrs({
     if (prLinksIssue(pull, issueNumber)) {
       continue;
     }
-    out.push({ number, author });
+    out.push({ number, author, base: pull.base?.ref ?? null });
   }
   return out;
 }

@@ -65,12 +65,21 @@ test('unlinkedPrNumbers does not change non-babysit tasks', () => {
   assert.equal(buildRunTask({ ...args, unlinkedPrNumbers: [3035] }), buildRunTask(args));
 });
 
-test('findUnlinkedBabysitTargets returns the PR numbers and propagates lookup errors', async () => {
-  const list = async () => [{ number: 3035, author: 'pawpet-claude' }];
+test('findUnlinkedBabysitTargets keeps main PRs only, asks for a strict lookup and propagates errors', async () => {
+  let seen;
+  const list = async (args) => {
+    seen = args;
+    return [
+      { number: 3035, author: 'pawpet-claude', base: 'main' },
+      { number: 3050, author: 'pawpet-bot', base: 'cursor/x-integration-1' },
+      { number: 3051, author: 'pawpet-bot', base: null },
+    ];
+  };
   assert.deepEqual(
     await findUnlinkedBabysitTargets({ owner: 'o', repo: 'r', issueNumber: 2997, token: 't', list }),
     [3035],
   );
+  assert.equal(seen.strict, true);
   const fail = async () => {
     throw new Error('lookup failed');
   };
