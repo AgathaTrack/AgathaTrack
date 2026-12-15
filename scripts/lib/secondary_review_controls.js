@@ -4,11 +4,13 @@
  * Provider availability, cooldown, budget, and waiver controls (Phase 4A).
  */
 
+const { execFileSync } = require('child_process');
 const { getSecondaryReviewConfig } = require('./secondary_review_config');
 const { parseStateMarker, STATES } = require('./secondary_review_request_lib');
 
 const WAIVER_MARKER_PREFIX = '<!-- secondary-review-waiver:v1:';
 const WAIVER_AUTHOR = 'github-actions[bot]';
+const WAIVER_WORKFLOW_PATH = '.github/workflows/secondary-review-waiver.yml';
 
 function loginOf(entry) {
   return entry?.user?.login || '';
@@ -34,8 +36,32 @@ function parseWaiverMarker(issueComments) {
 
 const SHA40 = /^[0-9a-f]{40}$/i;
 
+function verifyWaiverWorkflowRun(waiver, env = process.env) {
+  const runId = String(waiver?.waiver_run_id || '').trim();
+  if (!/^\d+$/.test(runId)) return false;
+  const repo = env.GITHUB_REPOSITORY;
+  const token = env.GH_TOKEN || env.GITHUB_TOKEN;
+  if (!repo || !token) return false;
+  try {
+    const raw = execFileSync(
+      'gh',
+      ['api', `repos/${repo}/actions/runs/${runId}`, '--jq', '{path,conclusion,event,head_branch}'],
+      { encoding: 'utf8', env: { ...process.env, GH_TOKEN: token } },
+    );
+    const run = JSON.parse(raw);
+    if (run.path !== WAIVER_WORKFLOW_PATH) return false;
+    if (run.conclusion !== 'success') return false;
+    if (run.event !== 'workflow_dispatch') return false;
+    if (run.head_branch !== 'main') return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function waiverCoversHead(waiver, headSha) {
   if (!waiver || waiver.approved !== true) return false;
+  if (!/^\d+$/.test(String(waiver.waiver_run_id || ''))) return false;
   if (!SHA40.test(String(waiver.head_sha || '')) || !SHA40.test(String(headSha || ''))) return false;
   if (String(waiver.head_sha).toLowerCase() !== String(headSha).toLowerCase()) return false;
   const expires = Date.parse(waiver.expires_at || '');
@@ -65,7 +91,7 @@ function budgetExhausted(markerState, env = process.env) {
 function assessSecondaryControls({ pull, issueComments = [], env = process.env }) {
   const headSha = pull?.head?.sha || '';
   const waiver = parseWaiverMarker(issueComments);
-  if (waiverCoversHead(waiver, headSha)) {
+  if (waiverCoversHead(waiver, headSha) && verifyWaiverWorkflowRun(waiver, env)) {
     return { blocked: false, exitCode: null, reason: 'waiver', waiver, cooldownMs: 0 };
   }
   const { state: marker } = parseStateMarker(issueComments);
@@ -86,5 +112,6 @@ module.exports = {
   WAIVER_MARKER_PREFIX,
   parseWaiverMarker,
   waiverCoversHead,
+  verifyWaiverWorkflowRun,
   assessSecondaryControls,
 };

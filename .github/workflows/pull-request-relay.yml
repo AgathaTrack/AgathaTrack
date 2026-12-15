@@ -113,7 +113,10 @@ jobs:
       github.event.pull_request.base.ref == 'main' &&
       github.event.pull_request.draft == false &&
       (
-        contains(fromJSON('["opened","ready_for_review","reopened","synchronize"]'), github.event.action) ||
+        (
+          (vars.SECONDARY_REVIEW_MODE == 'main-only' || vars.SECONDARY_REVIEW_MODE == 'all') &&
+          contains(fromJSON('["opened","ready_for_review","reopened","synchronize"]'), github.event.action)
+        ) ||
         (
           github.event.action == 'labeled' &&
           github.event.label.name == 'secondary-review-requested' &&

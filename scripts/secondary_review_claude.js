@@ -7,6 +7,8 @@
  * The workflow runs anthropics/claude-code-action as pawpet-claude after --prepare.
  */
 
+const fs = require('fs');
+const crypto = require('crypto');
 const { execFileSync } = require('child_process');
 const { rest } = require('../.github/scripts/github-project-lib');
 const { parseFlags } = require('./lib/github_issue_workflow_lib');
@@ -24,39 +26,28 @@ const { assessClaudeCoverage, buildClaudeReviewPrompt } = require('./lib/seconda
 function appendGithubOutput(key, value) {
   const file = process.env.GITHUB_OUTPUT;
   if (!file) return;
-  execFileSync(
-    '/bin/bash',
-    ['-c', 'printf \'%s=%s\\n\' "$OUT_KEY" "$OUT_VAL" >>"$OUT_FILE"'],
-    {
-      stdio: 'pipe',
-      encoding: 'utf8',
-      env: { ...process.env, OUT_KEY: key, OUT_VAL: value, OUT_FILE: file },
-    },
-  );
+  const safeKey = String(key || '');
+  const safeValue = String(value ?? '');
+  if (safeValue.includes('\n') || safeValue.includes('\r')) {
+    throw new Error(`GITHUB_OUTPUT value for ${safeKey} must not contain newlines`);
+  }
+  fs.appendFileSync(file, `${safeKey}=${safeValue}\n`, 'utf8');
 }
 
 function appendGithubOutputBlock(key, value) {
   const file = process.env.GITHUB_OUTPUT;
   if (!file) return;
-  const delim = `${key}_${Date.now()}`;
-  execFileSync(
-    '/bin/bash',
-    ['-c', `{
-      echo "$OUT_KEY<<$OUT_DELIM"
-      cat
-      echo "$OUT_DELIM"
-    } >>"$OUT_FILE"`],
-    {
-      input: value,
-      encoding: 'utf8',
-      env: {
-        ...process.env,
-        OUT_KEY: key,
-        OUT_DELIM: delim,
-        OUT_FILE: file,
-      },
-    },
-  );
+  const safeKey = String(key || '');
+  let body = String(value ?? '');
+  let delim = '';
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    delim = `gho_${crypto.randomUUID().replace(/-/g, '')}`;
+    if (!body.includes(delim)) break;
+  }
+  if (body.includes(delim)) {
+    throw new Error('GITHUB_OUTPUT multiline value could not be delimited safely');
+  }
+  fs.appendFileSync(file, `${safeKey}<<${delim}\n${body}\n${delim}\n`, 'utf8');
 }
 
 function providerUnavailableForClaude({ signal, markerState }) {

@@ -59,10 +59,14 @@ function parseClaudeStructuredSummary(body) {
   }
 }
 
-function assessClaudeCoverage({ headSha, reviews = [] }) {
+function assessClaudeCoverage({ headSha, reviews = [], prAuthorLogin = '' }) {
   const head = String(headSha || '').toLowerCase();
+  const authorLogin = String(prAuthorLogin || '').toLowerCase();
   for (const review of reviews) {
     if (review?.user?.login !== 'pawpet-claude') continue;
+    if (authorLogin && String(review.user.login || '').toLowerCase() === authorLogin) {
+      return { covered: false, blocked: true, reason: 'claude_self_review', reviewSha: head };
+    }
     const body = review.body || '';
     if (!body.includes(CLAUDE_SECONDARY_MARKER)) continue;
     if (String(review.commit_id || '').toLowerCase() !== head) continue;
