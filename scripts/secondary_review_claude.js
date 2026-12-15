@@ -27,6 +27,19 @@ const {
   hasValidClaudeSecondaryReviewAtHead,
 } = require('./lib/secondary_review_claude_lib');
 
+const MAX_GITHUB_PAGES = 10;
+
+async function listAll(path, token) {
+  const items = [];
+  const sep = path.includes('?') ? '&' : '?';
+  for (let page = 1; page <= MAX_GITHUB_PAGES; page += 1) {
+    const batch = await rest('GET', `${path}${sep}per_page=100&page=${page}`, token);
+    items.push(...(batch || []));
+    if (!batch || batch.length < 100) return items;
+  }
+  return items;
+}
+
 function appendGithubOutput(key, value) {
   const file = process.env.GITHUB_OUTPUT;
   if (!file) return;
@@ -77,11 +90,16 @@ async function evaluateClaudeFallback(ctx) {
   if (!evaluateSecondaryRequirement(pull).required) return { skip: true, reason: 'not-required' };
 
   const [reviews, issueComments] = await Promise.all([
-    rest('GET', `${ctx.base}/pulls/${ctx.prNumber}/reviews?per_page=100`, ctx.token),
-    rest('GET', `${ctx.base}/issues/${ctx.prNumber}/comments?per_page=100`, ctx.token),
+    listAll(`${ctx.base}/pulls/${ctx.prNumber}/reviews`, ctx.token),
+    listAll(`${ctx.base}/issues/${ctx.prNumber}/comments`, ctx.token),
   ]);
   const headSha = pull.head.sha;
-  const claude = assessClaudeCoverage({ headSha, reviews, issueComments });
+  const claude = assessClaudeCoverage({
+    headSha,
+    prNumber: ctx.prNumber,
+    reviews,
+    issueComments,
+  });
   if (claude.covered) return { skip: true, reason: 'already-covered' };
 
   const signal = findProviderSignal(issueComments, headSha);
@@ -102,9 +120,15 @@ async function postAttestation(ctx) {
   const runId = String(process.env.GITHUB_RUN_ID || '').trim();
   if (!/^\d+$/.test(runId)) throw new Error('GITHUB_RUN_ID required for attestation');
 
+  const preparedHead = String(process.env.CLAUDE_PREPARED_HEAD_SHA || '').trim();
   const pull = await rest('GET', `${ctx.base}/pulls/${ctx.prNumber}`, ctx.token);
-  const headSha = pull.head.sha;
-  const reviews = await rest('GET', `${ctx.base}/pulls/${ctx.prNumber}/reviews?per_page=100`, ctx.token);
+  const currentHead = pull.head.sha;
+  if (preparedHead && preparedHead.toLowerCase() !== currentHead.toLowerCase()) {
+    console.log('Claude attestation skipped: PR head advanced since prepare');
+    return;
+  }
+  const headSha = preparedHead || currentHead;
+  const reviews = await listAll(`${ctx.base}/pulls/${ctx.prNumber}/reviews`, ctx.token);
   if (!hasValidClaudeSecondaryReviewAtHead({ headSha, reviews })) {
     console.log('Claude attestation skipped: no structured review at PR head');
     return;

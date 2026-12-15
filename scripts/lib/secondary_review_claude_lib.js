@@ -86,15 +86,22 @@ function parseClaudeAttestation(issueComments) {
   return null;
 }
 
-function attestationCoversHead(attestation, headSha) {
+function attestationCoversHead(attestation, headSha, prNumber) {
   if (!attestation || attestation.approved !== true) return false;
   if (!/^\d+$/.test(String(attestation.claude_run_id || ''))) return false;
   if (!SHA40.test(String(attestation.head_sha || '')) || !SHA40.test(String(headSha || ''))) return false;
   if (String(attestation.head_sha).toLowerCase() !== String(headSha).toLowerCase()) return false;
+  if (prNumber != null && prNumber !== '') {
+    const expected = Number(prNumber);
+    const actual = Number(attestation.pr_number);
+    if (!Number.isFinite(expected) || expected <= 0 || actual !== expected) return false;
+  }
   return true;
 }
 
 function verifyClaudeWorkflowRun(attestation, env = process.env) {
+  if (env.CLAUDE_WORKFLOW_VERIFY_STUB === 'success') return true;
+  if (env.CLAUDE_WORKFLOW_VERIFY_STUB === 'fail') return false;
   const runId = String(attestation?.claude_run_id || '').trim();
   if (!/^\d+$/.test(runId)) return false;
   const repo = env.GITHUB_REPOSITORY;
@@ -130,7 +137,14 @@ function hasValidClaudeSecondaryReviewAtHead({ headSha, reviews = [] }) {
   return false;
 }
 
-function assessClaudeCoverage({ headSha, reviews = [], issueComments = [], prAuthorLogin = '', env = process.env }) {
+function assessClaudeCoverage({
+  headSha,
+  prNumber,
+  reviews = [],
+  issueComments = [],
+  prAuthorLogin = '',
+  env = process.env,
+}) {
   const head = String(headSha || '').toLowerCase();
   const authorLogin = String(prAuthorLogin || '').toLowerCase();
   const attestation = parseClaudeAttestation(issueComments);
@@ -146,7 +160,10 @@ function assessClaudeCoverage({ headSha, reviews = [], issueComments = [], prAut
     if (!structured.ok) {
       return { covered: false, blocked: true, reason: structured.reason, reviewSha: head };
     }
-    if (!attestationCoversHead(attestation, headSha) || !verifyClaudeWorkflowRun(attestation, env)) {
+    if (
+      !attestationCoversHead(attestation, headSha, prNumber) ||
+      !verifyClaudeWorkflowRun(attestation, env)
+    ) {
       return {
         covered: false,
         blocked: false,

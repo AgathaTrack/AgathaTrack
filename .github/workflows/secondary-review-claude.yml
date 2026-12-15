@@ -61,6 +61,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ inputs.pr_number }}
+          CLAUDE_PREPARED_HEAD_SHA: ${{ steps.prep.outputs.head_sha }}
           CLAUDE_SECONDARY_POST_ATTESTATION: 'true'
         run: |
           set -euo pipefail
