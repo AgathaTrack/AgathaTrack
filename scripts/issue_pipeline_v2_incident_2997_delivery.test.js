@@ -26,6 +26,14 @@ test('ship orchestrator at In analysis: implement refused', () => {
   assert.equal(d.allowed, false);
 });
 
+test('standalone PR has no pipeline issue to evaluate at merge time', () => {
+  const guard = evaluateDeliveryMergeGuard({
+    pr: { title: 'Update docs', body: 'Standalone change' },
+    evaluateForIssue: () => assert.fail('standalone PR must not evaluate issue eligibility'),
+  });
+  assert.equal(guard.allowed, true);
+});
+
 test('premature PR merge recheck refused at In analysis', () => {
   const pr = {
     number: 3017,

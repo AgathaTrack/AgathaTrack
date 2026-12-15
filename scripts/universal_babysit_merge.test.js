@@ -133,8 +133,8 @@ test('review corrections required after CI is green: lease released, no merge', 
     assert.match(f.mutations().at(-1), LABEL_DELETE);
   }));
 
-test('head changes after validation: superseded revision, no merge, lease released', () =>
-  withFixture({ behind: 0 }, (f) => {
+test('standalone PR head changes after validation: superseded revision, no merge, lease released', () =>
+  withFixture({ behind: 0, prs: { 900: pr(900, { body: '' }) } }, (f) => {
     f.writeState((s) => {
       s.faults.flipHeadOnJson = {
         fields:
@@ -328,14 +328,16 @@ test('merge observed as MERGED but the lease label cannot be removed: merge_comp
     assert.equal(f.readState().prs['900'].merged, true, 'the PR itself merged');
   }));
 
-test('standalone PR with no linked issue: claim succeeds, recheck refused by the delivery guard, lease released, no merge', () =>
-  withFixture({ behind: 0 }, (f) => {
-    f.writeState((s) => {
-      s.prs['900'].body = 'Standalone PR with no linked pipeline issue';
-    });
+test('standalone PR squash-merges on the validated head and releases the lease', () =>
+  withFixture({ behind: 0, prs: { 900: pr(900, { body: '' }) } }, (f) => {
     const r = f.runUniversal(['--merge']);
-    assert.notEqual(r.status, 0, r.stdout);
-    assert.equal(outcomes(r.stdout).at(-1).outcome, 'no_delivery_linkage');
-    assert.equal(calls(f, MERGE_PUT).length, 0, 'nothing merged without a delivery route');
-    assert.match(f.mutations().at(-1), LABEL_DELETE, 'the lease this run claimed is released');
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(outcomes(r.stdout).at(-1).outcome, 'merge_completed');
+    const [claim, merge, release] = f.mutations();
+    assert.match(claim, LABEL_POST);
+    assert.match(merge, MERGE_PUT);
+    assert.match(merge, /merge_method=squash/);
+    assert.match(merge, new RegExp(`sha=${f.head()}`));
+    assert.match(release, LABEL_DELETE);
+    assert.equal(f.readState().prs['900'].merged, true);
   }));

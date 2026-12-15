@@ -82,14 +82,6 @@ function evaluateDeliveryMergeGuard(input) {
     input.issues?.length > 0
       ? input.issues
       : require('./pipeline_delivery_pr_linkage').deliveryLinkedIssueNumbers(input.pr);
-  if (issues.length === 0) {
-    return {
-      allowed: false,
-      exitCode: 3,
-      reason: 'no_delivery_linkage',
-      action: 'halt',
-    };
-  }
   for (const issueNumber of issues) {
     const decision = input.evaluateForIssue(issueNumber);
     if (!decision.allowed) {
