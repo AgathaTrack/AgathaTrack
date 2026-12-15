@@ -3,7 +3,7 @@ title: Secondary code review (Babysit+)
 domain: agent-efficiency
 feature_id: secondary-code-review
 status: active
-related_prs: [2999, 3000, 3044]
+related_prs: [2999, 3000, 3044, 3091]
 last_updated: 2026-12-15
 tags: [babysit, reviews]
 ---
@@ -25,7 +25,7 @@ tags: [babysit, reviews]
 | SECONDARY-CODE-REVIEW-R-003 | Coverage requires exact full 40-hex head SHA (no patch-id equivalent in initial rollout) | Live |
 | SECONDARY-CODE-REVIEW-R-004 | Execute-plan v2 programme PRs evaluate secondary as `not-required` (snapshot-bound, not branch-name alone) | Live |
 | SECONDARY-CODE-REVIEW-R-005 | Waivers use automation-inaccessible approval (environment-protected dispatch), not owner-PAT comments | Planned |
-| SECONDARY-CODE-REVIEW-R-006 | Claude fallback coverage requires a successful `secondary-review-claude.yml` run attestation on the PR head, not a marker-only `pawpet-claude` review | Planned |
+| SECONDARY-CODE-REVIEW-R-006 | Claude fallback coverage requires a successful `secondary-review-claude.yml` run attestation on the PR head, not a marker-only `pawpet-claude` review | Live |
 
 ## Acceptance criteria
 
