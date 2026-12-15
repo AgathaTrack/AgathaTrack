@@ -4,6 +4,7 @@
 # Environment:
 #   COMMIT_SHA, PR_NUMBER, UAT_TAG, PROMOTE_RUN_ID (GITHUB_RUN_ID)
 #   UAT_DEPLOY_RUN_ID, PROD_RUN_ID — optional downstream updates
+#   COVERED_JSON — optional output of scripts/ci/promote-covered-prs.js
 #
 # Usage:
 #   scripts/ci/write-promotion-manifest.sh [output-path]
@@ -27,6 +28,14 @@ manifest = {
     "prod_run_id": os.environ.get("PROD_RUN_ID", ""),
     "promotion_status": os.environ.get("PROMOTION_STATUS", ""),
 }
+# PRs merged since the previous green Pre-UAT head. A coalesced run can cover several merges.
+try:
+    covered = json.loads(os.environ.get("COVERED_JSON", "") or "{}")
+except ValueError:
+    covered = {}
+manifest["covered_pr_numbers"] = covered.get("covered_pr_numbers", [])
+manifest["window_base_sha"] = covered.get("window_base_sha", "")
+manifest["covered_note"] = covered.get("note", "not computed")
 with open(out_path, "w", encoding="utf-8") as fh:
     json.dump(manifest, fh, indent=2)
     fh.write("\n")

@@ -178,8 +178,10 @@ jobs:
       )
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Job-level permissions replace the workflow block: actions: read is needed for the covered-PR lookup.
     permissions:
       contents: write
+      actions: read
     outputs:
       uat_tag: ${{ steps.promote.outputs.uat_tag }}
       promotion_status: ${{ steps.promote.outputs.promotion_status }}
@@ -187,6 +189,7 @@ jobs:
     env:
       COMMIT_SHA: ${{ needs.resolve-pr.outputs.commit_sha || needs.validate-inputs.outputs.commit_sha }}
       PR_NUMBER: ${{ needs.resolve-pr.outputs.pr_number || needs.validate-inputs.outputs.pr_number }}
+      PRE_UAT_RUN_ID: ${{ github.event.workflow_run.id }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -202,12 +205,20 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/ci/promote-uat-tag.sh
 
+      - name: Resolve PRs covered by this promotion
+        id: covered
+        if: steps.promote.outputs.promotion_status == 'promoted'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "json=$(node scripts/ci/promote-covered-prs.js)" >> "$GITHUB_OUTPUT"
+
       - name: Write promotion manifest
         env:
           UAT_TAG: ${{ steps.promote.outputs.uat_tag }}
           PROMOTION_STATUS: ${{ steps.promote.outputs.promotion_status }}
           PROMOTE_RUN_ID: ${{ github.run_id }}
           ARTIFACT_NAME: web-build-${{ env.COMMIT_SHA }}
+          COVERED_JSON: ${{ steps.covered.outputs.json }}
         run: bash scripts/ci/write-promotion-manifest.sh promotion-manifest.json
 
       - name: Upload promotion manifest

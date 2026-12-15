@@ -45,11 +45,15 @@ flowchart TD
 
 ## Tier 1: Pre-UAT localhost E2E
 
-**Trigger:** every push to `main` (`concurrency: pre-uat-e2e`; **`cancel-in-progress: true`** — a newer push cancels an in-flight run so only the latest SHA spends nine-shard minutes).
+**Trigger:** every push to `main` (`concurrency: pre-uat-e2e`; **`cancel-in-progress: false`**). At most one run is in progress and at most one is pending. A push never cancels a running run. A newer push replaces the pending run. The pending run tests `origin/main` HEAD when it starts, so it covers every merge made while the previous run was going.
 
-**Decision (review-followups programme, Oct 2026):** Keep **`cancel-in-progress: true`** on the shared `pre-uat-e2e` concurrency group (not per-SHA keys). Superseded runs stop spending nine-shard minutes; promotion still requires a **completed green** run for the current `origin/main` HEAD (see **Cancel vs promote**). Rationale and cost context: `docs/agent-efficiency/pr-review-cost-efficiency.md` (AEC-D-002).
+**Decision (2026-12-15, AEC-D-017):** Queue and coalesce instead of cancel, so a merge burst still ends with a completed green run on the latest head. This supersedes the cancel part of AEC-D-002. Runner minutes stay about the same: runs were already back to back, and a cancelled run only ends early. The cost is at most one completed run for a head that went stale during its run.
 
-**Cancel vs promote:** Cancelling a superseded run does not promote UAT. Promotion still requires a **completed green** run whose `test_sha` equals `origin/main` at gate time (see **Throttle** above).
+**Superseded run:** if `main` moves while a run is in progress, its gate step writes a `superseded` row and fails. It is not promoted. Promote UAT blocks any green run whose head is no longer `origin/main` (`stale_pre_uat_head`). The gate stays red on purpose: a green run would trigger Promote UAT, and CI full audit counts every promote success.
+
+**Covered PRs:** the tag names only the PR on the tested commit. `promotion-manifest.json` also lists `covered_pr_numbers` for the PRs merged since the previous green Pre-UAT head (`window_base_sha`). It is approximate: it counts from the last green Pre-UAT run, not the last promoted tag.
+
+**Cancel vs promote:** A superseded run does not promote UAT. Promotion still requires a **completed green** run whose `test_sha` equals `origin/main` at gate time (see **Throttle** above).
 
 **Steps:** resolve `origin/main` HEAD → build web → 9-shard Playwright → gate-summary.
 

@@ -78,6 +78,13 @@ export const CI_REACHED = Object.freeze([
   },
   {
     workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/promote_covered_prs.test.js',
+    covers: Object.freeze([
+      'scripts/promote_covered_prs.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
     needle: 'scripts/check_docs_canonical.test.js',
     covers: Object.freeze([
       'scripts/check_docs_canonical.test.js',
