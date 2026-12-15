@@ -269,6 +269,12 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** True when the launch explicitly requested a model id that is not a Composer model. */
+function isNonComposerModelSelection(modelSelection) {
+  const id = modelSelection && typeof modelSelection.id === 'string' ? modelSelection.id.trim() : '';
+  return id.length > 0 && !/^composer-/i.test(id);
+}
+
 /**
  * Fail closed when Cursor serves composer-2.5-fast after POST /v1/agents (pawpet-engine / pipeline launches).
  * Set CURSOR_LAUNCH_FAIL_ON_FAST=false only for local probes.
@@ -291,6 +297,23 @@ async function assertCursorLaunchServedNotFast({ apiKey, launched, fetchFn, laun
       throw new Error(
         `refusing Cursor launch (${launcher}): cannot verify served model — missing apiKey, agent id, or run id after POST /v1/agents`,
       );
+    }
+    if (isNonComposerModelSelection(modelSelection)) {
+      // The GET guard exists for the composer-2.5 vs composer-2.5-fast billing trap (AEC-D-008..012). A
+      // non-Composer pipeline model (cursor-b) has no fast variant to resolve to and the GET responses expose
+      // no model fields, so polling can never succeed. Keep the explicit fast-id ban and the POST check above.
+      assertImplementationModelNotFast(modelSelection.id);
+      console.log(
+        JSON.stringify({
+          event: 'cursor_launch_model_verify_skipped',
+          launcher,
+          agent: agentId,
+          run: runId,
+          model: modelSelection.id,
+          note: 'non-Composer model: GET originalModelName guard is Composer-fast specific (AEC-D-016)',
+        }),
+      );
+      return;
     }
     const client = fetchFn ?? fetch;
     const { attempts, delayMs } = launchAuditRetryConfig();
