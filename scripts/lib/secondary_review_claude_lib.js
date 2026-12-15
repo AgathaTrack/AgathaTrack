@@ -100,8 +100,6 @@ function attestationCoversHead(attestation, headSha, prNumber) {
 }
 
 function verifyClaudeWorkflowRun(attestation, env = process.env) {
-  if (env.CLAUDE_WORKFLOW_VERIFY_STUB === 'success') return true;
-  if (env.CLAUDE_WORKFLOW_VERIFY_STUB === 'fail') return false;
   const runId = String(attestation?.claude_run_id || '').trim();
   if (!/^\d+$/.test(runId)) return false;
   const repo = env.GITHUB_REPOSITORY;
@@ -144,6 +142,7 @@ function assessClaudeCoverage({
   issueComments = [],
   prAuthorLogin = '',
   env = process.env,
+  verifyClaudeRun = verifyClaudeWorkflowRun,
 }) {
   const head = String(headSha || '').toLowerCase();
   const authorLogin = String(prAuthorLogin || '').toLowerCase();
@@ -160,10 +159,7 @@ function assessClaudeCoverage({
     if (!structured.ok) {
       return { covered: false, blocked: true, reason: structured.reason, reviewSha: head };
     }
-    if (
-      !attestationCoversHead(attestation, headSha, prNumber) ||
-      !verifyClaudeWorkflowRun(attestation, env)
-    ) {
+    if (!attestationCoversHead(attestation, headSha, prNumber) || !verifyClaudeRun(attestation, env)) {
       return {
         covered: false,
         blocked: false,

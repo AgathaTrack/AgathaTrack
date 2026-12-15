@@ -72,12 +72,8 @@ function includeInBoardLaunchHistory(entry) {
  * with no run, or whose window has passed unacknowledged, holds nothing.
  */
 function holdsLaunchReservation({ comments, engine, labels, now, ackWindowMs }) {
-  const hasDeliveryRecord = listLaunchRecords({ comments, engineLogins: [...engine] }).some(
-    (record) => record.purpose === 'delivery' && ['launch', 'launch-pending', 'launch-acked'].includes(record.kind),
-  );
-  if (!hasDeliveryRecord) return false;
   const launch = deriveLaunchFacts({ comments, engineLogins: [...engine], labels, attempts: 0 });
-  if (launch.busy) return true;
+  if (launch.confirmedDeliveryLaunch) return true;
   return Boolean(launch.runId) && now - launch.startedAt < ackWindowMs;
 }
 

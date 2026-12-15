@@ -167,7 +167,7 @@ Navigation shell reversal and phased delivery (formerly `docs/experience-program
 | [/docs/agent-efficiency/prompt-templates.md](/docs/agent-efficiency/prompt-templates.md) | Copy-paste spawn prompts | Active |
 | [/docs/agent-efficiency/pr-review-cost-efficiency.md](/docs/agent-efficiency/pr-review-cost-efficiency.md) | Review workflow optimization | Active |
 | [/docs/agent-efficiency/uat-coordinator-bootstrap.md](/docs/agent-efficiency/uat-coordinator-bootstrap.md) | UAT coordination setup | Active |
-| [/docs/agent-efficiency/uat-coordinator-plan.md](/docs/agent-efficiency/uat-coordinator-plan.md) | UAT agent coordination | Active |
+| [/docs/agent-efficiency/uat-coordinator-plan.md](/docs/agent-efficiency/uat-coordinator-plan.md) | UAT queue ledger (historical) | Historical |
 | [/docs/agent-efficiency/github-labels.md](/docs/agent-efficiency/github-labels.md) | Issue label taxonomy | Active |
 
 ### Operations

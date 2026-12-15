@@ -8,7 +8,8 @@ tags: [agent-efficiency, policy]
 ---
 # Cross-agent UAT coordinator — implementation plan
 
-> **SUPERSEDED (Jul 2026):** UAT coordinator removed. CI owns promotion via `pre-uat-e2e.yml` → `promote-uat.yml` → `deploy-uat.yml`. See [uat-deploy-tiers.md](../e2e/uat-deploy-tiers.md). This document is retained for historical context only.
+> **SUPERSEDED (Jul 2026):** CI owns promotion via `pre-uat-e2e.yml` → `promote-uat.yml` → `deploy-uat.yml`. See [uat-deploy-tiers.md](../e2e/uat-deploy-tiers.md).
+> **Ledger retired (Dec 2026, #3099):** The `<!-- uat-queue-state:v1 -->` machine-state ledger, queue CLI, coordinator dispatch, and promote-hold/recovery tooling are removed from the repo. Issue **#313** remains the PR-only UAT result destination via `UAT_COORDINATION_ISSUE`. This document is retained for historical context only.
 
 **Status:** ~~Phase 1–2 merged (#281, #307); **Phase 1b bootstrap in progress**; Phase 3 not started~~ **Removed Jul 2026**  
 **Soak:** Jul 23 2026 — 50 deploy runs, 26% success; see [§Jul 23 soak review](#jul-23-soak-review)  

@@ -4,7 +4,7 @@
 const { rest, parseRepo } = require('./github-project-lib');
 const { isLightPlanTrackingIssue, lightPlanHasOpenChecklistItems, parseTrustedMergeCommitFromComments, deployContainsMergeCommit, parseLinkedIssues, isPlanControlIssue, mayEnterInMain, uatTagName, parseUatTag } = require('./issue-agent-handlers-shared');
 const { handleMergedPr } = require('./issue-agent-handlers-merge');
-const { syncUatQueueDeployResult, postCoordinationIssueUatResult, handleUatWorkflowResult } = require('./issue-agent-handlers-uat');
+const { postCoordinationIssueUatResult, handleUatWorkflowResult } = require('./issue-agent-handlers-uat');
 const { handleProdDeployResult } = require('./issue-agent-handlers-prod');
 
 async function main() {
@@ -108,7 +108,6 @@ module.exports = {
   mayEnterInMain,
   handleMergedPr,
   handleUatWorkflowResult,
-  syncUatQueueDeployResult,
   postCoordinationIssueUatResult,
   handleProdDeployResult,
 };

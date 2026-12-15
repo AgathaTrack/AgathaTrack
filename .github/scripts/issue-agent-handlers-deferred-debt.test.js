@@ -17,17 +17,6 @@ function mergeArgs(body, io) {
 }
 
 test('deferred [DEBT] without Delivery plan skips legacy merge tracking', async (t) => {
-  const mod = require('../../scripts/lib/uat_queue_apply');
-  const original = mod.syncEnqueueAfterMerge;
-  const saved = [];
-  t.after(() => {
-    mod.syncEnqueueAfterMerge = original;
-  });
-  mod.syncEnqueueAfterMerge = async (input) => {
-    saved.push(input);
-    return { issueNumber: 313 };
-  };
-
   const calls = [];
   const debtNumber = 3083;
   const deliveryNumber = 2800;
@@ -62,5 +51,4 @@ test('deferred [DEBT] without Delivery plan skips legacy merge tracking', async 
   );
   // The title binding makes the debt issue contextual before eligibility runs; still no write (#3088).
   assert.equal(result.references.find((ref) => ref.number === debtNumber)?.outcome, 'reference_contextual');
-  assert.equal(saved[0].enqueuedBy, `issue-${deliveryNumber}`);
 });
