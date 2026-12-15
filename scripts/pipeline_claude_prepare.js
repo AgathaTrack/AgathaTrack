@@ -13,6 +13,7 @@ const { listIssueComments } = require('./issue_pipeline_v2_comments');
 const { listLinkedPrs } = require('./issue_pipeline_v2_release');
 const { createGitHubClient } = require('./lib/execute_plan_github');
 const { findOpenLinkedPrsStrict } = require('./lib/strict_open_linked_prs');
+const { listUnlinkedOpenPipelinePrs } = require('./lib/pipeline_unlinked_open_prs');
 const {
   findRequestComment,
   reactionHint,
@@ -58,6 +59,7 @@ function buildClaudePipelineExtra({
   purpose,
   mergedPrNumbers,
   openPrNumbers,
+  unlinkedPrNumbers,
   scopeRelaunchSha,
   relaunchReason,
 }) {
@@ -71,6 +73,7 @@ function buildClaudePipelineExtra({
     purpose,
     mergedPrNumbers,
     openPrNumbers,
+    unlinkedPrNumbers,
     scopeRelaunchSha: scopeRelaunchSha || undefined,
     relaunchReason: relaunchReason || undefined,
   });
@@ -80,6 +83,16 @@ function buildClaudePipelineExtra({
 async function findOpenBabysitTargets({ client, issueNumber, find = findOpenLinkedPrsStrict }) {
   const open = await find(client, issueNumber);
   return open.filter((pr) => pr.base?.ref === 'main').map((pr) => pr.number);
+}
+
+/**
+ * Open `main` pipeline PRs that are mentioned on the issue but do not link it (no `Refs`): spin-offs and acceptance nits.
+ * The babysit run needs them as targets, or it falls back to a generic delivery prompt (#2997 / #3035).
+ */
+async function findUnlinkedBabysitTargets({ owner, repo, issueNumber, token, list = listUnlinkedOpenPipelinePrs }) {
+  // Strict: a PR whose fetch failed must stop the run, not shrink the list to an empty one (generic delivery prompt).
+  const unlinked = await list({ owner, repo, issueNumber, token, strict: true });
+  return unlinked.filter((pr) => pr.base === 'main').map((pr) => pr.number);
 }
 
 async function main() {
@@ -130,6 +143,11 @@ async function main() {
     stage === 'babysit'
       ? await findOpenBabysitTargets({ client: createGitHubClient({ repo: `${owner}/${repo}`, token }), issueNumber })
       : undefined;
+  // Only when no linked PR is open: the unlinked list is a second lookup and a failure there must stop the run too.
+  const unlinkedPrNumbers =
+    stage === 'babysit' && openPrNumbers.length === 0
+      ? await findUnlinkedBabysitTargets({ owner, repo, issueNumber, token })
+      : undefined;
   const extra = buildClaudePipelineExtra({
     stage,
     method,
@@ -140,6 +158,7 @@ async function main() {
     purpose,
     mergedPrNumbers,
     openPrNumbers,
+    unlinkedPrNumbers,
     scopeRelaunchSha,
     relaunchReason,
   });
@@ -192,7 +211,12 @@ function buildClaudePipelineExtraFromDispatchEnv(env, { prompts, mergedPrNumbers
   });
 }
 
-module.exports = { buildClaudePipelineExtra, buildClaudePipelineExtraFromDispatchEnv, findOpenBabysitTargets };
+module.exports = {
+  buildClaudePipelineExtra,
+  buildClaudePipelineExtraFromDispatchEnv,
+  findOpenBabysitTargets,
+  findUnlinkedBabysitTargets,
+};
 
 if (require.main === module) {
   main().catch((error) => {

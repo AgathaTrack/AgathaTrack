@@ -30,7 +30,7 @@ test('openPrNumbers does not change non-babysit tasks', () => {
   assert.equal(buildRunTask({ ...args, openPrNumbers: [3046] }), buildRunTask(args));
 });
 
-const { findOpenBabysitTargets } = require('./pipeline_claude_prepare');
+const { findOpenBabysitTargets, findUnlinkedBabysitTargets } = require('./pipeline_claude_prepare');
 
 test('findOpenBabysitTargets keeps open PRs into main only', async () => {
   const find = async () => [
@@ -45,4 +45,43 @@ test('findOpenBabysitTargets fails closed when the lookup cannot be verified', a
     throw new Error('linked-pr-verification-failed');
   };
   await assert.rejects(findOpenBabysitTargets({ client: {}, issueNumber: 3032, find }), /linked-pr-verification-failed/);
+});
+
+test('babysit task names an unlinked open PR as the target when no linked PR is open', () => {
+  const task = buildRunTask({ ...base, openPrNumbers: [], unlinkedPrNumbers: [3035] });
+  assert.match(task, /Babysit target: open PR #3035 into `main`, mentioned on this issue but not linked/);
+  assert.match(task, /\/babysit-plus/);
+  assert.match(task, /Do not open a new PR/);
+});
+
+test('a linked open PR wins over unlinked ones', () => {
+  const task = buildRunTask({ ...base, openPrNumbers: [3046], unlinkedPrNumbers: [3035] });
+  assert.match(task, /Babysit target: open PR #3046 into `main` for this issue/);
+  assert.doesNotMatch(task, /#3035/);
+});
+
+test('unlinkedPrNumbers does not change non-babysit tasks', () => {
+  const args = { ...base, stage: 'In progress', purpose: 'delivery' };
+  assert.equal(buildRunTask({ ...args, unlinkedPrNumbers: [3035] }), buildRunTask(args));
+});
+
+test('findUnlinkedBabysitTargets keeps main PRs only, asks for a strict lookup and propagates errors', async () => {
+  let seen;
+  const list = async (args) => {
+    seen = args;
+    return [
+      { number: 3035, author: 'pawpet-claude', base: 'main' },
+      { number: 3050, author: 'pawpet-bot', base: 'cursor/x-integration-1' },
+      { number: 3051, author: 'pawpet-bot', base: null },
+    ];
+  };
+  assert.deepEqual(
+    await findUnlinkedBabysitTargets({ owner: 'o', repo: 'r', issueNumber: 2997, token: 't', list }),
+    [3035],
+  );
+  assert.equal(seen.strict, true);
+  const fail = async () => {
+    throw new Error('lookup failed');
+  };
+  await assert.rejects(findUnlinkedBabysitTargets({ owner: 'o', repo: 'r', issueNumber: 2997, token: 't', list: fail }), /lookup failed/);
 });
