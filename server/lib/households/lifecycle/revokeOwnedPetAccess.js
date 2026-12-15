@@ -25,5 +25,9 @@ export async function revokeRemoveAllAccessToMyPets(client, actorId, targetUserI
        WHERE pet_id = $1 AND grantee_user_id = $2 AND status = $3`,
       [row.pet_id, targetUserId, GUEST_GRANT_ACTIVE, GUEST_GRANT_REVOKED],
     );
+    const { archiveActiveSuggestionsIfUserLostPetAccess } = await import(
+      '../../notifications/suggestionInboxAccess.js'
+    );
+    await archiveActiveSuggestionsIfUserLostPetAccess(client, targetUserId, row.pet_id);
   }
 }

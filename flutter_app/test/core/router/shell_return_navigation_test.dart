@@ -30,6 +30,13 @@ void main() {
       expect(parseShellReturnTo('/landing'), isNull);
     });
 
+    test('rejects non-navigable targets carrying a query string', () {
+      expect(parseShellReturnTo('/?x=1'), isNull);
+      expect(parseShellReturnTo(Uri.encodeComponent('/?x=1')), isNull);
+      expect(parseShellReturnTo('/app/resolve?returnTo=%2Fpc%2Fhome'), isNull);
+      expect(parseShellReturnTo('/landing?returnTo=%2Fpc%2Fhome'), isNull);
+    });
+
     test('still accepts legitimate in-app destinations', () {
       expect(parseShellReturnTo('/pc/home'), '/pc/home');
       expect(parseShellReturnTo(Uri.encodeComponent('/pet/abc')), '/pet/abc');
@@ -45,6 +52,15 @@ void main() {
       expect(
         petDetailLocation('abc', returnTo: '/g/pets'),
         '/pet/abc?returnTo=%2Fg%2Fpets',
+      );
+    });
+  });
+
+  group('petProfileSubLocation', () {
+    test('encodes returnTo on sub-routes', () {
+      expect(
+        petProfileSubLocation('abc', '/timeline', returnTo: '/pc/events'),
+        '/pet/abc/timeline?returnTo=%2Fpc%2Fevents',
       );
     });
   });

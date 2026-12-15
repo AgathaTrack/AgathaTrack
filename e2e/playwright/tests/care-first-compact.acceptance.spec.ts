@@ -243,6 +243,10 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
           .getByRole('button', { name: /View profile|Voir le profil/i })
           .click();
         await new PetDetailPage(page).expectLoaded('Poppy');
+        await compact.expectNavTabSelected('care');
+        await page.getByRole('button', { name: /Timeline|Historique/i }).click();
+        await waitForFlutterRoutePattern(page, /\/pet\/.*\/timeline/, 30_000);
+        await compact.expectNavTabSelected('care');
         await page.goBack();
         await waitForFlutterRoutePattern(page, /\/pc\/events(?:\?|$)/, 30_000);
         await expect(page.getByRole('button', { name: /Poppy/i }).first()).toBeVisible();
@@ -281,6 +285,7 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
           .getByRole('button', { name: /View profile|Voir le profil/i })
           .click();
         await new PetDetailPage(page).expectLoaded('Poppy');
+        await compact.expectNavTabSelected('care');
         await new PetDetailPage(page).goBack();
         await waitForFlutterRoutePattern(page, /\/pc\/events(?:\?|$)/, 30_000);
         await expect(page.getByRole('button', { name: /Poppy/i }).first()).toBeVisible();

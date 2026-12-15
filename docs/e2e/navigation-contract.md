@@ -83,6 +83,8 @@ Compile-time flag `CARE_FIRST_COMPACT` (default off; see `care_first_compact_fla
 
 **Launch:** normal post-login and `/pc/home` redirect to `/pc/events` (Care on All) at compact widths with the flag on. Explicit deep links and `returnTo` are unchanged. **≥600px** or flag off keeps the five-tab shell and `/pc/home` dashboard.
 
+**Section highlight (compact, flag on):** path-based rules apply to workspace routes (Care detail → Care; away descendants → Away). Pet profile and other manage-pets sub-routes use safe `returnTo` to keep the originating tab selected (Care when opened from `/pc/events`, Account from Manage pets or when `returnTo` is absent). Bottom bar destinations expose `Semantics.selected` (`aria-current="true"` on Flutter web); assert with `CareFirstCompactPage.expectNavTabSelected('care'|'away'|'people'|'account')`.
+
 Page object: `openBottomNavTab('Care'|'Away'|'Contacts'|'Account')` via `pet_care_nav_*` identifiers. Integrated pilot journeys: `CareFirstCompactPage` + `care-first-compact-pilot.seed.ts`; Playwright specs `care-first-compact.golden-journey.spec.ts`, `care-first-compact.acceptance.spec.ts`, and `care-first-compact.shell-regression.spec.ts` (tag `@care-first-pilot`). Run `e2e/scripts/run-care-first-pilot-e2e.sh` (builds flag-off then flag-on web before Playwright `@care-first-pilot`).
 
 ### Default compact shell (flag off)

@@ -200,11 +200,18 @@ export async function grantFosterPetAccess(pool, petId, userId, invitedBy) {
 }
 
 export async function revokeFosterPetAccess(pool, petId, userId) {
-  await pool.query(
+  const result = await pool.query(
     `DELETE FROM pet_access
-     WHERE pet_id = $1 AND user_id = $2 AND role = $3`,
+     WHERE pet_id = $1 AND user_id = $2 AND role = $3
+     RETURNING id`,
     [petId, userId, FOSTER_PET_ACCESS_ROLE],
   );
+  if (result.rows.length > 0) {
+    const { archiveActiveSuggestionsIfUserLostPetAccess } = await import(
+      './notifications/suggestionInboxAccess.js'
+    );
+    await archiveActiveSuggestionsIfUserLostPetAccess(pool, userId, petId);
+  }
 }
 
 /**

@@ -326,7 +326,7 @@ routine keeps today's behaviour, outside this programme.
 3. **Retiring read-time reconciliation, one family at a time**, needs: triggers live for every source the
    registry lists for that family; daily catch-up covering it; and the staleness metric
    (`now − evaluated_at` at p95) within target for 7 days in UAT. After that, GET only reads, with a bounded
-   synchronous fallback for state older than 2 × TTL. The fallback stays permanently as a safety net.
+   synchronous fallback for state older than ~~2 ×~~ 1 × TTL (superseded by canonical R-033 / D-027, 2026-12-15). The fallback stays permanently as a safety net.
 4. **Care writes never fail** because reconciliation failed. Triggers are post-commit, idempotent and retried.
    Failures are logged in `intelligence_evaluations.last_error` and in metrics.
 

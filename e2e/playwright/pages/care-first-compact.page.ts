@@ -118,6 +118,19 @@ export class CareFirstCompactPage {
       .or(this.page.getByRole('button', { name: /^Care$|^Soins$/i }));
   }
 
+  private navTabSemantics(tab: 'care' | 'away' | 'people' | 'account') {
+    const id = `pet_care_nav_${tab}`;
+    return this.page.locator(`[flt-semantics-identifier="${id}"]`);
+  }
+
+  /** Bottom bar selected state (Flutter web maps Semantics.selected to aria-current). */
+  async expectNavTabSelected(tab: 'care' | 'away' | 'people' | 'account'): Promise<void> {
+    await refreshFlutterAccessibility(this.page);
+    const locator = this.navTabSemantics(tab);
+    await expect(locator).toBeVisible();
+    await expect(locator).toHaveAttribute('aria-current', 'true');
+  }
+
   /** Reads the plum Care tab badge ([careNavAttentionBadgeSemantics]). */
   async readNavAttentionCount(): Promise<number> {
     await refreshFlutterAccessibility(this.page);

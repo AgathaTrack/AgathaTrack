@@ -16,6 +16,10 @@ import {
   markSuggestionsSeen,
   SUGGESTION_INBOX_ACTIVE_WHERE,
 } from './notifications/suggestionInbox.js';
+import {
+  accessibleActiveSuggestionSql,
+  generalInboxIncludesSuggestionSql,
+} from '../lib/notifications/suggestionInboxAccess.js';
 import { reconcileIneligibleIntelligenceForUserInbox } from '../lib/careIntelligence/reconcileEligibility.js';
 import {
   getNotificationPreferences,
@@ -79,7 +83,11 @@ export default function notificationsRoutes(pool) {
         params.push(petId);
       }
       const result = await pool.query(
-        `SELECT * FROM notifications WHERE user_id = $1 AND ${NOTIFICATION_INBOX_ACTIVE_WHERE}${petFilter} ORDER BY created_at DESC`,
+        `SELECT * FROM notifications
+         WHERE user_id = $1
+           AND ${NOTIFICATION_INBOX_ACTIVE_WHERE}
+           AND ${generalInboxIncludesSuggestionSql('$1')}${petFilter}
+         ORDER BY created_at DESC`,
         params,
       );
       const enriched = await enrichNotificationsWithOccurrenceId(pool, result.rows);
@@ -103,7 +111,9 @@ export default function notificationsRoutes(pool) {
       }
       const result = await pool.query(
         `SELECT * FROM notifications
-         WHERE user_id = $1 AND ${SUGGESTION_INBOX_ACTIVE_WHERE}${petFilter}
+         WHERE user_id = $1
+           AND ${SUGGESTION_INBOX_ACTIVE_WHERE}
+           AND ${accessibleActiveSuggestionSql('$1')}${petFilter}
          ORDER BY created_at DESC`,
         params,
       );
@@ -132,8 +142,12 @@ export default function notificationsRoutes(pool) {
     try {
       await reconcileIneligibleIntelligenceForUserInbox(pool, userId);
       const result = await pool.query(
-        `SELECT COUNT(*) as count FROM notifications WHERE user_id = $1 AND ${NOTIFICATION_INBOX_ACTIVE_WHERE} AND (is_read = false OR (is_read IS NULL AND read = false))`,
-        [userId]
+        `SELECT COUNT(*) as count FROM notifications
+         WHERE user_id = $1
+           AND ${NOTIFICATION_INBOX_ACTIVE_WHERE}
+           AND ${generalInboxIncludesSuggestionSql('$1')}
+           AND (is_read = false OR (is_read IS NULL AND read = false))`,
+        [userId],
       );
       res.json({ unread_count: parseInt(result.rows[0].count, 10) });
     } catch (err) {
@@ -146,8 +160,10 @@ export default function notificationsRoutes(pool) {
     if (!userId) return res.status(401).json({ error: 'Unauthorized' });
     try {
       await pool.query(
-        'UPDATE notifications SET is_read = true, read = true WHERE id = $1 AND user_id = $2',
-        [req.params.id, userId]
+        `UPDATE notifications SET is_read = true, read = true
+         WHERE id = $1 AND user_id = $2
+           AND ${generalInboxIncludesSuggestionSql('$2')}`,
+        [req.params.id, userId],
       );
       res.json({ success: true });
     } catch (err) {
@@ -160,8 +176,10 @@ export default function notificationsRoutes(pool) {
     if (!userId) return res.status(401).json({ error: 'Unauthorized' });
     try {
       await pool.query(
-        'UPDATE notifications SET is_read = true, read = true WHERE id = $1 AND user_id = $2',
-        [req.params.id, userId]
+        `UPDATE notifications SET is_read = true, read = true
+         WHERE id = $1 AND user_id = $2
+           AND ${generalInboxIncludesSuggestionSql('$2')}`,
+        [req.params.id, userId],
       );
       res.json({ success: true });
     } catch (err) {

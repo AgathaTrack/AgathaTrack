@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/config/care_first_compact_flag.dart';
+import '../../../../core/router/shell_return_navigation.dart';
 import '../../../../core/theme/app_color_tokens.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../config/pet_care_primary_destinations.dart';
@@ -26,11 +27,15 @@ class PetCareBottomNavigation extends ConsumerWidget {
   static bool supports(String path) =>
       PetCarePrimaryDestinations.supports(path);
 
-  static int indexFor(String path, {bool careFirstCompact = false}) =>
-      PetCarePrimaryDestinations.indexFor(
-        path,
-        careFirstCompact: careFirstCompact,
-      );
+  static int indexFor(
+    String path, {
+    bool careFirstCompact = false,
+    String? returnTo,
+  }) => PetCarePrimaryDestinations.indexFor(
+    path,
+    careFirstCompact: careFirstCompact,
+    returnTo: returnTo,
+  );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -49,6 +54,14 @@ class PetCareBottomNavigation extends ConsumerWidget {
     final routePaths = PetCarePrimaryDestinations.routePaths(
       careFirstCompact: careFirstCompact,
     );
+    String? returnTo;
+    if (careFirstCompact) {
+      try {
+        returnTo = shellReturnToFromState(GoRouterState.of(context));
+      } on Object {
+        returnTo = null;
+      }
+    }
     return SafeArea(
       top: false,
       child: BottomNavigationBar(
@@ -57,6 +70,7 @@ class PetCareBottomNavigation extends ConsumerWidget {
         currentIndex: PetCarePrimaryDestinations.indexFor(
           currentLocation,
           careFirstCompact: careFirstCompact,
+          returnTo: returnTo,
         ),
         backgroundColor: AppColorTokens.surface,
         selectedItemColor: AppColorTokens.petCarePrimary,
@@ -115,6 +129,7 @@ class _BottomNavDestinationIcon extends StatelessWidget {
         destination.route,
       ),
       button: true,
+      selected: selected,
       label: label,
       child: SizedBox(
         width: 48,

@@ -101,6 +101,11 @@ export async function removeHouseholdMember(db, actorId, householdId, targetUser
       [householdId, targetUserId],
     );
 
+    const { reconcileSuggestionsAfterHouseholdMemberRemoved } = await import(
+      '../../notifications/suggestionInboxAccess.js'
+    );
+    await reconcileSuggestionsAfterHouseholdMemberRemoved(client, householdId, targetUserId);
+
     const memberCount = await client.query(
       'SELECT count(*)::int AS c FROM household_members WHERE household_id = $1',
       [householdId],
