@@ -2,7 +2,11 @@
  * HF-1: pet access and recipient authority for suggestion inbox rows.
  */
 import { NOTIFICATION_KIND_SUGGESTION } from '../notificationKind.js';
-import { accessiblePetSql, CO_PARENT_ROLE, userCanAccessPet } from '../petAccess.js';
+import {
+  accessiblePetForSuggestionInboxSql,
+  CO_PARENT_ROLE,
+  userCanAccessPet,
+} from '../petAccess.js';
 
 /** Active unarchived suggestion rows for one user and pet. */
 const ACTIVE_SUGGESTION_USER_PET_WHERE = `user_id = $1
@@ -21,7 +25,7 @@ export function accessibleSuggestionPetSql(userIdParam) {
     AND EXISTS (
       SELECT 1 FROM pets p
       WHERE p.id = notifications.pet_id
-        AND ${accessiblePetSql('p', userIdParam)}
+        AND ${accessiblePetForSuggestionInboxSql('p', userIdParam)}
     )
   )`;
 }
