@@ -411,19 +411,12 @@ function logReferenceOutcome({ source, prNumber, number, outcome, reason }) {
 }
 
 
-/** UAT queue attribution: validated issue numbers only; a PR reference never appears as `issue-N`. */
-function enqueuedByFor(prNumber, issueNumbers) {
-  return issueNumbers.length > 0 ? `issue-${issueNumbers.join(',')}` : `pr-${prNumber}`;
-}
-
-
 module.exports = {
   REFERENCE_KIND,
   ReferenceResolutionError,
   resolveReference,
   resolveLinkedReferences,
   logReferenceOutcome,
-  enqueuedByFor,
   ASSIGNEE,
   TRUSTED_UAT_BRANCH_AUTHORS,
   UAT_BRANCH_MARKER,
