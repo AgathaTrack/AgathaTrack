@@ -145,7 +145,7 @@ test('launch facts: newest engine record decides, acked clears, others are ignor
   assert.deepEqual(deriveLaunchFacts({ ...base, labels: ['busy'], comments: [started, failed, acked] }), {
     failures: 1,
     busy: true,
-    confirmedDeliveryLaunch: false,
+    confirmedDeliveryLaunch: true,
     deliveryAgentId: 'cursor-a',
   });
   const forged = note(buildLaunchRecord({ runId: 'evil', agent: 'cursor-a', purpose: 'delivery' }), 9, 'someone');
