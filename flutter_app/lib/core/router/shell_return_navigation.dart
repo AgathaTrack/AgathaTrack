@@ -174,6 +174,21 @@ String petDetailLocation(String petId, {String? returnTo}) {
   return '/pet/$petId?returnTo=${encodeShellReturnTo(returnTo)}';
 }
 
+/// Builds `/pet/:id<subPath>` (e.g. `/timeline`) preserving encoded `returnTo`.
+String petProfileSubLocation(String petId, String subPath, {String? returnTo}) {
+  assert(subPath.startsWith('/'));
+  final base = '/pet/$petId$subPath';
+  final safe = parseShellReturnTo(returnTo);
+  if (safe == null) return base;
+  return '$base?returnTo=${encodeShellReturnTo(safe)}';
+}
+
+/// Opens a manage-pets sub-route under `/pet/:id`, forwarding `returnTo`.
+void pushPetProfileSub(BuildContext context, String petId, String subPath) {
+  final returnTo = shellReturnToFromState(GoRouterState.of(context));
+  context.push(petProfileSubLocation(petId, subPath, returnTo: returnTo));
+}
+
 /// Opens pet detail preserving the current screen as `returnTo`.
 void openPetDetail(BuildContext context, String petId) {
   try {

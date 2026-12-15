@@ -49,6 +49,15 @@ void main() {
     });
   });
 
+  group('petProfileSubLocation', () {
+    test('encodes returnTo on sub-routes', () {
+      expect(
+        petProfileSubLocation('abc', '/timeline', returnTo: '/pc/events'),
+        '/pet/abc/timeline?returnTo=%2Fpc%2Fevents',
+      );
+    });
+  });
+
   group('vetDetailLocation', () {
     test('omits query when returnTo absent', () {
       expect(vetDetailLocation('vet-1'), '/pc/vets/vet-1');
