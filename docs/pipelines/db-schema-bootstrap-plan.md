@@ -3,7 +3,7 @@ title: Database schema bootstrap plan
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-20
+last_updated: 2026-12-15
 tags: [database, bootstrap, plan]
 ---
 # Database schema bootstrap — phased plan
@@ -71,7 +71,7 @@ Operational workflows for prod export/restore before any destructive reset are t
 | P4 | Regenerating `canonical.sql` is dev/CI tooling — not prod deploy. | `require-non-prod.sh` on `regenerate-canonical.sh`, `bootstrap-legacy-db.sh`; prod deploy audit (same as P2) |
 | P5 | Synthetic seeds never run in production. | Shell guard before `seed.js`; `assertNonProduction` in `seed.js` and `truncate-data.js` |
 | P6 | `code_migrations` in the manifest matches `CODE_MIGRATIONS` in `server/scripts/migrate.js`. | `scripts/db/check-migration-manifest.js` (pre-push, governance CI via schema-equivalence smoke) |
-| P7 | Up-migration SQL changes in a PR include `migration-manifest.json` + `canonical.sql` updates. Data-only SQL may use `-- canonical: no-schema-change` in the file header. | `scripts/db/check-migration-canonical-freshness.js` (pre-push; PR startup smoke via `check-schema-equivalence.sh`) |
+| P7 | Up-migration SQL changes in a PR include `migration-manifest.json` + `canonical.sql` updates. Data-only SQL may use `-- canonical: no-schema-change` in the file header. | `scripts/db/check-migration-canonical-freshness.js` (pre-push; PR startup smoke via `check-schema-equivalence.sh`). PR-scoped: on `main` (CI full audit) HEAD is its own merge base, so `check-schema-equivalence.sh` passes `--allow-no-pr-diff` and the check is skipped with a logged reason (D-DB-BOOT-002). |
 
 **Anti-pattern:** Running `uat-reset`, drop-and-recreate, or `canonical.sql` against a database that holds or held production data without an approved backup and migration plan.
 
@@ -82,6 +82,7 @@ Set an explicit non-production `APP_ENV` (e.g. `development`, `ci`, `uat`) befor
 | ID | Date | Decision |
 |----|------|----------|
 | D-DB-BOOT-001 | 2026-11-20 | Single clean schema snapshot; UAT = clean + Node seeds (no second canonical SQL). Prod authority remains incremental `migrate.js up`. One-off prod emptying stays manual per `docs/ops/care-tick.md`, not the automated bootstrap profiles. |
+| D-DB-BOOT-002 | 2026-12-15 | P7 freshness is a per-PR diff gate. When base == HEAD and no explicit PR base SHA is supplied (CI full audit on `main`), `check-schema-equivalence.sh` skips it via `--allow-no-pr-diff`; schema equivalence still runs. Direct CLI calls (pre-push) and an explicit PR base equal to HEAD still fail closed. |
 
 ---
 
@@ -211,7 +212,7 @@ Set an explicit non-production `APP_ENV` (e.g. `development`, `ci`, `uat`) befor
 | Command | Postgres? | When |
 |---------|-----------|------|
 | `node scripts/db/check-migration-manifest.js` | No | Every schema PR; governance (+ `code_migrations` ↔ `migrate.js`) |
-| `node scripts/db/check-migration-canonical-freshness.js --base-ref <ref>` | No | Pre-push + PR startup smoke (with merge base) |
+| `node scripts/db/check-migration-canonical-freshness.js --base-ref <ref> [--allow-no-pr-diff]` | No | Pre-push + PR startup smoke (with merge base); `--allow-no-pr-diff` skips when there is no PR diff (main) |
 | `scripts/db/check-schema-equivalence.sh` | Yes | After schema changes; CI Phase 2 |
 | `scripts/db/regenerate-canonical.sh` | Yes | After new migration committed |
 | `node scripts/migrate.js up` | Yes | **Prod/UAT deploy only** |

@@ -1,5 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   assertCanonicalFreshness,
   assertCodeMigrationsParity,
@@ -7,7 +10,10 @@ import {
   mergePathLists,
   migrationHasNoSchemaChangeMarker,
   parseCodeMigrationKeysFromMigrateSource,
+  sameCommitOutcome,
 } from './migration-governance-lib.js';
+
+const FRESHNESS_CLI = path.join(path.dirname(fileURLToPath(import.meta.url)), 'check-migration-canonical-freshness.js');
 
 const SAMPLE_MIGRATE = `
 const CODE_MIGRATIONS = {
@@ -81,3 +87,37 @@ test('mergePathLists dedupes paths for freshness union', () => {
     ['b', 'c', 'db/migrations/a.sql'].sort()
   );
 });
+test('sameCommitOutcome skips only when opted in without an explicit PR base', () => {
+  assert.equal(sameCommitOutcome({ allowNoPrDiff: true, explicitPrBase: false }), 'skip');
+  assert.equal(sameCommitOutcome({ allowNoPrDiff: true, explicitPrBase: true }), 'fail');
+  assert.equal(sameCommitOutcome({ allowNoPrDiff: false, explicitPrBase: false }), 'fail');
+  assert.equal(sameCommitOutcome({ allowNoPrDiff: false, explicitPrBase: true }), 'fail');
+});
+
+function runFreshnessCliAtHead(extraArgs, extraEnv = {}) {
+  const cwd = path.resolve(path.dirname(FRESHNESS_CLI), '../..');
+  const head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8' }).stdout.trim();
+  const env = { ...process.env, ...extraEnv };
+  delete env.GITHUB_EVENT_PATH;
+  delete env.GITHUB_EVENT_PULL_REQUEST_BASE_SHA;
+  if (!('MIGRATION_LINT_BASE_SHA' in extraEnv)) delete env.MIGRATION_LINT_BASE_SHA;
+  return spawnSync(process.execPath, [FRESHNESS_CLI, '--base-ref', head, ...extraArgs], {
+    cwd,
+    env,
+    encoding: 'utf8',
+  });
+}
+
+test('freshness CLI fails closed when base == head without --allow-no-pr-diff', () => {
+  const res = runFreshnessCliAtHead([]);
+  assert.equal(res.status, 1, res.stdout + res.stderr);
+  assert.match(res.stderr, /base and head are the same commit/);
+});
+
+test('freshness CLI skips base == head with --allow-no-pr-diff (main full audit)', () => {
+  const res = runFreshnessCliAtHead(['--allow-no-pr-diff'], { MIGRATION_LINT_BASE_SHA: '' });
+  assert.equal(res.status, 0, res.stdout + res.stderr);
+  assert.match(res.stdout, /SKIPPED: base and head are the same commit/);
+});
+
+// Explicit PR base == head is covered by sameCommitOutcome above (a CLI run would fetch/deepen origin).

@@ -153,10 +153,20 @@ export function resolveFreshnessBaseRef(explicitBaseRef, cwd) {
     process.env.GITHUB_EVENT_PULL_REQUEST_BASE_SHA ||
     readPrBaseShaFromGithubEvent();
   if (prBase) {
-    return { ref: ensureCommitAvailable(prBase, cwd), twoDot: true };
+    return { ref: ensureCommitAvailable(prBase, cwd), twoDot: true, explicitPrBase: true };
   }
   const resolved = resolveGitBaseRef(explicitBaseRef, cwd);
-  return { ref: resolved, twoDot: SHA40.test(resolved) };
+  return { ref: resolved, twoDot: SHA40.test(resolved), explicitPrBase: false };
+}
+
+/**
+ * Base resolved to HEAD itself: there is no PR diff. Skip only when the caller opted in
+ * (`--allow-no-pr-diff`) and the base came from merge-base resolution, not an explicit
+ * PR base SHA — an explicit PR base equal to HEAD is a misconfigured PR job and fails.
+ * @returns {'skip' | 'fail'}
+ */
+export function sameCommitOutcome({ allowNoPrDiff, explicitPrBase }) {
+  return allowNoPrDiff && !explicitPrBase ? 'skip' : 'fail';
 }
 
 export function resolveGitBaseRef(baseRef, cwd) {

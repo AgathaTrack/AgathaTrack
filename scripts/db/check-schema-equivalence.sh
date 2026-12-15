@@ -40,7 +40,9 @@ SCHEMA_BASE_REF="${MIGRATION_LINT_BASE_SHA:-${GITHUB_BASE_REF:-}}"
 if [[ -z "$SCHEMA_BASE_REF" ]]; then
   SCHEMA_BASE_REF="$(RESOLVE_MERGE_BASE_LABEL=check-schema-equivalence bash "${ROOT}/scripts/db/lib/resolve-schema-merge-base.sh")"
 fi
-node "${ROOT}/scripts/db/check-migration-canonical-freshness.js" --base-ref "${SCHEMA_BASE_REF}"
+# --allow-no-pr-diff: on main (CI full audit) HEAD is its own merge-base, so there is no PR
+# diff; freshness (P7) is a per-PR gate and is skipped there. Explicit PR bases still fail closed.
+node "${ROOT}/scripts/db/check-migration-canonical-freshness.js" --base-ref "${SCHEMA_BASE_REF}" --allow-no-pr-diff
 
 echo "==> build schema via bootstrap path (baseline + incremental migrations)"
 RESET_DB="${RESET_DB:-true}"
