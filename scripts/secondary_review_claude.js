@@ -9,7 +9,6 @@
 
 const fs = require('fs');
 const crypto = require('crypto');
-const { execFileSync } = require('child_process');
 const { rest } = require('../.github/scripts/github-project-lib');
 const { parseFlags } = require('./lib/github_issue_workflow_lib');
 const { getSecondaryReviewConfig } = require('./lib/secondary_review_config');
