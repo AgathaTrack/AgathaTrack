@@ -135,10 +135,13 @@ async function run(ctx) {
       process.exitCode = 1;
       return;
     case 'unavailable': {
+      const now = new Date().toISOString();
       await writeState(ctx, {
         state: STATES.UNAVAILABLE,
         head_sha: snap.pull.head.sha,
         reason: plan.classification || plan.reason,
+        unavailable_at: now,
+        requested_at: markerState?.requested_at || now,
       });
       if (!ctx.dryRun) {
         try {
@@ -149,26 +152,33 @@ async function run(ctx) {
           console.log('dispatched secondary-review-claude.yml fallback');
         } catch (error) {
           console.error(`Claude fallback dispatch failed: ${error.stderr || error.message}`);
+          process.exitCode = 1;
         }
       }
       return;
     }
     case 'request': {
       const headSha = snap.pull.head.sha;
+      const round = Number.isFinite(plan.round) ? plan.round : Number(markerState?.round || 0);
       await writeState(ctx, {
         state: STATES.CODEX_INTENT,
         head_sha: headSha,
         intent_at: new Date().toISOString(),
         reason: plan.reason,
+        round,
       });
       const posted = await postCodexTrigger(ctx, headSha);
-      if (posted === false) return;
+      if (posted === false) {
+        process.exitCode = 1;
+        return;
+      }
       await writeState(ctx, {
         state: STATES.CODEX_REQUESTED,
         head_sha: headSha,
         requested_at: new Date().toISOString(),
         reason: plan.reason,
         trigger: config.codex?.triggerIdentity || 'owner_pat',
+        round,
       });
       return;
     }

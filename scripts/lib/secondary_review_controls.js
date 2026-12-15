@@ -32,14 +32,15 @@ function parseWaiverMarker(issueComments) {
   return null;
 }
 
+const SHA40 = /^[0-9a-f]{40}$/i;
+
 function waiverCoversHead(waiver, headSha) {
-  if (!waiver || !headSha) return false;
-  if (waiver.head_sha && String(waiver.head_sha).toLowerCase() !== String(headSha).toLowerCase()) {
-    return false;
-  }
+  if (!waiver || waiver.approved !== true) return false;
+  if (!SHA40.test(String(waiver.head_sha || '')) || !SHA40.test(String(headSha || ''))) return false;
+  if (String(waiver.head_sha).toLowerCase() !== String(headSha).toLowerCase()) return false;
   const expires = Date.parse(waiver.expires_at || '');
-  if (Number.isFinite(expires) && Date.now() > expires) return false;
-  return waiver.approved === true;
+  if (!Number.isFinite(expires) || Date.now() > expires) return false;
+  return true;
 }
 
 function requestCooldownRemainingMs(markerState, env = process.env) {

@@ -9,6 +9,7 @@ test('waiverCoversHead respects expiry', () => {
   assert.equal(waiverCoversHead({ approved: true, head_sha: 'a'.repeat(40), expires_at: past }, 'a'.repeat(40)), false);
   const future = new Date(Date.now() + 3_600_000).toISOString();
   assert.equal(waiverCoversHead({ approved: true, head_sha: 'a'.repeat(40), expires_at: future }, 'a'.repeat(40)), true);
+  assert.equal(waiverCoversHead({ approved: true, expires_at: future }, 'a'.repeat(40)), false);
 });
 
 test('assessSecondaryControls passes without markers under mode off', () => {

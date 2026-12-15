@@ -19,6 +19,25 @@ function buildClaudeReviewPrompt({ repoSlug, prNumber, headSha }) {
   ].join('\n');
 }
 
+function validateFindingEntry(entry) {
+  if (!entry || typeof entry !== 'object') return 'finding_not_object';
+  const pathOk = typeof entry.path === 'string' && entry.path.length > 0;
+  const lineOk = Number.isInteger(entry.line) && entry.line > 0;
+  const severityOk = typeof entry.severity === 'string' && entry.severity.length > 0;
+  const messageOk = typeof entry.message === 'string' && entry.message.length > 0;
+  if (!pathOk || !lineOk || !severityOk || !messageOk) return 'finding_fields_invalid';
+  return null;
+}
+
+function validateFindingsArray(findings) {
+  if (!Array.isArray(findings)) return { ok: false, reason: 'findings_not_array' };
+  for (const entry of findings) {
+    const err = validateFindingEntry(entry);
+    if (err) return { ok: false, reason: err };
+  }
+  return { ok: true };
+}
+
 function parseClaudeStructuredSummary(body) {
   const text = String(body || '');
   if (!text.includes(CLAUDE_SECONDARY_MARKER)) return { ok: false, reason: 'missing_marker' };
@@ -29,7 +48,11 @@ function parseClaudeStructuredSummary(body) {
   try {
     const value = JSON.parse(text.slice(start + STRUCTURED_PREFIX.length, end).trim());
     if (!value || typeof value !== 'object') return { ok: false, reason: 'summary_not_object' };
-    if (!Array.isArray(value.findings)) return { ok: false, reason: 'findings_not_array' };
+    const findingsCheck = validateFindingsArray(value.findings);
+    if (!findingsCheck.ok) return findingsCheck;
+    if (typeof value.summary !== 'string' || !value.summary.length) {
+      return { ok: false, reason: 'summary_text_missing' };
+    }
     return { ok: true, value };
   } catch {
     return { ok: false, reason: 'summary_json_invalid' };
@@ -57,5 +80,6 @@ module.exports = {
   STRUCTURED_PREFIX,
   buildClaudeReviewPrompt,
   parseClaudeStructuredSummary,
+  validateFindingsArray,
   assessClaudeCoverage,
 };
