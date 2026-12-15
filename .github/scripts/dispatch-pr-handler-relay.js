@@ -55,17 +55,23 @@ async function main(env = process.env) {
       ? ['-f', `pr_number=${prNumber}`]
       : [];
 
-  try {
-    execFileSync(
-      'gh',
-      ['workflow', 'view', workflow, '--repo', env.GITHUB_REPOSITORY],
-      { stdio: 'pipe', env: { ...process.env, GH_TOKEN: token } },
-    );
-  } catch {
-    console.log(
-      `::notice title=Relay dispatch skipped::${workflow} is not on the default branch yet; dispatch after merge.`,
-    );
-    return;
+  if (workflow === 'secondary-review-request.yml') {
+    try {
+      execFileSync(
+        'gh',
+        ['workflow', 'view', workflow, '--repo', env.GITHUB_REPOSITORY],
+        { stdio: 'pipe', env: { ...process.env, GH_TOKEN: token } },
+      );
+    } catch (err) {
+      const detail = String(err.stderr || err.message || err);
+      if (!/HTTP 404|Could not find|not found/i.test(detail)) {
+        throw err;
+      }
+      console.log(
+        `::notice title=Relay dispatch skipped::${workflow} is not on the default branch yet; dispatch after merge.`,
+      );
+      return;
+    }
   }
 
   execFileSync(
