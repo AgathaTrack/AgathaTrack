@@ -142,7 +142,7 @@ satisfied, citing the table row and evidence in a comment. Under `on` the **engi
 under `mission=analyse`; PIPE-V2-D-ANALYSE-003, revised 2026-11-26). Spec, review, and delivery lane agents never write
 `Stage`; In analysis → Ready and all delivery/release stages stay
 engine-only. On **AgathaTrackPrivate** support issues (Support Bug / Support Question), set **`Support Stage`**
-(not `Stage`). Agents cannot write the Project `Status` field (no Projects write on agent tokens). In every PR for an
+(not `Stage`). Agents cannot write the Project `Status` field (no Projects write on agent tokens). Agents never write org **`Stage`** on v2-owned issues (including `/runasme`). Say **Stage observed = X** unless a matching engine `pipeline_v2_applied` transition is recorded. Delivery mutations on v2-owned issues go through `scripts/pipeline_delivery_guard.js` at supported CLI gates; orchestrators supervise only (PIPE-V2-D-CLOSE-003). In every PR for an
 issue, write `Refs #n`, never `Closes`. Exception: non-blocking acceptance nit PRs name the parent in prose only (PIPE-AAT-D-021).
 
 ```bash
