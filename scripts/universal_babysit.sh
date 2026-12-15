@@ -387,6 +387,10 @@ collect_and_triage() {
               return 0
               ;;
             2) ;;
+            4|7)
+              echo -e "  ${YELLOW}Review gate after quiescence wait returned exit $gate_status — recovery dispatched; waiting${NC}"
+              return "$MERGE_RETURN_REMEDIATE"
+              ;;
             6)
               unresolved=$(echo "$collect_output" | jq -r '.summary.unresolvedCount // 0')
               if [[ "$unresolved" -eq 0 ]]; then

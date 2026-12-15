@@ -341,6 +341,79 @@ test('Copilot quiescence with zero threads waits without triage comment or remed
     assert.equal(readBodies(fx).length, 0);
   }));
 
+/**
+ * Fake node: `gate` exits 6 (quiescence, no unresolved threads) on the first call, then `exitCode` on the
+ * second. `collect` reports quiescence already clear, so the wait returns at once without sleeping.
+ */
+function writeFakeGateAfterQuiescence(fx, realNode, exitCode) {
+  const gateCount = path.join(fx.bin, 'gate-count');
+  fs.writeFileSync(gateCount, '0');
+  const script = `#!/usr/bin/env bash
+REAL_NODE="${realNode}"
+GATE_COUNT="${gateCount}"
+if [[ "$1" == *babysit_pr_reviews.js* ]]; then
+  case "$2" in
+    gate)
+      n=$(cat "$GATE_COUNT" 2>/dev/null || echo 0)
+      if [[ "$n" == "0" ]]; then
+        echo '{"summary":{"unresolvedCount":0,"copilotCount":0},"copilotQuiescence":{"active":true},"threads":[]}'
+        echo 1 > "$GATE_COUNT"
+        exit 6
+      fi
+      echo '{"summary":{"unresolvedCount":0},"threads":[]}'
+      exit ${exitCode}
+      ;;
+    collect)
+      echo '{"summary":{"unresolvedCount":0},"copilotQuiescence":{"active":false}}'
+      exit 0
+      ;;
+  esac
+fi
+exec "$REAL_NODE" "$@"
+`;
+  fs.writeFileSync(path.join(fx.bin, 'node'), script, { mode: 0o755 });
+}
+
+for (const exitCode of [4, 7]) {
+  test(`ordinary remediation: gate exit 6 then ${exitCode} after quiescence wait is a remediation continuation, not a hard failure`, () =>
+    withRepo('clean', (fx) => {
+      writeFakeGateAfterQuiescence(fx, process.execPath, exitCode);
+      fs.writeFileSync(
+        path.join(fx.work, 'scripts', 'babysit_sync_base.sh'),
+        '#!/usr/bin/env bash\necho "stub sync ok"\nexit 0\n',
+        { mode: 0o755 },
+      );
+      fs.copyFileSync(path.join(SCRIPTS, 'babysit_pr_reviews.js'), path.join(fx.work, 'scripts', 'babysit_pr_reviews.js'));
+      const pr = JSON.parse(fs.readFileSync(fx.prJson, 'utf8'));
+      pr.statusCheckRollup = { nodes: [{ state: 'COMPLETED', conclusion: 'SUCCESS' }] };
+      fs.writeFileSync(fx.prJson, JSON.stringify(pr));
+
+      const r = spawnSync(
+        'bash',
+        [path.join(fx.work, 'scripts', 'universal_babysit.sh'), '--pr', '2900', '--iterations', '2'],
+        {
+          cwd: fx.work,
+          encoding: 'utf8',
+          timeout: 60_000,
+          env: {
+            ...process.env,
+            ...GIT_ENV,
+            PATH: `${fx.bin}:${process.env.PATH}`,
+            GITHUB_REPOSITORY: 'AgathaTrack/AgathaTrack',
+            GH_LOG: fx.ghLog,
+            GH_BODY_DIR: fx.bodyDir,
+            GH_COMMENTS: fx.comments,
+            GH_PR_JSON: fx.prJson,
+            QUIESCENCE_POLL_SEC: '0',
+          },
+        },
+      );
+      assert.match(r.stdout, new RegExp(`returned exit ${exitCode} — recovery dispatched; waiting`), r.stdout + r.stderr);
+      assert.doesNotMatch(r.stdout, /Review gate failed after quiescence wait/);
+      assert.match(r.stdout, /=== Iteration 2\/2 ===/, 'the loop must continue into the next iteration');
+    }));
+}
+
 test('babysit_sync_base.sh: a missing remote head branch is wrong_branch (exit 2), not a retried transient failure', () =>
   withRepo('clean', (fx) => {
     const sync = path.join(fx.work, 'scripts', 'babysit_sync_base.sh');

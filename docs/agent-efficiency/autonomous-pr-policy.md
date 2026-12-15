@@ -271,7 +271,7 @@ Copilot does not start (threads marked `cursor-pr-review`, reported as `reviewer
 |------|---------|----------------------|------------|
 | `4` | Secondary pending or stale for head | Reactive secondary request/recovery; `MERGE_RETURN_REMEDIATE` — sleep and continue the loop | Release `merge-lease`; `MERGE_RETURN_REMEDIATE` — re-request or wait, then resume fixing |
 | `5` | Secondary blocked (budget, providers, configuration) | Return `1` into triage/fix; owner escalation when unrecoverable | Release lease; return `1` — halt for owner (no bypass) |
-| `6` | Copilot quiescence | When zero unresolved threads, poll the publication window then re-`gate`; exits `0`/`3` continue, exit `2` triages, exit `6` retries; re-`gate` exits `4`/`5`/`7` return `1` today (direct `4`/`7` without the quiescence branch still use `MERGE_RETURN_REMEDIATE`) | Poll quiescence; on budget exhaust release lease and `MERGE_RETURN_REMEDIATE` |
+| `6` | Copilot quiescence | When zero unresolved threads, poll the publication window then re-`gate`; exits `0`/`3` continue, exit `2` triages, exit `6` retries; re-`gate` exits `4`/`7` return `MERGE_RETURN_REMEDIATE` (continuation, same as direct `4`/`7`); re-`gate` exit `5` returns `1` (block for owner) | Poll quiescence; on budget exhaust release lease and `MERGE_RETURN_REMEDIATE` |
 | `7` | Primary lifecycle missing or configuration-blocked | Reactive `pr-review-request.yml` once when detectable; `MERGE_RETURN_REMEDIATE` — wait/recover | Release lease; `MERGE_RETURN_REMEDIATE` — recover primary lifecycle, resume |
 
 Every review-thread page is read. A fetch or GraphQL error exits `1` and is never “no threads”: fix the error (identity, network) before continuing.
