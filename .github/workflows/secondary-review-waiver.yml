@@ -1,0 +1,67 @@
+name: Secondary review waiver (protected)
+
+# Environment-protected workflow_dispatch — not owner-PAT comments.
+on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: PR number
+        required: true
+      head_sha:
+        description: 40-char head SHA the waiver covers
+        required: true
+      expires_at:
+        description: ISO-8601 expiry (UTC)
+        required: true
+      reason:
+        description: Short justification
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  waive:
+    if: github.ref == 'refs/heads/main'
+    name: secondary-review-waiver
+    runs-on: ubuntu-latest
+    environment: secondary-review-waiver
+    timeout-minutes: 10
+    permissions:
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: { node-version: 22 }
+      - name: Post waiver marker
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          HEAD_SHA: ${{ inputs.head_sha }}
+          EXPIRES_AT: ${{ inputs.expires_at }}
+          REASON: ${{ inputs.reason }}
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const { execFileSync } = require('child_process');
+          const payload = {
+            approved: true,
+            head_sha: process.env.HEAD_SHA,
+            expires_at: process.env.EXPIRES_AT,
+            reason: process.env.REASON,
+            waiver_run_id: String(process.env.GITHUB_RUN_ID || ''),
+          };
+          const marker = `<!-- secondary-review-waiver:v1:${JSON.stringify(payload)} -->`;
+          const body = `${marker}\n**Secondary review waiver** recorded for head \`${process.env.HEAD_SHA.slice(0, 12)}\` until ${process.env.EXPIRES_AT}.`;
+          execFileSync(
+            'gh',
+            [
+              'api',
+              `repos/${process.env.GITHUB_REPOSITORY}/issues/${process.env.PR_NUMBER}/comments`,
+              '-f',
+              `body=${body}`,
+            ],
+            { stdio: 'inherit', env: process.env },
+          );
+          NODE

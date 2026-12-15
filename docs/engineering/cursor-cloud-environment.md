@@ -79,6 +79,8 @@ The list lives in `scripts/lib/env_proxy_agent_clis.js` (also referenced by that
 | `scripts/issue_pipeline_v2_event_wake.js` | none (sparse checkout gate) | GitHub Actions | **actions-only** |
 | `scripts/issue_pipeline_v2_reconcile_assignees.js` | `github-project-lib` | GitHub Actions / manual ops (#2696 assignee reconcile) | **actions-only** |
 | `scripts/pr_review_request.js` | `github-project-lib` | GitHub Actions | **actions-only** |
+| `scripts/secondary_review_request.js` | `github-project-lib` | GitHub Actions (`secondary-review-request.yml`) | **actions-only** |
+| `scripts/secondary_review_claude.js` | `github-project-lib` | GitHub Actions (`secondary-review-claude.yml`) | **actions-only** |
 | `scripts/uat_coordinator_bootstrap.js` | `github-project-lib` | agents / ops ([uat-coordinator-bootstrap.md](../agent-efficiency/uat-coordinator-bootstrap.md)) | **pass** (`reexecWithEnvProxy`) |
 | `scripts/uat_queue_runtime.js` | `uat_queue_sync` → `github-project-lib` | agents ([uat-coordinator-plan.md](../agent-efficiency/uat-coordinator-plan.md), work-agent runbook) | **pass** (`reexecWithEnvProxy`) |
 | `scripts/pipeline_claude_prepare.js` | `issue_pipeline_v2_comments` → `github-project-lib` / `fetch` | GitHub Actions (`pipeline-claude-run.yml`) | **actions-only** |
