@@ -260,8 +260,19 @@ Copilot does not start (threads marked `cursor-pr-review`, reported as `reviewer
 | Command | Use | Exit |
 |---------|-----|------|
 | `wait --pr <url>` | Before triage — polls until no Copilot or Cursor-fallback review is in progress (a PR younger than 3 min counts as awaiting the Copilot request) | `0` ready · `3` a review still pending at the timeout (default 15 min; 25 min while the Cursor fallback is pending) — threads listed are triageable · `7` primary review lifecycle missing or configuration-blocked on an eligible agent PR to `main` · `1` error |
-| `gate --pr <url>` | Merge gate — `wait`, then require no unresolved threads and secondary review when enabled (`secondary` in JSON; default `mode: off`) | `0` merge-ready · `2` unresolved threads → triage · `3` primary review unavailable at timeout and **all other applicable** requirements satisfied (including secondary when required) · `4` secondary does not cover head · `5` secondary blocked · `6` Copilot quiescence (merge blocked; not exit `3`) · `7` primary review lifecycle missing or configuration-blocked on an eligible agent PR to `main` (reactive `pr-review-request.yml` dispatch once when detectable) · `1` error |
+| `gate --pr <url>` | Merge gate — `wait`, then require no unresolved threads and secondary review when enabled (`secondary` in JSON; default `mode: off`). Precedence: `2` → `7` → `5` → `4` → `6` → `0` → `3` (`resolveBabysitGateExit`). **Continuations** (ordinary `collect_and_triage` vs merge path in `universal_babysit.sh`): `4` / `7` → request or recover, wait, continue (not a hard stop where a continuation exists); `6` → wait for quiescence; `5` → block for owner (ordinary and merge return `1` after lease release on merge). See §Gate exit continuations. | `0` merge-ready · `2` unresolved threads → triage · `3` primary review unavailable at timeout and **all other applicable** requirements satisfied (including secondary when required) · `4` secondary does not cover head · `5` secondary blocked · `6` Copilot quiescence (merge blocked; not exit `3`) · `7` primary review lifecycle missing or configuration-blocked on an eligible agent PR to `main` (reactive `pr-review-request.yml` dispatch once when detectable) · `1` error |
 | `collect --pr <url>` | One snapshot (no waiting) | `0` · `1` error |
+
+### Gate exit continuations (babysit drivers)
+
+`scripts/universal_babysit.sh` applies the same `gate` exits in **ordinary remediation** (`collect_and_triage` during the fix loop) and on the **merge path** (after CI green, before squash). None of these end the run as a hard failure where a defined continuation exists, except exit `5` (confirmed secondary block) and script errors (`1`).
+
+| Exit | Meaning | Ordinary remediation | Merge path |
+|------|---------|----------------------|------------|
+| `4` | Secondary pending or stale for head | Reactive secondary request/recovery; `MERGE_RETURN_REMEDIATE` — sleep and continue the loop | Release `merge-lease`; `MERGE_RETURN_REMEDIATE` — re-request or wait, then resume fixing |
+| `5` | Secondary blocked (budget, providers, configuration) | Return `1` into triage/fix; owner escalation when unrecoverable | Release lease; return `1` — halt for owner (no bypass) |
+| `6` | Copilot quiescence | When zero unresolved threads, poll the publication window then re-`gate`; exits `0`/`3` continue, exit `2` triages, exit `6` retries; re-`gate` exits `4`/`5`/`7` return `1` today (direct `4`/`7` without the quiescence branch still use `MERGE_RETURN_REMEDIATE`) | Poll quiescence; on budget exhaust release lease and `MERGE_RETURN_REMEDIATE` |
+| `7` | Primary lifecycle missing or configuration-blocked | Reactive `pr-review-request.yml` once when detectable; `MERGE_RETURN_REMEDIATE` — wait/recover | Release lease; `MERGE_RETURN_REMEDIATE` — recover primary lifecycle, resume |
 
 Every review-thread page is read. A fetch or GraphQL error exits `1` and is never “no threads”: fix the error (identity, network) before continuing.
 

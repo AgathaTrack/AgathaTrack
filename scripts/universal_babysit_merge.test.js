@@ -137,7 +137,8 @@ test('head changes after validation: superseded revision, no merge, lease releas
   withFixture({ behind: 0 }, (f) => {
     f.writeState((s) => {
       s.faults.flipHeadOnJson = {
-        fields: 'number,baseRefName,headRefName,state,isDraft,headRefOid,mergeable,labels',
+        fields:
+          'number,baseRefName,headRefName,state,isDraft,headRefOid,mergeable,labels,body,title',
         sha: 'd'.repeat(40),
       };
     });

@@ -222,6 +222,26 @@ Structured vaccination history for welfare evaluators (PR-10+). **No** `vaccinat
 | `created_at` | TIMESTAMPTZ | Row creation timestamp |
 | `updated_at` | TIMESTAMPTZ | Last update timestamp |
 
+### 1.6h Welfare suggestions (welfare_suggestions table) — Agatha care journey
+
+Pet-scoped welfare nudges (microchip, neuter, vaccination) separate from Phase C rhythm suggestions ([CARE-INTELLIGENCE-D-020](../docs/domains/pet_care/features/care-intelligence.md)).
+
+| Field | Type | Purpose |
+|-------|------|---------|
+| `id` | UUID | Row identifier |
+| `pet_id` | UUID | Associated pet |
+| `subject_key` | VARCHAR(100) | Welfare subject (e.g. `microchip_welfare`) |
+| `dedupe_key` | VARCHAR(200) | Stable dedupe namespace (`UNIQUE` with `pet_id`) |
+| `status` | VARCHAR(30) | Presentation / completion state |
+| `primary_outcome` | VARCHAR(100) | Completion outcome when status is completed |
+| `rationale_key` | VARCHAR(100) | l10n key for copy |
+| `engine_version` | VARCHAR(20) | Evaluator version |
+| `severity` | INTEGER | Ordering / emphasis (default 0) |
+| `dismissed_until` | TIMESTAMPTZ | Cooldown for dismissed rows |
+| `responded_at` | TIMESTAMPTZ | When the guardian responded |
+| `created_at` | TIMESTAMPTZ | Row creation timestamp |
+| `updated_at` | TIMESTAMPTZ | Last update timestamp |
+
 ### 1.6e Care Recommendations (care_recommendations table) — Phase C
 
 Pet-scoped care-intelligence state: server-authored care rhythm suggestions
@@ -248,6 +268,15 @@ alone never changes Care Status; accepting/adjusting creates a recurring
 | `responded_at` | TIMESTAMPTZ | When the guardian responded |
 | `created_at` | TIMESTAMPTZ | Row creation time |
 | `updated_at` | TIMESTAMPTZ | Last update time |
+
+### 1.6i Planned intelligence tables (Care Intelligence V2 — not shipped in 01A)
+
+Documented for GDPR/export planning only; **no migration in #3022**.
+
+| Table | Purpose |
+|-------|---------|
+| `intelligence_feedback` | Per-user personal suppression / feedback on intelligence candidates (#3025) |
+| `intelligence_evaluations` | Persisted evaluation snapshots per pet/family (#3024) |
 
 ### 1.7 Veterinarian Data (stored in shared_pets / pet data)
 

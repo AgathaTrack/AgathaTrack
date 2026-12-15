@@ -1,0 +1,57 @@
+name: Secondary review Claude fallback
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: PR number
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  claude:
+    if: github.ref == 'refs/heads/main'
+    name: secondary-review-claude
+    runs-on: ubuntu-latest
+    environment: automation
+    timeout-minutes: 25
+    concurrency:
+      group: secondary-review-claude-${{ inputs.pr_number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { ref: main }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: { node-version: 22 }
+      - name: Prepare Claude secondary prompt
+        id: prep
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          SECONDARY_REVIEW_MODE: ${{ vars.SECONDARY_REVIEW_MODE }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          CLAUDE_SECONDARY_PREPARE: 'true'
+        run: |
+          set -euo pipefail
+          if [ ! -f scripts/secondary_review_claude.js ]; then
+            echo "bootstrap: script absent on main"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          node scripts/secondary_review_claude.js --pr "$PR_NUMBER" --prepare
+      - name: Run Claude Code (subscription)
+        if: steps.prep.outputs.skip != 'true'
+        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1
+        env:
+          GH_TOKEN: ${{ secrets.PAWPET_CLAUDE_TOKEN }}
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.PAWPET_CLAUDE_TOKEN }}
+          prompt: ${{ steps.prep.outputs.prompt }}
+          claude_args: '--model claude-sonnet-5-5 --max-turns 12'

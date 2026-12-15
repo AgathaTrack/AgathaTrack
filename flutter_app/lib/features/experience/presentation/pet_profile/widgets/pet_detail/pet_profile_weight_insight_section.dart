@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import 'package:pet_profile_app/core/router/shell_return_navigation.dart';
 import 'package:pet_profile_app/core/utils/calendar_date.dart';
 import 'package:pet_profile_app/core/weight/weight_unit_preference.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
@@ -43,7 +43,7 @@ class PetProfileWeightInsightSection extends ConsumerWidget {
           title: l.weightTracking,
           summary: l.noWeightDataYet,
           semanticLabel: '${l.weightTracking}, ${l.noWeightDataYet}',
-          onTap: () => context.push('/pet/$petId/weight'),
+          onTap: () => pushPetProfileSub(context, petId, '/weight'),
         ),
         data: (entries) {
           if (entries.isEmpty) {
@@ -52,7 +52,7 @@ class PetProfileWeightInsightSection extends ConsumerWidget {
               title: l.weightTracking,
               summary: l.noWeightDataYet,
               semanticLabel: '${l.weightTracking}, ${l.noWeightDataYet}',
-              onTap: () => context.push('/pet/$petId/weight'),
+              onTap: () => pushPetProfileSub(context, petId, '/weight'),
             );
           }
           final sorted = sortWeightEntriesNewestFirst(entries);
@@ -82,7 +82,7 @@ class PetProfileWeightInsightSection extends ConsumerWidget {
             sparklineSemanticLabel: l.weightChartLabel(sparklineValues.length),
             emptySparklineLabel: l.noWeightDataYet,
             insufficientSparklineLabel: l.noWeightDataYet,
-            onTap: () => context.push('/pet/$petId/weight'),
+            onTap: () => pushPetProfileSub(context, petId, '/weight'),
           );
         },
       ),

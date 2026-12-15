@@ -17,6 +17,10 @@ Independent secondary review for Babysit+ family merge paths: **Codex preferred,
 
 **Phases:** one PR each (atomic-pr-policy). **Enforcement:** tooling-level (`babysit_pr_reviews.js gate`, `universal_babysit.sh`) — not a GitHub required check; UI native auto-merge bypasses the gate (documented boundary).
 
+## Rebase / exact-commit coverage (Phase 4B)
+
+Final rebases invalidate exact SHA coverage. **Policy:** re-request Codex (then Claude fallback when classified unavailable) up to `maxReviewRounds` (default 2) per PR; patch-id equivalence stays **deferred** (no endless loops). Cooldown applies after confirmed provider-unavailability markers.
+
 ## Integrated corrections (review + owner notes)
 
 | Topic | Decision |
@@ -88,9 +92,11 @@ Record authenticated payloads under `scripts/fixtures/secondary_review/` with cl
 |-------|---------|-----|
 | 0 | Fixtures + programme doc (no behaviour change) | #2999 |
 | 1 | Config, evaluator, gate exits 4/5, docs/skills, `mode: off` | #3000 |
-| 2 | Codex adapter, actuator, label relay | — |
-| 3 | Claude workflow + post-step validators | — |
-| 4 | Availability, cooldown, budget, waiver workflow | — |
-| 5 | Activation runbook issue + live validation | — |
+| 2 | Codex actuator: automated requests, dedupe per head, reconciliation, label relay | light-plan P1 |
+| 3 | Claude fallback: `workflow_dispatch` on `main`, subscription token only, validators | light-plan P2 |
+| 4A | Provider controls: availability, cooldown, budgets, protected waiver workflow | light-plan P3 |
+| 4B | Babysit, engine, execute-plan v2 integration; exit 7/4/5/6 continuations | light-plan P4 |
+| Release | Integration → `main`, `COMMITTED_MODE` stays `off` | release PR |
+| 5 | Formal AAT + controlled activation (follow-up issue after owner V1–V7) | out of scope for this programme |
 
-Refs tracking issue when assigned.
+Refs the light-plan tracking issue for secondary review phases 2–4B.

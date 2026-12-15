@@ -22,6 +22,7 @@
  * --ci-state exit codes: 0 green, 1 red, 2 pending, 3 error.
  */
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -48,7 +49,31 @@ import {
   summarizeCiRollup,
 } from './lib/babysit_merge_recheck_lib.js';
 
+const require = createRequire(import.meta.url);
+
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+/** Primary linked issue from PR prose (Refs/Fixes/…); kept local to avoid heavy lib graph on plain recheck. */
+function primaryRefsIssue(pr) {
+  const pattern = /\b(?:fixes|closes|resolves|refs)\s+#(\d+)\b/gi;
+  const numbers = new Set();
+  for (const text of [pr?.body, pr?.title].filter(Boolean)) {
+    pattern.lastIndex = 0;
+    let match;
+    while ((match = pattern.exec(String(text))) !== null) {
+      const n = Number(match[1]);
+      if (Number.isInteger(n) && n > 0) {
+        numbers.add(n);
+      }
+    }
+  }
+  const sorted = [...numbers].sort((a, b) => a - b);
+  return sorted.length > 0 ? sorted[0] : null;
+}
+
+function deliveryGuardLib() {
+  return require('./lib/babysit_pipeline_delivery_guard_lib.js');
+}
 
 /** Bounded re-reads after a claim POST before the claim is judged unconfirmed. */
 const CONFIRM_ATTEMPTS = Math.max(1, Number(process.env.MERGE_PREFLIGHT_CONFIRM_ATTEMPTS || 3));
@@ -299,6 +324,23 @@ function sleepMs(ms) {
  * Gate evaluation in order: remote gates (no local work), then the base-branch decision.
  * `behindBase` is queried only when every remote gate passes. `force` keeps its existing meaning.
  */
+function pipelineDeliveryMergeBlock(pr, { waitLaunch = true } = {}) {
+  const issueNumber = primaryRefsIssue(pr);
+  if (!issueNumber) {
+    return null;
+  }
+  const { runPipelineDeliveryGuardSync, mapGuardExitToMergeBlock } = deliveryGuardLib();
+  const run = runPipelineDeliveryGuardSync({
+    operation: 'merge',
+    issueNumber,
+    role: process.env.PIPELINE_DELIVERY_ROLE || 'babysit-worker',
+    prNumber: pr.number,
+    waitLaunch,
+    repoRoot,
+  });
+  return mapGuardExitToMergeBlock(run.status);
+}
+
 function evaluateFor(state, force) {
   const input = {
     prNumber: state.pr.number,
@@ -317,8 +359,15 @@ function evaluateFor(state, force) {
   }
   const behindBase = behindCountRemote(state.pr.baseRefName, state.pr.headRefName) > 0;
   const behind = evaluateBehindBase({ ...input, behindBase });
+  const evaluation = behind || { allowed: true, exitCode: 0, reason: 'clear', action: 'merge' };
+  if (evaluation.allowed) {
+    const deliveryBlock = pipelineDeliveryMergeBlock(state.pr);
+    if (deliveryBlock) {
+      return { evaluation: deliveryBlock, behindBase };
+    }
+  }
   return {
-    evaluation: behind || { allowed: true, exitCode: 0, reason: 'clear', action: 'merge' },
+    evaluation,
     behindBase,
   };
 }
@@ -329,7 +378,7 @@ function loadContext(prRef) {
     'view',
     String(prRef),
     '--json',
-    'number,url,baseRefName,headRefName,labels,updatedAt,mergeable,statusCheckRollup',
+    'number,url,baseRefName,headRefName,labels,updatedAt,mergeable,statusCheckRollup,body,title',
   ]);
   const baseBranch = pr.baseRefName;
   const openPrs = listOpenPrsOnBase(baseBranch);
@@ -568,8 +617,57 @@ function runRecheck(opts) {
     'view',
     prNumber,
     '--json',
-    'number,baseRefName,headRefName,state,isDraft,headRefOid,mergeable,labels',
+    'number,baseRefName,headRefName,state,isDraft,headRefOid,mergeable,labels,body,title',
   ]);
+  const issueNumber = primaryRefsIssue(pr);
+  if (issueNumber == null) {
+    const deliveryBlock = {
+      allowed: false,
+      exitCode: 3,
+      reason: 'no_delivery_linkage',
+      action: 'halt',
+    };
+    const payload = {
+      command: 'recheck',
+      pr: pr.number,
+      delivery_guard: deliveryBlock,
+    };
+    if (opts.json) {
+      console.log(JSON.stringify(payload, null, 2));
+    } else {
+      console.log(
+        `babysit_merge_preflight: recheck blocked ${deliveryBlock.reason} (PR #${pr.number})`,
+      );
+    }
+    process.exit(deliveryBlock.exitCode);
+  }
+  {
+    const { runPipelineDeliveryGuardSync, mapGuardExitToMergeBlock } = deliveryGuardLib();
+    const guardRun = runPipelineDeliveryGuardSync({
+      operation: 'merge',
+      issueNumber,
+      role: process.env.PIPELINE_DELIVERY_ROLE || 'babysit-worker',
+      prNumber: pr.number,
+      repoRoot,
+    });
+    const deliveryBlock = mapGuardExitToMergeBlock(guardRun.status);
+    if (deliveryBlock) {
+      const payload = {
+        command: 'recheck',
+        pr: pr.number,
+        issue: issueNumber,
+        delivery_guard: deliveryBlock,
+      };
+      if (opts.json) {
+        console.log(JSON.stringify(payload, null, 2));
+      } else {
+        console.log(
+          `babysit_merge_preflight: recheck blocked ${deliveryBlock.reason} (PR #${pr.number})`,
+        );
+      }
+      process.exit(deliveryBlock.exitCode);
+    }
+  }
   const holders = listOpenPrsOnBase(pr.baseRefName);
   const decision = evaluateMergeRecheck({
     prNumber: pr.number,

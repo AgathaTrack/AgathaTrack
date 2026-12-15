@@ -33,6 +33,9 @@ const CONFIG = Object.freeze({
   }),
   codex: Object.freeze({
     model: 'provider-managed',
+    triggerIdentity: 'owner_pat',
+    triggerPhrase: '@codex review',
+    ownerTokenEnv: 'OWNER_CODEX_REQUEST_TOKEN',
   }),
   relaySenderAllowlist: Object.freeze(['pawpet-bot', 'pawpet-claude']),
 });

@@ -60,10 +60,6 @@ export function isPetEligibleForIntelligenceRule(pet, rule) {
   }
 }
 
-export function isCareRecommendationStatusVisibleOnWire(status) {
-  return status !== WITHDRAWN_INELIGIBLE_STATUS;
-}
-
 export function isWelfareRowEligibleWithdrawal(row) {
   return row?.status === 'completed'
     && row?.primary_outcome === WITHDRAWN_INELIGIBLE_OUTCOME;

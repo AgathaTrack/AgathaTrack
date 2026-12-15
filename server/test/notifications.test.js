@@ -8,7 +8,12 @@ const token = jwt.sign({ id: userId, email: 'test@example.com' }, JWT_SECRET, { 
 
 function buildMockPool(overrides = {}) {
   const defaultHandler = async (sql, params) => {
-    if (sql.includes('SELECT * FROM notifications WHERE user_id') && sql.includes('ORDER BY')) {
+    if (
+      sql.includes('FROM notifications')
+      && sql.includes('user_id')
+      && sql.includes('ORDER BY')
+      && sql.includes('archived_at IS NULL')
+    ) {
       return {
         rows: [
           {
@@ -191,13 +196,17 @@ describe('Notifications API', () => {
 
     it('defaults type to general when missing', async () => {
       const pool = buildMockPool({
-        query: async (sql) => {
-          if (sql.includes('SELECT * FROM notifications WHERE user_id')) {
+        query: async (sql, params) => {
+          if (
+            sql.includes('FROM notifications')
+            && sql.includes('user_id')
+            && sql.includes('ORDER BY')
+          ) {
             return {
               rows: [{ id: 'n-x', user_id: userId, title: '', message: '' }],
             };
           }
-          return { rows: [] };
+          return buildMockPool().query(sql, params);
         },
       });
       const a = createApp(pool);

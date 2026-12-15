@@ -1,0 +1,47 @@
+name: Secondary review request (Codex)
+
+# Babysit+ secondary review actuator — workflow_dispatch on main only (never comment triggers).
+# Policy: docs/agent-efficiency/features/secondary-code-review.md
+on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: PR number
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  request:
+    if: github.ref == 'refs/heads/main'
+    name: secondary-review-request
+    runs-on: ubuntu-latest
+    environment: automation
+    timeout-minutes: 20
+    concurrency:
+      group: secondary-review-request-${{ inputs.pr_number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      actions: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { ref: main }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: { node-version: 22 }
+      - name: Request Codex secondary review
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER_CODEX_REQUEST_TOKEN: ${{ secrets.OWNER_CODEX_REQUEST_TOKEN }}
+          SECONDARY_REVIEW_MODE: ${{ vars.SECONDARY_REVIEW_MODE }}
+          SECONDARY_REVIEW_ACTUATOR: ${{ vars.SECONDARY_REVIEW_ACTUATOR || 'on' }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+        run: |
+          if [ ! -f scripts/secondary_review_request.js ]; then
+            echo "scripts/secondary_review_request.js is not on main yet; nothing to do"
+            exit 0
+          fi
+          node scripts/secondary_review_request.js --pr "$PR_NUMBER"

@@ -3,8 +3,8 @@ title: Secondary code review (Babysit+)
 domain: agent-efficiency
 feature_id: secondary-code-review
 status: active
-related_prs: [2999, 3000]
-last_updated: 2026-12-14
+related_prs: [2999, 3000, 3044]
+last_updated: 2026-12-15
 tags: [babysit, reviews]
 ---
 
@@ -22,7 +22,7 @@ tags: [babysit, reviews]
 |----|------|--------|
 | SECONDARY-CODE-REVIEW-R-001 | Committed `mode` defaults to `off`; repo variable `SECONDARY_REVIEW_MODE` may only narrow, never widen | In delivery |
 | SECONDARY-CODE-REVIEW-R-002 | Gate exit `4` means secondary does not cover head; exit `5` means blocked (budget, providers) | In delivery |
-| SECONDARY-CODE-REVIEW-R-003 | Coverage requires exact full 40-hex head SHA (no patch-id equivalent in initial rollout) | Planned |
+| SECONDARY-CODE-REVIEW-R-003 | Coverage requires exact full 40-hex head SHA (no patch-id equivalent in initial rollout) | Live |
 | SECONDARY-CODE-REVIEW-R-004 | Execute-plan v2 programme PRs evaluate secondary as `not-required` (snapshot-bound, not branch-name alone) | In delivery |
 | SECONDARY-CODE-REVIEW-R-005 | Waivers use automation-inaccessible approval (environment-protected dispatch), not owner-PAT comments | Planned |
 
@@ -45,6 +45,12 @@ tags: [babysit, reviews]
 | SECONDARY-CODE-REVIEW-D-005 | Bot-open PR account-connect errors captured (#2999/#3000); classification `provider-authentication-or-account-association-unavailable` | Live |
 | SECONDARY-CODE-REVIEW-D-006 | Status-only Codex clean coverage disabled until live zero-findings contract verified | Live |
 | SECONDARY-CODE-REVIEW-D-007 | Phase 1 adapter tests reject 39-char SHA and parse PR #2994 fixtures (`codex_review_adapter.test.js`) | Live |
+| SECONDARY-CODE-REVIEW-D-008 | Codex actuator: per-head dedupe, reconcile-before-retry, label relay (light-plan P1) | In delivery |
+| SECONDARY-CODE-REVIEW-D-009 | Claude fallback via `secondary-review-claude.yml` + structured summary marker only | In delivery |
+| SECONDARY-CODE-REVIEW-D-010 | Waivers only through `secondary-review-waiver.yml` environment | In delivery |
+| SECONDARY-CODE-REVIEW-D-011 | Rebase policy: re-request with `maxReviewRounds`; patch-id deferred | Live |
+| SECONDARY-CODE-REVIEW-D-012 | Pre-activation hardening: waiver markers require successful `secondary-review-waiver.yml` run id; workflows `main`-only; relay gated when committed mode off | In delivery |
+| SECONDARY-CODE-REVIEW-D-013 | Phases 2–4B delivered on `main` (release #3044): D-008 Codex actuator, D-009 Claude fallback, D-010 waivers, D-012 pre-activation hardening; `COMMITTED_MODE=off` | Live |
 
 ## Evidence
 

@@ -73,6 +73,39 @@ function summarizeCiRollup(statusCheckRollup) {
  *   hasDoNotMerge?: boolean,
  * }} input
  */
+/**
+ * Cooperative delivery Stage guard immediately before SHA-pinned merge.
+ * @param {{ pr: { body?: string, title?: string }, issues: number[], evaluateForIssue: (n: number) => { allowed: boolean, reason?: string, row?: string } }} input
+ */
+function evaluateDeliveryMergeGuard(input) {
+  const issues =
+    input.issues?.length > 0
+      ? input.issues
+      : require('./pipeline_delivery_pr_linkage').deliveryLinkedIssueNumbers(input.pr);
+  if (issues.length === 0) {
+    return {
+      allowed: false,
+      exitCode: 3,
+      reason: 'no_delivery_linkage',
+      action: 'halt',
+    };
+  }
+  for (const issueNumber of issues) {
+    const decision = input.evaluateForIssue(issueNumber);
+    if (!decision.allowed) {
+      return {
+        allowed: false,
+        exitCode: 2,
+        reason: decision.reason || 'delivery_ineligible',
+        action: 'wait',
+        issue: issueNumber,
+        row: decision.row,
+      };
+    }
+  }
+  return { allowed: true, exitCode: 0, reason: 'delivery_clear', action: 'merge' };
+}
+
 function evaluateMergeRecheck(input) {
   const { prNumber, expectedSha, pr, holders, hasDoNotMerge = false } = input;
   if (String(pr.state || '').toUpperCase() !== 'OPEN') {
@@ -122,4 +155,5 @@ module.exports = {
   behindCountFromCompare,
   summarizeCiRollup,
   evaluateMergeRecheck,
+  evaluateDeliveryMergeGuard,
 };

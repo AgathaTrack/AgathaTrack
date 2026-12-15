@@ -13,6 +13,7 @@ on:
       - closed
       - reopened
       - edited
+      - labeled
 
 permissions:
   contents: read
@@ -103,6 +104,52 @@ jobs:
             exit 0
           fi
           gh workflow run pr-review-request.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f "pr_number=${PR_NUMBER}"
+
+  secondary-review-request:
+    name: secondary-review-request relay
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.draft == false &&
+      (
+        (
+          (vars.SECONDARY_REVIEW_MODE == 'main-only' || vars.SECONDARY_REVIEW_MODE == 'all') &&
+          contains(fromJSON('["opened","ready_for_review","reopened","synchronize"]'), github.event.action)
+        ) ||
+        (
+          github.event.action == 'labeled' &&
+          github.event.label.name == 'secondary-review-requested' &&
+          contains(fromJSON('["pawpet-bot","pawpet-claude"]'), github.event.sender.login)
+        )
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      pull-requests: read
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { ref: main }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: { node-version: '22' }
+      - name: Dispatch on main (trusted helper)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          WORKFLOW_FILE: secondary-review-request.yml
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EVENT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          RELAY=".github/scripts/dispatch-pr-handler-relay.js"
+          if [ -f "$RELAY" ]; then
+            node "$RELAY"
+            exit 0
+          fi
+          gh workflow run secondary-review-request.yml --repo "$GITHUB_REPOSITORY" --ref main \
             -f "pr_number=${PR_NUMBER}"
 
   auto-babysit:

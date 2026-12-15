@@ -301,7 +301,8 @@ test('planPrSnapshot maps the preflight calls to REST plans', () => {
 
 test('planPrSnapshot leaves other calls to the real gh (or to planPrView for --jq)', () => {
   assert.equal(planPrSnapshot(['pr', 'view', '7', '--json', 'number', '--jq', '.number'], { remoteUrl: REMOTE }), null);
-  assert.equal(planPrSnapshot(['pr', 'view', '7', '--json', 'title,body'], { remoteUrl: REMOTE }), null);
+  assert.deepEqual(planPrSnapshot(['pr', 'view', '7', '--json', 'title,body'], { remoteUrl: REMOTE }), { kind: 'view', slug: 'o/r', number: '7', fields: ['title', 'body'] });
+  assert.equal(planPrSnapshot(['pr', 'view', '7', '--json', 'title,author'], { remoteUrl: REMOTE }), null);
   assert.equal(planPrSnapshot(['pr', 'list', '--state', 'open', '--base', 'main', '--limit', '500', '--json', 'number'], { remoteUrl: REMOTE }), null);
   assert.equal(planPrSnapshot(['pr', 'merge', '7', '--squash'], { remoteUrl: REMOTE }), null);
   assert.equal(planPrSnapshot(['repo', 'view', '--json', 'url'], { remoteUrl: REMOTE }), null);

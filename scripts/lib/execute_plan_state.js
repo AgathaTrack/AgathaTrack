@@ -276,12 +276,17 @@ function prLadder(pr, rawCtx) {
   }
   const primaryReviewBlocked =
     pr.base_ref === 'main' && pr.primary_review_required && !pr.primary_review_merge_allowed;
+  const secondaryReviewBlocked =
+    pr.secondary_review_required && !pr.secondary_review_merge_allowed;
 
   // PR-ladder 9
   if (!pr.auto_merge_enabled) {
     const young = pr.ready_at && Date.parse(opts.now) - Date.parse(pr.ready_at) < COPILOT_WAIT_MS;
     if (primaryReviewBlocked) {
       return finish(ctx, { ...base, action: wait('primary-review'), looked });
+    }
+    if (secondaryReviewBlocked) {
+      return finish(ctx, { ...base, action: wait('secondary-review'), looked });
     }
     if (pr.base_ref === 'main' && !pr.copilot_review_submitted && young) {
       return finish(ctx, { ...base, action: wait('copilot'), looked });
@@ -291,6 +296,9 @@ function prLadder(pr, rawCtx) {
   }
   if (primaryReviewBlocked) {
     return finish(ctx, { ...base, action: wait('primary-review'), looked });
+  }
+  if (secondaryReviewBlocked) {
+    return finish(ctx, { ...base, action: wait('secondary-review'), looked });
   }
   // PR-ladder 10a
   const missing = checks.filter((c) => c.status === 'missing').map((c) => c.name);

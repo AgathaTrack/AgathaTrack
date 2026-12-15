@@ -147,7 +147,19 @@ function planPrView(args, { remoteUrl = null } = {}) {
 
 /** Fields of `gh pr view` / `gh pr list --json` the merge preflight reads (no --jq). */
 const SNAPSHOT_FIELDS = Object.freeze(new Set([
-  'number', 'url', 'baseRefName', 'headRefName', 'labels', 'updatedAt', 'title', 'mergeable', 'statusCheckRollup',
+  'number',
+  'url',
+  'baseRefName',
+  'headRefName',
+  'labels',
+  'updatedAt',
+  'title',
+  'body',
+  'mergeable',
+  'statusCheckRollup',
+  'state',
+  'isDraft',
+  'headRefOid',
 ]));
 const SNAPSHOT_LIST_LIMIT_MAX = 100;
 
@@ -181,6 +193,14 @@ function checkRollupFromRest({ checkRuns = [], statuses = [] } = {}) {
 }
 
 /** Projects a REST pull (plus its rollup, when requested) onto exactly the requested --json fields. */
+function stateFromRest(value) {
+  const normalized = upper(value);
+  if (normalized === 'OPEN' || normalized === 'CLOSED' || normalized === 'MERGED') {
+    return normalized;
+  }
+  return 'OPEN';
+}
+
 function pullSnapshot(pull, fields, rollup = null) {
   const values = {
     number: pull.number,
@@ -190,8 +210,12 @@ function pullSnapshot(pull, fields, rollup = null) {
     labels: (pull.labels || []).map((label) => ({ name: label.name })),
     updatedAt: pull.updated_at,
     title: pull.title,
+    body: pull.body ?? '',
     mergeable: mergeableFromRest(pull.mergeable),
     statusCheckRollup: rollup,
+    state: stateFromRest(pull.state),
+    isDraft: pull.draft === true,
+    headRefOid: pull.head?.sha ?? null,
   };
   return Object.fromEntries(fields.map((field) => [field, values[field]]));
 }

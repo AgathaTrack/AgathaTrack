@@ -5,7 +5,7 @@ audience: both
 domain: pet_care
 feature_id: care_intelligence
 status: active
-last_updated: 2026-12-14
+last_updated: 2026-12-15
 related_prs: [1875, 1888, 1889]
 ---
 
@@ -205,6 +205,27 @@ Benchmark curation, evidence traces, and production safeguard persistence must a
 | CARE-INTELLIGENCE-R-028 | Pet Care P0 security hardening complete before live test with real health data alongside safeguards | Planned |
 | CARE-INTELLIGENCE-R-029 | Every intelligence evaluator applies shared per-rule eligibility (memorialised pet or unsupported species → no candidate) | Live |
 | CARE-INTELLIGENCE-R-030 | Ineligible pets withdraw pending recommendations, welfare and safeguards and archive active suggestion inbox rows; eligibility-only internal markers are not client-facing | Live |
+| CARE-INTELLIGENCE-R-031 | Suggestion inbox list, unread and active counts, and feedback require current pet access; shared recommendation changes from the inbox require current recipient eligibility and are conditional on `pending` (never overwrite `accepted`/`adjusted`), on both the `recommendation_id` and dedupe-key paths (HF-1, #3020) | Planned |
+| CARE-INTELLIGENCE-R-032 | Revoking access archives a user's suggestion rows for that pet only when no other valid grant remains, recomputed after the revocation (HF-1, #3020) | Planned |
+| CARE-INTELLIGENCE-R-033 | Every registry rule has a freshness TTL (§ Freshness guarantees); for the GET families (rhythm, safeguard, welfare), stored intelligence read through `ensureFresh` is never older than its TTL; S1/S2 meet theirs through the daily job, and never older than its newest registry source write until that family's 01I triggers are live (#3024, #3030) | Planned |
+| CARE-INTELLIGENCE-R-034 | Intelligence actions follow the § Role × action matrix (D-024): personal feedback for anyone with current access, shared decisions for owner, co-parent and household full access only; fosters get none until per-decision foster permissions exist (D-028) (#3020, #3025) | Planned |
+| CARE-INTELLIGENCE-R-035 | One `IntelligenceContext` per evaluation with a single injected clock used by every evaluator, S2 included; ages are calendar months that respect the day of month (#3023) | Planned |
+| CARE-INTELLIGENCE-R-036 | `careStateFor(family)` reports active, paused, ended and `stopped_by_user` separately; ended routines and one-off items do not count as current care, and a vet instruction suppresses rhythm only while it is active and recurring (#3023) | Planned |
+| CARE-INTELLIGENCE-R-037 | Evaluators are pure and return one typed outcome; the reconciler alone writes system-derived state (candidates, evidence, withdrawal, reopen, projection); an `unavailable` outcome never withdraws state and never advances an episode gap (#3024) | Planned |
+| CARE-INTELLIGENCE-R-038 | A GET never writes as the caller: stale state is reconciled by `ensureFresh` as a system actor within a time budget, and never for a caller without current access (#3024) | Planned |
+| CARE-INTELLIGENCE-R-039 | `authorizeIntelligence(userId, petId, action)` is the only authority check for intelligence endpoints and implements R-034 (#3025) | Planned |
+| CARE-INTELLIGENCE-R-040 | Later, hide and Not relevant for me are stored per user in `intelligence_feedback` and honoured on every surface; one carer's personal feedback never hides intelligence from another; legacy state migrates per D-025 (#3025) | Planned |
+| CARE-INTELLIGENCE-R-041 | Acceptance runs in one transaction under the FR-01 locks and carries `expected_episode_key` and `expected_revision` (FR-02); a mismatched episode or revision returns `409 stale_presentation` and changes nothing; if care of the family already exists it returns `409 stale_recommendation` and resolves the recommendation; legacy paths that cannot establish episode and revision fail closed with 409 (#3026) | Planned |
+| CARE-INTELLIGENCE-R-042 | Rhythm lifecycle: Later suppresses for 30 days, Not relevant for me for 90 days, Not relevant for this pet until a registry material-change trigger; a non-pending row can be reopened as a new episode; vet cadence still wins. Supersedes R-015's wording when Live (#3026) | Planned |
+| CARE-INTELLIGENCE-R-043 | Accepting from the review form persists every field in the §7.6 contract through the validated care-item command; provenance is `agatha_suggested` unless the guardian changed a suggested value; `adjust` values are validated server-side; a non-pending or ineligible recommendation cannot be accepted (#3026) | Planned |
+| CARE-INTELLIGENCE-R-044 | S2 and the weight safeguard read one deduplicated, windowed observation series judged as of the evaluation date; a series with only stale measurements yields neither (#3027) | Planned |
+| CARE-INTELLIGENCE-R-045 | Weight safeguard dismissal is bound to its episode; a new episode after the approved gap is judged afresh; any vector or benchmark change cites a decision-log row with a named clinical reviewer (§13.4 gate) (#3027) | Planned |
+| CARE-INTELLIGENCE-R-046 | Welfare completion outcome is a server enum; system withdrawal is distinct from guardian completion and cannot be written by a client; welfare evidence uses the standard evidence shape (#3028) | Planned |
+| CARE-INTELLIGENCE-R-047 | Inbox projection runs from the reconciler only, to current eligible recipients, honouring preferences, mutes, per-user suppression and FR-RL budgets ordered by confidence × type priority (#3029) | Planned |
+| CARE-INTELLIGENCE-R-048 | Every rule withdraws its projected suggestions within one generation cycle once the candidate no longer applies (FR-RL-4); expiry is a backstop only; a shared decision archives every recipient's inbox copy (#3029) | Planned |
+| CARE-INTELLIGENCE-R-049 | Post-commit, idempotent, retried triggers exist for every registry source, and a daily catch-up covers every family; a care write never fails because reconciliation failed (#3030) | Planned |
+| CARE-INTELLIGENCE-R-050 | Read-time reconciliation retires per family behind a flag shipped off; activation needs the FR-04 coverage gate (7 days in UAT, then production) and is tracked on #3019 (#3030) | Planned |
+| CARE-INTELLIGENCE-R-051 | Profile, wide dashboard, compact Care and For you show the same intelligence state to the same user; compact Care loads all pets in one request; pending priority orders by `created_at` (#3031) | Planned |
 
 ## Acceptance criteria
 
@@ -225,7 +246,32 @@ Benchmark curation, evidence traces, and production safeguard persistence must a
 | CIM-13 — When guardian sees production safeguard then Presentation respects safeguard-first slot order | CARE-INTELLIGENCE-R-010 | test: flutter_app/test/features/pet_care/presentation/pet_care_presentation_policy_test.dart#CIM-13 / CP-6 profileSuggestion suppressed when safeguard active |
 | CIM-14 — When pet is memorialised or rule-ineligible then every evaluator returns no candidate | CARE-INTELLIGENCE-R-029 | test: server/test/careIntelligence/eligibility.test.js |
 | CIM-15 — When pet is memorialised with stale recommendation then accept returns 409 and no care item is created | CARE-INTELLIGENCE-R-030 | test: server/test/db/careIntelligenceEligibility.integration.test.js |
-
+| CIM-16 — Given a user whose access to a pet was removed, when they list the inbox, then that pet's suggestions are absent from the list and from unread and active counts | CARE-INTELLIGENCE-R-031 | none — #3020 |
+| CIM-17 — Given a recommendation accepted on the profile, when a stale inbox Dismiss arrives, then the recommendation stays accepted | CARE-INTELLIGENCE-R-031 | none — #3020 |
+| CIM-18 — Given a carer with current access who is not a recipient, when they give inbox feedback, then only their own inbox row changes | CARE-INTELLIGENCE-R-031 | none — #3020 |
+| CIM-19 — Given a co-parent who is also a household full-access member, when the co-parent grant is revoked, then their suggestion rows stay active | CARE-INTELLIGENCE-R-032 | none — #3020 |
+| CIM-20 — Given the registry, when its schema test runs, then every rule declares an ISO 8601 freshness TTL | CARE-INTELLIGENCE-R-033 | test: server/test/careIntelligence/ruleRegistry.test.js#every rule has an approved freshness TTL (R-033) |
+| CIM-21 — Given rhythm, safeguard or welfare state older than the family TTL, when a user with access reads it, then it is reconciled before the response | CARE-INTELLIGENCE-R-033 | none — #3024 |
+| CIM-22 — Given each role in the matrix, when it calls every intelligence action, then the result matches the matrix (real PostgreSQL) | CARE-INTELLIGENCE-R-034 | none — #3025 |
+| CIM-23 — Given a pet born on 31 January, when evaluated on 1 February, then its age is 0 months | CARE-INTELLIGENCE-R-035 | none — #3023 |
+| CIM-24 — Given the daily job clock, when S2 runs, then it judges the series as of the job clock, not the wall clock | CARE-INTELLIGENCE-R-035 | none — #3023 |
+| CIM-25 — Given a closed one-off dental vet instruction, when dental rhythm is evaluated, then it is not suppressed | CARE-INTELLIGENCE-R-036 | none — #3023 |
+| CIM-26 — Given a source query that fails, when the reconciler runs, then existing state is unchanged and the outcome is `unavailable` | CARE-INTELLIGENCE-R-037 | none — #3024 |
+| CIM-27 — Given a view-only reader, when they GET recommendations, then no row is written as that user and no other user's inbox changes | CARE-INTELLIGENCE-R-038 | none — #3024 |
+| CIM-28 — Given an absence guest or can-log-care member, when they accept or mark Not relevant for this pet, then the server returns 403 | CARE-INTELLIGENCE-R-039 | none — #3025 |
+| CIM-29 — Given two co-parents, when one chooses Later, then the other still sees the suggestion on every surface | CARE-INTELLIGENCE-R-040 | none — #3025 |
+| CIM-30 — Given a manual routine of the same family committed first, when acceptance runs concurrently, then accept returns 409 and the recommendation is resolved (real PostgreSQL) | CARE-INTELLIGENCE-R-041 | none — #3026 |
+| CIM-31 — Given a presentation with an old revision, when the guardian accepts, then the server returns `409 stale_presentation` and changes nothing | CARE-INTELLIGENCE-R-041 | none — #3026 |
+| CIM-32 — Given a rhythm suggestion put off with Later, when 30 days pass and it still applies, then it is shown again | CARE-INTELLIGENCE-R-042 | none — #3026 |
+| CIM-33 — Given the review form with a changed start date, reminders and notes, when accepted, then the care item has those values and `care_source = agatha_adjusted` | CARE-INTELLIGENCE-R-043 | none — #3026 |
+| CIM-34 — Given only measurements older than the observation window, when weight intelligence runs, then there is no S2 suggestion and no safeguard | CARE-INTELLIGENCE-R-044 | none — #3027 |
+| CIM-35 — Given a dismissed safeguard whose episode ended, when a new decline episode starts after the gap, then it is judged without the old dismissal bucket | CARE-INTELLIGENCE-R-045 | none — #3027 |
+| CIM-36 — Given a client sending `primary_outcome = withdrawn`, when completing welfare, then the server returns 400 | CARE-INTELLIGENCE-R-046 | none — #3028 |
+| CIM-37 — Given a recipient who muted the pet, when projection runs, then no suggestion is delivered to them | CARE-INTELLIGENCE-R-047 | none — #3029 |
+| CIM-38 — Given an S2 suggestion in the inbox, when the trend no longer applies, then it is withdrawn within one generation cycle | CARE-INTELLIGENCE-R-048 | none — #3029 |
+| CIM-39 — Given a weight entry write, when it commits, then the safeguard is re-evaluated without a read | CARE-INTELLIGENCE-R-049 | none — #3030 |
+| CIM-40 — Given a family's retirement flag off, when a GET arrives, then read-time reconciliation still runs | CARE-INTELLIGENCE-R-050 | none — #3030 |
+| CIM-41 — Given one suggestion, when the same user views profile, compact Care and For you, then each shows the same state | CARE-INTELLIGENCE-R-051 | none — #3031 |
 
 ## Still open
 
@@ -403,6 +449,99 @@ See [care-item-evolution.md](./care-item-evolution.md). DATA_MAP updated in rele
 | CARE-INTELLIGENCE-D-021 | Vet visit complete does not bulk-complete linked occurrences (was ACJ-D-007) | AC-FB-02 | Live | 2026-10-13 | PR-14 |
 | CARE-INTELLIGENCE-D-022 | Release pre-UAT failure remediated via #1888 (was ACJ-D-008) | Pre-UAT run #704 red on `7a6ea79`; first green pre-UAT #705 on `895977c` | Live | 2026-10-14 | #1888 |
 | CARE-INTELLIGENCE-D-023 | Compact contextual card actions invalidate via `ProviderContainer` | Collapsed sections dispose cards while async respond/dismiss runs; container invalidation keeps lists fresh | Live | 2026-12-13 | #2996 |
+| CARE-INTELLIGENCE-D-024 | V2 shared decision authority (OD-1) | Owner, co-parent, household full access (per authority contract), and active foster when foster authority permits may record **shared** intelligence decisions; care logging alone does not. Personal hide/dismiss for anyone who may legitimately see the intelligence. Owner approval [#3022 (comment)](https://github.com/AgathaTrack/AgathaTrack/issues/3022#issuecomment-7718153239). | Live | 2026-12-15 | #3037 |
+| CARE-INTELLIGENCE-D-025 | V2 legacy feedback migration (OD-2) | Adopt planned `intelligence_feedback` personal store and §13.3 migration (`legacy_shared_suppression`); keep ambiguous historical shared suppression conservative. Owner approval [#3022 (comment)](https://github.com/AgathaTrack/AgathaTrack/issues/3022#issuecomment-7718153239). | Live | 2026-12-15 | #3037 |
+| CARE-INTELLIGENCE-D-026 | V2 HF-1 inbox authority fast-track (OD-3) | Enforce current-access on suggestion evidence and actions (NFR-6); deliver via #3020. Owner approval [#3022 (comment)](https://github.com/AgathaTrack/AgathaTrack/issues/3022#issuecomment-7718153239). | Live | 2026-12-15 | #3037 |
+| CARE-INTELLIGENCE-D-027 | V2 per-family freshness TTLs (R-033) | `P1D` rhythm, scheduled (S1/S2) and welfare; `PT6H` weight safeguard; no regression before 01I triggers (source written after `evaluated_at` = stale). Owner approval [#3054 (comment)](https://github.com/AgathaTrack/AgathaTrack/pull/3054#issuecomment-7719224528). | Live | 2026-12-15 | #3054 |
+| CARE-INTELLIGENCE-D-028 | V2 foster intelligence authority (D-024 interpretation) | Fosters, with or without an active placement, get personal feedback only and no shared intelligence decisions until per-decision foster permissions exist. Widening later is safe under FR-03; narrowing is not. Owner approval [#3054 (comment)](https://github.com/AgathaTrack/AgathaTrack/pull/3054#issuecomment-7719335621). | Live | 2026-12-15 | #3054 |
+| CARE-INTELLIGENCE-D-029 | V2 date-of-birth policy | A missing, invalid or future date of birth stays unknown: no age-based rule fires and age-independent rules still evaluate. Applies from 01B (#3023). Owner approval [#3054 (comment)](https://github.com/AgathaTrack/AgathaTrack/pull/3054#issuecomment-7719452101). | Live | 2026-12-15 | #3054 |
+| CARE-INTELLIGENCE-D-030 | V2 `legacy_shared_suppression` expiry (§13.3) | Migrated ambiguous shared suppression expires 90 days after the 01D migration, staggered so suggestions do not return in one wave, or earlier on a registry material-change trigger. Owner approval [#3054 (comment)](https://github.com/AgathaTrack/AgathaTrack/pull/3054#issuecomment-7719452101). | Live | 2026-12-15 | #3054 |
+| CARE-INTELLIGENCE-D-031 | V2 rhythm lifecycle (§9) | Later = 30 days, personal, per episode. Not relevant for me = 90 days, personal, per episode. Not relevant for this pet (shared authority) lasts until a registry material-change trigger. A suggestion returns through the reopen path as a new episode. Supersedes R-015's wording when R-042 goes Live (#3026). Owner approval [#3054 (comment)](https://github.com/AgathaTrack/AgathaTrack/pull/3054#issuecomment-7719504747). | Live | 2026-12-15 | #3054 |
+| CARE-INTELLIGENCE-D-032 | V2 dismissal and acceptance ownership (§9) | Dismissal is individual (changes today's pet-level behaviour, NF-3; call out in release notes). Acceptance is pet-level and needs shared decision authority (D-024, D-028). Owner approval [#3054 (comment)](https://github.com/AgathaTrack/AgathaTrack/pull/3054#issuecomment-7719504747). | Live | 2026-12-15 | #3054 |
+| CARE-INTELLIGENCE-D-033 | V2 safeguard hiding (§9) | Safeguards are not treated like suggestions: hiding is personal, and resurfacing evidence stays pet-level, per episode. Owner approval [#3054 (comment)](https://github.com/AgathaTrack/AgathaTrack/pull/3054#issuecomment-7719504747). | Live | 2026-12-15 | #3054 |
+| CARE-INTELLIGENCE-D-034 | V2 Agatha suggestions off (§9) | The preference hides proactive suggestions on every surface, the profile included. Safeguards and welfare stay on the profile. Owner approval [#3054 (comment)](https://github.com/AgathaTrack/AgathaTrack/pull/3054#issuecomment-7719504747). | Live | 2026-12-15 | #3054 |
+| CARE-INTELLIGENCE-D-035 | V2 `stopped_by_user` closure (§9) | A routine closed with `stopped_by_user` counts as Not relevant for this pet until a material change (#3023 reports it, #3026 applies it). Owner approval [#3054 (comment)](https://github.com/AgathaTrack/AgathaTrack/pull/3054#issuecomment-7719504747). | Live | 2026-12-15 | #3054 |
+| CARE-INTELLIGENCE-D-036 | V2 accepted vs adjusted (§9) | `agatha_adjusted` is derived from whether the guardian changed a schedule-defining field (§7.6), not from the presence of `adjust`. Owner approval [#3054 (comment)](https://github.com/AgathaTrack/AgathaTrack/pull/3054#issuecomment-7719504747). | Live | 2026-12-15 | #3054 |
+| CARE-INTELLIGENCE-D-037 | V2 multi-pet acceptance and attachments (§9) | One pet per acceptance, then offer "add for other pets". Attachments are supported as a post-commit step. Owner approval [#3054 (comment)](https://github.com/AgathaTrack/AgathaTrack/pull/3054#issuecomment-7719504747). | Live | 2026-12-15 | #3054 |
+| CARE-INTELLIGENCE-D-038 | V2 completeness dismissals (§9) | Profile-completeness dismissals move from the device to server personal feedback, with a one-shot upload of existing device state. Owner approval [#3054 (comment)](https://github.com/AgathaTrack/AgathaTrack/pull/3054#issuecomment-7719504747). | Live | 2026-12-15 | #3054 |
+| CARE-INTELLIGENCE-D-039 | V2 new tables and confidence (§9) | Add `intelligence_feedback` (§7.5) and `intelligence_evaluations` (§7.3) only. Confidence stays internal as `priority` and is never shown to users. Owner approval [#3054 (comment)](https://github.com/AgathaTrack/AgathaTrack/pull/3054#issuecomment-7719504747). | Live | 2026-12-15 | #3054 |
+
+## Care Intelligence V2 Phase 1 (planned — #3022 / #3019)
+
+**Status:** architecture and inventory in delivery on #3022; **no runtime behaviour change** until later child issues. Programme plan of record: [care-intelligence-v2-phase-1-plan.md](../changes/care-intelligence-v2-phase-1-plan.md) (imported on `main` in 01A).
+
+### Rule inventory (code, not yet wired)
+
+Nine existing evaluator families are registered in `server/lib/careIntelligence/ruleRegistry.js` with stable `ruleId` values (`routine.*`, `observation.weight_trend`, `safeguard.weight_decline`, `welfare.*`). Schema tests live in `server/test/careIntelligence/ruleRegistry.test.js`. **01A does not import the registry from production routers.**
+
+### Contracts (decision text — implementation in 01B–01J)
+
+| Concept | Outcome / keys |
+|---------|----------------|
+| Candidate | Pet-scoped actionable proposal with `candidate_key` |
+| Evidence | Source rows + freshness; `unavailable` ≠ empty |
+| Outcome enum | `applicable`, `not_applicable`, `insufficient_evidence`, `unsupported`, `explained`, `suppressed`, `unavailable` |
+| Episode / revision | FR-02: actions carry `expected_episode_key` + `expected_revision`; legacy inbox/`respond` **fail closed** (409) when episode/revision cannot be established |
+| Locks | FR-01: `ci:<pet>` then sorted family keys |
+| Rollback | FR-03: evaluator/projection flag-controlled; contract semantics monotonic once activated |
+
+### Owner decisions (recorded — 01A)
+
+OD-1, OD-2, OD-3 approved by owner on [#3022](https://github.com/AgathaTrack/AgathaTrack/issues/3022#issuecomment-7718153239) (plan §13.5). Canonical rows: **CARE-INTELLIGENCE-D-024** (authority), **D-025** (migration), **D-026** (HF-1 fast-track).
+
+### Role × action matrix (D-024; R-034)
+
+"Shared" decisions change the pet's state for everyone. Personal feedback changes only what that user sees.
+
+| Role | Sees intelligence | Receives inbox | Personal feedback | Accept | Not relevant for pet | Dismiss safeguard | Complete welfare |
+|------|-------------------|----------------|-------------------|--------|----------------------|-------------------|------------------|
+| Owner | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| Co-parent | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| Household full access | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| Foster (active placement or not) | ✔ | ✘ | ✔ | ✘ | ✘ | ✘ | ✘ |
+| Household can log care | ✔ | ✘ | ✔ | ✘ | ✘ | ✘ | ✘ |
+| Carer (`pet_access`) | ✔ | ✘ | ✔ | ✘ | ✘ | ✘ | ✘ |
+| Absence guest, active | ✔ | ✘ | ✔ | ✘ | ✘ | ✘ | ✘ |
+| Organisation pet viewer | ✔ | ✘ | ✔ | ✘ | ✘ | ✘ | ✘ |
+| Absence guest expired or revoked; any revoked grant | ✘ | ✘ | ✘ | ✘ | ✘ | ✘ | ✘ |
+
+- "Sees intelligence" is `HEALTH_VIEW` (`userCanAccessPet`), re-checked on every read and action, inbox included.
+- "Receives inbox" is the FR-SG-4 recipient set (`listSuggestionRecipientUserIds`) after preferences and mutes. Preferences and mutes never change authority.
+- Fosters get personal feedback only (D-028). `foster_placements` has no per-decision permission, so D-024's "where foster authority explicitly permits" grants nothing yet; a later issue may add such permissions and widen this.
+- Today every shared decision is gated by `HEALTH_EDIT`, which also admits carers, can-log-care members and active absence guests (NF-15). HF-1 (#3020) narrows the inbox path; 01D (#3025) applies the matrix everywhere.
+
+### Freshness guarantees (R-033; D-027)
+
+| Family | Rules | TTL | Evaluated today | Guarantee once live |
+|--------|-------|-----|-----------------|---------------------|
+| Rhythm | `routine.weight_monitoring`, `routine.dental_review`, `routine.wellness_review` | `P1D` | every recommendations GET | at most 1 day old at read; immediate after a care-item write once 01I triggers exist |
+| Scheduled | `routine.parasite_prevention` (S1), `observation.weight_trend` (S2) | `P1D` | daily job only | daily catch-up; immediate after a relevant write once 01I triggers exist |
+| Safeguard | `safeguard.weight_decline` | `PT6H` | every safeguards GET | at most 6 hours old at read; immediate after a weight write once 01I triggers exist |
+| Welfare | `welfare.microchip`, `welfare.neuter`, `welfare.vaccination` | `P1D` | GET, pet create and profile PUT | at most 1 day old; profile writes stay immediate; vaccination record writes immediate once 01I triggers exist |
+
+- **Which families read through `ensureFresh`.** Only the three GET families (rhythm, safeguard, welfare). S1 and S2 are never reconciled on read; their TTL is met by the daily job, and 01I adds write triggers.
+- **No regression before 01I.** Until a family's triggers are live, `ensureFresh` also treats state as stale when a registry source was written after `evaluated_at`, so a new weight or care item is reflected on the next read as it is today.
+- **Bounded synchronous fallback.** After read-path retirement (R-050), a GET reconciles state older than its TTL (so the hard bound at read stays 1 × TTL), as a system actor, within the time budget 01C sets, and never for a caller without current access. Triggers and catch-up keep this path rare. This replaces plan §7.3's "2 × TTL".
+- **Failure.** A failed evaluation keeps the last good state and records `last_error`; it does not reset `evaluated_at`. The FR-04 gate measures coverage over every eligible (pet, family), including never-evaluated and failing pairs.
+- Each rule's value is `freshnessTtl` in `server/lib/careIntelligence/ruleRegistry.js` (presets in `FRESHNESS_TTL_PRESETS`).
+
+### Planned requirements (issue → requirement map)
+
+Each child issue's spec cites these IDs before delivery. Only the owning child's PR marks a row Live, with its tests.
+
+| Issue | Requirements | Acceptance rows |
+|-------|--------------|-----------------|
+| #3020 HF-1 inbox authority | R-031, R-032, R-034 (inbox path) | CIM-16 – CIM-19 |
+| #3021 HF-2 eligibility | R-029, R-030 (Live) | CIM-14, CIM-15 |
+| #3023 01B context and eligibility | R-035, R-036 | CIM-23 – CIM-25 |
+| #3024 01C reconciliation foundation | R-033 (`ensureFresh`), R-037, R-038 | CIM-21, CIM-26, CIM-27 |
+| #3025 01D authority and personal feedback | R-034, R-039, R-040 | CIM-22, CIM-28, CIM-29 |
+| #3026 01E acceptance and rhythm lifecycle | R-041, R-042, R-043 | CIM-30 – CIM-33 |
+| #3027 01F weight intelligence | R-044, R-045 | CIM-34, CIM-35 |
+| #3028 01G welfare lifecycle | R-046 | CIM-36 |
+| #3029 01H inbox projection | R-047, R-048 | CIM-37, CIM-38 |
+| #3030 01I triggers and retirement | R-033 (triggers), R-049, R-050 | CIM-39, CIM-40 |
+| #3031 01J presentation consistency | R-051 | CIM-41 |
 
 ## Related
 

@@ -13,6 +13,7 @@ const { parseStatusComment, STATUS_MARKER } = require('./execute_plan_status');
 const { SCOPE_CONTEXT, scopeEntryFromStatuses, scopeFailedSince } = require('./execute_plan_scope_status');
 const { isRequiredCheckFailure } = require('./execute_plan_checks');
 const { assessPrimaryReviewLifecycle } = require('./pr_review_request_lib');
+const { evaluateSecondaryGate } = require('./secondary_review_eval');
 
 const CONFIG_PATH = '.github/execute-plan.config.json';
 const SCOPE_CHECK = SCOPE_CONTEXT;
@@ -156,6 +157,7 @@ async function observePr(client, pr, { requiredChecks, epoch, owners = [], sleep
     failedAttempts(client, { number: pull.number, head: { sha: headSha } }, requiredChecks, epoch, headRuns, headStatuses, commits),
   ]);
   const primaryLifecycle = assessPrimaryReviewLifecycle({ pull, issueComments, reviews });
+  const secondaryGate = evaluateSecondaryGate({ pull, issueComments, reviews });
   const lastByUser = new Map();
   for (const r of reviews) {
     if (!r.user || !['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state)) continue;
@@ -189,6 +191,8 @@ async function observePr(client, pr, { requiredChecks, epoch, owners = [], sleep
     copilot_review_submitted: reviews.some((r) => r.user && /^copilot/i.test(r.user.login)),
     primary_review_required: primaryLifecycle.required,
     primary_review_merge_allowed: primaryLifecycle.mergeAllowed,
+    secondary_review_required: Boolean(secondaryGate.secondary?.requirement?.required),
+    secondary_review_merge_allowed: Boolean(secondaryGate.pass),
     owner_approved: owners.some((o) => lastByUser.has(o) && lastByUser.get(o).state === 'APPROVED'),
   };
 }
