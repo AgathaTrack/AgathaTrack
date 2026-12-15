@@ -8,7 +8,7 @@
  *  - no declared source changed after evaluated_at (no-regression rule R-033).
  */
 
-const DURATION = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/;
+const DURATION = /^P(?=\d|T\d)(?:(\d+)D)?(?:T(?=\d)(?:(\d+)H)?(?:(\d+)M)?)?$/;
 
 /**
  * Parse the registry's ISO 8601 subset (P<n>D, PT<n>H, PT<n>M) to milliseconds.

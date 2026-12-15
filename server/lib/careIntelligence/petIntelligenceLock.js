@@ -90,12 +90,12 @@ export async function recordEvaluationSuccess(db, petId, family, { engineVersion
   await db.query(
     `INSERT INTO intelligence_evaluations
        (pet_id, rule_family, evaluated_at, engine_version, outcome_digest, last_attempt_at, last_error, attempts)
-     VALUES ($1, $2, NOW(), $3, $4, NOW(), NULL, 0)
+     VALUES ($1, $2, clock_timestamp(), $3, $4, clock_timestamp(), NULL, 0)
      ON CONFLICT (pet_id, rule_family) DO UPDATE SET
-       evaluated_at = NOW(),
+       evaluated_at = clock_timestamp(),
        engine_version = EXCLUDED.engine_version,
        outcome_digest = EXCLUDED.outcome_digest,
-       last_attempt_at = NOW(),
+       last_attempt_at = clock_timestamp(),
        last_error = NULL,
        attempts = 0`,
     [petId, family, engineVersion, outcomeDigest],
@@ -128,10 +128,10 @@ export async function recordEvaluationFailure(pool, petId, family, code, { attem
     await client.query(
       `INSERT INTO intelligence_evaluations
          (pet_id, rule_family, last_attempt_at, last_failure_at, last_error, attempts)
-       VALUES ($1, $2, NOW(), NOW(), $3, 1)
+       VALUES ($1, $2, clock_timestamp(), clock_timestamp(), $3, 1)
        ON CONFLICT (pet_id, rule_family) DO UPDATE SET
-         last_attempt_at = NOW(),
-         last_failure_at = NOW(),
+         last_attempt_at = clock_timestamp(),
+         last_failure_at = clock_timestamp(),
          last_error = EXCLUDED.last_error,
          attempts = intelligence_evaluations.attempts + 1
        WHERE intelligence_evaluations.evaluated_at IS NULL

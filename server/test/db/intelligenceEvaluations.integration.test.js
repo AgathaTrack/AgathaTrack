@@ -49,13 +49,23 @@ describe('intelligence_evaluations (real PG, 01C)', () => {
       'SELECT evaluated_at FROM intelligence_evaluations WHERE pet_id = $1 AND rule_family = $2',
       [petId, 'rhythm'],
     );
-    await recordEvaluationFailure(pool, petId, 'rhythm', 'timeout', { attemptStartedAt: new Date(0) });
+    // The attempt started before the newer success below, so its failure must not apply.
+    const attemptStartedAt = new Date();
+    await new Promise((r) => setTimeout(r, 20));
+    await withPetIntelligenceWriter(pool, petId, (db) =>
+      recordEvaluationSuccess(db, petId, 'rhythm', { engineVersion: 'v2', outcomeDigest: 'newer' }));
+    const beforeFailure = await pool.query(
+      'SELECT evaluated_at FROM intelligence_evaluations WHERE pet_id = $1 AND rule_family = $2',
+      [petId, 'rhythm'],
+    );
+    await recordEvaluationFailure(pool, petId, 'rhythm', 'timeout', { attemptStartedAt });
     const after = await pool.query(
       'SELECT evaluated_at, last_error FROM intelligence_evaluations WHERE pet_id = $1 AND rule_family = $2',
       [petId, 'rhythm'],
     );
-    expect(after.rows[0].evaluated_at).toEqual(before.rows[0].evaluated_at);
+    expect(after.rows[0].evaluated_at).toEqual(beforeFailure.rows[0].evaluated_at);
     expect(after.rows[0].last_error).toBeNull();
+    expect(before.rows[0].evaluated_at).not.toBeNull();
   });
 
   it('a rolled-back writer leaves no evaluation row behind', async () => {

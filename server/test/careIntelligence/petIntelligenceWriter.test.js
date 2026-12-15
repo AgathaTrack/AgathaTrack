@@ -71,7 +71,7 @@ describe('evaluation freshness recording', () => {
     const calls = [];
     const db = { query: async (sql, params) => { calls.push({ sql, params }); return { rows: [] }; } };
     await recordEvaluationSuccess(db, 'pet', 'rhythm', { engineVersion: 'v1', outcomeDigest: 'abc' });
-    expect(calls[0].sql).toMatch(/evaluated_at = NOW\(\)/);
+    expect(calls[0].sql).toMatch(/evaluated_at = clock_timestamp\(\)/);
     expect(calls[0].params).toEqual(['pet', 'rhythm', 'v1', 'abc']);
   });
 

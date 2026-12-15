@@ -48,3 +48,10 @@ describe('decideFreshness', () => {
       .toBe(true);
   });
 });
+
+describe('parseFreshnessTtlMs strictness', () => {
+  it('rejects a bare T designator', () => {
+    expect(() => parseFreshnessTtlMs('P1DT')).toThrow(/unsupported/);
+    expect(() => parseFreshnessTtlMs('PT')).toThrow(/unsupported/);
+  });
+});
