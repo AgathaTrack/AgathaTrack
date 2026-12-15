@@ -19,6 +19,7 @@ import 'pet_care_bottom_navigation.dart';
 import 'pet_care_navigation_rail.dart';
 import 'pet_care_navigation_sidebar.dart';
 import 'experience_shell_chrome_bar.dart';
+import 'pet_care_compact_shell_title_capsule.dart';
 
 /// Shell scaffold for Pet Care experience screens.
 class ExperienceShellScaffold extends ConsumerWidget {
@@ -99,24 +100,55 @@ class ExperienceShellScaffold extends ConsumerWidget {
     final appBarForeground = usesLightPetCareChrome
         ? theme.colorScheme.onSurface
         : null;
+    final usesCompactPetCareTitleCapsule =
+        usesPetCarePrimaryNavigation &&
+        experience == AppExperience.petCare &&
+        PetCarePrimaryDestinations.supports(currentLocation);
+    final sectionRootTitle = usesCompactPetCareTitleCapsule && isRoot
+        ? PetCarePrimaryDestinations.sectionRootTitleForLocation(
+            currentLocation,
+            careFirstCompact: careFirstCompactShell,
+            l: l,
+          )
+        : null;
+    final compactCapsuleTitle =
+        sectionRootTitle ?? (screenTitle != null ? screenTitle!.trim() : '');
+    final showCompactPetCareTitleCapsule =
+        usesCompactPetCareTitleCapsule && compactCapsuleTitle.isNotEmpty;
+
     final leadingWidth = usesPetCareLeadingNav
         ? (isRoot ? null : 56.0)
+        : showCompactPetCareTitleCapsule
+        ? PetCareCompactShellTitleCapsule.outerHorizontalInset
         : (isRoot ? 0.0 : 56.0);
-    final hideTitleForAccessibleCompactHeader =
-        isRoot &&
-        MediaQuery.sizeOf(context).width < 360 &&
-        MediaQuery.textScalerOf(context).scale(14) > 18;
     final suppressSectionRootAppBarTitle =
-        isRoot && (usesPetCareLeadingNav || usesPetCarePrimaryNavigation);
+        isRoot &&
+        (usesPetCareLeadingNav ||
+            (usesPetCarePrimaryNavigation && !showCompactPetCareTitleCapsule));
     final usesDesktopContentHeader =
         usesPetCareLeadingNav && !suppressSectionRootAppBarTitle;
     final showTitle =
         screenTitle != null &&
-        !hideTitleForAccessibleCompactHeader &&
-        !suppressSectionRootAppBarTitle;
+        !suppressSectionRootAppBarTitle &&
+        !showCompactPetCareTitleCapsule;
     final centerAppBarTitle =
-        !usesDesktopContentHeader && !usesCompactShellWithoutHamburger;
-    final titleWidget = !showTitle
+        !usesDesktopContentHeader &&
+        !usesCompactShellWithoutHamburger &&
+        !showCompactPetCareTitleCapsule;
+    final titleWidget = showCompactPetCareTitleCapsule
+        ? PetCareCompactShellTitleCapsule(
+            title: compactCapsuleTitle,
+            isRoot: isRoot,
+            backButtonKey: backButtonKey,
+            titleSemanticsIdentifier: isRoot
+                ? 'pet_care_compact_section_title'
+                : 'pet_care_compact_detail_title',
+            onBackPressed: () => _onBack(
+              context,
+              careFirstCompactShell: careFirstCompactShell,
+            ),
+          )
+        : !showTitle
         ? const SizedBox.shrink()
         : usesDesktopContentHeader
         ? Align(
@@ -146,7 +178,7 @@ class ExperienceShellScaffold extends ConsumerWidget {
           );
     final trailingActions = _buildTrailingActions(
       theme: theme,
-      usesPetCarePrimaryNavigation: usesPetCarePrimaryNavigation,
+      omitContextualDivider: showCompactPetCareTitleCapsule,
     );
     final leadingWidget = usesPetCareLeadingNav
         ? (!isRoot
@@ -160,6 +192,8 @@ class ExperienceShellScaffold extends ConsumerWidget {
                   ),
                 )
               : null)
+        : showCompactPetCareTitleCapsule
+        ? null
         : _buildCompactShellLeading(context: context, l: l, isRoot: isRoot);
 
     return Theme(
@@ -178,10 +212,14 @@ class ExperienceShellScaffold extends ConsumerWidget {
                 surfaceTintColor: Colors.transparent,
                 scrolledUnderElevation: 0,
                 elevation: 0,
-                leading: usesCompactShellWithoutHamburger && isRoot
+                leading: showCompactPetCareTitleCapsule ||
+                        (usesCompactShellWithoutHamburger && isRoot)
                     ? null
                     : leadingWidget,
                 centerTitle: centerAppBarTitle,
+                titleSpacing: showCompactPetCareTitleCapsule
+                    ? PetCareCompactShellTitleCapsule.outerHorizontalInset
+                    : null,
                 title: titleWidget,
                 actions: trailingActions,
               ),
@@ -239,11 +277,11 @@ class ExperienceShellScaffold extends ConsumerWidget {
 
   List<Widget> _buildTrailingActions({
     required ThemeData theme,
-    required bool usesPetCarePrimaryNavigation,
+    required bool omitContextualDivider,
   }) {
     return [
       if (contextualActions.isNotEmpty) ...contextualActions,
-      if (contextualActions.isNotEmpty)
+      if (contextualActions.isNotEmpty && !omitContextualDivider)
         VerticalDivider(
           width: 16,
           indent: 18,

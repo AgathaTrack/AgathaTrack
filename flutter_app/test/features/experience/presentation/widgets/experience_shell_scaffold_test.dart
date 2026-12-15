@@ -336,6 +336,62 @@ void main() {
     );
   });
 
+  testWidgets('compact contextual actions omit divider before bell', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          careFirstCompactEnabledProvider.overrideWithValue(false),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          experienceEligibilityProvider.overrideWith(
+            (ref) => AsyncValue.data(
+              ExperienceEligibilityRules.compute(
+                pets: const [Pet(id: '1', name: 'A', species: 'Cat')],
+                orgMembershipCount: 0,
+              ),
+            ),
+          ),
+          authProvider.overrideWith((ref) => FakeAuthNotifier()),
+          careActionsAttentionCountProvider.overrideWith((ref) => 0),
+        ],
+        child: MaterialApp(
+          theme: ThemeData(splashFactory: NoSplash.splashFactory),
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MediaQuery(
+            data: const MediaQueryData(size: Size(390, 844)),
+            child: ExperienceShellScaffold(
+              experience: AppExperience.petCare,
+              currentLocation: '/pet/pet-1',
+              screenTitle: 'Buddy',
+              contextualActions: [
+                IconButton(
+                  key: const Key('contextual_test_action'),
+                  onPressed: () {},
+                  icon: const Icon(Icons.share_outlined),
+                ),
+              ],
+              child: const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(VerticalDivider), findsNothing);
+    expect(find.byKey(const Key('pet_care_compact_title_capsule')), findsOneWidget);
+  });
+
   testWidgets(
     'section root uses compact Guardian chrome without workspace toggle',
     (tester) async {
@@ -375,11 +431,20 @@ void main() {
         experience: AppExperience.petCare,
         currentLocation: '/pc/events',
         viewport: const Size(390, 844),
+        screenTitle: 'All care',
       ),
     );
     await tester.pumpAndSettle();
 
+    final l = await AppLocalizations.delegate.load(const Locale('en'));
+    final capsule = find.byKey(const Key('pet_care_compact_title_capsule'));
     expect(find.byKey(const Key('experience_back_button')), findsNothing);
+    expect(capsule, findsOneWidget);
+    expect(
+      find.descendant(of: capsule, matching: find.text(l.careNavLabel)),
+      findsOneWidget,
+    );
+    expect(find.text('All care'), findsNothing);
   });
 
   testWidgets('non-root path shows back arrow without workspace toggle', (

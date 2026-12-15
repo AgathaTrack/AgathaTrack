@@ -137,7 +137,7 @@ test.describe('Guardian navigation', () => {
     await waitForFlutterRoutePattern(page, /\/account(?:\?|$)/, 30_000);
   });
 
-  test('Mobile Pet Care home uses light app bar without duplicate product brand', async ({
+  test('Mobile Pet Care uses light app bar with compact title capsule brand', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
