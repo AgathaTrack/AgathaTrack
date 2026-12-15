@@ -334,7 +334,7 @@ class _CareCompactBody extends ConsumerWidget {
     if ((entriesAsync.isLoading && !entriesAsync.hasValue) ||
         (historiesAsync.isLoading && !historiesAsync.hasValue)) {
       return const Padding(
-        padding: EdgeInsets.only(top: 8, bottom: 32),
+        padding: const EdgeInsets.only(top: 8, bottom: 96),
         child: CareListSkeleton(),
       );
     }

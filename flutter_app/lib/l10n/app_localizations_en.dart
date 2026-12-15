@@ -10018,6 +10018,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get careDockNewCare => 'New care';
 
   @override
+  String get careDockAddCare => 'Add care';
+
+  @override
+  String get careAwayPlanFabLabel => 'Away plan';
+
+  @override
   String get careDockRecordWeight => 'Record weight';
 
   @override

@@ -4085,6 +4085,8 @@
   "@careCompactMutedAttentionQualifier": {"placeholders": {"count": {"type": "int"}}, "description": "Household summary qualifier when muted pets carry attention omitted from the total."},
   "careCompactContextualSuggestionsSection": "Suggested by Agatha",
   "careDockNewCare": "New care",
+  "careDockAddCare": "Add care",
+  "careAwayPlanFabLabel": "Away plan",
   "careDockRecordWeight": "Record weight",
   "careDockExpandActions": "Expand care actions",
   "careDockCollapseActions": "Collapse care actions",

@@ -8,7 +8,7 @@
 /// |---------------|----------|-------|
 /// | [careCompactSelectorSlotProvider] | Top of the scrolling list | 02B (#2978) |
 /// | [careCompactContextualSlotProvider] | Today/Upcoming boundary | 02F (#2983) |
-/// | [careCompactDockSlotProvider] | Below the list (replaces Add footer) | 02D (#2979) |
+/// | [careCompactDockSlotProvider] | Reserved (dock → shell FAB, 02D/#2979) | 02D (#2979) |
 /// | [careCompactOnAddPetSlotProvider] | No-pets **Add a pet** only | 02C (#2975) |
 library;
 
@@ -18,7 +18,6 @@ import 'package:go_router/go_router.dart';
 import 'package:pet_profile_app/core/config/care_first_compact_flag.dart';
 import 'package:pet_profile_app/core/router/shell_return_navigation.dart';
 
-import 'care_actions_dock.dart';
 import 'care_compact_contextual_section.dart';
 import 'care_compact_seam.dart';
 import 'care_compact_selector.dart';
@@ -51,10 +50,9 @@ final careCompactContextualSlotProvider = Provider<CareCompactSeamBuilder?>((
   return (context, seam) => CareCompactContextualSection(seam: seam);
 });
 
-/// Override point for the care actions dock (02D).
+/// Override point for the legacy in-column dock (02D). Production uses shell FAB.
 final careCompactDockSlotProvider = Provider<CareCompactDockBuilder?>((ref) {
-  if (!ref.watch(careFirstCompactEnabledProvider)) return null;
-  return (context, dock) => CareActionsDock(dock: dock);
+  return null;
 });
 
 /// Override point for the no-pets **Add a pet** action (02C).

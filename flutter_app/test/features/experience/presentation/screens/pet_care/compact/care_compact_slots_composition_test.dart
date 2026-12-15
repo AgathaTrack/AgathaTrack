@@ -17,6 +17,14 @@ const _seam = CareCompactSeamContext(
 );
 
 void main() {
+  test('production dock slot is null (shell FAB)', () {
+    final container = ProviderContainer(
+      overrides: [careFirstCompactEnabledProvider.overrideWithValue(true)],
+    );
+    addTearDown(container.dispose);
+    expect(container.read(careCompactDockSlotProvider), isNull);
+  });
+
   test('careCompactSlotsProvider merges independent slot registrations', () {
     final container = ProviderContainer(
       overrides: [

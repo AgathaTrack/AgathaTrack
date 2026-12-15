@@ -76,6 +76,6 @@ void main() {
       findsOneWidget,
     );
     expect(find.byKey(const Key('global_events_add_footer')), findsNothing);
-    expect(find.byKey(const Key('care_dock_new_care')), findsOneWidget);
+    expect(find.byKey(const Key('care_compact_add_care_fab')), findsOneWidget);
   });
 }
