@@ -31,7 +31,14 @@ function pullFixture(overrides = {}) {
 }
 
 /** Routes fetch by "METHOD path" and records calls; `copilotStartsAfter` flips events after N polls. */
-function installFetch({ pull = pullFixture(), copilotStartsAfter = Infinity, closeAfter = Infinity, issueComments = [] } = {}) {
+function installFetch({
+  pull = pullFixture(),
+  copilotStartsAfter = Infinity,
+  closeAfter = Infinity,
+  issueComments = [],
+  runStatus = 'RUNNING',
+  runLookupFails = false,
+} = {}) {
   const calls = [];
   let eventPolls = 0;
   let pullPolls = 0;
@@ -54,7 +61,8 @@ function installFetch({ pull = pullFixture(), copilotStartsAfter = Infinity, clo
         return json({ agent: { id: 'a1', url: 'https://cursor.com/agents/a1' }, run: { id: 'r1' } });
       }
       if (method === 'GET' && /\/v1\/agents\/a1\/runs\/r1$/.test(path)) {
-        return json({ id: 'r1', status: 'RUNNING' });
+        if (runLookupFails) return { ok: false, status: 500, json: async () => ({}), text: async () => '' };
+        return json({ id: 'r1', status: runStatus });
       }
       if (method === 'GET' && /\/v1\/agents\/a1$/.test(path)) {
         return json({ id: 'a1', originalModelName: 'composer-2.5' });
@@ -139,7 +147,8 @@ test('launches the Cursor review agent on the PR head when Copilot never starts'
   assert.equal(launch.body.workOnCurrentBranch, false);
   assert.equal(launch.body.envVars.GH_TOKEN, 'bot-token');
   assert.ok(launch.body.prompt.text.includes(CURSOR_REVIEW_MARKER));
-  assert.deepEqual(stateWrites(calls), ['requested', 'cursor-launch-intent', 'cursor-launched']);
+  // The intent is written before the Cursor call, then again with agent_id/run_id once the call returns.
+  assert.deepEqual(stateWrites(calls), ['requested', 'cursor-launch-intent', 'cursor-launch-intent', 'cursor-launched']);
   const launched = stateBodies(calls).at(-1);
   assert.equal(launched.reviewer_login, 'pawpet-bot');
   assert.ok(launched.launched_at);
@@ -201,7 +210,7 @@ test('without an owner token, goes straight to the Cursor fallback', async () =>
     restore();
   }
   assert.ok(!calls.some((c) => c.path.endsWith('/requested_reviewers')));
-  assert.deepEqual(stateWrites(calls), ['cursor-launch-intent', 'cursor-launched']);
+  assert.deepEqual(stateWrites(calls), ['cursor-launch-intent', 'cursor-launch-intent', 'cursor-launched']);
 });
 
 test('without a Cursor key either, records the review as unavailable', async () => {
@@ -243,4 +252,75 @@ test('cursor launch records intent before API call', async () => {
   const states = stateWrites(calls);
   assert.ok(states.includes('cursor-launch-intent'));
   assert.ok(states.indexOf('cursor-launch-intent') < states.indexOf('cursor-launched'));
+});
+
+/** A runner that died after writing the intent: the marker carries the agent and run IDs. */
+function interruptedLaunch(extra = {}) {
+  return [
+    {
+      id: 5,
+      user: { login: 'github-actions[bot]' },
+      body: `<!-- pr-review-request: ${JSON.stringify({
+        state: 'cursor-launch-intent',
+        launch_key: 'k',
+        intent_at: '2026-12-15T00:00:00Z',
+        head_sha: 'abc123',
+        agent_id: 'a1',
+        run_id: 'r1',
+        ...extra,
+      })} -->`,
+    },
+  ];
+}
+
+async function reconcile(options) {
+  const fx = installFetch(options);
+  try {
+    await run(buildContext({ pr: '7' }, ENV));
+  } finally {
+    fx.restore();
+  }
+  return fx;
+}
+
+test('reconcile: a run that is still active counts as launched, without a relaunch', async () => {
+  const { calls } = await reconcile({ issueComments: interruptedLaunch(), runStatus: 'RUNNING' });
+  assert.deepEqual(stateWrites(calls), ['cursor-launched']);
+  assert.equal(launches(calls).filter((c) => c.method === 'POST').length, 0);
+});
+
+test('reconcile: a finished run counts as launched, so the posted review decides', async () => {
+  const fx = await reconcile({ issueComments: interruptedLaunch(), runStatus: 'FINISHED' });
+  assert.deepEqual(stateWrites(fx.calls), ['cursor-launched']);
+  assert.equal(launches(fx.calls).filter((c) => c.method === 'POST').length, 0);
+  assert.equal(stateBodies(fx.calls)[0].agent_id, 'a1');
+});
+
+test('reconcile: an errored, cancelled or expired run stays a blocking launch failure', async () => {
+  for (const runStatus of ['ERROR', 'CANCELLED', 'EXPIRED']) {
+    const { calls } = await reconcile({ issueComments: interruptedLaunch(), runStatus });
+    assert.deepEqual(stateWrites(calls), ['unavailable'], runStatus);
+    assert.equal(stateBodies(calls)[0].reason, 'cursor_launch_failed', runStatus);
+    assert.equal(launches(calls).filter((c) => c.method === 'POST').length, 0, runStatus);
+  }
+});
+
+test('reconcile: an unknown outcome blocks and never relaunches', async () => {
+  const { calls } = await reconcile({ issueComments: interruptedLaunch(), runLookupFails: true });
+  assert.deepEqual(stateWrites(calls), ['unavailable']);
+  assert.equal(stateBodies(calls)[0].reason, 'cursor_launch_unknown_outcome');
+  assert.equal(launches(calls).filter((c) => c.method === 'POST').length, 0);
+  assert.equal(process.exitCode, 1);
+  process.exitCode = 0;
+});
+
+test('reconcile: a moved head leaves the intent for operator review without a relaunch', async () => {
+  const { calls } = await reconcile({
+    issueComments: interruptedLaunch({ head_sha: 'older-sha' }),
+    runStatus: 'FINISHED',
+  });
+  assert.deepEqual(stateWrites(calls), []);
+  assert.equal(launches(calls).filter((c) => c.method === 'POST').length, 0);
+  assert.equal(process.exitCode, 1);
+  process.exitCode = 0;
 });

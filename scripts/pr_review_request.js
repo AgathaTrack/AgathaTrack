@@ -36,7 +36,9 @@ const {
 
 const DEFAULT_REVIEW_MODEL = 'composer-2.5';
 const MAX_PAGES = 10;
-const ACTIVE_LAUNCH_STATUSES = new Set(['CREATING', 'RUNNING']);
+// A launched review agent counts as launched once it is active or has finished: the posted review
+// (assessed by assessCursorReviewStatus) decides the outcome. ERROR, CANCELLED and EXPIRED stay failed.
+const LAUNCHED_RUN_STATUSES = new Set(['CREATING', 'RUNNING', 'FINISHED']);
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -199,7 +201,7 @@ async function reconcileCursorLaunchIntent(ctx, snap, markerState) {
     agentId,
     runId,
   });
-  if (ACTIVE_LAUNCH_STATUSES.has(status)) {
+  if (LAUNCHED_RUN_STATUSES.has(status)) {
     await writeState(ctx, {
       state: STATES.CURSOR_LAUNCHED,
       agent_url: markerState.agent_url || null,
