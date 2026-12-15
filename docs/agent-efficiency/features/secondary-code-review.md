@@ -25,6 +25,7 @@ tags: [babysit, reviews]
 | SECONDARY-CODE-REVIEW-R-003 | Coverage requires exact full 40-hex head SHA (no patch-id equivalent in initial rollout) | Live |
 | SECONDARY-CODE-REVIEW-R-004 | Execute-plan v2 programme PRs evaluate secondary as `not-required` (snapshot-bound, not branch-name alone) | Live |
 | SECONDARY-CODE-REVIEW-R-005 | Waivers use automation-inaccessible approval (environment-protected dispatch), not owner-PAT comments | Planned |
+| SECONDARY-CODE-REVIEW-R-006 | Claude fallback coverage requires a structured `pawpet-claude` review at the exact head **and** a `github-actions[bot]` attestation for that PR and head whose `claude_run_id` is a successful `secondary-review-claude.yml` `workflow_dispatch` run on `main`; a marker-only review does not cover | Live |
 
 ## Acceptance criteria
 
@@ -33,6 +34,8 @@ tags: [babysit, reviews]
 | Given `mode: off` When `gate` runs Then primary review rules unchanged and secondary is `not-required` | SECONDARY-CODE-REVIEW-R-001 | test: scripts/secondary_review_eval.test.js |
 | Given secondary required and head uncovered When `gate` runs Then exit `4` | SECONDARY-CODE-REVIEW-R-002 | test: scripts/secondary_review_eval.test.js |
 | Given execute-plan v2 programme PR When secondary evaluated Then `not-required: execute-plan-v2` | SECONDARY-CODE-REVIEW-R-004 | test: scripts/secondary_review_eval.test.js |
+| Given a forged `pawpet-claude` marker review at head with no attestation When `gate` runs with Claude fallback Then exit `4` (not covered) | SECONDARY-CODE-REVIEW-R-006 | test: scripts/lib/secondary_review_claude_lib.test.js |
+| Given attestation from a non-`github-actions[bot]` author, a failed or non-`main` run, or a different PR or head When coverage is assessed Then not covered | SECONDARY-CODE-REVIEW-R-006 | test: scripts/lib/secondary_review_claude_lib.test.js |
 
 ## Decision log
 
@@ -52,6 +55,7 @@ tags: [babysit, reviews]
 | SECONDARY-CODE-REVIEW-D-012 | Pre-activation hardening: waiver markers require successful `secondary-review-waiver.yml` run id; workflows `main`-only; relay gated when committed mode off | In delivery |
 | SECONDARY-CODE-REVIEW-D-013 | Phases 2–4B delivered on `main` (release #3044): D-008 Codex actuator, D-009 Claude fallback, D-010 waivers, D-012 pre-activation hardening; `COMMITTED_MODE=off` | Live |
 | SECONDARY-CODE-REVIEW-D-014 | Decisions D-008, D-009, D-010 and D-012 are Live on `main` with `COMMITTED_MODE=off`; babysit re-gate exits `4` and `7` after a quiescence wait continue as remediation | Live |
+| SECONDARY-CODE-REVIEW-D-015 | Phase 5 Claude attestation (#3058): the Claude workflow posts `secondary-review-claude-attest:v1` as `github-actions[bot]` after a structured review exists at head; gate verifies the run by path, conclusion, event and branch (same trust model as waivers, D-004/D-010). Attestation is additive — `pawpet-claude` stays the review author | Live |
 
 ## Evidence
 

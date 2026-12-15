@@ -20,7 +20,12 @@ const {
   parseStateMarker,
   STATES,
 } = require('./lib/secondary_review_request_lib');
-const { assessClaudeCoverage, buildClaudeReviewPrompt } = require('./lib/secondary_review_claude_lib');
+const {
+  assessClaudeCoverage,
+  assessClaudeReview,
+  buildClaudeAttestationBody,
+  buildClaudeReviewPrompt,
+} = require('./lib/secondary_review_claude_lib');
 
 function appendGithubOutput(key, value) {
   const file = process.env.GITHUB_OUTPUT;
@@ -76,7 +81,13 @@ async function evaluateClaudeFallback(ctx) {
     rest('GET', `${ctx.base}/issues/${ctx.prNumber}/comments?per_page=100`, ctx.token),
   ]);
   const headSha = pull.head.sha;
-  const claude = assessClaudeCoverage({ headSha, reviews });
+  const claude = assessClaudeCoverage({
+    headSha,
+    reviews,
+    issueComments,
+    prNumber: ctx.prNumber,
+    prAuthorLogin: pull?.user?.login || '',
+  });
   if (claude.covered) return { skip: true, reason: 'already-covered' };
 
   const signal = findProviderSignal(issueComments, headSha);
@@ -93,7 +104,43 @@ async function evaluateClaudeFallback(ctx) {
   return { skip: false, prompt, headSha };
 }
 
+/**
+ * Post-action step (workflow, github-actions[bot]): attest this run only when a
+ * structured pawpet-claude review exists at the PR head. Otherwise post nothing.
+ */
+async function attestClaudeRun(ctx, env = process.env) {
+  const runId = String(env.GITHUB_RUN_ID || '');
+  if (!/^\d+$/.test(runId)) throw new Error('GITHUB_RUN_ID required for --attest');
+  const pull = await rest('GET', `${ctx.base}/pulls/${ctx.prNumber}`, ctx.token);
+  const reviews = await rest('GET', `${ctx.base}/pulls/${ctx.prNumber}/reviews?per_page=100`, ctx.token);
+  const review = assessClaudeReview({
+    headSha: pull.head.sha,
+    reviews,
+    prAuthorLogin: pull.user?.login || '',
+  });
+  if (!review.covered) {
+    console.log(`Claude attestation skipped: ${review.reason}`);
+    return { attested: false };
+  }
+  const body = buildClaudeAttestationBody({
+    claudeRunId: runId,
+    headSha: pull.head.sha,
+    prNumber: ctx.prNumber,
+  });
+  if (ctx.dryRun) {
+    console.log(`[dry-run] would post attestation: ${body}`);
+    return { attested: false };
+  }
+  await rest('POST', `${ctx.base}/issues/${ctx.prNumber}/comments`, ctx.token, { body });
+  console.log(`Claude attestation posted for run ${runId} at ${pull.head.sha}`);
+  return { attested: true };
+}
+
 async function run(ctx) {
+  if (ctx.attest) {
+    await attestClaudeRun(ctx);
+    return;
+  }
   const result = await evaluateClaudeFallback(ctx);
   if (result.skip) {
     console.log(`Claude secondary skipped: ${result.reason}`);
@@ -130,6 +177,7 @@ function buildContext(flags, env = process.env) {
     token: env.GITHUB_TOKEN,
     dryRun: flags['dry-run'] === true,
     prepare: flags.prepare === true || env.CLAUDE_SECONDARY_PREPARE === 'true',
+    attest: flags.attest === true,
   };
 }
 
@@ -143,4 +191,10 @@ if (require.main === module) {
     });
 }
 
-module.exports = { buildContext, run, evaluateClaudeFallback, providerUnavailableForClaude };
+module.exports = {
+  buildContext,
+  run,
+  evaluateClaudeFallback,
+  attestClaudeRun,
+  providerUnavailableForClaude,
+};

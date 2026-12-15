@@ -86,7 +86,13 @@ function evaluateSecondaryGate({
     const claude = assessClaudeCoverage({
       headSha,
       reviews,
+      issueComments,
+      prNumber: pull?.number,
       prAuthorLogin: pull?.user?.login || '',
+      // Run verification is repo-scoped; a local gate may not export GITHUB_REPOSITORY.
+      env: env.GITHUB_REPOSITORY || !pull?.base?.repo?.full_name
+        ? env
+        : { ...env, GITHUB_REPOSITORY: pull.base.repo.full_name },
     });
     secondary.claude = claude;
     if (claude.blocked) {
