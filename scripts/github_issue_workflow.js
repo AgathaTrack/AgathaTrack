@@ -6,7 +6,7 @@
  *
  *   node scripts/github_issue_workflow.js comment --issue <n> --body "..."
  *   node scripts/github_issue_workflow.js start-work --issue <n> --body "..."
- *   node scripts/github_issue_workflow.js finish-work --issue <n> [--pr <m> | --no-work --reason "<text>"]
+ *   node scripts/github_issue_workflow.js finish-work --issue <n> [--pr <m> | --no-work --reason "<text>"] [--force --reason "<text>"]
  *   node scripts/github_issue_workflow.js release-work --issue <n> [--reason "<text>"]
  *   node scripts/github_issue_workflow.js clear-queued --issue <n>
  *   node scripts/github_issue_workflow.js add-label --issue <n> --label <name> [--label <name> ...]
@@ -218,7 +218,14 @@ async function main() {
       if (!parsed.ok) {
         exitRefusal(parsed.refusal);
       }
+      if (parsed.force && !String(parsed.reason || '').trim()) {
+        console.error('finish-work: --force requires --reason');
+        process.exit(2);
+      }
       const client = makeWorkflowClient();
+      if (parsed.force) {
+        await postIssueComment(parsed.issueNumber, buildForceOverrideComment(parsed.reason));
+      }
       const result = await finishWork({
         issueNumber: parsed.issueNumber,
         prNumber: parsed.prNumber,
@@ -227,6 +234,7 @@ async function main() {
         body: parsed.body,
         by: parsed.by,
         dryRun: parsed.dryRun,
+        force: parsed.force,
         client,
         postComment: postIssueComment,
       });

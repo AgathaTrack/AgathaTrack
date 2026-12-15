@@ -125,6 +125,7 @@ async function finishWorkCore({
   body: prose,
   by,
   dryRun = false,
+  force = false,
   postComment,
   listComments,
   factsLoader = loadIssueWorkflowFacts,
@@ -186,7 +187,7 @@ async function finishWorkCore({
     limits: workflowConfig.limits,
     caller,
     leaseId: null,
-    force: false,
+    force,
     method,
   });
   if (!claim.ok) {
