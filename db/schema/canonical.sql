@@ -535,7 +535,7 @@ CREATE TABLE public.intelligence_evaluations (
     last_failure_at timestamp with time zone,
     attempts integer DEFAULT 0 NOT NULL,
     CONSTRAINT intelligence_evaluations_error_len_chk CHECK (((last_error IS NULL) OR (char_length(last_error) <= 64))),
-    CONSTRAINT intelligence_evaluations_family_chk CHECK ((rule_family = ANY (ARRAY['rhythm'::text, 'safeguard'::text, 'welfare'::text, 's1'::text, 's2'::text, 'weight'::text])))
+    CONSTRAINT intelligence_evaluations_family_chk CHECK ((rule_family = ANY (ARRAY['rhythm'::text, 'safeguard'::text, 'welfare'::text, 's1'::text, 's2'::text])))
 );
 CREATE TABLE public.notification_preferences (
     id uuid NOT NULL,

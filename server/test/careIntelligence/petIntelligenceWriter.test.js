@@ -75,14 +75,35 @@ describe('evaluation freshness recording', () => {
     expect(calls[0].params).toEqual(['pet', 'rhythm', 'v1', 'abc']);
   });
 
-  it('failure never writes evaluated_at and sanitises the error code', async () => {
-    const calls = [];
-    const db = { query: async (sql, params) => { calls.push({ sql, params }); return { rows: [] }; } };
-    await recordEvaluationFailure(db, 'pet', 'welfare', 'timeout');
-    await recordEvaluationFailure(db, 'pet', 'welfare', 'Bad Code with PII 123');
-    expect(calls[0].sql).not.toMatch(/evaluated_at\s*=/);
-    expect(calls[0].sql).not.toMatch(/INSERT INTO intelligence_evaluations[\s\S]*evaluated_at,/);
-    expect(calls[0].params[2]).toBe('timeout');
-    expect(calls[1].params[2]).toBe('unknown');
+  it('failure runs under the per-pet lock, never writes evaluated_at, and guards against stale overwrites', async () => {
+    const log = [];
+    const client = {
+      query: async (sql, params) => { log.push({ sql, params }); return { rows: [], command: sql.trim().split(' ')[0] }; },
+      release: () => {},
+    };
+    const pool = { connect: async () => client, totalCount: 1 };
+    await recordEvaluationFailure(pool, 'pet', 'welfare', 'timeout', { attemptStartedAt: new Date() });
+    await recordEvaluationFailure(pool, 'pet', 'welfare', 'chest_pain', { attemptStartedAt: new Date() });
+    const upserts = log.filter((e) => e.sql.includes('INSERT INTO intelligence_evaluations'));
+    const lockIdx = log.findIndex((e) => e.sql.includes('pg_advisory_xact_lock'));
+    const upsertIdx = log.findIndex((e) => e.sql.includes('INSERT INTO intelligence_evaluations'));
+    expect(lockIdx).toBeGreaterThan(-1);
+    expect(lockIdx).toBeLessThan(upsertIdx);
+    expect(upserts[0].sql).not.toMatch(/evaluated_at\s*=/);
+    expect(upserts[0].sql).toMatch(/WHERE intelligence_evaluations\.evaluated_at IS NULL/);
+    expect(upserts[0].params[2]).toBe('timeout');
+    expect(upserts[1].params[2]).toBe('unknown');
+  });
+
+  it('refuses to record failures on a transaction client', async () => {
+    const client = { query: async () => ({ rows: [] }), release: () => {} };
+    await expect(recordEvaluationFailure(client, 'pet', 'welfare', 'timeout', { attemptStartedAt: new Date() }))
+      .rejects.toThrow(/requires the pool/);
+  });
+
+  it('requires attemptStartedAt', async () => {
+    const pool = { connect: async () => ({}), totalCount: 1 };
+    await expect(recordEvaluationFailure(pool, 'pet', 'welfare', 'timeout', {}))
+      .rejects.toThrow(/attemptStartedAt/);
   });
 });
