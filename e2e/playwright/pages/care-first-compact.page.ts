@@ -160,21 +160,35 @@ export class CareFirstCompactPage {
     }).toPass({ timeout: 20_000 });
   }
 
-  private dockExpandButton() {
-    return this.page.getByRole('button', {
-      name: /more actions|autres actions|Développer les actions|Réduire les actions|expand/i,
-    });
+  /** Shell extended FAB (replaces the legacy in-column care dock, #3112). */
+  private addCareFab() {
+    return this.page
+      .locator('[key="care_compact_add_care_fab"]')
+      .or(this.page.getByRole('button', { name: /Add care|Ajouter un soin/i }));
+  }
+
+  /** App-bar overflow for weight, reports, and related care actions (#3112). */
+  private moreActionsButton() {
+    return this.page
+      .locator('[key="care_dock_more_actions"]')
+      .or(
+        this.page.getByRole('button', {
+          name: /Care actions|Actions de soins/i,
+        }),
+      );
   }
 
   async expandDock(): Promise<void> {
-    await this.dockExpandButton().first().click();
+    await this.moreActionsButton().first().click();
     await refreshFlutterAccessibility(this.page);
   }
 
   async openRecordWeightFromDock(): Promise<void> {
     await this.expandDock();
     await this.page
-      .getByRole('button', { name: /Record weight|Enregistrer le poids/i })
+      .locator('[key="care_dock_record_weight"]')
+      .or(this.page.getByRole('button', { name: /Record weight|Enregistrer le poids/i }))
+      .first()
       .click();
     await refreshFlutterAccessibility(this.page);
   }
@@ -182,13 +196,15 @@ export class CareFirstCompactPage {
   async openShareReportFromDock(): Promise<void> {
     await this.expandDock();
     await this.page
-      .getByRole('button', { name: /Share pet report|Partager le rapport/i })
+      .locator('[key="care_dock_share_report"]')
+      .or(this.page.getByRole('button', { name: /Share pet report|Partager le rapport/i }))
+      .first()
       .click();
     await refreshFlutterAccessibility(this.page);
   }
 
   dockBounds() {
-    return this.dockExpandButton().first().boundingBox();
+    return this.addCareFab().first().boundingBox();
   }
 
   async expectOverdueRecordAboveDock(entryId: string): Promise<void> {
@@ -196,16 +212,15 @@ export class CareFirstCompactPage {
     const markDone = this.page.locator(
       `[flt-semantics-identifier="pet_care_action_done_${entryId}"]`,
     );
-    const dock = this.page
-      .getByRole('button', { name: /New care|Nouveau soin/i })
-      .first();
+    const fab = this.addCareFab().first();
     await expect(markDone).toBeVisible();
-    await expect(dock).toBeVisible();
-    const [rowBox, dockBox] = await Promise.all([markDone.boundingBox(), dock.boundingBox()]);
+    await expect(fab).toBeVisible();
+    const [rowBox, fabBox] = await Promise.all([markDone.boundingBox(), fab.boundingBox()]);
     expect(rowBox).toBeTruthy();
-    expect(dockBox).toBeTruthy();
-    if (rowBox && dockBox) {
-      expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(dockBox.y + 2);
+    expect(fabBox).toBeTruthy();
+    if (rowBox && fabBox) {
+      // Extended FAB overlays the list; assert the overdue row sits above it, not pixel-perfect clearance.
+      expect(rowBox.y + rowBox.height / 2).toBeLessThan(fabBox.y);
     }
   }
 
@@ -319,12 +334,9 @@ export class CareFirstCompactPage {
     rowName: RegExp,
   ): Promise<void> {
     await this.ensureOnCareEventsList();
-    const headingPattern =
-      kind === 'paused'
-        ? /^Paused care \(\d+\)|^Soins en pause \(\d+\)/i
-        : /^Closed care \(\d+\)|^Soins clôturés \(\d+\)/i;
-    const header = this.page.getByRole('heading', { name: headingPattern });
-    if (!(await header.isVisible().catch(() => false))) {
+    const sectionToggle =
+      kind === 'paused' ? this.pausedCareSection() : this.closedCareSection();
+    if (!(await sectionToggle.first().isVisible().catch(() => false))) {
       await this.scrollUntilLifecycleSection(kind);
     }
     const row = this.page.getByRole('button', { name: rowName }).first();
@@ -332,8 +344,9 @@ export class CareFirstCompactPage {
 
     for (let attempt = 0; attempt < 3; attempt += 1) {
       await this.ensureOnCareEventsList();
-      await header.scrollIntoViewIfNeeded();
-      await header.click({ position: { x: 8, y: 12 } });
+      const toggle = sectionToggle.first();
+      await toggle.scrollIntoViewIfNeeded();
+      await toggle.click();
       await refreshFlutterAccessibility(this.page);
       if (await row.isVisible().catch(() => false)) return;
     }
