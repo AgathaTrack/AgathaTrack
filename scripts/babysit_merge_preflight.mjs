@@ -21,9 +21,16 @@
  *   4 — integration head conflicts with its base; resolve on the release, do not rebase
  * --ci-state exit codes: 0 green, 1 red, 2 pending, 3 error.
  */
-import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const {
+  primaryRefsIssue,
+  runPipelineDeliveryGuardSync,
+  mapGuardExitToMergeBlock,
+} = require('./lib/babysit_pipeline_delivery_guard_lib.js');
 import {
   DEFAULT_BASE_HOT_MINUTES,
   DEFAULT_LEASE_STALE_MINUTES,
@@ -44,7 +51,6 @@ import {
 } from './lib/babysit_merge_preflight_lib.js';
 import {
   behindCountFromCompare,
-  evaluateDeliveryMergeGuard,
   evaluateMergeRecheck,
   summarizeCiRollup,
 } from './lib/babysit_merge_recheck_lib.js';
@@ -594,53 +600,32 @@ function runRecheck(opts) {
     '--json',
     'number,baseRefName,headRefName,state,isDraft,headRefOid,mergeable,labels,body,title',
   ]);
-  const deliveryGuard = evaluateDeliveryMergeGuard({
-    pr,
-    evaluateForIssue: (issueNumber) => {
-      const guard = spawnSync(
-        process.execPath,
-        [
-          path.join(repoRoot, 'scripts', 'pipeline_delivery_guard.js'),
-          '--operation',
-          'merge',
-          '--issue',
-          String(issueNumber),
-          '--role',
-          process.env.PIPELINE_DELIVERY_ROLE || 'babysit-worker',
-          '--pr',
-          String(pr.number),
-          '--json',
-        ],
-        { encoding: 'utf8', cwd: repoRoot },
-      );
-      if (guard.status !== 0) {
-        try {
-          return JSON.parse(guard.stdout || '{}');
-        } catch {
-          return { allowed: false, reason: 'delivery_guard_failed', row: 'delivery.guard.cli-failed' };
-        }
+  const issueNumber = primaryRefsIssue(pr);
+  if (issueNumber != null) {
+    const guardRun = runPipelineDeliveryGuardSync({
+      operation: 'merge',
+      issueNumber,
+      role: process.env.PIPELINE_DELIVERY_ROLE || 'babysit-worker',
+      prNumber: pr.number,
+      repoRoot,
+    });
+    const deliveryBlock = mapGuardExitToMergeBlock(guardRun.status);
+    if (deliveryBlock) {
+      const payload = {
+        command: 'recheck',
+        pr: pr.number,
+        issue: issueNumber,
+        delivery_guard: deliveryBlock,
+      };
+      if (opts.json) {
+        console.log(JSON.stringify(payload, null, 2));
+      } else {
+        console.log(
+          `babysit_merge_preflight: recheck blocked ${deliveryBlock.reason} (PR #${pr.number})`,
+        );
       }
-      try {
-        return JSON.parse(guard.stdout || '{"allowed":true}');
-      } catch {
-        return { allowed: true };
-      }
-    },
-  });
-  if (!deliveryGuard.allowed) {
-    const payload = {
-      command: 'recheck',
-      pr: pr.number,
-      delivery_guard: deliveryGuard,
-    };
-    if (opts.json) {
-      console.log(JSON.stringify(payload, null, 2));
-    } else {
-      console.log(
-        `babysit_merge_preflight: recheck blocked ${deliveryGuard.reason} (PR #${pr.number})`,
-      );
+      process.exit(deliveryBlock.exitCode);
     }
-    process.exit(deliveryGuard.exitCode);
   }
   const holders = listOpenPrsOnBase(pr.baseRefName);
   const decision = evaluateMergeRecheck({
