@@ -8,7 +8,7 @@
  */
 const { upsertMarkerComment } = require('./github-project-lib');
 const { resolveCoordinationIssue } = require('../../scripts/lib/uat_queue_sync');
-const { ASSIGNEE, REFERENCE_KIND, parseLinkedIssues, isPlanControlIssue, ownedByV2Engine, stageIs, ioOr, parseUatTag, resolveLinkedReferences, resolvePrimaryIssue } = require('./issue-agent-handlers-shared');
+const { ASSIGNEE, REFERENCE_KIND, parseLinkedIssues, isPlanControlIssue, ownedByV2Engine, stageIs, ioOr, parseUatTag, resolveLinkedReferences, primaryIssueFromMergeCommit } = require('./issue-agent-handlers-shared');
 
 async function syncUatQueueDeployResult({
   deployRef,
@@ -155,10 +155,12 @@ async function handleUatWorkflowResult({
     prNumber: parsed.prNumber,
   });
   const referencedIssues = references.filter((ref) => ref.kind === REFERENCE_KIND.ISSUE).map((ref) => ref.number);
-  // One primary delivery binding, as in the merge handler (#3088 review). The title comes from the same
-  // `pr` snapshot as the body. Contextual references get no UAT write, and no single binding means none.
+  // One primary delivery binding, from the merge commit (#3088 review), so a title edit or a replay cannot
+  // change it. Contextual references get no UAT write, and no readable binding means none.
   const primaryUat =
-    referencedIssues.length > 1 ? resolvePrimaryIssue({ title: pr.title, prNumber: parsed.prNumber, issueNumbers: referencedIssues }) : null;
+    referencedIssues.length > 1
+      ? await primaryIssueFromMergeCommit({ api, owner, repo, mergeSha, prNumber: parsed.prNumber, token, issueNumbers: referencedIssues })
+      : null;
   const issueNumbers = referencedIssues.length > 1 ? (primaryUat == null ? [] : [primaryUat]) : referencedIssues;
   const contextualResults = referencedIssues
     .filter((number) => !issueNumbers.includes(number))

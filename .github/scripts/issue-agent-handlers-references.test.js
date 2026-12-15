@@ -89,6 +89,8 @@ function makeIo({ kinds = {}, failResolve = {}, mayMain = true, failMutation = n
     mayEnterInMain: async () => mayMain,
     umbrellaClear: async () => true,
     readIssueOrgStage: async () => ({ stage: 'In Main', fields: {} }),
+    // Merge-commit subject, the binding source (#3088 review). Read at call time from the test's io.
+    fetchCommitSubject: async () => io.commitSubject || '',
   };
   return { io, calls };
 }
@@ -114,7 +116,6 @@ function mergeArgs(prBody, io, prNumber = 2916) {
     repo: REPO,
     prNumber,
     prBody,
-    prTitle: io.prTitle || '',
     mergeSha: 'a'.repeat(40),
     token: 'test-token',
     botToken: null,
@@ -305,7 +306,7 @@ test('conclusively nonexistent reference: controlled skip with reference_not_fou
 test('multiple valid issues, title names one: only the titled issue is processed, once; the rest are contextual', async (t) => {
   const saved = captureQueue(t);
   const { io, calls } = makeIo();
-  io.prTitle = 'Roll out compact Care-first (#2800)';
+  io.commitSubject = 'Roll out compact Care-first (#2800)';
   const result = await handleMergedPr(mergeArgs('Refs #2800, Fixes #2801, closes #2800', io));
 
   assert.equal(result.outcome, 'issue_processed');

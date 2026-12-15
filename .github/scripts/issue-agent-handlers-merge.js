@@ -11,7 +11,7 @@ const {
   TRUSTED_UAT_BRANCH_AUTHORS,
   REFERENCE_KIND,
   parseLinkedIssues,
-  resolvePrimaryIssue,
+  primaryIssueFromMergeCommit,
   isPlanControlIssue,
   ownedByV2Engine,
   ioOr,
@@ -46,7 +46,6 @@ async function handleMergedPr({
   repo,
   prNumber,
   prBody,
-  prTitle,
   mergeSha,
   token,
   botToken,
@@ -99,9 +98,11 @@ async function handleMergedPr({
   // UAT enqueue above already ran, so the release request is not lost.
   const expectedTag = `uat-YYMMDD-${Number(prNumber)}`;
   const results = [];
-  // The title comes from the same snapshot as the body (PR_TITLE, set by the workflow).
+  // The binding comes from the merge commit's subject: fixed at merge, stable across replays and title edits.
   const primaryIssue =
-    issueNumbers.length > 1 ? resolvePrimaryIssue({ title: prTitle, prNumber, issueNumbers }) : null;
+    issueNumbers.length > 1
+      ? await primaryIssueFromMergeCommit({ api, owner, repo, mergeSha, prNumber, token, issueNumbers })
+      : null;
   const ambiguous = issueNumbers.length > 1 && primaryIssue == null;
   const contextual = issueNumbers.filter((n) => primaryIssue != null && n !== primaryIssue);
   const skipped = ambiguous ? issueNumbers : contextual;

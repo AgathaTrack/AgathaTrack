@@ -118,6 +118,23 @@ function resolvePrimaryIssue({ title, prNumber, issueNumbers }) {
   return unique.length === 1 ? unique[0] : null;
 }
 
+/**
+ * The merge-time binding source (#3088 review). The subject of the squash commit on main is fixed at
+ * merge and does not change when the PR title is edited, so every execution (merge handler, replay,
+ * UAT result) reads the same primary. Null when the commit cannot be read: fail closed.
+ */
+async function primaryIssueFromMergeCommit({ api, owner, repo, mergeSha, prNumber, token, issueNumbers }) {
+  if (!mergeSha) return null;
+  let subject;
+  try {
+    subject = await api.fetchCommitSubject(owner, repo, mergeSha, token);
+  } catch (error) {
+    console.error(`PR #${prNumber}: merge commit unreadable, no delivery binding (${error.message})`);
+    return null;
+  }
+  return resolvePrimaryIssue({ title: subject, prNumber, issueNumbers });
+}
+
 function ownedByV2Engine(issue) {
   return v2Owns({ labels: labelNames(issue) });
 }
@@ -219,6 +236,7 @@ function ioOr(io) {
       ((o, r, base, head, tok) =>
         rest('GET', `/repos/${o}/${r}/compare/${base}...${head}`, tok)),
     fetchPullRequest: io?.fetchPullRequest || fetchPullRequest,
+    fetchCommitSubject: io?.fetchCommitSubject || fetchCommitSubject,
     resolveReference: io?.resolveReference || ((args) => resolveReference(args)),
     setLabels: io?.setLabels || setLabels,
     reopenIssue: io?.reopenIssue || reopenIssue,
@@ -254,6 +272,11 @@ function parseUatTag(ref) {
   return { yymmdd: match[1], prNumber: Number(match[2]) };
 }
 
+
+async function fetchCommitSubject(owner, repo, sha, token) {
+  const commit = await rest('GET', `/repos/${owner}/${repo}/commits/${sha}`, token);
+  return String(commit?.commit?.message || '').split('\n')[0];
+}
 
 async function fetchPullRequest(owner, repo, prNumber, token) {
   return rest('GET', `/repos/${owner}/${repo}/pulls/${prNumber}`, token);
@@ -431,6 +454,8 @@ module.exports = {
   deployContainsMergeCommit,
   parseLinkedIssues,
   resolvePrimaryIssue,
+  primaryIssueFromMergeCommit,
+  fetchCommitSubject,
   isPlanControlIssue,
   ownedByV2Engine,
   setIssueStage,
