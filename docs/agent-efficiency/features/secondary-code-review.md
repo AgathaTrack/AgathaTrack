@@ -3,8 +3,8 @@ title: Secondary code review (Babysit+)
 domain: agent-efficiency
 feature_id: secondary-code-review
 status: active
-related_prs: [2999, 3000]
-last_updated: 2026-12-14
+related_prs: [2999, 3000, 3044]
+last_updated: 2026-12-15
 tags: [babysit, reviews]
 ---
 
@@ -50,6 +50,7 @@ tags: [babysit, reviews]
 | SECONDARY-CODE-REVIEW-D-010 | Waivers only through `secondary-review-waiver.yml` environment | In delivery |
 | SECONDARY-CODE-REVIEW-D-011 | Rebase policy: re-request with `maxReviewRounds`; patch-id deferred | Live |
 | SECONDARY-CODE-REVIEW-D-012 | Pre-activation hardening: waiver markers require successful `secondary-review-waiver.yml` run id; workflows `main`-only; relay gated when committed mode off | In delivery |
+| SECONDARY-CODE-REVIEW-D-013 | Phases 2–4B delivered on `main` (release #3044): D-008 Codex actuator, D-009 Claude fallback, D-010 waivers, D-012 pre-activation hardening; `COMMITTED_MODE=off` | Live |
 
 ## Evidence
 
