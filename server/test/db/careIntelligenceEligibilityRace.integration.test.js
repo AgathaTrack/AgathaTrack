@@ -142,6 +142,92 @@ describe('eligibility races (real PG)', () => {
     }
   });
 
+  it('concurrent create replay (passedAway) and generation converge with no actionable row', async () => {
+    for (let i = 0; i < 3; i += 1) {
+      const owner = await seedPet(pool);
+      const recId = await insertRecommendation(pool, owner.petId);
+      await Promise.all([
+        request(app)
+          .post('/api/pets')
+          .set(authed(owner))
+          .send({ id: owner.petId, name: 'Max', species: 'dog', dateOfBirth: '2020-01-01', passedAway: true }),
+        runSuggestionGeneration(pool, { petId: owner.petId, now: new Date() }),
+      ]);
+      expect(await recommendationStatus(pool, recId)).toBe(WITHDRAWN_INELIGIBLE_STATUS);
+      expect(await activeSuggestionCount(owner.petId)).toBe(0);
+    }
+  });
+
+  it('concurrent create replay (passedAway) and accept: accept either precedes it or creates nothing', async () => {
+    for (let i = 0; i < 3; i += 1) {
+      const owner = await seedPet(pool);
+      const recId = await insertRecommendation(pool, owner.petId);
+      const [, accept] = await Promise.all([
+        request(app)
+          .post('/api/pets')
+          .set(authed(owner))
+          .send({ id: owner.petId, name: 'Max', species: 'dog', dateOfBirth: '2020-01-01', passedAway: true }),
+        request(app)
+          .post(`/api/pets/${owner.petId}/care-recommendations/${recId}/respond`)
+          .set(authed(owner))
+          .send({ action: 'accept' }),
+      ]);
+      const status = await recommendationStatus(pool, recId);
+      const items = await careItemCount(pool, owner.petId);
+      if (status === WITHDRAWN_INELIGIBLE_STATUS) {
+        expect(items).toBe(0);
+        expect(accept.status).toBe(409);
+      } else {
+        expect(status).toBe('accepted');
+        expect(accept.status).toBe(200);
+        expect(items).toBe(1);
+      }
+    }
+  });
+
+  it('concurrent species correction (cat to rabbit) and accept: accept either precedes it or creates nothing', async () => {
+    for (let i = 0; i < 3; i += 1) {
+      const owner = await seedPet(pool, { species: 'cat' });
+      const recId = await insertRecommendation(pool, owner.petId);
+      const [, accept] = await Promise.all([
+        request(app)
+          .put(`/api/pets/${owner.petId}`)
+          .set(authed(owner))
+          .send({ name: 'Max', species: 'rabbit', dateOfBirth: '2020-01-01', passedAway: false }),
+        request(app)
+          .post(`/api/pets/${owner.petId}/care-recommendations/${recId}/respond`)
+          .set(authed(owner))
+          .send({ action: 'accept' }),
+      ]);
+      const status = await recommendationStatus(pool, recId);
+      const items = await careItemCount(pool, owner.petId);
+      if (status === WITHDRAWN_INELIGIBLE_STATUS) {
+        expect(items).toBe(0);
+        expect(accept.status).toBe(409);
+      } else {
+        expect(status).toBe('accepted');
+        expect(accept.status).toBe(200);
+        expect(items).toBe(1);
+      }
+    }
+  });
+
+  it('concurrent species correction (cat to rabbit) and generation leave no actionable S1 suggestion', async () => {
+    for (let i = 0; i < 3; i += 1) {
+      const owner = await seedPet(pool, { species: 'cat' });
+      const recId = await insertRecommendation(pool, owner.petId);
+      await Promise.all([
+        request(app)
+          .put(`/api/pets/${owner.petId}`)
+          .set(authed(owner))
+          .send({ name: 'Max', species: 'rabbit', dateOfBirth: '2020-01-01', passedAway: false }),
+        runSuggestionGeneration(pool, { petId: owner.petId, now: new Date() }),
+      ]);
+      expect(await recommendationStatus(pool, recId)).toBe(WITHDRAWN_INELIGIBLE_STATUS);
+      expect(await activeSuggestionCount(owner.petId)).toBe(0);
+    }
+  });
+
   it('inbox GET and unread-count agree with the archived suggestion rows after memorialisation', async () => {
     // Memorialised directly in the database: no profile write, so only read-time cleanup runs.
     const owner = await seedPet(pool, { passedAway: true });
