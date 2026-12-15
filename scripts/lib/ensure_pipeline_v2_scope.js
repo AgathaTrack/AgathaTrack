@@ -25,18 +25,24 @@ function planEnsurePipelineV2Scope({ labels, env = process.env } = {}) {
 
 /**
  * Resolve soak scope: `ISSUE_PIPELINE_V2_LABEL` env, else `fetchVariable(name)`.
- * @param {{ env?: object, fetchVariable?: (name: string) => Promise<string> }} [args]
+ * When `repoAuthoritative` is set (delivery guard repo reads), the repo variable wins and local env
+ * cannot diverge.
+ * @param {{ env?: object, fetchVariable?: (name: string) => Promise<string>, repoAuthoritative?: boolean }} [args]
  */
-async function resolveConfiguredScopeLabel({ env = process.env, fetchVariable } = {}) {
+async function resolveConfiguredScopeLabel({
+  env = process.env,
+  fetchVariable,
+  repoAuthoritative = false,
+} = {}) {
   const fromEnv = pipelineV2ScopeLabel(env);
-  if (fromEnv) {
-    return fromEnv;
+  if (fetchVariable) {
+    if (!repoAuthoritative && fromEnv) {
+      return fromEnv;
+    }
+    const value = await fetchVariable('ISSUE_PIPELINE_V2_LABEL');
+    return String(value || '').trim();
   }
-  if (!fetchVariable) {
-    return '';
-  }
-  const value = await fetchVariable('ISSUE_PIPELINE_V2_LABEL');
-  return String(value || '').trim();
+  return fromEnv || '';
 }
 
 module.exports = {
