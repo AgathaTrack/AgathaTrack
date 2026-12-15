@@ -20,10 +20,10 @@ tags: [babysit, reviews]
 
 | ID | Rule | Status |
 |----|------|--------|
-| SECONDARY-CODE-REVIEW-R-001 | Committed `mode` defaults to `off`; repo variable `SECONDARY_REVIEW_MODE` may only narrow, never widen | In delivery |
-| SECONDARY-CODE-REVIEW-R-002 | Gate exit `4` means secondary does not cover head; exit `5` means blocked (budget, providers) | In delivery |
+| SECONDARY-CODE-REVIEW-R-001 | Committed `mode` defaults to `off`; repo variable `SECONDARY_REVIEW_MODE` may only narrow, never widen | Live |
+| SECONDARY-CODE-REVIEW-R-002 | Gate exit `4` means secondary does not cover head; exit `5` means blocked (budget, providers) | Live |
 | SECONDARY-CODE-REVIEW-R-003 | Coverage requires exact full 40-hex head SHA (no patch-id equivalent in initial rollout) | Live |
-| SECONDARY-CODE-REVIEW-R-004 | Execute-plan v2 programme PRs evaluate secondary as `not-required` (snapshot-bound, not branch-name alone) | In delivery |
+| SECONDARY-CODE-REVIEW-R-004 | Execute-plan v2 programme PRs evaluate secondary as `not-required` (snapshot-bound, not branch-name alone) | Live |
 | SECONDARY-CODE-REVIEW-R-005 | Waivers use automation-inaccessible approval (environment-protected dispatch), not owner-PAT comments | Planned |
 
 ## Acceptance criteria
@@ -51,6 +51,7 @@ tags: [babysit, reviews]
 | SECONDARY-CODE-REVIEW-D-011 | Rebase policy: re-request with `maxReviewRounds`; patch-id deferred | Live |
 | SECONDARY-CODE-REVIEW-D-012 | Pre-activation hardening: waiver markers require successful `secondary-review-waiver.yml` run id; workflows `main`-only; relay gated when committed mode off | In delivery |
 | SECONDARY-CODE-REVIEW-D-013 | Phases 2–4B delivered on `main` (release #3044): D-008 Codex actuator, D-009 Claude fallback, D-010 waivers, D-012 pre-activation hardening; `COMMITTED_MODE=off` | Live |
+| SECONDARY-CODE-REVIEW-D-014 | Status of D-008, D-009, D-010 and D-012 is Live on `main` with `COMMITTED_MODE=off` (delivered in #3044; AAT remediation for #3033 made the babysit exit `6` then `4`/`7` continuation match the gate table). Recorded as a new row because R-D2 forbids changing the status of an existing decision row | Live |
 
 ## Evidence
 
