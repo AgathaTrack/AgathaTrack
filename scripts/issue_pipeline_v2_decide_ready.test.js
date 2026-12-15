@@ -71,3 +71,24 @@ test('deriveLaunchFacts: busy alone without an engine delivery record is not con
   const launched = deriveLaunchFacts({ comments: [started], engineLogins, labels: ['busy'], attempts: 0 });
   assert.equal(launched.confirmedDeliveryLaunch, true);
 });
+
+test('deriveLaunchFacts: delivery launch before v2:delivered does not confirm a new busy handoff', () => {
+  const engineLogins = ['pawpet-bot'];
+  const started = {
+    body: buildLaunchRecord({ runId: 'r-old', agent: 'cursor-a', purpose: 'delivery' }),
+    user: { login: 'pawpet-bot' },
+    created_at: '2026-11-18T10:00:00Z',
+  };
+  const delivered = {
+    body: '<!-- v2:delivered pr=42 -->\nShipped.',
+    user: { login: 'pawpet-bot' },
+    created_at: '2026-11-19T10:00:00Z',
+  };
+  const facts = deriveLaunchFacts({
+    comments: [started, delivered],
+    engineLogins,
+    labels: ['busy'],
+    attempts: 0,
+  });
+  assert.equal(facts.confirmedDeliveryLaunch, false);
+});
