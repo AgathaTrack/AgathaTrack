@@ -71,7 +71,8 @@ async function launch({
     scopeRelaunchSha,
     relaunchReason,
   });
-  const promptText = [payloadLib.buildAgentPrompt(payload), extra || ''].filter(Boolean).join('\n\n');
+  const compact = method === 'PR' && (purpose === 'delivery' || purpose === 'resume');
+  const promptText = [payloadLib.buildAgentPrompt(payload, { compact }), extra || ''].filter(Boolean).join('\n\n');
 
   const launched = await launcher({
     apiKey,

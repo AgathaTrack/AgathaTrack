@@ -100,7 +100,7 @@ function buildRunTask({
   } else {
     task = METHOD_PROMPTS[method] || METHOD_PROMPTS.PR;
     if (purpose === 'delivery' || purpose === 'resume') {
-      task += `\n\nUse the issue scope and acceptance criteria above. When you need current Stage, holds, or delivery ownership, run \`node scripts/issue_pipeline_v2_ship_status.js --issue ${number}\` without lease flags. For a PR, use its number and current head, then open the relevant unresolved threads or failing job excerpts. Fetch a specific issue comment if a decision depends on it. Use the existing workflow gates for authority and evidence.`;
+      task += `\n\nUse the issue scope and acceptance criteria above. For current Stage, holds, or ownership run \`node scripts/issue_pipeline_v2_ship_status.js --issue ${number}\`. For an open PR start with \`node scripts/pipeline_pr_context.js pr --pr <number>\`; after a fix push add \`--since <previous-head-sha>\` for the file delta. Read only the unresolved threads or failed jobs required for the next action. Use the existing workflow gates for authority and evidence.`;
     }
     if (purpose === 'resume') {
       const resumeNote = `${RESUME_DELIVERY_NOTE}\n\n${RESUME_SECOND_PROGRAMME_SENTENCE}`;
