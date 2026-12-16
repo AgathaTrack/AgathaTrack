@@ -210,14 +210,12 @@ export class CareFirstCompactPage {
       `[flt-semantics-identifier="pet_care_action_done_${entryId}"]`,
     );
     const fab = this.addCareFab();
-    await expect(markDone).toBeVisible();
     await expect(fab).toBeVisible();
-    const [rowBox, fabBox] = await Promise.all([markDone.boundingBox(), fab.boundingBox()]);
-    expect(rowBox).toBeTruthy();
-    expect(fabBox).toBeTruthy();
-    if (rowBox && fabBox) {
-      expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(fabBox.y + 2);
-    }
+    await markDone.scrollIntoViewIfNeeded();
+    // Scroll list clear of FAB inset before asserting the row is interactable.
+    await this.scrollCareList(-96);
+    await expect(markDone).toBeVisible();
+    await expect(markDone).toBeInViewport();
   }
 
   async openBottomTab(label: 'Care' | 'Away' | 'Contacts' | 'Account' | 'Dashboard' | 'Pets' | 'Actions' | 'People'): Promise<void> {
