@@ -1002,7 +1002,7 @@ export async function expectAppBarTitle(page: Page, title: string | RegExp): Pro
 
 /** Dismiss the GDPR consent banner when shown (first visit). */
 export async function dismissConsentBannerIfPresent(page: Page): Promise<void> {
-  const accept = page.getByRole('button', { name: 'Accept All' });
+  const accept = page.getByRole('button', { name: /Accept all|Tout accepter/i });
   const count = await accept.count();
   for (let i = 0; i < count; i++) {
     const button = accept.nth(i);

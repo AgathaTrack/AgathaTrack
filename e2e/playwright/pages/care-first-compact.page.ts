@@ -3,7 +3,12 @@ import { expect } from '@playwright/test';
 
 import { GuardianDashboardPage } from './guardian-dashboard.page';
 import { HealthDashboardPage } from './health-dashboard.page';
-import { flutterGotoUrl, flutterRoutePath, refreshFlutterAccessibility } from '../support/flutter';
+import {
+  dismissConsentBannerIfPresent,
+  flutterGotoUrl,
+  flutterRoutePath,
+  refreshFlutterAccessibility,
+} from '../support/flutter';
 import { isCareFirstCompactBuild } from '../support/care-first-compact-env';
 
 /**
@@ -179,7 +184,11 @@ export class CareFirstCompactPage {
   }
 
   async expandDock(): Promise<void> {
-    await this.moreActionsButton().first().click();
+    await dismissConsentBannerIfPresent(this.page);
+    await refreshFlutterAccessibility(this.page);
+    const more = this.moreActionsButton().first();
+    await expect(more).toBeVisible({ timeout: 30_000 });
+    await more.click();
     await refreshFlutterAccessibility(this.page);
   }
 
