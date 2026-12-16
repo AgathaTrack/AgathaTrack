@@ -189,6 +189,7 @@ function main() {
 }
 
 if (require.main === module) {
+  require('./lib/env_proxy_reexec').reexecWithEnvProxy();
   try {
     main();
   } catch (error) {

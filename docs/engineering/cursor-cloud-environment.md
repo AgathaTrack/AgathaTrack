@@ -69,6 +69,7 @@ The list lives in `scripts/lib/env_proxy_agent_clis.js` (also referenced by that
 | `scripts/issue_pipeline_v2_ship_status.js` | `execute_plan_github` / `fetch` | agents (ship-issue router, delivery worker status read, lease retire) | **pass** (`reexecWithEnvProxy`) |
 | `scripts/revert_false_deferred_debt_delivery.js` | `execute_plan_github` / `fetch` | agents (false `[DEBT]` delivery linkage remediation) | **pass** (`reexecWithEnvProxy`) |
 | `scripts/check_duplicate_open_pr.js` | `gh` subprocess (`resolveRepository` only) | agents (delivery, light-plan, babysit-plus) | **pass** (`reexecWithEnvProxy`) |
+| `scripts/pipeline_pr_context.js` | `gh` subprocess (`resolveRepository` only) | agents (delivery and resume PR context, bounded threads and failed jobs) | **pass** (`reexecWithEnvProxy`) |
 | `scripts/execute_plan_runtime.js` | `execute_plan_github` / `fetch` | agents (execute-plan `tick`) | **pass** (`reexecWithEnvProxy`) |
 | `scripts/pipeline_verdict.js` | `github-project-lib` / `fetch` | agents (spec/review verdict CLI) | **pass** (`reexecWithEnvProxy`) |
 | `scripts/pipeline_delivery_guard.js` | `execute_plan_github` / `fetch` | agents (babysit merge preflight, `check_duplicate_open_pr`) | **pass** (`reexecWithEnvProxy`) |
