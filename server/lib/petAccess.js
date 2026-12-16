@@ -163,6 +163,12 @@ export async function userCanAccessPet(pool, petId, userId) {
   const householdGrant = await getHouseholdGrantForUser(pool, petId, userId);
   if (householdGrant) return true;
   if (await userHasActiveAbsenceGuestAccess(pool, petId, userId)) return true;
+  return userIsOrgPetViewer(pool, petId, userId);
+}
+
+/** Organisation member whose role may view the pet's organisation (pet tagged to that org). */
+export async function userIsOrgPetViewer(pool, petId, userId) {
+  if (!petId || !userId) return false;
   const orgMember = await pool.query(
     `SELECT 1 FROM pets p
      JOIN organization_users ou ON ou.organization_id = p.organization_id
