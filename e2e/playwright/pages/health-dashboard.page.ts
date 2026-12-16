@@ -30,6 +30,10 @@ export class HealthDashboardPage {
   private guardianGlobalEventsLoadedLocator() {
     return this.page
       .getByRole('button', { name: /Add an event|Ajouter un événement/i })
+      .or(this.page.getByRole('button', { name: /Add care|Ajouter un soin/i }))
+      .or(this.page.locator('[key="care_compact_add_care_fab"]'))
+      .or(this.page.getByRole('checkbox', { name: /^All$|^Tous$/i }))
+      .or(this.page.locator('[key="care_compact_list"]'))
       .or(this.page.getByText(/^All Actions$|^Tous les soins$/i))
       .or(this.page.getByText(/Due and Overdue|À faire et en retard/i))
       .or(this.page.getByText(/No entries yet|Aucun événement/i));
@@ -87,9 +91,12 @@ export class HealthDashboardPage {
       await refreshFlutterAccessibility(this.page);
       const marker = this.page
         .getByRole('tab', { name: /^(All|Tous)$/i })
+        .or(this.page.getByRole('checkbox', { name: /^All$|^Tous$/i }))
         .or(this.page.getByRole('tab', { name: /^(Medications|Médicaments)$/i }))
         .or(this.page.getByRole('button', { name: /Add Health Event/i }))
         .or(this.page.getByRole('button', { name: /Add an event|Ajouter un événement/i }))
+        .or(this.page.getByRole('button', { name: /Add care|Ajouter un soin/i }))
+        .or(this.page.locator('[key="care_compact_add_care_fab"]'))
         .or(this.page.getByText(/Due and Overdue|À faire et en retard/i))
         .or(this.emptyStateLocator())
         .or(this.guardianGlobalEventsLoadedLocator())
