@@ -111,11 +111,13 @@ class CareCalendarResult {
     required this.projectionStatus,
     required this.beforeMonthItems,
     required this.days,
+    this.accountToday,
     this.notices = const [],
     this.plannedAbsenceOverlays = const [],
   });
 
   final String petId;
+  final String? accountToday;
   final CareCalendarAsOf asOf;
   final String startsOn;
   final String endsOn;

@@ -23,12 +23,16 @@ class CareCalendarMultiPetState {
     required this.perPet,
     this.generation = 0,
     this.loadError,
+    this.accountTodayIso,
   });
 
   final DateTime month;
   final CareCalendarMonthWindow window;
   final List<CareCalendarPetLoadState> perPet;
   final int generation;
+
+  /// Account calendar "today" from the API (users.timezone), for month chrome.
+  final String? accountTodayIso;
 
   /// Calendar-level failure (for example no signed-in session) that stopped
   /// every per-pet request from starting. Per-pet fetch failures stay in [perPet].
@@ -43,6 +47,7 @@ class CareCalendarMultiPetState {
     List<CareCalendarPetLoadState>? perPet,
     int? generation,
     Object? loadError,
+    String? accountTodayIso,
     bool clearLoadError = false,
   }) {
     return CareCalendarMultiPetState(
@@ -51,6 +56,7 @@ class CareCalendarMultiPetState {
       perPet: perPet ?? this.perPet,
       generation: generation ?? this.generation,
       loadError: clearLoadError ? null : (loadError ?? this.loadError),
+      accountTodayIso: accountTodayIso ?? this.accountTodayIso,
     );
   }
 }
@@ -65,13 +71,13 @@ class CareCalendarMultiPetNotifier
   final Ref _ref;
   final Map<String, String> _petLabels;
   int _loadGeneration = 0;
-  bool _monthAlignedFromAsOf = false;
+  bool _monthAlignedFromAccountToday = false;
 
   static CareCalendarMultiPetState _initialState(
     Map<String, String> petLabels,
   ) {
     final month = DateTime(DateTime.now().year, DateTime.now().month);
-    final window = CareCalendarMonthWindow.forMonth(month);
+    final window = CareCalendarMonthWindow.forExactMonth(month);
     return CareCalendarMultiPetState(
       month: month,
       window: window,
@@ -82,7 +88,7 @@ class CareCalendarMultiPetNotifier
   }
 
   Future<void> setMonth(DateTime month) async {
-    final window = CareCalendarMonthWindow.forMonth(month);
+    final window = CareCalendarMonthWindow.forExactMonth(month);
     state = state.copyWith(
       month: month,
       window: window,
@@ -106,11 +112,34 @@ class CareCalendarMultiPetNotifier
     await _reload();
   }
 
-  Future<void> _maybeAlignMonthFromAsOf(CareCalendarResult data) async {
-    if (_monthAlignedFromAsOf) return;
-    final accountMonth = careCalendarMonthFromAsOf(data.asOf.date);
+  /// Opens calendar on the account's current month (Agenda → Calendar).
+  Future<void> resetToCurrentMonth() async {
+    final accountToday = state.accountTodayIso;
+    final anchor = accountToday != null
+        ? (careCalendarMonthFromAsOf(accountToday) ??
+              DateTime(DateTime.now().year, DateTime.now().month))
+        : DateTime(DateTime.now().year, DateTime.now().month);
+    if (anchor.year == state.month.year && anchor.month == state.month.month) {
+      return;
+    }
+    await setMonth(anchor);
+  }
+
+  void _rememberAccountToday(CareCalendarResult data) {
+    final iso = data.accountToday;
+    if (iso == null || iso.isEmpty) return;
+    if (state.accountTodayIso == iso) return;
+    state = state.copyWith(accountTodayIso: iso);
+  }
+
+  Future<void> _maybeAlignMonthFromAccountToday(CareCalendarResult data) async {
+    _rememberAccountToday(data);
+    if (_monthAlignedFromAccountToday) return;
+    final iso = data.accountToday;
+    if (iso == null || iso.isEmpty) return;
+    _monthAlignedFromAccountToday = true;
+    final accountMonth = careCalendarMonthFromAsOf(iso);
     if (accountMonth == null) return;
-    _monthAlignedFromAsOf = true;
     if (accountMonth.year == state.month.year &&
         accountMonth.month == state.month.month) {
       return;
@@ -144,9 +173,10 @@ class CareCalendarMultiPetNotifier
             petId: row.petId,
             startsOn: window.startsOn,
             endsOn: window.endsOn,
+            view: 'month',
           );
           if (generation != _loadGeneration) return;
-          await _maybeAlignMonthFromAsOf(data);
+          await _maybeAlignMonthFromAccountToday(data);
           if (generation != _loadGeneration) return;
           pending[i] = (
             petId: row.petId,

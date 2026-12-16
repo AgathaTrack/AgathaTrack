@@ -142,7 +142,10 @@ void main() {
       find.byKey(const Key('pet_care_dashboard_empty_care')),
       findsNothing,
     );
-    await tester.tap(find.byIcon(Icons.refresh));
+    final l = AppLocalizations.of(
+      tester.element(find.byType(PetCareUpcomingEventsSection)),
+    )!;
+    await tester.tap(find.text(l.retry));
     expect(notifier.refreshes, 1);
   });
 

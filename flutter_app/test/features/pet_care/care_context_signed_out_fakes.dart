@@ -34,6 +34,7 @@ class RecordingCareContextRepository implements CareContextRepository {
     required String petId,
     required String startsOn,
     required String endsOn,
+    String view = 'month',
     http.Client? httpClient,
   }) async {
     calendarCalls++;

@@ -115,7 +115,8 @@
     "106_support_intake_tables.sql",
     "107_care_items_table_rename.sql",
     "108_drop_health_entry_compat_views.sql",
-    "109_intelligence_evaluations.sql"
+    "109_intelligence_evaluations.sql",
+    "110_intelligence_feedback.sql"
   ],
   "code_migrations": [
     "016_migrate_family_events_placements.sql",

@@ -13,14 +13,14 @@ export function registerCareCalendarRoutes(router, pool) {
     }
 
     const { petId } = req.params;
-    const { starts_on: startsOn, ends_on: endsOn } = req.query;
+    const { starts_on: startsOn, ends_on: endsOn, view } = req.query;
 
     if (!(await hasPetCapability(pool, userId, petId, PET_CAPABILITIES.HEALTH_VIEW))) {
       return res.status(403).json({ error: 'Forbidden' });
     }
 
     const accountTodayIso = await resolvePlannedAbsenceTodayIso(pool, userId);
-    const window = validateCareCalendarWindow(startsOn, endsOn, accountTodayIso);
+    const window = validateCareCalendarWindow(startsOn, endsOn, accountTodayIso, view);
     if (!window.ok) {
       return res.status(400).json({ error: window.error, code: window.code });
     }
@@ -30,7 +30,8 @@ export function registerCareCalendarRoutes(router, pool) {
       petId,
       window.starts_on,
       window.ends_on,
-      req
+      req,
+      { view: window.view, accountTodayIso },
     );
 
     return res.json(payload);
