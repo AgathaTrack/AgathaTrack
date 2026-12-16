@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { decideWake, watch } = require('./pipeline_babysit_wait');
+const { decideWake, runIdFromAgent, watch } = require('./pipeline_babysit_wait');
 
 const pending = { ci: { state: 'pending', failing: [] }, review: { threads: [] } };
 const ready = { ci: { state: 'green', failing: [] }, review: { mergeReady: true, secondaryGate: { pass: true } } };
@@ -71,6 +71,13 @@ test('only the registered worker turn can be resumed once it finishes', async ()
   });
   assert.equal(await watch(busy.deps), 'ci');
   assert.equal(busy.calls.length, 2);
+});
+
+test('run ID is read from the nested run shape or the latest run field', () => {
+  assert.equal(runIdFromAgent({ run: { id: 'run-abc-1' }, latestRunId: 'run-abc-0' }), 'run-abc-1');
+  assert.equal(runIdFromAgent({ latestRunId: 'run-abc-2' }), 'run-abc-2');
+  assert.equal(runIdFromAgent({ latestRunId: 'not-a-run' }), null);
+  assert.equal(runIdFromAgent({}), null);
 });
 
 test('ambiguous delivery fails without retrying its reservation', async () => {

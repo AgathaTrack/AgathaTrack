@@ -23,6 +23,12 @@ function decideWake(ci, review) {
   return null;
 }
 
+// Mirrors the run-ID lookup in pr_review_request.js: the nested run is the primary shape.
+function runIdFromAgent(agent) {
+  const runId = agent?.run?.id || agent?.latestRunId || '';
+  return /^run-[a-f0-9-]+$/.test(runId) ? runId : null;
+}
+
 function wakeKey(head, worker, wake) {
   return createHash('sha256').update(JSON.stringify([head, worker, wake.reason, wake.evidence])).digest('hex');
 }
@@ -79,11 +85,12 @@ function arm(args, env = process.env) {
   if (gh(['variable', 'get', 'PIPELINE_BABYSIT_WAIT_PR', '--repo', slug]).trim() !== values.pr) {
     throw new Error('PR is outside the Actions wait pilot');
   }
+  // The dispatch endpoint returns an empty 204 unless return_run_details is requested.
   const result = JSON.parse(gh([
     'api', '--method', 'POST', '-H', 'X-GitHub-Api-Version: 2026-03-10',
     'repos/' + slug + '/actions/workflows/pipeline-babysit-wait.yml/dispatches',
     '--input', '-',
-  ], JSON.stringify({ ref: 'main', inputs: {
+  ], JSON.stringify({ ref: 'main', return_run_details: true, inputs: {
     pr_number: values.pr, issue_number: values.issue, head_sha: values.head,
   } })));
   if (!Number.isSafeInteger(result.workflow_run_id) || result.workflow_run_id <= 0) {
@@ -167,9 +174,10 @@ async function watchFromEnv(env) {
     },
     getRun: async (worker) => {
       const agent = await cursorRequest(worker);
-      if (!/^run-[a-f0-9-]+$/.test(agent.latestRunId || '')) return null;
-      const status = await getAgentRunStatus({ apiKey, agentId: worker, runId: agent.latestRunId });
-      return { id: agent.latestRunId, status };
+      const runId = runIdFromAgent(agent);
+      if (!runId) return null;
+      const status = await getAgentRunStatus({ apiKey, agentId: worker, runId });
+      return { id: runId, status };
     },
     reserve: async (key) => {
       const marker = '<!-- pipeline-babysit-wake ' + key + ' -->';
@@ -217,4 +225,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { decideWake, watch };
+module.exports = { decideWake, runIdFromAgent, watch };
