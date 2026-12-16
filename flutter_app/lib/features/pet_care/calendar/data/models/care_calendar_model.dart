@@ -12,6 +12,7 @@ class CareCalendarModel {
 
     return CareCalendarResult(
       petId: json['pet_id'] as String? ?? '',
+      accountToday: json['account_today'] as String?,
       asOf: CareCalendarAsOf(
         date: asOfJson['date'] as String? ?? '',
         time: asOfJson['time'] as String? ?? '',

@@ -72,11 +72,16 @@ class CareContextRemoteDataSource {
     required String petId,
     required String startsOn,
     required String endsOn,
+    String view = 'month',
     http.Client? client,
   }) async {
-    final uri = Uri.parse(
-      '$baseUrl/api/pets/$petId/care-calendar',
-    ).replace(queryParameters: {'starts_on': startsOn, 'ends_on': endsOn});
+    final uri = Uri.parse('$baseUrl/api/pets/$petId/care-calendar').replace(
+      queryParameters: {
+        'starts_on': startsOn,
+        'ends_on': endsOn,
+        if (view.isNotEmpty) 'view': view,
+      },
+    );
     final response = await (client ?? _client).get(uri, headers: _headers());
     _check(response);
     return CareCalendarModel.fromJson(

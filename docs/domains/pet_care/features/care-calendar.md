@@ -5,7 +5,7 @@ feature_id: care_calendar
 status: active
 related_prs: [2610]
 related_bdd: []
-last_updated: 2026-11-30
+last_updated: 2026-12-15
 tags: [pet_care, care, calendar]
 ---
 
@@ -19,20 +19,21 @@ tags: [pet_care, care, calendar]
 
 ## Vocabulary
 
-EN **Care calendar** / FR **Calendrier de soins** — read-only month view. **Before this month** strip for overdue outside the grid window.
+EN **Care calendar** / FR **Calendrier de soins** — read-only month view beside the agenda. Overdue and open care appear on their scheduled dates in the selected month (no strip).
 
 ## Requirements
 
 | ID | Rule | Status |
 |----|------|--------|
 | CARE-CALENDAR-R-001 | Calendar grid is read-only and sits beside the agenda; the agenda stays the main action hub. Day-sheet rows may complete a materialised occurrence (R-022) | Live |
-| CARE-CALENDAR-R-002 | `GET /api/pets/:petId/care-calendar` with inclusive window ≤ 42 days; `starts_on ≥ account_today − 70`; `ends_on ≤ account_today + 366` | Live |
+| CARE-CALENDAR-R-002 | `GET /api/pets/:petId/care-calendar` — legacy padded window ≤ 42 days with `starts_on ≥ account_today − 70`; month view (`view=month`) accepts one exact calendar month per request with no 70-day floor; `ends_on ≤ account_today + 366` for both | Live |
 | CARE-CALENDAR-R-003 | Projection via `projectSchedule` path; statuses via `occurrenceDto` / `occurrenceStatus`; retain `uncertainties` for notices | Live |
 | CARE-CALENDAR-R-004 | Materialised open rows may open Care date; projected rows informational only | Live |
 | CARE-CALENDAR-R-005 | `HEALTH_VIEW` authorization; foster/org/view-only matrix same as health read | Live |
 | CARE-CALENDAR-R-006 | Server excludes paused/ended series and done/skipped occurrences | Live |
 | CARE-CALENDAR-R-007 | Month chrome uses account `users.timezone` (fallback UTC); wire dates in pet home TZ | Live |
-| CARE-CALENDAR-R-008 | Overdue before window in `before_month` strip; day cells upcoming/future only | Live |
+| CARE-CALENDAR-R-008 | Month view places eligible open rows (including overdue) on `days[scheduled_date]`; legacy callers still receive `before_month` until migrated | Live |
+| CARE-CALENDAR-R-024 | Dashboard shows one Agenda/Calendar switch below the Care section title; pet profile keeps a local switch; switching Agenda to Calendar opens the account current month | Live |
 | CARE-CALENDAR-R-009 | Fixed-schedule stack: one day marker with count | Live |
 | CARE-CALENDAR-R-010 | Multi-pet dashboard: parallel fetch concurrency 4; cancel on month change; per-pet error chip | Live |
 | CARE-CALENDAR-R-011 | Empty/sparse month copy EN+FR + release-note expectation for after-it's-done sparsity | Live |
@@ -49,7 +50,8 @@ EN **Care calendar** / FR **Calendrier de soins** — read-only month view. **Be
 
 | Given / When / Then | Requirement | Coverage |
 |---------------------|-------------|----------|
-| Given a carer with HEALTH_VIEW When they request a valid 42-day window Then the API returns days[], before_month, notices, and as_of | CARE-CALENDAR-R-002 | test: server/test/careContext/careCalendarApi.test.js |
+| Given a carer with HEALTH_VIEW When they request a valid legacy 42-day window Then the API returns days[], before_month, notices, and as_of | CARE-CALENDAR-R-002 | test: server/test/careContext/careCalendarApi.test.js |
+| Given `view=month` and an exact calendar month When requested Then overdue open rows appear in `days[]`, `before_month` is empty, and `account_today` is set | CARE-CALENDAR-R-002, CARE-CALENDAR-R-008 | test: server/test/care/mapCareCalendarResponse.test.js |
 | Given a window > 42 inclusive days When requested Then 400 `care_calendar_window_span` | CARE-CALENDAR-R-002 | test: server/test/care/careCalendarWindow.test.js |
 | Given dashboard pets excluding passed-away When Calendar tab is selected Then each pet loads via care-calendar with concurrency 4 | CARE-CALENDAR-R-010 | bdd: flutter_app/test/bdd/features/care_calendar.feature#Dashboard calendar tab |
 | Given a materialised occurrence When user taps a single-item day Then Care date opens via `openOccurrenceScreen` | CARE-CALENDAR-R-004 | bdd: flutter_app/test/bdd/features/care_calendar.feature#Open Care date from calendar |
@@ -76,6 +78,7 @@ Wire shape (indicative):
   "starts_on": "YYYY-MM-DD",
   "ends_on": "YYYY-MM-DD",
   "projection_status": "complete|partially_indeterminate",
+  "account_today": "YYYY-MM-DD",
   "before_month": { "items": [] },
   "days": [{ "date": "YYYY-MM-DD", "items": [] }],
   "notices": [{ "kind": "from_completion_chain", "health_entry_id": "…" }],
@@ -97,7 +100,7 @@ Day `items[]` include `display_status` (`coming_up`|`due`|`overdue`|`not_recorde
 
 ## UX surfaces
 
-- Pet Care dashboard care block: Agenda | Calendar segmented control (D-CAL-001).
+- Pet Care dashboard care block: screen-level Agenda | Calendar control below the Care title (D-CAL-001).
 - Pet profile care section: same pattern, single pet.
 - Day sheet bottom sheet for multi-item days (D-CAL-011). Rows use the agenda row skin (R-021); materialised rows have a Done tick (R-022).
 
@@ -126,7 +129,8 @@ Cross-pet route; new GoRoute; `loadAwayPlanProjection` / away-plan JSON passthro
 | D-CAL-009 | Stack: one marker + count | AG-7 | Live | 2026-11-17 | — |
 | D-CAL-010 | v2 overlay #2418 | Tracked in #2418; not in v1 | Live | 2026-11-17 | — |
 | D-CAL-011 | Day sheet + Care date rules | No list rows | Live | 2026-11-17 | — |
-| D-CAL-012 | `before_month` strip | Overdue outside grid | Live | 2026-11-17 | — |
+| D-CAL-012 | `before_month` strip | Overdue outside grid | Superseded by D-CAL-019 | 2026-11-17 | — |
+| D-CAL-019 | Month view on scheduled dates; strip removed from Flutter; legacy API retains strip | Owner v2 calendar navigation | Live | 2026-12-15 | TBD |
 | D-CAL-013 | Sparse `from_completion` + month notices | D-CAL-013 | Live | 2026-11-17 | — |
 | D-CAL-014 | Merge pet A→Z; within day earliest instant first; cells upcoming-only | Dashboard merge | Live | 2026-11-17 | — |
 | D-CAL-015 | Concurrency 4; cancel; per-pet chip | Dashboard | Live | 2026-11-17 | — |

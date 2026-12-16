@@ -29,6 +29,7 @@ class _GatedCareContextRepository extends RecordingCareContextRepository {
     required String petId,
     required String startsOn,
     required String endsOn,
+    String view = 'month',
     http.Client? httpClient,
   }) {
     calendarCalls++;

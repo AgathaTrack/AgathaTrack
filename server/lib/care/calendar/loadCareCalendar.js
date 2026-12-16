@@ -14,7 +14,11 @@ import { loadPlannedAbsenceOverlays } from './loadPlannedAbsenceOverlays.js';
  * @param {string} endsOn
  * @param {import('express').Request|null} req
  */
-export async function loadCareCalendar(pool, petId, startsOn, endsOn, req) {
+/**
+ * @param {{ view?: string, accountTodayIso?: string }} [options]
+ */
+export async function loadCareCalendar(pool, petId, startsOn, endsOn, req, options = {}) {
+  const { view, accountTodayIso } = options;
   const { entries, occurrencesByEntryId } = await loadScheduleDataForProjection(
     pool,
     petId,
@@ -36,7 +40,9 @@ export async function loadCareCalendar(pool, petId, startsOn, endsOn, req) {
     projection,
     entries,
     asOf,
+    view,
   });
+  payload.account_today = accountTodayIso ?? null;
 
   const viewerUserId = extractUserId(req);
   if (viewerUserId) {

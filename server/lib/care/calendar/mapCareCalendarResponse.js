@@ -7,6 +7,7 @@ import { isItemClosed, CARE_ITEM_STATUS_PAUSED } from '../item/itemStatus.js';
 import { occurrenceStatus, OCCURRENCE_STATUS_OVERDUE } from '../schedule/occurrenceStatus.js';
 import { asOfToWire } from '../occurrence/careAsOf.js';
 import { dateToIsoDate } from '../../calendarDate.js';
+import { CARE_CALENDAR_VIEW_MONTH } from './validateCareCalendarWindow.js';
 import {
   UNCERTAINTY_REASON_FROM_COMPLETION_CHAIN,
   UNCERTAINTY_REASON_FROM_COMPLETION_PENDING,
@@ -132,9 +133,19 @@ function emptyDayBuckets(startsOn, endsOn) {
  *   projection: import('../schedule/projectSchedule.js').projectSchedule extends Function ? ReturnType<import('../schedule/projectSchedule.js').projectSchedule> : object,
  *   entries: object[],
  *   asOf: { todayIso: string, nowTimeIso: string, timeZone: string },
+ *   view?: string,
  * }} input
  */
-export function mapCareCalendarResponse({ petId, startsOn, endsOn, projection, entries, asOf }) {
+export function mapCareCalendarResponse({
+  petId,
+  startsOn,
+  endsOn,
+  projection,
+  entries,
+  asOf,
+  view,
+}) {
+  const monthView = view === CARE_CALENDAR_VIEW_MONTH;
   const entryById = new Map(entries.map((e) => [e.id, e]));
   const beforeMonth = [];
   const byDate = new Map();
@@ -144,17 +155,29 @@ export function mapCareCalendarResponse({ petId, startsOn, endsOn, projection, e
     if (!entry || !entryVisibleOnCalendar(entry, asOf.todayIso)) continue;
     if (!isOpenOccurrenceRow(raw)) continue;
 
+    if (
+      monthView &&
+      raw.source !== 'materialised' &&
+      raw.scheduled_date < asOf.todayIso
+    ) {
+      continue;
+    }
+
     const wired = wireCalendarItem(raw, entry, asOf);
     const inWindow = raw.scheduled_date >= startsOn && raw.scheduled_date <= endsOn;
 
     if (!inWindow) {
-      if (wired.display_status === OCCURRENCE_STATUS_OVERDUE && raw.scheduled_date < startsOn) {
+      if (
+        !monthView &&
+        wired.display_status === OCCURRENCE_STATUS_OVERDUE &&
+        raw.scheduled_date < startsOn
+      ) {
         beforeMonth.push(wired);
       }
       continue;
     }
 
-    if (wired.display_status === OCCURRENCE_STATUS_OVERDUE) {
+    if (!monthView && wired.display_status === OCCURRENCE_STATUS_OVERDUE) {
       beforeMonth.push(wired);
       continue;
     }
@@ -189,7 +212,7 @@ export function mapCareCalendarResponse({ petId, startsOn, endsOn, projection, e
     starts_on: startsOn,
     ends_on: endsOn,
     projection_status: projection.projection_status,
-    before_month: { items: beforeMonth },
+    before_month: monthView ? { items: [] } : { items: beforeMonth },
     days,
     notices: buildMonthNotices(projection.uncertainties || []),
   };
