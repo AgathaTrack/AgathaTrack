@@ -95,6 +95,7 @@ describe('care intelligence rule engine', () => {
         frequency: 'yearly',
         care_family: 'dental',
         care_source: 'vet_instruction',
+        status: 'active',
       }],
       existingRecommendations: [],
       now,

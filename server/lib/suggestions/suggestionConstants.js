@@ -22,5 +22,3 @@ export const WEIGHT_TREND_MIN_ENTRIES = 2;
 /** S1 — parasite prevention rhythm (deworming) for cats/dogs. */
 export const S1_CARE_FAMILY = 'parasite_prevention';
 export const S1_MIN_AGE_MONTHS = 3;
-
-export const SUPPORTED_SPECIES = new Set(['cat', 'dog']);
