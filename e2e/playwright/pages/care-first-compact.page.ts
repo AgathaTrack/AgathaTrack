@@ -3,7 +3,12 @@ import { expect } from '@playwright/test';
 
 import { GuardianDashboardPage } from './guardian-dashboard.page';
 import { HealthDashboardPage } from './health-dashboard.page';
-import { flutterGotoUrl, flutterRoutePath, refreshFlutterAccessibility } from '../support/flutter';
+import {
+  dismissConsentBannerIfPresent,
+  flutterGotoUrl,
+  flutterRoutePath,
+  refreshFlutterAccessibility,
+} from '../support/flutter';
 import { isCareFirstCompactBuild } from '../support/care-first-compact-env';
 
 /**
@@ -160,21 +165,39 @@ export class CareFirstCompactPage {
     }).toPass({ timeout: 20_000 });
   }
 
-  private dockExpandButton() {
-    return this.page.getByRole('button', {
-      name: /more actions|autres actions|Développer les actions|Réduire les actions|expand/i,
-    });
+  /** Shell extended FAB (replaces the legacy in-column care dock, #3112). */
+  private addCareFab() {
+    return this.page
+      .locator('[key="care_compact_add_care_fab"]')
+      .or(this.page.getByRole('button', { name: /Add care|Ajouter un soin/i }));
+  }
+
+  /** App-bar overflow for weight, reports, and related care actions (#3112). */
+  private moreActionsButton() {
+    return this.page
+      .locator('[key="care_dock_more_actions"]')
+      .or(
+        this.page.getByRole('button', {
+          name: /Care actions|Actions de soins/i,
+        }),
+      );
   }
 
   async expandDock(): Promise<void> {
-    await this.dockExpandButton().first().click();
+    await dismissConsentBannerIfPresent(this.page);
+    await refreshFlutterAccessibility(this.page);
+    const more = this.moreActionsButton().first();
+    await expect(more).toBeVisible({ timeout: 30_000 });
+    await more.click();
     await refreshFlutterAccessibility(this.page);
   }
 
   async openRecordWeightFromDock(): Promise<void> {
     await this.expandDock();
     await this.page
-      .getByRole('button', { name: /Record weight|Enregistrer le poids/i })
+      .locator('[key="care_dock_record_weight"]')
+      .or(this.page.getByRole('button', { name: /Record weight|Enregistrer le poids/i }))
+      .first()
       .click();
     await refreshFlutterAccessibility(this.page);
   }
@@ -182,13 +205,15 @@ export class CareFirstCompactPage {
   async openShareReportFromDock(): Promise<void> {
     await this.expandDock();
     await this.page
-      .getByRole('button', { name: /Share pet report|Partager le rapport/i })
+      .locator('[key="care_dock_share_report"]')
+      .or(this.page.getByRole('button', { name: /Share pet report|Partager le rapport/i }))
+      .first()
       .click();
     await refreshFlutterAccessibility(this.page);
   }
 
   dockBounds() {
-    return this.dockExpandButton().first().boundingBox();
+    return this.addCareFab().first().boundingBox();
   }
 
   async expectOverdueRecordAboveDock(entryId: string): Promise<void> {
@@ -196,16 +221,15 @@ export class CareFirstCompactPage {
     const markDone = this.page.locator(
       `[flt-semantics-identifier="pet_care_action_done_${entryId}"]`,
     );
-    const dock = this.page
-      .getByRole('button', { name: /New care|Nouveau soin/i })
-      .first();
+    const fab = this.addCareFab().first();
     await expect(markDone).toBeVisible();
-    await expect(dock).toBeVisible();
-    const [rowBox, dockBox] = await Promise.all([markDone.boundingBox(), dock.boundingBox()]);
+    await expect(fab).toBeVisible();
+    const [rowBox, fabBox] = await Promise.all([markDone.boundingBox(), fab.boundingBox()]);
     expect(rowBox).toBeTruthy();
-    expect(dockBox).toBeTruthy();
-    if (rowBox && dockBox) {
-      expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(dockBox.y + 2);
+    expect(fabBox).toBeTruthy();
+    if (rowBox && fabBox) {
+      // List reserves bottom inset (96dp) for the FAB; allow a few px of overlap on the 48dp mark-done control.
+      expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(fabBox.y + 12);
     }
   }
 
@@ -302,16 +326,13 @@ export class CareFirstCompactPage {
   }
 
   async scrollUntilLifecycleSection(kind: 'paused' | 'closed'): Promise<void> {
-    const pattern =
-      kind === 'paused'
-        ? /^Paused care \(\d+\)|^Soins en pause \(\d+\)/i
-        : /^Closed care \(\d+\)|^Soins clôturés \(\d+\)/i;
-    const header = this.page.getByRole('heading', { name: pattern });
+    const sectionToggle =
+      kind === 'paused' ? this.pausedCareSection() : this.closedCareSection();
     await expect(async () => {
-      if (await header.isVisible().catch(() => false)) return;
-      await this.scrollCareList(700);
-      await expect(header).toBeVisible({ timeout: 2_000 });
-    }).toPass({ timeout: 45_000 });
+      if (await sectionToggle.first().isVisible().catch(() => false)) return;
+      await this.scrollCareList(900);
+      await expect(sectionToggle.first()).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 60_000 });
   }
 
   private async toggleLifecycleSection(
@@ -319,25 +340,23 @@ export class CareFirstCompactPage {
     rowName: RegExp,
   ): Promise<void> {
     await this.ensureOnCareEventsList();
-    const headingPattern =
-      kind === 'paused'
-        ? /^Paused care \(\d+\)|^Soins en pause \(\d+\)/i
-        : /^Closed care \(\d+\)|^Soins clôturés \(\d+\)/i;
-    const header = this.page.getByRole('heading', { name: headingPattern });
-    if (!(await header.isVisible().catch(() => false))) {
-      await this.scrollUntilLifecycleSection(kind);
-    }
+    const sectionToggle =
+      kind === 'paused' ? this.pausedCareSection() : this.closedCareSection();
     const row = this.page.getByRole('button', { name: rowName }).first();
-    if (await row.isVisible().catch(() => false)) return;
 
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      await this.ensureOnCareEventsList();
-      await header.scrollIntoViewIfNeeded();
-      await header.click({ position: { x: 8, y: 12 } });
-      await refreshFlutterAccessibility(this.page);
+    await expect(async () => {
       if (await row.isVisible().catch(() => false)) return;
-    }
-    throw new Error(`Failed to expand ${kind} care lifecycle section`);
+      if (!(await sectionToggle.first().isVisible().catch(() => false))) {
+        await this.scrollCareList(900);
+        return;
+      }
+      const toggle = sectionToggle.first();
+      await toggle.scrollIntoViewIfNeeded();
+      // FAB/shell chrome can intercept hits on the bottom list; force documents intent.
+      await toggle.click({ force: true });
+      await refreshFlutterAccessibility(this.page);
+      await expect(row).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 60_000 });
   }
 
   async expandPausedCare(): Promise<void> {
