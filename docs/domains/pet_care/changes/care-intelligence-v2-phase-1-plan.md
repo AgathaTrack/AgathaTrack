@@ -2,16 +2,17 @@
 title: Care Intelligence V2 — Phase 1 (foundation and consolidation) — review and delivery plan
 owner: Product / Documentation
 audience: both
-status: proposed
-status_since: 2026-12-14
+status: in-delivery
+status_since: 2026-12-16
+plan: care-intelligence-v2-phase-1
 folds_into: docs/domains/pet_care/features/care-intelligence.md
-last_updated: 2026-12-14
+last_updated: 2026-12-16
 tags: [pet_care, care_intelligence, notifications, plan, audit]
 ---
 
 # Care Intelligence V2 — Phase 1: review and delivery plan
 
-**Status:** proposal, **revision 2 + final-review addendum** (2026-12-14). The audit, architecture and decomposition
+**Status:** in delivery (01A merged; 01B and 01C slice 1 merged), **revision 2 + final-review addendum** (2026-12-14). The audit, architecture and decomposition
 (1 umbrella, 2 hotfixes, 10 issues) are **approved at planning level**. §13 lists corrections that **override** §5–§10
 wherever they conflict; each issue spec must carry its §13 rows before it becomes Ready. No runtime code, GitHub issues or canonical
 docs have been changed.
