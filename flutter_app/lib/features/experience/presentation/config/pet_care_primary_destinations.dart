@@ -97,7 +97,9 @@ class PetCarePrimaryDestinations {
     if (!isPrimarySectionRoot(path, careFirstCompact: careFirstCompact)) {
       return null;
     }
-    for (final destination in destinations(careFirstCompact: careFirstCompact)) {
+    for (final destination in destinations(
+      careFirstCompact: careFirstCompact,
+    )) {
       if (destination.route == path) {
         return destination.labelBuilder(l);
       }
