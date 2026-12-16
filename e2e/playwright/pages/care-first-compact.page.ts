@@ -228,8 +228,8 @@ export class CareFirstCompactPage {
     expect(rowBox).toBeTruthy();
     expect(fabBox).toBeTruthy();
     if (rowBox && fabBox) {
-      // Extended FAB overlays the list; assert the overdue row sits above it, not pixel-perfect clearance.
-      expect(rowBox.y + rowBox.height / 2).toBeLessThan(fabBox.y);
+      // List reserves bottom inset (96dp) for the FAB; allow a few px of overlap on the 48dp mark-done control.
+      expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(fabBox.y + 12);
     }
   }
 
