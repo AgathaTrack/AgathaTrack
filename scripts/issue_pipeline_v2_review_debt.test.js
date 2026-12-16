@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   oldestUnresolvedThreadAt,
+  oldestUnresolvedThreadAtCcr,
   copilotRequestSince,
   prReviewDebtSince,
   readReviewDebtSince,
@@ -43,21 +44,21 @@ test('oldest unresolved thread: resolved threads are ignored, pages are followed
     seen.push(vars.after);
     return pages.shift();
   };
-  const at = await oldestUnresolvedThreadAt({ owner: 'o', repo: 'r', prNumber: 7, token: 't', graphqlFn });
+  const at = await oldestUnresolvedThreadAt({ owner: 'o', repo: 'r', prNumber: 7, token: 't', graphqlFn, ccr: false });
   assert.equal(at, Date.parse(T2));
   assert.deepEqual(seen, [null, 'c1']);
 });
 
 test('oldest unresolved thread: none when every thread is resolved', async () => {
   const graphqlFn = async () => page([thread(T1, true)]);
-  assert.equal(await oldestUnresolvedThreadAt({ owner: 'o', repo: 'r', prNumber: 7, token: 't', graphqlFn }), null);
+  assert.equal(await oldestUnresolvedThreadAt({ owner: 'o', repo: 'r', prNumber: 7, token: 't', graphqlFn, ccr: false }), null);
 });
 
 test('oldest unresolved thread: a GraphQL error throws, never reads as no debt', async () => {
   const graphqlFn = async () => {
     throw new Error('GraphQL request failed');
   };
-  await assert.rejects(oldestUnresolvedThreadAt({ owner: 'o', repo: 'r', prNumber: 7, token: 't', graphqlFn }));
+  await assert.rejects(oldestUnresolvedThreadAt({ owner: 'o', repo: 'r', prNumber: 7, token: 't', graphqlFn, ccr: false }));
 });
 
 test('copilot request: the time of the latest Copilot review_requested event', async () => {
@@ -99,13 +100,94 @@ test('copilot request: superseded Cursor fallback is not pending Copilot debt', 
   assert.equal(commentsCall, true);
 });
 
+/** REST fake for the CCR path: `threads` from ccr/review_threads, `comments` from pulls/{n}/comments. */
+function ccrRest({ threads, comments }) {
+  return async (_m, path) => {
+    if (path.includes('/ccr/review_threads')) return threads;
+    if (path.includes('/pulls/7/comments')) return comments;
+    throw new Error(`unexpected path ${path}`);
+  };
+}
+
+test('CCR: oldest unresolved thread is the oldest comment of an open thread; resolved threads ignored', async () => {
+  const restFn = ccrRest({
+    threads: [
+      { resolved: true, comment_ids: [1] },
+      { resolved: false, comment_ids: [3, 4] },
+      { resolved: false, comment_ids: [2] },
+    ],
+    comments: [
+      { id: 1, created_at: T1 },
+      { id: 2, created_at: T3 },
+      { id: 3, created_at: T2 },
+      { id: 4, created_at: T3 },
+    ],
+  });
+  assert.equal(await oldestUnresolvedThreadAtCcr({ owner: 'o', repo: 'r', prNumber: 7, token: 't', restFn }), Date.parse(T2));
+});
+
+test('CCR: no open threads reads as no debt', async () => {
+  const restFn = ccrRest({ threads: [{ resolved: true, comment_ids: [1] }], comments: [{ id: 1, created_at: T1 }] });
+  assert.equal(await oldestUnresolvedThreadAtCcr({ owner: 'o', repo: 'r', prNumber: 7, token: 't', restFn }), null);
+});
+
+test('CCR: a thread comment missing from the REST comments throws, never reads as no debt', async () => {
+  const restFn = ccrRest({ threads: [{ resolved: false, comment_ids: [9] }], comments: [{ id: 1, created_at: T1 }] });
+  await assert.rejects(oldestUnresolvedThreadAtCcr({ owner: 'o', repo: 'r', prNumber: 7, token: 't', restFn }), /comment 9 missing/);
+});
+
+test('CCR: a resolved thread needs no comment lookup (it carries no debt)', async () => {
+  const restFn = ccrRest({
+    threads: [
+      { resolved: true, comment_ids: [9] },
+      { resolved: false, comment_ids: [1] },
+    ],
+    comments: [{ id: 1, created_at: T2 }],
+  });
+  assert.equal(await oldestUnresolvedThreadAtCcr({ owner: 'o', repo: 'r', prNumber: 7, token: 't', restFn }), Date.parse(T2));
+});
+
+test('CCR: review comments with no thread (truncated or empty thread list) throw, never read as no debt', async () => {
+  const restFn = ccrRest({ threads: [], comments: [{ id: 1, created_at: T1 }] });
+  await assert.rejects(oldestUnresolvedThreadAtCcr({ owner: 'o', repo: 'r', prNumber: 7, token: 't', restFn }), /belong to no thread/);
+});
+
+test('CCR: a comment listed in two threads throws', async () => {
+  const restFn = ccrRest({
+    threads: [
+      { resolved: true, comment_ids: [1] },
+      { resolved: false, comment_ids: [1] },
+    ],
+    comments: [{ id: 1, created_at: T1 }],
+  });
+  await assert.rejects(oldestUnresolvedThreadAtCcr({ owner: 'o', repo: 'r', prNumber: 7, token: 't', restFn }), /more than one thread/);
+});
+
+test('CCR: a malformed thread or a non-array route answer throws', async () => {
+  const bad = ccrRest({ threads: [{ resolved: 'no', comment_ids: [1] }], comments: [{ id: 1, created_at: T1 }] });
+  await assert.rejects(oldestUnresolvedThreadAtCcr({ owner: 'o', repo: 'r', prNumber: 7, token: 't', restFn: bad }), /malformed/);
+  const notArray = ccrRest({ threads: null, comments: [] });
+  await assert.rejects(oldestUnresolvedThreadAtCcr({ owner: 'o', repo: 'r', prNumber: 7, token: 't', restFn: notArray }), /did not return an array/);
+});
+
+test('oldestUnresolvedThreadAt: uses the CCR route when ccr is set, never GraphQL', async () => {
+  const graphqlFn = async () => {
+    throw new Error('GraphQL must not be called in a CCR session');
+  };
+  const restFn = ccrRest({ threads: [{ resolved: false, comment_ids: [1] }], comments: [{ id: 1, created_at: T1 }] });
+  assert.equal(
+    await oldestUnresolvedThreadAt({ owner: 'o', repo: 'r', prNumber: 7, token: 't', graphqlFn, restFn, ccr: true }),
+    Date.parse(T1),
+  );
+});
+
 test('PR debt: the earlier of an unresolved thread and a pending Copilot request', async () => {
   const graphqlFn = async () => page([thread(T3)]);
   const restFn = restWithTimeline(
     [{ event: 'review_requested', requested_reviewer: { login: 'Copilot' }, created_at: T1 }],
     { requested_reviewers: [{ login: 'Copilot' }], updated_at: T1 },
   );
-  assert.equal(await prReviewDebtSince({ owner: 'o', repo: 'r', prNumber: 7, token: 't', graphqlFn, restFn }), Date.parse(T1));
+  assert.equal(await prReviewDebtSince({ owner: 'o', repo: 'r', prNumber: 7, token: 't', graphqlFn, restFn, ccr: false }), Date.parse(T1));
 });
 
 test('readReviewDebtSince: oldest across PRs; a failing PR is logged and skipped', async () => {
@@ -116,6 +198,7 @@ test('readReviewDebtSince: oldest across PRs; a failing PR is logged and skipped
     repo: 'r',
     prNumbers: [7, 8, 9, 10],
     token: 't',
+    ccr: false,
     log: (m) => logs.push(m),
     graphqlFn: async (_t, _q, vars) => {
       if (vars.number === 10) throw new Error('boom');

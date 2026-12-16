@@ -253,7 +253,7 @@ class _CareCompactListState extends ConsumerState<CareCompactList> {
           key: const Key('care_compact_scroll'),
           controller: _scrollController,
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.only(bottom: 24),
+          padding: const EdgeInsets.only(bottom: 96),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -334,7 +334,7 @@ class _CareCompactBody extends ConsumerWidget {
     if ((entriesAsync.isLoading && !entriesAsync.hasValue) ||
         (historiesAsync.isLoading && !historiesAsync.hasValue)) {
       return const Padding(
-        padding: EdgeInsets.only(top: 8, bottom: 32),
+        padding: EdgeInsets.only(top: 8),
         child: CareListSkeleton(),
       );
     }

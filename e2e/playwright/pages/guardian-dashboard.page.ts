@@ -355,11 +355,14 @@ export class GuardianDashboardPage {
     await expect(this.bottomNavigation()).toBeVisible();
     await expect(this.leadingNavRail()).not.toBeVisible();
     await expect(this.leadingNavSidebar()).not.toBeVisible();
-    // P7: primary-root compact chrome is a light app bar (brand lives on labelled bottom nav only).
     await expect(this.mobileAppBarBrand()).not.toBeVisible();
+    // Compact Pet Care roots: mark + destination title live in the wide title capsule.
     await expect(
       this.page.getByRole('img', { name: /AgathaTrack logo/i }),
-    ).not.toBeVisible();
+    ).toHaveCount(0);
+    await expect(
+      this.page.locator('[flt-semantics-identifier="pet_care_compact_section_title"]'),
+    ).toBeVisible();
     await expect(this.brandGroups()).toHaveCount(0);
   }
 

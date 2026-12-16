@@ -33,7 +33,13 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Care'), findsOneWidget);
+        final capsule = find.byKey(const Key('pet_care_compact_title_capsule'));
+        expect(capsule, findsOneWidget);
+        expect(
+          find.descendant(of: capsule, matching: find.text('Care')),
+          findsOneWidget,
+        );
+        expect(find.text('Care'), findsNWidgets(2));
         expect(find.text('Home'), findsNothing);
       },
     );
@@ -60,7 +66,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Care'), findsOneWidget);
+      final capsule = find.byKey(const Key('pet_care_compact_title_capsule'));
+      expect(
+        find.descendant(of: capsule, matching: find.text('Care')),
+        findsOneWidget,
+      );
+      expect(find.text('Care'), findsNWidgets(2));
       expect(find.text('Away'), findsOneWidget);
       expect(find.text('Contacts'), findsWidgets);
       expect(find.text('Account'), findsOneWidget);
