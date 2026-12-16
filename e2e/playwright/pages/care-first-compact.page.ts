@@ -160,35 +160,48 @@ export class CareFirstCompactPage {
     }).toPass({ timeout: 20_000 });
   }
 
-  private dockExpandButton() {
-    return this.page.getByRole('button', {
-      name: /more actions|autres actions|Développer les actions|Réduire les actions|expand/i,
-    });
+  private addCareFab() {
+    return this.page
+      .locator('[key="care_compact_add_care_fab"]')
+      .or(this.page.getByRole('button', { name: /Add care|Ajouter un soin/i }));
   }
 
-  async expandDock(): Promise<void> {
-    await this.dockExpandButton().first().click();
+  private moreActionsButton() {
+    return this.page
+      .locator('[key="care_dock_more_actions"]')
+      .or(this.page.getByRole('button', { name: /Care actions|Actions de soins/i }));
+  }
+
+  async openMoreActionsSheet(): Promise<void> {
+    await this.moreActionsButton().click();
     await refreshFlutterAccessibility(this.page);
   }
 
+  /** @deprecated Dock bar replaced by FAB + overflow sheet (#3112). */
+  async expandDock(): Promise<void> {
+    await this.openMoreActionsSheet();
+  }
+
   async openRecordWeightFromDock(): Promise<void> {
-    await this.expandDock();
+    await this.openMoreActionsSheet();
     await this.page
-      .getByRole('button', { name: /Record weight|Enregistrer le poids/i })
+      .locator('[key="care_dock_record_weight"]')
+      .or(this.page.getByRole('button', { name: /Record weight|Enregistrer le poids/i }))
       .click();
     await refreshFlutterAccessibility(this.page);
   }
 
   async openShareReportFromDock(): Promise<void> {
-    await this.expandDock();
+    await this.openMoreActionsSheet();
     await this.page
-      .getByRole('button', { name: /Share pet report|Partager le rapport/i })
+      .locator('[key="care_dock_share_report"]')
+      .or(this.page.getByRole('button', { name: /Share pet report|Partager le rapport/i }))
       .click();
     await refreshFlutterAccessibility(this.page);
   }
 
   dockBounds() {
-    return this.dockExpandButton().first().boundingBox();
+    return this.addCareFab().boundingBox();
   }
 
   async expectOverdueRecordAboveDock(entryId: string): Promise<void> {
@@ -196,16 +209,14 @@ export class CareFirstCompactPage {
     const markDone = this.page.locator(
       `[flt-semantics-identifier="pet_care_action_done_${entryId}"]`,
     );
-    const dock = this.page
-      .getByRole('button', { name: /New care|Nouveau soin/i })
-      .first();
+    const fab = this.addCareFab();
     await expect(markDone).toBeVisible();
-    await expect(dock).toBeVisible();
-    const [rowBox, dockBox] = await Promise.all([markDone.boundingBox(), dock.boundingBox()]);
+    await expect(fab).toBeVisible();
+    const [rowBox, fabBox] = await Promise.all([markDone.boundingBox(), fab.boundingBox()]);
     expect(rowBox).toBeTruthy();
-    expect(dockBox).toBeTruthy();
-    if (rowBox && dockBox) {
-      expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(dockBox.y + 2);
+    expect(fabBox).toBeTruthy();
+    if (rowBox && fabBox) {
+      expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(fabBox.y + 2);
     }
   }
 
