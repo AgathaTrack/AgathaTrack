@@ -1,0 +1,44 @@
+name: Pipeline Babysit Wait
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: PR selected for the Actions wait pilot
+        required: true
+      issue_number:
+        description: Linked pipeline issue
+        required: true
+      head_sha:
+        description: Exact PR head to observe
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  wait:
+    if: github.ref == 'refs/heads/main' && inputs.pr_number == vars.PIPELINE_BABYSIT_WAIT_PR
+    concurrency:
+      group: pipeline-babysit-wait-${{ inputs.pr_number }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    environment: automation
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+      - name: Observe PR and resume its delivery worker
+        env:
+          GH_TOKEN: ${{ secrets.ENGINE_PAT }}
+          CURSOR_API_KEY: ${{ secrets.cursor_api_key }}
+          PILOT_PR: ${{ vars.PIPELINE_BABYSIT_WAIT_PR }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          ISSUE_NUMBER: ${{ inputs.issue_number }}
+          EXPECTED_HEAD: ${{ inputs.head_sha }}
+        run: node scripts/pipeline_babysit_wait.js watch

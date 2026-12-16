@@ -137,4 +137,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { buildShipStatus, shipIssueStatus };
+module.exports = { buildShipStatus, currentDeliveryWorker, shipIssueStatus };
