@@ -48,6 +48,10 @@ import {
   summarizeCiRollup,
 } from './lib/babysit_merge_recheck_lib.js';
 import {
+  fetchOpenPullSnapshots,
+  fetchPullSnapshot,
+} from './lib/babysit_rest_snapshot_lib.js';
+import {
   mapGuardExitToMergeBlock,
   primaryRefsIssue,
   runPipelineDeliveryGuardSync,
@@ -60,6 +64,15 @@ const CONFIRM_ATTEMPTS = Math.max(1, Number(process.env.MERGE_PREFLIGHT_CONFIRM_
 const CONFIRM_DELAY_MS = Math.max(0, Number(process.env.MERGE_PREFLIGHT_CONFIRM_DELAY_MS || 2000));
 /** Open PRs on one base branch read per decision. Enough for the programme; see the docs for the cap. */
 const HOLDER_LIST_LIMIT = 100;
+/**
+ * Every PR read is REST (`gh api`). `gh pr view|list` and `gh repo view` run on GraphQL, which Claude
+ * Code cloud sessions refuse. `{owner}/{repo}` is resolved by gh from this checkout.
+ */
+const REPO_PATH = '{owner}/{repo}';
+const HOLDER_FIELDS = ['number', 'url', 'headRefName', 'updatedAt', 'title', 'mergeable', 'labels', 'statusCheckRollup'];
+const CONTEXT_FIELDS = ['number', 'url', 'baseRefName', 'headRefName', 'labels', 'updatedAt', 'mergeable', 'statusCheckRollup', 'body', 'title'];
+const RECHECK_FIELDS = ['number', 'baseRefName', 'headRefName', 'state', 'isDraft', 'headRefOid', 'mergeable', 'labels', 'body', 'title'];
+const CI_STATE_FIELDS = ['number', 'state', 'headRefOid', 'statusCheckRollup'];
 
 function printUsage() {
   console.log(`Usage: ./scripts/babysit_merge_preflight.sh --pr <url|num> [options]
@@ -113,6 +126,11 @@ function failGh(result) {
   throw new CliError((result.stderr || result.stdout || 'gh failed').trim());
 }
 
+/** One REST read through `gh api` (JSON). */
+function restApi(apiPath) {
+  return ghJson(['api', apiPath]);
+}
+
 /**
  * A pull/issue URL for another repository must not become a number on this
  * checkout. `{owner}/{repo}` in the labels API is always the checkout.
@@ -121,8 +139,8 @@ function refuseForeignPrUrl(prRef) {
   if (!parsePrUrlRepo(prRef)) {
     return;
   }
-  const repo = ghJson(['repo', 'view', '--json', 'nameWithOwner']);
-  const mismatch = prRefCheckoutMismatch(prRef, repo && repo.nameWithOwner);
+  const repo = restApi(`repos/${REPO_PATH}`);
+  const mismatch = prRefCheckoutMismatch(prRef, repo && repo.full_name);
   if (mismatch) {
     console.error(`babysit_merge_preflight: ${mismatch}`);
     process.exit(3);
@@ -135,8 +153,7 @@ function resolvePrNumber(prRef) {
   if (parsed) {
     return parsed;
   }
-  const pr = ghJson(['pr', 'view', String(prRef), '--json', 'number']);
-  return String(pr.number);
+  throw new CliError(`cannot read a PR number from ${prRef}; pass a PR number or a pull request URL`);
 }
 
 function addLeaseLabel(prNumber) {
@@ -235,18 +252,13 @@ function parseArgs() {
 }
 
 function listOpenPrsOnBase(baseBranch) {
-  const prs = ghJson([
-    'pr',
-    'list',
-    '--state',
-    'open',
-    '--base',
-    baseBranch,
-    '--limit',
-    String(HOLDER_LIST_LIMIT),
-    '--json',
-    'number,url,headRefName,updatedAt,title,mergeable,labels,statusCheckRollup',
-  ]);
+  const prs = fetchOpenPullSnapshots({
+    api: restApi,
+    repoPath: REPO_PATH,
+    base: baseBranch,
+    limit: HOLDER_LIST_LIMIT,
+    fields: HOLDER_FIELDS,
+  });
   const holders = Array.isArray(prs) ? prs : [];
   // A full page means older holders may sit beyond the window. An incomplete view can hide the
   // lowest-numbered holder, so fail closed (exit 3) rather than decide ownership on partial data.
@@ -353,13 +365,12 @@ function evaluateFor(state, force) {
 }
 
 function loadContext(prRef) {
-  const pr = ghJson([
-    'pr',
-    'view',
-    String(prRef),
-    '--json',
-    'number,url,baseRefName,headRefName,labels,updatedAt,mergeable,statusCheckRollup,body,title',
-  ]);
+  const pr = fetchPullSnapshot({
+    api: restApi,
+    repoPath: REPO_PATH,
+    number: resolvePrNumber(prRef),
+    fields: CONTEXT_FIELDS,
+  });
   const baseBranch = pr.baseRefName;
   const openPrs = listOpenPrsOnBase(baseBranch);
   const leaseHolder = findLeaseHolder(openPrs);
@@ -592,13 +603,12 @@ function runClaim(opts) {
 /** Merge-time recheck (Actions). Read-only; the caller decides what to do with a non-zero exit. */
 function runRecheck(opts) {
   const prNumber = resolvePrNumber(opts.pr);
-  const pr = ghJson([
-    'pr',
-    'view',
-    prNumber,
-    '--json',
-    'number,baseRefName,headRefName,state,isDraft,headRefOid,mergeable,labels,body,title',
-  ]);
+  const pr = fetchPullSnapshot({
+    api: restApi,
+    repoPath: REPO_PATH,
+    number: prNumber,
+    fields: RECHECK_FIELDS,
+  });
   const deliveryBlock = pipelineDeliveryMergeBlock(pr, { waitLaunch: false });
   if (deliveryBlock) {
     const payload = {
@@ -645,7 +655,12 @@ function runRecheck(opts) {
 /** Required-CI state of the PR head (Actions). Exit: 0 green, 1 red, 2 pending, 3 error. */
 function runCiState(opts) {
   const prNumber = resolvePrNumber(opts.pr);
-  const pr = ghJson(['pr', 'view', prNumber, '--json', 'number,state,headRefOid,statusCheckRollup']);
+  const pr = fetchPullSnapshot({
+    api: restApi,
+    repoPath: REPO_PATH,
+    number: prNumber,
+    fields: CI_STATE_FIELDS,
+  });
   const ci = summarizeCiRollup(pr.statusCheckRollup);
   const exitCode = { green: 0, red: 1, pending: 2 }[ci.state];
   const payload = {

@@ -168,7 +168,7 @@ Deferred items will be tracked per autonomous-pr-policy §Debt issues.
 - Nits in touched files when safe per policy heuristics.
 - Run `./scripts/pre-push-changed.sh` after each logical batch.
 - Never weaken CI gates to pass.
-- **Close every thread** once its fix is pushed or its debt issue exists: reply (`Fixed in <sha>` / `False positive: …` / `Deferred to #<n>`) and resolve it (GraphQL `resolveReviewThread`, or the GitHub UI). Rulesets block merge while any thread is unresolved.
+- **Close every thread** once its fix is pushed or its debt issue exists: reply (`Fixed in <sha>` / `False positive: …` / `Deferred to #<n>`) and resolve it (GraphQL `resolveReviewThread`; where a session refuses GraphQL, `POST repos/{owner}/{repo}/pulls/<n>/ccr/comments/<comment_id>/resolve`; or the GitHub UI). Rulesets block merge while any thread is unresolved.
 
 ### 4. Debt issues
 

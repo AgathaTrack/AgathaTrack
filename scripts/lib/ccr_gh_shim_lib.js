@@ -2,7 +2,11 @@
 
 /**
  * `gh` wrapper for Claude Code cloud sessions, where the session proxy blocks GitHub GraphQL.
- * Put `scripts/ccr-bin` first on PATH; the babysit scripts then run unchanged.
+ *
+ * The babysit scripts no longer need this wrapper: they read PRs, rollups and review threads through
+ * REST (scripts/lib/babysit_rest_snapshot_lib.js) and fall back to the CCR review-thread route only
+ * when GraphQL is refused. This wrapper remains for other callers that still spawn `gh` with the
+ * old calls. Put `scripts/ccr-bin` first on PATH to use it.
  *
  * Answers these GraphQL-backed calls from REST and the CCR review-thread route:
  *   1. `gh api graphql` with the reviewThreads query of scripts/babysit_pr_reviews.js
@@ -15,13 +19,24 @@
  * Fails closed: an unknown query shape, a malformed thread, or a review comment that no thread
  * accounts for exits 1 — the scripts read that as an error, never as "no threads".
  * Policy: docs/agent-efficiency/autonomous-pr-policy.md §Automatic reviews.
- * `buildReviewThreadsResponse` is also the execute-plan runtime's CCR join (scripts/lib/execute_plan_github.js).
+ * The REST translation lives in scripts/lib/babysit_rest_snapshot_lib.js (shared with the scripts).
  * @module scripts/lib/ccr_gh_shim_lib
  */
 
 const fs = require('fs');
 const path = require('path');
 const { execSync, spawnSync } = require('child_process');
+const {
+  RestSnapshotError,
+  buildReviewThreadsResponse,
+  checkRollupFromRest,
+  fetchOpenPullSnapshots,
+  fetchPullSnapshot,
+  graphqlLogin,
+  mergeableFromRest,
+  pullSnapshot,
+  slugFromRemote,
+} = require('./babysit_rest_snapshot_lib');
 
 /** Field set scripts/babysit_pr_reviews.js asks for (whitespace-insensitive match). */
 const REVIEW_THREADS_QUERY = `query($owner: String!, $repo: String!, $number: Int!, $after: String) {
@@ -29,10 +44,10 @@ const REVIEW_THREADS_QUERY = `query($owner: String!, $repo: String!, $number: In
     reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor }
       nodes { isResolved comments(first: 10) { nodes { author { login } body path line url } } } } } } }`;
 
-const THREAD_COMMENT_CAP = 10;
 const PR_VIEW_FIELDS = Object.freeze({ baseRefName: '.base.ref', headRefName: '.head.ref' });
 
-class ShimError extends Error {}
+/** Same error class as the shared lib, so `instanceof ShimError` holds for its throws. */
+const ShimError = RestSnapshotError;
 
 const squash = (text) => String(text || '').replace(/\s+/g, '');
 
@@ -52,66 +67,6 @@ function parseFieldFlags(args) {
     }
   }
   return fields;
-}
-
-/** GraphQL `author.login` drops the `[bot]` suffix that REST `user.login` keeps. */
-function graphqlLogin(login) {
-  return String(login || '').replace(/\[bot\]$/, '');
-}
-
-/**
- * GraphQL `reviewThreads` response built from `GET …/pulls/{n}/ccr/review_threads` (resolved state,
- * comment ids) joined with the REST review comments (author, body, path, line, url).
- * Every REST comment must belong to exactly one thread, so a truncated or empty thread list fails.
- */
-function buildReviewThreadsResponse({ threads, comments }) {
-  if (!Array.isArray(threads)) throw new ShimError('ccr/review_threads did not return an array');
-  if (!Array.isArray(comments)) throw new ShimError('review comments did not return an array');
-  const byId = new Map(comments.map((c) => [c.id, c]));
-  const seen = new Set();
-
-  const nodes = threads.map((thread, index) => {
-    const ids = thread?.comment_ids;
-    if (typeof thread?.resolved !== 'boolean' || !Array.isArray(ids) || ids.length === 0) {
-      throw new ShimError(`thread ${index} is malformed (needs boolean resolved and comment_ids)`);
-    }
-    const threadComments = ids.map((id) => {
-      const comment = byId.get(id);
-      if (!comment) throw new ShimError(`thread comment ${id} is missing from the REST review comments`);
-      if (seen.has(id)) throw new ShimError(`comment ${id} appears in more than one thread`);
-      seen.add(id);
-      return comment;
-    });
-    threadComments.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id);
-    if (threadComments[0].in_reply_to_id) {
-      throw new ShimError(`thread ${index} has no root comment (first is a reply to ${threadComments[0].in_reply_to_id})`);
-    }
-    return {
-      isResolved: thread.resolved,
-      comments: {
-        nodes: threadComments.slice(0, THREAD_COMMENT_CAP).map((c) => ({
-          author: { login: graphqlLogin(c.user?.login) },
-          body: c.body || '',
-          path: c.path || null,
-          line: c.line ?? null,
-          url: c.html_url || null,
-        })),
-      },
-    };
-  });
-
-  const orphans = comments.filter((c) => !seen.has(c.id));
-  if (orphans.length > 0) {
-    throw new ShimError(`${orphans.length} REST review comment(s) belong to no CCR thread (e.g. ${orphans[0].id})`);
-  }
-  return {
-    data: { repository: { pullRequest: { reviewThreads: { pageInfo: { hasNextPage: false, endCursor: null }, nodes } } } },
-  };
-}
-
-function slugFromRemote(remoteUrl) {
-  const match = /github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?$/.exec(String(remoteUrl || '').trim());
-  return match ? match[1] : null;
 }
 
 /**
@@ -163,63 +118,6 @@ const SNAPSHOT_FIELDS = Object.freeze(new Set([
 ]));
 const SNAPSHOT_LIST_LIMIT_MAX = 100;
 
-const upper = (value) => (value === null || value === undefined ? null : String(value).toUpperCase());
-
-/** REST `mergeable` (true / false / null while GitHub computes it) → GraphQL-style enum. */
-function mergeableFromRest(value) {
-  if (value === true) return 'MERGEABLE';
-  if (value === false) return 'CONFLICTING';
-  return 'UNKNOWN';
-}
-
-/**
- * statusCheckRollup items shaped like GraphQL: check runs carry `state` (the conclusion once completed,
- * otherwise PENDING) so isPrCiGreen() reads them the same way; commit statuses are StatusContext.
- */
-function checkRollupFromRest({ checkRuns = [], statuses = [] } = {}) {
-  const runs = checkRuns.map((run) => ({
-    __typename: 'CheckRun',
-    name: run.name,
-    status: upper(run.status),
-    conclusion: upper(run.conclusion),
-    state: run.status === 'completed' && run.conclusion ? upper(run.conclusion) : 'PENDING',
-  }));
-  const contexts = statuses.map((status) => ({
-    __typename: 'StatusContext',
-    context: status.context,
-    state: upper(status.state),
-  }));
-  return [...runs, ...contexts];
-}
-
-/** Projects a REST pull (plus its rollup, when requested) onto exactly the requested --json fields. */
-function stateFromRest(value) {
-  const normalized = upper(value);
-  if (normalized === 'OPEN' || normalized === 'CLOSED' || normalized === 'MERGED') {
-    return normalized;
-  }
-  return 'OPEN';
-}
-
-function pullSnapshot(pull, fields, rollup = null) {
-  const values = {
-    number: pull.number,
-    url: pull.html_url,
-    baseRefName: pull.base?.ref,
-    headRefName: pull.head?.ref,
-    labels: (pull.labels || []).map((label) => ({ name: label.name })),
-    updatedAt: pull.updated_at,
-    title: pull.title,
-    body: pull.body ?? '',
-    mergeable: mergeableFromRest(pull.mergeable),
-    statusCheckRollup: rollup,
-    state: stateFromRest(pull.state),
-    isDraft: pull.draft === true,
-    headRefOid: pull.head?.sha ?? null,
-  };
-  return Object.fromEntries(fields.map((field) => [field, values[field]]));
-}
-
 function snapshotFields(raw) {
   const fields = String(raw || '').split(',').filter(Boolean);
   if (fields.length === 0 || fields.some((field) => !SNAPSHOT_FIELDS.has(field))) return null;
@@ -268,26 +166,24 @@ function planPrSnapshot(args, { remoteUrl = null } = {}) {
   return null;
 }
 
-function checkRollupFromGitHub(realGh, slug, sha) {
-  const pages = runRealGh(realGh, ['api', '--paginate', '--slurp', `repos/${slug}/commits/${sha}/check-runs?per_page=100`]);
-  const checkRuns = (pages || []).flatMap((page) => page.check_runs || []);
-  const statusPages = runRealGh(realGh, ['api', '--paginate', '--slurp', `repos/${slug}/commits/${sha}/status?per_page=100`]);
-  const statuses = (statusPages || []).flatMap((page) => page.statuses || []);
-  return checkRollupFromRest({ checkRuns, statuses });
-}
-
-function pullSnapshotFromGitHub(realGh, slug, number, fields) {
-  const pull = runRealGh(realGh, ['api', `repos/${slug}/pulls/${number}`]);
-  const rollup = fields.includes('statusCheckRollup') ? checkRollupFromGitHub(realGh, slug, pull.head.sha) : null;
-  return pullSnapshot(pull, fields, rollup);
+/** The same REST reads the babysit scripts make, through the real gh. */
+function restApiFor(realGh) {
+  return (apiPath) => runRealGh(realGh, ['api', apiPath]);
 }
 
 /** Runs a plan from planPrSnapshot against REST and returns the value gh would have printed as JSON. */
 function runPrSnapshot(realGh, plan) {
   if (plan.kind === 'repo') return { nameWithOwner: plan.slug };
-  if (plan.kind === 'view') return pullSnapshotFromGitHub(realGh, plan.slug, plan.number, plan.fields);
-  const pulls = runRealGh(realGh, ['api', `repos/${plan.slug}/pulls?state=open&base=${encodeURIComponent(plan.base)}&per_page=${plan.limit}`]);
-  return (pulls || []).slice(0, plan.limit).map((pull) => pullSnapshotFromGitHub(realGh, plan.slug, pull.number, plan.fields));
+  if (plan.kind === 'view') {
+    return fetchPullSnapshot({ api: restApiFor(realGh), repoPath: plan.slug, number: plan.number, fields: plan.fields });
+  }
+  return fetchOpenPullSnapshots({
+    api: restApiFor(realGh),
+    repoPath: plan.slug,
+    base: plan.base,
+    limit: plan.limit,
+    fields: plan.fields,
+  });
 }
 
 function isExecutable(file) {

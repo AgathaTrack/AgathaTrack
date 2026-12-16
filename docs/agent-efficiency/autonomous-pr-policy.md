@@ -256,7 +256,7 @@ Copilot does not start (threads marked `cursor-pr-review`, reported as `reviewer
 
 **Model (Cursor):** [pr-review-cost-efficiency.md](./pr-review-cost-efficiency.md) §Cloud Agent model policy.
 
-`scripts/babysit_pr_reviews.js` (REST + review-thread GraphQL; works with the `repo`-scoped bot token). In Claude Code cloud sessions, where GraphQL is blocked, it and `babysit_sync_base.sh` run unchanged through `scripts/ccr-bin/gh`. That wrapper serves the same thread data from REST and the CCR review-thread route and fails closed. Same exit codes, same gate. Mechanics are in the Claude `babysit` wrapper (`.claude/skills/babysit/SKILL.md` §Babysit scripts).
+`scripts/babysit_pr_reviews.js` (REST + review-thread GraphQL; works with the `repo`-scoped bot token). The babysit scripts read PRs, check runs and statuses through REST only (`scripts/lib/babysit_rest_snapshot_lib.js`), so they need no `scripts/ccr-bin/gh` wrapper. Review threads try GraphQL first. Only the Claude Code refusal of GraphQL switches to the CCR review-thread route joined to REST comments. Any other failure, and any unaccounted comment, exits `1`. Same exit codes, same gate. Mechanics are in the Claude `babysit` wrapper (`.claude/skills/babysit/SKILL.md` §Babysit scripts).
 
 | Command | Use | Exit |
 |---------|-----|------|

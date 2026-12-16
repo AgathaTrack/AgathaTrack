@@ -136,11 +136,8 @@ test('review corrections required after CI is green: lease released, no merge', 
 test('standalone PR head changes after validation: superseded revision, no merge, lease released', () =>
   withFixture({ behind: 0, prs: { 900: pr(900, { body: '' }) } }, (f) => {
     f.writeState((s) => {
-      s.faults.flipHeadOnJson = {
-        fields:
-          'number,baseRefName,headRefName,state,isDraft,headRefOid,mergeable,labels,body,title',
-        sha: 'd'.repeat(40),
-      };
+      // The head moves after the claim, so the recheck (--expect-sha) sees a superseded revision.
+      s.faults.flipHeadAfterClaim = 'd'.repeat(40);
     });
     const r = f.runUniversal(['--merge']);
     assert.equal(r.status, 1, r.stdout);
@@ -188,7 +185,7 @@ test('label read fails during confirmation (authentication): visible failure, no
 test('CI state unreadable after claim (API failure): lease released, no merge', () =>
   withFixture({ behind: 0 }, (f) => {
     f.writeState((s) => {
-      s.faults.failJsonFields = 'number,state,headRefOid,statusCheckRollup';
+      s.faults.failPullReadAfterClaim = true;
     });
     const r = f.runUniversal(['--merge']);
     assert.equal(r.status, 1, r.stdout);
@@ -297,9 +294,14 @@ test('interruption while holding the lease: the trap releases it, and nothing me
       stdout += chunk;
     });
     const exited = new Promise((resolve) => child.on('exit', (code) => resolve(code)));
-    // Wait until the run is inside the CI wait while holding the lease.
+    // Wait until the run is inside the CI wait while holding the lease: a check-runs read after the lease POST.
+    const inCiWaitWithLease = () => {
+      const lines = f.calls();
+      const claim = lines.findIndex((line) => /--method POST .*\/labels/.test(line));
+      return claim >= 0 && lines.slice(claim).some((line) => /check-runs/.test(line)) && stdout.includes('merge-lease confirmed');
+    };
     const deadline = Date.now() + 60000;
-    while (!calls(f, /headRefOid,statusCheckRollup/).length) {
+    while (!inCiWaitWithLease()) {
       assert.ok(Date.now() < deadline, `run never reached the CI wait:\n${stdout}`);
       await new Promise((resolve) => setTimeout(resolve, 100));
     }

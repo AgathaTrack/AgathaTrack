@@ -20,6 +20,10 @@ const {
   parsePrRef,
   readReviewThreadPage,
 } = require('./lib/babysit_pr_reviews_lib');
+const {
+  buildReviewThreadsResponse,
+  isCcrGraphqlRefusal,
+} = require('./lib/babysit_rest_snapshot_lib');
 const { assessCursorReviewStatus } = require('./lib/pr_review_request_lib');
 const { resolveRepository } = require('./lib/execute_plan_project');
 
@@ -97,8 +101,8 @@ function resolvePr(flags) {
   return parsePrRef(flags.pr, owner, repo);
 }
 
-/** All pages; fails closed past the cap. */
-function fetchReviewThreads({ owner, repo, number }) {
+/** GraphQL reviewThreads, all pages; fails closed past the cap. */
+function fetchReviewThreadsGraphql({ owner, repo, number }) {
   const nodes = [];
   let after = null;
   for (let page = 0; page < THREAD_PAGE_CAP; page += 1) {
@@ -112,7 +116,31 @@ function fetchReviewThreads({ owner, repo, number }) {
   throw new Error(`PR #${number} has more than ${THREAD_PAGE_CAP * 100} review threads; inspect the GitHub UI`);
 }
 
-/** REST + reviewThreads GraphQL only: both work with the `repo`-scoped bot token (no `read:org`). */
+/**
+ * Same threads from REST: the CCR review-thread route (resolved state, comment ids) joined to the REST
+ * review comments. Used only where GraphQL is refused (Claude Code cloud sessions).
+ */
+function fetchReviewThreadsCcr({ owner, repo, number }) {
+  const slug = `${owner}/${repo}`;
+  const threads = ghJson(['api', `repos/${slug}/pulls/${number}/ccr/review_threads`]);
+  const comments = ghPaginated(`repos/${slug}/pulls/${number}/comments`);
+  return readReviewThreadPage(buildReviewThreadsResponse({ threads, comments }), number).nodes;
+}
+
+/**
+ * Unresolved-thread source. GraphQL is tried first, everywhere. Only the CCR refusal switches to the
+ * CCR route; any other failure is an error, so a failed read is never taken as "no threads".
+ */
+function fetchReviewThreads(pr) {
+  try {
+    return fetchReviewThreadsGraphql(pr);
+  } catch (error) {
+    if (!isCcrGraphqlRefusal(error.message)) throw error;
+    return fetchReviewThreadsCcr(pr);
+  }
+}
+
+/** REST for every read; GraphQL only for review-thread resolution, with the CCR route where it is refused. */
 function fetchReviewSnapshot(pr, { timedOut = false } = {}) {
   const { owner, repo, number } = pr;
   const repoSlug = `${owner}/${repo}`;
