@@ -143,10 +143,8 @@ class ExperienceShellScaffold extends ConsumerWidget {
             titleSemanticsIdentifier: isRoot
                 ? 'pet_care_compact_section_title'
                 : 'pet_care_compact_detail_title',
-            onBackPressed: () => _onBack(
-              context,
-              careFirstCompactShell: careFirstCompactShell,
-            ),
+            onBackPressed: () =>
+                _onBack(context, careFirstCompactShell: careFirstCompactShell),
           )
         : !showTitle
         ? const SizedBox.shrink()
@@ -212,7 +210,8 @@ class ExperienceShellScaffold extends ConsumerWidget {
                 surfaceTintColor: Colors.transparent,
                 scrolledUnderElevation: 0,
                 elevation: 0,
-                leading: showCompactPetCareTitleCapsule ||
+                leading:
+                    showCompactPetCareTitleCapsule ||
                         (usesCompactShellWithoutHamburger && isRoot)
                     ? null
                     : leadingWidget,
