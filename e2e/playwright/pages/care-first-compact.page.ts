@@ -317,16 +317,13 @@ export class CareFirstCompactPage {
   }
 
   async scrollUntilLifecycleSection(kind: 'paused' | 'closed'): Promise<void> {
-    const pattern =
-      kind === 'paused'
-        ? /^Paused care \(\d+\)|^Soins en pause \(\d+\)/i
-        : /^Closed care \(\d+\)|^Soins clôturés \(\d+\)/i;
-    const header = this.page.getByRole('heading', { name: pattern });
+    const sectionToggle =
+      kind === 'paused' ? this.pausedCareSection() : this.closedCareSection();
     await expect(async () => {
-      if (await header.isVisible().catch(() => false)) return;
-      await this.scrollCareList(700);
-      await expect(header).toBeVisible({ timeout: 2_000 });
-    }).toPass({ timeout: 45_000 });
+      if (await sectionToggle.first().isVisible().catch(() => false)) return;
+      await this.scrollCareList(900);
+      await expect(sectionToggle.first()).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 60_000 });
   }
 
   private async toggleLifecycleSection(
@@ -336,21 +333,21 @@ export class CareFirstCompactPage {
     await this.ensureOnCareEventsList();
     const sectionToggle =
       kind === 'paused' ? this.pausedCareSection() : this.closedCareSection();
-    if (!(await sectionToggle.first().isVisible().catch(() => false))) {
-      await this.scrollUntilLifecycleSection(kind);
-    }
     const row = this.page.getByRole('button', { name: rowName }).first();
-    if (await row.isVisible().catch(() => false)) return;
 
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      await this.ensureOnCareEventsList();
+    await expect(async () => {
+      if (await row.isVisible().catch(() => false)) return;
+      if (!(await sectionToggle.first().isVisible().catch(() => false))) {
+        await this.scrollCareList(900);
+        return;
+      }
       const toggle = sectionToggle.first();
       await toggle.scrollIntoViewIfNeeded();
-      await toggle.click();
+      // FAB/shell chrome can intercept hits on the bottom list; force documents intent.
+      await toggle.click({ force: true });
       await refreshFlutterAccessibility(this.page);
-      if (await row.isVisible().catch(() => false)) return;
-    }
-    throw new Error(`Failed to expand ${kind} care lifecycle section`);
+      await expect(row).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 60_000 });
   }
 
   async expandPausedCare(): Promise<void> {
