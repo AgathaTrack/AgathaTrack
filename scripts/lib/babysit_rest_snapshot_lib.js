@@ -57,15 +57,32 @@ function stateFromRest(pull) {
  * statusCheckRollup items shaped like GraphQL: check runs carry `state` (the conclusion once completed,
  * otherwise PENDING) so isPrCiGreen() reads them the same way; commit statuses are StatusContext.
  */
+/**
+ * Keep only the newest entry per name, as GraphQL's statusCheckRollup does. A re-run or a
+ * superseded run (for example a cancelled run replaced by a successful one) stays in the REST
+ * lists, so counting every entry would report a green check as failing.
+ */
+function newestPerName(items, nameOf) {
+  const byName = new Map();
+  for (const item of items) {
+    const key = nameOf(item);
+    const current = byName.get(key);
+    if (!current || (item.id ?? 0) > (current.id ?? 0)) {
+      byName.set(key, item);
+    }
+  }
+  return [...byName.values()];
+}
+
 function checkRollupFromRest({ checkRuns = [], statuses = [] } = {}) {
-  const runs = checkRuns.map((run) => ({
+  const runs = newestPerName(checkRuns, (run) => run.name).map((run) => ({
     __typename: 'CheckRun',
     name: run.name,
     status: upper(run.status),
     conclusion: upper(run.conclusion),
     state: run.status === 'completed' && run.conclusion ? upper(run.conclusion) : 'PENDING',
   }));
-  const contexts = statuses.map((status) => ({
+  const contexts = newestPerName(statuses, (status) => status.context).map((status) => ({
     __typename: 'StatusContext',
     context: status.context,
     state: upper(status.state),

@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   buildReviewThreadsResponse,
+  checkRollupFromRest,
   collectPages,
   fetchOpenPullCandidates,
   fetchOpenPullListing,
@@ -150,6 +151,27 @@ test('fetchOpenPullCandidates reads check runs only for MERGEABLE PRs', () => {
   assert.ok(Array.isArray(prs[0].statusCheckRollup));
   assert.equal(prs[1].mergeable, 'CONFLICTING');
   assert.equal(prs[1].statusCheckRollup, null, 'non-mergeable PRs carry no rollup');
+});
+
+test('checkRollupFromRest keeps only the newest run per name, as GraphQL does', () => {
+  const rollup = checkRollupFromRest({
+    checkRuns: [
+      { id: 10, name: 'scope-runner', status: 'completed', conclusion: 'cancelled' },
+      { id: 12, name: 'scope-runner', status: 'completed', conclusion: 'success' },
+      { id: 11, name: 'ci', status: 'completed', conclusion: 'failure' },
+    ],
+    statuses: [
+      { id: 1, context: 'legacy', state: 'failure' },
+      { id: 2, context: 'legacy', state: 'success' },
+    ],
+  });
+  const scope = rollup.filter((item) => item.name === 'scope-runner');
+  assert.equal(scope.length, 1, 'one entry per check name');
+  assert.equal(scope[0].state, 'SUCCESS', 'the superseded cancelled run does not count');
+  assert.equal(rollup.find((item) => item.name === 'ci').state, 'FAILURE', 'a newest failure still counts');
+  const legacy = rollup.filter((item) => item.context === 'legacy');
+  assert.equal(legacy.length, 1);
+  assert.equal(legacy[0].state, 'SUCCESS');
 });
 
 test('collectPages stops on a short page and returns keyed and bare lists in order', () => {
