@@ -6,6 +6,18 @@
  * @module scripts/lib/auto_babysit_scope
  */
 
+const AUTO_BABYSIT_LABEL = 'auto-babysit+';
+
+function hasAutoBabysitLabel(pull) {
+  return (pull?.labels || []).some((label) => (typeof label === 'string' ? label : label.name) === AUTO_BABYSIT_LABEL);
+}
+
+function isAutoBabysitTarget(pull) {
+  const headRepo = pull?.head?.repo?.full_name;
+  return hasAutoBabysitLabel(pull) && !pull.draft && pull.base?.ref === 'main'
+    && Boolean(headRepo) && headRepo === pull.base.repo?.full_name;
+}
+
 const PIPELINE_LOGINS = new Set(['pawpet-claude', 'pawpet-bot']);
 
 const REFS_ISSUE_RE = /\b(?:fixes|closes|resolves|refs)\s+#(\d+)\b/gi;
@@ -67,7 +79,7 @@ function trimSummaryLines(summaryLines) {
 }
 
 const FALLBACK_FOOTER =
-  'Engine `progress.babysit-*` on a linked `busy` issue remains the unattended fallback.';
+  'Engine `progress.babysit-*` for PRs labeled `auto-babysit+` on a `busy` issue remains the unattended fallback.';
 const MAX_REASON_LINE_CHARS = 500;
 
 function fitReasonLines(reasons, maxChars) {
@@ -190,37 +202,14 @@ function buildDryRunVisibilityBody({ prNumber, inScope, liveEnabled, reasons, su
   return body;
 }
 
-const ELIGIBILITY_MARKER = 'auto-babysit:eligibility';
-
-/**
- * Lightweight "not launched" comment (GH-04a). One per PR revision and reason: the marker carries both,
- * so the caller can skip the post when an identical one already exists.
- * @param {{ prNumber: number, sha: string, reasonKey: string, reasons: string[] }} params
- */
-function buildEligibilityBody({ prNumber, sha, reasonKey, reasons }) {
-  const shortSha = String(sha || '').slice(0, 12) || 'unknown';
-  return [
-    `<!-- ${ELIGIBILITY_MARKER} sha=${sha || 'unknown'} reasons=${reasonKey} -->`,
-    '**Auto babysit: not launched**',
-    '',
-    `PR #${prNumber} at \`${shortSha}\` has no authorized driver for automatic babysitting.`,
-    '',
-    '**Why:**',
-    ...fitReasonLines(reasons, MAX_COMMENT_CHARS - 1_000),
-    '',
-    'Posted once per revision and reason. A new push, or a different reason, posts again.',
-    '',
-    FALLBACK_FOOTER,
-  ].join('\n');
-}
-
 module.exports = {
   PIPELINE_LOGINS,
   parseLinkedIssueNumbers,
   isPipelineLogin,
   inAutoBabysitR1Scope,
   VISIBILITY_MARKER,
-  ELIGIBILITY_MARKER,
+  AUTO_BABYSIT_LABEL,
+  hasAutoBabysitLabel,
+  isAutoBabysitTarget,
   buildDryRunVisibilityBody,
-  buildEligibilityBody,
 };

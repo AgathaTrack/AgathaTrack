@@ -5,6 +5,7 @@
  * `v2:delivered` markers, and a bounded GitHub search fallback.
  */
 
+const { isAutoBabysitTarget } = require('./auto_babysit_scope');
 const { rest } = require('../../.github/scripts/github-project-lib');
 const { fetchAllPages } = require('../issue_pipeline_v2_comments');
 const { acceptsDeliveryPrLinkage } = require('./deferred_debt_delivery_linkage');
@@ -321,6 +322,7 @@ async function listLinkedPrs({
     prs.push({
       number,
       state: pull.state,
+      autoBabysit: isAutoBabysitTarget(pull),
       merged: Boolean(pull.merged),
       mergedAt: pull.merged_at || null,
       mergeSha: pull.merge_commit_sha || null,
@@ -346,6 +348,7 @@ async function listLinkedPrs({
       prs.push({
         number,
         state: pull.state,
+        autoBabysit: isAutoBabysitTarget(pull),
         merged: Boolean(pull.merged),
         mergedAt: pull.merged_at || null,
         mergeSha: pull.merge_commit_sha || null,

@@ -110,3 +110,24 @@ test('listUnlinkedOpenPipelinePrs skips a failed fetch by default and throws whe
   assert.deepEqual(await listUnlinkedOpenPipelinePrs(args), []);
   await assert.rejects(listUnlinkedOpenPipelinePrs({ ...args, strict: true }), /unlinked-pr-lookup-failed: PR #88: boom/);
 });
+
+test('auto-babysit fallback finds only labeled unlinked PRs into main', async () => {
+  const repository = { full_name: 'o/r' };
+  const pulls = await listUnlinkedOpenPipelinePrs({
+    owner: 'o',
+    repo: 'r',
+    issueNumber: 7,
+    token: 't',
+    comments: [{ body: 'Spin-offs https://github.com/o/r/pull/88 and https://github.com/o/r/pull/89' }],
+    timeline: [],
+    autoBabysitOnly: true,
+    restFn: async (_method, path) => ({
+      state: 'open',
+      user: { login: 'pawpet-bot' },
+      head: { repo: repository },
+      base: { ref: 'main', repo: repository },
+      labels: path.endsWith('/88') ? [{ name: 'auto-babysit+' }] : [],
+    }),
+  });
+  assert.deepEqual(pulls.map((pr) => pr.number), [88]);
+});

@@ -8,7 +8,7 @@
  * It never runs the universal babysit loop on its own. That loop runs only when `diagnostic_dry_run` is requested
  * explicitly. Every decision is one structured log line (`auto_babysit_outcome`) with the outcome:
  *   eligible          authorized, launched one babysit (`dispatched: true`)
- *   ineligible        no launch; reasons are posted once per PR revision and reason
+ *   ineligible        no launch; reasons are logged
  *   active_driver     an existing driver owns the PR (busy issue, execute-plan programme, fresh run marker)
  *   ownership_wait    a fresh `/ship-issue` lease owns the linked issue
  *   merge_lease_wait  informational: another PR holds merge-lease; this job never rebases
@@ -24,14 +24,14 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { createHash, randomBytes } = require('node:crypto');
+const { randomBytes } = require('node:crypto');
 const { parseRepo, rest, setLabels } = require('./github-project-lib');
 const {
   inAutoBabysitR1Scope,
   parseLinkedIssueNumbers,
   buildDryRunVisibilityBody,
-  buildEligibilityBody,
-  ELIGIBILITY_MARKER,
+  hasAutoBabysitLabel,
+  isAutoBabysitTarget,
 } = require('../../scripts/lib/auto_babysit_scope');
 const { fetchAllPages } = require('../../scripts/issue_pipeline_v2_comments');
 const { listLinkedPrs } = require('../../scripts/lib/list_linked_prs');
@@ -160,23 +160,6 @@ function findExistingOwner({ pull, issue, comments, now }) {
   return null;
 }
 
-function reasonKey(reasons) {
-  return createHash('sha256').update(reasons.join('\n')).digest('hex').slice(0, 12);
-}
-
-/** Post the "not launched" comment unless this revision and reason already have one. */
-async function postEligibilityOnce({ api, prNumber, sha, reasons }) {
-  const shaKey = sha || 'unknown';
-  const key = reasonKey(reasons);
-  const marker = `<!-- ${ELIGIBILITY_MARKER} sha=${shaKey} reasons=${key} -->`;
-  const comments = await api.listComments(prNumber);
-  if (comments.some((comment) => String(comment.body || '').includes(marker))) {
-    return 'deduped';
-  }
-  await api.createComment(prNumber, buildEligibilityBody({ prNumber, sha: shaKey, reasonKey: key, reasons }));
-  return 'posted';
-}
-
 async function dispatchLiveBabysit({ api, owner, repo, issueNumber, config, token, launchAgent }) {
   const capable = launchableAgents(config, 'PR').filter((id) => resolveAgent(config, id)?.runner === 'claude');
   if (!capable.length) {
@@ -262,10 +245,17 @@ async function runAutoBabysit({
     return emit(outcome, { reason: lifecycle.reason, expectedSha });
   }
 
+  if (!diagnostic && !hasAutoBabysitLabel(pull)) {
+    return emit('ineligible', { reasons: ['PR does not have the auto-babysit+ label.'] });
+  }
   if (isForkPull(pull, repoFullName)) {
-    const reasons = ['Fork PRs are out of scope for automatic babysitting.'];
-    const comment = await postEligibilityOnce({ api, prNumber, sha, reasons });
-    return emit('ineligible', { reasons, comment });
+    return emit('ineligible', { reasons: ['Fork PRs are out of scope for automatic babysitting.'] });
+  }
+  if (!diagnostic && !isAutoBabysitTarget(pull)) {
+    return emit('ineligible', { reasons: ['Automatic babysitting requires a ready PR into main.'] });
+  }
+  if (!diagnostic && !liveEnabled) {
+    return emit('ineligible', { reasons: ['`AUTO_BABYSIT_LIVE` is not `on`.'] });
   }
 
   const author = pull.user?.login;
@@ -300,8 +290,7 @@ async function runAutoBabysit({
   }
 
   if (reasons.length) {
-    const comment = await postEligibilityOnce({ api, prNumber, sha, reasons });
-    return emit('ineligible', { reasons, comment });
+    return emit('ineligible', { reasons });
   }
 
   const issueNumber = issueNumbers[0];
@@ -326,6 +315,13 @@ async function runAutoBabysit({
   }
   if (latest.head?.sha !== sha) {
     return emit('superseded_revision', { liveSha: latest.head?.sha || null, reason: 'head moved before launch' });
+  }
+  if (!isAutoBabysitTarget(latest)) {
+    return emit('ineligible', { reasons: ['PR is no longer a labeled, ready PR into main.'] });
+  }
+  const latestLinks = parseLinkedIssueNumbers(`${latest.title || ''}\n${latest.body || ''}`);
+  if (latestLinks.length !== 1 || latestLinks[0] !== issueNumber) {
+    return emit('ineligible', { reasons: ['PR issue linkage changed before launch.'] });
   }
   // Re-check ownership on fresh issue state immediately before launching. This narrows the window in
   // which another path (issue pipeline, manual handoff) can claim the issue; it is not an atomic claim.
@@ -403,6 +399,5 @@ module.exports = {
   createGitHubApi,
   dryRunArgs,
   parseBabysitOutcome,
-  postEligibilityOnce,
   RUN_MARKER_FRESH_MS,
 };

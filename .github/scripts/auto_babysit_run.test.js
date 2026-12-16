@@ -16,7 +16,7 @@ const {
   RUN_MARKER_FRESH_MS,
 } = require('./auto_babysit_run');
 const { loadConfig } = require('../../scripts/issue_pipeline_v2_config');
-const { ELIGIBILITY_MARKER, VISIBILITY_MARKER } = require('../../scripts/lib/auto_babysit_scope');
+const { AUTO_BABYSIT_LABEL, VISIBILITY_MARKER } = require('../../scripts/lib/auto_babysit_scope');
 
 const REPO = 'AgathaTrack/AgathaTrack';
 const PR = 2900;
@@ -33,6 +33,7 @@ function pullFixture(over = {}) {
     merged: false,
     merged_at: null,
     draft: false,
+    labels: [{ name: AUTO_BABYSIT_LABEL }],
     title: 'feat: example change',
     body: `Summary\n\nRefs #${ISSUE}`,
     user: { login: 'pawpet-claude' },
@@ -172,16 +173,15 @@ function run({ api, h, event = pullRequestEvent(), env: envOver = env(), now = N
   });
 }
 
-test('1. PR without an eligible linked issue: no automatic dry-run, only a deduplicated eligibility note', async () => {
+test('1. Labeled PR without an eligible linked issue: reason is logged without a comment', async () => {
   const api = makeApi({ pulls: [pullFixture({ body: 'No issue reference here.' })] });
   const h = harness();
   const record = await run({ api, h });
   assert.equal(record.outcome, 'ineligible');
   assert.equal(h.dryRuns.length, 0, 'universal babysit must not run automatically');
   assert.equal(h.launched.length, 0);
-  assert.equal(api.created.length, 1);
-  assert.match(api.created[0].body, new RegExp(ELIGIBILITY_MARKER));
-  assert.match(api.created[0].body, /No single `Refs #n`/);
+  assert.equal(api.created.length, 0);
+  assert.match(record.reasons.join(' '), /No single `Refs #n`/);
   assert.equal(api.calls.some(([name]) => name === 'getIssue'), false, 'no issue lookup without a linked issue');
 });
 
@@ -328,7 +328,7 @@ test('12. Unexpected API failure is a visible error, never a silent success', as
 });
 
 test('13. Explicitly requested dry-run is still available and posts its visibility report', async () => {
-  const api = makeApi({ pulls: [pullFixture({ body: 'No issue here.' })] });
+  const api = makeApi({ pulls: [pullFixture({ body: 'No issue here.', labels: [] })] });
   const h = harness();
   const record = await run({ api, h, event: dispatchEvent({ diagnostic: 'true' }) });
   assert.equal(record.outcome, 'dry_run');
@@ -349,13 +349,21 @@ test('14. Merge-ready-only request grants no merge authority: launch purpose is 
   assert.equal(dryRunArgs(PR).includes('--merge'), false);
 });
 
-test('Identical eligibility note is not posted again for the same revision and reason', async () => {
-  const pull = pullFixture({ body: 'No issue here.' });
-  const api = makeApi({ pulls: [pull, pull] });
+test('Unlabeled PRs skip issue lookups and comment I/O', async () => {
+  const api = makeApi({ pulls: [pullFixture({ labels: [] })] });
   const h = harness();
-  await run({ api, h, event: pullRequestEvent(pull) });
-  await run({ api, h, event: pullRequestEvent(pull) });
-  assert.equal(api.created.length, 1, 'second evaluation of the same sha and reason must be silent');
+  assert.equal((await run({ api, h })).outcome, 'ineligible');
+  assert.deepEqual(api.calls, [['getPull', PR]]);
+  assert.equal(h.launched.length, 0);
+});
+
+test('Label removal during evaluation cancels the launch before any writes', async () => {
+  const api = makeApi({ pulls: [pullFixture(), pullFixture({ labels: [] })] });
+  const h = harness();
+  assert.equal((await run({ api, h })).outcome, 'ineligible');
+  assert.equal(api.created.length, 0);
+  assert.equal(api.labelCalls.length, 0);
+  assert.equal(h.launched.length, 0);
 });
 
 test('Out-of-scope or disabled live flag: no launch, reason logged', async () => {
