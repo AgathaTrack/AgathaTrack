@@ -314,6 +314,16 @@ export class CareFirstCompactPage {
     }).toPass({ timeout: 45_000 });
   }
 
+  private lifecycleToggle(kind: 'paused' | 'closed') {
+    const key =
+      kind === 'paused'
+        ? 'global_events_paused_care_toggle'
+        : 'global_events_closed_care_toggle';
+    return this.page
+      .locator(`[key="${key}"]`)
+      .or(kind === 'paused' ? this.pausedCareSection() : this.closedCareSection());
+  }
+
   private async toggleLifecycleSection(
     kind: 'paused' | 'closed',
     rowName: RegExp,
@@ -324,6 +334,7 @@ export class CareFirstCompactPage {
         ? /^Paused care \(\d+\)|^Soins en pause \(\d+\)/i
         : /^Closed care \(\d+\)|^Soins clôturés \(\d+\)/i;
     const header = this.page.getByRole('heading', { name: headingPattern });
+    const toggle = this.lifecycleToggle(kind);
     if (!(await header.isVisible().catch(() => false))) {
       await this.scrollUntilLifecycleSection(kind);
     }
@@ -332,8 +343,10 @@ export class CareFirstCompactPage {
 
     for (let attempt = 0; attempt < 3; attempt += 1) {
       await this.ensureOnCareEventsList();
-      await header.scrollIntoViewIfNeeded();
-      await header.click({ position: { x: 8, y: 12 } });
+      await toggle.scrollIntoViewIfNeeded();
+      // Extended Add care FAB (02D) overlaps the list foot; nudge up before tap.
+      await this.scrollCareList(-96);
+      await toggle.click();
       await refreshFlutterAccessibility(this.page);
       if (await row.isVisible().catch(() => false)) return;
     }
