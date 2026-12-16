@@ -357,6 +357,7 @@ function evaluateDeliveryEligibility(input) {
         comments: input.comments,
         engineLogins: input.engineLogins,
         mergedAt: input.pull.merged_at || input.mergedAt,
+        pullNumber: input.pull.number,
         issueNumber: input.issueNumber,
         labels: input.labels,
         ownerAssignee: input.ownerAssignee,

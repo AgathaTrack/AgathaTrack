@@ -457,6 +457,7 @@ async function launchIssue({
 
 module.exports = {
   parseLaunchComment,
+  newestDeliveredCommentAt,
   METHODS,
   CLOSEOUT_PROMPT,
   RESUME_DELIVERY_NOTE,
