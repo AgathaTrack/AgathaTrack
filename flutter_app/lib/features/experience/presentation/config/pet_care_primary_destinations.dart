@@ -88,6 +88,25 @@ class PetCarePrimaryDestinations {
     return routes.contains(path);
   }
 
+  /// Localized bottom-nav label for an exact primary root path.
+  static String? sectionRootTitleForLocation(
+    String path, {
+    required bool careFirstCompact,
+    required AppLocalizations l,
+  }) {
+    if (!isPrimarySectionRoot(path, careFirstCompact: careFirstCompact)) {
+      return null;
+    }
+    for (final destination in destinations(
+      careFirstCompact: careFirstCompact,
+    )) {
+      if (destination.route == path) {
+        return destination.labelBuilder(l);
+      }
+    }
+    return null;
+  }
+
   static int indexFor(
     String path, {
     bool careFirstCompact = false,

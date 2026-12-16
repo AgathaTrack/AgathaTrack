@@ -20,6 +20,7 @@ class ExperienceInviteScreen extends ConsumerWidget {
     return ExperienceShellScaffold(
       experience: experience,
       currentLocation: path,
+      screenTitle: l.invite,
       child: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
