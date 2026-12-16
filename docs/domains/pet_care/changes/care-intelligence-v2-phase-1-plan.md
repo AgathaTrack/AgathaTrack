@@ -14,8 +14,9 @@ tags: [pet_care, care_intelligence, notifications, plan, audit]
 
 **Status:** in delivery (01A merged; 01B and 01C slice 1 merged), **revision 2 + final-review addendum** (2026-12-14). The audit, architecture and decomposition
 (1 umbrella, 2 hotfixes, 10 issues) are **approved at planning level**. §13 lists corrections that **override** §5–§10
-wherever they conflict; each issue spec must carry its §13 rows before it becomes Ready. No runtime code, GitHub issues or canonical
-docs have been changed.
+wherever they conflict; each issue spec must carry its §13 rows before it becomes Ready. As of the 2026-12-14 snapshot below, no runtime
+code, GitHub issues or canonical docs had changed. Since then 01A (#3037, #3054) has merged with canonical scaffolding and DATA_MAP rows, and
+01B (#3097) and 01C slice 1 (#3093) have merged with runtime changes.
 **Input:** the "Phase 1 — Care Intelligence audit and consolidation" spec (shared in chat on 2026-12-14). Called **the spec** below.
 **Checked against:** `main` at `2894589` (2026-12-14).
 **Canonical docs this folds into:** [care-intelligence.md](../features/care-intelligence.md) (main doc) and
