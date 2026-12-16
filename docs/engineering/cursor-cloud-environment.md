@@ -87,6 +87,7 @@ The list lives in `scripts/lib/env_proxy_agent_clis.js` (also referenced by that
 | `scripts/pipeline_claude_prepare.js` | `issue_pipeline_v2_comments` → `github-project-lib` / `fetch` | GitHub Actions (`pipeline-claude-run.yml`) | **actions-only** |
 | `scripts/pipeline_claude_verify.js` | `github-project-lib` | GitHub Actions | **actions-only** |
 | `scripts/cursor_composer_pin_launch_probe.js` | `launch-cursor-agent` → Cursor API | GitHub Actions (`wp11-owner-probe` `mode=pin-probe`) | **actions-only** |
+| `scripts/pipeline_babysit_wait.js` | `arm`: `gh` subprocess only; `watch`: `execute_plan_github` / `fetch` (Cursor API) | agents (`arm`, delivery worker dispatch); GitHub Actions (`watch`, `pipeline-babysit-wait.yml`) | **mixed**: `arm` needs no direct `fetch` (`gh` proxy only); `watch` is **actions-only** (no sandbox re-exec) |
 
 `scripts/ci/*` and `.github/scripts/*` are **actions-only** as well: they run in GitHub Actions, which has no egress proxy, so they need no `reexecWithEnvProxy`.
 

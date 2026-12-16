@@ -123,6 +123,7 @@ Applies to `/babysit`, `/babysit-plus` and `/babysit-uat`. **Copilot** is the pr
 
 1. Confirm session model is **`composer-2.5`** before this step (see §Model). During an active execute-plan (any schema), never switch model or spawn a fresh agent for this step; v2 workers never merge — the driver arms auto-merge.
 2. If `isDraft`: `gh pr ready <url>` (or equivalent).
+   For an engine-owned single-PR Cursor delivery in the [Actions wait pilot](../../../docs/agent-efficiency/pr-review-cost-efficiency.md#actions-wait-pilot), try the handoff below on the initial head before the first wait. On a workflow follow-up, triage the reported event or run the final gates before arming another wait.
 3. **Wait for reviews, then collect** (mandatory — do not hand-roll `gh api` calls):
    ```bash
    node scripts/babysit_pr_reviews.js wait --pr <url>
@@ -194,10 +195,14 @@ Follow `autonomous-pr-policy.md` §**CI retry budget** (red-push streak, same si
 **Push batching (Actions cost):** Accumulate fixes locally until `./scripts/pre-push-changed.sh` is green, then **one push** per logical batch — do not push after every single-file triage fix. Re-run pre-push after the batch, not after each file.
 
 1. **Before watching CI:** `./scripts/babysit_sync_base.sh --pr <url> --check` — `--push` only per policy §0–§5 exceptions (not merely because exit `1`). Do not `--push` when the head is `cursor/*-integration-*`.
-2. Push the accumulated fix batch, then watch until required checks finish: `gh pr checks <url> --watch`. Pending or in progress means this step is not done. A one-shot `gh pr checks` or a fixed `sleep` does not finish it.
+2. Push the accumulated fix batch, then watch until required checks finish: `gh pr checks <url> --watch`. Pending or in progress means this step is not done. A one-shot `gh pr checks` or a fixed `sleep` does not finish it. In the Actions wait pilot, use the handoff below for the newly pushed head.
 3. **After every push**, `node scripts/babysit_pr_reviews.js wait --pr <url>` — new threads (human, re-requested Copilot) go back through §2–§4 in the same batch as CI fixes. CI green alone never ends the loop.
 4. Before counting unrelated failures, `--check` only; `--push` when behind **only** if the red CI is attributable to being behind the base (policy §0–§5 exceptions), except an integration head.
 5. Exhaust policy streak budget → halt; comment on PR + control issue (`**Needs you:**` or `/e2e-debug` handoff).
+
+#### Actions wait handoff (pilot)
+
+On the selected engine-owned single PR, run `node scripts/pipeline_babysit_wait.js arm --pr <number> --issue <number> --head <full-sha>` from the delivery worker. On a confirmed `armed: true` response, cancel this worker's overlapping Cursor CI, review and timer watches for this PR and end the current turn. Keep the delivery claim and reply with the Actions run link. A red check, a triage-ready finding, or a head ready for the normal merge gates resumes the same Cursor worker. On a rejected or unconfirmed dispatch, continue the normal wait in this session. A workflow follow-up applies the normal review, pre-push, SHA-pinned merge and closeout steps.
 
 ### 6. Exit checklist
 

@@ -113,6 +113,12 @@ Automated **implementation** launches (pipeline v2 `cursor-a`, execute-plan work
 
 ---
 
+## Actions wait pilot
+
+Set the repo Actions variable `PIPELINE_BABYSIT_WAIT_PR` to the number of one ready, engine-owned `Method: PR` Cursor delivery. The worker arms `Pipeline Babysit Wait` for the current full head SHA and parks its own subscriptions after GitHub confirms the run ID. The workflow checks the live PR, issue stage and worker authority from `main`. Pending checks and reviews only use Actions reads. A triage-ready finding, red check, or green CI with completed review can resume the same worker. An engine-authored receipt prevents duplicate delivery for the same head and evidence. A failed or ambiguous Cursor follow-up stays reserved for diagnosis instead of retrying automatically.
+
+The worker still applies the existing review, merge lease, final SHA recheck, squash merge and closeout. A moved head, unavailable worker, or a 45-minute timeout uses the ordinary delivery recovery path. Check the Actions result before manually resuming a pilot run. Unset the variable to disable new pilot waits.
+
 ## Session lifetime (#2905)
 
 One table for when a Cloud Agent session ends. Token counts are advisory; exit decisions use checkpoints the runner can observe. Cursor and Claude wrappers follow the same rows.
@@ -128,6 +134,7 @@ One table for when a Cloud Agent session ends. Token counts are advisory; exit d
 | Standalone `babysit-plus` | Authorized merge and close-out complete | — | End after close-out |
 | Standalone `babysit-uat` | Post-merge UAT watch finished | — | Keeps its required post-merge watch |
 | Babysit family, work remains | Rotate only at a resumable checkpoint: durable record of PR, head SHA, outstanding checks/reviews, next action, and a confirmed driver or the engine fallback | Named driver / engine fallback | A timer or pending CI alone is a continuation signal, not an exit |
+| Actions wait pilot | Workflow run ID confirmed for the current PR head | Same delivery worker on an actionable result | Cancel overlapping subscriptions for that PR and park the turn |
 
 Wire: PIPE-V2-D-SHIP-004 (amended). Lease grammar and retirement: `github-issue-workflow-behaviour.md` §Ship lease. Manual idle archive: `github-issue-workflow-operations.md`.
 
