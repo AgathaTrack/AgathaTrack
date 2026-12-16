@@ -28,11 +28,23 @@ export class HealthDashboardPage {
 
   /** Pet Care `/pc/events` global list (phase 14+) — filter bar + EventListCard rows. */
   private guardianGlobalEventsLoadedLocator() {
+    return this.compactCareEventsLoadedLocator().or(
+      this.page
+        .getByRole('button', { name: /Add an event|Ajouter un événement/i })
+        .or(this.page.getByText(/^All Actions$|^Tous les soins$/i))
+        .or(this.page.getByText(/Due and Overdue|À faire et en retard/i))
+        .or(this.page.getByText(/No entries yet|Aucun événement/i)),
+    );
+  }
+
+  /** Compact Care-first `/pc/events` (flag on, under 600px) — scope bar + extended Add care FAB. */
+  private compactCareEventsLoadedLocator() {
     return this.page
-      .getByRole('button', { name: /Add an event|Ajouter un événement/i })
-      .or(this.page.getByText(/^All Actions$|^Tous les soins$/i))
-      .or(this.page.getByText(/Due and Overdue|À faire et en retard/i))
-      .or(this.page.getByText(/No entries yet|Aucun événement/i));
+      .locator('[key="care_compact_add_care_fab"]')
+      .or(this.page.getByRole('button', { name: /Add care|Ajouter un soin/i }))
+      .or(this.page.getByRole('checkbox', { name: /^All$|^Tous$/i }))
+      .or(this.page.getByRole('button', { name: /^Filters$|^Filtres$/i }))
+      .or(this.page.getByRole('heading', { name: /^Today$|^Aujourd'hui$/i }));
   }
 
   /** EventListCard semantics include type in the label (`name, Medication, date`). */
@@ -74,7 +86,8 @@ export class HealthDashboardPage {
         .or(this.guardianGlobalEventsEntryLocator())
         .or(this.page.locator('[flt-semantics-identifier="care_list_today"]'))
         .or(this.page.locator('[flt-semantics-identifier="care_list_nothing_today"]'))
-        .or(this.page.getByText(/Mark as done|Marquer comme fait/i))
+        .or(this.page.getByText(/Mark as done|Marquer comme fait|Marquer .+ comme fait/i))
+        .or(this.compactCareEventsLoadedLocator())
         .or(this.page.getByRole('button', { name: /retry|try again|réessayer/i }))
         .or(this.page.getByText(/Error loading entries|Error loading pets/i))
         .first()
@@ -93,6 +106,7 @@ export class HealthDashboardPage {
         .or(this.page.getByText(/Due and Overdue|À faire et en retard/i))
         .or(this.emptyStateLocator())
         .or(this.guardianGlobalEventsLoadedLocator())
+        .or(this.compactCareEventsLoadedLocator())
         .first();
       await expect(marker).toBeVisible();
     }).toPass({ timeout: 30_000 });
