@@ -1,6 +1,6 @@
 'use strict';
 
-const { graphql } = require('../.github/scripts/github-project-lib');
+const { graphql, rest } = require('../.github/scripts/github-project-lib');
 
 /**
  * Body edit history. REST and the issue timeline record no body edits, so the editor of the last
@@ -60,24 +60,27 @@ async function fetchCommentEditor({ nodeId, token, graphqlFn = graphql }) {
   return node?.lastEditedAt ? node.editor?.login || null : null;
 }
 
-/** Open issues that block `issueNumber` (GitHub issue dependencies). */
-async function fetchIssueBlockedBy({ owner, repo, issueNumber, token, graphqlFn = graphql }) {
+const BLOCKED_BY_MAX = 1000;
+
+/**
+ * Open issues that block `issueNumber` (GitHub issue dependencies), read over REST so Claude Code
+ * cloud sessions can reach it. Every page is read; more than BLOCKED_BY_MAX blockers fails closed.
+ * Exactly BLOCKED_BY_MAX is valid: the page after a full one is read, and an empty page ends the list.
+ */
+async function fetchIssueBlockedBy({ owner, repo, issueNumber, token, restFn = rest }) {
   try {
-    const data = await graphqlFn(
-      token,
-      `query($owner: String!, $repo: String!, $number: Int!) {
-        repository(owner: $owner, name: $repo) {
-          issue(number: $number) {
-            blockedBy(first: 50) {
-              nodes { number state }
-            }
-          }
-        }
-      }`,
-      { owner, repo, number: Number(issueNumber) },
-    );
-    const nodes = data?.repository?.issue?.blockedBy?.nodes || [];
-    const open = nodes.filter((node) => String(node.state || '').toUpperCase() === 'OPEN').map((node) => node.number);
+    const base = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${Number(issueNumber)}`;
+    const blockers = [];
+    for (let page = 1; ; page += 1) {
+      const batch = await restFn('GET', `${base}/dependencies/blocked_by?per_page=100&page=${page}`, token);
+      if (!Array.isArray(batch)) throw new Error(`blocked_by did not return an array for issue #${issueNumber}`);
+      blockers.push(...batch);
+      if (blockers.length > BLOCKED_BY_MAX) {
+        throw new Error(`issue #${issueNumber} has more than ${BLOCKED_BY_MAX} blocking issues`);
+      }
+      if (batch.length < 100) break;
+    }
+    const open = blockers.filter((b) => String(b.state || '').toLowerCase() === 'open').map((b) => b.number);
     return { open, error: null };
   } catch (error) {
     return { open: null, error: String(error?.message ?? error) };

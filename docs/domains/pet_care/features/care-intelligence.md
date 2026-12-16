@@ -5,7 +5,7 @@ audience: both
 domain: pet_care
 feature_id: care_intelligence
 status: active
-last_updated: 2026-12-15
+last_updated: 2026-12-16
 related_prs: [1875, 1888, 1889]
 ---
 
@@ -278,6 +278,7 @@ Benchmark curation, evidence traces, and production safeguard persistence must a
 - Complete D3 progressive capture widgets in pet profile weight flow before full Phase E persistence.
 - `CareSafeguard` table + guardian-facing promotion from internal evaluate endpoint after D5b.
 - Second signal family implementation (activity-first candidate) after weight-only evaluation.
+- Care Intelligence V2 Phase 1 (#3019): child issues 01B–01J are in delivery. The planned requirements are listed in § Requirements; the plan of record is in § Care Intelligence V2 Phase 1.
 
 ## Agatha care journey — delivery record
 
@@ -469,7 +470,7 @@ See [care-item-evolution.md](./care-item-evolution.md). DATA_MAP updated in rele
 
 ## Care Intelligence V2 Phase 1 (planned — #3022 / #3019)
 
-**Status:** architecture and inventory in delivery on #3022; **no runtime behaviour change** until later child issues. Programme plan of record: [care-intelligence-v2-phase-1-plan.md](../changes/care-intelligence-v2-phase-1-plan.md) (imported on `main` in 01A).
+**Status:** in delivery. The 01A rule registry, contracts and decisions are in place and change no runtime behaviour; the child issues under #3019 are in delivery. Plan of record and delivery progress: [care-intelligence-v2-phase-1-plan.md](../changes/care-intelligence-v2-phase-1-plan.md).
 
 ### Rule inventory (code, not yet wired)
 

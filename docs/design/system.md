@@ -571,14 +571,14 @@ destinations share the same information architecture at every breakpoint:
 
 | Width | Chrome |
 |---|---|
-| &lt;600px (compact) | Light app bar (`color-bg-primary`) + **labelled** bottom navigation (`navLabelShort` l10n) |
+| &lt;600px (compact) | Light app bar (`color-bg-primary`) + **wide title capsule** (mark or back inside outlined pill, destination title, trailing actions outside) + **labelled** bottom navigation (`navLabelShort` l10n) |
 | 600–839px (medium) | Light content chrome + **labelled** navigation rail (`pet_care_navigation_rail.dart`) |
 | ≥840px (expanded) | Light content chrome + **labelled** sidebar (`pet_care_navigation_sidebar.dart`) |
 
 | Property | Rule |
 |---|---|
-| Primary roots | `/pc/home`, `/pc/pets`, `/pc/events`, `/pc/people`, `/account` — **no Back** |
-| Sub-screens | Back (or Close) + left-aligned title; notification bell persists |
+| Primary roots | Flag off: `/pc/home`, `/pc/pets`, `/pc/events`, `/pc/people`, `/account`. Care-first compact: `/pc/events`, `/pc/away`, `/pc/people`, `/account`. Capsule shows mark + tab label (not route-specific flow titles). **No Back** on roots. |
+| Sub-screens | Back inside capsule leading well (48×48) + title; contextual actions then 48px notification bell |
 | Plum | Selection/accent on nav indicators — not full-height chrome fill |
 | Trailing | 48px notification bell on every shell surface |
 

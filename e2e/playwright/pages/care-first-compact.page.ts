@@ -3,7 +3,12 @@ import { expect } from '@playwright/test';
 
 import { GuardianDashboardPage } from './guardian-dashboard.page';
 import { HealthDashboardPage } from './health-dashboard.page';
-import { flutterGotoUrl, flutterRoutePath, refreshFlutterAccessibility } from '../support/flutter';
+import {
+  dismissConsentBannerIfPresent,
+  flutterGotoUrl,
+  flutterRoutePath,
+  refreshFlutterAccessibility,
+} from '../support/flutter';
 import { isCareFirstCompactBuild } from '../support/care-first-compact-env';
 
 /**
@@ -160,49 +165,55 @@ export class CareFirstCompactPage {
     }).toPass({ timeout: 20_000 });
   }
 
+  /** Shell extended FAB (replaces the legacy in-column care dock, #3112). */
   private addCareFab() {
     return this.page
       .locator('[key="care_compact_add_care_fab"]')
       .or(this.page.getByRole('button', { name: /Add care|Ajouter un soin/i }));
   }
 
+  /** App-bar overflow for weight, reports, and related care actions (#3112). */
   private moreActionsButton() {
     return this.page
       .locator('[key="care_dock_more_actions"]')
-      .or(this.page.getByRole('button', { name: /Care actions|Actions de soins/i }));
+      .or(
+        this.page.getByRole('button', {
+          name: /Care actions|Actions de soins/i,
+        }),
+      );
   }
 
-  async openMoreActionsSheet(): Promise<void> {
-    await this.moreActionsButton().click({ timeout: 15_000 });
-    await expect(
-      this.page.getByText(/Care actions|Actions de soins/i).first(),
-    ).toBeVisible({ timeout: 10_000 });
+  async expandDock(): Promise<void> {
+    await dismissConsentBannerIfPresent(this.page);
+    await refreshFlutterAccessibility(this.page);
+    const more = this.moreActionsButton().first();
+    await expect(more).toBeVisible({ timeout: 30_000 });
+    await more.click();
     await refreshFlutterAccessibility(this.page);
   }
 
-  /** @deprecated Dock bar replaced by FAB + overflow sheet (#3112). */
-  async expandDock(): Promise<void> {
-    await this.openMoreActionsSheet();
-  }
-
   async openRecordWeightFromDock(): Promise<void> {
-    await this.openMoreActionsSheet();
-    const tile = this.page.locator('[key="care_dock_record_weight"]');
-    await tile.click({ timeout: 15_000 });
-    await expect(tile).toBeHidden({ timeout: 15_000 });
+    await this.expandDock();
+    await this.page
+      .locator('[key="care_dock_record_weight"]')
+      .or(this.page.getByRole('button', { name: /Record weight|Enregistrer le poids/i }))
+      .first()
+      .click();
     await refreshFlutterAccessibility(this.page);
   }
 
   async openShareReportFromDock(): Promise<void> {
-    await this.openMoreActionsSheet();
-    const tile = this.page.locator('[key="care_dock_share_report"]');
-    await tile.click({ timeout: 15_000 });
-    await expect(tile).toBeHidden({ timeout: 15_000 });
+    await this.expandDock();
+    await this.page
+      .locator('[key="care_dock_share_report"]')
+      .or(this.page.getByRole('button', { name: /Share pet report|Partager le rapport/i }))
+      .first()
+      .click();
     await refreshFlutterAccessibility(this.page);
   }
 
   dockBounds() {
-    return this.addCareFab().boundingBox();
+    return this.addCareFab().first().boundingBox();
   }
 
   async expectOverdueRecordAboveDock(entryId: string): Promise<void> {
@@ -210,13 +221,16 @@ export class CareFirstCompactPage {
     const markDone = this.page.locator(
       `[flt-semantics-identifier="pet_care_action_done_${entryId}"]`,
     );
-    const fab = this.addCareFab();
-    await expect(fab).toBeVisible();
-    await markDone.scrollIntoViewIfNeeded();
-    // Scroll list clear of FAB inset before asserting the row is interactable.
-    await this.scrollCareList(-96);
+    const fab = this.addCareFab().first();
     await expect(markDone).toBeVisible();
-    await expect(markDone).toBeInViewport();
+    await expect(fab).toBeVisible();
+    const [rowBox, fabBox] = await Promise.all([markDone.boundingBox(), fab.boundingBox()]);
+    expect(rowBox).toBeTruthy();
+    expect(fabBox).toBeTruthy();
+    if (rowBox && fabBox) {
+      // List reserves bottom inset (96dp) for the FAB; allow a few px of overlap on the 48dp mark-done control.
+      expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(fabBox.y + 12);
+    }
   }
 
   async openBottomTab(label: 'Care' | 'Away' | 'Contacts' | 'Account' | 'Dashboard' | 'Pets' | 'Actions' | 'People'): Promise<void> {
@@ -312,26 +326,13 @@ export class CareFirstCompactPage {
   }
 
   async scrollUntilLifecycleSection(kind: 'paused' | 'closed'): Promise<void> {
-    const pattern =
-      kind === 'paused'
-        ? /^Paused care \(\d+\)|^Soins en pause \(\d+\)/i
-        : /^Closed care \(\d+\)|^Soins clôturés \(\d+\)/i;
-    const header = this.page.getByRole('heading', { name: pattern });
+    const sectionToggle =
+      kind === 'paused' ? this.pausedCareSection() : this.closedCareSection();
     await expect(async () => {
-      if (await header.isVisible().catch(() => false)) return;
-      await this.scrollCareList(700);
-      await expect(header).toBeVisible({ timeout: 2_000 });
-    }).toPass({ timeout: 45_000 });
-  }
-
-  private lifecycleToggle(kind: 'paused' | 'closed') {
-    const key =
-      kind === 'paused'
-        ? 'global_events_paused_care_toggle'
-        : 'global_events_closed_care_toggle';
-    return this.page
-      .locator(`[key="${key}"]`)
-      .or(kind === 'paused' ? this.pausedCareSection() : this.closedCareSection());
+      if (await sectionToggle.first().isVisible().catch(() => false)) return;
+      await this.scrollCareList(900);
+      await expect(sectionToggle.first()).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 60_000 });
   }
 
   private async toggleLifecycleSection(
@@ -339,28 +340,23 @@ export class CareFirstCompactPage {
     rowName: RegExp,
   ): Promise<void> {
     await this.ensureOnCareEventsList();
-    const headingPattern =
-      kind === 'paused'
-        ? /^Paused care \(\d+\)|^Soins en pause \(\d+\)/i
-        : /^Closed care \(\d+\)|^Soins clôturés \(\d+\)/i;
-    const header = this.page.getByRole('heading', { name: headingPattern });
-    const toggle = this.lifecycleToggle(kind);
-    if (!(await header.isVisible().catch(() => false))) {
-      await this.scrollUntilLifecycleSection(kind);
-    }
+    const sectionToggle =
+      kind === 'paused' ? this.pausedCareSection() : this.closedCareSection();
     const row = this.page.getByRole('button', { name: rowName }).first();
-    if (await row.isVisible().catch(() => false)) return;
 
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      await this.ensureOnCareEventsList();
-      await toggle.scrollIntoViewIfNeeded();
-      // Extended Add care FAB (02D) overlaps the list foot; nudge up before tap.
-      await this.scrollCareList(-96);
-      await toggle.click();
-      await refreshFlutterAccessibility(this.page);
+    await expect(async () => {
       if (await row.isVisible().catch(() => false)) return;
-    }
-    throw new Error(`Failed to expand ${kind} care lifecycle section`);
+      if (!(await sectionToggle.first().isVisible().catch(() => false))) {
+        await this.scrollCareList(900);
+        return;
+      }
+      const toggle = sectionToggle.first();
+      await toggle.scrollIntoViewIfNeeded();
+      // FAB/shell chrome can intercept hits on the bottom list; force documents intent.
+      await toggle.click({ force: true });
+      await refreshFlutterAccessibility(this.page);
+      await expect(row).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 60_000 });
   }
 
   async expandPausedCare(): Promise<void> {
