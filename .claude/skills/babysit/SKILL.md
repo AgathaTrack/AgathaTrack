@@ -51,11 +51,11 @@ node scripts/babysit_pr_reviews.js gate --pr <n>
 
 `scripts/ccr-bin/gh` is kept for other callers that still spawn `gh` with the old `pr view`, `pr list` or `repo view` calls. The babysit scripts do not depend on it.
 
-Exit codes mean what the policy says, so the review gate is the policy's gate here too. The wrapper fails closed: an unknown query, a malformed thread, or a review comment no thread accounts for exits `1` with a `ccr-gh:` message. A script error is never a clean result: do not read it as "up to date" or "no threads", and never merge on it. Contract and tests: `scripts/lib/ccr_gh_shim_lib.js`, `scripts/ccr_gh_shim.test.js`.
+Exit codes mean what the policy says, so the review gate is the policy's gate here too. The review-thread read fails closed: a malformed thread, or a review comment no CCR thread accounts for, exits `1` with the error text from `babysit_pr_reviews.js` (the failing `gh api` path is printed). A REST error from the sync, preflight or snapshot scripts also exits non-zero and prints its own path. A script error is never a clean result: do not read it as "up to date" or "no threads", and never merge on it. Contract and tests: `scripts/lib/babysit_rest_snapshot_lib.js`, `scripts/babysit_pr_reviews_transport.test.js`, `scripts/babysit_rest_snapshot_lib.test.js`.
 
 ## Merge in Claude Code sessions
 
-This is the Claude-side mirror of `merge_coordinated` in `scripts/universal_babysit.sh` (GH-04b), in the same order. Keep the two in sync. Until the cloud `gh` shim exposes the fields the runner reads (`mergeStateStatus`), the runner cannot be called here. `scripts/babysit_merge_preflight.sh` and `scripts/babysit_pr_reviews.js` set the exit codes (§Babysit scripts gives the `PATH` prefix). Results are WAIT (recoverable, poll or resume), REMEDIATE (fix and restart from step 0), or BLOCKED (stop, no merge, report).
+This is the Claude-side mirror of `merge_coordinated` in `scripts/universal_babysit.sh` (GH-04b), in the same order. Keep the two in sync. Until the cloud `gh` shim exposes the fields the runner reads (`mergeStateStatus`), the runner cannot be called here. `scripts/babysit_merge_preflight.sh` and `scripts/babysit_pr_reviews.js` set the exit codes (§Babysit scripts gives the commands, with no `PATH` prefix). Results are WAIT (recoverable, poll or resume), REMEDIATE (fix and restart from step 0), or BLOCKED (stop, no merge, report).
 
 0. Capture the validated head once: `gh api repos/AgathaTrack/AgathaTrack/pulls/<n> --jq .head.sha`, as `<sha>`. Every later step binds to `<sha>`. If the head moves at any point, it is REMEDIATE: restart from step 0.
 1. `babysit_merge_preflight.sh --pr <n> --claim --json`.

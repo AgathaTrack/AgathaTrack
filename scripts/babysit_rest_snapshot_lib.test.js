@@ -5,6 +5,8 @@ const assert = require('node:assert/strict');
 const {
   buildReviewThreadsResponse,
   collectPages,
+  fetchOpenPullCandidates,
+  fetchOpenPullListing,
   fetchOpenPullSnapshots,
   fetchPullSnapshot,
   isCcrGraphqlRefusal,
@@ -104,6 +106,50 @@ test('fetchOpenPullSnapshots asks for the base with a limit and projects each op
   const prs = fetchOpenPullSnapshots({ api, repoPath: 'o/r', base: 'release/x', limit: 2, fields: ['number', 'baseRefName'] });
   assert.deepEqual(prs.map((p) => p.number), [9, 10], 'only the first `limit` PRs are read');
   assert.equal(paths[0], 'repos/o/r/pulls?state=open&base=release%2Fx&per_page=2');
+});
+
+test('fetchOpenPullListing makes one list call and never reads a PR or its checks', () => {
+  const paths = [];
+  const api = (apiPath) => {
+    paths.push(apiPath);
+    if (apiPath.startsWith('repos/o/r/pulls?')) return [{ ...PULL, number: 9, labels: [{ name: 'merge-lease' }] }, { ...PULL, number: 10 }];
+    throw new Error(`unexpected ${apiPath}`);
+  };
+  const prs = fetchOpenPullListing({ api, repoPath: 'o/r', base: 'main', limit: 100, fields: ['number', 'labels', 'headRefName'] });
+  assert.deepEqual(paths, ['repos/o/r/pulls?state=open&base=main&per_page=100']);
+  assert.deepEqual(prs.map((p) => p.number), [9, 10]);
+  assert.deepEqual(prs[0].labels, [{ name: 'merge-lease' }]);
+  assert.equal(prs[0].headRefName, 'feature');
+});
+
+test('fetchOpenPullListing refuses fields the list cannot carry', () => {
+  const api = () => [{ ...PULL, number: 9 }];
+  assert.throws(
+    () => fetchOpenPullListing({ api, repoPath: 'o/r', base: 'main', limit: 100, fields: ['number', 'mergeable'] }),
+    RestSnapshotError,
+  );
+});
+
+test('fetchOpenPullCandidates reads check runs only for MERGEABLE PRs', () => {
+  const checkReads = [];
+  const api = (apiPath) => {
+    if (apiPath.startsWith('repos/o/r/pulls?')) return [{ number: 9 }, { number: 10 }];
+    if (apiPath === 'repos/o/r/pulls/9') return { ...PULL, number: 9, mergeable: true, head: { ref: 'f', sha: 'c'.repeat(40) } };
+    if (apiPath === 'repos/o/r/pulls/10') return { ...PULL, number: 10, mergeable: false };
+    if (apiPath.includes('/commits/') && apiPath.includes('/check-runs?')) {
+      checkReads.push(apiPath);
+      return { check_runs: [{ name: 'ci', status: 'completed', conclusion: 'success' }] };
+    }
+    if (apiPath.includes('/commits/') && apiPath.includes('/status?')) return { statuses: [] };
+    throw new Error(`unexpected ${apiPath}`);
+  };
+  const prs = fetchOpenPullCandidates({ api, repoPath: 'o/r', base: 'main', limit: 100, fields: ['number', 'mergeable', 'statusCheckRollup'] });
+  assert.equal(checkReads.length, 1, 'only the MERGEABLE PR (9) has its checks read');
+  assert.ok(checkReads[0].includes('c'.repeat(40)));
+  assert.equal(prs[0].mergeable, 'MERGEABLE');
+  assert.ok(Array.isArray(prs[0].statusCheckRollup));
+  assert.equal(prs[1].mergeable, 'CONFLICTING');
+  assert.equal(prs[1].statusCheckRollup, null, 'non-mergeable PRs carry no rollup');
 });
 
 test('collectPages stops on a short page and returns keyed and bare lists in order', () => {

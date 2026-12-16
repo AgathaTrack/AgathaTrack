@@ -48,7 +48,8 @@ import {
   summarizeCiRollup,
 } from './lib/babysit_merge_recheck_lib.js';
 import {
-  fetchOpenPullSnapshots,
+  fetchOpenPullCandidates,
+  fetchOpenPullListing,
   fetchPullSnapshot,
 } from './lib/babysit_rest_snapshot_lib.js';
 import {
@@ -69,7 +70,10 @@ const HOLDER_LIST_LIMIT = 100;
  * Code cloud sessions refuse. `{owner}/{repo}` is resolved by gh from this checkout.
  */
 const REPO_PATH = '{owner}/{repo}';
-const HOLDER_FIELDS = ['number', 'url', 'headRefName', 'updatedAt', 'title', 'mergeable', 'labels', 'statusCheckRollup'];
+// Lease decisions read labels, number and update time only, all of which the PR list carries.
+const HOLDER_FIELDS = ['number', 'url', 'headRefName', 'updatedAt', 'title', 'labels'];
+// Competing-green checks need mergeable and the rollup, read per PR (rollup only for MERGEABLE PRs).
+const COMPETITOR_FIELDS = ['number', 'mergeable', 'statusCheckRollup'];
 const CONTEXT_FIELDS = ['number', 'url', 'baseRefName', 'headRefName', 'labels', 'updatedAt', 'mergeable', 'statusCheckRollup', 'body', 'title'];
 const RECHECK_FIELDS = ['number', 'baseRefName', 'headRefName', 'state', 'isDraft', 'headRefOid', 'mergeable', 'labels', 'body', 'title'];
 const CI_STATE_FIELDS = ['number', 'state', 'headRefOid', 'statusCheckRollup'];
@@ -251,23 +255,38 @@ function parseArgs() {
   return opts;
 }
 
+function assertFullPrList(prs, baseBranch) {
+  const list = Array.isArray(prs) ? prs : [];
+  // A full page means older PRs may sit beyond the window. An incomplete view can hide the
+  // lowest-numbered holder or a competitor, so fail closed (exit 3) rather than decide on partial data.
+  if (list.length >= HOLDER_LIST_LIMIT) {
+    throw new CliError(
+      `holder_list_truncated: ${list.length} open PRs on ${baseBranch} reached the ${HOLDER_LIST_LIMIT} limit; holder set is incomplete`,
+    );
+  }
+  return list;
+}
+
+/** Lease holders on the base: one list call, so a claim confirmation costs one read per attempt. */
 function listOpenPrsOnBase(baseBranch) {
-  const prs = fetchOpenPullSnapshots({
+  return assertFullPrList(fetchOpenPullListing({
     api: restApi,
     repoPath: REPO_PATH,
     base: baseBranch,
     limit: HOLDER_LIST_LIMIT,
     fields: HOLDER_FIELDS,
-  });
-  const holders = Array.isArray(prs) ? prs : [];
-  // A full page means older holders may sit beyond the window. An incomplete view can hide the
-  // lowest-numbered holder, so fail closed (exit 3) rather than decide ownership on partial data.
-  if (holders.length >= HOLDER_LIST_LIMIT) {
-    throw new CliError(
-      `holder_list_truncated: ${holders.length} open PRs on ${baseBranch} reached the ${HOLDER_LIST_LIMIT} limit; holder set is incomplete`,
-    );
-  }
-  return holders;
+  }), baseBranch);
+}
+
+/** Open PRs on the base with mergeable and rollup, for the competing-green check only. */
+function listCompetitorsOnBase(baseBranch) {
+  return assertFullPrList(fetchOpenPullCandidates({
+    api: restApi,
+    repoPath: REPO_PATH,
+    base: baseBranch,
+    limit: HOLDER_LIST_LIMIT,
+    fields: COMPETITOR_FIELDS,
+  }), baseBranch);
 }
 
 function ghText(args) {
@@ -374,7 +393,7 @@ function loadContext(prRef) {
   const baseBranch = pr.baseRefName;
   const openPrs = listOpenPrsOnBase(baseBranch);
   const leaseHolder = findLeaseHolder(openPrs);
-  const competingGreenPrs = findCompetingGreenPrs(openPrs, {
+  const competingGreenPrs = findCompetingGreenPrs(listCompetitorsOnBase(baseBranch), {
     prNumber: pr.number,
   });
   const hotMinutes = Number(

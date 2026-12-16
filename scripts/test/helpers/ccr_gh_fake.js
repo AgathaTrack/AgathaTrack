@@ -112,24 +112,15 @@ function labelDeleteRoute(number) {
 function buildPreflightFifoRoutes(slug, { subject = 7, competitor = 5, baseRef = 'release' } = {}) {
   const shaSubject = 'sha-subject-7';
   const shaCompetitor = 'sha-competitor-5';
+  const subjectPull = restPullBody({ slug, number: subject, baseRef, headSha: shaSubject, mergeable: true });
+  const competitorPull = restPullBody({ slug, number: competitor, baseRef, headSha: shaCompetitor, mergeable: true });
+  // The PR list carries the same bodies as the per-PR reads (GitHub list responses include labels).
   return {
     ...baseCommitHotRoute(baseRef),
-    [`api repos/${slug}/pulls/${subject}`]: restPullBody({
-      slug,
-      number: subject,
-      baseRef,
-      headSha: shaSubject,
-      mergeable: true,
-    }),
-    [`api repos/${slug}/pulls/${competitor}`]: restPullBody({
-      slug,
-      number: competitor,
-      baseRef,
-      headSha: shaCompetitor,
-      mergeable: true,
-    }),
+    [`api repos/${slug}/pulls/${subject}`]: subjectPull,
+    [`api repos/${slug}/pulls/${competitor}`]: competitorPull,
     [`api repos/${slug}`]: { full_name: slug },
-    [`api repos/${slug}/pulls?state=open&base=${baseRef}&per_page=100`]: [{ number: competitor }, { number: subject }],
+    [`api repos/${slug}/pulls?state=open&base=${baseRef}&per_page=100`]: [competitorPull, subjectPull],
     ...rollupRoutes(slug, shaSubject),
     ...rollupRoutes(slug, shaCompetitor),
   };
@@ -137,15 +128,10 @@ function buildPreflightFifoRoutes(slug, { subject = 7, competitor = 5, baseRef =
 
 function buildPreflightClearRoutes(slug, { subject = 7, baseRef = 'release' } = {}) {
   const shaSubject = 'sha-subject-7';
+  const subjectPull = restPullBody({ slug, number: subject, baseRef, headSha: shaSubject, mergeable: true });
   return {
     ...baseCommitHotRoute(baseRef),
-    [`api repos/${slug}/pulls/${subject}`]: restPullBody({
-      slug,
-      number: subject,
-      baseRef,
-      headSha: shaSubject,
-      mergeable: true,
-    }),
+    [`api repos/${slug}/pulls/${subject}`]: subjectPull,
     [`api repos/${slug}`]: { full_name: slug },
     [`api repos/${slug}/pulls?state=open&base=${baseRef}&per_page=100`]: [],
     [`api repos/{owner}/{repo}/compare/${baseRef}...feature`]: { behind_by: 0 },

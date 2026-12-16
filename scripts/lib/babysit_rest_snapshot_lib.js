@@ -185,6 +185,40 @@ function fetchOpenPullSnapshots({ api, repoPath, base, limit, fields }) {
     .map((pull) => fetchPullSnapshot({ api, repoPath, number: pull.number, fields }));
 }
 
+function openPullList({ api, repoPath, base, limit }) {
+  const pulls = api(`repos/${repoPath}/pulls?state=open&base=${encodeURIComponent(base)}&per_page=${limit}`);
+  return (Array.isArray(pulls) ? pulls : []).slice(0, limit);
+}
+
+/**
+ * The first `limit` open PRs on `base` from the list call alone: one API call, no per-PR reads.
+ * Only for fields the list carries (number, url, labels, branches, title, body, updatedAt, state).
+ * `mergeable` and `statusCheckRollup` need a per-PR read, so they are rejected here.
+ */
+function fetchOpenPullListing({ api, repoPath, base, limit, fields }) {
+  const needsDetail = fields.filter((field) => field === 'mergeable' || field === 'statusCheckRollup');
+  if (needsDetail.length > 0) {
+    throw new RestSnapshotError(`fetchOpenPullListing cannot read ${needsDetail.join(', ')} from the list; use fetchOpenPullCandidates`);
+  }
+  return openPullList({ api, repoPath, base, limit }).map((pull) => pullSnapshot(pull, fields, null));
+}
+
+/**
+ * The first `limit` open PRs on `base` with `mergeable`, one pull read each. The check rollup is read
+ * only for MERGEABLE PRs, the only ones a competing-green check counts; every other PR gets
+ * `statusCheckRollup: null`. Calls grow with the list, not with its check-run pages.
+ */
+function fetchOpenPullCandidates({ api, repoPath, base, limit, fields }) {
+  return openPullList({ api, repoPath, base, limit }).map((listed) => {
+    const pull = api(`repos/${repoPath}/pulls/${listed.number}`);
+    const mergeable = mergeableFromRest(pull.mergeable) === 'MERGEABLE';
+    const rollup = mergeable && fields.includes('statusCheckRollup')
+      ? fetchCheckRollup({ api, repoPath, sha: pull.head.sha })
+      : null;
+    return pullSnapshot(pull, fields, rollup);
+  });
+}
+
 module.exports = {
   CCR_GRAPHQL_REFUSAL,
   RestSnapshotError,
@@ -192,6 +226,8 @@ module.exports = {
   checkRollupFromRest,
   collectPages,
   fetchCheckRollup,
+  fetchOpenPullCandidates,
+  fetchOpenPullListing,
   fetchOpenPullSnapshots,
   fetchPullSnapshot,
   graphqlLogin,
