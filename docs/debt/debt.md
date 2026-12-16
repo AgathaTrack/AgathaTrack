@@ -3,7 +3,7 @@ title: Open debt register
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-03
+last_updated: 2026-12-16
 tags: [debt, deferred, tech-debt]
 ---
 
@@ -19,6 +19,7 @@ tags: [debt, deferred, tech-debt]
 | pet_care | #1823 | tech debt | P3 | Deduplicate **Change date** / **Skip** / Mark done controls in `care_item_dates_section.dart` vs Needs attention rows — leaf screen is canonical (D-CIE-037) |
 | pet_care | — | tech debt | P2 | `publicError(err, msg)` returns a string — add `sendPublicError(res, err, msg)` wrapper or ESLint ban on `publicError(res` (D-AWAY-013; AW-EMERGENCY fixed the two `careContext` call sites) |
 | pet_care | — | tech debt | P3 | `timestampToIso()` helper in `calendarDate.js` — adopt repo-wide (17 call sites across 10 files); AW-0 scopes to `plannedAbsence.js` only |
+| pet_care | — | bug | P2 | Writes-on-GET in `syncPetSafeguards` (`server/routes/careIntelligence/safeguardsService.js`, reached from `GET /api/pets/:id/care-safeguards`): R-038 says a GET must not write as the caller. Fix with the read-time reconciliation work (#3030, R-038), or earlier |
 | pet_care | — | tech debt | P2 | Day-sheet Done on the care calendar (CARE-CALENDAR-R-022) has no Gherkin scenario or Playwright journey: `care_calendar.feature` covers the dashboard tab, open-date and absence-overlay paths only. Add `@bdd` coverage for complete-from-day-sheet |
 | platform | — | tech debt | P1 | PostHog authorized URLs for prod (`https://prod.agathatrack.com`) |
 | platform | — | tech debt | P2 | PostHog authorized URLs for UAT — confirm `https://uat.agathatrack.com` listed |

@@ -276,7 +276,7 @@ Benchmark curation, evidence traces, and production safeguard persistence must a
 ## Still open
 
 - Complete D3 progressive capture widgets in pet profile weight flow before full Phase E persistence.
-- `CareSafeguard` table + guardian-facing promotion from internal evaluate endpoint after D5b.
+- Writes-on-GET in `syncPetSafeguards`: R-038 says GET must not write. Tracked as a `bug` in `docs/debt/debt.md`.
 - Second signal family implementation (activity-first candidate) after weight-only evaluation.
 - Care Intelligence V2 Phase 1 (#3019): child issues 01B–01J are in delivery. The planned requirements are listed in § Requirements; the plan of record is in § Care Intelligence V2 Phase 1.
 
