@@ -192,6 +192,7 @@ test.describe('Care-first compact golden journey @care-first-pilot', () => {
       await loginAs(page, testUser);
       await page.goto(flutterGotoUrl('/pc/events'));
       await enableFlutterAccessibility(page);
+      await dismissConsentBannerIfPresent(page);
 
       const compact = new CareFirstCompactPage(page);
       await compact.tapScopeAll();

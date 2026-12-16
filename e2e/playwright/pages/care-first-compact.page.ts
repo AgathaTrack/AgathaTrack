@@ -173,7 +173,10 @@ export class CareFirstCompactPage {
   }
 
   async openMoreActionsSheet(): Promise<void> {
-    await this.moreActionsButton().click();
+    await this.moreActionsButton().click({ timeout: 15_000 });
+    await expect(
+      this.page.getByText(/Care actions|Actions de soins/i).first(),
+    ).toBeVisible({ timeout: 10_000 });
     await refreshFlutterAccessibility(this.page);
   }
 
@@ -184,19 +187,17 @@ export class CareFirstCompactPage {
 
   async openRecordWeightFromDock(): Promise<void> {
     await this.openMoreActionsSheet();
-    await this.page
-      .locator('[key="care_dock_record_weight"]')
-      .or(this.page.getByRole('button', { name: /Record weight|Enregistrer le poids/i }))
-      .click();
+    const tile = this.page.locator('[key="care_dock_record_weight"]');
+    await tile.click({ timeout: 15_000 });
+    await expect(tile).toBeHidden({ timeout: 15_000 });
     await refreshFlutterAccessibility(this.page);
   }
 
   async openShareReportFromDock(): Promise<void> {
     await this.openMoreActionsSheet();
-    await this.page
-      .locator('[key="care_dock_share_report"]')
-      .or(this.page.getByRole('button', { name: /Share pet report|Partager le rapport/i }))
-      .click();
+    const tile = this.page.locator('[key="care_dock_share_report"]');
+    await tile.click({ timeout: 15_000 });
+    await expect(tile).toBeHidden({ timeout: 15_000 });
     await refreshFlutterAccessibility(this.page);
   }
 
