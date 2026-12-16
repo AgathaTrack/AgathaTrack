@@ -6,7 +6,7 @@ status: in-delivery
 status_since: 2026-12-14
 folds_into: docs/agent-efficiency/features/secondary-code-review.md
 plan: secondary-code-review-phase0
-last_updated: 2026-12-14
+last_updated: 2026-12-16
 tags: [babysit, reviews, codex, claude]
 related_prs: [2999, 3000]
 ---
@@ -86,6 +86,14 @@ Quota-safe steps; missing results block **activation**, not fixture-based develo
 
 Record authenticated payloads under `scripts/fixtures/secondary_review/` with classification; append decision-log rows in the canonical feature doc when shapes are confirmed.
 
+## Phase 5 rollout and rollback
+
+Before merging activation, attach the V1–V7 results and owner approval to the activation PR. Capture the PR head, request identity, provider result and workflow run URL where applicable. AAT evidence for the disabled release and the Claude attestation fix supports the code change. Live validation must also confirm the automated Codex request, its clean-review contract, and the attested Claude fallback.
+
+The activation commit sets the default to `main-only`. Leave `SECONDARY_REVIEW_MODE` unset for that default. The lifecycle relay accepts eligible events without a variable and the trusted helper resolves the committed mode before dispatch.
+
+For rollback, set the Actions repository variable `SECONDARY_REVIEW_MODE=off` for the relay and provider workflows, and export the same override in independent Babysit runners to disable their gate. Revert the activation commit for a repository-wide rollback, including runners that do not receive the variable.
+
 ## Delivery phases
 
 | Phase | Outcome | PR |
@@ -97,6 +105,6 @@ Record authenticated payloads under `scripts/fixtures/secondary_review/` with cl
 | 4A | Provider controls: availability, cooldown, budgets, protected waiver workflow | light-plan P3 |
 | 4B | Babysit, engine, execute-plan v2 integration; exit 7/4/5/6 continuations | light-plan P4 |
 | Release | Integration → `main`, `COMMITTED_MODE` stays `off` | release PR |
-| 5 | Formal AAT + controlled activation (follow-up issue after owner V1–V7) | out of scope for this programme |
+| 5 | Formal AAT, live provider validation and controlled `main-only` activation | #3058 (attestation); separate activation PR |
 
 Refs the light-plan tracking issue for secondary review phases 2–4B.

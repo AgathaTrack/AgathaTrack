@@ -104,3 +104,17 @@ test('secondary-review-request relay skips when workflow is absent on default br
   assert.equal(calls.length, 1);
   assert.equal(calls[0][1][1], 'view');
 });
+
+test('secondary-review-request relay skips before fetching the PR when rolled back to off', async (t) => {
+  const fetch = t.mock.method(global, 'fetch', () => {
+    throw new Error('secondary review is off');
+  });
+  const { main } = require('../../.github/scripts/dispatch-pr-handler-relay');
+  await main({
+    WORKFLOW_FILE: 'secondary-review-request.yml',
+    PR_NUMBER: '7',
+    GITHUB_REPOSITORY: 'o/r',
+    SECONDARY_REVIEW_MODE: 'off',
+  });
+  assert.equal(fetch.mock.callCount(), 0);
+});
