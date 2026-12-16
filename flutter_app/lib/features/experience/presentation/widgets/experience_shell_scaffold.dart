@@ -52,6 +52,15 @@ class ExperienceShellScaffold extends ConsumerWidget {
 
   static const _toolbarHeight = 64.0;
 
+  static double _compactToolbarHeight(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final textScale = MediaQuery.textScalerOf(context).scale(14);
+    if (width < 360 && textScale > 18) {
+      return 80;
+    }
+    return _toolbarHeight;
+  }
+
   bool _isRoot({required bool careFirstCompactShell}) {
     if (experience == AppExperience.petCare &&
         PetCarePrimaryDestinations.isPrimarySectionRoot(
@@ -115,6 +124,9 @@ class ExperienceShellScaffold extends ConsumerWidget {
         sectionRootTitle ?? (screenTitle != null ? screenTitle!.trim() : '');
     final showCompactPetCareTitleCapsule =
         usesCompactPetCareTitleCapsule && compactCapsuleTitle.isNotEmpty;
+    final compactToolbarHeight = showCompactPetCareTitleCapsule
+        ? _compactToolbarHeight(context)
+        : _toolbarHeight;
 
     final leadingWidth = usesPetCareLeadingNav
         ? (isRoot ? null : 56.0)
@@ -203,7 +215,7 @@ class ExperienceShellScaffold extends ConsumerWidget {
             ? null
             : AppBar(
                 automaticallyImplyLeading: false,
-                toolbarHeight: _toolbarHeight,
+                toolbarHeight: compactToolbarHeight,
                 leadingWidth: leadingWidth,
                 backgroundColor: appBarColor,
                 foregroundColor: appBarForeground,
