@@ -49,6 +49,11 @@ async function main(env = process.env) {
   }
 
   if (workflow === 'auto-babysit.yml' && !isAutoBabysitTarget(pull)) {
+    console.log(
+      `::notice title=Relay dispatch skipped::${workflow} for PR #${prNumber} `
+        + '(live auto-babysit scope check failed: needs label auto-babysit+, ready for review, '
+        + 'same-repository head and base main)',
+    );
     return;
   }
 
