@@ -439,7 +439,7 @@ After merge to `main` when `/babysit-uat` is the driver:
 2. Watch `pre-uat-e2e.yml` for **that merge SHA**; remedial loop per `.cursor/skills/babysit-uat/SKILL.md`.
 3. **Do not poll** `deploy-uat.yml` or prod-ready from the main session.
 
-A red pre-UAT on an async path is handled outside the delivery session (for example a standalone `/e2e-debug` run). See [babysit-routing-reconciliation.md](./changes/babysit-routing-reconciliation.md) §8 C1.
+A red pre-UAT on an async path is handled outside the delivery session: `.github/workflows/e2e-debug.yml` launches `/e2e-debug` automatically when the run completes red (for example a standalone `/e2e-debug` run for manual replay). See [babysit-routing-reconciliation.md](./changes/babysit-routing-reconciliation.md) §8 C1.
 
 See `docs/e2e/uat-deploy-tiers.md` · `docs/pipelines/ci-cd-gates.md` §3 · `docs/e2e/uat-promote-manual.md`.
 

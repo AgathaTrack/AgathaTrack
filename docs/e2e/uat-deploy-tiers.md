@@ -59,7 +59,7 @@ flowchart TD
 
 **On green + HEAD match:** `promote-uat.yml` runs via `workflow_run` → `uat-*` tag → `deploy-uat.yml`.
 
-**On failure:** no tag until a remedial merge fixes E2E. Agents (babysit+) open remedial PRs; CI re-runs automatically on the fix merge.
+**On failure:** no tag until a remedial merge fixes E2E. `.github/workflows/e2e-debug.yml` starts after a red Pre-UAT run completes and runs the `e2e-debug` procedure (Claude Code), which opens the remedial PR and hands off to `/babysit-uat`. A superseded run (E2E green, main moved on) does not launch it. Manual replay: `workflow_dispatch` on `e2e-debug.yml`. CI re-runs automatically on the fix merge.
 
 **Manual localhost replay:** `scripts/agent-uat-babysit.sh` (ops only — does not replace CI).
 

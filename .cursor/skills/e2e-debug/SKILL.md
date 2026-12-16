@@ -75,6 +75,7 @@ node scripts/e2e_debug_status.mjs --release --issue <control_issue> --json
 | Caller | Mode |
 |--------|------|
 | Pre-UAT failed (`babysit_uat_watch_preuat.sh` exit 1) | **Reactive** — `--merge-sha` |
+| Pre-UAT run completed red (`.github/workflows/e2e-debug.yml`, `workflow_run`; superseded runs skipped) | **Reactive** — `--merge-sha`, no control issue (skip `--claim`/`--release`) |
 | `/babysit-uat` Phase 2 `act_now` or Phase 3 | **Proactive** or **reactive** |
 | `/execute-plan` final merge pre-UAT red | **Reactive** — same remedial branch |
 | Manual `/e2e-debug` on red main | **Reactive** |

@@ -1,0 +1,225 @@
+name: E2E debug (pre-UAT remedial)
+
+# Runs the e2e-debug procedure (Claude Code) after a Pre-UAT E2E run has fully failed.
+# Trigger: workflow_run on "Pre-UAT E2E" (completed). It starts only after that run is finished, so it
+# never holds the Pre-UAT concurrency group, and pre-uat-e2e.yml is unchanged.
+# A superseded run (every E2E job green, main moved on) is skipped: the queued run for the newer HEAD gates UAT.
+# Manual replay: workflow_dispatch with merge_sha and failing_run_id.
+#
+# Debug runs serialise on the e2e-debug group. The e2e-debug preflight (scripts/e2e_debug_status.mjs) still
+# joins an open remedial PR instead of opening a second one. See .cursor/skills/e2e-debug/SKILL.md.
+
+on:
+  workflow_run:
+    workflows: ['Pre-UAT E2E']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      merge_sha:
+        description: Failing merge commit on main (full 40-char SHA)
+        required: true
+        type: string
+      failing_run_id:
+        description: Failing Pre-UAT E2E run id
+        required: true
+        type: string
+
+concurrency:
+  group: e2e-debug
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: '3.44.0'
+
+jobs:
+  verdict:
+    name: Decide whether the Pre-UAT run is red
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.conclusion == 'failure'
+    permissions:
+      actions: read
+    outputs:
+      red: ${{ steps.verdict.outputs.red }}
+      merge_sha: ${{ steps.verdict.outputs.merge_sha }}
+      failing_run_id: ${{ steps.verdict.outputs.failing_run_id }}
+    steps:
+      - name: Resolve inputs and E2E verdict
+        id: verdict
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_MERGE_SHA: ${{ inputs.merge_sha }}
+          INPUT_FAILING_RUN_ID: ${{ inputs.failing_run_id }}
+          WR_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          WR_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            # Manual replay: the operator asked for a debug run, so do not re-judge the verdict.
+            merge_sha="$INPUT_MERGE_SHA"
+            run_id="$INPUT_FAILING_RUN_ID"
+            red=true
+          else
+            merge_sha="$WR_HEAD_SHA"
+            run_id="$WR_RUN_ID"
+            # Red = a test-stage job failed. A superseded run has all of these green and only the gate
+            # row fails, so it is not red and the newer queued run covers it.
+            failed_jobs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/jobs?per_page=100" --paginate \
+              --jq '.jobs[] | select(.conclusion == "failure") | .name')"
+            echo "Failed jobs in run ${run_id}:"
+            echo "${failed_jobs:-<none>}"
+            if grep -Eq 'Build Flutter web|Full localhost E2E|Production CSP smoke' <<<"$failed_jobs"; then
+              red=true
+            else
+              red=false
+            fi
+          fi
+          if ! [[ "$merge_sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::merge_sha is not a full commit sha"
+            exit 1
+          fi
+          if ! [[ "$run_id" =~ ^[0-9]+$ ]]; then
+            echo "::error::failing_run_id is not a run id"
+            exit 1
+          fi
+          {
+            echo "red=${red}"
+            echo "merge_sha=${merge_sha}"
+            echo "failing_run_id=${run_id}"
+          } >> "$GITHUB_OUTPUT"
+          if [[ "$red" != "true" ]]; then
+            echo "::notice::Pre-UAT run ${run_id} is not red (superseded or not an E2E failure) — e2e-debug not launched."
+          fi
+
+  e2e-debug:
+    name: e2e-debug (Claude Code)
+    needs: verdict
+    if: needs.verdict.outputs.red == 'true'
+    runs-on: ubuntu-latest
+    environment: automation
+    timeout-minutes: 150
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: read
+    steps:
+      # The stack is built from the failing merge, so replay reproduces the failure.
+      # Phase 3 of the skill branches the remedial work from origin/main.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ needs.verdict.outputs.merge_sha }}
+          fetch-depth: 0
+          token: ${{ secrets.PAWPET_CLAUDE_TOKEN }}
+
+      - name: Git identity for remedial commits
+        run: |
+          git config user.name "e2e-debug[bot]"
+          git config user.email "e2e-debug@users.noreply.github.com"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            e2e/package-lock.json
+
+      - name: Set up Flutter
+        uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+
+      - name: Start PostgreSQL
+        run: bash scripts/ci/start-postgres-ci.sh
+
+      - name: Install server dependencies
+        working-directory: server
+        run: npm ci
+
+      - name: Bootstrap database
+        env:
+          PGUSER: user
+          PGPASSWORD: password
+          PGHOST: localhost
+          PGPORT: 5432
+          PGDATABASE: agatha_db
+          APP_ENV: ci
+        run: |
+          chmod +x e2e/scripts/bootstrap-db.sh
+          ./e2e/scripts/bootstrap-db.sh
+
+      - name: Build Flutter web (failing merge)
+        working-directory: flutter_app
+        run: |
+          flutter pub get
+          flutter build web --release --no-tree-shake-icons
+
+      - name: Install E2E dependencies
+        working-directory: e2e
+        run: npm ci
+
+      - name: Set up Playwright browsers
+        uses: ./.github/actions/setup-playwright
+        with:
+          working-directory: e2e
+
+      - name: Start server (localhost E2E)
+        working-directory: server
+        env:
+          E2E: '1'
+          PGUSER: user
+          PGPASSWORD: password
+          PGHOST: localhost
+          PGPORT: 5432
+          PGDATABASE: agatha_db
+        run: |
+          node bin/start.js &
+          for _ in $(seq 1 30); do
+            curl -sf http://localhost:3000/ && break
+            sleep 2
+          done
+
+      # The agent step is last: every job above has already finished, and the Pre-UAT run is complete.
+      - name: Run e2e-debug (Claude Code)
+        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1
+        env:
+          GH_TOKEN: ${{ secrets.PAWPET_CLAUDE_TOKEN }}
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ secrets.PAWPET_CLAUDE_TOKEN }}
+          prompt: |
+            Run the e2e-debug procedure for a red Pre-UAT E2E run in AgathaTrack/AgathaTrack.
+            This run was launched by CI and nobody is watching, so do not ask questions. Follow the procedure.
+
+            Inputs:
+            - merge_sha: ${{ needs.verdict.outputs.merge_sha }}
+            - failing_run_id: ${{ needs.verdict.outputs.failing_run_id }} (the Pre-UAT E2E run that went red)
+            - Mode: reactive (--merge-sha). Round 1.
+
+            Procedure:
+            1. Read .cursor/skills/e2e-debug/SKILL.md (procedure of record) and .claude/skills/e2e-debug/SKILL.md (Claude Code adaptations). Follow both.
+            2. Phase 0 first: `node scripts/e2e_debug_status.mjs --json`. Obey its halt and join rules.
+            3. Workflow-specific rules:
+               - There is no control issue, so skip the --claim and --release steps. The workflow's e2e-debug concurrency group already serialises debug runs. Preflight still applies: join an open remedial PR, do not open a second one.
+               - The stack is already running in this job: PostgreSQL on localhost:5432 (bootstrapped), the backend on http://localhost:3000, and the Flutter web build in flutter_app/build/web, all built from merge_sha. Do not run scripts/babysit_uat_bootstrap_stack.sh; it expects /opt/flutter and sudo. After any Flutter change, rebuild with `cd flutter_app && flutter build web --release --no-tree-shake-icons`.
+               - Replay shards one at a time with ./scripts/babysit_uat_run_shard.sh <N>. Do not use isolated pods.
+               - Use $RUNNER_TEMP, not /tmp, for downloaded artifacts and logs. Pass --trace off to Playwright unless you are debugging one test.
+               - Phase 3: branch the remedial work from origin/main, as the skill says.
+               - Phase 7: open the PR only with `node scripts/e2e_debug_status.mjs --create-pr ...`. Never use gh pr create.
+               - Phase 8: mark the PR ready with `gh api -X POST repos/AgathaTrack/AgathaTrack/pulls/<n>/ccr/ready_for_review`, then invoke the babysit-uat skill in this session and let it merge and watch Pre-UAT, as the skill requires.
+               - One wave per run. After babysit-uat returns, end the run. Do not open more fix PRs.
+            4. If the failure has no fix inside the repo (classified INFRASTRUCTURE with nothing to change, for example), do not open a PR. Post one summary comment on the failing merge's PR or on the tracking issue, with the classification and evidence, and stop.
+
+            Every comment you post must end with this footer:
+            _Generated by [Claude Code](https://claude.ai/code)_
+          claude_args: '--allowedTools Bash,Edit,Write,Read,Glob,Grep,Skill --model claude-sonnet-5-5 --max-turns 150'
