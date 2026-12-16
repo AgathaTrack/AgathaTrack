@@ -120,6 +120,24 @@ function findLatestShipLease(comments) {
 }
 
 /**
+ * The issue comment that holds a specific lease id (trusted authors only).
+ * @returns {{ commentId: number, lease: string, at: string, next?: string }|null}
+ */
+function findShipLeaseComment({ comments, lease }) {
+  const id = clean(lease);
+  if (!id) return null;
+  for (const comment of comments || []) {
+    const author = comment?.user?.login;
+    if (!author || !TRUSTED_RUN_MARKER_AUTHORS.has(author)) continue;
+    const parsed = parseShipLeaseMarker(comment.body);
+    if (parsed?.lease === id) {
+      return { commentId: comment.id, ...parsed };
+    }
+  }
+  return null;
+}
+
+/**
  * @param {{ comments: object[], now: number, stage?: string|null, labels?: string[] }} opts
  * @returns {boolean}
  */
@@ -186,6 +204,7 @@ module.exports = {
   buildShipLeaseMarker,
   parseShipLeaseMarker,
   findLatestShipLease,
+  findShipLeaseComment,
   isFreshShipLease,
   heartbeatMsForStage,
 };
