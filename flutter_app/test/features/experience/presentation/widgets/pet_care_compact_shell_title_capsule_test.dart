@@ -30,12 +30,17 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('pet_care_compact_title_capsule')), findsOneWidget);
+    expect(
+      find.byKey(const Key('pet_care_compact_title_capsule')),
+      findsOneWidget,
+    );
     expect(find.text('Care'), findsOneWidget);
     expect(find.byKey(const Key('experience_back_button')), findsNothing);
   });
 
-  testWidgets('detail capsule exposes back control inside capsule', (tester) async {
+  testWidgets('detail capsule exposes back control inside capsule', (
+    tester,
+  ) async {
     var backTaps = 0;
     await tester.pumpWidget(
       _wrap(

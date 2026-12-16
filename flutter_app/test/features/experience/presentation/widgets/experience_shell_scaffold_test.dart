@@ -389,7 +389,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(VerticalDivider), findsNothing);
-    expect(find.byKey(const Key('pet_care_compact_title_capsule')), findsOneWidget);
+    expect(
+      find.byKey(const Key('pet_care_compact_title_capsule')),
+      findsOneWidget,
+    );
   });
 
   testWidgets(
