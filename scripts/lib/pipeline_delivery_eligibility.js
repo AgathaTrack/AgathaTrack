@@ -258,8 +258,10 @@ function evaluateDeliveryEligibility(input) {
     };
   }
 
+  // AAT remediation is checked only in the `aat-only` stage gate above; do not pass it here —
+  // findWorkerAuthority treats aat-remediation in purposeAllow as an exclusive AAT-only scan.
   const purposeAllow =
-    role === 'babysit-worker' ? ['babysit'] : ['delivery', 'babysit', 'closeout', 'resume', 'aat-remediation'];
+    role === 'babysit-worker' ? ['babysit'] : ['delivery', 'babysit', 'closeout', 'resume'];
 
   const pendingPurposes = role === 'babysit-worker' ? ['babysit'] : ['delivery'];
   const needsWorkerEvidence = requiresWorkerEvidence(operation, role);
@@ -357,6 +359,7 @@ function evaluateDeliveryEligibility(input) {
         comments: input.comments,
         engineLogins: input.engineLogins,
         mergedAt: input.pull.merged_at || input.mergedAt,
+        pullNumber: input.pull.number,
         issueNumber: input.issueNumber,
         labels: input.labels,
         ownerAssignee: input.ownerAssignee,
