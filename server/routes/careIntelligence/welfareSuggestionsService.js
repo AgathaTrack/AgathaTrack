@@ -7,10 +7,9 @@ import {
 } from '../../lib/careIntelligence/eligibility.js';
 import { reconcilePetIntelligenceEligibility } from '../../lib/careIntelligence/reconcileEligibility.js';
 import {
-  lockPetRowForIntelligence,
   runWithLockedPet,
+  withPetIntelligenceWriter,
 } from '../../lib/careIntelligence/petIntelligenceLock.js';
-import { withTransaction } from '../../lib/db/withTransaction.js';
 import { syncPetWelfareSuggestions } from './welfare/syncPetWelfareSuggestions.js';
 
 export const WELFARE_SUGGESTION_STATUSES = new Set([
@@ -156,10 +155,9 @@ export async function respondToWelfareSuggestion(
   const pet = await loadPetRow(pool, userId, petId);
   if (!pet) return null;
 
-  return withTransaction(pool, async (db) => {
-    const lockedPet = await lockPetRowForIntelligence(db, petId);
-    if (!lockedPet) return null;
-    await reconcilePetIntelligenceEligibility(db, lockedPet);
+  // 01C: advisory-first shared writer (ci:<pet> before the pet row lock).
+  const { pet: lockedPet, result } = await withPetIntelligenceWriter(pool, petId, async (db, locked) => {
+    await reconcilePetIntelligenceEligibility(db, locked);
 
     const recResult = await db.query(
       `SELECT * FROM welfare_suggestions WHERE id = $1 AND pet_id = $2`,
@@ -220,4 +218,6 @@ export async function respondToWelfareSuggestion(
 
     return { error: 'invalid_action' };
   });
+  if (!lockedPet) return null;
+  return result;
 }
