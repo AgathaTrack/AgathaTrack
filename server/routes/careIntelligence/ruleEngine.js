@@ -4,6 +4,10 @@ import {
 } from '../../lib/careIntelligence/eligibility.js';
 import { ageMonthsAsOf } from '../../lib/careIntelligence/calendarAge.js';
 import {
+  hasActiveVetCadence,
+  hasCurrentRecurringCare,
+} from '../../lib/careIntelligence/careFamilyFacts.js';
+import {
   ENGINE_VERSION,
   KNOWLEDGE_VERSION,
   SUGGESTION_CATALOG,
@@ -14,25 +18,12 @@ import {
   defaultsForCareFamily,
 } from '../../lib/care/taxonomy/index.js';
 
-function isRecurring(entry) {
-  return entry.frequency && entry.frequency !== 'once';
-}
-
-function entryCareFamily(entry) {
-  return entry.care_family || null;
-}
-
+// Closed and one-off rows are historical (R-036). Vet instructions never count
+// as general recurring care here: they suppress only through hasActiveVetCadence,
+// and only while active and recurring.
 export function hasActiveRecurringCare(entries, careFamily) {
-  return entries.some((entry) => (
-    isRecurring(entry) && entryCareFamily(entry) === careFamily
-  ));
-}
-
-function hasVetCadence(entries, careFamily) {
-  return entries.some((entry) => (
-    entryCareFamily(entry) === careFamily
-    && entry.care_source === 'vet_instruction'
-  ));
+  const nonVet = entries.filter((entry) => entry.care_source !== 'vet_instruction');
+  return hasCurrentRecurringCare(nonVet, careFamily);
 }
 
 function isSuppressedByResponse(existingRows, careFamily) {
@@ -71,7 +62,7 @@ export function evaluateCareRecommendationCandidates({
     const { care_family: careFamily } = template;
     if (!predicate()) return;
     if (hasActiveRecurringCare(healthEntries, careFamily)) return;
-    if (hasVetCadence(healthEntries, careFamily)) return;
+    if (hasActiveVetCadence(healthEntries, careFamily)) return;
     if (isSuppressedByResponse(existingRecommendations, careFamily)) return;
     if (isDismissedRecently(existingRecommendations, careFamily)) return;
     candidates.push({

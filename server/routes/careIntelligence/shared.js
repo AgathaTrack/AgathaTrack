@@ -22,8 +22,6 @@ export const RESPONSE_ACTIONS = new Set([
   'not_relevant',
 ]);
 
-export const SUPPORTED_SPECIES = new Set(['cat', 'dog']);
-
 export const SUGGESTION_CATALOG = {
   weight_monitoring_rhythm: {
     care_family: 'weight_monitoring',

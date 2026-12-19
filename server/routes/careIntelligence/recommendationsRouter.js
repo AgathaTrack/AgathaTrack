@@ -195,6 +195,8 @@ export function registerCareIntelligenceRoutes(router, pool) {
       }
       const context = await loadPetContext(pool, userId, petId);
       if (!context) return res.status(404).json({ error: 'Pet not found' });
+      // One evaluation clock for this request (R-035): age and rules read the same instant.
+      const clock = new Date();
 
       const { pet: lockedPet, result: pending } = await runWithLockedPet(
         pool,
@@ -209,6 +211,7 @@ export function registerCareIntelligenceRoutes(router, pool) {
             pet,
             healthEntries: context.healthEntries,
             existingRecommendations: recsResult.rows,
+            now: clock,
           });
           if (!isRecommendationEligibleForPet(pet)) {
             return [];
