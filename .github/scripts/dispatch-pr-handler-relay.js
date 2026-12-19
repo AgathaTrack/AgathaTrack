@@ -9,6 +9,7 @@
 const { execFileSync } = require('child_process');
 const { rest } = require('./github-project-lib');
 const { classifyPullRequest, isLifecycleSkip, summaryLine } = require('../../scripts/lib/ci_pr_eligibility');
+const { resolveEffectiveMode } = require('../../scripts/lib/secondary_review_config');
 
 function parseRepo(full) {
   const [owner, repo] = String(full || '').split('/');
@@ -23,6 +24,11 @@ async function main(env = process.env) {
   const token = env.GITHUB_TOKEN || env.GH_TOKEN;
   if (!workflow) throw new Error('WORKFLOW_FILE is required');
   if (!Number.isInteger(prNumber) || prNumber <= 0) throw new Error('PR_NUMBER is required');
+
+  if (workflow === 'secondary-review-request.yml' && resolveEffectiveMode(env) === 'off') {
+    console.log('::notice title=Relay dispatch skipped::Secondary review mode is off.');
+    return;
+  }
 
   const { owner, repo } = parseRepo(env.GITHUB_REPOSITORY);
   const pull = await rest(

@@ -17,10 +17,18 @@ const { CODEX_BOT_LOGIN } = require('./lib/codex_review_adapter');
 
 const fixtureDir = path.join(__dirname, 'fixtures/secondary_review/pr-2994');
 
-test('mode off => not required', () => {
-  const req = evaluateSecondaryRequirement({ base: { ref: 'main' }, head: { ref: 'cursor/foo' }, state: 'open' });
+test('off override disables secondary review on main', () => {
+  const pull = { base: { ref: 'main' }, head: { ref: 'cursor/foo' }, state: 'open' };
+  const req = evaluateSecondaryRequirement(pull, { env: { SECONDARY_REVIEW_MODE: 'off' } });
   assert.equal(req.required, false);
   assert.equal(req.reason, 'mode-off');
+});
+
+test('committed rollout requires review on main and excludes other targets', () => {
+  const pull = { base: { ref: 'main' }, head: { ref: 'cursor/foo' }, state: 'open' };
+  assert.equal(evaluateSecondaryRequirement(pull, { env: {} }).required, true);
+  const integration = { ...pull, base: { ref: 'cursor/integration' } };
+  assert.equal(evaluateSecondaryRequirement(integration, { env: {} }).reason, 'main-only-base');
 });
 
 test('execute-plan v2 programme PR (snapshot-bound) => not required', () => {

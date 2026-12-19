@@ -112,11 +112,9 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.base.ref == 'main' &&
       github.event.pull_request.draft == false &&
+      vars.SECONDARY_REVIEW_MODE != 'off' &&
       (
-        (
-          (vars.SECONDARY_REVIEW_MODE == 'main-only' || vars.SECONDARY_REVIEW_MODE == 'all') &&
-          contains(fromJSON('["opened","ready_for_review","reopened","synchronize"]'), github.event.action)
-        ) ||
+        contains(fromJSON('["opened","ready_for_review","reopened","synchronize"]'), github.event.action) ||
         (
           github.event.action == 'labeled' &&
           github.event.label.name == 'secondary-review-requested' &&
@@ -140,6 +138,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           WORKFLOW_FILE: secondary-review-request.yml
+          SECONDARY_REVIEW_MODE: ${{ vars.SECONDARY_REVIEW_MODE }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           EVENT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
@@ -149,8 +148,7 @@ jobs:
             node "$RELAY"
             exit 0
           fi
-          gh workflow run secondary-review-request.yml --repo "$GITHUB_REPOSITORY" --ref main \
-            -f "pr_number=${PR_NUMBER}"
+          echo "::notice::Skipping secondary review relay until the trusted helper is available on main."
 
   auto-babysit:
     name: auto-babysit relay

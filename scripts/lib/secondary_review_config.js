@@ -9,7 +9,7 @@ const POLICY_REV = 1;
 
 /** @typedef {'off' | 'main-only' | 'all'} SecondaryReviewMode */
 
-const COMMITTED_MODE = 'off';
+const COMMITTED_MODE = 'main-only';
 
 const CONFIG = Object.freeze({
   policyRev: POLICY_REV,
