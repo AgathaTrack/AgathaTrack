@@ -12,7 +12,7 @@ const {
   collectMentionedPrNumbers,
   prLinksIssue,
 } = require('./list_linked_prs');
-const { isPipelineLogin } = require('./auto_babysit_scope');
+const { isAutoBabysitTarget, isPipelineLogin } = require('./auto_babysit_scope');
 
 async function loadMentionedPrNumbers({ owner, repo, issueNumber, token, restFn, comments, timeline }) {
   const issueComments =
@@ -52,6 +52,7 @@ async function listUnlinkedOpenPipelinePrs({
   comments,
   timeline,
   strict = false,
+  autoBabysitOnly = false,
 }) {
   const base = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
   const mentioned = await loadMentionedPrNumbers({
@@ -81,7 +82,7 @@ async function listUnlinkedOpenPipelinePrs({
     if (!isPipelineLogin(author)) {
       continue;
     }
-    if (prLinksIssue(pull, issueNumber)) {
+    if ((autoBabysitOnly && !isAutoBabysitTarget(pull)) || prLinksIssue(pull, issueNumber)) {
       continue;
     }
     out.push({ number, author, base: pull.base?.ref ?? null });

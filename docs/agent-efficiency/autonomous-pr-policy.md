@@ -128,13 +128,11 @@ Driver per §Driver routing rows 10–11. Plain `/babysit` is not a driver for a
 
 ## Auto Babysit (GH-04a)
 
-`auto-babysit.yml` is a launch decision, not a babysit loop. For each relayed PR revision it does one of three things:
+The PR label `auto-babysit+` marks a handoff to the engine. A delivery run applies it to the PR when handing off and records the next step on the issue. The opening run owns same-session `/babysit-plus` through squash merge under the driver routing table, including standalone PRs. The automatic event launcher requires an issue. The idle and review-debt fallback also uses the issue to recover its labeled PRs.
 
-- **Launch** one `pipeline-claude-run` `purpose=babysit` when `AUTO_BABYSIT_LIVE=on`, the PR is in R1 scope, it has exactly one `Refs #n`, and no owner holds it (table below).
-- **Stay silent** when the PR is closed or merged, or when its head moved since the event (`superseded_revision`).
-- **Post one note** when the PR is not eligible: one comment per revision and reason, marked `<!-- auto-babysit:eligibility -->`.
+The relay dispatches for a labeled, ready, same-repository PR into `main` when the label is added or the PR opens, reopens, becomes ready, is edited or receives a push. `auto-babysit.yml` launches one `pipeline-claude-run` with `purpose=babysit` when `AUTO_BABYSIT_LIVE=on`, the PR is in R1 scope, it has exactly one `Refs #n`, and no owner holds it (table below). It rechecks the live label and head before dispatch. Removing the label stops new unattended pickup. Ineligible, obsolete and superseded outcomes are logged in Actions. The explicit `diagnostic_dry_run` input still posts the read-only report.
 
-It never runs `universal_babysit.sh` on its own, so it never checks out, rebases, pushes or merges. The `diagnostic_dry_run` input runs it as a read-only report (`dry_run`).
+**Rollout.** Before enabling the label filter, create the repository label (`gh label create 'auto-babysit+' --description 'Engine babysit-plus handoff' --color 5319e7`). Backfill ready PRs into `main` with a confirmed engine handoff using `gh pr edit <pr-url> --add-label 'auto-babysit+'`. Check the issue and the current driver before applying the label.
 
 | Existing owner | Outcome | Lifts when |
 |----------------|---------|------------|
@@ -143,7 +141,7 @@ It never runs `universal_babysit.sh` on its own, so it never checks out, rebases
 | Fresh `v2:ship` lease | `ownership_wait` | the lease goes stale (two heartbeats) |
 | Active `cursor-agent-run` marker from a trusted author, updated within the last hour | `active_driver` | the run stops being active, or the marker ages out |
 
-Recovery stays open. An expired lease, a stale run marker or a cleared `busy` label lets the next revision launch. A stale `busy` label blocks automatic launch until the watchdog clears it; the engine's `progress.babysit-*` fallback covers linked open PRs.
+Recovery stays open. An expired lease, a stale run marker or a cleared `busy` label lets the next revision launch. A stale `busy` label blocks automatic launch until the watchdog clears it; the engine's `progress.babysit-*` fallback covers labeled open PRs tracked by the issue.
 
 **Sync failures in `universal_babysit.sh`.** `babysit_sync_base.sh` tags each failure with `failure_class=`. `dirty_tree`, `wrong_branch`, `rebase_conflict` and `unexpected` stop the run at once with one PR comment and exit `1`. Only `transient` (fetch or push failed, exit `4`) is retried, twice. A conflicted rebase is left in progress for a person. Nothing is aborted or discarded automatically. While another PR holds `merge-lease`, the sync waits (`merge_lease_wait`, exit `0`) and does not rebase. The read-only merge preflight gates the sync fail-closed: exit `0` or `1` allows it, exit `2` waits, and any other result (`3` halt or evaluation error, `4` integration conflict) stops with `merge_preflight_stop` and does not sync. A missing remote head or base branch is `wrong_branch` (permanent), not `transient`.
 

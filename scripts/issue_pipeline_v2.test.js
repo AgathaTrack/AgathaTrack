@@ -427,7 +427,7 @@ test('In progress: working, resume once, stalled, finished', () => {
     stage,
     deliveryMethod: 'PR',
     delivery: { ...busy, openLinkedPrs: 1, lastActivityAt: NOW - 5 * 60 * MIN },
-    pipelineOpenPrs: 1,
+    babysitOpenPrs: 1,
     launch: {},
   };
   const babysitAction = rowOfBoth(babysitStale);
@@ -678,7 +678,8 @@ test('merged close-out failed-start backoff (#2770 AC5)', () => {
 
 test('buildReleaseFacts: reads review debt only for busy In progress PR delivery with open pipeline PRs (#2672)', async () => {
   const linked = [
-    { number: 99, state: 'open', author: 'pawpet-bot', updatedAt: '2026-11-16T11:00:00Z', base: 'main' },
+    { number: 99, state: 'open', author: 'pawpet-bot', autoBabysit: true, updatedAt: '2026-11-16T11:00:00Z', base: 'main' },
+    { number: 100, state: 'open', author: 'pawpet-bot', autoBabysit: false, updatedAt: '2026-11-16T11:00:00Z', base: 'main' },
     { number: 101, state: 'open', author: 'human', updatedAt: '2026-11-16T11:00:00Z', base: 'main' },
   ];
   const entry = {
@@ -710,7 +711,7 @@ test('buildReleaseFacts: reads review debt only for busy In progress PR delivery
   });
   assert.deepEqual(calls, [[99]]);
   assert.equal(facts.reviewDebtSince, debtAt);
-  assert.equal(facts.pipelineOpenPrs, 1);
+  assert.equal(facts.babysitOpenPrs, 1);
 
   calls.length = 0;
   const launched = await buildReleaseFacts({
@@ -744,7 +745,7 @@ test('In progress: fresh ship lease blocks babysit fallback and review-debt rows
     stage,
     deliveryMethod: 'PR',
     delivery: { busy: true, openLinkedPrs: 1, lastActivityAt: NOW - 5 * 60 * MIN },
-    pipelineOpenPrs: 1,
+    babysitOpenPrs: 1,
     launch: {},
     shipLeaseFresh: true,
     reviewDebtSince: NOW - 5 * 60 * MIN,
@@ -758,7 +759,7 @@ test('In progress: review debt past the babysit threshold rings babysit even whe
     stage,
     deliveryMethod: 'PR',
     delivery: { busy: true, lastActivityAt: NOW - MIN, openLinkedPrs: 1 },
-    pipelineOpenPrs: 1,
+    babysitOpenPrs: 1,
     launch: {},
   };
   const aged = rowOfBoth({ ...debt, reviewDebtSince: NOW - 5 * 60 * MIN });
@@ -772,7 +773,7 @@ test('In progress: review debt past the babysit threshold rings babysit even whe
   assert.equal(rowOfBoth({ ...debt, launch: { runId: 'r1', startedAt: NOW - MIN }, reviewDebtSince: NOW - 5 * 60 * MIN }).reason, 'progress.working');
   // only the PR method, and only with an open linked PR authored by a pipeline login
   assert.equal(rowOfBoth({ ...debt, deliveryMethod: 'light-plan', reviewDebtSince: NOW - 5 * 60 * MIN }).reason, 'progress.working');
-  assert.equal(rowOfBoth({ ...debt, pipelineOpenPrs: 0, reviewDebtSince: NOW - 5 * 60 * MIN }).reason, 'progress.working');
+  assert.equal(rowOfBoth({ ...debt, babysitOpenPrs: 0, reviewDebtSince: NOW - 5 * 60 * MIN }).reason, 'progress.working');
   assert.equal(rowOfBoth({ ...debt, delivery: { busy: true, lastActivityAt: NOW - MIN, openLinkedPrs: 0 }, reviewDebtSince: NOW - 5 * 60 * MIN }).reason, 'progress.working');
   // an idle PR keeps the existing idle row
   const idle = rowOfBoth({ ...debt, delivery: { busy: true, lastActivityAt: NOW - 5 * 60 * MIN, openLinkedPrs: 1 }, reviewDebtSince: NOW - 5 * 60 * MIN });
@@ -785,8 +786,8 @@ test('In progress: unlinked pipeline PR mention rings babysit when no open linke
     stage,
     deliveryMethod: 'PR',
     delivery: { busy: true, lastActivityAt: NOW - 5 * 60 * MIN, openLinkedPrs: 0 },
-    pipelineOpenPrs: 0,
-    unlinkedPipelineOpenPrs: 1,
+    babysitOpenPrs: 0,
+    unlinkedBabysitOpenPrs: 1,
     launch: {},
   };
   const action = rowOfBoth(facts);
@@ -796,8 +797,8 @@ test('In progress: unlinked pipeline PR mention rings babysit when no open linke
     rowOfBoth({
       ...facts,
       delivery: { ...facts.delivery, openLinkedPrs: 1 },
-      pipelineOpenPrs: 1,
-      unlinkedPipelineOpenPrs: 1,
+      babysitOpenPrs: 1,
+      unlinkedBabysitOpenPrs: 1,
     }).row,
     'progress.babysit-fallback',
   );

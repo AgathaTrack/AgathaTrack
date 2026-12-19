@@ -26,7 +26,7 @@
  *   deliveryMethod  'PR' | 'light-plan' | 'execute-plan'
  *   launch          { runId, startedAt, busy, failures, lastFailureAt, confirmedDeliveryLaunch }
  *   delivery        { busy, dodComplete, openLinkedPrs, mergedIntoMain, lastActivityAt, resumed }
- *   reviewDebtSince epoch ms of the oldest unresolved review thread or pending Copilot request on an open pipeline PR (#2672)
+ *   reviewDebtSince epoch ms of the oldest unresolved review thread or pending Copilot request on a labeled auto-babysit PR (#2672)
  *   intentReview    { requested }
  *   prAuthors       logins that authored the issue's linked PRs
  *   uatContainsLatestMerge, prodContainsLatestMerge   booleans
@@ -580,7 +580,7 @@ function decideInProgress(facts, config) {
   const babysitHours = config.limits.babysitFallbackHours ?? 4;
   const babysitStale =
     delivery.lastActivityAt != null && facts.now - delivery.lastActivityAt >= babysitHours * HOUR;
-  const unlinkedOpen = (facts.unlinkedPipelineOpenPrs || 0) > 0;
+  const unlinkedOpen = (facts.unlinkedBabysitOpenPrs || 0) > 0;
   if (
     (facts.deliveryMethod || 'PR') === 'PR' &&
     delivery.busy &&
@@ -608,7 +608,7 @@ function decideInProgress(facts, config) {
     (facts.deliveryMethod || 'PR') === 'PR' &&
     delivery.busy &&
     (delivery.openLinkedPrs || 0) > 0 &&
-    (facts.pipelineOpenPrs || 0) > 0 &&
+    (facts.babysitOpenPrs || 0) > 0 &&
     !launch.runId &&
     babysitStale &&
     !facts.shipLeaseFresh
@@ -636,7 +636,7 @@ function decideInProgress(facts, config) {
     (facts.deliveryMethod || 'PR') === 'PR' &&
     delivery.busy &&
     (delivery.openLinkedPrs || 0) > 0 &&
-    (facts.pipelineOpenPrs || 0) > 0 &&
+    (facts.babysitOpenPrs || 0) > 0 &&
     !launch.runId &&
     reviewDebtStale &&
     !facts.shipLeaseFresh

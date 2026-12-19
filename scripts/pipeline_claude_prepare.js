@@ -13,6 +13,7 @@ const { listIssueComments } = require('./issue_pipeline_v2_comments');
 const { listLinkedPrs } = require('./issue_pipeline_v2_release');
 const { createGitHubClient } = require('./lib/execute_plan_github');
 const { findOpenLinkedPrsStrict } = require('./lib/strict_open_linked_prs');
+const { isAutoBabysitTarget } = require('./lib/auto_babysit_scope');
 const { listUnlinkedOpenPipelinePrs } = require('./lib/pipeline_unlinked_open_prs');
 const {
   findRequestComment,
@@ -79,10 +80,10 @@ function buildClaudePipelineExtra({
   });
 }
 
-/** Open `main` PRs that link the issue. Throws `LinkedPrVerificationError` when the list cannot be verified complete. */
+/** Labeled open `main` PRs that link the issue. Throws `LinkedPrVerificationError` when the list cannot be verified complete. */
 async function findOpenBabysitTargets({ client, issueNumber, find = findOpenLinkedPrsStrict }) {
   const open = await find(client, issueNumber);
-  return open.filter((pr) => pr.base?.ref === 'main').map((pr) => pr.number);
+  return open.filter(isAutoBabysitTarget).map((pr) => pr.number);
 }
 
 /**
@@ -91,7 +92,7 @@ async function findOpenBabysitTargets({ client, issueNumber, find = findOpenLink
  */
 async function findUnlinkedBabysitTargets({ owner, repo, issueNumber, token, list = listUnlinkedOpenPipelinePrs }) {
   // Strict: a PR whose fetch failed must stop the run, not shrink the list to an empty one (generic delivery prompt).
-  const unlinked = await list({ owner, repo, issueNumber, token, strict: true });
+  const unlinked = await list({ owner, repo, issueNumber, token, strict: true, autoBabysitOnly: true });
   return unlinked.filter((pr) => pr.base === 'main').map((pr) => pr.number);
 }
 
@@ -137,8 +138,7 @@ async function main() {
       .filter((pr) => pr.merged && pr.base === 'main')
       .map((pr) => pr.number);
   }
-  // Fail closed (the step throws, so the run can be retried): an unknown open-PR list would fall back to the
-  // generic delivery prompt, which can open a second delivery while the PR is still open (#3075 review).
+  // Fail closed if there is no verified labeled target. A generic delivery prompt could open a second PR.
   const openPrNumbers =
     stage === 'babysit'
       ? await findOpenBabysitTargets({ client: createGitHubClient({ repo: `${owner}/${repo}`, token }), issueNumber })
@@ -148,6 +148,9 @@ async function main() {
     stage === 'babysit' && openPrNumbers.length === 0
       ? await findUnlinkedBabysitTargets({ owner, repo, issueNumber, token })
       : undefined;
+  if (stage === 'babysit' && !openPrNumbers.length && !unlinkedPrNumbers?.length) {
+    throw new Error('No open PR with the auto-babysit+ label remains for this issue.');
+  }
   const extra = buildClaudePipelineExtra({
     stage,
     method,
