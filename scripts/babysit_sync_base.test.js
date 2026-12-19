@@ -57,9 +57,22 @@ function makeFixture() {
   git(work, 'push', '-q', 'origin', 'main');
 
   git(work, 'checkout', '-q', '-b', 'other', 'main~1');
+  // REST only: `gh pr` is GraphQL and refused in Claude Code sessions, so the fake refuses it and
+  // answers only the pulls read the script makes.
   fs.writeFileSync(
     path.join(bin, 'gh'),
-    '#!/bin/sh\nprintf "main\\tfeature\\n"\n',
+    [
+      '#!/bin/sh',
+      'case "$1" in',
+      '  pr) echo "HTTP 403: GitHub GraphQL is not available from Claude Code sessions" >&2; exit 1 ;;',
+      '  api) case "$2" in',
+      '         repos/*/pulls/1) printf "main\\tfeature\\n" ;;',
+      '         *) echo "fake gh: unexpected api path $2" >&2; exit 1 ;;',
+      '       esac ;;',
+      '  *) echo "fake gh: unexpected command $1" >&2; exit 1 ;;',
+      'esac',
+      '',
+    ].join('\n'),
     { mode: 0o755 },
   );
   return { root, origin, work, bin };

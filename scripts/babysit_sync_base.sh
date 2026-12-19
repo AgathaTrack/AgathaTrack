@@ -95,8 +95,13 @@ if [[ -n "$PR" ]]; then
     echo "babysit_sync_base: gh is required for --pr" >&2
     exit 2
   fi
-  if ! PR_META="$(gh pr view "$PR" --json baseRefName,headRefName --jq '[.baseRefName, .headRefName] | @tsv')"; then
-    fail transient 4 "gh pr view failed for $PR"
+  # REST only: `gh pr view` runs on GraphQL, which Claude Code cloud sessions refuse. A foreign PR URL
+  # reads its own repository; a number reads the checkout ({owner}/{repo} is resolved by gh).
+  PR_NUMBER="$(printf '%s' "$PR" | sed -nE 's#^([0-9]+)$#\1#p; s#.*/pull/([0-9]+).*#\1#p' | head -n 1)"
+  PR_REPO="$(printf '%s' "$PR" | sed -nE 's#.*github\.com/([^/]+/[^/]+)/pull/.*#\1#p' | head -n 1)"
+  [[ -n "$PR_REPO" ]] || PR_REPO='{owner}/{repo}'
+  if [[ -z "$PR_NUMBER" ]] || ! PR_META="$(gh api "repos/$PR_REPO/pulls/$PR_NUMBER" --jq '[.base.ref, .head.ref] | @tsv')"; then
+    fail transient 4 "pull request lookup failed for $PR (REST repos/.../pulls)"
   fi
   IFS=$'\t' read -r BASE HEAD_BRANCH <<<"$PR_META"
 fi

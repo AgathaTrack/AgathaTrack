@@ -364,10 +364,11 @@ test('e2e: gh pr view with snapshot fields is answered from REST, including the 
       title: 'T',
       mergeable: true,
     },
-    'api --paginate --slurp repos/o/r/commits/abc/check-runs?per_page=100': [
-      { check_runs: [{ name: 'ci-gate', status: 'completed', conclusion: 'success' }, { name: 'slow', status: 'in_progress', conclusion: null }] },
-    ],
-    'api --paginate --slurp repos/o/r/commits/abc/status?per_page=100': [{ statuses: [{ context: 'legacy/ci', state: 'success' }] }],
+    'api repos/o/r/commits/abc/check-runs?per_page=100&page=1': {
+      total_count: 2,
+      check_runs: [{ name: 'ci-gate', status: 'completed', conclusion: 'success' }, { name: 'slow', status: 'in_progress', conclusion: null }],
+    },
+    'api repos/o/r/commits/abc/status?per_page=100&page=1': { total_count: 1, statuses: [{ context: 'legacy/ci', state: 'success' }] },
   };
   const result = runGhWithRoutes(['pr', 'view', 'https://github.com/o/r/pull/7', '--json', 'number,mergeable,labels,statusCheckRollup'], routes);
   assert.equal(result.status, 0, result.stderr);
@@ -457,19 +458,21 @@ test('e2e: merge preflight clear through the CCR gh shim (exit 0)', { skip: skip
 test('e2e: merge preflight --claim through the CCR gh shim', { skip: skipPreflightE2e }, () => {
   const { work } = syncBaseRepo();
   // Confirmation (GH-04b): the PR must carry the label directly and appear as the sole holder.
+  // The PR list and the per-PR read carry the same body, as GitHub's list responses do.
+  const subjectPull = {
+    number: PR_SUBJECT,
+    html_url: `https://github.com/${CHECKOUT_SLUG}/pull/${PR_SUBJECT}`,
+    base: { ref: 'release' },
+    head: { ref: 'feature', sha: 'sha-subject-7' },
+    labels: [{ name: 'merge-lease' }],
+    updated_at: new Date().toISOString(),
+    title: 'subject',
+    mergeable: true,
+  };
   const routes = {
     ...buildPreflightClearRoutes(CHECKOUT_SLUG),
-    [`api repos/${CHECKOUT_SLUG}/pulls?state=open&base=release&per_page=100`]: [{ number: PR_SUBJECT }],
-    [`api repos/${CHECKOUT_SLUG}/pulls/${PR_SUBJECT}`]: {
-      number: PR_SUBJECT,
-      html_url: `https://github.com/${CHECKOUT_SLUG}/pull/${PR_SUBJECT}`,
-      base: { ref: 'release' },
-      head: { ref: 'feature', sha: 'sha-subject-7' },
-      labels: [{ name: 'merge-lease' }],
-      updated_at: new Date().toISOString(),
-      title: 'subject',
-      mergeable: true,
-    },
+    [`api repos/${CHECKOUT_SLUG}/pulls?state=open&base=release&per_page=100`]: [subjectPull],
+    [`api repos/${CHECKOUT_SLUG}/pulls/${PR_SUBJECT}`]: subjectPull,
     [`api repos/{owner}/{repo}/issues/${PR_SUBJECT}/labels?per_page=100`]: [{ name: 'merge-lease' }],
     ...labelPostRoute(PR_SUBJECT),
   };
@@ -482,7 +485,7 @@ test('e2e: merge preflight --claim through the CCR gh shim', { skip: skipPreflig
 
 test('e2e: merge preflight --release through the CCR gh shim', { skip: skipPreflightE2e }, () => {
   const { work } = syncBaseRepo();
-  const routes = labelDeleteRoute(PR_SUBJECT);
+  const routes = { ...labelDeleteRoute(PR_SUBJECT), 'api repos/AgathaTrack/AgathaTrack': { full_name: 'AgathaTrack/AgathaTrack' } };
   const result = runMergePreflight(work, routes, ['--release', '--json']);
   assert.notEqual(result.status, 3, result.stderr || result.stdout);
   assert.equal(result.status, 0, result.stderr);
