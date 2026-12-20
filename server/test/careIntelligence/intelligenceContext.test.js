@@ -25,6 +25,17 @@ describe('buildIntelligenceContext (01B)', () => {
     expect(db.calls.map((c) => c.sql).some((s) => s.includes('FROM weight_entries'))).toBe(false);
   });
 
+  test('reuses a caller-supplied pet row without querying pets again', async () => {
+    const db = fakeDb({ weight: [{ weight: 10, date: '2026-01-01' }] });
+    await buildIntelligenceContext(db, 'p1', {
+      rules: [ELIGIBILITY_RULE.S2],
+      clock: new Date('2026-06-01T00:00:00Z'),
+      pet: dog,
+    });
+    expect(db.calls.map((c) => c.sql).some((s) => s.includes('FROM pets'))).toBe(false);
+    expect(db.calls.map((c) => c.sql).some((s) => s.includes('FROM weight_entries'))).toBe(true);
+  });
+
   test('uses the injected clock for age and does not write', async () => {
     const db = fakeDb({ pet: { ...dog, date_of_birth: '2026-01-31' } });
     const ctx = await buildIntelligenceContext(db, 'p1', { rules: [], clock: new Date('2026-02-01T00:00:00Z') });

@@ -24,9 +24,11 @@ const SOURCES_BY_RULE = {
  * @param {{ query: (sql: string, params: unknown[]) => Promise<{ rows: object[] }> }} db
  *   pool or checked-out client
  * @param {string} petId
- * @param {{ rules: string[], clock: Date }} options
+ * @param {{ rules: string[], clock: Date, pet?: object | null }} options
+ *   When `pet` is supplied (e.g. the locked row the caller already holds), the builder
+ *   skips the pets lookup and uses it for age and eligibility.
  */
-export async function buildIntelligenceContext(db, petId, { rules, clock }) {
+export async function buildIntelligenceContext(db, petId, { rules, clock, pet: knownPet = undefined }) {
   if (!(clock instanceof Date) || Number.isNaN(clock.getTime())) {
     throw new TypeError('buildIntelligenceContext requires a valid clock');
   }
@@ -40,11 +42,19 @@ export async function buildIntelligenceContext(db, petId, { rules, clock }) {
     for (const source of SOURCES_BY_RULE[rule]) needed.add(source);
   }
 
-  const petResult = await db.query(
-    'SELECT id, species, date_of_birth, passed_away, name FROM pets WHERE id = $1',
-    [petId],
-  );
-  const pet = petResult.rows[0] || null;
+  let pet = null;
+  if (knownPet !== undefined) {
+    pet = knownPet;
+    if (pet && String(pet.id) !== String(petId)) {
+      throw new TypeError('buildIntelligenceContext: pet.id does not match petId');
+    }
+  } else {
+    const petResult = await db.query(
+      'SELECT id, species, date_of_birth, passed_away, name FROM pets WHERE id = $1',
+      [petId],
+    );
+    pet = petResult.rows[0] || null;
+  }
 
   const context = {
     petId,

@@ -1,6 +1,7 @@
 import { evaluateS2WeightTrend } from '../../lib/suggestions/s2WeightTrend.js';
 
-// CIM-24: S2 judges the series as of the injected job clock, not the wall clock (R-035).
+// CIM-24 unit checks for evaluateS2WeightTrend; scheduler coverage is in
+// server/test/db/s2JobClockScheduler.integration.test.js (runSuggestionGeneration).
 const dog = { id: 'p1', name: 'Rex', species: 'dog', passed_away: false };
 // Newest first, as the scheduler loads them. Both entries fall in the 90 days before 2026-03-01.
 const series = [

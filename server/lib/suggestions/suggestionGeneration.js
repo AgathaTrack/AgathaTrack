@@ -24,7 +24,7 @@ import {
   reconcilePetIntelligenceEligibility,
 } from '../careIntelligence/reconcileEligibility.js';
 import { runWithLockedPet } from '../careIntelligence/petIntelligenceLock.js';
-import { isPetEligibleForIntelligenceRule, ELIGIBILITY_RULE } from '../careIntelligence/eligibility.js';
+import { ELIGIBILITY_RULE } from '../careIntelligence/eligibility.js';
 
 async function loadEligiblePets(pool, {
   petId = null,
@@ -91,7 +91,9 @@ export async function runSuggestionGeneration(pool, options = {}) {
           const context = await buildIntelligenceContext(db, lockedPet.id, {
             rules: [ELIGIBILITY_RULE.S1, ELIGIBILITY_RULE.S2],
             clock: now,
+            pet: lockedPet,
           });
+          const evalPet = context.pet || lockedPet;
           const healthEntries = context.careRows;
           const weightEntries = context.weightRows;
 
@@ -104,12 +106,12 @@ export async function runSuggestionGeneration(pool, options = {}) {
           }
 
           const candidates = [];
-          if (isPetEligibleForIntelligenceRule(lockedPet, ELIGIBILITY_RULE.S1)) {
-            const s1 = evaluateS1MissingRecurringCare(lockedPet, healthEntries, now);
+          if (context.eligible[ELIGIBILITY_RULE.S1]) {
+            const s1 = evaluateS1MissingRecurringCare(evalPet, healthEntries, now);
             if (s1 && s1.confidence >= MIN_SUGGESTION_CONFIDENCE) candidates.push(s1);
           }
-          if (isPetEligibleForIntelligenceRule(lockedPet, ELIGIBILITY_RULE.S2)) {
-            const s2 = evaluateS2WeightTrend(lockedPet, weightEntries, now);
+          if (context.eligible[ELIGIBILITY_RULE.S2]) {
+            const s2 = evaluateS2WeightTrend(evalPet, weightEntries, now);
             if (s2 && s2.confidence >= MIN_SUGGESTION_CONFIDENCE) candidates.push(s2);
           }
 

@@ -197,6 +197,7 @@ export function registerCareIntelligenceRoutes(router, pool) {
           const context = await buildIntelligenceContext(db, petId, {
             rules: [ELIGIBILITY_RULE.RHYTHM],
             clock,
+            pet,
           });
           const recsResult = await db.query(
             'SELECT * FROM care_recommendations WHERE pet_id = $1',
