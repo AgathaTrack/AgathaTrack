@@ -93,9 +93,7 @@ class _RootMarkWell extends StatelessWidget {
       child: SizedBox(
         width: 40,
         height: 40,
-        child: Center(
-          child: CareMark(size: 24),
-        ),
+        child: Center(child: CareMark(size: 24)),
       ),
     );
   }

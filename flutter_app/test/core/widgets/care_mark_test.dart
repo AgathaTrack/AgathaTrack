@@ -5,12 +5,12 @@ import 'package:pet_profile_app/core/theme/app_color_tokens.dart';
 import 'package:pet_profile_app/core/widgets/care_mark.dart';
 
 void main() {
-  testWidgets('none frame renders mark without decorated parent', (tester) async {
+  testWidgets('none frame renders mark without decorated parent', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       const MaterialApp(
-        home: Scaffold(
-          body: CareMark(size: 32, frame: CareMarkFrame.none),
-        ),
+        home: Scaffold(body: CareMark(size: 32, frame: CareMarkFrame.none)),
       ),
     );
     await tester.pumpAndSettle();
@@ -19,10 +19,7 @@ void main() {
     expect(find.byType(Image), findsOneWidget);
     final image = tester.widget<Image>(find.byType(Image));
     expect(image.image, isA<AssetImage>());
-    expect(
-      (image.image as AssetImage).assetName,
-      LogoAssets.careMarkPng(),
-    );
+    expect((image.image as AssetImage).assetName, LogoAssets.careMarkPng());
   });
 
   testWidgets('landingSurfaceBordered uses landing surface tokens', (
@@ -50,9 +47,6 @@ void main() {
     );
     final decoration = decorated.decoration! as BoxDecoration;
     expect(decoration.color, AppColorTokens.landingSurface);
-    expect(
-      (decoration.border as Border).top.color,
-      AppColorTokens.landingLine,
-    );
+    expect((decoration.border as Border).top.color, AppColorTokens.landingLine);
   });
 }

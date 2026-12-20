@@ -36,7 +36,9 @@ class CareMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final assetPath = LogoAssets.careMarkPng(onDarkBackground: onDarkBackground);
+    final assetPath = LogoAssets.careMarkPng(
+      onDarkBackground: onDarkBackground,
+    );
     final mark = Image.asset(
       assetPath,
       width: size,
@@ -60,10 +62,7 @@ class CareMark extends StatelessWidget {
           borderRadius: BorderRadius.circular(borderRadius),
           border: Border.all(color: AppColorTokens.landingLine),
         ),
-        child: Padding(
-          padding: EdgeInsets.all(framePadding),
-          child: mark,
-        ),
+        child: Padding(padding: EdgeInsets.all(framePadding), child: mark),
       ),
     );
   }

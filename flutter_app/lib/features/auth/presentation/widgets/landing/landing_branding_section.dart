@@ -110,10 +110,7 @@ class _BrandLockup extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const CareMark(
-          size: 42,
-          frame: CareMarkFrame.landingSurfaceBordered,
-        ),
+        const CareMark(size: 42, frame: CareMarkFrame.landingSurfaceBordered),
         const SizedBox(width: 12),
         RichText(
           text: TextSpan(
