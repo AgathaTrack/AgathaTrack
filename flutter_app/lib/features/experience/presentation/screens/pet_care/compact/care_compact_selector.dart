@@ -152,52 +152,58 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
     final selectedPetId = scope.kind == CareScopeKind.pet ? scope.petId : null;
     final summary = _summaryLine(l, attention, scope);
 
-    return ColoredBox(
-      color: AppColorTokens.operationsDeskCanvas,
-      child: Padding(
-        key: const Key('care_compact_selector'),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            CareCompactPinnedPetRail(
-              height: railHeight,
-              tileWidth: tileWidth,
-              peekWidth: peekWidth,
-              scrollStep: tileWidth + 12,
-              scrollController: _railScroll,
-              cacheExtent: tileWidth * seam.eligiblePets.length * 2,
-              itemCount: seam.eligiblePets.length,
-              itemBuilder: (context, index) => _petRailTile(
-                context,
-                l: l,
-                seam: seam,
-                attention: attention,
-                index: index,
+    return Semantics(
+      identifier: 'care_compact_selector',
+      container: true,
+      child: ColoredBox(
+        color: AppColorTokens.operationsDeskCanvas,
+        child: Padding(
+          key: const Key('care_compact_selector'),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              CareCompactPinnedPetRail(
+                height: railHeight,
                 tileWidth: tileWidth,
-                railHeight: railHeight,
-                selectedPetId: selectedPetId,
-              ),
-            ),
-            const SizedBox(height: 10),
-            CareCompactSummaryFilterRow(
-              summary: summary,
-              filterActiveCount: seam.filter.activeCount,
-              onOpenFilter: seam.filter.open,
-            ),
-            if (selectedPetId != null) ...[
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  key: const Key('care_compact_view_profile'),
-                  onPressed: () => _openProfile(selectedPetId),
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  child: Text(l.careCompactViewProfile),
+                peekWidth: peekWidth,
+                scrollStep: tileWidth + 12,
+                scrollController: _railScroll,
+                cacheExtent: tileWidth * seam.eligiblePets.length * 2,
+                itemCount: seam.eligiblePets.length,
+                itemBuilder: (context, index) => _petRailTile(
+                  context,
+                  l: l,
+                  seam: seam,
+                  attention: attention,
+                  index: index,
+                  tileWidth: tileWidth,
+                  railHeight: railHeight,
+                  selectedPetId: selectedPetId,
                 ),
               ),
+              const SizedBox(height: 10),
+              CareCompactSummaryFilterRow(
+                summary: summary,
+                filterActiveCount: seam.filter.activeCount,
+                onOpenFilter: seam.filter.open,
+              ),
+              if (selectedPetId != null) ...[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    key: const Key('care_compact_view_profile'),
+                    onPressed: () => _openProfile(selectedPetId),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    child: Text(l.careCompactViewProfile),
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

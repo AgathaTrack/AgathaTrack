@@ -67,12 +67,23 @@ export class CareFirstCompactPage {
     await refreshFlutterAccessibility(this.page);
   }
 
+  /** Returns to implicit household scope (legacy All chip removed in #3140). */
   async tapScopeAll(): Promise<void> {
-    await this.page
+    await refreshFlutterAccessibility(this.page);
+    const legacyAll = this.page
       .getByRole('checkbox', { name: /^All$|^Tous$/i })
-      .or(this.page.getByRole('button', { name: /^All$|^Tous$/i }))
-      .first()
-      .click();
+      .or(this.page.getByRole('button', { name: /^All$|^Tous$/i }));
+    if ((await legacyAll.count()) > 0) {
+      await legacyAll.first().click();
+      await refreshFlutterAccessibility(this.page);
+      return;
+    }
+    const selectedTile = this.page.locator(
+      '[flt-semantics-identifier="unified_pet_tile"][aria-selected="true"]',
+    );
+    if ((await selectedTile.count()) > 0) {
+      await selectedTile.first().click();
+    }
     await refreshFlutterAccessibility(this.page);
   }
 
@@ -85,9 +96,12 @@ export class CareFirstCompactPage {
   }
 
   async expectCompactSelectorVisible(): Promise<void> {
-    await expect(
-      this.page.getByRole('checkbox', { name: /^All$|^Tous$/i }).first(),
-    ).toBeVisible({ timeout: 30_000 });
+    const selector = this.page
+      .locator('[key="care_compact_selector"]')
+      .or(this.page.locator('[flt-semantics-identifier="care_compact_selector"]'))
+      .or(this.page.locator('[key="care_compact_add_pet"]'))
+      .or(this.page.locator('[flt-semantics-identifier="care_compact_add_pet"]'));
+    await expect(selector.first()).toBeVisible({ timeout: 30_000 });
   }
 
   async applyMedicationFamilyFilter(): Promise<void> {

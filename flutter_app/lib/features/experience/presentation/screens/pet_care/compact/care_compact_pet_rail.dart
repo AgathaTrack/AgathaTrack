@@ -90,6 +90,7 @@ class CareCompactAddPetPeek extends StatelessWidget {
     final theme = Theme.of(context);
     return Semantics(
       button: true,
+      identifier: 'care_compact_add_pet',
       label: l.addPet,
       child: Material(
         color: AppColorTokens.petCarePrimary,
