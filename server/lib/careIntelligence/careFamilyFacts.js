@@ -17,6 +17,23 @@ export function hasCurrentRecurringCare(entries, family) {
 }
 
 /**
+ * A vet instruction suppresses rhythm only while it is active and recurring
+ * (R-036). Paused, closed and one-off vet rows never suppress (CIM-25).
+ */
+export function isActiveVetCadence(entry, family) {
+  return Boolean(entry)
+    && entry.care_family === family
+    && entry.care_source === 'vet_instruction'
+    && entry.status === 'active'
+    && Boolean(entry.frequency)
+    && entry.frequency !== 'once';
+}
+
+export function hasActiveVetCadence(entries, family) {
+  return (entries || []).some((entry) => isActiveVetCadence(entry, family));
+}
+
+/**
  * Deterministic effective care state for one family (R-036, 01B).
  * Precedence: an active or paused row wins over any closed history; among
  * closed rows, a recurring stop by the user wins over an end. Order-independent.

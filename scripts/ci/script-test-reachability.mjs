@@ -328,6 +328,8 @@ export const ALLOWLIST = Object.freeze([
   { path: 'scripts/babysit_merge_preflight.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/babysit_pr_reviews.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/babysit_pr_reviews_gate.test.js', reason: PREPUSH_ONLY, issue: 2750 },
+  { path: 'scripts/babysit_pr_reviews_transport.test.js', reason: PREPUSH_ONLY, issue: 2750 },
+  { path: 'scripts/babysit_rest_snapshot_lib.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/babysit_pr_reviews_quiescence_gate.test.js', reason: PREPUSH_ONLY, issue: 2750 },
   { path: 'scripts/babysit_pr_reviews_lifecycle.test.js', reason: PREPUSH_ONLY, issue: 3032 },
   { path: 'scripts/test/dispatch_pr_handler_relay.test.js', reason: PREPUSH_ONLY, issue: 3032 },

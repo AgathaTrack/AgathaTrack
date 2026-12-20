@@ -20,10 +20,15 @@ const {
   parsePrRef,
   readReviewThreadPage,
 } = require('./lib/babysit_pr_reviews_lib');
+const {
+  buildReviewThreadsResponse,
+  isCcrGraphqlRefusal,
+} = require('./lib/babysit_rest_snapshot_lib');
 const { assessCursorReviewStatus } = require('./lib/pr_review_request_lib');
 const { resolveRepository } = require('./lib/execute_plan_project');
 
 const { evaluateSecondaryGate } = require('./lib/secondary_review_eval');
+const { isSecondaryReviewHeadReady } = require('./lib/babysit_merge_preflight_lib');
 const {
   assessSecondaryActuatorLifecycle,
   SECONDARY_PHASE,
@@ -97,8 +102,8 @@ function resolvePr(flags) {
   return parsePrRef(flags.pr, owner, repo);
 }
 
-/** All pages; fails closed past the cap. */
-function fetchReviewThreads({ owner, repo, number }) {
+/** GraphQL reviewThreads, all pages; fails closed past the cap. */
+function fetchReviewThreadsGraphql({ owner, repo, number }) {
   const nodes = [];
   let after = null;
   for (let page = 0; page < THREAD_PAGE_CAP; page += 1) {
@@ -112,7 +117,31 @@ function fetchReviewThreads({ owner, repo, number }) {
   throw new Error(`PR #${number} has more than ${THREAD_PAGE_CAP * 100} review threads; inspect the GitHub UI`);
 }
 
-/** REST + reviewThreads GraphQL only: both work with the `repo`-scoped bot token (no `read:org`). */
+/**
+ * Same threads from REST: the CCR review-thread route (resolved state, comment ids) joined to the REST
+ * review comments. Used only where GraphQL is refused (Claude Code cloud sessions).
+ */
+function fetchReviewThreadsCcr({ owner, repo, number }) {
+  const slug = `${owner}/${repo}`;
+  const threads = ghJson(['api', `repos/${slug}/pulls/${number}/ccr/review_threads`]);
+  const comments = ghPaginated(`repos/${slug}/pulls/${number}/comments`);
+  return readReviewThreadPage(buildReviewThreadsResponse({ threads, comments }), number).nodes;
+}
+
+/**
+ * Unresolved-thread source. GraphQL is tried first, everywhere. Only the CCR refusal switches to the
+ * CCR route; any other failure is an error, so a failed read is never taken as "no threads".
+ */
+function fetchReviewThreads(pr) {
+  try {
+    return fetchReviewThreadsGraphql(pr);
+  } catch (error) {
+    if (!isCcrGraphqlRefusal(error.message)) throw error;
+    return fetchReviewThreadsCcr(pr);
+  }
+}
+
+/** REST for every read; GraphQL only for review-thread resolution, with the CCR route where it is refused. */
 function fetchReviewSnapshot(pr, { timedOut = false } = {}) {
   const { owner, repo, number } = pr;
   const repoSlug = `${owner}/${repo}`;
@@ -155,6 +184,9 @@ function fetchReviewSnapshot(pr, { timedOut = false } = {}) {
 
 function maybeRecoverSecondaryActuator(report, pr, { dispatched }) {
   if (dispatched.has(`secondary:${pr.number}`)) return report;
+  if (report.summary.unresolvedCount > 0 || report.primaryLifecycleBlocksMerge || report.copilotQuiescence?.active) {
+    return report;
+  }
   if (!report.secondaryActuatorBlocksRecovery) return report;
   const phase = report.secondaryActuator?.phase;
   if (
@@ -164,7 +196,18 @@ function maybeRecoverSecondaryActuator(report, pr, { dispatched }) {
   ) {
     return report;
   }
+  if (report.secondary.reason === 'review_round_budget_exhausted') return report;
   if (report.secondaryGate?.exitCode !== 4 && report.secondaryGate?.exitCode !== 5) return report;
+  try {
+    const snapshot = ghJson([
+      'pr', 'view', String(pr.number), '--repo', `${pr.owner}/${pr.repo}`,
+      '--json', 'headRefOid,statusCheckRollup',
+    ]);
+    if (!isSecondaryReviewHeadReady(snapshot, report.secondary.requestedSha)) return report;
+  } catch (error) {
+    console.error(`secondary review CI check failed: ${error.message}`);
+    return report;
+  }
   if (dispatchSecondaryReviewRecovery(pr.number)) dispatched.add(`secondary:${pr.number}`);
   return report;
 }
@@ -240,7 +283,7 @@ function maybeRecoverPrimaryLifecycle(report, pr, { dispatched }) {
  * Polls until no automated review is in progress; returns the last report (timedOut when the deadline passed).
  * While the Cursor fallback is pending the deadline stretches to --fallback-timeout-min (Copilot wait + agent run).
  */
-async function waitForReviews(flags, { recoveryDispatched = new Set() } = {}) {
+async function waitForReviews(flags, { recoveryDispatched = new Set(), recoverSecondary = false } = {}) {
   const timeoutMin = parsePositiveInt(flags['timeout-min'] || 15, '--timeout-min');
   const fallbackTimeoutMin = parsePositiveInt(flags['fallback-timeout-min'] || 25, '--fallback-timeout-min');
   const intervalSec = parsePositiveInt(flags['interval-sec'] || 30, '--interval-sec');
@@ -250,13 +293,17 @@ async function waitForReviews(flags, { recoveryDispatched = new Set() } = {}) {
   while (true) {
     let report = fetchReviewSnapshot(pr);
     report = maybeRecoverPrimaryLifecycle(report, pr, { dispatched: recoveryDispatched });
-    report = maybeRecoverSecondaryActuator(report, pr, { dispatched: recoveryDispatched });
+    if (recoverSecondary && report.readyForTriage) {
+      report = maybeRecoverSecondaryActuator(report, pr, { dispatched: recoveryDispatched });
+    }
     if (report.readyForTriage) return report;
     const limitMin = report.reviewers.cursor.state === 'pending' ? Math.max(timeoutMin, fallbackTimeoutMin) : timeoutMin;
     if (Date.now() >= startedAt + limitMin * 60 * 1000) {
       report = fetchReviewSnapshot(pr, { timedOut: true });
       report = maybeRecoverPrimaryLifecycle(report, pr, { dispatched: recoveryDispatched });
-      return maybeRecoverSecondaryActuator(report, pr, { dispatched: recoveryDispatched });
+      return recoverSecondary
+        ? maybeRecoverSecondaryActuator(report, pr, { dispatched: recoveryDispatched })
+        : report;
     }
     await sleepMs(intervalSec * 1000);
   }
@@ -274,7 +321,7 @@ async function run(cmd, flags) {
       return resolveBabysitWaitExit(report);
     }
     case 'gate': {
-      const report = await waitForReviews(flags);
+      const report = await waitForReviews(flags, { recoverSecondary: true });
       print(report);
       return resolveBabysitGateExit(report);
     }

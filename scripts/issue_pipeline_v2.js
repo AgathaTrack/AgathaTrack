@@ -114,6 +114,7 @@ async function buildReleaseFacts({ owner, repo, entry, canonical, comments, conf
   const { prs, busyReleasedAt } = normalizeListLinkedPrsResult(linked);
   const labels = (entry.issue.labels || []).map((label) => (typeof label === 'string' ? label : label.name));
   const openPipelinePrs = prs.filter((pr) => pr.state === 'open' && PIPELINE_AUTHORS.has(pr.author));
+  const babysitOpenPrs = openPipelinePrs.filter((pr) => pr.autoBabysit);
   const deliveryBundle = deriveDeliveryFacts({ issue: entry.issue, prs, comments, engineLogins: config.engine.logins, config });
   const facts = {
     body: entry.issue.body,
@@ -135,28 +136,30 @@ async function buildReleaseFacts({ owner, repo, entry, canonical, comments, conf
       labels,
       attempts: entry.parsed.attempts,
     }),
-    pipelineOpenPrs: openPipelinePrs.length,
+    babysitOpenPrs: babysitOpenPrs.length,
     shipLeaseFresh: false,
-    unlinkedPipelineOpenPrs: 0,
+    unlinkedBabysitOpenPrs: 0,
   };
   const { isFreshShipLease } = require('./issue_pipeline_v2_ship_lease');
   facts.shipLeaseFresh = isFreshShipLease({ comments, now, stage: canonical, labels });
-  if (canonical === 'In progress' && facts.delivery?.busy) {
+  if (canonical === 'In progress' && facts.delivery?.busy
+    && !facts.delivery.openLinkedPrs && !facts.launch.runId) {
     const unlinked = await (io.listUnlinkedOpenPipelinePrs || listUnlinkedOpenPipelinePrs)({
       owner,
       repo,
       issueNumber: entry.number,
       token,
       comments,
+      autoBabysitOnly: true,
     });
-    facts.unlinkedPipelineOpenPrs = unlinked.length;
+    facts.unlinkedBabysitOpenPrs = unlinked.length;
   }
   // #2672: review debt is read only where `progress.babysit-review-debt` can fire.
-  if (canonical === 'In progress' && facts.delivery?.busy && openPipelinePrs.length > 0 && !facts.launch.runId) {
+  if (canonical === 'In progress' && facts.delivery?.busy && babysitOpenPrs.length > 0 && !facts.launch.runId && !facts.shipLeaseFresh) {
     facts.reviewDebtSince = await (io.reviewDebtSince || readReviewDebtSince)({
       owner,
       repo,
-      prNumbers: openPipelinePrs.map((pr) => pr.number),
+      prNumbers: babysitOpenPrs.map((pr) => pr.number),
       token,
     });
   }

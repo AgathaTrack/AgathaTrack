@@ -287,7 +287,7 @@ test('ci-state: green is exit 0, red names the failing check (exit 1), empty rol
 test('ci-state: an unreadable rollup is an error, never green', () =>
   withFixture({ behind: 0 }, (f) => {
     f.writeState((s) => {
-      s.faults.failJsonFields = 'number,state,headRefOid,statusCheckRollup';
+      s.faults.failPullRead = true;
     });
     const r = f.runPreflight(['--ci-state', '--json']);
     assert.equal(r.status, 3);

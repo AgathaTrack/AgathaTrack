@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,6 +27,24 @@ class PetCareSection extends ConsumerStatefulWidget {
 }
 
 class _PetCareSectionState extends ConsumerState<PetCareSection> {
+  CareHubViewMode _mode = CareHubViewMode.agenda;
+
+  void _onModeChanged(CareHubViewMode next) {
+    final previous = _mode;
+    setState(() => _mode = next);
+    if (previous == CareHubViewMode.agenda &&
+        next == CareHubViewMode.calendar) {
+      final scopeKey = careCalendarPetScopeKey([
+        (id: widget.pet.id, name: widget.pet.name),
+      ]);
+      unawaited(
+        ref
+            .read(careCalendarMultiPetProvider(scopeKey).notifier)
+            .resetToCurrentMonth(),
+      );
+    }
+  }
+
   void _openAllCareForPet() {
     final returnTo = petDetailBackPath(context, widget.petId);
     context.push(
@@ -112,6 +132,8 @@ class _PetCareSectionState extends ConsumerState<PetCareSection> {
               const SizedBox(height: 10),
               CareCalendarHubSection(
                 pets: [widget.pet],
+                mode: _mode,
+                onModeChanged: _onModeChanged,
                 agenda: CareListSurfaceCollection(
                   entries: entries,
                   source: CareCommandSource.agenda,

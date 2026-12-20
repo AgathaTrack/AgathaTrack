@@ -296,7 +296,7 @@ const METHOD_PROMPTS = {
     'Read `.cursor/skills/babysit-plus/SKILL.md` (or `.claude/skills/babysit-plus/SKILL.md` in Claude Code) and follow it to completion. Do not invoke it through the Skill tool. ' +
     'Watch the PR until CI and reviews are terminal (Cursor: cursor-subscriptions; Claude Code: background watch or ScheduleWakeup per `.claude/skills/delivery-issue/SKILL.md`). ' +
     'Run `node scripts/babysit_pr_reviews.js wait --pr <url>` and complete babysit-plus through squash merge (`gate` then merge). ' +
-    'If the run cannot continue, comment the next babysit step on the PR and issue, leave `busy` set, and do not set `Blocked` — engine `progress.babysit-fallback` resumes when idle. ' +
+    'If the run cannot continue, apply `auto-babysit+` to each ready PR into main you are handing to the engine (`gh pr edit <pr-url> --add-label auto-babysit+`). Then record the next babysit step on the issue, leave `busy` set, and do not set `Blocked` — engine `progress.babysit-fallback` resumes when idle. ' +
     'After squash merge, tick the DoD and run `node scripts/github_issue_workflow.js finish-work --issue <n> --pr <merged PR>`. Pre-UAT runs async in Actions. ' +
     'As your last action, record the completion verdict: `node scripts/pipeline_verdict.js done complete` after the squash merge and finish-work, or `node scripts/pipeline_verdict.js done handoff` if you left `busy` set for a babysit fallback. ' +
     'The CLI reveals your run nonce from `PIPELINE_RUN_NONCE`; never type or print it. A comment or a reaction does not record completion.',
@@ -457,6 +457,7 @@ async function launchIssue({
 
 module.exports = {
   parseLaunchComment,
+  newestDeliveredCommentAt,
   METHODS,
   CLOSEOUT_PROMPT,
   RESUME_DELIVERY_NOTE,

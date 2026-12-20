@@ -107,3 +107,25 @@ describe('evaluation freshness recording', () => {
       .rejects.toThrow(/attemptStartedAt/);
   });
 });
+
+describe('runWithLockedPet (01C slice 2)', () => {
+  it('delegates to the advisory-first writer so the pet row lock never comes first', async () => {
+    const { runWithLockedPet } = await import('../../lib/careIntelligence/petIntelligenceLock.js');
+    const log = [];
+    const client = {
+      query: async (sql, params) => {
+        log.push(sql);
+        if (sql.includes('FROM pets')) return { rows: [{ id: 'p' }] };
+        return { rows: [], command: sql.trim().split(' ')[0] };
+      },
+      release: () => {},
+    };
+    const pool = { connect: async () => client, totalCount: 1 };
+    const out = await runWithLockedPet(pool, uuidv4(), async () => 'ok');
+    const advisoryIdx = log.findIndex((s) => s.includes('pg_advisory_xact_lock'));
+    const rowIdx = log.findIndex((s) => s.includes('FROM pets') && s.includes('FOR UPDATE'));
+    expect(advisoryIdx).toBeGreaterThan(-1);
+    expect(advisoryIdx).toBeLessThan(rowIdx);
+    expect(out.result).toBe('ok');
+  });
+});

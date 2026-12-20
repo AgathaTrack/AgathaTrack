@@ -707,6 +707,14 @@
       "column": "id",
       "erasure_action": "explicit_delete",
       "reason": "Root account row; deleted in acceptance transaction after sessions revoked and cleanup jobs enqueued."
+    },
+    {
+      "table": "intelligence_feedback",
+      "column": "user_id",
+      "erasure_action": "cascade",
+      "reason": "ON DELETE CASCADE from users(id). Personal intelligence feedback is the user's own data (01D, plan §7.5); it is removed with the account.",
+      "pg_on_delete": "c",
+      "discovery_source": "foreign_key"
     }
   ],
   "file_columns": [

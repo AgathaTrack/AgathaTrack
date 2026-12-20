@@ -341,6 +341,7 @@ wait_copilot_quiescence_window() {
 
 # Collect and triage review threads
 collect_and_triage() {
+  local phase="${1:-after-ci}"
   echo -e "${YELLOW}Collecting review threads...${NC}"
   
   # gate waits for an in-progress Copilot review. Exit 0 = nothing unresolved + secondary ok; 2 = threads to triage;
@@ -361,6 +362,8 @@ collect_and_triage() {
       return 0
       ;;
     4)
+      # Let the initial pass reach CI and push fixes while secondary coverage is pending.
+      if [[ "$phase" == "before-ci" ]]; then return 0; fi
       echo -e "  ${YELLOW}Secondary review does not cover PR head (exit 4) — recovery dispatched; waiting${NC}"
       return "$MERGE_RETURN_REMEDIATE"
       ;;
@@ -388,6 +391,10 @@ collect_and_triage() {
               ;;
             2) ;;
             4|7)
+              if [[ "$gate_status" -eq 4 && "$phase" == "before-ci" ]]; then
+                echo "  Secondary review pending after quiescence — proceeding to validation and CI"
+                return 0
+              fi
               echo -e "  ${YELLOW}Review gate after quiescence wait returned exit $gate_status — recovery dispatched; waiting${NC}"
               return "$MERGE_RETURN_REMEDIATE"
               ;;
@@ -1034,7 +1041,7 @@ main() {
     
     # Step 1: Collect and triage reviews
     triage_rc=0
-    collect_and_triage || triage_rc=$?
+    collect_and_triage before-ci || triage_rc=$?
     if [[ $triage_rc -eq "$MERGE_RETURN_REMEDIATE" ]]; then
       sleep 15
       continue

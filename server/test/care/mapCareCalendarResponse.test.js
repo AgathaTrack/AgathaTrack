@@ -3,8 +3,9 @@ import { mapCareCalendarResponse } from '../../lib/care/calendar/mapCareCalendar
 describe('mapCareCalendarResponse', () => {
   const asOf = { todayIso: '2026-11-15', nowTimeIso: '12:00', timeZone: 'UTC' };
 
-  it('marks projected slots before today as overdue', () => {
+  it('marks projected slots before today as overdue in legacy view', () => {
     const payload = mapCareCalendarResponse({
+      view: 'legacy',
       petId: 'pet-1',
       startsOn: '2026-11-01',
       endsOn: '2026-11-28',
@@ -35,6 +36,78 @@ describe('mapCareCalendarResponse', () => {
 
     expect(payload.before_month.items).toHaveLength(1);
     expect(payload.before_month.items[0].display_status).toBe('overdue');
+    expect(payload.days.find((d) => d.date === '2026-11-10').items).toHaveLength(0);
+  });
+
+  it('places overdue materialised rows on their day in month view and omits the strip', () => {
+    const payload = mapCareCalendarResponse({
+      petId: 'pet-1',
+      startsOn: '2026-11-01',
+      endsOn: '2026-11-30',
+      view: 'month',
+      entries: [
+        {
+          id: 'entry-m',
+          status: 'active',
+          frequency: 'once',
+        },
+      ],
+      projection: {
+        projection_status: 'complete',
+        items: [
+          {
+            health_entry_id: 'entry-m',
+            occurrence_id: 'occ-1',
+            scheduled_date: '2026-11-10',
+            scheduled_time: null,
+            source: 'materialised',
+            name: 'Overdue dose',
+            status: 'pending',
+          },
+        ],
+        uncertainties: [],
+      },
+      asOf,
+    });
+
+    expect(payload.before_month.items).toHaveLength(0);
+    const day = payload.days.find((d) => d.date === '2026-11-10');
+    expect(day.items).toHaveLength(1);
+    expect(day.items[0].display_status).toBe('overdue');
+  });
+
+  it('suppresses projected slots before the pet care date in month view', () => {
+    const payload = mapCareCalendarResponse({
+      petId: 'pet-1',
+      startsOn: '2026-11-01',
+      endsOn: '2026-11-30',
+      view: 'month',
+      entries: [
+        {
+          id: 'entry-1',
+          status: 'active',
+          frequency: 'once',
+          next_due_date: '2026-11-10',
+        },
+      ],
+      projection: {
+        projection_status: 'complete',
+        items: [
+          {
+            health_entry_id: 'entry-1',
+            scheduled_date: '2026-11-10',
+            scheduled_time: null,
+            source: 'projected',
+            name: 'Past projected',
+            status: 'pending',
+          },
+        ],
+        uncertainties: [],
+      },
+      asOf,
+    });
+
+    expect(payload.before_month.items).toHaveLength(0);
     expect(payload.days.find((d) => d.date === '2026-11-10').items).toHaveLength(0);
   });
 

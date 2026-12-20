@@ -12,10 +12,10 @@ disable-model-invocation: true
 
 ## Start (owner-invoked only)
 
-1. `node scripts/github_issue_workflow.js start-work --issue <n> --body "…" --lease-id <this-run-id>` (refresh the same id on the `v2:ship` marker; `--force --reason` only when another session's lease is stale). Exit `2` with no writes means a foreign holder is still active.
-2. Re-read the issue (`Stage`, `Blocked`, labels, comments).
-3. Ensure the **`ship-issue`** label is present per [github-labels.md](../../../docs/agent-efficiency/github-labels.md) and [operations §Ship](../../../docs/agent-efficiency/github-issue-workflow-operations.md) (owner act; bots and engine ticks never set it).
-4. Run the router below (read and follow the linked leg skill; do not restate its steps). Delegated legs inherit `check_duplicate_open_pr.js` before any new PR.
+1. Read the compact router state with `node scripts/issue_pipeline_v2_ship_status.js --issue <n>` before claiming or refreshing work. On a queued wake pass its `--lease-id <id> --retire`. Fetch a specific comment or review thread only if the active decision needs it.
+2. `stop-wake` means cancel this session's watches and timers and exit before any claim, `busy` change, or lease refresh. `engine-handoff` means follow [Engine handoff](#engine-handoff). For `route`, handle hold and post-merge rows before claiming work. A failed state read is a diagnostic to resolve before taking ownership.
+3. If the router still needs a claim, use `node scripts/github_issue_workflow.js start-work --issue <n> --body "…" --lease-id <this-run-id>` (reuse the same id on the `v2:ship` marker; `--force --reason` only for a stale holder). Exit `2` with no writes means a foreign holder is still active.
+4. Ensure the **`ship-issue`** label is present per [github-labels.md](../../../docs/agent-efficiency/github-labels.md) and [operations §Ship](../../../docs/agent-efficiency/github-issue-workflow-operations.md) (owner act; bots and engine ticks never set it). Run the router below. Delegated legs inherit `check_duplicate_open_pr.js` before any new PR.
 
 Remove **`ship-issue`** at **Done** only. On human or engine holds it stays so the unfinished chain stays visible; the owner re-invokes after answering or diagnosis.
 
@@ -27,8 +27,11 @@ Remove **`ship-issue`** at **Done** only. On human or engine holds it stays so t
 | `Blocked` engine hold (`stalled`, `launch-failed`, `no-convergence`) | Follow the active leg's stop rules (diagnose; never clear the hold yourself). |
 | Backlog, To do, In analysis | [analyse-issue](../analyse-issue/SKILL.md) |
 | Ready | [delivery-issue](../delivery-issue/SKILL.md) §Intake — invoking `/ship-issue` is the owner's act at the Ready boundary (PIPE-V2-D-DELIVER-002). |
+| In progress, confirmed live-v2 worker (`engine-handoff`) | [Engine handoff](#engine-handoff). |
 | In progress, In Main, In UAT | [delivery-issue](../delivery-issue/SKILL.md) (method router, babysit, post-finish-work monitor) |
 | Done | Remove **`ship-issue`**, cancel orchestrator wakes, post a final summary comment on the issue. |
+
+At **In progress**, always run `issue_pipeline_v2_ship_status.js` first. When it returns `engine-handoff`, follow [Engine handoff](#engine-handoff) — do not enter `delivery-issue` as the coordinator.
 
 The router depends on each leg's **[`## Exit contract`](../analyse-issue/SKILL.md#exit-contract)** only — not on procedure text above those headings.
 
@@ -37,17 +40,23 @@ The router depends on each leg's **[`## Exit contract`](../analyse-issue/SKILL.m
 | [analyse-issue](../analyse-issue/SKILL.md#exit-contract) | **Ready** \| **Blocked** |
 | [delivery-issue](../delivery-issue/SKILL.md#exit-contract) | **Done** \| **Handoff** \| **Blocked** |
 
-## Park rule (before every turn ends)
+## Engine handoff
 
-Do not end a turn without an armed wake and a parking line on the issue.
+For `Method: PR` or `light-plan`, the status command requires live v2 ownership, **In progress**, no hold, and a current engine delivery worker. The worker drives delivery, review, and closeout. GitHub events and the engine's scheduled reconciliation handle waits and recovery.
+
+If you hold a ship lease and the result does not yet include `leaseRetired: true`, run the status command with `--lease-id <id> --retire`. The command records the engine run on the existing lease comment. Once the lease is retired, cancel this coordinator's issue and PR subscriptions and timers, then exit. Leave the worker's subscriptions and issue state in place. If the evidence changed and the command returns `route`, apply the current router row.
+
+## Park rule (while the coordinator still owns a wait)
+
+Before parking, rerun the status command with your lease id and `--retire`. Park only if the router still needs a coordinator for an outstanding wait. Holds, terminal rows and engine handoff exit through their own rules.
 
 1. **Lease** — Refresh the `v2:ship` lease marker on one issue comment (grammar: `scripts/issue_pipeline_v2_ship_lease.js`; behaviour: `github-issue-workflow-behaviour.md` §Ship lease).
-2. **Wakes** — Arm event wakes (issue comments; PR activity for every PR this run opened) and a durable timer that re-delivers `/ship-issue <n>` (heartbeat 30–60 min while Ready or In progress). **From In Main onward, when v2 owns the issue, do not park:** cancel watches and timers, retire your lease (edit your own comment to `next=released`), record the handoff and exit ([Session lifetime table](../../../docs/agent-efficiency/pr-review-cost-efficiency.md#session-lifetime-2905); PIPE-V2-D-SHIP-004 amended). Arm the 6 h D4 heartbeat only on the legacy path (v2 off or issue out of scope). Every queued wake carries its lease id; a released, superseded or unknown lease exits before any claim, `busy` change or refresh.
+2. **Wakes** — Arm event wakes (issue comments; PR activity for every PR this run opened) and a durable timer that re-delivers `/ship-issue <n>` with the lease id (heartbeat 30–60 min while Ready or while the coordinator still owns an In progress wait). From **In Main** onward, use the delivery leg's terminal handoff under live v2. The 6 h D4 heartbeat applies only to the legacy path (v2 off or issue out of scope).
 3. **Parking line** — `Parked on <what> for #<n>; resuming on event or at <time>.`
 
 Cursor mechanics: `cursor-subscriptions` (issue, PR, timer). Claude Code: read [`.claude/skills/ship-issue/SKILL.md`](../../../.claude/skills/ship-issue/SKILL.md).
 
-Double wakes are safe: each entry re-runs this router. A wake that sees a **fresh lease held by another session** exits immediately.
+Every queued wake checks its lease before writes, including when a cancellation and an already queued delivery overlap.
 
 ## Follow-ups (D5)
 

@@ -57,8 +57,10 @@ jobs:
             scripts/lib/resolve_prod_dispatch_guard.js
             scripts/lib/execute_plan_github.js
             scripts/lib/ccr_gh_shim_lib.js
+            scripts/lib/babysit_rest_snapshot_lib.js
             scripts/lib/execute_plan_uat_observe.js
             scripts/lib/main_ancestry.js
+            scripts/lib/auto_babysit_scope.js
             .github/execute-plan.config.json
             scripts/ci/aat-prod-gate.js
             scripts/lib/aat_prod_gate.js

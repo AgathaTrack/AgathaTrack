@@ -40,6 +40,8 @@ tags: [babysit, reviews]
 
 ## Decision log
 
+D-012–D-014 record the disabled release. D-018 sets the initial activation policy.
+
 | ID | Decision | Status |
 |----|----------|--------|
 | SECONDARY-CODE-REVIEW-D-001 | Phase 0 fixtures sourced from PR #2994 API payloads; adapter tests in #3000 | Live |

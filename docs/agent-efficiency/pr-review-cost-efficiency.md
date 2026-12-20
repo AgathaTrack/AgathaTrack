@@ -113,6 +113,12 @@ Automated **implementation** launches (pipeline v2 `cursor-a`, execute-plan work
 
 ---
 
+## Actions wait pilot
+
+Set the repo Actions variable `PIPELINE_BABYSIT_WAIT_PR` to the number of one ready, engine-owned `Method: PR` Cursor delivery. The worker arms `Pipeline Babysit Wait` for the current full head SHA and parks its own subscriptions after GitHub confirms the run ID. The workflow checks the live PR, issue stage and worker authority from `main`. Pending checks and reviews only use Actions reads. A triage-ready finding, red check, or green CI with completed review can resume the same worker. An engine-authored receipt prevents duplicate delivery for the same head and evidence. A failed or ambiguous Cursor follow-up stays reserved for diagnosis instead of retrying automatically.
+
+The worker still applies the existing review, merge lease, final SHA recheck, squash merge and closeout. A moved head, unavailable worker, or a 45-minute timeout uses the ordinary delivery recovery path. Check the Actions result before manually resuming a pilot run. Unset the variable to disable new pilot waits.
+
 ## Session lifetime (#2905)
 
 One table for when a Cloud Agent session ends. Token counts are advisory; exit decisions use checkpoints the runner can observe. Cursor and Claude wrappers follow the same rows.
@@ -120,6 +126,7 @@ One table for when a Cloud Agent session ends. Token counts are advisory; exit d
 | Entry point | Milestone and exit evidence | Next owner | Wake / lease action |
 |-------------|-----------------------------|------------|---------------------|
 | Engine-launched delivery worker (incl. light-plan) | Merge done, delivery DoD ticked, `finish-work --pr <merged PR>` run; signed `done complete` verdict last where the runner requires it | Engine | None to keep; exit after recording completion |
+| Engine-owned `/ship-issue` coordinator, `Method: PR` or `light-plan` | **In progress**, no hold, current engine delivery worker confirmed by `issue_pipeline_v2_ship_status.js` | Delivery worker, with engine reconciliation and recovery | Retire the ship lease with the run ID on its existing comment. Cancel coordinator watches and timers and exit |
 | Engine-owned `/delivery-issue` or `/ship-issue` (v2 on, issue in scope) | **In Main** or later: record issue, delivered PR, merge SHA, observed Stage, engine ownership | Engine (acceptance, remediation, release, Done-label cleanup) | Cancel own watches and timers; retire own ship lease (`next=released`); exit. On entry in those stages check Stage before claiming work or refreshing a lease; a wake whose lease is released/superseded/unknown exits |
 | Orchestration waiting for reconciliation | After `finish-work`: rely on the engine wake and scheduled sweep. If the next reconciliation leaves the issue In progress, record the missing fact or hold and its owner | Engine / named owner | No new recurring monitor; keep the timeout handoff while an open PR still needs a driver |
 | Legacy (v2 off or issue out of scope) | Existing D4 monitor rows until Done | Orchestrator | Existing 6 h heartbeat; pre–In Main lease unchanged |
@@ -127,6 +134,7 @@ One table for when a Cloud Agent session ends. Token counts are advisory; exit d
 | Standalone `babysit-plus` | Authorized merge and close-out complete | — | End after close-out |
 | Standalone `babysit-uat` | Post-merge UAT watch finished | — | Keeps its required post-merge watch |
 | Babysit family, work remains | Rotate only at a resumable checkpoint: durable record of PR, head SHA, outstanding checks/reviews, next action, and a confirmed driver or the engine fallback | Named driver / engine fallback | A timer or pending CI alone is a continuation signal, not an exit |
+| Actions wait pilot | Workflow run ID confirmed for the current PR head | Same delivery worker on an actionable result | Cancel overlapping subscriptions for that PR and park the turn |
 
 Wire: PIPE-V2-D-SHIP-004 (amended). Lease grammar and retirement: `github-issue-workflow-behaviour.md` §Ship lease. Manual idle archive: `github-issue-workflow-operations.md`.
 
@@ -248,7 +256,7 @@ Copilot credits and Actions minutes are separate meters. Levers: batch pushes, i
 | AEC-D-002 | Trim triggers, push batching, Pre-UAT cancel-in-progress, PR E2E max 2 legs | Live (Pre-UAT cancel part superseded by AEC-D-017) |
 | AEC-D-003 | Babysit skills wait for Copilot before triage, re-check reviews after every push and gate merge on `babysit_pr_reviews.js gate` (PR #2017 merged 1 s before Copilot's 3 threads; `collect` also failed under the `repo`-only bot token) | Live |
 | AEC-D-004 | Agent-authored PRs: request Copilot with the owner's token, fall back to a review-only `composer-2.5` Cursor agent when Copilot does not start within 8 min (§Agent-authored PRs). Cursor Bugbot rejected (separate subscription, no review-only fallback trigger) | Live |
-| AEC-D-005 | Claude Code cloud sessions (GraphQL blocked by the session proxy) run the babysit scripts unchanged through `scripts/ccr-bin/gh`. It answers the review-thread query from the CCR `review_threads` route joined to REST review comments; `gh pr view` base/head (sync-base); and merge-preflight snapshot reads (`gh repo view` nameWithOwner, snapshot `gh pr view`, `gh pr list`) from REST. It fails closed when any comment is unaccounted for. Chosen over porting the scripts so the review-gate logic stays single-path (owner, 2026-11-22) | Live |
+| AEC-D-005 | Claude Code cloud sessions (GraphQL blocked by the session proxy) run the babysit scripts on REST. Sync-base, merge-preflight and PR snapshots read `gh api` REST directly (`scripts/lib/babysit_rest_snapshot_lib.js`). Review threads try GraphQL first and use the CCR `review_threads` route, joined to REST review comments, only when GraphQL is refused. It fails closed when any comment is unaccounted for. Supersedes the earlier `scripts/ccr-bin/gh` shim route for these scripts (the shim is kept for other callers). Review-gate logic stays single-path. (owner, 2026-11-22; scripts changed 2026-12-16) | Live |
 | AEC-D-006 | Automated Cursor launches always send an explicit implementation model id via `cursor_implementation_model.js`; fast-variant ids from env or config are refused. Proof-run evidence showed the dashboard could label `composer-2.5` requests as “Composer 2.5 fast”, so enforcement is on the request id and logging — post-launch SKU verification uses `cursor_launch_model_audit.js` | Live |
 | AEC-D-007 | All agents (interactive and automated) must not use `composer-2.5-fast`; `AGENTS.md` §Cursor model (cost), `check_cursor_fast_model_ban.js`, and `cursor_launch_model_audit.js --fail-on-fast` | Live |
 | AEC-D-008 | Post-launch guard must read Cursor `originalModelName` on GET `/v1/agents/{id}` (not only `model` / `modelName`); without it, API launches requesting `composer-2.5` still served fast while audits looked clean (2026-11-29) | Live |

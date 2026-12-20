@@ -35,6 +35,7 @@ class _RecordingRepo implements CareContextRepository {
     required String petId,
     required String startsOn,
     required String endsOn,
+    String view = 'month',
     http.Client? httpClient,
   }) async {
     calendarCalls++;
@@ -98,7 +99,8 @@ void main() {
           body: CareCalendarHubSection(
             pets: const [Pet(id: 'p', name: 'Buddy', species: 'dog')],
             agenda: const SizedBox(),
-            initialMode: CareHubViewMode.calendar,
+            mode: CareHubViewMode.calendar,
+            onModeChanged: (_) {},
           ),
         ),
       ),
@@ -141,7 +143,7 @@ void main() {
       await notifier.setMonth(DateTime(2030, 2));
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(repo.windows, hasLength(1));
-      expect(repo.windows.single, startsWith('2030-01'));
+      expect(repo.windows.single, startsWith('2030-02'));
       notifier.dispose();
     });
 

@@ -10,6 +10,7 @@ const { execFileSync } = require('child_process');
 const { rest } = require('./github-project-lib');
 const { classifyPullRequest, isLifecycleSkip, summaryLine } = require('../../scripts/lib/ci_pr_eligibility');
 const { resolveEffectiveMode } = require('../../scripts/lib/secondary_review_config');
+const { isAutoBabysitTarget } = require('../../scripts/lib/auto_babysit_scope');
 
 function parseRepo(full) {
   const [owner, repo] = String(full || '').split('/');
@@ -53,6 +54,15 @@ async function main(env = process.env) {
     throw new Error(`Unexpected eligibility outcome: ${classification.outcome}`);
   }
 
+  if (workflow === 'auto-babysit.yml' && !isAutoBabysitTarget(pull)) {
+    console.log(
+      `::notice title=Relay dispatch skipped::${workflow} for PR #${prNumber} `
+        + '(live auto-babysit scope check failed: needs label auto-babysit+, ready for review, '
+        + 'same-repository head and base main)',
+    );
+    return;
+  }
+
   const extra =
     workflow === 'auto-babysit.yml'
     || workflow === 'pr-review-request.yml'
@@ -60,6 +70,10 @@ async function main(env = process.env) {
     || workflow === 'issue-agent-pr-merge.yml'
       ? ['-f', `pr_number=${prNumber}`]
       : [];
+
+  if (workflow === 'auto-babysit.yml') {
+    extra.push('-f', `head_sha=${pull.head.sha}`);
+  }
 
   if (workflow === 'secondary-review-request.yml') {
     try {

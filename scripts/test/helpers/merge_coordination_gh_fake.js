@@ -10,7 +10,10 @@
  * Fault knobs (state.faults):
  *   postLabel: 'error' | 'ignore'        label POST fails, or returns success without applying the label
  *   deleteLabel: 'error'                 label DELETE fails with an HTTP 500
- *   failJsonFields: '<fields>'           `pr view --json <fields>` fails for that exact field list
+ *   failJsonFields: '<fields>'           `pr view --json <fields>` fails for that exact field list (legacy; the preflight reads REST)
+ *   failPullRead: true                   the REST pull read (repos/{owner}/{repo}/pulls/{n}) fails with HTTP 500
+ *   failPullReadAfterClaim: true         the same read fails once the lease label has been written
+ *   flipHeadAfterClaim: '<sha>'          the head moves to <sha> on the first PR read after the review comments are read post-claim
  *   flipHeadOnJson: { fields, sha }      the head moves to `sha` when that `pr view` field list is read
  *   mergeResponse: '409' | '500'         the merge PUT is refused with that status
  *   mergeLostResponse: true              the merge is recorded, but the response is lost (connection reset)
@@ -120,6 +123,47 @@ function prView(number, jsonFields) {
   };
 }
 
+/** A REST pull (`gh api repos/{owner}/{repo}/pulls/{n}`), with the fields the preflight reads. */
+function restPull(pr) {
+  const mergeable = pr.mergeable === 'CONFLICTING' ? false : pr.mergeable === 'MERGEABLE' ? true : null;
+  return {
+    number: pr.number,
+    html_url: `https://github.com/AgathaTrack/AgathaTrack/pull/${pr.number}`,
+    state: pr.merged ? 'closed' : String(pr.state || 'OPEN').toLowerCase(),
+    merged: Boolean(pr.merged),
+    draft: Boolean(pr.isDraft),
+    base: { ref: pr.baseRefName },
+    head: { ref: pr.headRefName, sha: currentHead(pr) },
+    labels: pr.labels.map((name) => ({ name })),
+    mergeable,
+    updated_at: pr.updatedAt || '2026-12-01T00:00:00Z',
+    title: pr.title || `fixture PR #${pr.number}`,
+    body: pr.body ?? 'Refs #42',
+    requested_reviewers: [],
+    created_at: '2020-01-01T00:00:00Z',
+  };
+}
+
+/** GraphQL-shaped rollup items (fixture) as REST check runs. */
+function restCheckRuns(items) {
+  return items.filter((item) => item.__typename !== 'StatusContext').map((item) => {
+    const completed = item.status ? String(item.status).toUpperCase() === 'COMPLETED' : item.state !== 'PENDING';
+    return {
+      name: item.name,
+      status: completed ? 'completed' : 'in_progress',
+      conclusion: completed ? String(item.conclusion || item.state || '').toLowerCase() : null,
+    };
+  });
+}
+
+/** GraphQL-shaped StatusContext items (fixture) as REST commit statuses. */
+function restStatuses(items) {
+  return items.filter((item) => item.__typename === 'StatusContext').map((item) => ({
+    context: item.context,
+    state: String(item.state || 'PENDING').toLowerCase(),
+  }));
+}
+
 function handlePr() {
   const sub = args[1];
   if (sub === 'view') {
@@ -197,6 +241,7 @@ function handleApi() {
       if (state.faults.deleteLabel === 'error') return fail(1, 'gh: HTTP 500 (HTTP 500)');
       if (!pr.labels.includes('merge-lease')) return fail(1, 'gh: Label does not exist (HTTP 404)');
       pr.labels = pr.labels.filter((name) => name !== 'merge-lease');
+      state.labelMutated = true;
       save();
       return out([]);
     }
@@ -204,6 +249,7 @@ function handleApi() {
       if (state.faults.postLabel === 'error') return fail(1, 'gh: HTTP 500 (HTTP 500)');
       if (state.faults.postLabel !== 'ignore' && !pr.labels.includes('merge-lease')) {
         pr.labels.push('merge-lease');
+        state.labelMutated = true;
         save();
       }
       return out([{ name: 'merge-lease' }]);
@@ -226,20 +272,43 @@ function handleApi() {
     return out({ merged: true, sha: fields.sha });
   }
 
-  match = pathArg.match(/^repos\/[^/]+\/[^/]+\/pulls\/(\d+)$/);
+  if (/^repos\/[^/]+\/[^/]+\/pulls\?/.test(pathArg)) {
+    const base = new URLSearchParams(pathArg.split('?')[1]).get('base');
+    return out(Object.values(state.prs)
+      .filter((pr) => pr.state === 'OPEN' && !pr.merged && pr.baseRefName === base)
+      .map(restPull));
+  }
+  match = pathArg.match(/^repos\/[^/]+\/[^/]+\/commits\/([^/?]+)\/(check-runs|status)(\?.*)?$/);
   if (match) {
+    const pr = Object.values(state.prs).find((p) => currentHead(p) === match[1]);
+    const items = pr ? pr.statusCheckRollup || [] : [];
+    if (match[2] === 'check-runs') return out({ total_count: restCheckRuns(items).length, check_runs: restCheckRuns(items) });
+    return out({ state: 'success', total_count: restStatuses(items).length, statuses: restStatuses(items) });
+  }
+  if (/^repos\/[^/]+\/[^/]+$/.test(pathArg)) {
+    return out({ full_name: 'AgathaTrack/AgathaTrack' });
+  }
+  match = pathArg.match(/^repos\/[^/]+\/[^/]+\/pulls\/(\d+)(\?.*)?$/);
+  if (match) {
+    if (state.faults.failPullRead) return fail(1, 'gh: HTTP 500 (HTTP 500)');
     const pr = state.prs[match[1]];
     if (!pr) return fail(1, `could not find pull request #${match[1]}`);
-    return out({
-      number: pr.number,
-      merged: Boolean(pr.merged),
-      state: pr.merged ? 'closed' : pr.state.toLowerCase(),
-      head: { sha: currentHead(pr) },
-      requested_reviewers: [],
-      created_at: '2020-01-01T00:00:00Z',
-    });
+    // Faults keyed to "after the claim": the first PR read once the lease label was written.
+    if (state.labelMutated && state.faults.failPullReadAfterClaim) return fail(1, 'gh: HTTP 500 (HTTP 500)');
+    // The head moves on the first PR read after the review comments were read post-claim: after the
+    // validated CI and review gate, before the recheck.
+    if (state.sawCommentsAfterClaim && state.faults.flipHeadAfterClaim && !state.flipped) {
+      state.headOverride = state.faults.flipHeadAfterClaim;
+      state.flipped = true;
+      save();
+    }
+    return out(restPull(pr));
   }
 
+  if (state.labelMutated && /^repos\/[^/]+\/[^/]+\/pulls\/\d+\/comments$/.test(pathArg)) {
+    state.sawCommentsAfterClaim = true;
+    save();
+  }
   if (/^repos\/[^/]+\/[^/]+\/(pulls\/\d+\/(reviews|comments)|issues\/\d+\/comments)$/.test(pathArg)) {
     return out([]);
   }

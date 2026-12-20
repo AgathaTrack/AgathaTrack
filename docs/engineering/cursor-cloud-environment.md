@@ -66,8 +66,10 @@ The list lives in `scripts/lib/env_proxy_agent_clis.js` (also referenced by that
 |--------|---------------|--------|--------------|
 | `scripts/ensure_pipeline_v2_scope.js` | `execute_plan_github` / `fetch` | agents (`/delivery-issue` intake) | **pass** (`reexecWithEnvProxy`) |
 | `scripts/github_issue_workflow.js` | `execute_plan_github` / `fetch` | agents (pipeline, AAT, babysit) | **pass** (`reexecWithEnvProxy`) |
+| `scripts/issue_pipeline_v2_ship_status.js` | `execute_plan_github` / `fetch` | agents (ship-issue router, delivery worker status read, lease retire) | **pass** (`reexecWithEnvProxy`) |
 | `scripts/revert_false_deferred_debt_delivery.js` | `execute_plan_github` / `fetch` | agents (false `[DEBT]` delivery linkage remediation) | **pass** (`reexecWithEnvProxy`) |
 | `scripts/check_duplicate_open_pr.js` | `gh` subprocess (`resolveRepository` only) | agents (delivery, light-plan, babysit-plus) | **pass** (`reexecWithEnvProxy`) |
+| `scripts/pipeline_pr_context.js` | `gh` subprocess (`resolveRepository` only) | agents (delivery and resume PR context, bounded threads and failed jobs) | **pass** (`reexecWithEnvProxy`) |
 | `scripts/execute_plan_runtime.js` | `execute_plan_github` / `fetch` | agents (execute-plan `tick`) | **pass** (`reexecWithEnvProxy`) |
 | `scripts/pipeline_verdict.js` | `github-project-lib` / `fetch` | agents (spec/review verdict CLI) | **pass** (`reexecWithEnvProxy`) |
 | `scripts/pipeline_delivery_guard.js` | `execute_plan_github` / `fetch` | agents (babysit merge preflight, `check_duplicate_open_pr`) | **pass** (`reexecWithEnvProxy`) |
@@ -86,6 +88,7 @@ The list lives in `scripts/lib/env_proxy_agent_clis.js` (also referenced by that
 | `scripts/pipeline_claude_prepare.js` | `issue_pipeline_v2_comments` → `github-project-lib` / `fetch` | GitHub Actions (`pipeline-claude-run.yml`) | **actions-only** |
 | `scripts/pipeline_claude_verify.js` | `github-project-lib` | GitHub Actions | **actions-only** |
 | `scripts/cursor_composer_pin_launch_probe.js` | `launch-cursor-agent` → Cursor API | GitHub Actions (`wp11-owner-probe` `mode=pin-probe`) | **actions-only** |
+| `scripts/pipeline_babysit_wait.js` | `arm`: `gh` subprocess only; `watch`: `execute_plan_github` / `fetch` (Cursor API) | agents (`arm`, delivery worker dispatch); GitHub Actions (`watch`, `pipeline-babysit-wait.yml`) | **mixed**: `arm` needs no direct `fetch` (`gh` proxy only); `watch` is **actions-only** (no sandbox re-exec) |
 
 `scripts/ci/*` and `.github/scripts/*` are **actions-only** as well: they run in GitHub Actions, which has no egress proxy, so they need no `reexecWithEnvProxy`.
 

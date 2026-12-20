@@ -95,12 +95,23 @@ Owner-invoked router only. Skill: [`.cursor/skills/ship-issue/SKILL.md`](../../.
 | Step | Action |
 |------|--------|
 | Start | Owner invokes `/ship-issue <n>`. Add **`ship-issue`** on the issue (create once with `gh label create ship-issue` if missing). Do not set it on engine launches. |
-| Route | Follow the router table in the skill; read the leg skill for the current state. |
+| Route | Read Stage, Blocked, labels and delivery ownership with `scripts/issue_pipeline_v2_ship_status.js`; pass the lease id on queued wakes. Use the current router row and fetch individual comments when needed. |
 | Ready handoff | At Ready, delegate to `delivery-issue` §Intake (same as invoking `/delivery-issue`; removes `analyse-only` when present). |
-| Park | Before ending a turn, arm issue/PR subscriptions and a timer wake; post a parking line. Edit-in-place the `v2:ship` lease marker (`scripts/issue_pipeline_v2_ship_lease.js`; behaviour doc §Ship lease). |
+| Engine handoff | At In progress with a confirmed live-v2 PR or light-plan delivery worker and no hold, record the run by retiring the coordinator's lease, cancel coordinator subscriptions and timers, and exit. Existing GitHub events and the scheduled engine tick handle reconciliation and recovery. |
+| Park | While the router still owns a wait, arm issue/PR subscriptions and a timer wake with the lease id. Refresh the same `v2:ship` lease comment and leave the parking line. |
 | Done | Remove **`ship-issue`**, cancel orchestrator wakes, post a final summary. |
 
 Merge authority for pipeline PRs opened in the chain matches **`/delivery-issue`** (PIPE-V2-D-SHIP-003). Engine **`ready.launch`** when both **`ship-issue`** and **`analyse-only`** are present (PIPE-V2-D-SHIP-006, D2 option B).
+
+### Compact delivery context
+
+Cursor `Method: PR` delivery and resume prompts preview long issue task fields. A preview includes a command to read that field from the canonical issue. Read the full field before acting and use its `nextOffset` to retrieve any remaining pages. Keep the issue's workflow and verification requirements attached to the task.
+
+- Start PR triage with `node scripts/pipeline_pr_context.js pr --pr <n>`. It returns the head, changed paths, unresolved thread links and failed check links. The output excludes discussion bodies, diffs, and full logs. If a list is capped, follow the PR link to the remaining entries.
+- After a push, add `--since <previous-full-head-sha>` to see the file delta. On a rebased head, use the whole current PR file summary. For a failed Actions job on the current head, use `node scripts/pipeline_pr_context.js job --pr <n> --job <id>` for a bounded excerpt.
+- When changing sessions at a permitted checkpoint, record the issue, PR, last verified head, outstanding thread or failing check links, and next action in the existing handoff. The next session uses that record and reads evidence on demand.
+
+Run the existing workflow gates with current evidence before a merge, acceptance, or Stage change. A compact summary supports navigation and triage.
 
 ### Operating it
 

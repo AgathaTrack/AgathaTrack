@@ -5,7 +5,6 @@ import 'package:pet_profile_app/core/utils/calendar_date.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 import '../../domain/care_calendar_overlay_days.dart';
 import '../../domain/entities/care_calendar.dart';
-import 'care_calendar_before_month_strip.dart';
 import 'care_calendar_month_grid.dart';
 
 class CareCalendarSurface extends StatelessWidget {
@@ -16,6 +15,8 @@ class CareCalendarSurface extends StatelessWidget {
     required this.result,
     required this.onPreviousMonth,
     required this.onNextMonth,
+    this.canGoNextMonth = true,
+    this.accountTodayIso,
   });
 
   final String petId;
@@ -23,6 +24,8 @@ class CareCalendarSurface extends StatelessWidget {
   final CareCalendarResult result;
   final VoidCallback onPreviousMonth;
   final VoidCallback onNextMonth;
+  final bool canGoNextMonth;
+  final String? accountTodayIso;
 
   @override
   Widget build(BuildContext context) {
@@ -42,46 +45,11 @@ class CareCalendarSurface extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Semantics(
-                button: true,
-                identifier: 'care_calendar_prev_month',
-                child: IconButton(
-                  key: const Key('care_calendar_prev_month'),
-                  onPressed: onPreviousMonth,
-                  icon: const Icon(Icons.chevron_left),
-                ),
-              ),
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  identifier: 'care_calendar_month_label',
-                  child: Text(
-                    monthLabel,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-              ),
-              Semantics(
-                button: true,
-                identifier: 'care_calendar_next_month',
-                child: IconButton(
-                  key: const Key('care_calendar_next_month'),
-                  onPressed: onNextMonth,
-                  icon: const Icon(Icons.chevron_right),
-                ),
-              ),
-            ],
+          _MonthChrome(
+            monthLabel: monthLabel,
+            onPreviousMonth: onPreviousMonth,
+            onNextMonth: canGoNextMonth ? onNextMonth : null,
           ),
-          if (result.beforeMonthItems.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            CareCalendarBeforeMonthStrip(
-              petId: petId,
-              items: result.beforeMonthItems,
-            ),
-          ],
           if (result.notices.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
@@ -118,6 +86,9 @@ class CareCalendarSurface extends StatelessWidget {
               month: month,
               itemsByDate: itemsByDate,
               overlayByDay: overlayByDay,
+              accountToday: parseCalendarDate(
+                accountTodayIso ?? result.accountToday,
+              ),
               asOfByPetId: {
                 if (parseCalendarDate(result.asOf.date) case final asOf?)
                   petId: asOf,
@@ -137,6 +108,8 @@ class CareCalendarMultiPetSurface extends StatelessWidget {
     required this.onPreviousMonth,
     required this.onNextMonth,
     required this.onDayTap,
+    this.canGoNextMonth = true,
+    this.accountTodayIso,
   });
 
   final DateTime month;
@@ -147,6 +120,8 @@ class CareCalendarMultiPetSurface extends StatelessWidget {
   final VoidCallback onPreviousMonth;
   final VoidCallback onNextMonth;
   final void Function(String petId, CareCalendarDay day) onDayTap;
+  final bool canGoNextMonth;
+  final String? accountTodayIso;
 
   @override
   Widget build(BuildContext context) {
@@ -199,7 +174,6 @@ class CareCalendarMultiPetSurface extends StatelessWidget {
       }
     }
 
-    // Each pet's as-of day, so the day sheet's "today" matches the calendar.
     final asOfByPetId = <String, DateTime>{};
     for (final row in rows) {
       final data = row.data;
@@ -208,13 +182,9 @@ class CareCalendarMultiPetSurface extends StatelessWidget {
     }
 
     final errors = rows.where((r) => r.error != null).toList();
-    final beforeMonth =
-        <({String petId, String petName, CareCalendarItem item})>[
-          for (final row in rows)
-            if (row.data != null)
-              for (final item in row.data!.beforeMonthItems)
-                (petId: row.petId, petName: row.petName, item: item),
-        ];
+    final allLoaded = rows.every((r) => r.data != null || r.error != null);
+    final hasAny =
+        merged.isNotEmpty || overlayByDay.isNotEmpty || errors.isNotEmpty;
 
     return Semantics(
       container: true,
@@ -222,26 +192,10 @@ class CareCalendarMultiPetSurface extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              IconButton(
-                key: const Key('care_calendar_prev_month'),
-                onPressed: onPreviousMonth,
-                icon: const Icon(Icons.chevron_left),
-              ),
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  identifier: 'care_calendar_month_label',
-                  child: Text(monthLabel, textAlign: TextAlign.center),
-                ),
-              ),
-              IconButton(
-                key: const Key('care_calendar_next_month'),
-                onPressed: onNextMonth,
-                icon: const Icon(Icons.chevron_right),
-              ),
-            ],
+          _MonthChrome(
+            monthLabel: monthLabel,
+            onPreviousMonth: onPreviousMonth,
+            onNextMonth: canGoNextMonth ? onNextMonth : null,
           ),
           if (errors.isNotEmpty)
             Wrap(
@@ -255,19 +209,88 @@ class CareCalendarMultiPetSurface extends StatelessWidget {
                   ),
               ],
             ),
-          if (beforeMonth.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            CareCalendarMultiBeforeMonthStrip(rows: beforeMonth),
-          ],
           const SizedBox(height: 8),
-          CareCalendarMonthGridMarkers(
-            month: month,
-            markers: merged,
-            overlayByDay: overlayByDay,
-            asOfByPetId: asOfByPetId,
-          ),
+          if (allLoaded && !hasAny)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Semantics(
+                identifier: 'care_calendar_empty_month',
+                child: Column(
+                  key: const Key('care_calendar_empty_month'),
+                  children: [
+                    Text(
+                      l.careCalendarEmptyMonthTitle,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      l.careCalendarEmptyMonthBody,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            CareCalendarMonthGridMarkers(
+              month: month,
+              markers: merged,
+              overlayByDay: overlayByDay,
+              accountToday: parseCalendarDate(accountTodayIso),
+              asOfByPetId: asOfByPetId,
+            ),
         ],
       ),
+    );
+  }
+}
+
+class _MonthChrome extends StatelessWidget {
+  const _MonthChrome({
+    required this.monthLabel,
+    required this.onPreviousMonth,
+    required this.onNextMonth,
+  });
+
+  final String monthLabel;
+  final VoidCallback onPreviousMonth;
+  final VoidCallback? onNextMonth;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Semantics(
+          button: true,
+          identifier: 'care_calendar_prev_month',
+          child: IconButton(
+            key: const Key('care_calendar_prev_month'),
+            onPressed: onPreviousMonth,
+            icon: const Icon(Icons.chevron_left),
+          ),
+        ),
+        Expanded(
+          child: Semantics(
+            header: true,
+            identifier: 'care_calendar_month_label',
+            child: Text(
+              monthLabel,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+        ),
+        Semantics(
+          button: true,
+          identifier: 'care_calendar_next_month',
+          child: IconButton(
+            key: const Key('care_calendar_next_month'),
+            onPressed: onNextMonth,
+            icon: const Icon(Icons.chevron_right),
+          ),
+        ),
+      ],
     );
   }
 }

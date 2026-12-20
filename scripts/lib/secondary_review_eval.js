@@ -44,7 +44,8 @@ function evaluateSecondaryGate({
 
   const controls = assessSecondaryControls({ pull, issueComments, env });
   secondary.waiver = controls.waiver;
-  if (controls.blocked) {
+  const budgetBlocked = controls.reason === 'review_round_budget_exhausted';
+  if (controls.blocked && !budgetBlocked) {
     return {
       pass: false,
       exitCode: controls.exitCode || 5,
@@ -69,14 +70,6 @@ function evaluateSecondaryGate({
       pass: true,
       exitCode: null,
       secondary: { ...secondary, state: 'completed', provider: 'codex', reviewedSha: codex.reviewSha },
-    };
-  }
-
-  if (codex.stale) {
-    return {
-      pass: false,
-      exitCode: 4,
-      secondary: { ...secondary, state: 'stale', reviewedSha: codex.reviewSha, reason: codex.reason },
     };
   }
 
@@ -108,6 +101,21 @@ function evaluateSecondaryGate({
       pass: false,
       exitCode: 4,
       secondary: { ...secondary, state: 'claude_pending', reason: claude.reason },
+    };
+  }
+
+  if (budgetBlocked) {
+    return {
+      pass: false,
+      exitCode: 5,
+      secondary: { ...secondary, state: 'blocked', reason: controls.reason, controls },
+    };
+  }
+  if (codex.stale) {
+    return {
+      pass: false,
+      exitCode: 4,
+      secondary: { ...secondary, state: 'stale', reviewedSha: codex.reviewSha, reason: codex.reason },
     };
   }
 

@@ -151,6 +151,8 @@ function makeFixture({ behind = 0, headBranch = 'feature', prNumber = 900, prs =
         GH_FAKE_STATE: statePath,
         GH_FAKE_LOG: logPath,
         GITHUB_REPOSITORY: 'AgathaTrack/AgathaTrack',
+        // These scenarios isolate lease and merge coordination from provider review.
+        SECONDARY_REVIEW_MODE: 'off',
         MERGE_CI_TIMEOUT_MIN: '0',
         MERGE_CI_INTERVAL_SEC: '0',
         MERGE_PREFLIGHT_CONFIRM_DELAY_MS: '0',

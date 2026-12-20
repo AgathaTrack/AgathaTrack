@@ -19,7 +19,7 @@ Independent secondary review for Babysit+ family merge paths: **Codex preferred,
 
 ## Rebase / exact-commit coverage (Phase 4B)
 
-Final rebases invalidate exact SHA coverage. **Policy:** re-request Codex (then Claude fallback when classified unavailable) up to `maxReviewRounds` (default 2) per PR; patch-id equivalence stays **deferred** (no endless loops). Cooldown applies after confirmed provider-unavailability markers.
+Final rebases invalidate exact SHA coverage. Babysit requests secondary review through the merge gate, and authorized agents can request it through the relay label. The actuator waits for green CI on the current head before spending a review round. Opening or pushing a PR does not dispatch the relay. The proposed rollout retains `maxReviewRounds` (two requests per PR) and requires the owner to confirm that policy before activation. Reaching the cap prevents new automated requests. Valid review coverage and protected waivers still satisfy the gate.
 
 ## Integrated corrections (review + owner notes)
 
@@ -90,9 +90,9 @@ Record authenticated payloads under `scripts/fixtures/secondary_review/` with cl
 
 Before merging activation, attach the V1–V7 results and owner approval to the activation PR. Capture the PR head, request identity, provider result and workflow run URL where applicable. AAT evidence for the disabled release and the Claude attestation fix supports the code change. Live validation must also confirm the automated Codex request, its clean-review contract, and the attested Claude fallback.
 
-The activation commit sets the default to `main-only`. Leave `SECONDARY_REVIEW_MODE` unset for that default. The lifecycle relay accepts eligible events without a variable and the trusted helper resolves the committed mode before dispatch.
+The activation commit sets the default to `main-only`. Leave `SECONDARY_REVIEW_MODE` unset for that default. The trusted helper resolves the committed mode before forwarding authorized review labels.
 
-For rollback, set the Actions repository variable `SECONDARY_REVIEW_MODE=off` for the relay and provider workflows, and export the same override in independent Babysit runners to disable their gate. Revert the activation commit for a repository-wide rollback, including runners that do not receive the variable.
+For rollback, set the Actions repository variable `SECONDARY_REVIEW_MODE=off`. The relay, provider workflows and newly started Claude pipeline jobs (including auto-babysit) use it. Restart any running Claude babysit job still using the previous value. Independently launched Babysit runners need the same environment override. Reverting the activation commit restores the committed default for every runner after it updates its checkout.
 
 ## Delivery phases
 

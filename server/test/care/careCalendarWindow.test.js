@@ -1,6 +1,8 @@
 import {
   CARE_CALENDAR_MAX_INCLUSIVE_DAYS,
+  CARE_CALENDAR_VIEW_MONTH,
   inclusiveCalendarSpanDays,
+  isExactCalendarMonthWindow,
   validateCareCalendarWindow,
 } from '../../lib/care/calendar/validateCareCalendarWindow.js';
 import { addCalendarDaysIso, todayCalendarIso } from '../../lib/calendarDate.js';
@@ -51,5 +53,27 @@ describe('validateCareCalendarWindow', () => {
     const result = validateCareCalendarWindow(starts, ends, today);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.code).toBe('care_calendar_window_forward_cap');
+  });
+
+  it('accepts an exact calendar month beyond the legacy 70-day floor in month view', () => {
+    expect(isExactCalendarMonthWindow('2026-09-01', '2026-09-30')).toBe(true);
+    const result = validateCareCalendarWindow(
+      '2026-09-01',
+      '2026-09-30',
+      '2026-12-15',
+      CARE_CALENDAR_VIEW_MONTH,
+    );
+    expect(result.ok).toBe(true);
+  });
+
+  it('rejects a padded six-week window in month view', () => {
+    const result = validateCareCalendarWindow(
+      '2026-11-01',
+      '2026-11-28',
+      today,
+      CARE_CALENDAR_VIEW_MONTH,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.code).toBe('care_calendar_window_month_shape');
   });
 });

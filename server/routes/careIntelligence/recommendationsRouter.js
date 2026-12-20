@@ -8,8 +8,7 @@ import {
   WITHDRAWN_INELIGIBLE_STATUS,
 } from '../../lib/careIntelligence/eligibility.js';
 import { reconcilePetIntelligenceEligibility } from '../../lib/careIntelligence/reconcileEligibility.js';
-import { runWithLockedPet } from '../../lib/careIntelligence/petIntelligenceLock.js';
-import { withPetRowLock, withTransaction } from '../../lib/db/withTransaction.js';
+import { runWithLockedPet, withPetIntelligenceWriter } from '../../lib/careIntelligence/petIntelligenceLock.js';
 import { hasPetCapability, PET_CAPABILITIES } from '../../lib/petCapabilityPolicy.js';
 import { accessiblePetSql } from '../../lib/petAccess.js';
 import {
@@ -29,27 +28,14 @@ import {
 } from './ruleEngine.js';
 import { syncPetRecommendationsToInbox } from '../../lib/notifications/suggestionInbox.js';
 
-async function loadPetContext(pool, userId, petId) {
+// Access check only. Source reads for generation happen inside the locked writer (01C FR-01).
+async function loadAccessiblePet(pool, userId, petId) {
   const petResult = await pool.query(
     `SELECT p.* FROM pets p
      WHERE p.id = $1 AND ${accessiblePetSql('p', '$2')}`,
     [petId, userId],
   );
-  if (petResult.rows.length === 0) return null;
-  const entriesResult = await pool.query(
-    `SELECT he.* FROM care_items he
-     WHERE he.pet_id = $1`,
-    [petId],
-  );
-  const recsResult = await pool.query(
-    `SELECT * FROM care_recommendations WHERE pet_id = $1`,
-    [petId],
-  );
-  return {
-    pet: petResult.rows[0],
-    healthEntries: entriesResult.rows,
-    existingRecommendations: recsResult.rows,
-  };
+  return petResult.rows[0] || null;
 }
 
 async function syncPendingRecommendations(pool, petId, candidates, pet) {
@@ -193,31 +179,40 @@ export function registerCareIntelligenceRoutes(router, pool) {
       if (!(await hasPetCapability(pool, userId, petId, PET_CAPABILITIES.HEALTH_VIEW))) {
         return res.status(403).json({ error: 'Forbidden' });
       }
-      const context = await loadPetContext(pool, userId, petId);
-      if (!context) return res.status(404).json({ error: 'Pet not found' });
+      const accessiblePet = await loadAccessiblePet(pool, userId, petId);
+      if (!accessiblePet) return res.status(404).json({ error: 'Pet not found' });
+      // One evaluation clock for this request (R-035): age and rules read the same instant.
+      const clock = new Date();
 
+      // Source reads, candidate evaluation, pending writes and the inbox projection all run
+      // on the locked writer client: one transaction, one snapshot, no post-lock writes.
       const { pet: lockedPet, result: pending } = await runWithLockedPet(
         pool,
         petId,
         async (db, pet) => {
           await reconcilePetIntelligenceEligibility(db, pet);
+          const entriesResult = await db.query(
+            'SELECT he.* FROM care_items he WHERE he.pet_id = $1',
+            [petId],
+          );
           const recsResult = await db.query(
             'SELECT * FROM care_recommendations WHERE pet_id = $1',
             [petId],
           );
           const candidates = evaluateCareRecommendationCandidates({
             pet,
-            healthEntries: context.healthEntries,
+            healthEntries: entriesResult.rows,
             existingRecommendations: recsResult.rows,
+            now: clock,
           });
-          if (!isRecommendationEligibleForPet(pet)) {
-            return [];
-          }
-          return syncPendingRecommendations(db, petId, candidates, pet);
+          const pendingRows = isRecommendationEligibleForPet(pet)
+            ? await syncPendingRecommendations(db, petId, candidates, pet)
+            : [];
+          await syncPetRecommendationsToInbox(db, userId, petId);
+          return pendingRows;
         },
       );
       if (!lockedPet) return res.status(404).json({ error: 'Pet not found' });
-      await syncPetRecommendationsToInbox(pool, userId, petId);
       res.json((pending || []).map(recommendationToMap));
     } catch (err) {
       res.status(500).json({ error: publicError(err) });
@@ -240,11 +235,8 @@ export function registerCareIntelligenceRoutes(router, pool) {
         return res.status(403).json({ error: 'Forbidden' });
       }
 
-      const outcome = await withTransaction(pool, async (db) => {
-        const pet = await withPetRowLock(db, petId);
-        if (!pet) {
-          return { error: 'Pet not found', status: 404 };
-        }
+      // 01C: advisory-first shared writer (ci:<pet> before the pet row lock).
+      const { pet: lockedPetRow, result: outcome } = await withPetIntelligenceWriter(pool, petId, async (db, pet) => {
         await reconcilePetIntelligenceEligibility(db, pet);
 
         const recResult = await db.query(
@@ -326,6 +318,9 @@ export function registerCareIntelligenceRoutes(router, pool) {
         return { body: recommendationToMap(updatedRow) };
       });
 
+      if (!lockedPetRow) {
+        return res.status(404).json({ error: 'Pet not found' });
+      }
       if (outcome.error) {
         return res.status(outcome.status).json({ error: outcome.error });
       }

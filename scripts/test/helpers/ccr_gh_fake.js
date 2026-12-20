@@ -6,10 +6,14 @@ const path = require('path');
 
 /** Fake "real gh" used in CCR shim e2e tests — refuses GraphQL and `pr *` passthrough. */
 const FAKE_GH = `#!/usr/bin/env node
-const routes = JSON.parse(require('fs').readFileSync(process.env.FAKE_GH_ROUTES, 'utf8'));
+const slug = process.env.FAKE_GH_SLUG || 'AgathaTrack/AgathaTrack';
+const normalize = (text) => String(text).split('{owner}/{repo}').join(slug);
+const rawRoutes = JSON.parse(require('fs').readFileSync(process.env.FAKE_GH_ROUTES, 'utf8'));
+const routes = {};
+for (const k of Object.keys(rawRoutes)) routes[normalize(k)] = rawRoutes[k];
 const args = process.argv.slice(2);
 const jqAt = args.indexOf('--jq');
-const key = (jqAt >= 0 ? args.slice(0, jqAt) : args).join(' ');
+const key = normalize((jqAt >= 0 ? args.slice(0, jqAt) : args).join(' '));
 if (key === '--version') { console.log('gh version 0.0.0'); process.exit(0); }
 if (key.startsWith('api graphql') || key.startsWith('pr ')) { console.error('HTTP 403: GitHub GraphQL is not available'); process.exit(1); }
 if (!(key in routes)) { console.error('unrecorded: ' + key); process.exit(1); }
@@ -79,8 +83,8 @@ function rollupRoutes(slug, sha, { green = true } = {}) {
     ? [{ name: 'ci', status: 'completed', conclusion: 'success' }]
     : [{ name: 'ci', status: 'completed', conclusion: 'failure' }];
   return {
-    [`api --paginate --slurp repos/${slug}/commits/${sha}/check-runs?per_page=100`]: [{ check_runs }],
-    [`api --paginate --slurp repos/${slug}/commits/${sha}/status?per_page=100`]: [{ statuses: [] }],
+    [`api repos/${slug}/commits/${sha}/check-runs?per_page=100&page=1`]: { total_count: check_runs.length, check_runs },
+    [`api repos/${slug}/commits/${sha}/status?per_page=100&page=1`]: { state: 'success', total_count: 0, statuses: [] },
   };
 }
 
@@ -108,23 +112,15 @@ function labelDeleteRoute(number) {
 function buildPreflightFifoRoutes(slug, { subject = 7, competitor = 5, baseRef = 'release' } = {}) {
   const shaSubject = 'sha-subject-7';
   const shaCompetitor = 'sha-competitor-5';
+  const subjectPull = restPullBody({ slug, number: subject, baseRef, headSha: shaSubject, mergeable: true });
+  const competitorPull = restPullBody({ slug, number: competitor, baseRef, headSha: shaCompetitor, mergeable: true });
+  // The PR list carries the same bodies as the per-PR reads (GitHub list responses include labels).
   return {
     ...baseCommitHotRoute(baseRef),
-    [`api repos/${slug}/pulls/${subject}`]: restPullBody({
-      slug,
-      number: subject,
-      baseRef,
-      headSha: shaSubject,
-      mergeable: true,
-    }),
-    [`api repos/${slug}/pulls/${competitor}`]: restPullBody({
-      slug,
-      number: competitor,
-      baseRef,
-      headSha: shaCompetitor,
-      mergeable: true,
-    }),
-    [`api repos/${slug}/pulls?state=open&base=${baseRef}&per_page=100`]: [{ number: competitor }, { number: subject }],
+    [`api repos/${slug}/pulls/${subject}`]: subjectPull,
+    [`api repos/${slug}/pulls/${competitor}`]: competitorPull,
+    [`api repos/${slug}`]: { full_name: slug },
+    [`api repos/${slug}/pulls?state=open&base=${baseRef}&per_page=100`]: [competitorPull, subjectPull],
     ...rollupRoutes(slug, shaSubject),
     ...rollupRoutes(slug, shaCompetitor),
   };
@@ -132,15 +128,11 @@ function buildPreflightFifoRoutes(slug, { subject = 7, competitor = 5, baseRef =
 
 function buildPreflightClearRoutes(slug, { subject = 7, baseRef = 'release' } = {}) {
   const shaSubject = 'sha-subject-7';
+  const subjectPull = restPullBody({ slug, number: subject, baseRef, headSha: shaSubject, mergeable: true });
   return {
     ...baseCommitHotRoute(baseRef),
-    [`api repos/${slug}/pulls/${subject}`]: restPullBody({
-      slug,
-      number: subject,
-      baseRef,
-      headSha: shaSubject,
-      mergeable: true,
-    }),
+    [`api repos/${slug}/pulls/${subject}`]: subjectPull,
+    [`api repos/${slug}`]: { full_name: slug },
     [`api repos/${slug}/pulls?state=open&base=${baseRef}&per_page=100`]: [],
     [`api repos/{owner}/{repo}/compare/${baseRef}...feature`]: { behind_by: 0 },
     ...rollupRoutes(slug, shaSubject),

@@ -8,11 +8,12 @@
  * Runs from secondary-review-request.yml (workflow_dispatch on main only).
  */
 
-const { execSync } = require('child_process');
+const { execSync, execFileSync } = require('child_process');
 const { rest } = require('../.github/scripts/github-project-lib');
 const { parseFlags } = require('./lib/github_issue_workflow_lib');
 const { getSecondaryReviewConfig } = require('./lib/secondary_review_config');
 const { evaluateSecondaryRequirement } = require('./lib/secondary_review_requirement');
+const { isSecondaryReviewHeadReady } = require('./lib/babysit_merge_preflight_lib');
 const {
   STATES,
   buildStateCommentBody,
@@ -48,21 +49,22 @@ async function writeState(ctx, state) {
   ctx.stateCommentId = created?.id ?? null;
 }
 
-async function postCodexTrigger(ctx, headSha) {
+async function postCodexTrigger(ctx, headSha, ownerToken) {
   const config = getSecondaryReviewConfig();
   const body = buildCodexTriggerComment(headSha, config);
   if (ctx.dryRun) {
     console.log(`[dry-run] would post Codex trigger for ${headSha.slice(0, 7)}`);
     return;
   }
-  const ownerToken = resolveTriggerToken(process.env, config);
-  if (!ownerToken) {
-    await writeState(ctx, { state: STATES.UNAVAILABLE, reason: 'missing_owner_codex_token', head_sha: headSha });
-    process.exitCode = 1;
-    return false;
-  }
   await rest('POST', `${ctx.base}/issues/${ctx.prNumber}/comments`, ownerToken, { body });
-  return true;
+}
+
+function readReviewHead(ctx) {
+  const raw = execFileSync('gh', [
+    'pr', 'view', String(ctx.prNumber), '--repo', ctx.repoSlug,
+    '--json', 'headRefOid,statusCheckRollup',
+  ], { encoding: 'utf8' });
+  return JSON.parse(raw);
 }
 
 async function snapshot(ctx) {
@@ -118,6 +120,7 @@ async function run(ctx) {
           state: STATES.CODEX_COMPLETE,
           head_sha: snap.pull.head.sha,
           reason: plan.reason,
+          round: markerState?.round,
         });
       } else {
         console.log('skip: already complete for head');
@@ -131,6 +134,7 @@ async function run(ctx) {
         state: STATES.BLOCKED,
         head_sha: snap.pull.head.sha,
         reason: plan.reason,
+        round: markerState?.round,
       });
       process.exitCode = 1;
       return;
@@ -142,6 +146,7 @@ async function run(ctx) {
         reason: plan.classification || plan.reason,
         unavailable_at: now,
         requested_at: markerState?.requested_at || now,
+        round: markerState?.round,
       });
       if (!ctx.dryRun) {
         try {
@@ -159,7 +164,22 @@ async function run(ctx) {
     }
     case 'request': {
       const headSha = snap.pull.head.sha;
-      const round = Number.isFinite(plan.round) ? plan.round : Number(markerState?.round || 0);
+      if (!isSecondaryReviewHeadReady(readReviewHead(ctx), headSha)) {
+        console.log('wait: CI is not green for the current PR head');
+        return;
+      }
+      const ownerToken = resolveTriggerToken(process.env, config);
+      if (!ownerToken && !ctx.dryRun) {
+        await writeState(ctx, {
+          state: STATES.UNAVAILABLE,
+          reason: 'missing_owner_codex_token',
+          head_sha: headSha,
+          round: markerState?.round,
+        });
+        process.exitCode = 1;
+        return;
+      }
+      const round = Number.isFinite(plan.round) ? plan.round : Math.max(1, Number(markerState?.round || 0));
       await writeState(ctx, {
         state: STATES.CODEX_INTENT,
         head_sha: headSha,
@@ -167,11 +187,7 @@ async function run(ctx) {
         reason: plan.reason,
         round,
       });
-      const posted = await postCodexTrigger(ctx, headSha);
-      if (posted === false) {
-        process.exitCode = 1;
-        return;
-      }
+      await postCodexTrigger(ctx, headSha, ownerToken);
       await writeState(ctx, {
         state: STATES.CODEX_REQUESTED,
         head_sha: headSha,

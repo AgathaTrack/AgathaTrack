@@ -21,12 +21,14 @@ class CareContextRepositoryImpl implements CareContextRepository {
     required String petId,
     required String startsOn,
     required String endsOn,
+    String view = 'month',
     http.Client? httpClient,
   }) {
     return _remote.fetchCareCalendar(
       petId: petId,
       startsOn: startsOn,
       endsOn: endsOn,
+      view: view,
       client: httpClient,
     );
   }

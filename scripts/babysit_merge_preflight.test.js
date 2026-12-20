@@ -343,8 +343,9 @@ assert.deepEqual(parsePrUrlRepo('github.com/o/r/issues/7'), {
 assert.equal(parsePrUrlRepo('cursor/some-head'), null);
 assert.equal(parsePrUrlRepo('2303'), null);
 
-// main() with a fake gh on PATH: a foreign ref must exit 3 before any `gh api`
-// call (no label mutation), and a same-repo ref must reach the labels API.
+// main() with a fake gh on PATH: a foreign ref must exit 3 before any label call
+// (no label mutation), and a same-repo ref must reach the labels API. The checkout is read over
+// REST (`gh api repos/{owner}/{repo}`), never `gh repo view` (GraphQL).
 {
   const { spawnSync } = require('node:child_process');
   const fs = require('node:fs');
@@ -357,7 +358,8 @@ assert.equal(parsePrUrlRepo('2303'), null);
     [
       '#!/bin/sh',
       `echo "$@" >> "${log}"`,
-      'if [ "$1" = repo ]; then echo \'{"nameWithOwner":"AgathaTrack/AgathaTrack"}\'; fi',
+      'if [ "$1" = repo ]; then echo "gh: GitHub GraphQL is not available from Claude Code sessions" >&2; exit 1; fi',
+      'if [ "$1" = api ] && [ "$2" = "repos/{owner}/{repo}" ]; then echo \'{"full_name":"AgathaTrack/AgathaTrack"}\'; exit 0; fi',
       'exit 0',
       '',
     ].join('\n'),
@@ -380,7 +382,7 @@ assert.equal(parsePrUrlRepo('2303'), null);
     const result = run(ref);
     assert.equal(result.status, 3, `foreign ref must exit 3: ${ref}\n${result.stderr}`);
     assert.equal(
-      calls().some((line) => line.startsWith('api ')),
+      calls().some((line) => line.startsWith('api ') && line.includes('/labels')),
       false,
       `foreign ref must not reach the labels API: ${ref}`,
     );

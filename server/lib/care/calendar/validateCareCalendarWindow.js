@@ -10,6 +10,8 @@ import { PLANNED_ABSENCE_MAX_HORIZON_DAYS } from '../plannedAbsence.js';
 
 export const CARE_CALENDAR_MAX_INCLUSIVE_DAYS = 42;
 export const CARE_CALENDAR_STARTS_ON_FLOOR_DAYS = 70;
+export const CARE_CALENDAR_VIEW_MONTH = 'month';
+export const CARE_CALENDAR_VIEW_LEGACY = 'legacy';
 
 /**
  * Inclusive calendar-day span between two YYYY-MM-DD values.
@@ -27,12 +29,27 @@ export function inclusiveCalendarSpanDays(startsOn, endsOn) {
 }
 
 /**
+ * @param {string} startsOn YYYY-MM-DD
+ * @param {string} endsOn YYYY-MM-DD
+ */
+export function isExactCalendarMonthWindow(startsOn, endsOn) {
+  const [sy, sm, sd] = startsOn.split('-').map(Number);
+  const [ey, em, ed] = endsOn.split('-').map(Number);
+  if (sy !== ey || sm !== em || sd !== 1) return false;
+  const lastDay = new Date(sy, sm, 0).getDate();
+  return ed === lastDay;
+}
+
+/**
  * @param {string|null|undefined} startsOn
  * @param {string|null|undefined} endsOn
  * @param {string} accountTodayIso users.timezone "today" for chrome caps
- * @returns {{ ok: true, starts_on: string, ends_on: string } | { ok: false, error: string, code: string }}
+ * @param {string} [view] `month` or legacy padded window (default)
+ * @returns {{ ok: true, starts_on: string, ends_on: string, view: string } | { ok: false, error: string, code: string }}
  */
-export function validateCareCalendarWindow(startsOn, endsOn, accountTodayIso) {
+export function validateCareCalendarWindow(startsOn, endsOn, accountTodayIso, view) {
+  const normalizedView =
+    view === CARE_CALENDAR_VIEW_MONTH ? CARE_CALENDAR_VIEW_MONTH : CARE_CALENDAR_VIEW_LEGACY;
   const starts = normalizeCalendarDateInput(startsOn);
   const ends = normalizeCalendarDateInput(endsOn);
   if (!starts || !ends) {
@@ -50,20 +67,40 @@ export function validateCareCalendarWindow(startsOn, endsOn, accountTodayIso) {
     };
   }
   const span = inclusiveCalendarSpanDays(starts, ends);
-  if (span > CARE_CALENDAR_MAX_INCLUSIVE_DAYS) {
+  const maxSpan =
+    normalizedView === CARE_CALENDAR_VIEW_MONTH ? 31 : CARE_CALENDAR_MAX_INCLUSIVE_DAYS;
+  if (span > maxSpan) {
     return {
       ok: false,
       code: 'care_calendar_window_span',
-      error: `Calendar window may span at most ${CARE_CALENDAR_MAX_INCLUSIVE_DAYS} inclusive days`,
+      error:
+        normalizedView === CARE_CALENDAR_VIEW_MONTH
+          ? 'Month view must cover a single calendar month (at most 31 inclusive days)'
+          : `Calendar window may span at most ${CARE_CALENDAR_MAX_INCLUSIVE_DAYS} inclusive days`,
     };
   }
-  const minStart = addCalendarDaysIso(accountTodayIso, -CARE_CALENDAR_STARTS_ON_FLOOR_DAYS);
-  if (starts < minStart) {
+  if (
+    normalizedView === CARE_CALENDAR_VIEW_MONTH &&
+    !isExactCalendarMonthWindow(starts, ends)
+  ) {
     return {
       ok: false,
-      code: 'care_calendar_window_past_floor',
-      error: 'starts_on is before the earliest allowed calendar month',
+      code: 'care_calendar_window_month_shape',
+      error: 'Month view requires starts_on as the first day and ends_on as the last day of one month',
     };
+  }
+  if (normalizedView !== CARE_CALENDAR_VIEW_MONTH) {
+    const minStart = addCalendarDaysIso(
+      accountTodayIso,
+      -CARE_CALENDAR_STARTS_ON_FLOOR_DAYS,
+    );
+    if (starts < minStart) {
+      return {
+        ok: false,
+        code: 'care_calendar_window_past_floor',
+        error: 'starts_on is before the earliest allowed calendar month',
+      };
+    }
   }
   const maxEnd = addCalendarDaysIso(accountTodayIso, PLANNED_ABSENCE_MAX_HORIZON_DAYS);
   if (ends > maxEnd) {
@@ -73,5 +110,5 @@ export function validateCareCalendarWindow(startsOn, endsOn, accountTodayIso) {
       error: 'ends_on exceeds the maximum forward calendar horizon',
     };
   }
-  return { ok: true, starts_on: starts, ends_on: ends };
+  return { ok: true, starts_on: starts, ends_on: ends, view: normalizedView };
 }

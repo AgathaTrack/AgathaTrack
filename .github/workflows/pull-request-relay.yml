@@ -113,14 +113,9 @@ jobs:
       github.event.pull_request.base.ref == 'main' &&
       github.event.pull_request.draft == false &&
       vars.SECONDARY_REVIEW_MODE != 'off' &&
-      (
-        contains(fromJSON('["opened","ready_for_review","reopened","synchronize"]'), github.event.action) ||
-        (
-          github.event.action == 'labeled' &&
-          github.event.label.name == 'secondary-review-requested' &&
-          contains(fromJSON('["pawpet-bot","pawpet-claude"]'), github.event.sender.login)
-        )
-      )
+      github.event.action == 'labeled' &&
+      github.event.label.name == 'secondary-review-requested' &&
+      contains(fromJSON('["pawpet-bot","pawpet-claude"]'), github.event.sender.login)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -155,7 +150,12 @@ jobs:
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.base.ref == 'main' &&
-      contains(fromJSON('["opened","synchronize","reopened"]'), github.event.action)
+      github.event.pull_request.draft == false &&
+      contains(github.event.pull_request.labels.*.name, 'auto-babysit+') &&
+      (
+        contains(fromJSON('["opened","synchronize","reopened","ready_for_review","edited"]'), github.event.action) ||
+        (github.event.action == 'labeled' && github.event.label.name == 'auto-babysit+')
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -194,8 +194,11 @@ jobs:
             echo "::notice::Skipping auto-babysit relay — superseded head sha."
             exit 0
           fi
+          if ! jq -e '(.draft == false) and (.base.ref == "main") and any(.labels[]?; .name == "auto-babysit+")' <<<"$pull" >/dev/null; then
+            exit 0
+          fi
           gh workflow run auto-babysit.yml --repo "$GITHUB_REPOSITORY" --ref main \
-            -f "pr_number=${PR_NUMBER}"
+            -f "pr_number=${PR_NUMBER}" -f "head_sha=${head_sha}"
 
   merge-handler:
     name: issue-agent-pr-merge relay

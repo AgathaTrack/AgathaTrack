@@ -32,10 +32,15 @@ test('openPrNumbers does not change non-babysit tasks', () => {
 
 const { findOpenBabysitTargets, findUnlinkedBabysitTargets } = require('./pipeline_claude_prepare');
 
-test('findOpenBabysitTargets keeps open PRs into main only', async () => {
+test('findOpenBabysitTargets keeps only labeled, ready, same-repo PRs into main', async () => {
+  const repo = { full_name: 'o/r' };
+  const eligible = { labels: [{ name: 'auto-babysit+' }], head: { repo }, base: { ref: 'main', repo } };
   const find = async () => [
-    { number: 3046, base: { ref: 'main' } },
-    { number: 3047, base: { ref: 'cursor/x-integration-1' } },
+    { ...eligible, number: 3046 },
+    { ...eligible, number: 3047, base: { ref: 'cursor/x-integration-1', repo } },
+    { ...eligible, number: 3048, labels: [] },
+    { ...eligible, number: 3049, draft: true },
+    { ...eligible, number: 3050, head: { repo: { full_name: 'fork/r' } } },
   ];
   assert.deepEqual(await findOpenBabysitTargets({ client: {}, issueNumber: 3032, find }), [3046]);
 });
@@ -80,6 +85,7 @@ test('findUnlinkedBabysitTargets keeps main PRs only, asks for a strict lookup a
     [3035],
   );
   assert.equal(seen.strict, true);
+  assert.equal(seen.autoBabysitOnly, true);
   const fail = async () => {
     throw new Error('lookup failed');
   };

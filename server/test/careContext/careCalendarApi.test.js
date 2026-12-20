@@ -112,6 +112,64 @@ describe('care calendar API', () => {
     expect(Array.isArray(res.body.planned_absence_overlays)).toBe(true);
   });
 
+  it('GET view=month accepts an exact month before the legacy 70-day floor', async () => {
+    const anchor = addCalendarDaysIso(today, -90);
+    const [y, m] = anchor.split('-').map(Number);
+    const monthStart = `${y}-${String(m).padStart(2, '0')}-01`;
+    const lastDay = new Date(y, m, 0).getDate();
+    const monthEnd = `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+
+    const app = createTestApp(async (sql) => {
+      if (sql.includes('FROM pets WHERE id')) {
+        return { rows: [{ id: petId, user_id: userId, home_timezone: 'UTC' }] };
+      }
+      if (sql.includes('FROM pet_access')) {
+        return { rows: [{ pet_id: petId, user_id: userId }] };
+      }
+      if (sql.includes('SELECT timezone FROM users')) {
+        return { rows: [{ timezone: 'UTC' }] };
+      }
+      if (sql.includes('FROM care_items')) return { rows: [] };
+      return { rows: [] };
+    });
+
+    const res = await request(app)
+      .get(
+        `/api/pets/${petId}/care-calendar?starts_on=${monthStart}&ends_on=${monthEnd}&view=month`,
+      )
+      .set(authHeader());
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.starts_on).toBe(monthStart);
+    expect(res.body.ends_on).toBe(monthEnd);
+    expect(res.body.account_today).toBe(today);
+    expect(res.body.before_month).toEqual({ items: [] });
+    expect(res.body.days.length).toBe(lastDay);
+  });
+
+  it('GET view=month rejects a non-exact calendar month', async () => {
+    const app = createTestApp(async (sql) => {
+      if (sql.includes('hasPetCapability') || sql.includes('FROM pets')) {
+        return { rows: [{ id: petId }] };
+      }
+      if (sql.includes('SELECT timezone FROM users')) {
+        return { rows: [{ timezone: 'UTC' }] };
+      }
+      return { rows: [] };
+    });
+
+    const monthStart = `${today.slice(0, 7)}-01`;
+    const paddedEnd = addCalendarDaysIso(monthStart, 27);
+    const res = await request(app)
+      .get(
+        `/api/pets/${petId}/care-calendar?starts_on=${monthStart}&ends_on=${paddedEnd}&view=month`,
+      )
+      .set(authHeader());
+
+    expect(res.statusCode).toBe(400);
+    expect(res.body.code).toBe('care_calendar_window_month_shape');
+  });
+
   it('honours X-Care-As-Of in test env', async () => {
     const app = createTestApp(async (sql) => {
       if (sql.includes('FROM pets WHERE id')) {

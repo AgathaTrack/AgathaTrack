@@ -5,7 +5,7 @@ audience: both
 domain: pet_care
 feature_id: care_intelligence
 status: active
-last_updated: 2026-12-15
+last_updated: 2026-12-16
 related_prs: [1875, 1888, 1889]
 ---
 
@@ -209,8 +209,8 @@ Benchmark curation, evidence traces, and production safeguard persistence must a
 | CARE-INTELLIGENCE-R-032 | Revoking access archives a user's suggestion rows for that pet only when no other valid grant remains, recomputed after the revocation (HF-1, #3020) | Planned |
 | CARE-INTELLIGENCE-R-033 | Every registry rule has a freshness TTL (§ Freshness guarantees); for the GET families (rhythm, safeguard, welfare), stored intelligence read through `ensureFresh` is never older than its TTL; S1/S2 meet theirs through the daily job, and never older than its newest registry source write until that family's 01I triggers are live (#3024, #3030) | Planned |
 | CARE-INTELLIGENCE-R-034 | Intelligence actions follow the § Role × action matrix (D-024): personal feedback for anyone with current access, shared decisions for owner, co-parent and household full access only; fosters get none until per-decision foster permissions exist (D-028) (#3020, #3025) | Planned |
-| CARE-INTELLIGENCE-R-035 | One `IntelligenceContext` per evaluation with a single injected clock used by every evaluator, S2 included; ages are calendar months that respect the day of month (#3023) | Planned |
-| CARE-INTELLIGENCE-R-036 | `careStateFor(family)` reports active, paused, ended and `stopped_by_user` separately; ended routines and one-off items do not count as current care, and a vet instruction suppresses rhythm only while it is active and recurring (#3023) | Planned |
+| CARE-INTELLIGENCE-R-035 | One `IntelligenceContext` per evaluation with a single injected clock used by every evaluator, S2 included; ages are calendar months that respect the day of month (#3023; 01B partial: calendar age and the rhythm clock ship, the shared context does not yet feed all nine rules) | Planned |
+| CARE-INTELLIGENCE-R-036 | `careStateFor(family)` reports active, paused, ended and `stopped_by_user` separately; ended routines and one-off items do not count as current care, and a vet instruction suppresses rhythm only while it is active and recurring (#3023) | Live |
 | CARE-INTELLIGENCE-R-037 | Evaluators are pure and return one typed outcome; the reconciler alone writes system-derived state (candidates, evidence, withdrawal, reopen, projection); an `unavailable` outcome never withdraws state and never advances an episode gap (#3024) | Planned |
 | CARE-INTELLIGENCE-R-038 | A GET never writes as the caller: stale state is reconciled by `ensureFresh` as a system actor within a time budget, and never for a caller without current access (#3024) | Planned |
 | CARE-INTELLIGENCE-R-039 | `authorizeIntelligence(userId, petId, action)` is the only authority check for intelligence endpoints and implements R-034 (#3025) | Planned |
@@ -253,9 +253,9 @@ Benchmark curation, evidence traces, and production safeguard persistence must a
 | CIM-20 — Given the registry, when its schema test runs, then every rule declares an ISO 8601 freshness TTL | CARE-INTELLIGENCE-R-033 | test: server/test/careIntelligence/ruleRegistry.test.js#every rule has an approved freshness TTL (R-033) |
 | CIM-21 — Given rhythm, safeguard or welfare state older than the family TTL, when a user with access reads it, then it is reconciled before the response | CARE-INTELLIGENCE-R-033 | none — #3024 |
 | CIM-22 — Given each role in the matrix, when it calls every intelligence action, then the result matches the matrix (real PostgreSQL) | CARE-INTELLIGENCE-R-034 | none — #3025 |
-| CIM-23 — Given a pet born on 31 January, when evaluated on 1 February, then its age is 0 months | CARE-INTELLIGENCE-R-035 | none — #3023 |
+| CIM-23 — Given a pet born on 31 January, when evaluated on 1 February, then its age is 0 months | CARE-INTELLIGENCE-R-035 | test: server/test/careIntelligence/calendarAge.test.js#born 31 January is 0 months on 1 February (CIM-23) |
 | CIM-24 — Given the daily job clock, when S2 runs, then it judges the series as of the job clock, not the wall clock | CARE-INTELLIGENCE-R-035 | none — #3023 |
-| CIM-25 — Given a closed one-off dental vet instruction, when dental rhythm is evaluated, then it is not suppressed | CARE-INTELLIGENCE-R-036 | none — #3023 |
+| CIM-25 — Given a closed one-off dental vet instruction, when dental rhythm is evaluated, then it is not suppressed | CARE-INTELLIGENCE-R-036 | test: server/test/careIntelligence/ruleEngineCareFacts.test.js#closed one-off dental vet instruction does not suppress (CIM-25) |
 | CIM-26 — Given a source query that fails, when the reconciler runs, then existing state is unchanged and the outcome is `unavailable` | CARE-INTELLIGENCE-R-037 | none — #3024 |
 | CIM-27 — Given a view-only reader, when they GET recommendations, then no row is written as that user and no other user's inbox changes | CARE-INTELLIGENCE-R-038 | none — #3024 |
 | CIM-28 — Given an absence guest or can-log-care member, when they accept or mark Not relevant for this pet, then the server returns 403 | CARE-INTELLIGENCE-R-039 | none — #3025 |
@@ -276,8 +276,9 @@ Benchmark curation, evidence traces, and production safeguard persistence must a
 ## Still open
 
 - Complete D3 progressive capture widgets in pet profile weight flow before full Phase E persistence.
-- `CareSafeguard` table + guardian-facing promotion from internal evaluate endpoint after D5b.
+- Caller-attributed writes on GET: `GET …/care-safeguards`, `GET …/care-recommendations` and `GET …/welfare-suggestions` write rows as the caller (`syncPetSafeguards`, `syncPendingRecommendations` / `syncPetRecommendationsToInbox`, `syncPetWelfareSuggestions`). R-038 (#3024) allows only system-actor reconciliation through `ensureFresh` within a time budget. Tracked as a `bug` in `docs/debt/debt.md`.
 - Second signal family implementation (activity-first candidate) after weight-only evaluation.
+- Care Intelligence V2 Phase 1 (#3019): child issues 01B–01J are in delivery. The planned requirements are listed in § Requirements; the plan of record is in § Care Intelligence V2 Phase 1.
 
 ## Agatha care journey — delivery record
 
@@ -469,7 +470,7 @@ See [care-item-evolution.md](./care-item-evolution.md). DATA_MAP updated in rele
 
 ## Care Intelligence V2 Phase 1 (planned — #3022 / #3019)
 
-**Status:** architecture and inventory in delivery on #3022; **no runtime behaviour change** until later child issues. Programme plan of record: [care-intelligence-v2-phase-1-plan.md](../changes/care-intelligence-v2-phase-1-plan.md) (imported on `main` in 01A).
+**Status:** in delivery. The 01A rule registry, contracts and decisions are in place and change no runtime behaviour; the child issues under #3019 are in delivery. Plan of record and delivery progress: [care-intelligence-v2-phase-1-plan.md](../changes/care-intelligence-v2-phase-1-plan.md).
 
 ### Rule inventory (code, not yet wired)
 

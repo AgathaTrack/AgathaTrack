@@ -14,6 +14,7 @@ const {
   CLAUDE_ATTESTATION_AUTHOR,
 } = require('./lib/secondary_review_claude_lib');
 const { CODEX_BOT_LOGIN } = require('./lib/codex_review_adapter');
+const { buildStateMarker, STATES } = require('./lib/secondary_review_request_lib');
 
 const fixtureDir = path.join(__dirname, 'fixtures/secondary_review/pr-2994');
 
@@ -22,6 +23,9 @@ test('off override disables secondary review on main', () => {
   const req = evaluateSecondaryRequirement(pull, { env: { SECONDARY_REVIEW_MODE: 'off' } });
   assert.equal(req.required, false);
   assert.equal(req.reason, 'mode-off');
+  const gate = evaluateSecondaryGate({ pull, env: { SECONDARY_REVIEW_MODE: 'off' } });
+  assert.equal(gate.pass, true);
+  assert.equal(gate.exitCode, null);
 });
 
 test('committed rollout requires review on main and excludes other targets', () => {
@@ -80,6 +84,25 @@ test('when mode all and stale codex => gate exit 4', () => {
 test('widening SECONDARY_REVIEW_MODE throws at config resolve', () => {
   const { resolveEffectiveMode } = require('./lib/secondary_review_config');
   assert.throws(() => resolveEffectiveMode({ SECONDARY_REVIEW_MODE: 'all' }), /forbidden/i);
+});
+
+test('budget permits coverage on the final round and blocks only an uncovered new head', () => {
+  const fixture = (name) => JSON.parse(fs.readFileSync(path.join(fixtureDir, name), 'utf8'));
+  const reviews = fixture('codex_reviews.json');
+  const comments = fixture('codex_issue_comments.json');
+  const head = fixture('meta.json').codex_review_commit_id;
+  const marker = {
+    user: { login: 'github-actions[bot]' },
+    body: buildStateMarker({ state: STATES.CODEX_REQUESTED, head_sha: head, round: 2 }),
+  };
+  const pull = { state: 'open', base: { ref: 'main' }, head: { ref: 'cursor/test-dev', sha: head } };
+  const issueComments = [...comments, marker];
+  assert.equal(evaluateSecondaryGate({ pull, issueComments, env: {} }).exitCode, 4);
+  assert.equal(evaluateSecondaryGate({ pull, issueComments, reviews, env: {} }).pass, true);
+  const next = { ...pull, head: { ...pull.head, sha: 'b'.repeat(40) } };
+  const blocked = evaluateSecondaryGate({ pull: next, issueComments, reviews, env: {} });
+  assert.equal(blocked.exitCode, 5);
+  assert.equal(blocked.secondary.reason, 'review_round_budget_exhausted');
 });
 
 function claudeReviewAtHead(head) {
