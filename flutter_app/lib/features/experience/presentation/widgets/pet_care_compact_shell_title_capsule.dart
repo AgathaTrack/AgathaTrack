@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/branding/logo_assets.dart';
 import '../../../../core/theme/app_color_tokens.dart';
+import '../../../../core/widgets/care_mark.dart';
 import '../../../../l10n/app_localizations.dart';
 
 /// Wide outlined title capsule for Pet Care compact shell (&lt;600px).
@@ -89,20 +89,12 @@ class PetCareCompactShellTitleCapsule extends StatelessWidget {
 class _RootMarkWell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return ExcludeSemantics(
-      child: Container(
+    return const ExcludeSemantics(
+      child: SizedBox(
         width: 40,
         height: 40,
-        alignment: Alignment.center,
-        decoration: const BoxDecoration(
-          color: AppColorTokens.petCareSoft,
-          shape: BoxShape.circle,
-        ),
-        child: Image.asset(
-          LogoAssets.careMarkPng(),
-          width: 24,
-          height: 24,
-          fit: BoxFit.contain,
+        child: Center(
+          child: CareMark(size: 24),
         ),
       ),
     );
