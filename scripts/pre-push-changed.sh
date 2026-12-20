@@ -399,6 +399,13 @@ PARITY_TOTAL="$(node "$ROOT/scripts/ci/prepush-parity-summary.mjs" --plan --flut
 node "$ROOT/scripts/ci/prepush-parity-summary.mjs" --emit --run "$PREPUSH_PARITY_RUN" --total "$PARITY_TOTAL" --sha "$HEAD_SHA"
 
 echo "✓ Changed-files pre-push passed"
+# shellcheck source=scripts/lib/prepush-pass-stamp.sh
+source "$ROOT/scripts/lib/prepush-pass-stamp.sh"
+if prepush_pass_record; then
+  echo "  Recorded pass for $(git rev-parse HEAD) — babysit+ will not re-run this gate on the same clean SHA"
+else
+  echo "  Uncommitted changes — no pass recorded; re-run after committing"
+fi
 echo "  Merge: this gate passed on this SHA; merge also needs applicable CI green on it (docs/agent-efficiency/autonomous-pr-policy.md §Merge gates)"
 
 if [[ ${#E2E_SPECS[@]} -gt 0 ]]; then

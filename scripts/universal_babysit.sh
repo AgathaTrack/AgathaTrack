@@ -641,7 +641,17 @@ push_iteration_changes() {
 # Run pre-push validation
 run_prepush() {
   echo -e "${YELLOW}Running pre-push validation...${NC}"
-  
+
+  # Same clean head SHA already passed: the gate input is unchanged, so do not run it twice.
+  if [[ -f "$REPO_ROOT/scripts/lib/prepush-pass-stamp.sh" ]]; then
+    # shellcheck source=scripts/lib/prepush-pass-stamp.sh
+    source "$REPO_ROOT/scripts/lib/prepush-pass-stamp.sh"
+    if prepush_pass_valid; then
+      echo -e "  ${GREEN}pre-push-changed.sh already passed on $(git rev-parse --short HEAD) (clean tree); skipping${NC}"
+      return 0
+    fi
+  fi
+
   if [[ -f "$REPO_ROOT/scripts/pre-push-changed.sh" ]]; then
     if ./scripts/pre-push-changed.sh; then
       echo -e "  ${GREEN}pre-push-changed.sh passed${NC}"

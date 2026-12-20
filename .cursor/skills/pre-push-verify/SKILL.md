@@ -11,7 +11,7 @@ description: Run the correct pre-push verification before git push — changed-f
 |-----------|---------|
 | **During agent iteration** (most pushes) | `./scripts/pre-push-changed.sh` |
 | **E2E remedial shard replay** (`/e2e-debug`) | `./scripts/pre-push-changed.sh --e2e-shards 3,8` (stack must be up) |
-| **Any PR, before merge** | `./scripts/pre-push-changed.sh` on the head SHA, plus applicable CI green on that SHA |
+| **Any PR, before merge** | `./scripts/pre-push-changed.sh` on the head SHA (a recorded pass for the same clean SHA counts; no re-run), plus applicable CI green on that SHA |
 | **Integration or release PR into `main`, or merge-gate / verification tooling** | the row above, plus `ci-full` on the head SHA and `./scripts/pre-push.sh` (foreground) |
 | **Unsure / touched many domains** | Treat as release: add `ci-full` and run `./scripts/pre-push.sh` |
 
@@ -60,6 +60,8 @@ Local changed-files run saves time. CI runs the applicable required checks for e
 ## Concurrency (agents and parallel shells)
 
 `pre-push.sh` and `pre-push-changed.sh` (including `--full`) share an **exclusive flock** via `scripts/lib/prepush-lock.sh` under `.git/prepush.lock.d`. A second invocation exits `2` with the other PID — **do not retry in a new shell until the first finishes**.
+
+**Pass record:** on success with a clean tracked tree, `pre-push-changed.sh` writes `.git/prepush-pass/<full sha>` (`scripts/lib/prepush-pass-stamp.sh`). `universal_babysit.sh` skips the gate when HEAD has a record and the tree is clean. `--full` and `pre-push.sh` write no record.
 
 - When `./scripts/pre-push.sh` is run, run it **in the foreground** (no `| tail` / no background) so logs stream and the shell exit code matches the script. Never leave it as a background job across turns.
 - **`/dependabot-batch`**: see that skill’s **Local verification ladder** — push with `pre-push-changed`, trust PR CI for Flutter shards, run preventive Playwright once, then `pre-push.sh` once only for a release PR or a tooling change. Manifest-only bumps skip the redundant full `flutter test` inside `pre-push-changed` (analyze still runs; merge gate is changed-files plus applicable CI on the head SHA).
