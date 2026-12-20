@@ -74,7 +74,7 @@ void main() {
 
   testWidgets('stacks photo overlay above placeholder', (tester) async {
     var profileTapped = false;
-  final l = lookupAppLocalizations(const Locale('en'));
+    final l = lookupAppLocalizations(const Locale('en'));
 
     await tester.pumpWidget(
       wrap(

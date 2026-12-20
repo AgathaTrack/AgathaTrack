@@ -88,60 +88,60 @@ class UnifiedPetTile extends StatelessWidget {
           label: label,
           explicitChildNodes: photoOverlay != null,
           child: Card(
-                key: Key('unified_pet_tile_${pet.id}'),
-                clipBehavior: Clip.antiAlias,
-                margin: EdgeInsets.zero,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: selected
-                      ? BorderSide(color: theme.colorScheme.primary, width: 2)
-                      : BorderSide.none,
-                ),
-                child: InkWell(
-                  onTap: onTap,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        flex: flex.photo,
-                        child: _PhotoArea(
-                          pet: pet,
-                          apiBaseUrl: resolvedApiBaseUrl,
-                          overlay: photoOverlay,
-                        ),
-                      ),
-                      Expanded(
-                        flex: flex.text,
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(8, 2, 8, 2),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                pet.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              if (resolvedStatus.label.isNotEmpty) ...[
-                                const SizedBox(height: 2),
-                                _StatusRow(
-                                  status: resolvedStatus,
-                                  tileWidth: tileWidth,
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
+            key: Key('unified_pet_tile_${pet.id}'),
+            clipBehavior: Clip.antiAlias,
+            margin: EdgeInsets.zero,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: selected
+                  ? BorderSide(color: theme.colorScheme.primary, width: 2)
+                  : BorderSide.none,
+            ),
+            child: InkWell(
+              onTap: onTap,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    flex: flex.photo,
+                    child: _PhotoArea(
+                      pet: pet,
+                      apiBaseUrl: resolvedApiBaseUrl,
+                      overlay: photoOverlay,
+                    ),
                   ),
-                ),
+                  Expanded(
+                    flex: flex.text,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 2, 8, 2),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            pet.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (resolvedStatus.label.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            _StatusRow(
+                              status: resolvedStatus,
+                              tileWidth: tileWidth,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
+            ),
+          ),
         );
 
         return SizedBox(
@@ -208,11 +208,7 @@ class _StatusRow extends StatelessWidget {
 }
 
 class _PhotoArea extends StatelessWidget {
-  const _PhotoArea({
-    required this.pet,
-    required this.apiBaseUrl,
-    this.overlay,
-  });
+  const _PhotoArea({required this.pet, required this.apiBaseUrl, this.overlay});
 
   final Pet pet;
   final String apiBaseUrl;

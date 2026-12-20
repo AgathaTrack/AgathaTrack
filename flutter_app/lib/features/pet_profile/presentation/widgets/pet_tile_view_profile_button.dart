@@ -30,9 +30,7 @@ class PetTileViewProfileButton extends StatelessWidget {
             child: const SizedBox(
               width: _hitSize,
               height: _hitSize,
-              child: Center(
-                child: _PillVisual(),
-              ),
+              child: Center(child: _PillVisual()),
             ),
           ),
         ),
@@ -53,7 +51,9 @@ class _PillVisual extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: surface.withValues(alpha: 0.94),
-        borderRadius: BorderRadius.circular(PetTileViewProfileButton._visualSize / 2),
+        borderRadius: BorderRadius.circular(
+          PetTileViewProfileButton._visualSize / 2,
+        ),
         border: Border.all(color: border.withValues(alpha: 0.55)),
         boxShadow: [
           BoxShadow(
