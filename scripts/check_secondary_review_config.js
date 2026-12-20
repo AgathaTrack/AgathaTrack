@@ -14,7 +14,7 @@ function assert(condition, message) {
 }
 
 try {
-  assert(COMMITTED_MODE === 'off' || COMMITTED_MODE === 'main-only', 'initial rollout is limited to main');
+  assert(COMMITTED_MODE === 'off', 'committed mode must stay off until activation PR');
   assert(CONFIG.failOpen === false, 'failOpen must remain false');
   assert(CONFIG.claude.model === 'claude-sonnet-5-5', 'claude model must stay pinned to sonnet');
   assert(!/fast|opus|fable/i.test(CONFIG.claude.model), 'forbidden claude model family');

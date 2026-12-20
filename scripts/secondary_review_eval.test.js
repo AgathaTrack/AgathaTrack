@@ -29,11 +29,11 @@ test('off override disables secondary review on main', () => {
   assert.equal(gate.exitCode, null);
 });
 
-test('committed rollout requires review on main and excludes other targets', () => {
+test('planned main-only mode requires review on main and excludes other targets', () => {
   const pull = { base: { ref: 'main' }, head: { ref: 'cursor/foo' }, state: 'open' };
-  assert.equal(evaluateSecondaryRequirement(pull, { env: {} }).required, true);
+  assert.equal(evaluateSecondaryRequirement(pull, { env: {}, effectiveMode: 'main-only' }).required, true);
   const integration = { ...pull, base: { ref: 'cursor/integration' } };
-  assert.equal(evaluateSecondaryRequirement(integration, { env: {} }).reason, 'main-only-base');
+  assert.equal(evaluateSecondaryRequirement(integration, { env: {}, effectiveMode: 'main-only' }).reason, 'main-only-base');
 });
 
 test('execute-plan v2 programme PR (snapshot-bound) => not required', () => {
@@ -84,7 +84,9 @@ test('when mode all and stale codex => gate exit 4', () => {
 
 test('widening SECONDARY_REVIEW_MODE throws at config resolve', () => {
   const { resolveEffectiveMode } = require('./lib/secondary_review_config');
-  assert.throws(() => resolveEffectiveMode({ SECONDARY_REVIEW_MODE: 'all' }), /forbidden/i);
+  for (const mode of ['main-only', 'all']) {
+    assert.throws(() => resolveEffectiveMode({ SECONDARY_REVIEW_MODE: mode }), /forbidden/i);
+  }
 });
 
 test('budget permits coverage on the final round and blocks only an uncovered new head', () => {
@@ -98,10 +100,10 @@ test('budget permits coverage on the final round and blocks only an uncovered ne
   };
   const pull = { state: 'open', base: { ref: 'main' }, head: { ref: 'cursor/test-dev', sha: head } };
   const issueComments = [...comments, marker];
-  assert.equal(evaluateSecondaryGate({ pull, issueComments, env: {} }).exitCode, 4);
-  assert.equal(evaluateSecondaryGate({ pull, issueComments, reviews, env: {} }).pass, true);
+  assert.equal(evaluateSecondaryGate({ pull, issueComments, env: {}, effectiveMode: 'main-only' }).exitCode, 4);
+  assert.equal(evaluateSecondaryGate({ pull, issueComments, reviews, env: {}, effectiveMode: 'main-only' }).pass, true);
   const next = { ...pull, head: { ...pull.head, sha: 'b'.repeat(40) } };
-  const blocked = evaluateSecondaryGate({ pull: next, issueComments, reviews, env: {} });
+  const blocked = evaluateSecondaryGate({ pull: next, issueComments, reviews, env: {}, effectiveMode: 'main-only' });
   assert.equal(blocked.exitCode, 5);
   assert.equal(blocked.secondary.reason, 'review_round_budget_exhausted');
 });

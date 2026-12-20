@@ -6,7 +6,7 @@ status: in-delivery
 status_since: 2026-12-14
 folds_into: docs/agent-efficiency/features/secondary-code-review.md
 plan: secondary-code-review-phase0
-last_updated: 2026-12-16
+last_updated: 2026-12-21
 tags: [babysit, reviews, codex, claude]
 related_prs: [2999, 3000]
 ---
@@ -90,7 +90,7 @@ Record authenticated payloads under `scripts/fixtures/secondary_review/` with cl
 
 Before merging activation, attach the V1–V7 results and owner approval to the activation PR. Capture the PR head, request identity, provider result and workflow run URL where applicable. AAT evidence for the disabled release and the Claude attestation fix supports the code change. Live validation must also confirm the automated Codex request, its clean-review contract, and the attested Claude fallback.
 
-The activation commit sets the default to `main-only`. Leave `SECONDARY_REVIEW_MODE` unset for that default. The trusted helper resolves the committed mode before forwarding authorized review labels.
+Merge the rollout safeguards with committed mode `off`. Once the validation evidence and approval are recorded, a separate activation PR sets the committed mode to `main-only` and updates the config guard. After activation, leaving `SECONDARY_REVIEW_MODE` unset uses the committed default. The trusted helper resolves the committed mode before forwarding authorized review labels.
 
 For rollback, set the Actions repository variable `SECONDARY_REVIEW_MODE=off`. The relay, provider workflows and newly started Claude pipeline jobs (including auto-babysit) use it. Restart any running Claude babysit job still using the previous value. Independently launched Babysit runners need the same environment override. Reverting the activation commit restores the committed default for every runner after it updates its checkout.
 
