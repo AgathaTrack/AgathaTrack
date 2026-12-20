@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../../../core/branding/logo_assets.dart';
 import '../../../../../core/theme/app_color_tokens.dart';
+import '../../../../../core/widgets/care_mark.dart';
 import '../../../../../core/theme/app_font_families.dart';
 import '../../../../../l10n/app_localizations.dart';
 
@@ -110,20 +110,7 @@ class _BrandLockup extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          height: 52,
-          width: 52,
-          padding: const EdgeInsets.all(5),
-          decoration: BoxDecoration(
-            color: AppColorTokens.landingSurface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColorTokens.landingLine),
-          ),
-          child: Image.asset(
-            LogoAssets.careMarkPng(),
-            excludeFromSemantics: true,
-          ),
-        ),
+        const CareMark(size: 42, frame: CareMarkFrame.landingSurfaceBordered),
         const SizedBox(width: 12),
         RichText(
           text: TextSpan(
@@ -186,12 +173,7 @@ class _CareDeskPreview extends StatelessWidget {
           children: [
             Row(
               children: [
-                Image.asset(
-                  LogoAssets.careMarkPng(),
-                  width: 25,
-                  height: 25,
-                  excludeFromSemantics: true,
-                ),
+                const CareMark(size: 25),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
