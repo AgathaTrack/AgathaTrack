@@ -18,12 +18,13 @@ import {
 } from './suggestionUpsert.js';
 import { MIN_SUGGESTION_CONFIDENCE, S1_CARE_FAMILY } from './suggestionConstants.js';
 import { hasCurrentRecurringCare } from '../careIntelligence/careFamilyFacts.js';
+import { buildIntelligenceContext } from '../careIntelligence/intelligenceContext.js';
 import {
   reconcileMemorialisedIntelligenceBacklog,
   reconcilePetIntelligenceEligibility,
 } from '../careIntelligence/reconcileEligibility.js';
 import { runWithLockedPet } from '../careIntelligence/petIntelligenceLock.js';
-import { isPetEligibleForIntelligenceRule, ELIGIBILITY_RULE } from '../careIntelligence/eligibility.js';
+import { ELIGIBILITY_RULE } from '../careIntelligence/eligibility.js';
 
 async function loadEligiblePets(pool, {
   petId = null,
@@ -48,26 +49,6 @@ async function loadEligiblePets(pool, {
      ORDER BY p.id ASC
      LIMIT $${limitIdx}`,
     params,
-  );
-  return result.rows;
-}
-
-async function loadHealthEntries(db, petId) {
-  const result = await db.query(
-    `SELECT care_family, frequency, care_source, status
-     FROM care_items WHERE pet_id = $1`,
-    [petId],
-  );
-  return result.rows;
-}
-
-async function loadWeightEntries(db, petId) {
-  const result = await db.query(
-    `SELECT weight, unit, date, created_at FROM weight_entries
-     WHERE pet_id = $1
-     ORDER BY date DESC, created_at DESC
-     LIMIT 24`,
-    [petId],
   );
   return result.rows;
 }
@@ -105,9 +86,16 @@ export async function runSuggestionGeneration(pool, options = {}) {
         async (db, lockedPet) => {
           await reconcilePetIntelligenceEligibility(db, lockedPet);
           // Source reads run after ci:<pet> and the pet row lock, so a concurrent
-          // care or weight write cannot be missed by this S1/S2 evaluation.
-          const healthEntries = await loadHealthEntries(db, lockedPet.id);
-          const weightEntries = await loadWeightEntries(db, lockedPet.id);
+          // care or weight write cannot be missed by this S1/S2 evaluation. One context
+          // carries the facts for S1, S2 and completion, all judged at the job clock (R-035).
+          const context = await buildIntelligenceContext(db, lockedPet.id, {
+            rules: [ELIGIBILITY_RULE.S1, ELIGIBILITY_RULE.S2],
+            clock: now,
+            pet: lockedPet,
+          });
+          const evalPet = context.pet || lockedPet;
+          const healthEntries = context.careRows;
+          const weightEntries = context.weightRows;
 
           const toComplete = [];
           if (hasCurrentRecurringCare(healthEntries, S1_CARE_FAMILY)) {
@@ -118,12 +106,12 @@ export async function runSuggestionGeneration(pool, options = {}) {
           }
 
           const candidates = [];
-          if (isPetEligibleForIntelligenceRule(lockedPet, ELIGIBILITY_RULE.S1)) {
-            const s1 = evaluateS1MissingRecurringCare(lockedPet, healthEntries, now);
+          if (context.eligible[ELIGIBILITY_RULE.S1]) {
+            const s1 = evaluateS1MissingRecurringCare(evalPet, healthEntries, now);
             if (s1 && s1.confidence >= MIN_SUGGESTION_CONFIDENCE) candidates.push(s1);
           }
-          if (isPetEligibleForIntelligenceRule(lockedPet, ELIGIBILITY_RULE.S2)) {
-            const s2 = evaluateS2WeightTrend(lockedPet, weightEntries, now);
+          if (context.eligible[ELIGIBILITY_RULE.S2]) {
+            const s2 = evaluateS2WeightTrend(evalPet, weightEntries, now);
             if (s2 && s2.confidence >= MIN_SUGGESTION_CONFIDENCE) candidates.push(s2);
           }
 
