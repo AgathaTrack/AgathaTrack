@@ -34,6 +34,7 @@ class UnifiedPetTile extends StatelessWidget {
     this.semanticsLabel,
     this.apiBaseUrl,
     this.selected = false,
+    this.photoOverlay,
   });
 
   final Pet pet;
@@ -47,6 +48,9 @@ class UnifiedPetTile extends StatelessWidget {
   /// Selection chrome for compact Care scope. Off by default so dashboard tiles
   /// stay unchanged (#2978).
   final bool selected;
+
+  /// Optional control stacked bottom-right on the photo (e.g. view profile).
+  final Widget? photoOverlay;
 
   @override
   Widget build(BuildContext context) {
@@ -77,16 +81,13 @@ class UnifiedPetTile extends StatelessWidget {
         final tileHeight = height ?? PetTileDimensions.heightFor(context);
         final flex = PetTileDimensions.flexFor(context);
 
-        return SizedBox(
-          width: tileWidth,
-          height: tileHeight,
-          child: MergeSemantics(
-            child: Semantics(
-              identifier: 'unified_pet_tile',
-              button: onTap != null,
-              selected: selected,
-              label: label,
-              child: Card(
+        final tileSemantics = Semantics(
+          identifier: 'unified_pet_tile',
+          button: onTap != null,
+          selected: selected,
+          label: label,
+          explicitChildNodes: photoOverlay != null,
+          child: Card(
                 key: Key('unified_pet_tile_${pet.id}'),
                 clipBehavior: Clip.antiAlias,
                 margin: EdgeInsets.zero,
@@ -106,6 +107,7 @@ class UnifiedPetTile extends StatelessWidget {
                         child: _PhotoArea(
                           pet: pet,
                           apiBaseUrl: resolvedApiBaseUrl,
+                          overlay: photoOverlay,
                         ),
                       ),
                       Expanded(
@@ -140,8 +142,14 @@ class UnifiedPetTile extends StatelessWidget {
                   ),
                 ),
               ),
-            ),
-          ),
+        );
+
+        return SizedBox(
+          width: tileWidth,
+          height: tileHeight,
+          child: photoOverlay == null
+              ? MergeSemantics(child: tileSemantics)
+              : tileSemantics,
         );
       },
     );
@@ -200,10 +208,15 @@ class _StatusRow extends StatelessWidget {
 }
 
 class _PhotoArea extends StatelessWidget {
-  const _PhotoArea({required this.pet, required this.apiBaseUrl});
+  const _PhotoArea({
+    required this.pet,
+    required this.apiBaseUrl,
+    this.overlay,
+  });
 
   final Pet pet;
   final String apiBaseUrl;
+  final Widget? overlay;
 
   @override
   Widget build(BuildContext context) {
@@ -243,6 +256,16 @@ class _PhotoArea extends StatelessWidget {
       );
     }
 
-    return image;
+    if (overlay == null) {
+      return image;
+    }
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        image,
+        Positioned(right: 4, bottom: 4, child: overlay!),
+      ],
+    );
   }
 }
