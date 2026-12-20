@@ -46,7 +46,11 @@ class LandingAuthCard extends StatelessWidget {
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const CareMark(size: 40),
+                const SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: Center(child: CareMark(size: 32)),
+                ),
                 Text(
                   l10n.appTitle,
                   style: theme.textTheme.titleMedium?.copyWith(
