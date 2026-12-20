@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pet_profile_app/core/theme/app_theme.dart';
 import 'package:pet_profile_app/features/pet_profile/domain/entities/pet.dart';
@@ -95,6 +96,60 @@ void main() {
     expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
     await tester.tap(find.byKey(const Key('view_profile_overlay')));
     expect(profileTapped, isTrue);
+  });
+
+  testWidgets('scope and profile semantics invoke distinct callbacks', (
+    tester,
+  ) async {
+    var scopeTapped = false;
+    var profileTapped = false;
+    final l = lookupAppLocalizations(const Locale('en'));
+
+    await tester.pumpWidget(
+      wrap(
+        UnifiedPetTile(
+          pet: pet,
+          selected: true,
+          onTap: () => scopeTapped = true,
+          photoOverlay: PetTileViewProfileButton(
+            tooltip: l.careCompactViewProfile,
+            onPressed: () => profileTapped = true,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final scopeNode = find.byElementPredicate((element) {
+      if (element.widget is! Semantics) return false;
+      final properties = (element.widget as Semantics).properties;
+      return properties.identifier == 'unified_pet_tile';
+    });
+    final profileNode = find.byElementPredicate((element) {
+      if (element.widget is! Semantics) return false;
+      final properties = (element.widget as Semantics).properties;
+      return properties.identifier == 'pet_tile_view_profile';
+    });
+
+    expect(scopeNode, findsOneWidget);
+    expect(profileNode, findsOneWidget);
+    expect(
+      tester.getSemantics(scopeNode).hasFlag(SemanticsFlag.hasSelectedState),
+      isTrue,
+    );
+    expect(
+      tester.getSemantics(scopeNode).hasFlag(SemanticsFlag.isSelected),
+      isTrue,
+    );
+
+    await tester.tap(scopeNode);
+    expect(scopeTapped, isTrue);
+    expect(profileTapped, isFalse);
+
+    scopeTapped = false;
+    await tester.tap(profileNode);
+    expect(profileTapped, isTrue);
+    expect(scopeTapped, isFalse);
   });
 
   testWidgets('shows wings overlay for passed-away pets', (tester) async {

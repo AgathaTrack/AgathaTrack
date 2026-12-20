@@ -18,6 +18,7 @@ class PetTileViewProfileButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
+      identifier: 'pet_tile_view_profile',
       button: true,
       label: tooltip,
       child: Tooltip(
