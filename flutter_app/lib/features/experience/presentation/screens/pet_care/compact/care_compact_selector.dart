@@ -251,24 +251,17 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
                         statusLine: statusLine,
                         semanticsLabel: semanticsLabel,
                         onTap: () => _selectPet(pet.id),
+                        photoOverlay: PetTileViewProfileButton(
+                          key: Key('care_compact_view_profile_${pet.id}'),
+                          tooltip: l.careCompactViewProfile,
+                          onPressed: () => _openProfile(pet.id),
+                        ),
                       ),
                     ),
                   );
                 },
               ),
             ),
-            if (selectedPetId != null) ...[
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  key: const Key('care_compact_view_profile'),
-                  onPressed: () => _openProfile(selectedPetId),
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  child: Text(l.careCompactViewProfile),
-                ),
-              ),
-            ],
           ],
         ),
       ),

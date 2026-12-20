@@ -28,12 +28,17 @@ void main() {
 
     expect(find.byKey(const Key('care_compact_selector')), findsOneWidget);
     expect(find.byKey(const Key('care_compact_scope_all')), findsOneWidget);
-    expect(find.byKey(const Key('care_compact_view_profile')), findsNothing);
+    expect(
+      find.byKey(Key('care_compact_view_profile_${rex.id}')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(Key('care_compact_view_profile_${luna.id}')),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byKey(Key('care_compact_selector_pet_${rex.id}')));
     await tester.pumpAndSettle();
-
-    expect(find.byKey(const Key('care_compact_view_profile')), findsOneWidget);
   });
 
   testWidgets('flag off at 599 does not mount the selector', (tester) async {
@@ -117,9 +122,7 @@ void main() {
     await tester.pumpWidget(buildCompactCare(entries: allFixture()));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(Key('care_compact_selector_pet_${rex.id}')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('care_compact_view_profile')));
+    await tester.tap(find.byKey(Key('care_compact_view_profile_${rex.id}')));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Pet ${rex.id}?returnTo='), findsOneWidget);
@@ -164,7 +167,10 @@ void main() {
     );
     await tester.tap(find.byKey(Key('care_compact_selector_pet_${luna.id}')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('care_compact_view_profile')), findsOneWidget);
+    expect(
+      find.byKey(Key('care_compact_view_profile_${luna.id}')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('mark done keeps scope and rail scroll offset', (tester) async {
@@ -245,29 +251,57 @@ void main() {
     expect(find.text('Flea drops'), findsOneWidget);
   });
 
-  testWidgets('tile semantics include pet name, status and selection', (
+  testWidgets('tile scope and profile semantics actions stay distinct', (
     tester,
   ) async {
     setViewport(tester, 599);
     await tester.pumpWidget(buildCompactCare(entries: allFixture()));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(Key('care_compact_selector_pet_${luna.id}')));
+    final l = lookupAppLocalizations(const Locale('en'));
+    final lunaTile = find.byKey(Key('care_compact_selector_pet_${luna.id}'));
+    final lunaScope = find.descendant(
+      of: lunaTile,
+      matching: find.byElementPredicate((element) {
+        if (element.widget is! Semantics) return false;
+        return (element.widget as Semantics).properties.identifier ==
+            'unified_pet_tile';
+      }),
+    );
+    final lunaProfile = find.descendant(
+      of: lunaTile,
+      matching: find.byElementPredicate((element) {
+        if (element.widget is! Semantics) return false;
+        return (element.widget as Semantics).properties.identifier ==
+            'pet_tile_view_profile';
+      }),
+    );
+
+    expect(
+      tester.getSemantics(lunaScope).hasFlag(SemanticsFlag.isSelected),
+      isFalse,
+    );
+
+    await tester.tap(lunaScope);
     await tester.pumpAndSettle();
 
-    expect(find.text('Luna'), findsWidgets);
     expect(
-      find.byElementPredicate((element) {
-        if (element.widget is! Semantics) return false;
-        final properties = (element.widget as Semantics).properties;
-        return properties.identifier == 'unified_pet_tile' &&
-            properties.selected == true;
-      }),
-      findsOneWidget,
+      readProvider(tester, careScopeControllerProvider).scope,
+      CareScope.pet(luna.id),
+    );
+    expect(
+      tester.getSemantics(lunaScope).hasFlag(SemanticsFlag.isSelected),
+      isTrue,
     );
     expect(
       find.bySemanticsLabel(RegExp('Luna,'), skipOffstage: false),
       findsWidgets,
     );
+
+    await tester.tap(lunaProfile);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Pet ${luna.id}?returnTo='), findsOneWidget);
+    expect(l.careCompactViewProfile, isNotEmpty);
   });
 }

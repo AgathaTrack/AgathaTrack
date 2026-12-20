@@ -34,6 +34,7 @@ class UnifiedPetTile extends StatelessWidget {
     this.semanticsLabel,
     this.apiBaseUrl,
     this.selected = false,
+    this.photoOverlay,
   });
 
   final Pet pet;
@@ -47,6 +48,9 @@ class UnifiedPetTile extends StatelessWidget {
   /// Selection chrome for compact Care scope. Off by default so dashboard tiles
   /// stay unchanged (#2978).
   final bool selected;
+
+  /// Optional control stacked bottom-right on the photo (e.g. view profile).
+  final Widget? photoOverlay;
 
   @override
   Widget build(BuildContext context) {
@@ -77,73 +81,138 @@ class UnifiedPetTile extends StatelessWidget {
         final tileHeight = height ?? PetTileDimensions.heightFor(context);
         final flex = PetTileDimensions.flexFor(context);
 
+        final cardShape = RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: selected
+              ? BorderSide(color: theme.colorScheme.primary, width: 2)
+              : BorderSide.none,
+        );
+
+        final nameAndStatus = Padding(
+          padding: const EdgeInsets.fromLTRB(8, 2, 8, 2),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                pet.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (resolvedStatus.label.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                _StatusRow(status: resolvedStatus, tileWidth: tileWidth),
+              ],
+            ],
+          ),
+        );
+
+        final tileColumn = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              flex: flex.photo,
+              child: _PhotoArea(pet: pet, apiBaseUrl: resolvedApiBaseUrl),
+            ),
+            Expanded(flex: flex.text, child: nameAndStatus),
+          ],
+        );
+
+        Widget cardChild;
+        if (photoOverlay == null) {
+          cardChild = _ScopeSelectorSemantics(
+            label: label,
+            selected: selected,
+            onTap: onTap,
+            child: InkWell(onTap: onTap, child: tileColumn),
+          );
+        } else {
+          final totalFlex = flex.photo + flex.text;
+          cardChild = LayoutBuilder(
+            builder: (context, constraints) {
+              final photoHeight =
+                  constraints.maxHeight * flex.photo / totalFlex;
+              return Stack(
+                clipBehavior: Clip.hardEdge,
+                children: [
+                  Positioned.fill(
+                    child: _ScopeSelectorSemantics(
+                      label: label,
+                      selected: selected,
+                      onTap: onTap,
+                      child: InkWell(onTap: onTap, child: tileColumn),
+                    ),
+                  ),
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: photoHeight,
+                    child: Align(
+                      alignment: Alignment.bottomRight,
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 4, bottom: 4),
+                        child: photoOverlay,
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          );
+        }
+
+        final card = Card(
+          key: Key('unified_pet_tile_${pet.id}'),
+          clipBehavior: Clip.antiAlias,
+          margin: EdgeInsets.zero,
+          shape: cardShape,
+          child: cardChild,
+        );
+
         return SizedBox(
           width: tileWidth,
           height: tileHeight,
-          child: MergeSemantics(
-            child: Semantics(
-              identifier: 'unified_pet_tile',
-              button: onTap != null,
-              selected: selected,
-              label: label,
-              child: Card(
-                key: Key('unified_pet_tile_${pet.id}'),
-                clipBehavior: Clip.antiAlias,
-                margin: EdgeInsets.zero,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: selected
-                      ? BorderSide(color: theme.colorScheme.primary, width: 2)
-                      : BorderSide.none,
+          child: photoOverlay == null
+              ? MergeSemantics(child: card)
+              : Semantics(
+                  container: true,
+                  explicitChildNodes: true,
+                  child: card,
                 ),
-                child: InkWell(
-                  onTap: onTap,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        flex: flex.photo,
-                        child: _PhotoArea(
-                          pet: pet,
-                          apiBaseUrl: resolvedApiBaseUrl,
-                        ),
-                      ),
-                      Expanded(
-                        flex: flex.text,
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(8, 2, 8, 2),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                pet.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              if (resolvedStatus.label.isNotEmpty) ...[
-                                const SizedBox(height: 2),
-                                _StatusRow(
-                                  status: resolvedStatus,
-                                  tileWidth: tileWidth,
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
         );
       },
+    );
+  }
+}
+
+/// Scope-selection semantics node; pairs with [InkWell] under [ExcludeSemantics].
+class _ScopeSelectorSemantics extends StatelessWidget {
+  const _ScopeSelectorSemantics({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    required this.child,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      identifier: 'unified_pet_tile',
+      button: onTap != null,
+      selected: selected,
+      label: label,
+      onTap: onTap,
+      child: ExcludeSemantics(child: child),
     );
   }
 }
