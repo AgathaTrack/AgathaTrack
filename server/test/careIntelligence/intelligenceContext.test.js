@@ -48,7 +48,37 @@ describe('buildIntelligenceContext (01B)', () => {
 describe('unknown rules fail closed (review fix)', () => {
   test('a rule with no declared source map is rejected, not evaluated on partial facts', async () => {
     await expect(
-      buildIntelligenceContext(fakeDb({ pet: dog }), 'p1', { rules: ['rhythm'], clock: new Date('2026-06-01') }),
+      buildIntelligenceContext(fakeDb({ pet: dog }), 'p1', { rules: ['not_a_rule'], clock: new Date('2026-06-01') }),
     ).rejects.toThrow(TypeError);
+  });
+});
+
+describe('rhythm facts and required-source failures (R-035, R-037)', () => {
+  test('rhythm loads the care projection including care_source for vet authority', async () => {
+    const db = fakeDb({ pet: dog, care: [{ care_family: 'dental', care_source: 'vet_instruction', status: 'active' }] });
+    const ctx = await buildIntelligenceContext(db, 'p1', { rules: [ELIGIBILITY_RULE.RHYTHM], clock: new Date('2026-06-01') });
+    const careSql = db.calls.find((c) => c.sql.includes('FROM care_items')).sql;
+    expect(careSql).toMatch(/care_source/);
+    expect(ctx.careRows).toEqual([{ care_family: 'dental', care_source: 'vet_instruction', status: 'active' }]);
+  });
+
+  test('a failed required-source read rejects; it is never an empty source', async () => {
+    const failing = {
+      query: async (sql) => {
+        if (sql.includes('FROM care_items')) throw new Error('connection reset');
+        return { rows: sql.includes('FROM pets') ? [dog] : [] };
+      },
+    };
+    await expect(
+      buildIntelligenceContext(failing, 'p1', { rules: [ELIGIBILITY_RULE.S1], clock: new Date('2026-06-01') }),
+    ).rejects.toThrow('connection reset');
+  });
+
+  test('a successful empty care read is an empty array, distinct from a failure', async () => {
+    const ctx = await buildIntelligenceContext(fakeDb({ pet: dog, care: [] }), 'p1', {
+      rules: [ELIGIBILITY_RULE.S1],
+      clock: new Date('2026-06-01'),
+    });
+    expect(ctx.careRows).toEqual([]);
   });
 });

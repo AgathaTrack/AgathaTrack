@@ -4,9 +4,11 @@ import { publicError } from '../../config/security.js';
 import { logAuditEventSafe } from '../../lib/audit.js';
 import { normalizeCalendarDateInput } from '../../lib/calendarDate.js';
 import {
+  ELIGIBILITY_RULE,
   isRecommendationEligibleForPet,
   WITHDRAWN_INELIGIBLE_STATUS,
 } from '../../lib/careIntelligence/eligibility.js';
+import { buildIntelligenceContext } from '../../lib/careIntelligence/intelligenceContext.js';
 import { reconcilePetIntelligenceEligibility } from '../../lib/careIntelligence/reconcileEligibility.js';
 import { runWithLockedPet, withPetIntelligenceWriter } from '../../lib/careIntelligence/petIntelligenceLock.js';
 import { hasPetCapability, PET_CAPABILITIES } from '../../lib/petCapabilityPolicy.js';
@@ -191,17 +193,18 @@ export function registerCareIntelligenceRoutes(router, pool) {
         petId,
         async (db, pet) => {
           await reconcilePetIntelligenceEligibility(db, pet);
-          const entriesResult = await db.query(
-            'SELECT he.* FROM care_items he WHERE he.pet_id = $1',
-            [petId],
-          );
+          // Rhythm facts come from the shared context, read on this locked client (R-035).
+          const context = await buildIntelligenceContext(db, petId, {
+            rules: [ELIGIBILITY_RULE.RHYTHM],
+            clock,
+          });
           const recsResult = await db.query(
             'SELECT * FROM care_recommendations WHERE pet_id = $1',
             [petId],
           );
           const candidates = evaluateCareRecommendationCandidates({
             pet,
-            healthEntries: entriesResult.rows,
+            healthEntries: context.careRows,
             existingRecommendations: recsResult.rows,
             now: clock,
           });

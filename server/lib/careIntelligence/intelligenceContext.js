@@ -8,10 +8,17 @@ import { ageMonthsAsOf } from './calendarAge.js';
 import { isPetEligibleForIntelligenceRule, ELIGIBILITY_RULE } from './eligibility.js';
 
 const SOURCES_BY_RULE = {
+  [ELIGIBILITY_RULE.RHYTHM]: ['care'],
   [ELIGIBILITY_RULE.S1]: ['care'],
   [ELIGIBILITY_RULE.S2]: ['weight'],
   [ELIGIBILITY_RULE.WEIGHT_SAFEGUARD]: ['weight'],
 };
+
+/**
+ * Required-source failures are not recoverable inside a transaction (PostgreSQL aborts
+ * the transaction on the first error). A failed read therefore rejects the whole build:
+ * the caller writes nothing and never treats "unavailable" as an empty source (R-037).
+ */
 
 /**
  * @param {{ query: (sql: string, params: unknown[]) => Promise<{ rows: object[] }> }} db
@@ -55,7 +62,7 @@ export async function buildIntelligenceContext(db, petId, { rules, clock }) {
 
   if (needed.has('care')) {
     const care = await db.query(
-      `SELECT care_family, frequency, status, care_closed_reason
+      `SELECT care_family, frequency, care_source, status, care_closed_reason
        FROM care_items WHERE pet_id = $1`,
       [petId],
     );
