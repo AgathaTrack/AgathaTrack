@@ -68,6 +68,50 @@ function entryNumber(entry) {
   return Number.isFinite(value) ? value : 0;
 }
 
+function entryFieldName(entry) {
+  return String(entry?.issue_field_name || entry?.issue_field?.name || '').trim();
+}
+
+/**
+ * Read-only parse from `issue_field_values` by field name (bot token path). Does not call
+ * `GET /orgs/.../issue-fields`. Throws when a required name is absent from the payload.
+ */
+function parseIssueFieldsByName(issue, { requiredNames = [FIELD_NAMES.stage] } = {}) {
+  const values = issue?.issue_field_values || [];
+  const byName = new Map();
+  for (const entry of values) {
+    const name = entryFieldName(entry);
+    if (name) {
+      byName.set(name.toLowerCase(), entry);
+    }
+  }
+  for (const name of requiredNames) {
+    if (!byName.has(String(name).toLowerCase())) {
+      throw new Error(`Issue field "${name}" missing from issue_field_values`);
+    }
+  }
+  const textFor = (name) => {
+    const entry = byName.get(String(name).toLowerCase());
+    return entry ? entryText(entry) : '';
+  };
+  const numberFor = (name) => {
+    const entry = byName.get(String(name).toLowerCase());
+    return entry ? entryNumber(entry) : 0;
+  };
+  const parsed = {
+    stage: textFor(FIELD_NAMES.stage),
+    blocked: textFor(FIELD_NAMES.blocked),
+    attempts: numberFor(FIELD_NAMES.attempts),
+  };
+  if (byName.has(OPTIONAL_FIELD_NAMES.acceptance.toLowerCase())) {
+    parsed.acceptance = textFor(OPTIONAL_FIELD_NAMES.acceptance) || '';
+  }
+  if (byName.has(OPTIONAL_FIELD_NAMES.acceptanceFailReason.toLowerCase())) {
+    parsed.acceptanceFailReason = textFor(OPTIONAL_FIELD_NAMES.acceptanceFailReason) || '';
+  }
+  return parsed;
+}
+
 /** Parse an issue's `issue_field_values` into the three engine fields. */
 function parseIssueFields(issue, fields) {
   const values = issue?.issue_field_values || [];
@@ -171,6 +215,7 @@ module.exports = {
   FIELD_NAMES,
   loadOrgFields,
   parseIssueFields,
+  parseIssueFieldsByName,
   buildFieldWrites,
   buildIssueFieldPatch,
   withCurrentValues,
