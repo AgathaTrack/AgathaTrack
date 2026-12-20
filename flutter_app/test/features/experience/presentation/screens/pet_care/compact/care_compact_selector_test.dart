@@ -27,7 +27,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('care_compact_selector')), findsOneWidget);
-    expect(find.byKey(const Key('care_compact_scope_all')), findsOneWidget);
+    expect(find.byKey(const Key('care_compact_scope_all')), findsNothing);
+    expect(find.byKey(const Key('care_compact_add_pet')), findsOneWidget);
     expect(find.byKey(const Key('care_compact_view_profile')), findsNothing);
 
     await tester.tap(find.byKey(Key('care_compact_selector_pet_${rex.id}')));
@@ -142,8 +143,6 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final l = lookupAppLocalizations(const Locale('fr'));
-    expect(find.text(l.all), findsOneWidget);
     expect(find.text(longName), findsOneWidget);
     expect(find.byType(Icon), findsWidgets);
   });
@@ -157,7 +156,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('care_compact_scope_all')), findsOneWidget);
+    expect(find.byKey(const Key('care_compact_scope_all')), findsNothing);
     expect(
       find.byKey(const Key('care_compact_filter_trigger')),
       findsOneWidget,
@@ -243,6 +242,30 @@ void main() {
     expect(tester.getSemantics(rexTile).label, before);
     expect(find.text('Heartworm'), findsNothing);
     expect(find.text('Flea drops'), findsOneWidget);
+  });
+
+  testWidgets('tapping selected pet again clears scope to household all', (
+    tester,
+  ) async {
+    setViewport(tester, 599);
+    await tester.pumpWidget(buildCompactCare(entries: allFixture()));
+    await tester.pumpAndSettle();
+
+    final lunaKey = Key('care_compact_selector_pet_${luna.id}');
+    await tester.tap(find.byKey(lunaKey));
+    await tester.pumpAndSettle();
+    expect(
+      readProvider(tester, careScopeControllerProvider).scope,
+      CareScope.pet(luna.id),
+    );
+
+    await tester.tap(find.byKey(lunaKey));
+    await tester.pumpAndSettle();
+    expect(
+      readProvider(tester, careScopeControllerProvider).scope,
+      CareScope.all(),
+    );
+    expect(find.byKey(const Key('care_compact_view_profile')), findsNothing);
   });
 
   testWidgets('tile semantics include pet name, status and selection', (

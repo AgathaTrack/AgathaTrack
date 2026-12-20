@@ -8,14 +8,14 @@ import '../../../../../../core/widgets/pet_care_dashboard_section_header.dart';
 import '../../../../../../l10n/app_localizations.dart';
 import '../../../../../care_item/care_item.dart';
 import '../../../../../pet_profile/pet_profile.dart';
-import '../../../widgets/pet_horizontal_rail.dart';
 import '../contracts/care_attention_contract.dart';
 import '../contracts/care_attention_providers.dart';
 import '../contracts/care_scope_contract.dart';
 import '../contracts/care_scope_state.dart';
-import 'care_compact_filter_controls.dart';
-import 'care_compact_seam.dart';
 import 'care_compact_attention_summary.dart';
+import 'care_compact_filter_controls.dart';
+import 'care_compact_pet_rail.dart';
+import 'care_compact_seam.dart';
 
 /// Compact Care pet selector and household summary (#2978, 02B).
 class CareCompactSelector extends ConsumerStatefulWidget {
@@ -54,7 +54,7 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
     super.dispose();
   }
 
-  void _selectAll() {
+  void _clearPetSelection() {
     final current = widget.seam.scope;
     final listFilter = current.kind == CareScopeKind.all
         ? current.listFilter
@@ -62,6 +62,15 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
     ref
         .read(careScopeControllerProvider.notifier)
         .select(CareScope.all(listFilter: listFilter));
+  }
+
+  void _togglePet(String petId) {
+    final scope = widget.seam.scope;
+    if (scope.kind == CareScopeKind.pet && scope.petId == petId) {
+      _clearPetSelection();
+      return;
+    }
+    _selectPet(petId);
   }
 
   void _selectPet(String petId) {
@@ -140,8 +149,10 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
     final attention = ref.watch(careAttentionSnapshotProvider);
     final viewportWidth = MediaQuery.sizeOf(context).width;
     final tileWidth = petCareDashboardPetCardWidth(viewportWidth);
+    final peekWidth = careCompactAddPetPeekWidth(viewportWidth);
     final railHeight = PetTileDimensions.heightFor(context);
     final selectedPetId = scope.kind == CareScopeKind.pet ? scope.petId : null;
+    final summary = _summaryLine(l, attention, scope);
 
     return ColoredBox(
       color: AppColorTokens.operationsDeskCanvas,
@@ -151,111 +162,50 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            CareCompactPinnedPetRail(
+              height: railHeight,
+              tileWidth: tileWidth,
+              peekWidth: peekWidth,
+              scrollStep: tileWidth + 12,
+              scrollController: _railScroll,
+              cacheExtent: tileWidth * seam.eligiblePets.length * 2,
+              itemCount: seam.eligiblePets.length,
+              itemBuilder: (context, index) => _petRailTile(
+                context,
+                l: l,
+                seam: seam,
+                attention: attention,
+                index: index,
+                tileWidth: tileWidth,
+                railHeight: railHeight,
+                selectedPetId: selectedPetId,
+              ),
+            ),
+            const SizedBox(height: 10),
             Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                FilterChip(
-                  key: const Key('care_compact_scope_all'),
-                  label: Text(l.all),
-                  selected: scope.kind == CareScopeKind.all,
-                  onSelected: (_) => _selectAll(),
+                Expanded(
+                  child: Semantics(
+                    container: true,
+                    label: summary,
+                    child: Text(
+                      summary,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 8),
                 CareCompactFilterTrigger(
                   activeCount: seam.filter.activeCount,
                   onOpen: seam.filter.open,
+                  alignment: Alignment.centerRight,
                 ),
               ],
-            ),
-            const SizedBox(height: 8),
-            Semantics(
-              container: true,
-              label: _summaryLine(l, attention, scope),
-              child: Text(
-                _summaryLine(l, attention, scope),
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            SizedBox(
-              height: railHeight,
-              child: PetHorizontalRail(
-                height: railHeight,
-                scrollStep: tileWidth + 12,
-                scrollController: _railScroll,
-                cacheExtent: tileWidth * seam.eligiblePets.length * 2,
-                itemCount: seam.eligiblePets.length,
-                itemBuilder: (context, index) {
-                  final pet = seam.eligiblePets[index];
-                  final isSelected = selectedPetId == pet.id;
-                  final status = switch (attention) {
-                    CareAttentionResolved(:final petStatus) =>
-                      petStatus[pet.id] ?? CarePetStatus.unavailable,
-                    CareAttentionLoading() => CarePetStatus.loading,
-                    CareAttentionUnavailable() => CarePetStatus.unavailable,
-                  };
-                  final units = switch (attention) {
-                    CareAttentionResolved(:final petAttention) =>
-                      petAttention[pet.id] ?? CareAttentionUnits.none,
-                    _ => CareAttentionUnits.none,
-                  };
-                  final statusLine = _statusLineFor(
-                    l: l,
-                    status: status,
-                    units: units,
-                  );
-                  final semanticsLabel = '${pet.name}, ${statusLine.label}';
-                  final scrollStep = tileWidth + 12;
-                  final itemCount = seam.eligiblePets.length;
-                  return CallbackShortcuts(
-                    bindings: <ShortcutActivator, VoidCallback>{
-                      const SingleActivator(LogicalKeyboardKey.arrowRight): () {
-                        if (index + 1 < itemCount) {
-                          _scrollRailToIndex(index + 1, scrollStep);
-                          _onKeyboardFocusIndex(index + 1);
-                        }
-                      },
-                      const SingleActivator(LogicalKeyboardKey.arrowLeft): () {
-                        if (index > 0) {
-                          _scrollRailToIndex(index - 1, scrollStep);
-                          _onKeyboardFocusIndex(index - 1);
-                        }
-                      },
-                      const SingleActivator(LogicalKeyboardKey.home): () {
-                        _scrollRailToIndex(0, scrollStep);
-                        _onKeyboardFocusIndex(0);
-                      },
-                      const SingleActivator(LogicalKeyboardKey.end): () {
-                        final last = itemCount - 1;
-                        _scrollRailToIndex(last, scrollStep);
-                        _onKeyboardFocusIndex(last);
-                      },
-                    },
-                    child: Focus(
-                      focusNode: _focusForPet(pet.id),
-                      onFocusChange: (focused) {
-                        if (focused) {
-                          _scrollRailToIndex(index, scrollStep);
-                          if (_keyboardFocusIndex != index) {
-                            setState(() => _keyboardFocusIndex = index);
-                          }
-                        }
-                      },
-                      child: UnifiedPetTile(
-                        key: Key('care_compact_selector_pet_${pet.id}'),
-                        pet: pet,
-                        width: tileWidth,
-                        height: railHeight,
-                        selected: isSelected,
-                        statusLine: statusLine,
-                        semanticsLabel: semanticsLabel,
-                        onTap: () => _selectPet(pet.id),
-                      ),
-                    ),
-                  );
-                },
-              ),
             ),
             if (selectedPetId != null) ...[
               const SizedBox(height: 8),
@@ -270,6 +220,81 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _petRailTile(
+    BuildContext context, {
+    required AppLocalizations l,
+    required CareCompactSeamContext seam,
+    required CareAttentionSnapshot attention,
+    required int index,
+    required double tileWidth,
+    required double railHeight,
+    required String? selectedPetId,
+  }) {
+    final pet = seam.eligiblePets[index];
+    final isSelected = selectedPetId == pet.id;
+    final status = switch (attention) {
+      CareAttentionResolved(:final petStatus) =>
+        petStatus[pet.id] ?? CarePetStatus.unavailable,
+      CareAttentionLoading() => CarePetStatus.loading,
+      CareAttentionUnavailable() => CarePetStatus.unavailable,
+    };
+    final units = switch (attention) {
+      CareAttentionResolved(:final petAttention) =>
+        petAttention[pet.id] ?? CareAttentionUnits.none,
+      _ => CareAttentionUnits.none,
+    };
+    final statusLine = _statusLineFor(l: l, status: status, units: units);
+    final semanticsLabel = '${pet.name}, ${statusLine.label}';
+    final scrollStep = tileWidth + 12;
+    final itemCount = seam.eligiblePets.length;
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () {
+          if (index + 1 < itemCount) {
+            _scrollRailToIndex(index + 1, scrollStep);
+            _onKeyboardFocusIndex(index + 1);
+          }
+        },
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () {
+          if (index > 0) {
+            _scrollRailToIndex(index - 1, scrollStep);
+            _onKeyboardFocusIndex(index - 1);
+          }
+        },
+        const SingleActivator(LogicalKeyboardKey.home): () {
+          _scrollRailToIndex(0, scrollStep);
+          _onKeyboardFocusIndex(0);
+        },
+        const SingleActivator(LogicalKeyboardKey.end): () {
+          final last = itemCount - 1;
+          _scrollRailToIndex(last, scrollStep);
+          _onKeyboardFocusIndex(last);
+        },
+      },
+      child: Focus(
+        focusNode: _focusForPet(pet.id),
+        onFocusChange: (focused) {
+          if (focused) {
+            _scrollRailToIndex(index, scrollStep);
+            if (_keyboardFocusIndex != index) {
+              setState(() => _keyboardFocusIndex = index);
+            }
+          }
+        },
+        child: UnifiedPetTile(
+          key: Key('care_compact_selector_pet_${pet.id}'),
+          pet: pet,
+          width: tileWidth,
+          height: railHeight,
+          selected: isSelected,
+          statusLine: statusLine,
+          semanticsLabel: semanticsLabel,
+          onTap: () => _togglePet(pet.id),
         ),
       ),
     );
