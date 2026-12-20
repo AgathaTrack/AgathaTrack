@@ -8,6 +8,7 @@ import 'package:pet_profile_app/features/experience/presentation/screens/pet_car
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/contracts/care_attention_providers.dart';
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/contracts/care_scope_contract.dart';
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/contracts/care_scope_state.dart';
+import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/compact/care_compact_attention_summary.dart';
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/pet_care_events_screen.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 
@@ -242,6 +243,51 @@ void main() {
     expect(tester.getSemantics(rexTile).label, before);
     expect(find.text('Heartworm'), findsNothing);
     expect(find.text('Flea drops'), findsOneWidget);
+  });
+
+  testWidgets('pinned add pet includes returnTo for compact Care', (
+    tester,
+  ) async {
+    setViewport(tester, 599);
+    await tester.pumpWidget(buildCompactCare(entries: allFixture()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('care_compact_add_pet')));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('returnTo='), findsOneWidget);
+  });
+
+  testWidgets('muted summary and qualifier stay visible at large text scale', (
+    tester,
+  ) async {
+    final l = lookupAppLocalizations(const Locale('en'));
+    const snapshot = CareAttentionResolved(
+      eligiblePets: [],
+      household: CareHouseholdAttention(
+        units: CareAttentionUnits(overdue: 1, dueToday: 1),
+        mutedOmittedPetCount: 2,
+      ),
+      petStatus: {},
+      petAttention: {},
+    );
+    setViewport(tester, 599, height: 1200);
+    await tester.pumpWidget(
+      buildCompactCare(
+        entries: allFixture(),
+        attentionSnapshot: snapshot,
+        textScale: 2.0,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    const household = CareHouseholdAttention(
+      units: CareAttentionUnits(overdue: 1, dueToday: 1),
+      mutedOmittedPetCount: 2,
+    );
+    final summaryLine = careCompactHouseholdSummaryLine(l, household);
+    expect(find.text(summaryLine), findsOneWidget);
+    expect(summaryLine, contains(l.careCompactMutedAttentionQualifier(2)));
   });
 
   testWidgets('tapping selected pet again clears scope to household all', (

@@ -12,9 +12,9 @@ import '../contracts/care_attention_providers.dart';
 import '../contracts/care_scope_contract.dart';
 import '../contracts/care_scope_state.dart';
 import 'care_compact_attention_summary.dart';
-import 'care_compact_filter_controls.dart';
 import 'care_compact_pet_rail.dart';
 import 'care_compact_seam.dart';
+import 'care_compact_summary_filter_row.dart';
 
 /// Compact Care pet selector and household summary (#2978, 02B).
 class CareCompactSelector extends ConsumerStatefulWidget {
@@ -142,7 +142,6 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
   Widget build(BuildContext context) {
     super.build(context);
     final l = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
     final seam = widget.seam;
     final scope = seam.scope;
     final attention = ref.watch(careAttentionSnapshotProvider);
@@ -181,30 +180,10 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
               ),
             ),
             const SizedBox(height: 10),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Semantics(
-                    container: true,
-                    label: summary,
-                    child: Text(
-                      summary,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                CareCompactFilterTrigger(
-                  activeCount: seam.filter.activeCount,
-                  onOpen: seam.filter.open,
-                  alignment: Alignment.centerRight,
-                ),
-              ],
+            CareCompactSummaryFilterRow(
+              summary: summary,
+              filterActiveCount: seam.filter.activeCount,
+              onOpenFilter: seam.filter.open,
             ),
             if (selectedPetId != null) ...[
               const SizedBox(height: 8),

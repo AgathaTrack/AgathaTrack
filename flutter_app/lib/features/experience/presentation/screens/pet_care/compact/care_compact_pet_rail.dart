@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-
 import '../../../../../../core/theme/app_color_tokens.dart';
+import 'care_compact_add_pet_navigation.dart';
 import '../../../../../../core/widgets/pet_care_dashboard_section_header.dart';
 import '../../../../../../l10n/app_localizations.dart';
 import '../../../widgets/pet_horizontal_rail.dart';
 
 /// Trailing width for the pinned add-pet affordance on the compact Care rail.
-double careCompactAddPetPeekWidth(double viewportWidth) =>
-    petCareDashboardPetCardWidth(viewportWidth) / 3;
+double careCompactAddPetPeekWidth(double viewportWidth) {
+  const minTouch = 48.0;
+  final third = petCareDashboardPetCardWidth(viewportWidth) / 3;
+  return third < minTouch ? minTouch : third;
+}
 
 /// Horizontal pet cards with a pinned add-pet peek on the trailing edge.
 class CareCompactPinnedPetRail extends StatelessWidget {
@@ -60,7 +62,7 @@ class CareCompactPinnedPetRail extends StatelessWidget {
             child: CareCompactAddPetPeek(
               width: peekWidth,
               height: height,
-              onPressed: () => context.push('/add'),
+              onPressed: () => openAddPetFromCompactCare(context),
             ),
           ),
         ],
