@@ -5,8 +5,8 @@ audience: both
 domain: pet_care
 feature_id: care_intelligence
 status: active
-last_updated: 2026-12-16
-related_prs: [1875, 1888, 1889]
+last_updated: 2026-12-20
+related_prs: [1875, 1888, 1889, 3141]
 ---
 
 # Care Intelligence
@@ -254,7 +254,7 @@ Benchmark curation, evidence traces, and production safeguard persistence must a
 | CIM-21 — Given rhythm, safeguard or welfare state older than the family TTL, when a user with access reads it, then it is reconciled before the response | CARE-INTELLIGENCE-R-033 | none — #3024 |
 | CIM-22 — Given each role in the matrix, when it calls every intelligence action, then the result matches the matrix (real PostgreSQL) | CARE-INTELLIGENCE-R-034 | none — #3025 |
 | CIM-23 — Given a pet born on 31 January, when evaluated on 1 February, then its age is 0 months | CARE-INTELLIGENCE-R-035 | test: server/test/careIntelligence/calendarAge.test.js#born 31 January is 0 months on 1 February (CIM-23) |
-| CIM-24 — Given the daily job clock, when S2 runs, then it judges the series as of the job clock, not the wall clock | CARE-INTELLIGENCE-R-035 | test: server/test/suggestions/s2JobClock.test.js#the series is judged as of the job clock |
+| CIM-24 — Given the daily job clock, when S2 runs, then it judges the series as of the job clock, not the wall clock | CARE-INTELLIGENCE-R-035 | test: server/test/db/s2JobClockScheduler.integration.test.js#creates S2 when weight entries qualify only at the injected job clock |
 | CIM-25 — Given a closed one-off dental vet instruction, when dental rhythm is evaluated, then it is not suppressed | CARE-INTELLIGENCE-R-036 | test: server/test/careIntelligence/ruleEngineCareFacts.test.js#closed one-off dental vet instruction does not suppress (CIM-25) |
 | CIM-26 — Given a source query that fails, when the reconciler runs, then existing state is unchanged and the outcome is `unavailable` | CARE-INTELLIGENCE-R-037 | none — #3024 |
 | CIM-27 — Given a view-only reader, when they GET recommendations, then no row is written as that user and no other user's inbox changes | CARE-INTELLIGENCE-R-038 | none — #3024 |
