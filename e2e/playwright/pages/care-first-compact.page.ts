@@ -415,68 +415,53 @@ export class CareFirstCompactPage {
 
   async scrollCareList(pixels: number): Promise<void> {
     await refreshFlutterAccessibility(this.page);
-    const moved = await this.page.evaluate(
-      ({ px }) => {
-        const findTarget = () => {
-          const keyed =
-            (document.querySelector('[key="care_compact_scroll"]') as HTMLElement | null) ??
-            (document.querySelector('[flt-semantics-identifier="care_compact_scroll"]') as
-              | HTMLElement
-              | null);
-          if (keyed && keyed.scrollHeight - keyed.clientHeight > 10) {
-            return keyed;
-          }
-          const ranked = Array.from(document.querySelectorAll<HTMLElement>('*'))
-            .map((el) => ({
-              el,
-              overflow: el.scrollHeight - el.clientHeight,
-            }))
-            .filter((row) => row.overflow > 80)
-            .sort((a, b) => b.overflow - a.overflow);
-          return ranked[0]?.el ?? null;
-        };
-        const target = findTarget();
-        if (!target) {
-          window.scrollBy(0, px);
-          return window.scrollY;
-        }
-        const before = target.scrollTop;
-        target.scrollTop += px;
-        return target.scrollTop - before;
-      },
-      { px: pixels },
-    );
-    if (!moved) {
-      const surface = this.careScrollSurface().or(this.page.locator('flt-glass-pane')).first();
-      const box = await surface.boundingBox();
-      if (box) {
-        await this.page.mouse.move(box.x + box.width / 2, box.y + Math.min(box.height - 8, 120));
-      }
-      await this.page.mouse.wheel(0, pixels);
+    const surface = this.careScrollSurface().or(this.page.locator('flt-glass-pane')).first();
+    const box = await surface.boundingBox();
+    const x = box ? box.x + box.width / 2 : 188;
+    const y = box ? box.y + Math.min(box.height * 0.62, box.height - 24) : 420;
+    await this.page.mouse.move(x, y);
+    const step = 180;
+    const steps = Math.max(2, Math.ceil(pixels / step));
+    for (let i = 0; i < steps; i++) {
+      await this.page.mouse.wheel(0, step);
     }
     await refreshFlutterAccessibility(this.page);
   }
 
   async readCareScrollOffset(): Promise<number> {
     return this.page.evaluate(() => {
+      let max = window.scrollY;
       const keyed =
         (document.querySelector('[key="care_compact_scroll"]') as HTMLElement | null) ??
         (document.querySelector('[flt-semantics-identifier="care_compact_scroll"]') as
           | HTMLElement
           | null);
-      if (keyed) {
-        return keyed.scrollTop;
+      if (keyed && keyed.scrollTop > max) {
+        max = keyed.scrollTop;
       }
-      const ranked = Array.from(document.querySelectorAll<HTMLElement>('*'))
-        .map((el) => ({
-          el,
-          overflow: el.scrollHeight - el.clientHeight,
-          top: el.scrollTop,
-        }))
-        .filter((row) => row.overflow > 80)
-        .sort((a, b) => b.overflow - a.overflow);
-      return ranked[0]?.top ?? window.scrollY;
+      for (const el of document.querySelectorAll<HTMLElement>('*')) {
+        if (el.scrollTop > max) {
+          max = el.scrollTop;
+        }
+      }
+      return max;
     });
+  }
+
+  /** Wheel-scroll until the compact list reports a non-trivial offset (profile-return tests). */
+  async ensureCareListScrolled(minOffset = 60): Promise<void> {
+    for (let attempt = 0; attempt < 12; attempt++) {
+      if ((await this.readCareScrollOffset()) > minOffset) {
+        return;
+      }
+      await this.scrollCareList(320);
+    }
+    const distantRow = this.page.getByText(/Scroll filler/i).last();
+    if ((await distantRow.count()) > 0) {
+      await distantRow.scrollIntoViewIfNeeded();
+      await refreshFlutterAccessibility(this.page);
+    }
+    expect(await this.readCareScrollOffset()).toBeGreaterThan(minOffset);
   }
 
   async openAccountRoot(): Promise<void> {

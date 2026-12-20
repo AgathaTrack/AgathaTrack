@@ -236,7 +236,7 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
         await compact.selectPetByName('Poppy');
         await compact.applyFamilyFilter('grooming');
         await compact.expectActiveListFiltersVisible();
-        await compact.scrollCareList(420);
+        await compact.ensureCareListScrolled(60);
         const scrollBefore = await compact.readCareScrollOffset();
         expect(scrollBefore).toBeGreaterThan(60);
         await page
@@ -282,7 +282,7 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
         const compact = new CareFirstCompactPage(page);
         await compact.selectPetByName('Poppy');
         await compact.applyFamilyFilter('grooming');
-        await compact.scrollCareList(420);
+        await compact.ensureCareListScrolled(60);
         expect(await compact.readCareScrollOffset()).toBeGreaterThan(60);
         await page
           .getByRole('button', { name: /View profile|Voir le profil/i })
