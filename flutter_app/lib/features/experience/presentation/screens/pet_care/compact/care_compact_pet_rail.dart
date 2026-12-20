@@ -97,7 +97,9 @@ class CareCompactAddPetPeek extends StatelessWidget {
         child: InkWell(
           key: const Key('care_compact_add_pet'),
           onTap: onPressed,
-          borderRadius: const BorderRadius.horizontal(left: Radius.circular(16)),
+          borderRadius: const BorderRadius.horizontal(
+            left: Radius.circular(16),
+          ),
           child: SizedBox(
             width: width,
             height: height,
