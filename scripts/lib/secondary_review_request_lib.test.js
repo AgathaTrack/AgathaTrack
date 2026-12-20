@@ -82,7 +82,10 @@ test('reconcile blocks when head moved past maxReviewRounds', () => {
 });
 
 test('assessSecondaryActuatorLifecycle mode off is not required', () => {
-  const life = assessSecondaryActuatorLifecycle({ pull: { base: { ref: 'main' }, state: 'open' } });
+  const life = assessSecondaryActuatorLifecycle({
+    pull: { base: { ref: 'main' }, state: 'open' },
+    env: { SECONDARY_REVIEW_MODE: 'off' },
+  });
   assert.equal(life.phase, SECONDARY_PHASE.NOT_REQUIRED);
 });
 

@@ -6,7 +6,7 @@ status: in-delivery
 status_since: 2026-12-14
 folds_into: docs/agent-efficiency/features/secondary-code-review.md
 plan: secondary-code-review-phase0
-last_updated: 2026-12-14
+last_updated: 2026-12-21
 tags: [babysit, reviews, codex, claude]
 related_prs: [2999, 3000]
 ---
@@ -19,7 +19,7 @@ Independent secondary review for Babysit+ family merge paths: **Codex preferred,
 
 ## Rebase / exact-commit coverage (Phase 4B)
 
-Final rebases invalidate exact SHA coverage. **Policy:** re-request Codex (then Claude fallback when classified unavailable) up to `maxReviewRounds` (default 2) per PR; patch-id equivalence stays **deferred** (no endless loops). Cooldown applies after confirmed provider-unavailability markers.
+Final rebases invalidate exact SHA coverage. Babysit requests secondary review through the merge gate, and authorized agents can request it through the relay label. The actuator waits for green CI on the current head before spending a review round. Opening or pushing a PR does not dispatch the relay. The proposed rollout retains `maxReviewRounds` (two requests per PR) and requires the owner to confirm that policy before activation. Reaching the cap prevents new automated requests. Valid review coverage and protected waivers still satisfy the gate.
 
 ## Integrated corrections (review + owner notes)
 
@@ -86,6 +86,14 @@ Quota-safe steps; missing results block **activation**, not fixture-based develo
 
 Record authenticated payloads under `scripts/fixtures/secondary_review/` with classification; append decision-log rows in the canonical feature doc when shapes are confirmed.
 
+## Phase 5 rollout and rollback
+
+Before merging activation, attach the V1–V7 results and owner approval to the activation PR. Capture the PR head, request identity, provider result and workflow run URL where applicable. AAT evidence for the disabled release and the Claude attestation fix supports the code change. Live validation must also confirm the automated Codex request, its clean-review contract, and the attested Claude fallback.
+
+Merge the rollout safeguards with committed mode `off`. Once the validation evidence and approval are recorded, a separate activation PR sets the committed mode to `main-only` and updates the config guard. After activation, leaving `SECONDARY_REVIEW_MODE` unset uses the committed default. The trusted helper resolves the committed mode before forwarding authorized review labels.
+
+For rollback, set the Actions repository variable `SECONDARY_REVIEW_MODE=off`. The relay, provider workflows and newly started Claude pipeline jobs (including auto-babysit) use it. Restart any running Claude babysit job still using the previous value. Independently launched Babysit runners need the same environment override. Reverting the activation commit restores the committed default for every runner after it updates its checkout.
+
 ## Delivery phases
 
 | Phase | Outcome | PR |
@@ -97,6 +105,6 @@ Record authenticated payloads under `scripts/fixtures/secondary_review/` with cl
 | 4A | Provider controls: availability, cooldown, budgets, protected waiver workflow | light-plan P3 |
 | 4B | Babysit, engine, execute-plan v2 integration; exit 7/4/5/6 continuations | light-plan P4 |
 | Release | Integration → `main`, `COMMITTED_MODE` stays `off` | release PR |
-| 5 | Formal AAT + controlled activation (follow-up issue after owner V1–V7) | out of scope for this programme |
+| 5 | Formal AAT, live provider validation and controlled `main-only` activation | #3058 (attestation); separate activation PR |
 
 Refs the light-plan tracking issue for secondary review phases 2–4B.

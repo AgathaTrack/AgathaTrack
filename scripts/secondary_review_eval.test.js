@@ -14,13 +14,26 @@ const {
   CLAUDE_ATTESTATION_AUTHOR,
 } = require('./lib/secondary_review_claude_lib');
 const { CODEX_BOT_LOGIN } = require('./lib/codex_review_adapter');
+const { isSecondaryReviewHeadReady } = require('./lib/babysit_merge_preflight_lib');
+const { buildStateMarker, STATES } = require('./lib/secondary_review_request_lib');
 
 const fixtureDir = path.join(__dirname, 'fixtures/secondary_review/pr-2994');
 
-test('mode off => not required', () => {
-  const req = evaluateSecondaryRequirement({ base: { ref: 'main' }, head: { ref: 'cursor/foo' }, state: 'open' });
+test('off override disables secondary review on main', () => {
+  const pull = { base: { ref: 'main' }, head: { ref: 'cursor/foo' }, state: 'open' };
+  const req = evaluateSecondaryRequirement(pull, { env: { SECONDARY_REVIEW_MODE: 'off' } });
   assert.equal(req.required, false);
   assert.equal(req.reason, 'mode-off');
+  const gate = evaluateSecondaryGate({ pull, env: { SECONDARY_REVIEW_MODE: 'off' } });
+  assert.equal(gate.pass, true);
+  assert.equal(gate.exitCode, null);
+});
+
+test('planned main-only mode requires review on main and excludes other targets', () => {
+  const pull = { base: { ref: 'main' }, head: { ref: 'cursor/foo' }, state: 'open' };
+  assert.equal(evaluateSecondaryRequirement(pull, { env: {}, effectiveMode: 'main-only' }).required, true);
+  const integration = { ...pull, base: { ref: 'cursor/integration' } };
+  assert.equal(evaluateSecondaryRequirement(integration, { env: {}, effectiveMode: 'main-only' }).reason, 'main-only-base');
 });
 
 test('execute-plan v2 programme PR (snapshot-bound) => not required', () => {
@@ -71,7 +84,28 @@ test('when mode all and stale codex => gate exit 4', () => {
 
 test('widening SECONDARY_REVIEW_MODE throws at config resolve', () => {
   const { resolveEffectiveMode } = require('./lib/secondary_review_config');
-  assert.throws(() => resolveEffectiveMode({ SECONDARY_REVIEW_MODE: 'all' }), /forbidden/i);
+  for (const mode of ['main-only', 'all']) {
+    assert.throws(() => resolveEffectiveMode({ SECONDARY_REVIEW_MODE: mode }), /forbidden/i);
+  }
+});
+
+test('budget permits coverage on the final round and blocks only an uncovered new head', () => {
+  const fixture = (name) => JSON.parse(fs.readFileSync(path.join(fixtureDir, name), 'utf8'));
+  const reviews = fixture('codex_reviews.json');
+  const comments = fixture('codex_issue_comments.json');
+  const head = fixture('meta.json').codex_review_commit_id;
+  const marker = {
+    user: { login: 'github-actions[bot]' },
+    body: buildStateMarker({ state: STATES.CODEX_REQUESTED, head_sha: head, round: 2 }),
+  };
+  const pull = { state: 'open', base: { ref: 'main' }, head: { ref: 'cursor/test-dev', sha: head } };
+  const issueComments = [...comments, marker];
+  assert.equal(evaluateSecondaryGate({ pull, issueComments, env: {}, effectiveMode: 'main-only' }).exitCode, 4);
+  assert.equal(evaluateSecondaryGate({ pull, issueComments, reviews, env: {}, effectiveMode: 'main-only' }).pass, true);
+  const next = { ...pull, head: { ...pull.head, sha: 'b'.repeat(40) } };
+  const blocked = evaluateSecondaryGate({ pull: next, issueComments, reviews, env: {}, effectiveMode: 'main-only' });
+  assert.equal(blocked.exitCode, 5);
+  assert.equal(blocked.secondary.reason, 'review_round_budget_exhausted');
 });
 
 function claudeReviewAtHead(head) {
@@ -141,4 +175,21 @@ test('Claude fallback: attestation with verified run => gate pass', () => {
   });
   assert.equal(decision.pass, true);
   assert.equal(decision.secondary.provider, 'claude');
+});
+
+test('requires a green CI gate on the exact head before requesting Codex', () => {
+  const head = 'a'.repeat(40);
+  const ci = { name: 'ci-gate / CI passed', status: 'COMPLETED', conclusion: 'SUCCESS' };
+  const pr = { headRefOid: head, statusCheckRollup: [ci] };
+  assert.equal(isSecondaryReviewHeadReady(pr, head), true);
+  assert.equal(isSecondaryReviewHeadReady(pr, 'b'.repeat(40)), false);
+  assert.equal(isSecondaryReviewHeadReady({ ...pr, statusCheckRollup: [{ ...ci, name: 'Docs gate' }] }, head), false);
+  assert.equal(isSecondaryReviewHeadReady({ ...pr, statusCheckRollup: [{ ...ci, status: 'IN_PROGRESS' }] }, head), false);
+  assert.equal(isSecondaryReviewHeadReady({ ...pr, statusCheckRollup: [{ ...ci, conclusion: 'FAILURE' }] }, head), false);
+});
+
+test('auto-babysit Claude action receives the same repository rollback variable', () => {
+  const workflow = fs.readFileSync(path.join(__dirname, '../.github/workflows/pipeline-claude-run.yml'), 'utf8');
+  const action = workflow.split('- name: Run Claude Code')[1].split('        with:')[0];
+  assert.match(action, /SECONDARY_REVIEW_MODE: \$\{\{ vars\.SECONDARY_REVIEW_MODE \}\}/);
 });
