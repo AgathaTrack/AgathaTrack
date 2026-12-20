@@ -65,5 +65,6 @@ export 'presentation/utils/pet_tile_dimensions.dart';
 export 'presentation/widgets/pet_tile_status_line.dart';
 export 'presentation/widgets/pet_tile_care_snapshot.dart';
 export 'presentation/widgets/unified_pet_tile.dart';
+export 'presentation/widgets/pet_tile_view_profile_button.dart';
 export 'domain/entities/care_source.dart';
 export 'domain/entities/pet_viewer_role.dart';

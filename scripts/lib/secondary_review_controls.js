@@ -98,7 +98,7 @@ function assessSecondaryControls({ pull, issueComments = [], env = process.env }
   if (marker?.state === STATES.BLOCKED) {
     return { blocked: true, exitCode: 5, reason: marker.reason || 'blocked', waiver: null, cooldownMs: 0 };
   }
-  if (budgetExhausted(marker, env)) {
+  if (marker?.head_sha && marker.head_sha !== headSha && budgetExhausted(marker, env)) {
     return { blocked: true, exitCode: 5, reason: 'review_round_budget_exhausted', waiver: null, cooldownMs: 0 };
   }
   const cooldownMs = requestCooldownRemainingMs(marker, env);

@@ -3,7 +3,7 @@ title: Design tokens
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-02
+last_updated: 2026-12-20
 tags: [design,ui,ux]
 ---
 # Design tokens
@@ -152,6 +152,11 @@ forms. Do not replace it with paws, paw prints, or a generic pet icon.
   `artifacts/mockup-sandbox-live/public/agathatrack-care-mark.svg`.
 - The warm-paper surround is a landing composition treatment, not part of the SVG
   itself.
+- In-app lockups use `CareMark` (`flutter_app/lib/core/widgets/care_mark.dart`):
+  **no** accent soft wells (`petCareSoft`, `landingTealSoft`) behind the mark on
+  neutral chrome (compact shell title capsule, landing auth card). Use
+  `CareMarkFrame.landingSurfaceBordered` only for explicit landing/marketing
+  lockups on wide layouts.
 
 ## Typography colors
 

@@ -190,7 +190,7 @@ function reconcileCodexActuator({
     return { action: 'wait', reason: codex.reason };
   }
   if (!markerState) {
-    return { action: 'request', reason: 'missing_dispatch' };
+    return { action: 'request', reason: 'missing_dispatch', round: 1 };
   }
   if (markerState.head_sha && markerState.head_sha !== headSha) {
     const nextRound = Number(markerState.round || 0) + 1;
@@ -198,6 +198,12 @@ function reconcileCodexActuator({
       return { action: 'blocked', reason: 'review_round_budget_exhausted' };
     }
     return { action: 'request', reason: 'head_moved', round: nextRound };
+  }
+  if (markerState.state === STATES.BLOCKED) {
+    return { action: 'blocked', reason: markerState.reason || 'blocked' };
+  }
+  if (markerState.state === STATES.UNAVAILABLE && markerState.reason === 'missing_owner_codex_token') {
+    return { action: 'request', reason: 'credentials_recovered', round: Number(markerState.round || 0) + 1 };
   }
   if (markerState.state === STATES.CODEX_INTENT || markerState.state === STATES.CODEX_REQUESTED) {
     if (markerState.head_sha === headSha && hasCodexTriggerForHead(issueComments, headSha)) {

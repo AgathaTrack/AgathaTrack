@@ -53,7 +53,9 @@ test('pr-review-request relay proceeds when event head was superseded', async ()
   assert.deepEqual(calls[0][1].slice(0, 6), ['workflow', 'run', 'pr-review-request.yml', '--repo', 'o/r', '--ref']);
 });
 
-test('secondary-review-request relay skips when workflow is absent on default branch', async () => {
+test('secondary-review-request relay skips when workflow is absent on default branch', async (t) => {
+  const config = require('../lib/secondary_review_config');
+  t.mock.method(config, 'resolveEffectiveMode', () => 'main-only');
   const calls = [];
   const originalFetch = global.fetch;
   global.fetch = async (url, init = {}) => {
@@ -103,6 +105,20 @@ test('secondary-review-request relay skips when workflow is absent on default br
 
   assert.equal(calls.length, 1);
   assert.equal(calls[0][1][1], 'view');
+});
+
+test('secondary-review-request relay skips before fetching the PR when rolled back to off', async (t) => {
+  const fetch = t.mock.method(global, 'fetch', () => {
+    throw new Error('secondary review is off');
+  });
+  const { main } = require('../../.github/scripts/dispatch-pr-handler-relay');
+  await main({
+    WORKFLOW_FILE: 'secondary-review-request.yml',
+    PR_NUMBER: '7',
+    GITHUB_REPOSITORY: 'o/r',
+    SECONDARY_REVIEW_MODE: 'off',
+  });
+  assert.equal(fetch.mock.callCount(), 0);
 });
 
 test('auto-babysit relay logs a notice and does not dispatch when the live scope check fails', async () => {

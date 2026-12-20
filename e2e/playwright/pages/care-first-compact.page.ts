@@ -408,17 +408,50 @@ export class CareFirstCompactPage {
   }
 
   careScrollSurface() {
-    return this.page.locator('[key="care_compact_scroll"]');
+    return this.page
+      .locator('[key="care_compact_scroll"]')
+      .or(this.page.locator('[flt-semantics-identifier="care_compact_scroll"]'));
   }
 
   async scrollCareList(pixels: number): Promise<void> {
     await refreshFlutterAccessibility(this.page);
-    const surface = this.careScrollSurface().or(this.page.locator('flt-glass-pane')).first();
-    const box = await surface.boundingBox();
-    if (box) {
-      await this.page.mouse.move(box.x + box.width / 2, box.y + Math.min(box.height - 8, 120));
-      await this.page.mouse.wheel(0, pixels);
-    } else {
+    const moved = await this.page.evaluate(
+      ({ px }) => {
+        const findTarget = () => {
+          const keyed =
+            (document.querySelector('[key="care_compact_scroll"]') as HTMLElement | null) ??
+            (document.querySelector('[flt-semantics-identifier="care_compact_scroll"]') as
+              | HTMLElement
+              | null);
+          if (keyed && keyed.scrollHeight - keyed.clientHeight > 10) {
+            return keyed;
+          }
+          const ranked = Array.from(document.querySelectorAll<HTMLElement>('*'))
+            .map((el) => ({
+              el,
+              overflow: el.scrollHeight - el.clientHeight,
+            }))
+            .filter((row) => row.overflow > 80)
+            .sort((a, b) => b.overflow - a.overflow);
+          return ranked[0]?.el ?? null;
+        };
+        const target = findTarget();
+        if (!target) {
+          window.scrollBy(0, px);
+          return window.scrollY;
+        }
+        const before = target.scrollTop;
+        target.scrollTop += px;
+        return target.scrollTop - before;
+      },
+      { px: pixels },
+    );
+    if (!moved) {
+      const surface = this.careScrollSurface().or(this.page.locator('flt-glass-pane')).first();
+      const box = await surface.boundingBox();
+      if (box) {
+        await this.page.mouse.move(box.x + box.width / 2, box.y + Math.min(box.height - 8, 120));
+      }
       await this.page.mouse.wheel(0, pixels);
     }
     await refreshFlutterAccessibility(this.page);
@@ -426,13 +459,22 @@ export class CareFirstCompactPage {
 
   async readCareScrollOffset(): Promise<number> {
     return this.page.evaluate(() => {
-      const surfaces = Array.from(
-        document.querySelectorAll('[style*="overflow"]'),
-      ) as HTMLElement[];
-      const ranked = surfaces
-        .map((el) => ({ el, top: el.scrollTop }))
-        .filter((row) => row.top > 0)
-        .sort((a, b) => b.top - a.top);
+      const keyed =
+        (document.querySelector('[key="care_compact_scroll"]') as HTMLElement | null) ??
+        (document.querySelector('[flt-semantics-identifier="care_compact_scroll"]') as
+          | HTMLElement
+          | null);
+      if (keyed) {
+        return keyed.scrollTop;
+      }
+      const ranked = Array.from(document.querySelectorAll<HTMLElement>('*'))
+        .map((el) => ({
+          el,
+          overflow: el.scrollHeight - el.clientHeight,
+          top: el.scrollTop,
+        }))
+        .filter((row) => row.overflow > 80)
+        .sort((a, b) => b.overflow - a.overflow);
       return ranked[0]?.top ?? window.scrollY;
     });
   }

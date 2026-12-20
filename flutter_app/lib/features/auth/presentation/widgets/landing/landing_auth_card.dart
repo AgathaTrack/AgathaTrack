@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../../../core/branding/logo_assets.dart';
 import '../../../../../core/theme/app_color_tokens.dart';
+import '../../../../../core/widgets/care_mark.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../providers/auth_providers.dart';
 import 'landing_auth_mode_selector.dart';
@@ -46,18 +46,10 @@ class LandingAuthCard extends StatelessWidget {
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Container(
-                  height: 40,
+                const SizedBox(
                   width: 40,
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: AppColorTokens.landingTealSoft,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Image.asset(
-                    LogoAssets.careMarkPng(),
-                    excludeFromSemantics: true,
-                  ),
+                  height: 40,
+                  child: Center(child: CareMark(size: 32)),
                 ),
                 Text(
                   l10n.appTitle,
