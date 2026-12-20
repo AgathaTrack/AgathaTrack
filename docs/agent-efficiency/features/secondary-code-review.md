@@ -3,8 +3,8 @@ title: Secondary code review (Babysit+)
 domain: agent-efficiency
 feature_id: secondary-code-review
 status: active
-related_prs: [2999, 3000, 3044, 3091]
-last_updated: 2026-12-21
+related_prs: [2999, 3000, 3044, 3091, 3121]
+last_updated: 2026-12-20
 tags: [babysit, reviews]
 ---
 
@@ -20,7 +20,7 @@ tags: [babysit, reviews]
 
 | ID | Rule | Status |
 |----|------|--------|
-| SECONDARY-CODE-REVIEW-R-001 | Committed mode defaults to `off`. Overrides may only narrow the committed mode. A separate activation change can set `main-only` after live validation and owner approval. | Live |
+| SECONDARY-CODE-REVIEW-R-001 | Committed `mode` is `main-only`; repo variable `SECONDARY_REVIEW_MODE` may only narrow (for example to `off`), never widen | Live |
 | SECONDARY-CODE-REVIEW-R-002 | Gate exit `4` means secondary does not cover head; exit `5` means blocked (budget, providers) | Live |
 | SECONDARY-CODE-REVIEW-R-003 | Coverage requires exact full 40-hex head SHA (no patch-id equivalent in initial rollout) | Live |
 | SECONDARY-CODE-REVIEW-R-004 | Execute-plan v2 programme PRs evaluate secondary as `not-required` (snapshot-bound, not branch-name alone) | Live |
@@ -31,7 +31,8 @@ tags: [babysit, reviews]
 
 | Given / When / Then | Requirement | Coverage |
 |---------------------|-------------|----------|
-| Given `mode: off` When `gate` runs Then primary review rules unchanged and secondary is `not-required` | SECONDARY-CODE-REVIEW-R-001 | test: scripts/secondary_review_eval.test.js |
+| Given `SECONDARY_REVIEW_MODE=off` When `gate` runs Then primary review rules unchanged and secondary is `not-required` | SECONDARY-CODE-REVIEW-R-001 | test: scripts/secondary_review_eval.test.js |
+| Given committed `main-only` and PR base `main` When requirement evaluated without narrowing Then secondary is required | SECONDARY-CODE-REVIEW-R-001 | test: scripts/secondary_review_config.test.js |
 | Given `main-only` is activated When Babysit evaluates eligible PRs Then it requires secondary review for PRs targeting `main` and excludes PRs targeting other branches | SECONDARY-CODE-REVIEW-R-001 | test: scripts/secondary_review_eval.test.js |
 | Given secondary required and head uncovered When `gate` runs Then exit `4` | SECONDARY-CODE-REVIEW-R-002 | test: scripts/secondary_review_eval.test.js |
 | Given execute-plan v2 programme PR When secondary evaluated Then `not-required: execute-plan-v2` | SECONDARY-CODE-REVIEW-R-004 | test: scripts/secondary_review_eval.test.js |
@@ -40,7 +41,7 @@ tags: [babysit, reviews]
 
 ## Decision log
 
-D-012–D-014 record the earlier disabled release. D-018 records the current rollout safeguards. The committed mode remains `off`.
+D-012–D-014 record the disabled release. D-018 records rollout safeguards (#3121). D-019 activates `main-only` (#3142).
 
 | ID | Decision | Status |
 |----|----------|--------|
@@ -62,6 +63,7 @@ D-012–D-014 record the earlier disabled release. D-018 records the current rol
 | SECONDARY-CODE-REVIEW-D-016 | Phase 5 attestation shipped on `main` (#3091): supersedes D-015 intent for gate behaviour | Live |
 | SECONDARY-CODE-REVIEW-D-017 | AAT remediation: removed `CLAUDE_WORKFLOW_VERIFY_STUB` trust bypass; gate and prepare-mode regression tests for R-006 | Live |
 | SECONDARY-CODE-REVIEW-D-018 | Ship rollout safeguards with the committed mode `off`. The trusted relay and gate share the committed mode. The planned `main-only` activation requires a separate reviewed PR with live validation and owner approval. | Live |
+| SECONDARY-CODE-REVIEW-D-019 | Phase 5 activation (#3142): `COMMITTED_MODE=main-only` for Babysit+ merges into `main`; rollback via revert, `SECONDARY_REVIEW_MODE=off`, or recommit `off` | In delivery |
 
 ## Evidence
 

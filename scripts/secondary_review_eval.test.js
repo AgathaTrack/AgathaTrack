@@ -84,9 +84,8 @@ test('when mode all and stale codex => gate exit 4', () => {
 
 test('widening SECONDARY_REVIEW_MODE throws at config resolve', () => {
   const { resolveEffectiveMode } = require('./lib/secondary_review_config');
-  for (const mode of ['main-only', 'all']) {
-    assert.throws(() => resolveEffectiveMode({ SECONDARY_REVIEW_MODE: mode }), /forbidden/i);
-  }
+  assert.equal(resolveEffectiveMode({ SECONDARY_REVIEW_MODE: 'main-only' }), 'main-only');
+  assert.throws(() => resolveEffectiveMode({ SECONDARY_REVIEW_MODE: 'all' }), /forbidden/i);
 });
 
 test('budget permits coverage on the final round and blocks only an uncovered new head', () => {
