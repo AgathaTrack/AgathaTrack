@@ -14,6 +14,7 @@ const {
   CLAUDE_ATTESTATION_AUTHOR,
 } = require('./lib/secondary_review_claude_lib');
 const { CODEX_BOT_LOGIN } = require('./lib/codex_review_adapter');
+const { isSecondaryReviewHeadReady } = require('./lib/babysit_merge_preflight_lib');
 const { buildStateMarker, STATES } = require('./lib/secondary_review_request_lib');
 
 const fixtureDir = path.join(__dirname, 'fixtures/secondary_review/pr-2994');
@@ -172,4 +173,21 @@ test('Claude fallback: attestation with verified run => gate pass', () => {
   });
   assert.equal(decision.pass, true);
   assert.equal(decision.secondary.provider, 'claude');
+});
+
+test('requires a green CI gate on the exact head before requesting Codex', () => {
+  const head = 'a'.repeat(40);
+  const ci = { name: 'ci-gate / CI passed', status: 'COMPLETED', conclusion: 'SUCCESS' };
+  const pr = { headRefOid: head, statusCheckRollup: [ci] };
+  assert.equal(isSecondaryReviewHeadReady(pr, head), true);
+  assert.equal(isSecondaryReviewHeadReady(pr, 'b'.repeat(40)), false);
+  assert.equal(isSecondaryReviewHeadReady({ ...pr, statusCheckRollup: [{ ...ci, name: 'Docs gate' }] }, head), false);
+  assert.equal(isSecondaryReviewHeadReady({ ...pr, statusCheckRollup: [{ ...ci, status: 'IN_PROGRESS' }] }, head), false);
+  assert.equal(isSecondaryReviewHeadReady({ ...pr, statusCheckRollup: [{ ...ci, conclusion: 'FAILURE' }] }, head), false);
+});
+
+test('auto-babysit Claude action receives the same repository rollback variable', () => {
+  const workflow = fs.readFileSync(path.join(__dirname, '../.github/workflows/pipeline-claude-run.yml'), 'utf8');
+  const action = workflow.split('- name: Run Claude Code')[1].split('        with:')[0];
+  assert.match(action, /SECONDARY_REVIEW_MODE: \$\{\{ vars\.SECONDARY_REVIEW_MODE \}\}/);
 });
