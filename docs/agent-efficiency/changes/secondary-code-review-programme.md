@@ -111,4 +111,4 @@ Refs the light-plan tracking issue for secondary review phases 2–4B.
 
 ## Phase 5 canary log
 
-Before activation, `SECONDARY_REVIEW_MODE` could not enable review on `main`: it may only narrow the committed mode, and `resolveEffectiveMode` throws when a variable widens `off`. Activation (#3143) committed `main-only`, after which the live canary ran on this repository. Evidence is attached to #3142 and linked from #3143.
+Before activation, `SECONDARY_REVIEW_MODE` could not enable review on `main`: it may only narrow the committed mode, and `resolveEffectiveMode` throws when a variable widens `off`. Activation (#3143) committed `main-only`, after which the live canary ran on this repository. Evidence is attached to #3142 and linked from #3143. Codex reviews on this canary use the issue-comment receipt contract recorded as SECONDARY-CODE-REVIEW-D-020.
