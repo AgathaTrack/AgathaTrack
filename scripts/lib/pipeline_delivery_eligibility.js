@@ -360,6 +360,8 @@ function evaluateDeliveryEligibility(input) {
         engineLogins: input.engineLogins,
         mergedAt: input.pull.merged_at || input.mergedAt,
         pullNumber: input.pull.number,
+        mergeSha: input.pull.merge_commit_sha,
+        pull: input.pull,
         issueNumber: input.issueNumber,
         labels: input.labels,
         ownerAssignee: input.ownerAssignee,

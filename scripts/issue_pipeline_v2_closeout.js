@@ -67,6 +67,7 @@ async function loadCloseout({ facts, entry, owner, repo, token, comments, config
   const engineLogins = config.engine.logins;
   const authorized = classifyMergeCloseoutEligibility({
     comments, engineLogins, mergedAt: merge.mergedAt, issueNumber: entry.number, pullNumber: merge.number,
+    mergeSha: merge.mergeSha, engineDeliveryPr: merge.autoBabysit,
     labels: (entry.issue.labels || []).map((label) => label.name || label),
     ownerAssignee: config.limits.ownerAssignee,
   }) === 'confirmed-eligible';
@@ -138,7 +139,7 @@ async function closeoutStillCurrent({ ctx, request, base, pr, mergeSha }) {
 
 async function applyCloseoutLaunch({ action, ctx, applied, comment, editComment, request, base, deleteBusyLabel }) {
   const closeout = action.closeoutScope;
-  if (!action.closeout && !await closeoutStillCurrent({ ctx, request, base, pr: closeout.pr, mergeSha: closeout.mergeSha })) return;
+  if (!await closeoutStillCurrent({ ctx, request, base, pr: closeout.pr, mergeSha: closeout.mergeSha })) return;
   const purpose = closeout.repair ? 'delivery' : 'closeout';
   const nonce = randomNonceHex();
   const pendingText = buildLaunchPending({ agent: action.agent, purpose, closeout });
@@ -170,6 +171,8 @@ async function applyCloseoutBody({ action, ctx, request, base, applied, comment 
   const { body, pr, mergeSha, delivered } = action.closeout;
   if (!await closeoutStillCurrent({ ctx, request, base, pr, mergeSha })) return false;
   if (body !== ctx.facts.body) {
+    const current = await request('GET', base);
+    if (current?.body !== ctx.facts.body) return false;
     await request('PATCH', base, { body });
     applied.push('body:delivery-evidence');
   }

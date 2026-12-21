@@ -1,6 +1,7 @@
 'use strict';
 
 const { listLaunchRecords, newestDeliveredCommentAt } = require('../issue_pipeline_v2_launch');
+const { isAutoBabysitTarget, isPipelineLogin } = require('./auto_babysit_scope');
 
 /**
  * @typedef {'confirmed-eligible'|'confirmed-premature'|'unknown'} MergeEligibilityClass
@@ -109,7 +110,7 @@ function hasOwnerShipCloseoutAdoption(comments, ownerAssignee, binding) {
  * Proxy when historical Stage at merge time is unavailable: confirmed engine
  * `v2:launch` purpose=delivery before PR merged_at (engine launches only from Ready).
  *
- * @param {{ comments?: object[], engineLogins?: string[], mergedAt: string|number, issueNumber: number, pullNumber?: number, labels?: string[], ownerAssignee?: string }} input
+ * @param {{ comments?: object[], engineLogins?: string[], mergedAt: string|number, issueNumber: number, pullNumber?: number, mergeSha?: string, engineDeliveryPr?: boolean, labels?: string[], ownerAssignee?: string }} input
  * @returns {MergeEligibilityClass}
  */
 function classifyMergeCloseoutEligibility(input) {
@@ -117,6 +118,7 @@ function classifyMergeCloseoutEligibility(input) {
   if (!Number.isFinite(mergedAtMs)) {
     return 'unknown';
   }
+  const newestDeliveredAt = newestDeliveredCommentAt(input.comments);
   const labels = (input.labels || []).map((label) => String(label).trim().toLowerCase());
   if (
     labels.includes('ship-issue') &&
@@ -124,20 +126,48 @@ function classifyMergeCloseoutEligibility(input) {
     hasOwnerShipCloseoutAdoption(input.comments, input.ownerAssignee, {
       pullNumber: input.pullNumber,
       mergedAtMs,
-      newestDeliveredAt: newestDeliveredCommentAt(input.comments),
+      newestDeliveredAt,
     })
   ) {
     return 'confirmed-eligible';
   }
-  const deliveryLaunches = listLaunchRecords({
+  const records = listLaunchRecords({
     comments: input.comments,
     engineLogins: input.engineLogins,
-  }).filter((r) => r.kind === 'launch' && r.purpose === 'delivery' && Number.isFinite(r.at));
-  const beforeMerge = deliveryLaunches.filter((r) => r.at < mergedAtMs);
-  if (beforeMerge.length > 0) {
+  });
+  const mergeSha = String(input.mergeSha || '').toLowerCase();
+  if (
+    mergeSha &&
+    records.some((r) => r.mergeSha === mergeSha && Number.isFinite(r.at) && r.at < mergedAtMs)
+  ) {
     return 'confirmed-eligible';
   }
-  return 'confirmed-premature';
+  const deliveryLaunches = records.filter(
+    (r) =>
+      r.kind === 'launch' &&
+      r.purpose === 'delivery' &&
+      Number.isFinite(r.at) &&
+      r.at < mergedAtMs &&
+      r.at > newestDeliveredAt,
+  );
+  if (deliveryLaunches.length === 0) {
+    return 'confirmed-premature';
+  }
+  const pullNumber = input.pullNumber;
+  if (!Number.isInteger(pullNumber) || pullNumber <= 0) {
+    return 'confirmed-premature';
+  }
+  const engineDeliveryPr = input.engineDeliveryPr;
+  if (engineDeliveryPr === false) {
+    return 'confirmed-premature';
+  }
+  if (engineDeliveryPr === undefined) {
+    const pull = input.pull;
+    if (pull && !isAutoBabysitTarget(pull) && !isPipelineLogin(pull.user?.login)) {
+      return 'confirmed-premature';
+    }
+  }
+  return 'confirmed-eligible';
 }
 
 module.exports = {
