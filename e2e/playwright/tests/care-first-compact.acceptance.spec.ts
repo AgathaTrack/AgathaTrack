@@ -388,11 +388,9 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
         await page.goto(flutterGotoUrl(`/pc/events?pet=${fx.dino.id}`));
         await waitForFlutterRoutePattern(page, /\/pc\/events/, 30_000);
         await enableFlutterAccessibility(page);
-        const dinoTile = page
-          .getByRole('button', { name: new RegExp(fx.dino.name, 'i') })
-          .first();
-        await expect(dinoTile).toBeVisible();
-        await expect(dinoTile).toHaveAttribute('aria-selected', 'true');
+        await expect(
+          page.getByRole('button', { name: new RegExp(fx.dino.name, 'i'), selected: true }),
+        ).toBeVisible();
         await page.goto(flutterGotoUrl('/pc/pets'));
         await new PetListPage(page).expectManagePetsLoaded();
       } finally {
