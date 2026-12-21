@@ -114,13 +114,14 @@ function decideEngineHold(facts, config, decideStage) {
 }
 
 function buildHold({ reason, row, detail }) {
-  const missing = detail?.missing ? ` missing=${detail.missing}` : '';
+  const missing = detail?.closeout ? '' : detail?.missing ? ` missing=${detail.missing}` : '';
   const prAttr =
     row === 'progress.merged-unfinished' && detail?.pr != null ? ` pr=${detail.pr}` : '';
   const marker = `<!-- ${HOLD} reason=${reason} row=${row}${prAttr}${missing} -->`;
   const intro =
     `The engine set \`Blocked: ${reason}\` (${row}). It releases the hold itself when the cause changes, ` +
     'for example a newer merge or an agent back at work. Clearing `Blocked` asks for a retry.';
+  if (detail?.closeout) return `${marker}\n${intro}\n\nDelivery DoD on PR #${detail.pr}: ${detail.missing}`;
   if (!detail || String(reason).toLowerCase() !== 'stalled') {
     return `${marker}\n${intro}`;
   }

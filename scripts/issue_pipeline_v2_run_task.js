@@ -22,8 +22,8 @@ const SCOPE_RELAUNCH_SCOPE =
   'This run continues the existing programme after an acceptance scope fail for merge {{sha}}. It must not open a second plan or a second integration branch.';
 
 function validateScopeRelaunchInputs({ scopeRelaunchSha, relaunchReason }) {
-  if (relaunchReason && !['quality', 'implementation', 'scope'].includes(relaunchReason)) {
-    throw new Error(`scope relaunch relaunch_reason must be quality, implementation or scope; refusing: ${relaunchReason}`);
+  if (relaunchReason && !['quality', 'implementation', 'scope', 'delivery-dod'].includes(relaunchReason)) {
+    throw new Error(`scope relaunch relaunch_reason must be quality, implementation, scope or delivery-dod; refusing: ${relaunchReason}`);
   }
   if (relaunchReason && !scopeRelaunchSha) {
     throw new Error('scope relaunch has relaunch_reason but no scope_relaunch_sha; refusing to start');
@@ -97,6 +97,7 @@ function buildRunTask({
     }
   } else if (purpose === 'closeout') {
     task = fillPrompt(CLOSEOUT_PROMPT, { number, mergeSha, prNumbers });
+    if (mergeDir) task += `\n\nRead the exact merge tree at ${mergeDir}.`;
   } else {
     task = METHOD_PROMPTS[method] || METHOD_PROMPTS.PR;
     if (purpose === 'delivery' || purpose === 'resume') {
@@ -108,7 +109,17 @@ function buildRunTask({
     }
   }
 
+  if (purpose === 'delivery' || purpose === 'resume' || purpose === 'babysit') {
+    task += '\n\n' + fillPrompt(CLOSEOUT_PROMPT, { number, mergeSha: '<your merged PR squash SHA>', prNumbers: '<merged PR>' })
+      .replace('Do not open a new PR, edit the issue, or run finish-work.', 'After merge, leave the issue checklist for the engine.');
+  }
   if (scopeRelaunchSha) {
+    if (relaunchReason === 'delivery-dod') {
+      return [
+        task,
+        `Repair delivery DoD at merge ${scopeRelaunchSha}. Read the current unchecked delivery rows in issue #${number}. Implement only those missing rows in one PR that Refs #${number}, with (#${number}) in its title. Babysit it through squash merge, then record done complete --pr <merged PR>. The engine verifies the new merge. Keep the issue checklist and Stage unchanged during the run.`,
+      ].join('\n\n');
+    }
     const scopeNote = relaunchReason === 'scope'
       ? SCOPE_RELAUNCH_SCOPE.replaceAll('{{sha}}', String(scopeRelaunchSha))
       : SCOPE_RELAUNCH_BLOCKING.replaceAll('{{reason}}', relaunchReason).replaceAll('{{sha}}', String(scopeRelaunchSha));

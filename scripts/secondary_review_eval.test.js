@@ -14,7 +14,7 @@ const {
   CLAUDE_ATTESTATION_AUTHOR,
 } = require('./lib/secondary_review_claude_lib');
 const { CODEX_BOT_LOGIN } = require('./lib/codex_review_adapter');
-const { isSecondaryReviewHeadReady } = require('./lib/babysit_merge_preflight_lib');
+const { isSecondaryReviewHeadReady } = require('./lib/babysit_merge_ruleset_ci_lib');
 const { buildStateMarker, STATES } = require('./lib/secondary_review_request_lib');
 
 const fixtureDir = path.join(__dirname, 'fixtures/secondary_review/pr-2994');
@@ -176,15 +176,40 @@ test('Claude fallback: attestation with verified run => gate pass', () => {
   assert.equal(decision.secondary.provider, 'claude');
 });
 
-test('requires a green CI gate on the exact head before requesting Codex', () => {
+function rulesetGreenRollup(extra = []) {
+  return [
+    { name: 'ci-gate / CI passed', status: 'COMPLETED', conclusion: 'SUCCESS' },
+    { name: 'execute-plan-scope', status: 'COMPLETED', conclusion: 'SUCCESS' },
+    { name: 'Analyze JavaScript', status: 'COMPLETED', conclusion: 'SUCCESS' },
+    ...extra,
+  ];
+}
+
+test('requires ruleset-required checks green on the exact head before requesting Codex', () => {
   const head = 'a'.repeat(40);
-  const ci = { name: 'ci-gate / CI passed', status: 'COMPLETED', conclusion: 'SUCCESS' };
-  const pr = { headRefOid: head, statusCheckRollup: [ci] };
+  const pr = { headRefOid: head, statusCheckRollup: rulesetGreenRollup() };
   assert.equal(isSecondaryReviewHeadReady(pr, head), true);
   assert.equal(isSecondaryReviewHeadReady(pr, 'b'.repeat(40)), false);
-  assert.equal(isSecondaryReviewHeadReady({ ...pr, statusCheckRollup: [{ ...ci, name: 'Docs gate' }] }, head), false);
-  assert.equal(isSecondaryReviewHeadReady({ ...pr, statusCheckRollup: [{ ...ci, status: 'IN_PROGRESS' }] }, head), false);
-  assert.equal(isSecondaryReviewHeadReady({ ...pr, statusCheckRollup: [{ ...ci, conclusion: 'FAILURE' }] }, head), false);
+  assert.equal(
+    isSecondaryReviewHeadReady(
+      { ...pr, statusCheckRollup: rulesetGreenRollup([{ name: 'delivery', status: 'COMPLETED', conclusion: 'FAILURE' }]) },
+      head,
+    ),
+    true,
+  );
+  assert.equal(
+    isSecondaryReviewHeadReady({ ...pr, statusCheckRollup: [{ name: 'ci-gate / CI passed', status: 'IN_PROGRESS' }] }, head),
+    false,
+  );
+  assert.equal(
+    isSecondaryReviewHeadReady({
+      ...pr,
+      statusCheckRollup: rulesetGreenRollup().map((c) =>
+        (c.name === 'ci-gate / CI passed' ? { ...c, conclusion: 'FAILURE' } : c),
+      ),
+    }, head),
+    false,
+  );
 });
 
 test('auto-babysit Claude action receives the same repository rollback variable', () => {

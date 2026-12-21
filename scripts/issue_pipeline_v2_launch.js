@@ -28,7 +28,7 @@ const DEFAULT_RUNNERS = () => ({
   claude: require('./pipeline_runners/claude'),
 });
 
-function buildLaunchRecord({ runId, agent, agentUrl, purpose = 'delivery', stage, nonce, cursorAgentId }) {
+function buildLaunchRecord({ runId, agent, agentUrl, purpose = 'delivery', stage, nonce, cursorAgentId, closeout }) {
   const attrs = [`run=${runId}`, `agent=${agent}`];
   if (purpose) {
     attrs.push(`purpose=${purpose}`);
@@ -44,6 +44,7 @@ function buildLaunchRecord({ runId, agent, agentUrl, purpose = 'delivery', stage
     // Provider agent id for archive ownership (#2905); `run=` and `agent=` keep their meaning.
     attrs.push(`cursor_agent=${cursorAgentId}`);
   }
+  if (closeout) attrs.push(`merge=${closeout.mergeSha}`, `dod=${closeout.hash}`, `repair=${Number(closeout.repair)}`);
   const label =
     purpose === 'doorbell'
       ? 'Doorbell'
@@ -80,8 +81,9 @@ function buildLaunchFailed({ agent, reason }) {
  * Written before the handoff. A launch that starts but never gets its `launch` record leaves this
  * as the newest delivery record, so `deriveLaunchFacts` counts it as one failed start.
  */
-function buildLaunchPending({ agent, purpose = 'delivery' }) {
-  return `<!-- v2:launch-pending agent=${agent} purpose=${purpose} -->\nLaunching ${agent} (run recorded when the agent starts).`;
+function buildLaunchPending({ agent, purpose = 'delivery', closeout }) {
+  const scope = closeout ? ` merge=${closeout.mergeSha} dod=${closeout.hash} repair=${Number(closeout.repair)}` : '';
+  return `<!-- v2:launch-pending agent=${agent} purpose=${purpose}${scope} -->\nLaunching ${agent} (run recorded when the agent starts).`;
 }
 
 function buildLaunchAcked({ runId }) {
@@ -93,7 +95,8 @@ const RECORD = new RegExp(
     '(?:\\s+v=2)?' +
     '(?:\\s+run=([\\w.:-]+))?(?:\\s+agent=([\\w-]+))?(?:\\s+purpose=(delivery|doorbell|babysit|closeout|resume))?' +
     '(?:\\s+stage=(To do|In analysis|In Main|In progress|Ready|In UAT|Backlog|Done|babysit))?' +
-    '(?:\\s+nonce=([a-f0-9]+))?(?:\\s+commit=([a-f0-9]{64}))?(?:\\s+cursor_agent=([\\w.:-]+))?\\s*-->',
+    '(?:\\s+nonce=([a-f0-9]+))?(?:\\s+commit=([a-f0-9]{64}))?(?:\\s+cursor_agent=([\\w.:-]+))?' +
+    '(?:\\s+merge=([a-f0-9]{40})\\s+dod=([a-f0-9]{64})\\s+repair=([01]))?\\s*-->',
   'i',
 );
 
@@ -116,6 +119,7 @@ function parseLaunchComment(comment) {
     nonce: match[6] || null, // legacy records only
     commit: match[7] ? match[7].toLowerCase() : null,
     cursorAgentId: match[8] || null,
+    ...(match[9] && { mergeSha: match[9], dodHash: match[10], repair: match[11] === '1' }),
     at: Date.parse(comment.created_at),
     comment,
   };
@@ -278,17 +282,19 @@ function deliveryMethodProgrammeMismatch(body) {
  * run is the same as an old-engine launch. `deps` is for tests.
  */
 const CLOSEOUT_PROMPT =
-  'Close-out (delivery already merged into `main`, merge {{mergeSha}}, PR {{prNumbers}}). Do not open a new PR. ' +
-  'Check each unticked Definition of Done row against `main`; tick it with evidence when met; when a row cannot be met by delivery ' +
-  '(post-merge gate, another issue, live soak), prefix it with `<!-- dod:post-merge -->`; then run ' +
-  '`node scripts/github_issue_workflow.js finish-work --issue {{number}} --pr <merged PR>`; if a row is genuinely unmet, set `Blocked=question` and list the rows.';
+  'Verify the Definition of Done for issue #{{number}} at exact merge {{mergeSha}} (delivery PRs {{prNumbers}}). ' +
+  'Check every delivery checkbox in order, even ticked rows. Skip rows explicitly marked dod:post-merge or soak-dod:defer. ' +
+  'Do not open a new PR, edit the issue, or run finish-work. As your last action run ' +
+  'node scripts/pipeline_verdict.js done complete --dod-evidence <file>. Submit JSON {"merge":"<full SHA>","rows":[{"text":"<exact checkbox text without any engine evidence suffix>","status":"met","evidence":"<what you verified>","reference":{"kind":"file","path":"<repository path>"}}]}. ' +
+  'References for met rows are a file at the merge, a linked merged PR (kind pr, numeric id), or successful CI on the merge or its PR head (kind ci, numeric id). ' +
+  'For missing implementation use missing, for insufficient evidence use inconclusive, and for a genuine human decision use decision. Explain each finding.';
 
 const RESUME_DELIVERY_NOTE =
   'This is a resume of an existing delivery. Read the issue comments and linked PRs first. Continue the existing PR, light-plan integration branch or execute-plan programme; never open a second one. ' +
   'When this run pushes commits, keep the linked `Refs` PR open on that branch (`node scripts/check_duplicate_open_pr.js --issue <n> --head <branch> --base main --title "<title>" --role delivery-worker` before opening one). ' +
   'Do not run `node scripts/pipeline_verdict.js done handoff` until that PR exists — the CLI refuses when the branch is ahead of `main` without an open linked PR on the same head. ' +
   'Before you end the turn, if you made no commit, PR or verdict, post one issue comment saying why ' +
-  '(for example already delivered — run `node scripts/github_issue_workflow.js finish-work --issue <n> --pr <merged PR>`). ' +
+  '(for example already merged — record the completion verdict). ' +
   'Then, as your last action, run `node scripts/pipeline_verdict.js done complete` if the issue is delivered, or `node scripts/pipeline_verdict.js done handoff` if it is not. ' +
   'A comment alone does not record completion on this login.';
 
@@ -300,8 +306,9 @@ const METHOD_PROMPTS = {
     'Watch the PR until CI and reviews are terminal (Cursor: cursor-subscriptions; Claude Code: background watch or ScheduleWakeup per `.claude/skills/delivery-issue/SKILL.md`). ' +
     'Run `node scripts/babysit_pr_reviews.js wait --pr <url>` and complete babysit-plus through squash merge (`gate` then merge). ' +
     'If the run cannot continue, apply `auto-babysit+` to each ready PR into main you are handing to the engine (`gh pr edit <pr-url> --add-label auto-babysit+`). Then record the next babysit step on the issue, leave `busy` set, and do not set `Blocked` — engine `progress.babysit-fallback` resumes when idle. ' +
-    'After squash merge, tick the DoD and run `node scripts/github_issue_workflow.js finish-work --issue <n> --pr <merged PR>`. Pre-UAT runs async in Actions. ' +
-    'As your last action, record the completion verdict: `node scripts/pipeline_verdict.js done complete` after the squash merge and finish-work, or `node scripts/pipeline_verdict.js done handoff` only when an open linked PR on this branch remains (the CLI refuses handoff if the branch is ahead of `main` without one). ' +
+    'After squash merge the engine verifies and ticks the DoD. Pre-UAT runs async in Actions. ' +
+    'As your last action, record the completion verdict: `node scripts/pipeline_verdict.js done complete` after the squash merge (add --pr <merged PR>), or `node scripts/pipeline_verdict.js done handoff` if you left `busy` set for a babysit fallback. ' +
+    'If you can verify the exact merge tree, add --dod-evidence <file> to done complete. The Close-out task format follows. Otherwise the engine assigns verification. ' +
     'The CLI reveals your run nonce from `PIPELINE_RUN_NONCE`; never type or print it. A comment or a reaction does not record completion.',
   'light-plan':
     'Delivery method: light-plan. Deliver this issue with the procedure in `.cursor/skills/light-plan/SKILL.md` (integration branch, phase PRs, one release PR that `Refs` this issue). ' +

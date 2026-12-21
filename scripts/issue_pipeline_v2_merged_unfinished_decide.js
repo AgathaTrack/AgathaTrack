@@ -1,8 +1,9 @@
 'use strict';
 
-const { respectMergedUnfinishedOwnerClear } = require('./issue_pipeline_v2_holds');
+const { respectMergedUnfinishedOwnerClear, launchBackoffMs } = require('./issue_pipeline_v2_holds');
 
-const HOUR = 60 * 60 * 1000;
+const MIN = 60000;
+const HOUR = 60 * MIN;
 
 /**
  * Hand-driven delivery merged into `main` with incomplete DoD: stall after closeout quiet (Spec E).
@@ -39,4 +40,130 @@ function decideMergedUnfinishedHandDriven(facts, config, { none, setBlocked, sta
   return setBlocked('stalled', 'progress.merged-unfinished', detail);
 }
 
-module.exports = { decideMergedUnfinishedHandDriven };
+function decideMergedCloseout(facts, config, { none, setBlocked, stalledDetail, backoffDelayMs, launchableAgents, pickAgent, noAgent }) {
+  const delivery = facts.delivery || {};
+  if (!delivery.mergedNotFinished || !delivery.engineLaunched) {
+    return null;
+  }
+  const closeoutHours = config.limits.closeoutHours ?? 2;
+  const closeoutQuiet =
+    delivery.lastActivityAt != null && facts.now - delivery.lastActivityAt >= closeoutHours * HOUR;
+  const launch = facts.launch || {};
+  const runInFlight = Boolean(
+    launch.runId && facts.now - launch.startedAt < config.limits.ackWindowMin * MIN,
+  );
+  const inactive =
+    delivery.lastActivityAt != null &&
+    facts.now - delivery.lastActivityAt >= config.limits.stalledInactivityHours * HOUR;
+  if (delivery.closeoutOkForMerge) {
+    if (delivery.busy && !inactive) {
+      return none('progress.working');
+    }
+    if (delivery.busy && inactive) {
+      return setBlocked('stalled', 'progress.stalled', stalledDetail(facts));
+    }
+    if (!closeoutQuiet) {
+      return none('progress.closeout-done-wait');
+    }
+    return setBlocked('stalled', 'progress.stalled', stalledDetail(facts));
+  }
+  if (!delivery.closeoutMarkerForMerge && !closeoutQuiet) {
+    return none('progress.closeout-wait');
+  }
+  if (runInFlight) {
+    return none('progress.working');
+  }
+  const failedCloseouts = delivery.failedCloseouts || 0;
+  if (failedCloseouts > config.limits.launchBackoffMin.length) {
+    return setBlocked('launch-failed', 'progress.closeout-failed');
+  }
+  if (
+    failedCloseouts > 0 &&
+    facts.now - delivery.lastCloseoutFailureAt < backoffDelayMs(failedCloseouts, config)
+  ) {
+    return none('progress.backoff');
+  }
+  if (closeoutQuiet || failedCloseouts > 0) {
+    if (delivery.busy && !inactive) {
+      return none('progress.working');
+    }
+    const method = facts.deliveryMethod || 'PR';
+    const capable = launchableAgents(config, method);
+    if (capable.length === 0) {
+      return noAgent('progress.no-launchable-agent');
+    }
+    return {
+      type: 'launch',
+      agent: pickAgent(capable, facts),
+      method,
+      purpose: 'closeout',
+      mergeSha: delivery.lastMergeSha,
+      row: 'progress.closeout',
+    };
+  }
+  return none('progress.closeout-wait');
+}
+
+function decideCloseout(facts, config, { none, setBlocked, setStage, noAgent, launchableAgents, pickAgent, umbrellaBlocked, umbrellaWait }) {
+  const closeout = facts.closeout;
+  if (!closeout) return null;
+  if (!closeout.authorized) return none('progress.closeout-unauthorized');
+  if (facts.unlinkedBabysitOpenPrs || closeout.running) return none('progress.closeout-working');
+
+  const { rows, results, mergeSha, hash, pr } = closeout;
+  const quietMs = (config.limits.closeoutHours ?? 2) * 60 * MIN;
+  const inactiveMs = config.limits.stalledInactivityHours * 60 * MIN;
+  const activity = facts.now - (facts.delivery.lastActivityAt ?? facts.now);
+  if (!closeout.last && !closeout.workerExited
+    && activity < (facts.delivery.busy ? Math.max(quietMs, inactiveMs) : quietMs)) {
+    return none('progress.closeout-wait');
+  }
+
+  if (closeout.last?.kind === 'launch-failed') {
+    const attempts = closeout.last.repair ? closeout.repairAttempts : closeout.verificationAttempts;
+    if (facts.now - closeout.last.at < launchBackoffMs(attempts, config)) return none('progress.closeout-backoff');
+  }
+
+  const body = closeout.body;
+  const progress = body !== facts.body ? { closeout: { mergeSha, pr, body } } : {};
+  if (rows && results.length === rows && results.every((row) => row.status === 'met')) {
+    if (umbrellaBlocked(facts)) {
+      return progress.closeout ? { type: 'closeout-body', row: 'progress.closeout-evidence', ...progress }
+        : umbrellaWait('progress.umbrella-waiting', facts);
+    }
+    return {
+      ...setStage('In Main', 'progress.finished'),
+      closeout: { mergeSha, pr, body, delivered: closeout.delivered },
+    };
+  }
+
+  const unresolved = results.filter((row) => row.status !== 'met');
+  const decision = unresolved.some((row) => row.status === 'decision');
+  const missing = (unresolved.length ? unresolved.map((row) => `${row.text} (${row.evidence})`)
+    : closeout.rowText).join('; ').slice(0, 1000);
+  const detail = { pr, missing: missing.replace(/[<>]/g, ''), closeout: true };
+  if (!rows || decision) return {
+    ...setBlocked('decision', 'progress.closeout-decision', {
+      ...detail, missing: detail.missing || 'Definition of Done has no delivery checkbox rows',
+    }),
+    ...progress,
+  };
+
+  if (closeout.repairForMerge) {
+    return setBlocked('stalled', 'progress.closeout-repair-exhausted', {
+      ...detail, missing: detail.missing || 'Repair worker exited without a new linked merge',
+    });
+  }
+  const repair = unresolved.length > 0 && unresolved.every((row) => row.status === 'missing');
+  const exhausted = repair ? closeout.repairsStarted >= 2 || closeout.repairAttempts >= 3 : closeout.verificationAttempts >= 3;
+  if (exhausted) return { ...setBlocked('stalled', 'progress.closeout-exhausted', detail), ...progress };
+
+  const agents = launchableAgents(config, 'PR');
+  if (!agents.length) return noAgent('progress.closeout-no-agent');
+  return {
+    type: 'closeout-launch', row: repair ? 'progress.closeout-repair' : 'progress.closeout',
+    agent: pickAgent(agents, facts), method: 'PR', mergeSha, closeoutScope: { hash, repair, pr, mergeSha }, ...progress,
+  };
+}
+
+module.exports = { decideMergedUnfinishedHandDriven, decideMergedCloseout, decideCloseout };

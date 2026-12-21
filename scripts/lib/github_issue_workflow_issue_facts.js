@@ -1,8 +1,7 @@
 'use strict';
 
 const { resolveRepository } = require('./execute_plan_project');
-const { resolveToken } = require('./execute_plan_github');
-const { loadOrgFields, parseIssueFields } = require('../issue_pipeline_v2_fields');
+const { parseIssueFieldsByName } = require('../issue_pipeline_v2_fields');
 
 const HUMAN_HOLDS = new Set(['paused', 'sensitive']);
 
@@ -20,28 +19,25 @@ function isHumanHold(blocked) {
 }
 
 /**
- * Load issue REST payload plus org Stage / Blocked / labels for workflow gates.
+ * Load issue REST payload and parse Stage / Blocked / Attempts from `issue_field_values`
+ * by name (bot token path; no org issue-fields definition fetch). Includes labels for gates.
  */
 async function loadIssueWorkflowFacts({
   client,
   issueNumber,
   config,
-  loadFields = loadOrgFields,
-  parseFields = parseIssueFields,
+  parseFields = parseIssueFieldsByName,
   resolveRepo = resolveRepository,
-  resolveTok = resolveToken,
 }) {
-  const { owner } = resolveRepo();
-  const token = resolveTok();
-  const fields = await loadFields({ org: owner, token });
+  resolveRepo();
   const issue = await client.getIssue(issueNumber);
-  const parsed = parseFields(issue, fields);
+  const parsed = parseFields(issue);
   const labels = normalizeLabels(issue);
   const stage = String(parsed.stage || '').trim();
   const blocked = String(parsed.blocked || '').trim();
   return {
     issue,
-    fields,
+    fields: null,
     parsed,
     labels,
     stage,

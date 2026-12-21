@@ -193,6 +193,31 @@ describe('Care recommendations API', () => {
           return { rows: pet ? [pet] : [] };
         }
 
+        if (sql.includes('pg_advisory_xact_lock')) {
+          return { rows: [{}] };
+        }
+
+        if (sql.includes('intelligence_evaluations')) {
+          if (sql.includes('INSERT INTO intelligence_evaluations')) {
+            return { rows: [] };
+          }
+          return { rows: [] };
+        }
+
+        if (sql.includes('GREATEST(')) {
+          return { rows: [{ ts: new Date('2020-01-01') }] };
+        }
+
+        if (sql.includes('FROM care_items WHERE pet_id = $1') && sql.includes('care_family')) {
+          return { rows: healthEntries.filter((e) => e.pet_id === params[0]) };
+        }
+
+        if (sql.includes('FROM care_recommendations WHERE pet_id = $1 AND status')) {
+          return {
+            rows: recommendations.filter((r) => r.pet_id === params[0] && r.status === 'pending'),
+          };
+        }
+
         if (sql.includes('UPDATE care_recommendations')
           && sql.includes('withdrawn_ineligible')) {
           const rows = recommendations.filter((r) => r.pet_id === params[1] && r.status === 'pending');
@@ -311,7 +336,7 @@ describe('Care recommendations API', () => {
     app = createApp(mockPool);
   });
 
-  test('GET returns pending recommendations for eligible pet', async () => {
+  test('GET reconciles rhythm via ensureFresh before response (CIM-21)', async () => {
     const res = await request(app)
       .get('/api/pets/pet-1/care-recommendations')
       .set('Authorization', `Bearer ${token}`);

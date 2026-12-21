@@ -13,6 +13,8 @@ import {
 
 const WORKFLOWS_DIR = path.join(REPO_ROOT, '.github', 'workflows');
 const PREPUSH_CHANGED = path.join(REPO_ROOT, 'scripts', 'pre-push-changed.sh');
+// The governance list pre-push-changed.sh runs lives in this shared library.
+const PREPUSH_GOVERNANCE = path.join(REPO_ROOT, 'scripts', 'lib', 'prepush-governance.sh');
 
 /** Every `.test.js` under scripts/ (recursive) and directly under .github/scripts/. */
 function discoverScriptTests() {
@@ -134,7 +136,7 @@ test('allowlist entries carry a real reason and a tracking issue', () => {
 });
 
 test('manifest-owned tests are not hand-listed in pre-push-changed.sh (S11 R3)', () => {
-  const script = fs.readFileSync(PREPUSH_CHANGED, 'utf8');
+  const script = [PREPUSH_CHANGED, PREPUSH_GOVERNANCE].map((f) => fs.readFileSync(f, 'utf8')).join('\n');
   const manifest = discoverPipelineTests();
   const offenders = [];
   for (const line of script.split('\n')) {

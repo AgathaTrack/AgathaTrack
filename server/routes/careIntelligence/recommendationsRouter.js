@@ -4,13 +4,17 @@ import { publicError } from '../../config/security.js';
 import { logAuditEventSafe } from '../../lib/audit.js';
 import { normalizeCalendarDateInput } from '../../lib/calendarDate.js';
 import {
-  ELIGIBILITY_RULE,
   isRecommendationEligibleForPet,
   WITHDRAWN_INELIGIBLE_STATUS,
 } from '../../lib/careIntelligence/eligibility.js';
-import { buildIntelligenceContext } from '../../lib/careIntelligence/intelligenceContext.js';
 import { reconcilePetIntelligenceEligibility } from '../../lib/careIntelligence/reconcileEligibility.js';
-import { runWithLockedPet, withPetIntelligenceWriter } from '../../lib/careIntelligence/petIntelligenceLock.js';
+import { withPetIntelligenceWriter } from '../../lib/careIntelligence/petIntelligenceLock.js';
+import { ensureFresh, IntelligenceUnavailableError } from '../../lib/careIntelligence/ensureFresh.js';
+import { EVALUATION_FAMILIES } from '../../lib/careIntelligence/evaluationFamily.js';
+import {
+  reconcileRhythmFamily,
+  readStoredRhythm,
+} from './familyReconcilers.js';
 import { hasPetCapability, PET_CAPABILITIES } from '../../lib/petCapabilityPolicy.js';
 import { accessiblePetSql } from '../../lib/petAccess.js';
 import {
@@ -23,12 +27,7 @@ import {
   RESPONSE_ACTIONS,
   recommendationToMap,
 } from './shared.js';
-import {
-  buildAcceptedHealthEntry,
-  buildRecommendationInsertValues,
-  evaluateCareRecommendationCandidates,
-} from './ruleEngine.js';
-import { syncPetRecommendationsToInbox } from '../../lib/notifications/suggestionInbox.js';
+import { buildAcceptedHealthEntry } from './ruleEngine.js';
 
 // Access check only. Source reads for generation happen inside the locked writer (01C FR-01).
 async function loadAccessiblePet(pool, userId, petId) {
@@ -38,83 +37,6 @@ async function loadAccessiblePet(pool, userId, petId) {
     [petId, userId],
   );
   return petResult.rows[0] || null;
-}
-
-async function syncPendingRecommendations(pool, petId, candidates, pet) {
-  const pending = [];
-  for (const candidate of candidates) {
-    const existing = await pool.query(
-      `SELECT * FROM care_recommendations
-       WHERE pet_id = $1 AND care_family = $2 AND suggestion_key = $3`,
-      [petId, candidate.care_family, candidate.suggestion_key],
-    );
-    if (existing.rows.length > 0) {
-      const row = existing.rows[0];
-      if (row.status === WITHDRAWN_INELIGIBLE_STATUS) {
-        if (!isRecommendationEligibleForPet(pet)) {
-          continue;
-        }
-        const reactivated = await pool.query(
-          `UPDATE care_recommendations
-           SET status = 'pending',
-               suggested_name = $1,
-               rationale_key = $2,
-               engine_version = $3,
-               knowledge_version = $4,
-               suggested_frequency = $5,
-               suggested_frequency_interval = $6,
-               responded_at = NULL,
-               updated_at = NOW()
-           WHERE id = $7
-           RETURNING *`,
-          [
-            candidate.suggested_name,
-            candidate.rationale_key,
-            candidate.engine_version,
-            candidate.knowledge_version,
-            candidate.suggested_frequency,
-            candidate.suggested_frequency_interval,
-            row.id,
-          ],
-        );
-        pending.push(reactivated.rows[0]);
-        continue;
-      }
-      if (row.status === 'pending') {
-        const copyStale = row.knowledge_version === candidate.knowledge_version
-          && (row.suggested_name !== candidate.suggested_name
-            || row.rationale_key !== candidate.rationale_key);
-        if (copyStale) {
-          const refreshed = await pool.query(
-            `UPDATE care_recommendations
-             SET suggested_name = $1,
-                 rationale_key = $2,
-                 updated_at = NOW()
-             WHERE id = $3
-             RETURNING *`,
-            [candidate.suggested_name, candidate.rationale_key, row.id],
-          );
-          pending.push(refreshed.rows[0]);
-        } else {
-          pending.push(row);
-        }
-      }
-      continue;
-    }
-    const id = uuidv4();
-    const inserted = await pool.query(
-      `INSERT INTO care_recommendations (
-         id, pet_id, care_family, suggestion_key, status,
-         engine_version, knowledge_version, suggested_name,
-         suggested_frequency, suggested_frequency_interval,
-         rationale_key
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-       RETURNING *`,
-      buildRecommendationInsertValues(petId, candidate, id),
-    );
-    pending.push(inserted.rows[0]);
-  }
-  return pending;
 }
 
 async function createRhythmFromRecommendation(db, recommendation, userId, adjust) {
@@ -186,39 +108,25 @@ export function registerCareIntelligenceRoutes(router, pool) {
       // One evaluation clock for this request (R-035): age and rules read the same instant.
       const clock = new Date();
 
-      // Source reads, candidate evaluation, pending writes and the inbox projection all run
-      // on the locked writer client: one transaction, one snapshot, no post-lock writes.
-      const { pet: lockedPet, result: pending } = await runWithLockedPet(
+      const { pet: lockedPet, result: pending } = await ensureFresh(
         pool,
         petId,
-        async (db, pet) => {
-          await reconcilePetIntelligenceEligibility(db, pet);
-          // Rhythm facts come from the shared context, read on this locked client (R-035).
-          const context = await buildIntelligenceContext(db, petId, {
-            rules: [ELIGIBILITY_RULE.RHYTHM],
-            clock,
-            pet,
-          });
-          const recsResult = await db.query(
-            'SELECT * FROM care_recommendations WHERE pet_id = $1',
-            [petId],
-          );
-          const candidates = evaluateCareRecommendationCandidates({
-            pet,
-            healthEntries: context.careRows,
-            existingRecommendations: recsResult.rows,
-            now: clock,
-          });
-          const pendingRows = isRecommendationEligibleForPet(pet)
-            ? await syncPendingRecommendations(db, petId, candidates, pet)
-            : [];
-          await syncPetRecommendationsToInbox(db, userId, petId);
-          return pendingRows;
+        EVALUATION_FAMILIES.RHYTHM,
+        {
+          clock,
+          reconcile: (db, pet) => reconcileRhythmFamily(db, pet, clock),
+          readStored: readStoredRhythm,
         },
       );
       if (!lockedPet) return res.status(404).json({ error: 'Pet not found' });
-      res.json((pending || []).map(recommendationToMap));
+      if (!(await hasPetCapability(pool, userId, petId, PET_CAPABILITIES.HEALTH_VIEW))) {
+        return res.status(403).json({ error: 'Forbidden' });
+      }
+      res.json(pending || []);
     } catch (err) {
+      if (err instanceof IntelligenceUnavailableError) {
+        return res.status(503).json({ error: 'Care intelligence temporarily unavailable', code: 'intelligence_unavailable' });
+      }
       res.status(500).json({ error: publicError(err) });
     }
   });

@@ -24,7 +24,7 @@
 - [ ] **Snags** — trivial fixes applied or tracked (issue / micro-PR); no silent deferrals
 - [ ] Synced with `main` (`git fetch origin main && git rebase origin/main`) — no unresolved conflicts
 - [ ] `cd server && npx jest --env=node --forceExit` passes
-- [ ] `cd flutter_app && flutter analyze` and `flutter test --concurrency=1 --exclude-tags=integration` pass
+- [ ] `cd flutter_app && flutter analyze` and `flutter test --concurrency=4 --exclude-tags=integration` pass
 - [ ] Codegen run if Mockito mocks changed (`dart run build_runner build --delete-conflicting-outputs`)
 - [ ] New/changed Node routes have Jest coverage
 - [ ] New/changed widgets have widget tests (mirrored path)

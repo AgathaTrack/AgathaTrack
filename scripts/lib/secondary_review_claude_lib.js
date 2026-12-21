@@ -48,10 +48,28 @@ function parseClaudeStructuredSummary(body) {
   if (!text.includes(CLAUDE_SECONDARY_MARKER)) return { ok: false, reason: 'missing_marker' };
   const start = text.indexOf(STRUCTURED_PREFIX);
   if (start === -1) return { ok: false, reason: 'missing_summary_json' };
-  const end = text.indexOf(' -->', start);
-  if (end === -1) return { ok: false, reason: 'malformed_summary' };
+  const jsonSlice = text.slice(start + STRUCTURED_PREFIX.length);
+  let value = null;
+  let searchEnd = jsonSlice.length;
+  while (searchEnd > 0) {
+    const closeIdx = jsonSlice.lastIndexOf('-->', searchEnd - 1);
+    if (closeIdx === -1) break;
+    const candidate = jsonSlice.slice(0, closeIdx).trim();
+    if (!candidate.endsWith('}')) {
+      searchEnd = closeIdx;
+      continue;
+    }
+    try {
+      value = JSON.parse(candidate);
+      break;
+    } catch {
+      searchEnd = closeIdx;
+    }
+  }
+  if (!value) {
+    return { ok: false, reason: 'malformed_summary' };
+  }
   try {
-    const value = JSON.parse(text.slice(start + STRUCTURED_PREFIX.length, end).trim());
     if (!value || typeof value !== 'object') return { ok: false, reason: 'summary_not_object' };
     const findingsCheck = validateFindingsArray(value.findings);
     if (!findingsCheck.ok) return findingsCheck;

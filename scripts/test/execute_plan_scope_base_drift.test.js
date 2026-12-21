@@ -164,6 +164,17 @@ test('canCarryForwardScopeAck denies when changed-file set differs', async () =>
   assert.deepEqual(res, { ok: false, reason: 'pr_diff_changed' });
 });
 
+test('listBaseDriftPaths fails closed when a drift commit reports max file page', async () => {
+  const files300 = Array.from({ length: 300 }, (_, i) => ({ filename: `docs/f${i}.md` }));
+  const client = mockClient({
+    'main-tip...h1': { merge_base_commit: { sha: 'mb' }, files: [] },
+    'mb...main-tip': { ahead_by: 1, commits: [{ sha: 'c1' }], files: [] },
+    'commit:c1': files300,
+  });
+  const res = await listBaseDriftPaths(client, { baseSha: 'main-tip', approvedHeadSha: 'h1' });
+  assert.deepEqual(res, { ok: false, reason: 'compare_incomplete', paths: [] });
+});
+
 test('canCarryForwardScopeAck fails closed when compare file list is truncated', async () => {
   const prPath = 'server/app.js';
   const client = mockClient({

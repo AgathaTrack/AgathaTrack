@@ -68,7 +68,7 @@ Triggered by `.github/workflows/ci.yml` → `_reusable-pr-startup-smoke.yml`,
 | `ci-gate / CI passed` | `ci.yml` → `_reusable-ci-gate.yml` (aggregator — see maintenance note below) |
 | `Analyze JavaScript` | `codeql.yml` (separate workflow; weekly schedule preserved) |
 
-**Forbidden paths:** every in-repo PR → `main` is scanned by required `execute-plan-scope` (trusted code on `main`). Owner approving review on the PR head clears forbidden hits; owner-authored PRs skip the scan ([#1980](https://github.com/AgathaTrack/AgathaTrack/issues/1980)). When `main` moves after that approval but before merge, a required rebase still changes the head SHA — by default GitHub drops the review from the new commit. **Hybrid carry-forward** (owner scope-ack across non-overlapping rebase): an owner `APPROVED` review on the pre-rebase head still counts on the current head when (1) every commit landed on the PR base since the old merge-base touches no path in the PR's changed-file set (including rename `previous_filename` values), (2) the PR's logical diff vs the base is unchanged (same changed paths and identical blob SHAs per path at both heads), and (3) the owner has not submitted `CHANGES_REQUESTED` on the current head. Otherwise a fresh approving review on the current head is required. PRs with no plan ID to other bases (for example integration branches) are not scanned and make no GitHub reads; plan-ID PRs to other bases only look up their control issue.
+**Forbidden paths:** every in-repo PR → `main` is scanned by required `execute-plan-scope` (trusted code on `main`). Owner approving review on the PR head clears forbidden hits; owner-authored PRs skip the scan ([#1980](https://github.com/AgathaTrack/AgathaTrack/issues/1980)). When `main` moves after that approval but before merge, a required rebase still changes the head SHA — by default GitHub drops the review from the new commit. **Hybrid carry-forward** (owner scope-ack across non-overlapping rebase): an owner `APPROVED` review on the pre-rebase head still counts on the current head when (1) every commit landed on the PR base since the old merge-base touches no path in the PR's changed-file set (including rename `previous_filename` values), (2) the PR's logical diff vs the base is unchanged (same changed paths and identical blob SHAs per path at both heads), and (3) the owner’s latest substantive review on the PR is still that `APPROVED` review (a newer `CHANGES_REQUESTED` or `DISMISSED` on any commit—including an intermediate head after a prior rebase—blocks carry-forward). Otherwise a fresh approving review on the current head is required. PRs with no plan ID to other bases (for example integration branches) are not scanned and make no GitHub reads; plan-ID PRs to other bases only look up their control issue.
 
 #### `ci-gate` maintenance (dependency list drift)
 
@@ -202,17 +202,22 @@ Governance job step `Issue pipeline v2 offline tests` runs `node scripts/ci/run-
 
 #### Script test reachability registry (S11, #2750)
 
-`scripts/ci/script-test-reachability.mjs` puts every `.test.js` under `scripts/` (recursive) and directly under `.github/scripts/` in exactly one bucket: **manifest** (the runner above), **ci** (`CI_REACHED`: a named workflow step whose `needle` appears in the workflow and names each covered file, literally or by a `*` glob), or **allowlist** (`ALLOWLIST`: an explicit gap with a reason of at least 10 characters and a tracking issue). The registry test fails on a file in zero or two buckets, a stale or duplicated entry, a needle missing from its workflow, or a manifest glob that matches nothing. A new pipeline test goes in the manifest, not the allowlist. The allowlist currently holds the pre-push-only suites (`pre-push-changed.sh` or `pre-push.sh`); moving them into CI is tracked by #2750.
+`scripts/ci/script-test-reachability.mjs` puts every `.test.js` under `scripts/` (recursive) and directly under `.github/scripts/` in exactly one bucket: **manifest** (the runner above), **ci** (`CI_REACHED`: a named workflow step whose `needle` appears in the workflow and names each covered file, literally or by a `*` glob), or **allowlist** (`ALLOWLIST`: an explicit gap with a reason of at least 10 characters and a tracking issue). The registry test fails on a file in zero or two buckets, a stale or duplicated entry, a needle missing from its workflow, or a manifest glob that matches nothing. A new pipeline test goes in the manifest, not the allowlist. The allowlist is empty: the 33 suites that only pre-push ran (#2750, #3032) now run in the governance step `Script tests formerly run only by pre-push`.
 
 #### Unreached script tests (#2784)
 
 Nineteen `scripts/**/*.test.js` files were reached by no CI step before. They now run in three places:
 
 - **CI:** the governance job step `Script test files without another gate (#2784)` in `_reusable-test.yml` runs all 19. It is blocking, with no `continue-on-error`.
-- **Changed-file pre-push:** `pre-push-changed.sh` (governance scope) runs all 19.
-- **Full pre-push:** the `pre-push.sh` section `Script test files unreached by other gates (#2784)` runs 16. The other three (`check_analyse_issue_skill`, `check_ship_issue_skill`, `cursor_implementation_model`) already run earlier in the same script, so they are left out of that section to avoid running them twice.
+- **Pre-push:** both scripts run all 19 through the shared governance list (below).
 
 These files are listed in the reachability registry (`scripts/ci/script-test-reachability.mjs`, #2750): as CI-reached, not as pipeline-owned manifest files.
+#### One pre-push governance list
+
+`scripts/lib/prepush-governance.sh` holds the one governance list. `pre-push-changed.sh` runs it when governance is in scope; `pre-push.sh` runs it in its `governance` stage (plus `docs-validation`) and runs the issue-pipeline manifest in its `pipeline` stage. The full suite is therefore a superset of the changed-files gate. A diff whose scope is full (`ci_scope` `FORCE_FULL`: workflows, `scripts/ci`, migrations, lockfiles, core Flutter) makes `pre-push-changed.sh` hand off to `pre-push.sh`, so one local run covers both merge-gate items. A full-suite pass writes the same per-SHA pass record (`scripts/lib/prepush-pass-stamp.sh`) that babysit+ reads.
+
+The scorecard metrics block is checked, never rewritten, by pre-push and CI (`--check --allow-stale-block`): a stale block is a warning, so a run never dirties the tree or conflicts with `main`. Refresh it with `--write-scorecard` in a docs change.
+
 #### Accepted trade-off: no CI re-run on merge to `main`
 
 Auto-promotion (`promote-uat.yml`) does **not** re-run CI on the merge commit.

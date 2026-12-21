@@ -91,7 +91,7 @@ Mirror tests: flutter_app/test/features/FEATURE_NAME/
 
 Exit:
 - node scripts/check_file_size.js
-- flutter test test/features/FEATURE_NAME/ --concurrency=1
+- flutter test test/features/FEATURE_NAME/ --concurrency=4
 - Log in docs/debt/refactoring-log.md
 ```
 

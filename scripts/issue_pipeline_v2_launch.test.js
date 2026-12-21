@@ -67,13 +67,13 @@ test('METHOD_PROMPTS.PR names babysit-plus driver routing', () => {
   assert.doesNotMatch(METHOD_PROMPTS.PR, /babysit-uat/);
 });
 
-test('METHOD_PROMPTS.PR names finish-work with delivery PR', () => {
-  assert.match(METHOD_PROMPTS.PR, /finish-work --issue <n> --pr/);
+test('METHOD_PROMPTS.PR hands DoD verification to the engine', () => {
+  assert.match(METHOD_PROMPTS.PR, /engine verifies and ticks the DoD/);
 });
 
-test('resume delivery note requires an exit comment and finish-work --pr', () => {
+test('resume delivery note requires an exit comment and a completion verdict', () => {
   assert.match(RESUME_DELIVERY_NOTE, /never open a second one/);
-  assert.match(RESUME_DELIVERY_NOTE, /finish-work --issue/);
+  assert.match(RESUME_DELIVERY_NOTE, /done complete/);
   assert.match(RESUME_DELIVERY_NOTE, /Before you end the turn/);
 });
 

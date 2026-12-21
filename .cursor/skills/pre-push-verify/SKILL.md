@@ -12,7 +12,7 @@ description: Run the correct pre-push verification before git push — changed-f
 | **During agent iteration** (most pushes) | `./scripts/pre-push-changed.sh` |
 | **E2E remedial shard replay** (`/e2e-debug`) | `./scripts/pre-push-changed.sh --e2e-shards 3,8` (stack must be up) |
 | **Any PR, before merge** | `./scripts/pre-push-changed.sh` on the head SHA (a recorded pass for the same clean SHA counts; no re-run), plus applicable CI green on that SHA |
-| **Integration or release PR into `main`, or merge-gate / verification tooling** | the row above, plus `ci-full` on the head SHA and `./scripts/pre-push.sh` (foreground) |
+| **Integration or release PR into `main`, or merge-gate / verification tooling** | the row above, plus `ci-full` on the head SHA and `./scripts/pre-push.sh` (foreground). On a full-scope diff `pre-push-changed.sh` hands off to `pre-push.sh`: one run covers both |
 | **Unsure / touched many domains** | Treat as release: add `ci-full` and run `./scripts/pre-push.sh` |
 
 
@@ -37,7 +37,8 @@ When `./scripts/pre-push-changed.sh` detects edits under `flutter_app/lib/featur
 | `server/lib/**` | Jest |
 | `flutter_app/lib/features/<x>/**` | analyze + `test/features/<x>/` (domain-scoped, `--concurrency` min(4, cpus)) |
 | `e2e/**` | BDD coverage + file size gates (+ cheap gates via `scripts/ci/governance-blocking-steps.mjs`) |
-| `scripts/**`, `.github/**` | Governance gates |
+| `scripts/**`, `.github/**` | Governance gates (shared list: `scripts/lib/prepush-governance.sh`) |
+| Full scope (`.github/workflows/**`, `scripts/ci/**`, migrations, lockfiles, core Flutter) | Hands off to `./scripts/pre-push.sh` |
 
 **E2E remedial:** `/e2e-debug` uses `./scripts/pre-push-changed.sh --e2e-shards <list>` after `./scripts/babysit_uat_bootstrap_stack.sh`. This is **not** part of normal iteration pushes.
 
@@ -61,7 +62,7 @@ Local changed-files run saves time. CI runs the applicable required checks for e
 
 `pre-push.sh` and `pre-push-changed.sh` (including `--full`) share an **exclusive flock** via `scripts/lib/prepush-lock.sh` under `.git/prepush.lock.d`. A second invocation exits `2` with the other PID — **do not retry in a new shell until the first finishes**.
 
-**Pass record:** on success with a clean tracked tree, `pre-push-changed.sh` writes `.git/prepush-pass/<full sha>` (`scripts/lib/prepush-pass-stamp.sh`). The record is written only if HEAD did not move during the run, and stores the merge-base. `universal_babysit.sh` skips the gate when HEAD has a record, the tree is clean and the merge-base still matches. `--full` and `pre-push.sh` write no record.
+**Pass record:** on success with a clean tracked tree, `pre-push-changed.sh` writes `.git/prepush-pass/<full sha>` (`scripts/lib/prepush-pass-stamp.sh`). The record is written only if HEAD did not move during the run, and stores the merge-base. `universal_babysit.sh` skips the gate when HEAD has a record, the tree is clean and the merge-base still matches. A `pre-push.sh` full-suite pass writes the same record; `--full` delegates to it. The scorecard block is checked, not rewritten (a stale block is a warning).
 
 - When `./scripts/pre-push.sh` is run, run it **in the foreground** (no `| tail` / no background) so logs stream and the shell exit code matches the script. Never leave it as a background job across turns.
 - **`/dependabot-batch`**: see that skill’s **Local verification ladder** — push with `pre-push-changed`, trust PR CI for Flutter shards, run preventive Playwright once, then `pre-push.sh` once only for a release PR or a tooling change. Manifest-only bumps skip the redundant full `flutter test` inside `pre-push-changed` (analyze still runs; merge gate is changed-files plus applicable CI on the head SHA).

@@ -24,12 +24,17 @@ async function evaluateShipPr(pr, { client, config, mode, scopeLabel }) {
       const createdAt = Date.parse(comment.created_at);
       return createdAt <= openedAt && Date.parse(comment.updated_at || comment.created_at) <= openedAt;
     });
-    const hasAuthority = config.agents.some((agent) => findWorkerAuthority({
-      comments,
-      engineLogins: config.engine.logins,
-      pipelineAgentId: agent.id,
-      purposeAllow: ['delivery', 'resume'],
-    }));
+    const hasAuthority = config.agents.some((agent) => {
+      const ctx = {
+        comments,
+        engineLogins: config.engine.logins,
+        pipelineAgentId: agent.id,
+      };
+      return (
+        findWorkerAuthority({ ...ctx, purposeAllow: ['delivery', 'resume'] })
+        || findWorkerAuthority({ ...ctx, purposeAllow: ['aat-remediation'] })
+      );
+    });
     if (!hasAuthority) return `Ship issue #${number} had no confirmed engine delivery worker when this PR opened`;
   }
   return null;

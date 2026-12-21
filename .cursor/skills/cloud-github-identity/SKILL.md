@@ -42,8 +42,8 @@ the agent falls back to dashboard `GH_TOKEN` — which is why that must also be 
 
 ## Bot PAT scopes (classic)
 
-- **`repo` only** — branches, PRs, merge, issue labels/comments.
-- **No `workflow`**, **no `project`** — Projects v2 uses `GH_PROJECTS_PAT`.
+- **`repo` only** — branches, PRs, merge, issue labels/comments, and per-issue `issue_field_values` on read.
+- **No `workflow`**, **no `project`** — Projects v2 board updates and org `issue-fields` definition reads use **`GH_PROJECTS_PAT`** in GitHub Actions. Agent workflow CLIs do not call the org definitions endpoint; they read field values by name from the issue payload (`parseIssueFieldsByName` in `scripts/issue_pipeline_v2_fields.js`).
 
 ## Owner opt-in
 
