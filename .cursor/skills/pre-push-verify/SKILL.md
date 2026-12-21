@@ -11,8 +11,8 @@ description: Run the correct pre-push verification before git push — changed-f
 |-----------|---------|
 | **During agent iteration** (most pushes) | `./scripts/pre-push-changed.sh` |
 | **E2E remedial shard replay** (`/e2e-debug`) | `./scripts/pre-push-changed.sh --e2e-shards 3,8` (stack must be up) |
-| **Any PR, before merge** | `./scripts/pre-push-changed.sh` on the head SHA (a recorded pass for the same clean SHA counts; no re-run), plus applicable CI green on that SHA |
-| **Integration or release PR into `main`, or merge-gate / verification tooling** | the row above, plus `ci-full` on the head SHA and `./scripts/pre-push.sh` (foreground). On a full-scope diff `pre-push-changed.sh` hands off to `pre-push.sh`: one run covers both |
+| **Any PR, before merge** | **CI green on the PR head SHA** with `ci-gate / CI passed` present (merge gate; see `autonomous-pr-policy.md` §Merge gates). Run `./scripts/pre-push-changed.sh` locally before push when practical — advisory, not a merge substitute. |
+| **Integration or release PR into `main`, or merge-gate / verification tooling** | CI `ci-full` on the head SHA plus applicable checks green; run `./scripts/pre-push.sh` locally before release PR when touching full-scope paths (recommended; merge still requires CI). |
 | **Unsure / touched many domains** | Treat as release: add `ci-full` and run `./scripts/pre-push.sh` |
 
 
@@ -56,7 +56,7 @@ Merge requirements are defined in `docs/agent-efficiency/autonomous-pr-policy.md
 
 ## CI is authoritative
 
-Local changed-files run saves time. CI runs the applicable required checks for each PR; `ci-full` runs the full suite and is the full-suite evidence for release and tooling PRs (§Merge gates).
+Local changed-files run saves time. **Merge** requires CI green on the PR head with the umbrella `ci-gate / CI passed` check (`summarizeCiRollup` in merge preflight). `ci-full` is the full-suite evidence for release and tooling PRs (§Merge gates). Local pre-push failures do not block babysit merge unless `PREPUSH_MERGE_REQUIRED=1`.
 
 ## Concurrency (agents and parallel shells)
 

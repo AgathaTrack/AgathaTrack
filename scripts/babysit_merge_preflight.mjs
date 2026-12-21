@@ -689,6 +689,7 @@ function runCiState(opts) {
     head_sha: pr.headRefOid || null,
     ci: ci.state,
     failing: ci.failing,
+    missingRequired: ci.missingRequired || [],
     exitCode,
   };
   if (opts.json) {

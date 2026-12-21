@@ -17,4 +17,4 @@ Read and follow `.cursor/skills/pre-push-verify/SKILL.md`. That file is the proc
 | Parity line `parity: n/n cheap CI gates run` | Paste it into the PR's Test plan section. |
 | §E2E remedial shard replay (`--e2e-shards`) | Needs the stack running. See the `e2e-debug` wrapper. |
 
-The script choice, the changed-paths table and the "CI is authoritative" rule are unchanged.
+The script choice and the changed-paths table follow the Cursor source. **Merge gate:** CI on the PR head with `ci-gate / CI passed` required; local pre-push is advisory unless `PREPUSH_MERGE_REQUIRED=1`.

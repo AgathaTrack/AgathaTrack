@@ -640,7 +640,7 @@ push_iteration_changes() {
 
 # Run pre-push validation
 run_prepush() {
-  echo -e "${YELLOW}Running pre-push validation...${NC}"
+  echo -e "${YELLOW}Running pre-push validation (advisory — merge gate is CI on PR head)...${NC}"
 
   # Same clean head SHA already passed: the gate input is unchanged, so do not run it twice.
   if [[ -f "$REPO_ROOT/scripts/lib/prepush-pass-stamp.sh" ]]; then
@@ -656,12 +656,15 @@ run_prepush() {
     if ./scripts/pre-push-changed.sh; then
       echo -e "  ${GREEN}pre-push-changed.sh passed${NC}"
       return 0
-    else
-      echo -e "  ${RED}pre-push-changed.sh failed${NC}"
+    fi
+    if [[ "${PREPUSH_MERGE_REQUIRED:-}" == 1 ]]; then
+      echo -e "  ${RED}pre-push-changed.sh failed (PREPUSH_MERGE_REQUIRED=1)${NC}"
       return 1
     fi
+    echo -e "  ${YELLOW}pre-push-changed.sh failed (advisory only; merge uses CI on PR head)${NC}"
+    return 0
   fi
-  
+
   echo "  pre-push-changed.sh not found, skipping"
   return 0
 }
@@ -684,25 +687,42 @@ run_docs_validation() {
   return 0
 }
 
+# Required CI rollup (same rules as merge --ci-state; needs ci-gate / CI passed on the head).
+ci_rollup_summary_json() {
+  node -e "
+    const { summarizeCiRollup } = require('$REPO_ROOT/scripts/lib/babysit_merge_recheck_lib.js');
+    const pr = JSON.parse(process.argv[1]);
+    let rollup = pr.statusCheckRollup;
+    if (rollup && !Array.isArray(rollup)) rollup = rollup.nodes || [];
+    console.log(JSON.stringify(summarizeCiRollup(rollup || [])));
+  " "$PR_DATA" 2>/dev/null
+}
+
 # Check CI status
 check_ci() {
   echo -e "${YELLOW}Checking CI status...${NC}"
-  
-  local ci_status=$(echo "$PR_DATA" | jq -r '.statusCheckRollup.nodes[]?.state // "UNKNOWN"' | head -1)
-  local ci_conclusion=$(echo "$PR_DATA" | jq -r '.statusCheckRollup.nodes[]?.conclusion // "UNKNOWN"' | head -1)
-  
-  echo "  CI Status: $ci_status / $ci_conclusion"
-  
-  if [[ "$ci_status" == "COMPLETED" && "$ci_conclusion" == "SUCCESS" ]]; then
-    echo -e "  ${GREEN}CI passed${NC}"
-    return 0
-  elif [[ "$ci_status" == "FAILURE" || "$ci_conclusion" == "FAILURE" ]]; then
-    echo -e "  ${RED}CI failed${NC}"
-    return 1
-  else
-    echo -e "  ${YELLOW}CI pending or unknown${NC}"
-    return 2
-  fi
+
+  local ci_json state
+  ci_json=$(ci_rollup_summary_json) || true
+  state=$(echo "$ci_json" | jq -r '.state // "pending"' 2>/dev/null)
+  echo "  CI rollup: $state"
+
+  case "$state" in
+    green)
+      echo -e "  ${GREEN}CI passed${NC}"
+      return 0
+      ;;
+    red)
+      echo "$ci_json" | jq -r '.failing[]?' 2>/dev/null | sed 's/^/    failing: /'
+      echo -e "  ${RED}CI failed${NC}"
+      return 1
+      ;;
+    *)
+      echo "$ci_json" | jq -r '.missingRequired[]?' 2>/dev/null | sed 's/^/    missing: /'
+      echo -e "  ${YELLOW}CI pending or unknown${NC}"
+      return 2
+      ;;
+  esac
 }
 
 # Wait for CI
@@ -715,19 +735,22 @@ wait_for_ci() {
   
   while [[ $(($(date +%s) - start_time)) -lt $((timeout_min * 60)) ]]; do
     get_pr_data >/dev/null 2>&1
-    
-    local ci_status=$(echo "$PR_DATA" | jq -r '.statusCheckRollup.nodes[]?.state // "UNKNOWN"' | head -1)
-    local ci_conclusion=$(echo "$PR_DATA" | jq -r '.statusCheckRollup.nodes[]?.conclusion // "UNKNOWN"' | head -1)
-    
-    echo "  CI: $ci_status / $ci_conclusion"
-    
-    if [[ "$ci_status" == "COMPLETED" && "$ci_conclusion" == "SUCCESS" ]]; then
-      echo -e "  ${GREEN}CI passed${NC}"
-      return 0
-    elif [[ "$ci_status" == "FAILURE" || "$ci_conclusion" == "FAILURE" ]]; then
-      echo -e "  ${RED}CI failed${NC}"
-      return 1
-    fi
+
+    local ci_json state
+    ci_json=$(ci_rollup_summary_json) || true
+    state=$(echo "$ci_json" | jq -r '.state // "pending"' 2>/dev/null)
+    echo "  CI rollup: $state"
+
+    case "$state" in
+      green)
+        echo -e "  ${GREEN}CI passed${NC}"
+        return 0
+        ;;
+      red)
+        echo -e "  ${RED}CI failed${NC}"
+        return 1
+        ;;
+    esac
     
     sleep $interval_sec
   done

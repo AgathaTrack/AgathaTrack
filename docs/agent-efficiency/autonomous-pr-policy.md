@@ -386,14 +386,14 @@ Do **not** merge when: `do-not-merge` label, control issue `autonomous-revoked`,
 
 ### Merge gates (before agent merge)
 
-- CI green on PR
+- **CI green on the PR head SHA** (`pr.headRefOid`, not a synthetic merge commit): `babysit_merge_preflight.sh --ci-state` / `summarizeCiRollup` must be `green`, which **positively requires** a successful `ci-gate / CI passed` (or `CI passed`) check on that SHA. A subset of green checks without the umbrella gate is **pending**, not merge-ready.
 - Required approvals present
 - Review gate: `node scripts/babysit_pr_reviews.js gate --pr <url>` exits `0` (no Copilot review in progress, every thread triaged and resolved; `3` after the Copilot-unavailable comment) — the last check before `gh pr merge`
 - Not draft; no `do-not-merge`
 - **Verification on the final validated head SHA** (the SHA passed as `--expect-sha` to the merge preflight; any push invalidates it):
-  - `./scripts/pre-push-changed.sh` exit `0` — the changed-files gate. A pass is recorded per SHA (`scripts/lib/prepush-pass-stamp.sh`, clean tracked tree only, for the SHA the run started on, with its merge-base); when the head SHA has a recorded pass, the tree is still clean and the merge-base with `origin/main` is unchanged, the gate is satisfied — do not re-run it before merge. A new commit (fix, sync, conflict resolution) gives a new SHA and needs a fresh run. On a full-scope diff (`FORCE_FULL`) it hands off to `./scripts/pre-push.sh`, so one local run covers this item and the full-suite item below; a full-suite pass writes the same pass record.
-  - **Applicable CI green:** every required check CI selects for this diff. *Applicable is not full*: path-scoped runs may skip Flutter, E2E and coverage jobs (`docs/pipelines/ci-cd-gates.md`, CI scope).
-  - **Full-suite evidence** — required for an integration or release PR into `main`, and for any PR that changes merge-gate or verification tooling (`scripts/pre-push*.sh`, `scripts/lib/prepush-*`, `scripts/ci/**`, `.github/workflows/**`). Such a PR carries `ci-full` (label or `[ci-full]` commit token, the existing escape), CI runs the full suite green on the head SHA, and `./scripts/pre-push.sh` is green locally on the same SHA (the hand-off above: one run, not two).
+  - **Applicable CI green** on that SHA (see above). Path-scoped CI may skip Flutter, E2E and coverage jobs (`docs/pipelines/ci-cd-gates.md`, CI scope); the umbrella gate must still be present and green.
+  - **Full-suite evidence** — required for an integration or release PR into `main`, and for any PR that changes merge-gate or verification tooling (`scripts/pre-push*.sh`, `scripts/lib/prepush-*`, `scripts/ci/**`, `.github/workflows/**`). Such a PR carries `ci-full` (label or `[ci-full]` commit token), and CI runs the full suite green on the head SHA.
+  - **Local pre-push (advisory):** `./scripts/pre-push-changed.sh` / `./scripts/pre-push.sh` remain the default before push and catch cheap failures early. They are **not** blocking for merge when CI is green on the head (`universal_babysit.sh` treats a local failure as advisory unless `PREPUSH_MERGE_REQUIRED=1`). A pass may still be recorded in `scripts/lib/prepush-pass-stamp.sh` to skip duplicate runs during remediation; it does not substitute for CI.
 - **CI unavailable** (required checks not reported on the head SHA, `ci-full` cannot be applied, or a run errors or stays stuck): do not merge autonomously. Record it on the PR and halt for the owner.
 - BDD gate unchanged or intentionally updated
 - File size gate respected

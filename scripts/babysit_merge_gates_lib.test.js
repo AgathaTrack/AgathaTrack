@@ -94,6 +94,7 @@ assert.equal(summarizeCiRollup([]).state, 'pending', 'checks not registered yet 
 assert.equal(summarizeCiRollup(null).state, 'pending');
 assert.equal(
   summarizeCiRollup([
+    { name: 'ci-gate / CI passed', status: 'COMPLETED', conclusion: 'SUCCESS' },
     { name: 'a', status: 'COMPLETED', conclusion: 'SUCCESS' },
     { name: 's', status: 'COMPLETED', conclusion: 'SKIPPED' },
   ]).state,
@@ -112,6 +113,23 @@ assert.equal(
   summarizeCiRollup([{ name: 'ci-gate / CI passed', status: 'COMPLETED', conclusion: 'CANCELLED' }]).state,
   'red',
   'lone cancelled gate fails summarizeCiRollup',
+);
+assert.equal(
+  summarizeCiRollup([{ name: 'Docs gate', status: 'COMPLETED', conclusion: 'SUCCESS' }]).state,
+  'pending',
+  'subset green without umbrella ci-gate is not merge-green',
+);
+assert.deepEqual(
+  summarizeCiRollup([{ name: 'Docs gate', status: 'COMPLETED', conclusion: 'SUCCESS' }]).missingRequired,
+  ['ci-gate / CI passed'],
+);
+assert.equal(
+  summarizeCiRollup([
+    { name: 'ci-gate / CI passed', status: 'COMPLETED', conclusion: 'SUCCESS' },
+    { name: 'Docs gate', status: 'COMPLETED', conclusion: 'SUCCESS' },
+  ]).state,
+  'green',
+  'umbrella plus other green checks is merge-green',
 );
 
 // GH-04b: merge-time recheck. Every check must pass; a closed PR is obsolete, a moved head is superseded.
