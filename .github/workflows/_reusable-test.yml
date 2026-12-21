@@ -136,6 +136,7 @@ jobs:
       - name: Pre-push CI parity and tooling regression tests
         run: |
           node --test scripts/ci/prepush-parity.test.mjs
+          node --test scripts/ci/prepush-routing.test.mjs
           node --test scripts/ci/check-ci-retry-budget-refs.test.mjs
           node --test scripts/e2e_debug_resolve.test.mjs
           node --test scripts/e2e_debug_status.test.mjs

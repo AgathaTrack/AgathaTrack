@@ -102,10 +102,16 @@ bash "$ROOT/scripts/check_ui_touch_reminder.sh" "$MERGE_BASE" || true
 
 ci_scope_classify_paths "$CHANGED"
 
+PREPUSH_LOCAL_TOOLING_ONLY=false
+if PREPUSH_CHANGED_PATHS="$CHANGED" node "$ROOT/scripts/ci/prepush-classify-tooling.mjs" >/dev/null 2>&1; then
+  PREPUSH_LOCAL_TOOLING_ONLY=true
+  echo "==> Local tooling/workflow-only diff: skipping Flutter/server shards (CI stays full)"
+fi
+
 # Full scope (workflows, scripts/ci, migrations, lockfiles, core Flutter …) means every check runs.
 # pre-push.sh is that full suite and a superset of this script's checks, so hand off to it: one
 # local run satisfies both merge-gate items, and pre-push.sh records the pass for babysit+.
-if [[ "$CI_SCOPE_FORCE_FULL" == true && ${#E2E_SPECS[@]} -eq 0 && -z "$E2E_SHARDS" ]]; then
+if [[ "$CI_SCOPE_FORCE_FULL" == true && ${#E2E_SPECS[@]} -eq 0 && -z "$E2E_SHARDS" && "$PREPUSH_LOCAL_TOOLING_ONLY" != true ]]; then
   echo "==> Full scope${CI_SCOPE_UNKNOWN_REASON:+ ($CI_SCOPE_UNKNOWN_REASON)}: handing off to ./scripts/pre-push.sh"
   if echo "$CHANGED" | grep -qE '^(db/migrations/|db/schema/|scripts/db/|e2e/scripts/bootstrap-db\.sh$)'; then
     export PREPUSH_SCHEMA_CHECK=1
@@ -127,7 +133,11 @@ needs_server=false
 needs_flutter=false
 needs_schema=false
 
-if [[ "$CI_SCOPE_FORCE_FULL" == true ]]; then
+if [[ "$PREPUSH_LOCAL_TOOLING_ONLY" == true ]]; then
+  needs_governance=true
+  needs_server=false
+  needs_flutter=false
+elif [[ "$CI_SCOPE_FORCE_FULL" == true ]]; then
   needs_governance=true
   needs_server=true
   needs_flutter=true
@@ -177,10 +187,24 @@ if [[ "$CI_SCOPE_ONLY_DOCS" == true ]] || { ! ci_scope_server_touch && [[ "$CI_S
   needs_governance=true
 fi
 
-# Governance list: scripts/lib/prepush-governance.sh (shared with pre-push.sh).
+# Governance: routed list (changed-files) or full core when unknown paths or pre-push.sh.
 run_governance() {
-  prepush_governance_core
-  prepush_governance_pipeline
+  export PREPUSH_CHANGED_PATHS="$CHANGED"
+  export PREPUSH_MERGE_BASE="$MERGE_BASE"
+  if node "$ROOT/scripts/ci/run-prepush-governance.mjs"; then
+    :
+  else
+    local code=$?
+    if [[ $code -eq 2 ]]; then
+      echo "==> Unknown/narrow routing miss — running full governance list"
+      prepush_governance_core
+    else
+      exit "$code"
+    fi
+  fi
+  if echo "$CHANGED" | grep -qE '^(scripts/pipeline_runners/|scripts/issue_pipeline|scripts/pipeline_|\.github/pipeline-agents\.json|\.github/workflows/issue-pipeline-v2\.yml)'; then
+    prepush_governance_pipeline
+  fi
 }
 
 # pubspec.yaml: allow only dependency/dev_dependency version lines (not SDK, assets, flutter:, …).

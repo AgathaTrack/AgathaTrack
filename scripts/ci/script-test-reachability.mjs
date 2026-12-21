@@ -369,6 +369,11 @@ export const CI_REACHED = Object.freeze([
   },
   {
     workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/ci/prepush-routing.test.mjs',
+    covers: Object.freeze(['scripts/ci/prepush-routing.test.mjs']),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
     needle: 'scripts/ci/check-ci-retry-budget-refs.test.mjs',
     covers: Object.freeze(['scripts/ci/check-ci-retry-budget-refs.test.mjs']),
   },
