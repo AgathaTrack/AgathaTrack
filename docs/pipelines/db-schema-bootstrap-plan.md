@@ -3,7 +3,7 @@ title: Database schema bootstrap plan
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-15
+last_updated: 2026-12-21
 tags: [database, bootstrap, plan]
 ---
 # Database schema bootstrap — phased plan
@@ -83,6 +83,7 @@ Set an explicit non-production `APP_ENV` (e.g. `development`, `ci`, `uat`) befor
 |----|------|----------|
 | D-DB-BOOT-001 | 2026-11-20 | Single clean schema snapshot; UAT = clean + Node seeds (no second canonical SQL). Prod authority remains incremental `migrate.js up`. One-off prod emptying stays manual per `docs/ops/care-tick.md`, not the automated bootstrap profiles. |
 | D-DB-BOOT-002 | 2026-12-15 | P7 freshness is a per-PR diff gate. When base == HEAD and no explicit PR base SHA is supplied (CI full audit on `main`), `check-schema-equivalence.sh` skips it via `--allow-no-pr-diff`; schema equivalence still runs. Direct CLI calls (pre-push) and an explicit PR base equal to HEAD still fail closed. |
+| D-DB-BOOT-003 | 2026-12-21 | **Authority and column order (#3129).** Forward migrations (`v3` baseline + `migrate.js up` via `bootstrap-legacy-db.sh`) are schema truth; `canonical.sql` changes only through `scripts/db/regenerate-canonical.sh`, never by hand-editing DDL. Column order is schema: `normalize-schema-dump.js` keeps DDL order, and a column-order-only diff means a database's history differs from the migration order. On 2026-12-21 the committed snapshot already matched the legacy build (`users.weight_unit` at ordinal 14 from 092, then `is_support_staff` at 15 from 106), so regeneration changed nothing. The drift seen on #3107 can only have come from a local database with another history (for example 092 rolled back and re-applied after 106). Such a database shows a column-order-only diff under `RESET_DB=false` and must be reset (`bootstrap-db.sh` on an empty database). `server/test/db/schemaBootstrapPaths.integration.test.js` covers legacy bootstrap + `RESET_DB=false` and legacy vs canonical bootstrap; a `RESET_DB=true` run seeds from `canonical.sql` and cannot see canonical drift on its own |
 
 ---
 

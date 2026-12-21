@@ -6,7 +6,7 @@
  * Split out of issue-agent-handlers.js (R3 of #2717 S13). Moved verbatim; the entry
  * module re-exports every name, so workflows and tests keep their paths.
  */
-const { fetchIssue, fetchAllIssueComments, setLabels, upsertMarkerComment, assignIssue, reopenIssue, closeIssue, rest, listProjectIssues } = require('./github-project-lib');
+const { fetchIssue, fetchAllIssueComments, setLabels, upsertMarkerComment, assignIssue, reopenIssue, closeIssue, rest, listProjectIssues, isGraphqlUnavailableError } = require('./github-project-lib');
 const { loadOrgFields, parseIssueFields, writeIssueFields } = require('../../scripts/issue_pipeline_v2_fields');
 const { labelNames, v2Owns } = require('./pipeline-v2-owner');
 const { listLinkedPrs, dodComplete } = require('../../scripts/issue_pipeline_v2_release');
@@ -199,6 +199,17 @@ async function umbrellaClear({ owner, repo, issueNumber, projectsPat }) {
   }
 }
 
+/**
+ * The handlers read issues and the Projects v2 board through `fetchIssue` / `listProjectIssues` (GraphQL).
+ * In a Claude Code session those throw GraphqlUnavailableError (#3109). The entry point maps it here to a
+ * logged skip with exit 3 (blocked in this session), not a crash. Nothing is written once a read is refused.
+ */
+function exitOnGraphqlUnavailable(error, proc = process, log = console.log) {
+  if (!isGraphqlUnavailableError(error)) return false;
+  log(JSON.stringify({ event: 'issue_agent_handler_skip', reason: error.reason, operation: error.operation }));
+  proc.exitCode = 3;
+  return true;
+}
 
 function ioOr(io) {
   return {
@@ -437,6 +448,7 @@ module.exports = {
   mayEnterInMain,
   umbrellaClear,
   ioOr,
+  exitOnGraphqlUnavailable,
   uatTagName,
   parseUatTag,
   fetchPullRequest,
