@@ -61,7 +61,7 @@
     "review_date": "2027-02-28"
   },
   "scripts/issue_pipeline_v2.js": {
-    "maxLines": 773,
+    "maxLines": 790,
     "owner": "Engineering",
     "reason": "S13 follow-up (#2776): grandfathered when scripts/** and .github/scripts/** joined the file-size gate; split in a separate hygiene issue",
     "review_date": "2027-02-28"
@@ -96,8 +96,14 @@
     "reason": "S13 follow-up (#2776): grandfathered when scripts/** and .github/scripts/** joined the file-size gate; split in a separate hygiene issue",
     "review_date": "2027-02-28"
   },
+  "scripts/issue_pipeline_v2_launch.js": {
+    "maxLines": 530,
+    "owner": "Engineering",
+    "reason": "PIPE-V2-D-RUNFAIL-001 launch facts; split planned with #2776 hygiene",
+    "review_date": "2027-02-28"
+  },
   "scripts/issue_pipeline_v2_launch.test.js": {
-    "maxLines": 521,
+    "maxLines": 525,
     "owner": "Engineering",
     "reason": "S13 follow-up (#2776): grandfathered when scripts/** and .github/scripts/** joined the file-size gate; split in a separate hygiene issue",
     "review_date": "2027-02-28"

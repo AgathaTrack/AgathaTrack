@@ -6,7 +6,7 @@
  * accepts since it started. On a shared login that is a signed verdict naming the run's agent and
  * nonce (PIPE-V2-D-DONE-001); a comment or a reaction is not enough. A failed job is
  * `status() === 'failed'` in `scripts/pipeline_runners/claude.js`. The engine reassigns on that status
- * only for spec and review (`doorbellRingFailed`, soak-6, #2485); other stages wait on `busy`.
+ * for spec/review via `doorbellRingFailed` (soak-6, #2485). In progress delivery uses `launch.runnerState` on the engine tick (`progress.run-failed`).
  * Reads only; prints no secret.
  */
 
@@ -56,7 +56,7 @@ async function main() {
   });
   if (!result.ok) {
     console.error(
-      `::error::The Claude run left no trace on #${issueNumber}${result.reason ? ` (${result.reason})` : ''}. Failing the job so the engine reassigns the pickup.`,
+      `::error::The Claude run left no trace on #${issueNumber}${result.reason ? ` (${result.reason})` : ''}. Failing the job so delivery/babysit runs read as failed for the engine tick.`,
     );
     process.exitCode = 1;
     return;

@@ -121,11 +121,15 @@ for (const row of MATRIX) {
   test(`run-task parity: ${row.label}`, async () => {
     const args = runTaskArgs(row.args);
     const expected = buildRunTask(args);
+    const claudeOneShot =
+      row.args.purpose === 'delivery' || row.args.purpose === 'resume'
+        ? buildRunTask({ ...args, actionsOneShot: true })
+        : expected;
     const claudeExtra = claudePrepareExtra(row.args);
     const cursorExtra = await cursorRunnerExtra(row.args);
     assert.equal(cursorExtra, expected, 'cursor runner extra');
-    assert.equal(claudeExtra, expected, 'claude prepare extra');
-    assert.equal(buildClaudePipelineExtra(args), expected, 'claude prepare direct');
+    assert.equal(claudeExtra, claudeOneShot, 'claude prepare extra');
+    assert.equal(buildClaudePipelineExtra(args), claudeOneShot, 'claude prepare direct');
   });
 }
 

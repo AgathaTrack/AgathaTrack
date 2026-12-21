@@ -64,6 +64,7 @@ function buildClaudePipelineExtra({
   scopeRelaunchSha,
   relaunchReason,
 }) {
+  const oneShot = purpose === 'delivery' || purpose === 'resume';
   return buildRunTask({
     stage,
     method,
@@ -77,6 +78,7 @@ function buildClaudePipelineExtra({
     unlinkedPrNumbers,
     scopeRelaunchSha: scopeRelaunchSha || undefined,
     relaunchReason: relaunchReason || undefined,
+    actionsOneShot: oneShot,
   });
 }
 

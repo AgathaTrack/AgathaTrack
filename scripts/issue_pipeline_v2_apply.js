@@ -22,6 +22,7 @@ const {
   buildLaunchRecord,
   buildMethodOwnerOnlyComment,
 } = require('./issue_pipeline_v2_launch');
+const { buildLaunchRunEnded } = require('./lib/pipeline_launch_runner_status');
 const { createDoorbellRinger } = require('./issue_pipeline_v2_apply_doorbell');
 const {
   buildAatLaunch,
@@ -518,6 +519,17 @@ async function applyAction({ action: decided, ctx }) {
         await comment(buildReopened({ stage: action.stage }), 'comment:reopened');
         break;
       case 'resume':
+        if (action.row === 'progress.run-failed') {
+          const runId = ctx.facts.launch?.runId;
+          if (runId) {
+            await comment(
+              buildLaunchRunEnded({ runId, agent: ctx.facts.launch?.deliveryAgentId }),
+              'comment:launch-run-ended',
+            );
+          }
+          await deleteBusyLabel();
+          applied.push('labels:busy-removed');
+        }
         await applyResume(action, relaunchEnv);
         break;
       case 'set-stage':

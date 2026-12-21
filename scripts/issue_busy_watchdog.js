@@ -28,6 +28,7 @@ const {
   idleThresholdHoursForIssue,
   loadWatchdogLimits,
 } = require('./lib/pipeline_busy_activity');
+const { listLaunchRecords, launchRecordPurpose } = require('./issue_pipeline_v2_launch');
 const { loadConfig } = require('./issue_pipeline_v2_config');
 
 const MAX_PAGES = 50;
@@ -178,10 +179,65 @@ async function selectStaleBusyIssues({
   return { stale, markerCheckSkipped };
 }
 
+function releaseBusyCandidates({ issues, commentsByIssue, config, engineLogins, now = Date.now() }) {
+  const graceMs = (config.limits.busyReleaseGraceMin ?? 30) * 60 * 1000;
+  const engine = new Set(engineLogins || []);
+  const candidates = [];
+  for (const issue of issues) {
+    if (issue.pull_request || !issueIsBusy(issue)) continue;
+    const comments = commentsByIssue.get(issue.number) || [];
+    const labels = (issue.labels || []).map((label) => (typeof label === 'string' ? label : label.name));
+    if (
+      hasLivePipelineActivity({
+        comments,
+        now,
+        limits: config.limits,
+        engineLogins: [...engine],
+        issueIsBusy: true,
+        issueLabels: labels,
+      })
+    ) {
+      continue;
+    }
+    const records = listLaunchRecords({ comments, engineLogins: [...engine] }).filter((record) =>
+      ['delivery', 'babysit', 'resume', 'closeout'].includes(record.purpose),
+    );
+    const latest = records.at(-1);
+    if (!latest || latest.kind !== 'launch-acked' || !Number.isFinite(latest.at)) continue;
+    if (now - latest.at < graceMs) continue;
+    if (launchRecordPurpose(records, latest) !== 'babysit') continue;
+    const stage = (latest.stage || 'babysit').toLowerCase();
+    if (stage === 'in progress') continue;
+    candidates.push({ number: issue.number, title: issue.title, runId: latest.runId, stage: latest.stage || 'babysit' });
+  }
+  return candidates;
+}
+
+async function removeBusyLabel({ token, repository, issueNumber, fetchImpl = fetch }) {
+  const url = `https://api.github.com/repos/${repository}/issues/${issueNumber}/labels/busy`;
+  const res = await fetchImpl(url, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' },
+  });
+  if (!res.ok && res.status !== 404) throw new Error(`remove busy on #${issueNumber} failed: HTTP ${res.status}`);
+}
+
+function buildReleaseBusyComment({ number }) {
+  return [
+    WATCHDOG_MARKER,
+    `Watchdog: removed \`busy\` on #${number} after the pipeline babysit busy-release grace period with no live pipeline activity.`,
+    'If delivery should continue, resume manually or let the engine tick pick the issue up.',
+    '',
+    '---',
+    FOOTER,
+  ].join('\n');
+}
+
 function parseArgs(argv) {
-  const args = { apply: false, thresholdHours: null };
+  const args = { apply: false, releaseBusy: false, thresholdHours: null };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--apply') args.apply = true;
+    else if (argv[i] === '--release-busy') args.releaseBusy = true;
     else if (argv[i] === '--threshold-hours') args.thresholdHours = Number(argv[++i]);
   }
   if (args.thresholdHours != null && (!Number.isFinite(args.thresholdHours) || args.thresholdHours <= 0)) {
@@ -191,7 +247,7 @@ function parseArgs(argv) {
 }
 
 async function main(argv = process.argv.slice(2), env = process.env) {
-  const { apply, thresholdHours: overrideHours } = parseArgs(argv);
+  const { apply, releaseBusy, thresholdHours: overrideHours } = parseArgs(argv);
   const token = env.GITHUB_TOKEN;
   const repository = env.GITHUB_REPOSITORY;
   if (!token || !repository) throw new Error('GITHUB_TOKEN and GITHUB_REPOSITORY (owner/repo) are required');
@@ -231,6 +287,41 @@ async function main(argv = process.argv.slice(2), env = process.env) {
     if (!res.ok) throw new Error(`comment on #${s.number} failed: HTTP ${res.status}`);
   }
   if (!apply && stale.length > 0) console.log('dry run: pass --apply to comment on these issues');
+
+  if (releaseBusy) {
+    const commentsByIssue = new Map();
+    for (const issue of issues) {
+      if (!issueIsBusy(issue) || issue.pull_request) continue;
+      commentsByIssue.set(issue.number, await listIssueComments({ token, repository, issueNumber: issue.number }));
+    }
+    const releases = releaseBusyCandidates({
+      issues,
+      commentsByIssue,
+      config,
+      engineLogins,
+    });
+    const graceMin = config.limits.busyReleaseGraceMin ?? 30;
+    console.log(`busy-watchdog: ${releases.length} issue(s) eligible for busy release (grace ${graceMin} min, not In progress)`);
+    for (const candidate of releases) {
+      console.log(`  #${candidate.number} run=${candidate.runId} stage=${candidate.stage}`);
+      if (!apply) continue;
+      await removeBusyLabel({ token, repository, issueNumber: candidate.number });
+      const res = await fetch(`https://api.github.com/repos/${repository}/issues/${candidate.number}/comments`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/vnd.github+json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          body: buildReleaseBusyComment({ number: candidate.number }),
+        }),
+      });
+      if (!res.ok) throw new Error(`comment on #${candidate.number} failed: HTTP ${res.status}`);
+    }
+    if (!apply && releases.length > 0) console.log('dry run: pass --apply with --release-busy to remove labels');
+  }
+
   return stale;
 }
 
@@ -244,6 +335,8 @@ if (require.main === module) {
 module.exports = {
   findWallClockIdleBusyIssues,
   buildWatchdogComment,
+  buildReleaseBusyComment,
+  releaseBusyCandidates,
   listOpenBusyIssues,
   listIssueComments,
   selectStaleBusyIssues,

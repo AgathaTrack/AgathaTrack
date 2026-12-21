@@ -14,6 +14,10 @@ const MERGE_SHA = /^[0-9a-f]{40}$/;
 
 const RESUME_SECOND_PROGRAMME_SENTENCE = 'Do not open a second PR, plan or integration branch.';
 
+/** One-shot Claude Actions delivery: open PR and hand off merge to engine babysit fallback. */
+const CLAUDE_ACTIONS_DELIVERY_APPEND =
+  'This is a one-shot Actions run (about 45 minutes). Post a short start comment on the issue, implement, push, open one `Refs` PR into `main`, add label `auto-babysit+` to that PR, then record `node scripts/pipeline_verdict.js done handoff` and leave `busy` set. Do not babysit CI or reviews in this job; engine `progress.babysit-fallback` resumes merge when idle.';
+
 // A blocking acceptance fix (quality, or implementation) is one PR, babysat to merge; no follow-up issues (PIPE-AAT-D-021).
 const SCOPE_RELAUNCH_BLOCKING =
   'This run follows an acceptance {{reason}} fail for merge {{sha}}. Land the blocking fix as one PR that says Refs (never Closes) for this issue, then babysit that PR with /babysit-plus until it merges. It must not open a second plan or a second integration branch, and must not file follow-up issues for the blocking fix: the merge of that PR re-runs acceptance.';
@@ -55,6 +59,7 @@ function buildRunTask({
   unlinkedPrNumbers,
   scopeRelaunchSha,
   relaunchReason,
+  actionsOneShot,
 }) {
   validateScopeRelaunchInputs({ scopeRelaunchSha, relaunchReason });
   const { CLOSEOUT_PROMPT, RESUME_DELIVERY_NOTE, METHOD_PROMPTS, fillPrompt } = launchPrompts();
@@ -107,9 +112,12 @@ function buildRunTask({
       const resumeNote = `${RESUME_DELIVERY_NOTE}\n\n${RESUME_SECOND_PROGRAMME_SENTENCE}`;
       task = [task, resumeNote].join('\n\n');
     }
+    if (actionsOneShot && (purpose === 'delivery' || purpose === 'resume')) {
+      task = [task, CLAUDE_ACTIONS_DELIVERY_APPEND].join('\n\n');
+    }
   }
 
-  if (purpose === 'delivery' || purpose === 'resume' || purpose === 'babysit') {
+  if (!actionsOneShot && (purpose === 'delivery' || purpose === 'resume' || purpose === 'babysit')) {
     task += '\n\n' + fillPrompt(CLOSEOUT_PROMPT, { number, mergeSha: '<your merged PR squash SHA>', prNumbers: '<merged PR>' })
       .replace('Do not open a new PR, edit the issue, or run finish-work.', 'After merge, leave the issue checklist for the engine.');
   }

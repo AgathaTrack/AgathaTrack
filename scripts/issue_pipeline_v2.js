@@ -53,6 +53,7 @@ const { deriveReviewFacts } = require('./issue_pipeline_v2_review');
 const { readReviewDebtSince } = require('./issue_pipeline_v2_review_debt');
 const { fetchBodyEdits, fetchCommentEditor, fetchIssueBlockedBy, logGraphqlSkip } = require('./issue_pipeline_v2_graphql');
 const { memoComments, countEngineWip, lastAssignedAgent } = require('./issue_pipeline_v2_tick_facts');
+const { maybeEnrichInProgressLaunch } = require('./lib/pipeline_launch_runner_status');
 const { noopBlockedBy } = require('./issue_pipeline_v2_test_fixtures');
 const { planRounds } = require('./issue_pipeline_v2_round_plan');
 const { deriveHoldFacts, sinceRelease } = require('./issue_pipeline_v2_holds');
@@ -101,7 +102,7 @@ async function resolveEditors({ comments, config, token, io }) {
  * Facts for In progress, In Main and In UAT: linked PRs, checklist, markers, and (only when the
  * stage needs it) what UAT or production has deployed. Deploy lookups are memoised per tick.
  */
-async function buildReleaseFacts({ owner, repo, entry, canonical, comments, config, token, io, now = Date.now() }) {
+async function buildReleaseFacts({ owner, repo, entry, canonical, comments, config, token, io, now = Date.now(), runMode }) {
   const linked = await (io.listLinkedPrs || listLinkedPrs)({
     owner,
     repo,
@@ -116,7 +117,7 @@ async function buildReleaseFacts({ owner, repo, entry, canonical, comments, conf
   const openPipelinePrs = prs.filter((pr) => pr.state === 'open' && PIPELINE_AUTHORS.has(pr.author));
   const babysitOpenPrs = openPipelinePrs.filter((pr) => pr.autoBabysit);
   const deliveryBundle = deriveDeliveryFacts({ issue: entry.issue, prs, comments, engineLogins: config.engine.logins, config });
-  const facts = {
+  let facts = {
     body: entry.issue.body,
     deliveryMethod: deliveryMethod(entry.issue.body),
     linkedPrs: prs,
@@ -140,6 +141,17 @@ async function buildReleaseFacts({ owner, repo, entry, canonical, comments, conf
     shipLeaseFresh: false,
     unlinkedBabysitOpenPrs: 0,
   };
+  facts = await maybeEnrichInProgressLaunch(facts, {
+    runMode,
+    canonical,
+    owner,
+    repo,
+    token,
+    config,
+    comments,
+    engineLogins: config.engine.logins,
+    io,
+  });
   const { isFreshShipLease } = require('./issue_pipeline_v2_ship_lease');
   facts.shipLeaseFresh = isFreshShipLease({ comments, now, stage: canonical, labels });
   if (canonical === 'In progress' && facts.delivery?.busy
@@ -289,7 +301,7 @@ async function buildStageFacts({ owner, repo, entry, canonical, comments, config
     return facts;
   }
   if (RELEASE_STAGES.has(canonical)) {
-    return buildReleaseFacts({ owner, repo, entry, canonical, comments, config, token, io, now });
+    return buildReleaseFacts({ owner, repo, entry, canonical, comments, config, token, io, now, runMode });
   }
   if (canonical === 'Ready') {
     return {

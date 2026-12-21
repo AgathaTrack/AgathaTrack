@@ -44,6 +44,20 @@ const {
 } = require('./issue_pipeline_v2_holds');
 const { decideMergedUnfinishedHandDriven: decideMergedUnfinishedHandDrivenImpl } = require('./issue_pipeline_v2_merged_unfinished_decide');
 const duplicateDelivery = require('./issue_pipeline_v2_duplicate_delivery');
+const { launchEndedWithoutDelivery } = require('./lib/pipeline_launch_runner_status');
+
+function deliveryRunBlocksBabysitFallback(launch, facts) {
+  if (!launch?.runId) {
+    return false;
+  }
+  if (launchEndedWithoutDelivery(facts)) {
+    return false;
+  }
+  if (launch.runnerState === 'failed' || launch.runnerState === 'finished') {
+    return false;
+  }
+  return true;
+}
 const {
   PIPELINE_AUTHORS,
   duplicateDeliveryGroups,
@@ -505,7 +519,8 @@ function decideInProgress(facts, config) {
   const inactive =
     delivery.lastActivityAt != null &&
     facts.now - delivery.lastActivityAt >= config.limits.stalledInactivityHours * HOUR;
-  if (!delivery.busy || inactive || handoffQuiet) {
+  const runEndedDead = launchEndedWithoutDelivery(facts);
+  if (!delivery.busy || inactive || handoffQuiet || runEndedDead) {
     if (!delivery.engineLaunched) {
       return none('progress.hand-driven'); // not started by the engine, so not the engine's to restart
     }
@@ -524,7 +539,12 @@ function decideInProgress(facts, config) {
     const capable = launchableAgents(config, method);
     return capable.length === 0
       ? noAgent('progress.no-launchable-agent')
-      : { type: 'resume', agent: pickAgent(capable, facts), method, row: 'progress.resume' };
+      : {
+          type: 'resume',
+          agent: pickAgent(capable, facts),
+          method,
+          row: runEndedDead ? 'progress.run-failed' : 'progress.resume',
+        };
   }
   const babysitHours = config.limits.babysitFallbackHours ?? 4;
   const babysitStale =
@@ -535,7 +555,7 @@ function decideInProgress(facts, config) {
     delivery.busy &&
     (delivery.openLinkedPrs || 0) === 0 &&
     unlinkedOpen &&
-    !launch.runId &&
+    !deliveryRunBlocksBabysitFallback(launch, facts) &&
     babysitStale
   ) {
     const capable = launchableAgents(config, 'PR').filter(
@@ -558,7 +578,7 @@ function decideInProgress(facts, config) {
     delivery.busy &&
     (delivery.openLinkedPrs || 0) > 0 &&
     (facts.babysitOpenPrs || 0) > 0 &&
-    !launch.runId &&
+    !deliveryRunBlocksBabysitFallback(launch, facts) &&
     babysitStale &&
     !facts.shipLeaseFresh
   ) {
@@ -586,7 +606,7 @@ function decideInProgress(facts, config) {
     delivery.busy &&
     (delivery.openLinkedPrs || 0) > 0 &&
     (facts.babysitOpenPrs || 0) > 0 &&
-    !launch.runId &&
+    !deliveryRunBlocksBabysitFallback(launch, facts) &&
     reviewDebtStale &&
     !facts.shipLeaseFresh
   ) {

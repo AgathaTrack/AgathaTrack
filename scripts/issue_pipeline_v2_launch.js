@@ -86,8 +86,10 @@ function buildLaunchPending({ agent, purpose = 'delivery', closeout }) {
   return `<!-- v2:launch-pending agent=${agent} purpose=${purpose}${scope} -->\nLaunching ${agent} (run recorded when the agent starts).`;
 }
 
-function buildLaunchAcked({ runId }) {
-  return `<!-- v2:launch-acked run=${runId} -->\nRun ${runId} is working on this issue.`;
+function buildLaunchAcked({ runId, purpose }) {
+  const purposeAttr =
+    purpose && purpose !== 'delivery' ? ` purpose=${purpose}` : '';
+  return `<!-- v2:launch-acked run=${runId}${purposeAttr} -->\nRun ${runId} is working on this issue.`;
 }
 
 const RECORD = new RegExp(
@@ -123,6 +125,26 @@ function parseLaunchComment(comment) {
     at: Date.parse(comment.created_at),
     comment,
   };
+}
+
+function launchRecordPurpose(records, record) {
+  if (!record) {
+    return 'delivery';
+  }
+  if (record.purpose !== 'delivery') {
+    return record.purpose;
+  }
+  if (record.kind !== 'launch-acked' || !record.runId) {
+    return record.purpose;
+  }
+  const prior = records
+    .filter(
+      (r) =>
+        (r.kind === 'launch' || r.kind === 'launch-pending') &&
+        r.runId === record.runId,
+    )
+    .at(-1);
+  return prior?.purpose || record.purpose;
 }
 
 function listLaunchRecords({ comments, engineLogins }) {
@@ -194,11 +216,21 @@ function deriveLaunchFacts({ comments, engineLogins, labels, attempts }) {
     return { failures, busy, confirmedDeliveryLaunch: false, ...(holder ? { deliveryAgentId: holder } : {}) };
   }
   if (latest.kind === 'launch-acked') {
+    const matchedLaunch = deliveryRecords
+      .filter(
+        (record) =>
+          (record.kind === 'launch' || record.kind === 'launch-pending') &&
+          (!latest.runId || record.runId === latest.runId),
+      )
+      .at(-1);
+    const startedAt = matchedLaunch?.at ?? latest.at;
     // Receipt is written before the stage PATCH; `busy` means the agent handoff completed.
     return {
       failures,
       busy,
       confirmedDeliveryLaunch: busy && currentAttempt,
+      runId: latest.runId || undefined,
+      startedAt,
       ...(holder ? { deliveryAgentId: holder } : {}),
     };
   }
@@ -233,10 +265,6 @@ function deriveLaunchFacts({ comments, engineLogins, labels, attempts }) {
   };
 }
 
-/**
- * The agent that holds the delivery run now: the newest engine launch, or the newest successful resume
- * (`v2:resume ok=1`) when that came after it. A resume restarts the run with the agent it names.
- */
 function currentHolderAgent({ comments, engineLogins, records }) {
   const started = records.filter((record) => record.kind === 'launch' || record.kind === 'launch-pending').at(-1);
   const engine = new Set(engineLogins || []);
@@ -482,6 +510,7 @@ module.exports = {
   isRiskyScopeLaunchFailure,
   RISKY_SCOPE_PREFLIGHT,
   buildLaunchAcked,
+  launchRecordPurpose,
   buildLaunchPending,
   listLaunchRecords,
   newestDeliveryLaunchAgentId,

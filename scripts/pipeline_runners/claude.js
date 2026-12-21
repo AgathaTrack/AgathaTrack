@@ -83,11 +83,30 @@ async function launch({
   return { runId: `claude:${runRef}`, agentUrl: null };
 }
 
-async function listWorkflowRuns({ owner, repo, deps }) {
+async function listWorkflowRuns({ owner, repo, deps, page = 1 }) {
   const token = deps.dispatchToken || process.env.GH_PROJECTS_PAT;
   const restFn = deps.restFn || rest;
-  const payload = await restFn('GET', enc(owner, repo, `/actions/workflows/${WORKFLOW_FILE}/runs?per_page=30`), token);
+  const payload = await restFn(
+    'GET',
+    enc(owner, repo, `/actions/workflows/${WORKFLOW_FILE}/runs?per_page=100&page=${page}`),
+    token,
+  );
   return payload?.workflow_runs || [];
+}
+
+async function findWorkflowRunByRef({ owner, repo, deps, runRef }) {
+  const expectedName = `pipeline-claude-${runRef}`;
+  for (let page = 1; page <= 10; page += 1) {
+    const runs = await listWorkflowRuns({ owner, repo, deps, page });
+    const hit = runs.find((run) => run.name === expectedName || run.display_title === expectedName);
+    if (hit) {
+      return hit;
+    }
+    if (runs.length < 100) {
+      break;
+    }
+  }
+  return null;
 }
 
 async function countActiveClaudeRuns({ owner, repo, deps }) {
@@ -98,15 +117,28 @@ async function countActiveClaudeRuns({ owner, repo, deps }) {
 /**
  * @returns {'running' | 'finished' | 'failed'}
  */
-async function status({ runId, owner, repo, deps = {} }) {
-  const runRef = String(runId || '').startsWith('claude:') ? String(runId).slice('claude:'.length) : '';
+async function status({ runId, owner, repo, deps = {}, sinceMs } = {}) {
+  const raw = String(runId || '');
+  const runRef = raw.startsWith('claude:') ? raw.slice('claude:'.length) : '';
   if (!runRef) {
     return 'running';
   }
-  const runs = await listWorkflowRuns({ owner, repo, deps });
-  const expectedName = `pipeline-claude-${runRef}`;
-  const hit = runs.find((run) => run.name === expectedName || run.display_title === expectedName);
+  let hit = await findWorkflowRunByRef({ owner, repo, deps, runRef });
+  if (!hit && /^\d+$/.test(runRef)) {
+    const byId = await (deps.restFn || rest)(
+      'GET',
+      enc(owner, repo, `/actions/runs/${runRef}`),
+      deps.dispatchToken || process.env.GH_PROJECTS_PAT,
+    );
+    if (byId?.id) {
+      hit = byId;
+    }
+  }
   if (!hit) {
+    const ackWindowMs = (deps.ackWindowMin ?? 15) * 60 * 1000;
+    if (sinceMs != null && Number.isFinite(sinceMs) && Date.now() - sinceMs > ackWindowMs) {
+      return 'failed';
+    }
     return 'running';
   }
   if (hit.status !== 'completed') {
