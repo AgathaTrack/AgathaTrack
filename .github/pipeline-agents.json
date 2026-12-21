@@ -70,6 +70,7 @@
     "closeoutHours": 2,
     "babysitFallbackHours": 4,
     "busyReleaseGraceMin": 30,
+    "handoffResumeMin": 30,
     "noConvergenceVotes": 6,
     "followUpMaxDepth": 2,
     "ownerAssignee": "KanopeeKa",

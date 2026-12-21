@@ -124,11 +124,11 @@ test('delivery facts: merges into main, open PRs, activity ignores the engine, m
     failedCloseouts: 0,
     lastCloseoutFailureAt: null,
     engineLaunched: false,
+    lastDoneHandoffAt: null,
   });
   assert.equal(facts.intentReview.requested, false, 'a non-engine marker does not count');
   assert.deepEqual(facts.prAuthors, ['pawpet-bot', 'pawpet-claude']);
 });
-
 test('deploy lookup: the newest successful run of the deploy workflow, never environment records', async () => {
   const seen = [];
   const restFn = async (method, path) => {

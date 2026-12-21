@@ -43,6 +43,48 @@ const REOPENED = 'v2:reopened';
 const INTENT_REVIEW = 'v2:intent-review';
 const CLOSEOUT_MARKER = /<!--\s*v2:closeout\b[^>]*\bmerge=([0-9a-f]+)\b[^>]*\bok=(0|1)\b/i;
 
+/** Newest engine delivery-cycle start: `v2:launch` (delivery) or `v2:resume`. */
+function newestDeliveryCycleAt(comments, engine) {
+  let newest = 0;
+  for (const comment of comments || []) {
+    if (!engine.has(comment.user?.login)) {
+      continue;
+    }
+    const at = Date.parse(comment.created_at);
+    if (!Number.isFinite(at)) {
+      continue;
+    }
+    if (markerNote(comment, engine, RESUME) && at > newest) {
+      newest = at;
+    }
+    const record = parseLaunchComment(comment);
+    if (
+      record &&
+      record.purpose === 'delivery' &&
+      ['launch', 'launch-pending', 'launch-acked'].includes(record.kind) &&
+      at > newest
+    ) {
+      newest = at;
+    }
+  }
+  return newest > 0 ? newest : null;
+}
+
+/** Newest verified `done handoff` at or after the current delivery cycle start (PIPE-V2-D-HANDOFF-001). */
+function deriveLastDoneHandoffAt({ comments, engineLogins, config }) {
+  if (!config) {
+    return null;
+  }
+  const engine = new Set(engineLogins || []);
+  const cycleAt = newestDeliveryCycleAt(comments, engine);
+  if (cycleAt == null) {
+    return null;
+  }
+  const done = findVerifiedDoneVerdicts({ comments, config, engineLogins, limits: config.limits });
+  const handoffs = done.filter((v) => v.value === 'handoff' && v.at >= cycleAt);
+  return handoffs.length ? handoffs.at(-1).at : null;
+}
+
 /** An intent review counts only for the merge it was requested for (a later merge needs a new one). */
 /**
  * The intent request for `mergeSha` (the newest one) and, when `config` is given, the time of its
@@ -142,6 +184,7 @@ function deriveDeliveryFacts({ issue, prs, comments, engineLogins, config }) {
   const checklistComplete = dodComplete(issue.body);
   const closeout = closeoutRecords(comments, engine, lastMergeSha);
   const failedCloseouts = closeout.filter((record) => !record.ok);
+  const lastDoneHandoffAt = deriveLastDoneHandoffAt({ comments, engineLogins, config });
   return {
     delivery: {
       busy: labels.includes('busy'),
@@ -162,6 +205,7 @@ function deriveDeliveryFacts({ issue, prs, comments, engineLogins, config }) {
       lastCloseoutFailureAt: failedCloseouts.at(-1)?.at ?? null,
       // Only a run the engine started is the engine's to resume; a hand-driven issue has no record.
       engineLaunched: (comments || []).some((c) => engineStartedRun(c, engine)),
+      lastDoneHandoffAt,
     },
     intentReview: deriveIntentReviewFacts(comments, engineLogins, merges.at(-1)?.mergeSha, config),
     prAuthors: [...new Set(prs.filter((pr) => pr.merged).map((pr) => pr.author).filter(Boolean))],
