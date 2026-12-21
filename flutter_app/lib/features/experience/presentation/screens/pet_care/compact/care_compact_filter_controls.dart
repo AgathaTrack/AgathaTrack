@@ -44,10 +44,12 @@ class CareCompactFilterTrigger extends StatelessWidget {
     super.key,
     required this.activeCount,
     required this.onOpen,
+    this.alignment = Alignment.centerLeft,
   });
 
   final int activeCount;
   final VoidCallback onOpen;
+  final AlignmentGeometry alignment;
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +58,7 @@ class CareCompactFilterTrigger extends StatelessWidget {
         ? l.collectionFiltersWithCount(activeCount)
         : l.orgPetsFiltersLabel;
     return Align(
-      alignment: Alignment.centerLeft,
+      alignment: alignment,
       child: OutlinedButton.icon(
         key: const Key('care_compact_filter_trigger'),
         onPressed: onOpen,
