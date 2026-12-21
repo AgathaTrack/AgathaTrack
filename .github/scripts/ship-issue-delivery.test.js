@@ -52,6 +52,26 @@ test('ignores a launch posted by a non-engine account', async () => {
   await assert.rejects(run(), /had no confirmed engine delivery worker/);
 });
 
+test('accepts AAT quality relaunch authority after prior delivery close-out', async () => {
+  const agentConfig = { agents: [{ id: 'cursor-b' }], engine: { logins: ['pawpet-engine'] } };
+  const relaunch = '<!-- v2:aat-relaunch merge=abc reason=quality agent=cursor-b -->';
+  const statuses = [];
+  const client = {
+    getPull: async () => ({ ...pr, created_at: '2026-12-21T03:00:00Z' }),
+    getIssue: async () => ({ labels: ['ship-issue', 'go'] }),
+    listIssueComments: async () => [
+      record(launch, '2026-12-21T00:28:00Z'),
+      record('<!-- v2:delivered pr=3151 -->', '2026-12-21T01:52:00Z'),
+      record(relaunch, '2026-12-21T02:11:00Z'),
+    ],
+    createCommitStatus: async (sha, status) => statuses.push({ sha, ...status }),
+  };
+  await runShipPrCheck({
+    client, config: agentConfig, mode: 'on', scopeLabel: 'go', number: 3147, headSha,
+  });
+  assert.equal(statuses.at(-1).state, 'success');
+});
+
 test('preserves ordinary PRs and skips superseded heads', async () => {
   const ordinary = setup({ labels: ['go'] });
   await ordinary.run();
