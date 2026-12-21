@@ -77,6 +77,7 @@ function buildClaudePipelineExtra({
     unlinkedPrNumbers,
     scopeRelaunchSha: scopeRelaunchSha || undefined,
     relaunchReason: relaunchReason || undefined,
+    actionsOneShot: true,
   });
 }
 

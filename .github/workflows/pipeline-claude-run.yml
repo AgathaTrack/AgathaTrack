@@ -121,10 +121,19 @@ jobs:
 
       # A run that ends `success` with no signed verdict naming its nonce (PIPE-V2-D-DONE-001) would
       # otherwise read as `finished` and hold the pickup behind `busy`. Failing here makes the runner
-      # status `failed`. The engine reassigns on that status only for spec and review (doorbellRingFailed,
-      # PIPE-V2-D-2428-007); a delivery, babysit or In Main failure waits on the babysit or stalled rows.
+      # status `failed`. Spec/review pickup uses doorbellRingFailed (PIPE-V2-D-2428-007). Delivery
+      # and babysit runs are picked up on the next engine tick via `progress.run-failed`.
       - name: Verify the run left a result on the issue
         env:
           GH_TOKEN: ${{ secrets.PAWPET_CLAUDE_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: node scripts/pipeline_claude_verify.js
+
+      - name: Upload Claude execution output (masked)
+        if: always()
+        uses: actions/upload-artifact@f0d5258b7cc3b6dd1f9e0563b04743a70171c442 # v6
+        with:
+          name: claude-execution-${{ inputs.issue }}-${{ inputs.run_ref }}
+          path: claude-execution-output.json
+          retention-days: 7
+          if-no-files-found: ignore

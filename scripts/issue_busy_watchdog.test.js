@@ -50,8 +50,13 @@ test('buildWatchdogComment carries the marker, idle hours and the footer', () =>
 });
 
 test('parseArgs defaults to a dry run with unset threshold', () => {
-  assert.deepEqual(parseArgs([]), { apply: false, thresholdHours: null });
-  assert.deepEqual(parseArgs(['--apply', '--threshold-hours', '2']), { apply: true, thresholdHours: 2 });
+  assert.deepEqual(parseArgs([]), { apply: false, releaseBusy: false, thresholdHours: null });
+  assert.deepEqual(parseArgs(['--apply', '--threshold-hours', '2']), {
+    apply: true,
+    releaseBusy: false,
+    thresholdHours: 2,
+  });
+  assert.deepEqual(parseArgs(['--release-busy']), { apply: false, releaseBusy: true, thresholdHours: null });
 });
 
 test('parseArgs rejects a non-positive threshold', () => {
