@@ -149,7 +149,7 @@ function projectFacts(facts = {}, action = {}, applied = [], now = Date.now()) {
     launch.busy = true;
     launch.deliveryAgentId = action.agent;
   }
-  if (applied.includes('labels:busy-removed')) {
+  if (applied.includes('labels:busy-removed') && !has(/^(launch|resume):/)) {
     launch.busy = false;
   }
   next.launch = launch;

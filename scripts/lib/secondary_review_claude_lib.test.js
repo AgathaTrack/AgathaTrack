@@ -14,6 +14,10 @@ const {
 test('parseClaudeStructuredSummary requires findings array', () => {
   const body = `${CLAUDE_SECONDARY_MARKER}\n<!-- claude-secondary-summary:v1:{"findings":[],"summary":"ok"} -->`;
   assert.equal(parseClaudeStructuredSummary(body).ok, true);
+  const tightClose = `${CLAUDE_SECONDARY_MARKER}\n<!-- claude-secondary-summary:v1:{"findings":[],"summary":"ok"}-->`;
+  assert.equal(parseClaudeStructuredSummary(tightClose).ok, true);
+  const embeddedClose = `${CLAUDE_SECONDARY_MARKER}\n<!-- claude-secondary-summary:v1:{"findings":[{"path":"a.js","line":1,"severity":"low","message":"literal }--> in text"}],"summary":"ok"} -->`;
+  assert.equal(parseClaudeStructuredSummary(embeddedClose).ok, true);
   const bad = `${CLAUDE_SECONDARY_MARKER}\n<!-- claude-secondary-summary:v1:{"summary":"no findings key"} -->`;
   assert.equal(parseClaudeStructuredSummary(bad).ok, false);
 });

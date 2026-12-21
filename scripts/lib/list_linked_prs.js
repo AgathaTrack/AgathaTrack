@@ -114,6 +114,24 @@ function busyReleasedAtFromTimeline(timeline) {
   return latest;
 }
 
+/** Immutable PR head for merge-bound CI evidence (post-merge branch pushes must not rewrite it). */
+async function mergeEvidenceHeadSha({ restFn, base, number, token, pull }) {
+  if (!pull?.merged) {
+    return pull?.head?.sha || null;
+  }
+  const mergedAt = Date.parse(pull.merged_at);
+  const updatedAt = Date.parse(pull.updated_at);
+  if (Number.isFinite(mergedAt) && Number.isFinite(updatedAt) && updatedAt <= mergedAt + 2000) {
+    return pull.head?.sha || null;
+  }
+  try {
+    const commits = await fetchAllPages({ path: `${base}/pulls/${number}/commits`, token, restFn });
+    return commits.at(-1)?.sha || null;
+  } catch {
+    return null;
+  }
+}
+
 function primaryVia(sources) {
   let best = 'timeline';
   let rank = Number.POSITIVE_INFINITY;
@@ -326,6 +344,7 @@ async function listLinkedPrs({
       merged: Boolean(pull.merged),
       mergedAt: pull.merged_at || null,
       mergeSha: pull.merge_commit_sha || null,
+      headSha: await mergeEvidenceHeadSha({ restFn, base, number, token, pull }),
       base: pull.base?.ref,
       author: pull.user?.login,
       updatedAt: pull.updated_at,
@@ -352,6 +371,7 @@ async function listLinkedPrs({
         merged: Boolean(pull.merged),
         mergedAt: pull.merged_at || null,
         mergeSha: pull.merge_commit_sha || null,
+        headSha: await mergeEvidenceHeadSha({ restFn, base, number, token, pull }),
         base: pull.base?.ref,
         author: pull.user?.login,
         updatedAt: pull.updated_at,

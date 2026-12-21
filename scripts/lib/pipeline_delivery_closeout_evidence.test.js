@@ -2,6 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { buildLaunchRecord } = require('../issue_pipeline_v2_launch');
 const { classifyMergeCloseoutEligibility } = require('./pipeline_delivery_closeout_evidence');
 
 const ENGINE = ['pawpet-engine'];
@@ -220,6 +221,66 @@ test('ship-closeout-adoption hidden marker authorizes closeout', () => {
       issueNumber: 3096,
       labels: SHIP_LABELS,
       ownerAssignee: 'KanopeeKa',
+    }),
+    'confirmed-eligible',
+  );
+});
+
+test('engine delivery launch before a prior v2:delivered does not authorize a later merge', () => {
+  assert.equal(
+    classifyMergeCloseoutEligibility({
+      comments: [
+        comment(1, ENGINE[0], MERGED_MS - 5 * HOUR, buildLaunchRecord({ runId: 'r0', agent: 'cursor-a', purpose: 'delivery' })),
+        deliveredComment(2, MERGED_MS - 4 * HOUR, 3050),
+      ],
+      engineLogins: ENGINE,
+      mergedAt: MERGED_AT,
+      pullNumber: 3100,
+      issueNumber: 3096,
+      engineDeliveryPr: true,
+    }),
+    'confirmed-premature',
+  );
+});
+
+test('hand-driven PR merge without engine delivery scope is premature even with an earlier delivery launch', () => {
+  assert.equal(
+    classifyMergeCloseoutEligibility({
+      comments: [
+        comment(1, ENGINE[0], MERGED_MS - HOUR, buildLaunchRecord({ runId: 'r1', agent: 'cursor-a', purpose: 'delivery' })),
+      ],
+      engineLogins: ENGINE,
+      mergedAt: MERGED_AT,
+      pullNumber: 3100,
+      issueNumber: 3096,
+      engineDeliveryPr: false,
+    }),
+    'confirmed-premature',
+  );
+});
+
+test('closeout launch merge marker authorizes without a fresh delivery launch', () => {
+  const mergeSha = 'a'.repeat(40);
+  assert.equal(
+    classifyMergeCloseoutEligibility({
+      comments: [
+        comment(
+          1,
+          ENGINE[0],
+          MERGED_MS - HOUR,
+          buildLaunchRecord({
+            runId: 'r1',
+            agent: 'cursor-a',
+            purpose: 'closeout',
+            closeout: { mergeSha, hash: 'b'.repeat(64), repair: false },
+          }),
+        ),
+      ],
+      engineLogins: ENGINE,
+      mergedAt: MERGED_AT,
+      pullNumber: 3100,
+      mergeSha,
+      issueNumber: 3096,
     }),
     'confirmed-eligible',
   );

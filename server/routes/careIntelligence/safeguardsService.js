@@ -4,7 +4,12 @@ import { v4 as uuidv4 } from 'uuid';
 import { reconcilePetIntelligenceEligibility } from '../../lib/careIntelligence/reconcileEligibility.js';
 import { buildIntelligenceContext } from '../../lib/careIntelligence/intelligenceContext.js';
 import { ELIGIBILITY_RULE } from '../../lib/careIntelligence/eligibility.js';
-import { runWithLockedPet } from '../../lib/careIntelligence/petIntelligenceLock.js';
+import { ensureFresh, IntelligenceUnavailableError } from '../../lib/careIntelligence/ensureFresh.js';
+import { EVALUATION_FAMILIES } from '../../lib/careIntelligence/evaluationFamily.js';
+import {
+  reconcileSafeguardFamily,
+  readStoredSafeguard,
+} from './familyReconcilers.js';
 import { accessiblePetSql } from '../../lib/petAccess.js';
 import { weightContextFromPetRow } from './provenance.js';
 import { evaluateWeightSafeguard } from './weightSafeguardEvaluator.js';
@@ -194,20 +199,35 @@ export async function syncPetSafeguardsOnLockedPet(db, pet, now = new Date()) {
 export async function syncPetSafeguards(pool, userId, petId) {
   const pet = await loadPetRow(pool, userId, petId);
   if (!pet) return null;
-
-  const { pet: lockedPet, result } = await runWithLockedPet(
-    pool,
-    petId,
-    async (db, locked) => syncPetSafeguardsOnLockedPet(db, locked),
-  );
-  if (!lockedPet) return null;
-  return result;
+  const clock = new Date();
+  try {
+    const { pet: lockedPet, result } = await ensureFresh(
+      pool,
+      petId,
+      EVALUATION_FAMILIES.SAFEGUARD,
+      {
+        clock,
+        reconcile: (db, locked) => reconcileSafeguardFamily(db, locked, clock),
+        readStored: readStoredSafeguard,
+      },
+    );
+    if (!lockedPet) return null;
+    return result;
+  } catch (err) {
+    if (err instanceof IntelligenceUnavailableError) throw err;
+    throw err;
+  }
 }
 
 export async function listActiveSafeguards(pool, userId, petId) {
-  const synced = await syncPetSafeguards(pool, userId, petId);
-  if (synced === null) return null;
-  return synced.filter((row) => row.status === 'active').map(safeguardToMap);
+  try {
+    const synced = await syncPetSafeguards(pool, userId, petId);
+    if (synced === null) return null;
+    return synced;
+  } catch (err) {
+    if (err instanceof IntelligenceUnavailableError) throw err;
+    throw err;
+  }
 }
 
 export async function dismissSafeguard(pool, userId, petId, safeguardId) {
