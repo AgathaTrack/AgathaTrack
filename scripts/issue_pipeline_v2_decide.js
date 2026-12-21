@@ -45,6 +45,19 @@ const {
 const { decideMergedUnfinishedHandDriven: decideMergedUnfinishedHandDrivenImpl } = require('./issue_pipeline_v2_merged_unfinished_decide');
 const duplicateDelivery = require('./issue_pipeline_v2_duplicate_delivery');
 const { launchEndedWithoutDelivery } = require('./lib/pipeline_launch_runner_status');
+
+function deliveryRunBlocksBabysitFallback(launch, facts) {
+  if (!launch?.runId) {
+    return false;
+  }
+  if (launchEndedWithoutDelivery(facts)) {
+    return false;
+  }
+  if (launch.runnerState === 'failed' || launch.runnerState === 'finished') {
+    return false;
+  }
+  return true;
+}
 const {
   PIPELINE_AUTHORS,
   duplicateDeliveryGroups,
@@ -542,7 +555,7 @@ function decideInProgress(facts, config) {
     delivery.busy &&
     (delivery.openLinkedPrs || 0) === 0 &&
     unlinkedOpen &&
-    !launch.runId &&
+    !deliveryRunBlocksBabysitFallback(launch, facts) &&
     babysitStale
   ) {
     const capable = launchableAgents(config, 'PR').filter(
@@ -565,7 +578,7 @@ function decideInProgress(facts, config) {
     delivery.busy &&
     (delivery.openLinkedPrs || 0) > 0 &&
     (facts.babysitOpenPrs || 0) > 0 &&
-    !launch.runId &&
+    !deliveryRunBlocksBabysitFallback(launch, facts) &&
     babysitStale &&
     !facts.shipLeaseFresh
   ) {
@@ -593,7 +606,7 @@ function decideInProgress(facts, config) {
     delivery.busy &&
     (delivery.openLinkedPrs || 0) > 0 &&
     (facts.babysitOpenPrs || 0) > 0 &&
-    !launch.runId &&
+    !deliveryRunBlocksBabysitFallback(launch, facts) &&
     reviewDebtStale &&
     !facts.shipLeaseFresh
   ) {
