@@ -9,7 +9,11 @@ const {
   isPrCiGreen,
 } = require('./babysit_merge_preflight_lib.js');
 const { rollupIgnoringSupersededCancelled } = require('./babysit_merge_rollup_lib.js');
-const { findUmbrellaCiCheck, isUmbrellaCiGreen } = require('./babysit_merge_ruleset_ci_lib.js');
+const {
+  findUmbrellaCiCheck,
+  isUmbrellaCiGreen,
+  isUmbrellaCiInProgress,
+} = require('./babysit_merge_ruleset_ci_lib.js');
 
 /**
  * Behind count from the REST compare endpoint (`compare/{base}...{head}`), where
@@ -67,6 +71,9 @@ function summarizeCiRollup(statusCheckRollup) {
         failing: [],
         missingRequired: ['ci-gate / CI passed'],
       };
+    }
+    if (isUmbrellaCiInProgress(umbrella)) {
+      return { state: 'pending', failing: [] };
     }
     return {
       state: 'red',

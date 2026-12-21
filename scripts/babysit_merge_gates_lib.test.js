@@ -131,6 +131,22 @@ assert.equal(
   'green',
   'umbrella plus other green checks is merge-green',
 );
+assert.equal(
+  summarizeCiRollup([
+    { name: 'ci-gate / CI passed', status: 'COMPLETED', conclusion: 'SKIPPED' },
+    { name: 'Docs gate', status: 'COMPLETED', conclusion: 'SUCCESS' },
+  ]).state,
+  'red',
+  'skipped umbrella does not satisfy merge gate',
+);
+assert.equal(
+  summarizeCiRollup([
+    { name: 'ci-gate / CI passed', status: 'IN_PROGRESS', conclusion: '' },
+    { name: 'Docs gate', status: 'COMPLETED', conclusion: 'SUCCESS' },
+  ]).state,
+  'pending',
+  'in-progress umbrella stays pending, not red',
+);
 
 // GH-04b: merge-time recheck. Every check must pass; a closed PR is obsolete, a moved head is superseded.
 {
