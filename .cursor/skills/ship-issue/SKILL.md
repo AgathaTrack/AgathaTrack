@@ -13,7 +13,7 @@ disable-model-invocation: true
 ## Start (owner-invoked only)
 
 1. Read the compact router state with `node scripts/issue_pipeline_v2_ship_status.js --issue <n>` before claiming or refreshing work. On a queued wake pass its `--lease-id <id> --retire`. Fetch a specific comment or review thread only if the active decision needs it.
-2. `stop-wake` means cancel this session's watches and timers and exit before any claim, `busy` change, or lease refresh. `engine-handoff` means follow [Engine handoff](#engine-handoff). For `route`, handle hold and post-merge rows before claiming work. A failed state read is a diagnostic to resolve before taking ownership.
+2. `stop-wake` means cancel this session's watches and timers and exit before any claim, `busy` change, or lease refresh. `engine-handoff` means follow [Engine handoff](#engine-handoff). For `park` or a failed state read, diagnose the read and retry it before claiming work. For `analyse`, follow the analysis row below. For `route`, handle hold and post-merge rows before claiming work.
 3. If the router still needs a claim, use `node scripts/github_issue_workflow.js start-work --issue <n> --body "…" --lease-id <this-run-id>` (reuse the same id on the `v2:ship` marker; `--force --reason` only for a stale holder). Exit `2` with no writes means a foreign holder is still active.
 4. Ensure the **`ship-issue`** label is present per [github-labels.md](../../../docs/agent-efficiency/github-labels.md) and [operations §Ship](../../../docs/agent-efficiency/github-issue-workflow-operations.md) (owner act; bots and engine ticks never set it). Run the router below. Delegated legs inherit `check_duplicate_open_pr.js` before any new PR.
 
@@ -25,7 +25,7 @@ Remove **`ship-issue`** at **Done** only. On human or engine holds it stays so t
 |-------------|---------------------------|
 | `Blocked` human hold (`question`, `decision`, `sensitive`, `paused`) | Stop. Use the active leg's stop rules in its skill. Tell the owner to re-invoke `/ship-issue <n>` after answering. |
 | `Blocked` engine hold (`stalled`, `launch-failed`, `no-convergence`) | Follow the active leg's stop rules (diagnose; never clear the hold yourself). |
-| Backlog, To do, In analysis | [analyse-issue](../analyse-issue/SKILL.md) |
+| Backlog, To do, In analysis (`analyse`) | [analyse-issue](../analyse-issue/SKILL.md). If a spec or review launch fails, wake analysis for the engine retry and park. Re-read Stage before routing again. |
 | Ready | [delivery-issue](../delivery-issue/SKILL.md) §Intake — invoking `/ship-issue` is the owner's act at the Ready boundary (PIPE-V2-D-DELIVER-002). |
 | In progress, confirmed live-v2 worker (`engine-handoff`) | [Engine handoff](#engine-handoff). |
 | In progress, In Main, In UAT | [delivery-issue](../delivery-issue/SKILL.md) (method router, babysit, post-finish-work monitor) |
@@ -64,7 +64,7 @@ AAT `implementation` and `quality` fails file no follow-up issues: the engine re
 
 ## Rules
 
-- At **Ready**, do not implement delivery work (open PRs, phase branches, or code) until the engine has launched a delivery worker (`v2:launch` / `v2:launch-pending` with `purpose=delivery`) and the issue has a confirmed handoff. Your `v2:ship` lease and `start-work` `busy` label do not move **Stage** to In progress; wait for `ready.launch` / engine delivery (#3096).
+- The coordinator supervises. Implementation, opening delivery PRs and merging them belong to the authorized delivery worker. At **Ready**, wait for the engine's confirmed launch. A spec, review, pending launch or coordinator `busy` claim cannot grant delivery authority.
 - Evidence on the issue, not only in chat.
 - **Cursor orchestration:** `composer-2.5` for poll and triage per `pr-review-cost-efficiency.md`.
 - Decision rows **PIPE-V2-D-SHIP-*** in `github-issue-workflow-wire.md`.

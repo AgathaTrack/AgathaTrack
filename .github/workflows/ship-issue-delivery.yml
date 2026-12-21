@@ -1,0 +1,42 @@
+name: Ship-issue delivery
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+  statuses: write
+
+concurrency:
+  group: ship-issue-delivery-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  delivery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Use only trusted main code, as the required execute-plan scope check does.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: { node-version: 22 }
+      - name: Publish ship-issue-delivery on the PR head
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          ISSUE_PIPELINE_V2: ${{ vars.ISSUE_PIPELINE_V2 }}
+          ISSUE_PIPELINE_V2_LABEL: ${{ vars.ISSUE_PIPELINE_V2_LABEL }}
+        run: |
+          if [[ ! -f .github/scripts/ship-issue-delivery.js ]]; then
+            echo "::notice::Ship-issue delivery check will publish statuses after it lands on main."
+            exit 0
+          fi
+          node .github/scripts/ship-issue-delivery.js

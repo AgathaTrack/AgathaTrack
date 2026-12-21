@@ -142,6 +142,19 @@ Widget buildCompactCare({
             Scaffold(body: Text('View ${state.pathParameters['entryId']}')),
       ),
       GoRoute(
+        path: '/add',
+        builder: (_, state) {
+          final returnTo = state.uri.queryParameters['returnTo'];
+          return Scaffold(
+            body: Text(
+              returnTo == null || returnTo.isEmpty
+                  ? 'Add pet'
+                  : 'Add pet?returnTo=$returnTo',
+            ),
+          );
+        },
+      ),
+      GoRoute(
         path: '/pet/:petId',
         builder: (_, state) {
           final petId = state.pathParameters['petId']!;

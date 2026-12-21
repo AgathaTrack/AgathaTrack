@@ -233,6 +233,8 @@ export function homeShellLocator(page: Page): Locator {
     .or(page.getByRole('button', { name: /^(Home|Accueil)$/i }))
     .or(page.getByRole('button', { name: /^(Settings|Paramètres)/i }))
     .or(page.locator('[flt-semantics-identifier="pet_care_nav_care"]'))
+    .or(page.locator('[key="care_compact_add_pet"]'))
+    .or(page.locator('[flt-semantics-identifier="care_compact_add_pet"]'))
     .or(page.getByRole('checkbox', { name: /^All$|^Tous$/i }))
     .or(page.getByRole('button', { name: /^All$|^Tous$/i }));
 }
