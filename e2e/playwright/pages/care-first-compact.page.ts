@@ -448,20 +448,18 @@ export class CareFirstCompactPage {
     });
   }
 
-  /** Wheel-scroll until the compact list reports a non-trivial offset (profile-return tests). */
-  async ensureCareListScrolled(minOffset = 60): Promise<void> {
-    for (let attempt = 0; attempt < 12; attempt++) {
-      if ((await this.readCareScrollOffset()) > minOffset) {
+  /** Scroll until deep filler content is visible (profile-return CFR tests). */
+  async scrollCareListToDeepFiller(label = 'Scroll filler 5'): Promise<void> {
+    const distantRow = this.page.getByText(label, { exact: true });
+    for (let attempt = 0; attempt < 15; attempt++) {
+      if (await distantRow.isVisible()) {
+        await refreshFlutterAccessibility(this.page);
         return;
       }
       await this.scrollCareList(320);
     }
-    const distantRow = this.page.getByText(/Scroll filler/i).last();
-    if ((await distantRow.count()) > 0) {
-      await distantRow.scrollIntoViewIfNeeded();
-      await refreshFlutterAccessibility(this.page);
-    }
-    expect(await this.readCareScrollOffset()).toBeGreaterThan(minOffset);
+    await distantRow.scrollIntoViewIfNeeded();
+    await expect(distantRow).toBeVisible();
   }
 
   async openAccountRoot(): Promise<void> {
