@@ -19,7 +19,8 @@ export function profileStatusFactKind(status) {
   if (value === 'unknown') return PROFILE_FACT_KIND.UNKNOWN;
   if (value === 'no') return PROFILE_FACT_KIND.EXPLICITLY_NEGATIVE;
   if (value === 'yes') return PROFILE_FACT_KIND.KNOWN;
-  return PROFILE_FACT_KIND.UNKNOWN;
+  // Out-of-enum legacy values are known facts, not welfare-eligible "unknown".
+  return PROFILE_FACT_KIND.KNOWN;
 }
 
 /**

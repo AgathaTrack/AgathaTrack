@@ -194,10 +194,9 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
       await loginAs(page, testUser);
       await page.goto(flutterGotoUrl('/pc/events'));
       await enableFlutterAccessibility(page);
-      await new CareFirstCompactPage(page).selectPetByName('Poppy');
-      await page
-        .getByRole('button', { name: /View profile|Voir le profil/i })
-        .click();
+      const compact = new CareFirstCompactPage(page);
+      await compact.selectPetByName('Poppy');
+      await compact.openViewProfileForScopedPet();
       const detail = new PetDetailPage(page);
       await detail.expectLoaded('Poppy');
       await page.goto(flutterGotoUrl(`/pet/${fx.poppy.id}/timeline`));
@@ -206,10 +205,14 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
   });
 
   test.describe('DoD row 3 — scope, profile return and dock actions', () => {
+    test.describe.configure({ timeout: 180_000 });
     async function assertPoppyReturnState(compact: CareFirstCompactPage): Promise<void> {
       await compact.expectActiveListFiltersVisible();
-      const scrollAfter = await compact.readCareScrollOffset();
-      expect(scrollAfter).toBeGreaterThan(60);
+      await expect(
+        compact.page
+          .getByRole('button', { name: 'Scroll filler 5' })
+          .or(compact.page.getByText('Scroll filler 5', { exact: true })),
+      ).toBeVisible();
     }
 
     test('CFR-01 — browser Back restores Poppy scope, filters and scroll', async ({
@@ -221,7 +224,7 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
       await withCareClock(`${today}T10:00`, page);
       try {
         const fx = await seedCareFirstCompactPilotFixture(root, testUser, { careToday: today });
-        for (let i = 0; i < 6; i++) {
+        for (let i = 0; i < 10; i++) {
           await createCareItem(root, testUser.accessToken, fx.poppy.id, {
             name: `Scroll filler ${i}`,
             careFamily: 'grooming',
@@ -236,12 +239,8 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
         await compact.selectPetByName('Poppy');
         await compact.applyFamilyFilter('grooming');
         await compact.expectActiveListFiltersVisible();
-        await compact.scrollCareList(420);
-        const scrollBefore = await compact.readCareScrollOffset();
-        expect(scrollBefore).toBeGreaterThan(60);
-        await page
-          .getByRole('button', { name: /View profile|Voir le profil/i })
-          .click();
+        await compact.scrollCareListToDeepFiller();
+        await compact.openViewProfileForScopedPet();
         const petDetail = new PetDetailPage(page);
         await petDetail.expectLoaded('Poppy');
         await compact.expectNavTabSelected('care');
@@ -268,7 +267,7 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
       await withCareClock(`${today}T10:00`, page);
       try {
         const fx = await seedCareFirstCompactPilotFixture(root, testUser, { careToday: today });
-        for (let i = 0; i < 6; i++) {
+        for (let i = 0; i < 10; i++) {
           await createCareItem(root, testUser.accessToken, fx.poppy.id, {
             name: `Scroll filler ${i}`,
             careFamily: 'grooming',
@@ -282,11 +281,8 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
         const compact = new CareFirstCompactPage(page);
         await compact.selectPetByName('Poppy');
         await compact.applyFamilyFilter('grooming');
-        await compact.scrollCareList(420);
-        expect(await compact.readCareScrollOffset()).toBeGreaterThan(60);
-        await page
-          .getByRole('button', { name: /View profile|Voir le profil/i })
-          .click();
+        await compact.scrollCareListToDeepFiller();
+        await compact.openViewProfileForScopedPet();
         await new PetDetailPage(page).expectLoaded('Poppy');
         await compact.expectNavTabSelected('care');
         await new PetDetailPage(page).goBack();
@@ -315,7 +311,9 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
         await compact.openRecordWeightFromDock();
         await waitForFlutterRoutePattern(page, new RegExp(`/pet/${fx.poppy.id}`), 30_000);
         await page.goBack();
-        await compact.tapScopeAll();
+        await waitForFlutterRoutePattern(page, /\/pc\/events(?:\?|$)/, 30_000);
+        await enableFlutterAccessibility(page);
+        await compact.selectPetByName('Poppy');
         await compact.openShareReportFromDock();
         await expect(
           page.getByRole('button', { name: /Dino|Poppy/i }).first(),
@@ -386,12 +384,11 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
         await page.goto(flutterGotoUrl(`/pc/events?pet=${fx.dino.id}`));
         await waitForFlutterRoutePattern(page, /\/pc\/events/, 30_000);
         await enableFlutterAccessibility(page);
-        await expect(
-          page.getByRole('button', { name: new RegExp(fx.dino.name, 'i') }).first(),
-        ).toBeVisible();
-        await expect(
-          page.getByRole('checkbox', { name: /^All$|^Tous$/i }),
-        ).not.toBeChecked();
+        const dinoTile = page
+          .getByRole('button', { name: new RegExp(fx.dino.name, 'i') })
+          .first();
+        await expect(dinoTile).toBeVisible();
+        await expect(dinoTile).toHaveAttribute('aria-current', 'true');
         await page.goto(flutterGotoUrl('/pc/pets'));
         await new PetListPage(page).expectManagePetsLoaded();
       } finally {

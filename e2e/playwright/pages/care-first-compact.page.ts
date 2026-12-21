@@ -67,13 +67,47 @@ export class CareFirstCompactPage {
     await refreshFlutterAccessibility(this.page);
   }
 
-  async tapScopeAll(): Promise<void> {
-    await this.page
-      .getByRole('checkbox', { name: /^All$|^Tous$/i })
-      .or(this.page.getByRole('button', { name: /^All$|^Tous$/i }))
-      .first()
-      .click();
+  /** Pet profile link when one pet is scoped (#3140); not per-tile eye pills. */
+  async openViewProfileForScopedPet(): Promise<void> {
     await refreshFlutterAccessibility(this.page);
+    const selector = this.page
+      .locator('[flt-semantics-identifier="care_compact_selector"]')
+      .or(this.page.locator('[key="care_compact_selector"]'));
+    const scoped = this.page
+      .locator('[flt-semantics-identifier="care_compact_view_profile"]')
+      .or(selector.getByRole('button', { name: /View profile|Voir le profil/i }));
+    await expect(scoped.first()).toBeVisible({ timeout: 15_000 });
+    await scoped.first().click();
+    await refreshFlutterAccessibility(this.page);
+  }
+
+  /** Returns to implicit household scope (legacy All chip removed in #3140). */
+  async tapScopeAll(): Promise<void> {
+    await refreshFlutterAccessibility(this.page);
+    const legacyAll = this.page
+      .getByRole('checkbox', { name: /^All$|^Tous$/i })
+      .or(this.page.getByRole('button', { name: /^All$|^Tous$/i }));
+    if ((await legacyAll.count()) > 0) {
+      await legacyAll.first().click();
+      await refreshFlutterAccessibility(this.page);
+      return;
+    }
+    const selectedPet = this.page
+      .locator('[flt-semantics-identifier="unified_pet_tile"][aria-current="true"]')
+      .or(this.page.locator('[flt-semantics-identifier="unified_pet_tile"][aria-selected="true"]'));
+    if ((await selectedPet.count()) > 0) {
+      await selectedPet.first().click();
+      await refreshFlutterAccessibility(this.page);
+      return;
+    }
+    const selector = this.page
+      .locator('[flt-semantics-identifier="care_compact_selector"]')
+      .or(this.page.locator('[key="care_compact_selector"]'));
+    const selectedInSelector = selector.locator('[aria-selected="true"]');
+    if ((await selectedInSelector.count()) > 0) {
+      await selectedInSelector.first().click();
+      await refreshFlutterAccessibility(this.page);
+    }
   }
 
   async openFilterSheet(): Promise<void> {
@@ -85,9 +119,12 @@ export class CareFirstCompactPage {
   }
 
   async expectCompactSelectorVisible(): Promise<void> {
-    await expect(
-      this.page.getByRole('checkbox', { name: /^All$|^Tous$/i }).first(),
-    ).toBeVisible({ timeout: 30_000 });
+    const selector = this.page
+      .locator('[key="care_compact_selector"]')
+      .or(this.page.locator('[flt-semantics-identifier="care_compact_selector"]'))
+      .or(this.page.locator('[key="care_compact_add_pet"]'))
+      .or(this.page.locator('[flt-semantics-identifier="care_compact_add_pet"]'));
+    await expect(selector.first()).toBeVisible({ timeout: 30_000 });
   }
 
   async applyMedicationFamilyFilter(): Promise<void> {
@@ -394,33 +431,65 @@ export class CareFirstCompactPage {
   }
 
   careScrollSurface() {
-    return this.page.locator('[key="care_compact_scroll"]');
+    return this.page
+      .locator('[key="care_compact_scroll"]')
+      .or(this.page.locator('[flt-semantics-identifier="care_compact_scroll"]'));
   }
 
   async scrollCareList(pixels: number): Promise<void> {
     await refreshFlutterAccessibility(this.page);
     const surface = this.careScrollSurface().or(this.page.locator('flt-glass-pane')).first();
     const box = await surface.boundingBox();
-    if (box) {
-      await this.page.mouse.move(box.x + box.width / 2, box.y + Math.min(box.height - 8, 120));
-      await this.page.mouse.wheel(0, pixels);
-    } else {
-      await this.page.mouse.wheel(0, pixels);
+    const x = box ? box.x + box.width / 2 : 188;
+    const yStart = box ? box.y + Math.min(box.height * 0.62, box.height - 24) : 420;
+    const dragSteps = Math.min(24, Math.max(6, Math.ceil(pixels / 40)));
+    const yEnd = yStart - pixels;
+    await this.page.mouse.move(x, yStart);
+    await this.page.mouse.down();
+    await this.page.mouse.move(x, yEnd, { steps: dragSteps });
+    await this.page.mouse.up();
+    const step = 180;
+    const wheelSteps = Math.max(2, Math.ceil(pixels / step));
+    await this.page.mouse.move(x, yStart);
+    for (let i = 0; i < wheelSteps; i++) {
+      await this.page.mouse.wheel(0, step);
     }
     await refreshFlutterAccessibility(this.page);
   }
 
   async readCareScrollOffset(): Promise<number> {
     return this.page.evaluate(() => {
-      const surfaces = Array.from(
-        document.querySelectorAll('[style*="overflow"]'),
-      ) as HTMLElement[];
-      const ranked = surfaces
-        .map((el) => ({ el, top: el.scrollTop }))
-        .filter((row) => row.top > 0)
-        .sort((a, b) => b.top - a.top);
-      return ranked[0]?.top ?? window.scrollY;
+      let max = window.scrollY;
+      const keyed =
+        (document.querySelector('[key="care_compact_scroll"]') as HTMLElement | null) ??
+        (document.querySelector('[flt-semantics-identifier="care_compact_scroll"]') as
+          | HTMLElement
+          | null);
+      if (keyed && keyed.scrollTop > max) {
+        max = keyed.scrollTop;
+      }
+      for (const el of document.querySelectorAll<HTMLElement>('*')) {
+        if (el.scrollTop > max) {
+          max = el.scrollTop;
+        }
+      }
+      return max;
     });
+  }
+
+  /** Scroll until deep filler content is visible (profile-return CFR tests). */
+  async scrollCareListToDeepFiller(label = 'Scroll filler 5'): Promise<void> {
+    const distantRow = this.page
+      .getByRole('button', { name: label })
+      .or(this.page.getByText(label, { exact: true }));
+    await expect(async () => {
+      if (await distantRow.first().isVisible().catch(() => false)) {
+        return;
+      }
+      await this.scrollCareList(900);
+      await expect(distantRow.first()).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 90_000 });
+    await refreshFlutterAccessibility(this.page);
   }
 
   async openAccountRoot(): Promise<void> {

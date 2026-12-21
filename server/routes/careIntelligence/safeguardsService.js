@@ -81,7 +81,7 @@ async function loadPetRow(pool, userId, petId) {
 /**
  * Evaluate and upsert active safeguard when criteria met; remove stale active rows.
  */
-async function syncPetSafeguardsOnLockedPet(db, pet, now = new Date()) {
+export async function syncPetSafeguardsOnLockedPet(db, pet, now = new Date()) {
   const petId = pet.id;
   await reconcilePetIntelligenceEligibility(db, pet);
 

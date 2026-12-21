@@ -103,6 +103,10 @@ Owner-invoked router only. Skill: [`.cursor/skills/ship-issue/SKILL.md`](../../.
 
 Merge authority for pipeline PRs opened in the chain matches **`/delivery-issue`** (PIPE-V2-D-SHIP-003). Engine **`ready.launch`** when both **`ship-issue`** and **`analyse-only`** are present (PIPE-V2-D-SHIP-006, D2 option B).
 
+**Analysis recovery.** The router reports `analyse` until the engine advances Stage. A failed launch goes back through the analysis retry. The verdict CLI checks the authenticated account against the assigned pool identity before accepting a write and prefers `GH_TOKEN` over `GITHUB_TOKEN`.
+
+**GitHub merge check.** The `Ship-issue delivery` workflow publishes `ship-issue-delivery` on PR heads targeting `main`. For linked live ship issues it requires engine delivery or resume authority at PR creation. A later launch cannot validate an early PR. The Actions job checks out trusted `main` code and evaluates the PR as data. After deploying the workflow, trigger it for open PRs targeting `main` with a PR edit or push. Then add `ship-issue-delivery` as a required status from GitHub Actions in the `main` ruleset. Fork PR tokens cannot publish this status, as with `execute-plan-scope`. The existing worker and Stage checks still apply at merge time.
+
 ### Compact delivery context
 
 Cursor `Method: PR` delivery and resume prompts preview long issue task fields. A preview includes a command to read that field from the canonical issue. Read the full field before acting and use its `nextOffset` to retrieve any remaining pages. Keep the issue's workflow and verification requirements attached to the task.

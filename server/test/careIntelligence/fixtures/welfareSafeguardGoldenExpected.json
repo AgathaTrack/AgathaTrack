@@ -1,0 +1,113 @@
+{
+  "baseline_commit": "2cc2d0f3a187e2a3705ce4f599f08033948c366f",
+  "captured_at": "2026-12-21T01:58:14.376Z",
+  "cases": [
+    {
+      "id": "adult-dog-material-decline",
+      "safeguard": {
+        "safeguard_type": "weight_trend_down",
+        "safeguard_key": "weight_trend_down:golden-adult-dog",
+        "copy_key": "careSafeguardWeightTrendDown",
+        "policy_version": "1.0.0",
+        "evidence": {
+          "measurement_count": 4,
+          "direction": "down",
+          "classification": "unexplained_material",
+          "delta_pct": -0.167
+        }
+      },
+      "welfare": {
+        "microchip": {
+          "subject_key": "microchip_welfare",
+          "dedupe_key": "welfare:microchip:golden-adult-dog",
+          "rationale_key": "careWelfareMicrochipWhy",
+          "engine_version": "1.0.0",
+          "severity": 5
+        },
+        "neuter": {
+          "subject_key": "neuter_welfare",
+          "dedupe_key": "welfare:neuter:golden-adult-dog",
+          "rationale_key": "careWelfareNeuterWhy",
+          "engine_version": "1.0.0",
+          "severity": 5
+        },
+        "vaccination": {
+          "subject_key": "vaccination_welfare",
+          "dedupe_key": "welfare:vaccination:golden-adult-dog",
+          "rationale_key": "careWelfareVaccinationWhy",
+          "engine_version": "1.0.0",
+          "severity": 4
+        }
+      }
+    },
+    {
+      "id": "young-puppy-growth-no-safeguard",
+      "safeguard": null,
+      "welfare": {
+        "microchip": null,
+        "neuter": null,
+        "vaccination": null
+      }
+    },
+    {
+      "id": "vet-managed-suppressed",
+      "safeguard": null,
+      "welfare": {
+        "microchip": null,
+        "neuter": null,
+        "vaccination": null
+      }
+    },
+    {
+      "id": "memorialised-ineligible",
+      "safeguard": null,
+      "welfare": {
+        "microchip": null,
+        "neuter": null,
+        "vaccination": null
+      }
+    },
+    {
+      "id": "rabbit-species-ineligible",
+      "safeguard": null,
+      "welfare": {
+        "microchip": {
+          "subject_key": "microchip_welfare",
+          "dedupe_key": "welfare:microchip:golden-rabbit",
+          "rationale_key": "careWelfareMicrochipWhy",
+          "engine_version": "1.0.0",
+          "severity": 5
+        },
+        "neuter": {
+          "subject_key": "neuter_welfare",
+          "dedupe_key": "welfare:neuter:golden-rabbit",
+          "rationale_key": "careWelfareNeuterWhy",
+          "engine_version": "1.0.0",
+          "severity": 5
+        },
+        "vaccination": null
+      }
+    },
+    {
+      "id": "insufficient-weight-series",
+      "safeguard": null,
+      "welfare": {
+        "microchip": null,
+        "neuter": {
+          "subject_key": "neuter_welfare",
+          "dedupe_key": "welfare:neuter:golden-thin-series",
+          "rationale_key": "careWelfareNeuterWhy",
+          "engine_version": "1.0.0",
+          "severity": 5
+        },
+        "vaccination": {
+          "subject_key": "vaccination_welfare",
+          "dedupe_key": "welfare:vaccination:golden-thin-series",
+          "rationale_key": "careWelfareVaccinationWhy",
+          "engine_version": "1.0.0",
+          "severity": 4
+        }
+      }
+    }
+  ]
+}
