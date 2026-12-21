@@ -93,7 +93,7 @@ Replace the current obligation 4 (remove `busy`) with the two obligations below.
 5. remove `busy` when finished, or set `Blocked` with a reason when it gives up.
 ```
 
-**1c. `scripts/issue_pipeline_v2_launch.js`, `METHOD_PROMPTS.PR`.** **Delivered** (`cursor/babysit-pipeline-phase4-b077`).
+**1c. `scripts/issue_pipeline_v2_launch.js`, `METHOD_PROMPTS.PR`.** **Delivered** (`cursor/babysit-pipeline-phase4-b077`). **Refs #3136:** prompt + `pipeline_done_handoff_guard.js` refuse `done handoff` when the branch is ahead of `main` without a linked open PR.
 
 Replace the empty string with:
 

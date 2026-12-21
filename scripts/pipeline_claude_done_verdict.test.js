@@ -102,3 +102,11 @@ test('the delivery, light-plan, In Main and resume prompts all ask for the compl
   assert.match(RESUME_DELIVERY_NOTE, /pipeline_verdict\.js done complete/);
   assert.match(RESUME_DELIVERY_NOTE, /pipeline_verdict\.js done handoff/);
 });
+
+test('PR and resume prompts require an open PR before done handoff when commits were pushed', () => {
+  assert.match(METHOD_PROMPTS.PR, /check_duplicate_open_pr\.js/);
+  assert.match(METHOD_PROMPTS.PR, /open linked PR exists/);
+  assert.match(METHOD_PROMPTS.PR, /refuses handoff when the branch is ahead/);
+  assert.match(RESUME_DELIVERY_NOTE, /check_duplicate_open_pr\.js/);
+  assert.match(RESUME_DELIVERY_NOTE, /done handoff/);
+});

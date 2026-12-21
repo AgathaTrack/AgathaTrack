@@ -32,6 +32,7 @@ const {
   resolveDoorbellLifecycles,
   isLaunchConfirmedForCommit,
 } = require('./issue_pipeline_v2_doorbell_launch');
+const { assertDoneHandoffAllowed } = require('./lib/pipeline_done_handoff_guard');
 
 const AWAIT_LAUNCH_TIMEOUT_MS = 5 * 60 * 1000;
 const AWAIT_LAUNCH_POLL_MS = 5000;
@@ -178,6 +179,9 @@ async function main() {
   if (cmd === 'done') {
     if (isVersionedDoorbellRun()) {
       await ensureLaunchConfirmed(api, token);
+    }
+    if (sub === 'handoff') {
+      assertDoneHandoffAllowed({ issueNumber: number });
     }
     await api.comment(token, buildDoneComment({ agentId, nonce, value: sub }));
     return;

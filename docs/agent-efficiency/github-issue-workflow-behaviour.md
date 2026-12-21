@@ -143,7 +143,7 @@ immediately after opening the PR while it stays open is a contract violation (R3
 | Situation | Who drives | Markers |
 |-----------|------------|---------|
 | Delivery run still active | Same run (`purpose=delivery`) | Issue `busy`; agent comments/commits on PR; `v2:launch` run live |
-| Timeout handoff | Engine after idle | `auto-babysit+` on the handed-off PR and next babysit step on the issue; `busy` stays; **`Blocked` unset** |
+| Timeout handoff | Engine after idle | Open linked PR **before** `pipeline_verdict.js done handoff` when the run pushed commits (`pipeline_done_handoff_guard.js` refuses handoff when the branch is ahead of `main` with no linked open PR on that head); `auto-babysit+` on the handed-off PR and next babysit step on the issue; `busy` stays; **`Blocked` unset** |
 | Fallback babysit | Engine `progress.babysit-fallback` | Open linked PR labeled `auto-babysit+`, `busy`, no live delivery `v2:launch`, idle ≥ `babysitFallbackHours` (default 4 h), no fresh `v2:ship` lease → `purpose=babysit` launch |
 | Unlinked spin-off babysit | Engine `progress.babysit-unlinked` | Open pipeline PR labeled `auto-babysit+` and mentioned on the issue without `Refs #n` on the PR, no open **linked** PR, same idle gate → `purpose=babysit` launch |
 | Review-debt babysit | Engine `progress.babysit-review-debt` | Open linked PR labeled `auto-babysit+`, `busy`, no live delivery `v2:launch`, review debt ≥ `babysitFallbackHours`, no fresh `v2:ship` lease → `purpose=babysit` launch |
