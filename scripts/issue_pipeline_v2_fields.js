@@ -76,7 +76,7 @@ function entryFieldName(entry) {
  * Read-only parse from `issue_field_values` by field name (bot token path). Does not call
  * `GET /orgs/.../issue-fields`. Throws when a required name is absent from the payload.
  */
-function parseIssueFieldsByName(issue, { requiredNames = [FIELD_NAMES.stage] } = {}) {
+function parseIssueFieldsByName(issue, { requiredNames = [] } = {}) {
   const values = issue?.issue_field_values || [];
   const byName = new Map();
   for (const entry of values) {
