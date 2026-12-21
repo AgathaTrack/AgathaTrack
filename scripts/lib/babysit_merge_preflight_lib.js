@@ -28,7 +28,7 @@ function isBaseHot(iso, nowMs, hotMinutes = DEFAULT_BASE_HOT_MINUTES) {
   return nowMs - pushedMs < hotMinutes * 60 * 1000;
 }
 
-const GREEN_CHECK_OUTCOMES = new Set(['SUCCESS', 'SKIPPED', 'NEUTRAL']);
+const GREEN_CHECK_OUTCOMES = new Set(['SUCCESS', 'SKIPPED', 'NEUTRAL', 'CANCELLED']);
 const IN_PROGRESS_CHECK_STATUS = new Set([
   'PENDING',
   'QUEUED',

@@ -56,6 +56,19 @@ assert.equal(
   isCheckRollupItemGreen({ status: 'COMPLETED', conclusion: 'FAILURE' }),
   false,
 );
+assert.equal(
+  isCheckRollupItemGreen({ status: 'COMPLETED', conclusion: 'CANCELLED' }),
+  true,
+  'superseded workflow runs list CANCELLED alongside SUCCESS in rollup',
+);
+assert.equal(
+  isPrCiGreen([
+    { status: 'COMPLETED', conclusion: 'CANCELLED' },
+    { status: 'COMPLETED', conclusion: 'SUCCESS', name: 'CI passed (ubuntu-fast)' },
+  ]),
+  true,
+  'cancelled entries do not block green when ci-gate succeeded',
+);
 
 assert.equal(
   isBaseHot('2026-09-22T11:55:00.000Z', NOW, 10),
