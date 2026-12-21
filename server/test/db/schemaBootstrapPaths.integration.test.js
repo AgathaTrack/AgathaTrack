@@ -25,8 +25,12 @@ function pgEnv(database, extra = {}) {
   };
 }
 
-function run(args, env) {
-  const result = spawnSync('bash', args, { cwd: repoRoot, env, encoding: 'utf8' });
+// Fixed names: no command is built from environment values (CodeQL js/shell-command-constructed-from-input).
+const LEGACY_DB = 'agatha_schema_legacy_equiv_ci';
+const PATHS_DB = 'agatha_schema_paths_equiv_ci';
+
+function run(command, args, env) {
+  const result = spawnSync(command, args, { cwd: repoRoot, env, encoding: 'utf8' });
   if (result.status !== 0) {
     // eslint-disable-next-line no-console
     console.error(result.stdout);
@@ -36,12 +40,11 @@ function run(args, env) {
   return result;
 }
 
-/** Drops and recreates `database` as an empty database. */
+/** Drops and recreates `database` as an empty database (argument arrays, no shell). */
 function freshDatabase(database) {
-  return run(
-    ['-c', `psql -d postgres -v ON_ERROR_STOP=1 -qc 'DROP DATABASE IF EXISTS "${database}"' && createdb "${database}"`],
-    pgEnv(database),
-  );
+  const env = pgEnv('postgres');
+  const dropped = run('dropdb', ['--if-exists', database], env);
+  return dropped.status === 0 ? run('createdb', [database], env) : dropped;
 }
 
 async function postgresAvailable() {
@@ -59,11 +62,12 @@ describe('PostgreSQL bootstrap paths (legacy migrations vs canonical.sql)', () =
       // Local mock CI — suite skipped when Postgres is absent.
       return;
     }
-    const database = process.env.SCHEMA_LEGACY_EQUIV_DATABASE || 'agatha_schema_legacy_equiv_ci';
+    const database = LEGACY_DB;
     expect(freshDatabase(database).status).toBe(0);
-    expect(run([`${repoRoot}/scripts/db/bootstrap-legacy-db.sh`], pgEnv(database)).status).toBe(0);
+    expect(run('bash', [`${repoRoot}/scripts/db/bootstrap-legacy-db.sh`], pgEnv(database)).status).toBe(0);
 
     const result = run(
+      'bash',
       [`${repoRoot}/scripts/db/check-schema-equivalence.sh`],
       pgEnv(database, { RESET_DB: 'false' }),
     );
@@ -75,10 +79,11 @@ describe('PostgreSQL bootstrap paths (legacy migrations vs canonical.sql)', () =
     if (!(await postgresAvailable())) {
       return;
     }
-    const database = process.env.SCHEMA_PATHS_EQUIV_DATABASE || 'agatha_schema_paths_equiv_ci';
+    const database = PATHS_DB;
     expect(freshDatabase(database).status).toBe(0);
 
     const result = run(
+      'bash',
       [`${repoRoot}/scripts/db/check-bootstrap-paths-equivalence.sh`],
       pgEnv(database, { RESET_DB: 'true' }),
     );
