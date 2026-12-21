@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { buildLaunchRecord, buildLaunchPending, launchIssue } = require('./issue_pipeline_v2_launch');
+const { buildLaunchAcked, buildLaunchRecord, buildLaunchPending, launchIssue } = require('./issue_pipeline_v2_launch');
 const { buildDoneComment } = require('./pipeline_verdict');
 const { loadConfig } = require('./issue_pipeline_v2_config');
 const { deriveDeliveryFacts } = require('./issue_pipeline_v2_release');
@@ -185,8 +185,10 @@ test('repair releases stale busy before normal delivery preflight and sees the u
 
 test('a handed-off run leaves stale busy: close-out waits closeoutHours, not stalledInactivityHours (#3136)', async () => {
   // #3136: the run hands off before the owner merges by hand, then posts an ignored second `complete`.
+  // The engine's `launch-acked` receipt follows the launch, as in production; it is not a newer worker.
+  const acked = note(buildLaunchAcked({ runId: 'run-a0' }), engine, 0.2);
   const handoff = note(buildDoneComment({ agentId: 'cursor-a', nonce: 'a0', value: 'handoff' }), bot, 0.5);
-  const comments = [handoff, note(done('a0'), bot, 1.5)];
+  const comments = [acked, handoff, note(done('a0'), bot, 1.5)];
   const quiet = (config.limits.closeoutHours ?? 2) * 60;
   const ready = await scenario({ comments, at: 1.5 + quiet });
   assert.equal(ready.delivery.busy, true);

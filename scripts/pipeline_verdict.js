@@ -93,7 +93,11 @@ function issueApi(repo, number) {
         out.push(...batch);
         if (batch.length < 100) return out;
       }
-      if (strict) throw new Error(`more than ${maxPages * 100} comments`);
+      if (strict) {
+        // Every page was full: one more page tells "exactly the cap" from "more than the cap".
+        const next = await rest('GET', `${base}/comments?per_page=100&page=${maxPages + 1}`, token);
+        if (!Array.isArray(next) || next.length > 0) throw new Error(`more than ${maxPages * 100} comments`);
+      }
       return out;
     },
   };

@@ -89,4 +89,8 @@ test('a failed or truncated comment lookup refuses the verdict and says to retry
   posted = verdictServer(t, { comments: () => full });
   await assert.rejects(main(['done', 'complete'], env), /more than 5000 comments.*retry/);
   assert.deepEqual(posted, []);
+  t.mock.restoreAll();
+  posted = verdictServer(t, { comments: (page) => (page <= 50 ? full : []) });
+  await main(['done', 'complete'], env);
+  assert.equal(posted.length, 1, 'exactly 5,000 comments is not truncated');
 });

@@ -86,7 +86,9 @@ async function loadCloseout({ facts, entry, owner, repo, token, comments, config
   // The latest worker's first verified exit was `handoff` and no newer worker launch is pending: that run has
   // ended, so a leftover `busy` is stale. No linked PR is open (checked above), so no babysit fallback is
   // pending either (PIPE-V2-D-HANDOFF-002, #3136).
-  const newestWorker = launches.filter((launch) => launch.kind !== 'launch-failed' && EXIT_PURPOSES.has(launch.purpose)).at(-1);
+  // `launch-acked` is a receipt (it parses as purpose=delivery), not a run: only a newer launch or pending one is.
+  const newestWorker = launches.filter((launch) => ['launch', 'launch-pending'].includes(launch.kind)
+    && EXIT_PURPOSES.has(launch.purpose)).at(-1);
   const workerHandedOff = exit?.value === 'handoff' && newestWorker === worker;
   const verifier = attempts.filter((launch) => !launch.repair).at(-1);
   const verification = exits.get(verifier?.commit);
