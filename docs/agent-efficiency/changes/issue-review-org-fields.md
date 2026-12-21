@@ -3,6 +3,8 @@ title: Issue review with organization fields
 owner: Documentation Team
 audience: both
 status: proposed
+status_since: 2026-12-21
+folds_into: docs/domains/cross-domain/features/github-issue-workflow.md
 last_updated: 2026-12-21
 tags: [automation, github-issues, issue-pipeline]
 ---
@@ -12,6 +14,8 @@ tags: [automation, github-issues, issue-pipeline]
 The issue body holds the current specification. Organization issue fields record workflow state. Comments tell people when their attention is needed or when a meaningful delivery outcome is available.
 
 On [#3109](https://github.com/AgathaTrack/AgathaTrack/issues/3109#issuecomment-7897340425), one successful review round created seven comments. Six recorded the request, launch, round, and approval. The seventh contained review findings. The [live wire contract](../github-issue-workflow-wire.md) consumes those records today. The pilot replaces them for newly enrolled spec reviews.
+
+**Body version** means the wire-contract **body hash**: the first 16 hex characters of SHA-256 over the normalized issue body. Normalization trims trailing spaces on each line, normalizes newlines to `\n`, and trims trailing whitespace at the end of the body—the same rule the engine uses for `v2:review-request hash=…` and verdict freshness ([wire contract](../github-issue-workflow-wire.md); `bodySha` in `scripts/issue_pipeline_v2_hash.js`). Assignments, `Review State`, and Ready gates refer to this hash, not edit timestamps or comment order.
 
 ## Pilot scope
 
