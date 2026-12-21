@@ -15,7 +15,7 @@ if (require.main === module) {
 const { parseFlags } = require('./lib/github_issue_workflow_lib');
 const { evaluateDeliveryEligibility, EXIT, OPERATIONS } = require('./lib/pipeline_delivery_eligibility');
 const { readAuthoritativePipelineConfig } = require('./lib/pipeline_authoritative_v2_config');
-const { loadConfig } = require('./issue_pipeline_v2_config');
+const { applyOwnerAssigneeOverride, loadConfig } = require('./issue_pipeline_v2_config');
 const { resolveRepository } = require('./lib/execute_plan_project');
 const { createGitHubClient, resolveToken } = require('./lib/execute_plan_github');
 const { loadIssueWorkflowFacts } = require('./lib/github_issue_workflow_issue_facts');
@@ -43,7 +43,7 @@ async function loadContext(flags) {
   }
   const { owner, repo } = resolveRepository();
   const client = createGitHubClient({ repo: `${owner}/${repo}`, token });
-  const config = loadConfig();
+  const config = applyOwnerAssigneeOverride(loadConfig(), process.env.AGENT_ASSIGNEE);
   const auth = await readAuthoritativePipelineConfig({
     fetchVariable: (name) => client.getActionsVariable(name).then((d) => d?.value ?? ''),
   });
