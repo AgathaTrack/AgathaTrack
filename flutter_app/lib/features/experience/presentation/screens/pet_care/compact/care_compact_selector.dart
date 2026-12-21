@@ -192,13 +192,18 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
                 const SizedBox(height: 8),
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    key: const Key('care_compact_view_profile'),
-                    onPressed: () => _openProfile(selectedPetId),
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(48, 48),
+                  child: Semantics(
+                    identifier: 'care_compact_view_profile',
+                    button: true,
+                    label: l.careCompactViewProfile,
+                    child: TextButton(
+                      key: const Key('care_compact_view_profile'),
+                      onPressed: () => _openProfile(selectedPetId),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
+                      child: Text(l.careCompactViewProfile),
                     ),
-                    child: Text(l.careCompactViewProfile),
                   ),
                 ),
               ],

@@ -194,10 +194,9 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
       await loginAs(page, testUser);
       await page.goto(flutterGotoUrl('/pc/events'));
       await enableFlutterAccessibility(page);
-      await new CareFirstCompactPage(page).selectPetByName('Poppy');
-      await page
-        .getByRole('button', { name: /View profile|Voir le profil/i })
-        .click();
+      const compact = new CareFirstCompactPage(page);
+      await compact.selectPetByName('Poppy');
+      await compact.openViewProfileForScopedPet();
       const detail = new PetDetailPage(page);
       await detail.expectLoaded('Poppy');
       await page.goto(flutterGotoUrl(`/pet/${fx.poppy.id}/timeline`));
@@ -241,9 +240,7 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
         await compact.applyFamilyFilter('grooming');
         await compact.expectActiveListFiltersVisible();
         await compact.scrollCareListToDeepFiller();
-        await page
-          .getByRole('button', { name: /View profile|Voir le profil/i })
-          .click();
+        await compact.openViewProfileForScopedPet();
         const petDetail = new PetDetailPage(page);
         await petDetail.expectLoaded('Poppy');
         await compact.expectNavTabSelected('care');
@@ -285,9 +282,7 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
         await compact.selectPetByName('Poppy');
         await compact.applyFamilyFilter('grooming');
         await compact.scrollCareListToDeepFiller();
-        await page
-          .getByRole('button', { name: /View profile|Voir le profil/i })
-          .click();
+        await compact.openViewProfileForScopedPet();
         await new PetDetailPage(page).expectLoaded('Poppy');
         await compact.expectNavTabSelected('care');
         await new PetDetailPage(page).goBack();
@@ -316,8 +311,9 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
         await compact.openRecordWeightFromDock();
         await waitForFlutterRoutePattern(page, new RegExp(`/pet/${fx.poppy.id}`), 30_000);
         await page.goBack();
-        await page.goto(flutterGotoUrl('/pc/events'));
+        await waitForFlutterRoutePattern(page, /\/pc\/events(?:\?|$)/, 30_000);
         await enableFlutterAccessibility(page);
+        await compact.selectPetByName('Poppy');
         await compact.openShareReportFromDock();
         await expect(
           page.getByRole('button', { name: /Dino|Poppy/i }).first(),

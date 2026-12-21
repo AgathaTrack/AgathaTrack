@@ -67,6 +67,20 @@ export class CareFirstCompactPage {
     await refreshFlutterAccessibility(this.page);
   }
 
+  /** Pet profile link when one pet is scoped (#3140); not per-tile eye pills. */
+  async openViewProfileForScopedPet(): Promise<void> {
+    await refreshFlutterAccessibility(this.page);
+    const selector = this.page
+      .locator('[flt-semantics-identifier="care_compact_selector"]')
+      .or(this.page.locator('[key="care_compact_selector"]'));
+    const scoped = this.page
+      .locator('[flt-semantics-identifier="care_compact_view_profile"]')
+      .or(selector.getByRole('button', { name: /View profile|Voir le profil/i }));
+    await expect(scoped.first()).toBeVisible({ timeout: 15_000 });
+    await scoped.first().click();
+    await refreshFlutterAccessibility(this.page);
+  }
+
   /** Returns to implicit household scope (legacy All chip removed in #3140). */
   async tapScopeAll(): Promise<void> {
     await refreshFlutterAccessibility(this.page);
@@ -86,13 +100,14 @@ export class CareFirstCompactPage {
       await refreshFlutterAccessibility(this.page);
       return;
     }
-    const selectedTile = this.page.locator(
-      '[flt-semantics-identifier="unified_pet_tile"][aria-selected="true"]',
-    );
-    if ((await selectedTile.count()) > 0) {
-      await selectedTile.first().click();
+    const selector = this.page
+      .locator('[flt-semantics-identifier="care_compact_selector"]')
+      .or(this.page.locator('[key="care_compact_selector"]'));
+    const selectedInSelector = selector.locator('[aria-selected="true"]');
+    if ((await selectedInSelector.count()) > 0) {
+      await selectedInSelector.first().click();
+      await refreshFlutterAccessibility(this.page);
     }
-    await refreshFlutterAccessibility(this.page);
   }
 
   async openFilterSheet(): Promise<void> {
