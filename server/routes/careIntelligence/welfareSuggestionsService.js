@@ -12,8 +12,7 @@ import { EVALUATION_FAMILIES } from '../../lib/careIntelligence/evaluationFamily
 import {
   reconcileWelfareFamily,
   readStoredWelfare,
-} from '../../lib/careIntelligence/familyReconcilers.js';
-import { syncPetWelfareSuggestions } from './welfare/syncPetWelfareSuggestions.js';
+} from './familyReconcilers.js';
 
 export const WELFARE_SUGGESTION_STATUSES = new Set([
   'pending',

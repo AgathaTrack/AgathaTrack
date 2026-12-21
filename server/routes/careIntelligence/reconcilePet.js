@@ -2,7 +2,9 @@
  * Shared transactional reconciler entry (01C). System actor only.
  */
 
-import { ensureFresh, ensureFreshOnLockedClient } from './ensureFresh.js';
+import { ensureFresh, ensureFreshOnLockedClient } from '../../lib/careIntelligence/ensureFresh.js';
+import { EVALUATION_FAMILIES } from '../../lib/careIntelligence/evaluationFamily.js';
+import { withPetIntelligenceWriter } from '../../lib/careIntelligence/petIntelligenceLock.js';
 import {
   reconcileRhythmFamily,
   reconcileSafeguardFamily,
@@ -11,8 +13,6 @@ import {
   readStoredSafeguard,
   readStoredWelfare,
 } from './familyReconcilers.js';
-import { EVALUATION_FAMILIES } from './evaluationFamily.js';
-import { withPetIntelligenceWriter } from './petIntelligenceLock.js';
 
 const FAMILY_HANDLERS = Object.freeze({
   [EVALUATION_FAMILIES.RHYTHM]: {

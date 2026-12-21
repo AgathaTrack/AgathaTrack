@@ -2,7 +2,7 @@ import { registerCareIntelligenceRoutes } from './recommendationsRouter.js';
 import { registerReviewRelevanceRoutes } from './reviewRelevanceRouter.js';
 import { registerSafeguardRoutes } from './safeguardsRouter.js';
 import { registerWelfareSuggestionRoutes } from './welfareSuggestionsRouter.js';
-import { reconcilePet } from '../../lib/careIntelligence/reconcilePet.js';
+import { reconcilePet } from './reconcilePet.js';
 import { EVALUATION_FAMILIES } from '../../lib/careIntelligence/evaluationFamily.js';
 
 export { registerCareIntelligenceRoutes };
