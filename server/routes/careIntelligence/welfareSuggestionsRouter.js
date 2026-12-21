@@ -2,6 +2,7 @@ import { publicError } from '../../config/security.js';
 import { logAuditEventSafe } from '../../lib/audit.js';
 import { hasPetCapability, PET_CAPABILITIES } from '../../lib/petCapabilityPolicy.js';
 import { extractUserId } from '../pets/shared.js';
+import { IntelligenceUnavailableError } from '../../lib/careIntelligence/ensureFresh.js';
 import {
   WELFARE_RESPONSE_ACTIONS,
   listPendingWelfareSuggestions,
@@ -21,6 +22,9 @@ export function registerWelfareSuggestionRoutes(router, pool) {
       if (suggestions === null) return res.status(404).json({ error: 'Pet not found' });
       res.json(suggestions);
     } catch (err) {
+      if (err instanceof IntelligenceUnavailableError) {
+        return res.status(503).json({ error: 'Care intelligence temporarily unavailable', code: 'intelligence_unavailable' });
+      }
       res.status(500).json({ error: publicError(err) });
     }
   });
