@@ -4,8 +4,6 @@ import { fileURLToPath } from 'url';
 
 import { describe, expect, it } from '@jest/globals';
 
-import { openHarness } from './helpers/careHarness.js';
-
 // #3129: the committed canonical.sql must match a database built by the legacy path (v3 baseline +
 // migrate.js up), which is what local pre-push and PR startup smoke check with RESET_DB=false.
 // A RESET_DB=true run seeds from canonical.sql itself, so it cannot see canonical drift on its own.
@@ -47,18 +45,20 @@ function freshDatabase(database) {
   return dropped.status === 0 ? run('createdb', [database], env) : dropped;
 }
 
-async function postgresAvailable() {
-  const harness = await openHarness();
-  if (!harness.pool) return false;
-  await harness.pool.end();
-  return true;
+/**
+ * True when the PostgreSQL server answers. Probes the `postgres` maintenance database, not the app's
+ * PGDATABASE: these tests build their own databases, so an empty or unmigrated app database must not skip them.
+ */
+function postgresAvailable() {
+  const probe = spawnSync('psql', ['-d', 'postgres', '-tAc', 'SELECT 1'], { env: pgEnv('postgres'), encoding: 'utf8' });
+  return probe.status === 0 && probe.stdout.trim() === '1';
 }
 
 describe('PostgreSQL bootstrap paths (legacy migrations vs canonical.sql)', () => {
   jest.setTimeout(600000);
 
   it('a legacy-bootstrapped database matches canonical with RESET_DB=false (pre-push path)', async () => {
-    if (!(await postgresAvailable())) {
+    if (!postgresAvailable()) {
       // Local mock CI — suite skipped when Postgres is absent.
       return;
     }
@@ -76,7 +76,7 @@ describe('PostgreSQL bootstrap paths (legacy migrations vs canonical.sql)', () =
   });
 
   it('legacy and canonical bootstrap paths build the same schema', async () => {
-    if (!(await postgresAvailable())) {
+    if (!postgresAvailable()) {
       return;
     }
     const database = PATHS_DB;
