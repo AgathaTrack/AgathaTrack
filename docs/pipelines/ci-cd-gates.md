@@ -164,6 +164,13 @@ file per process. Coverage is merged in Node (`scripts/ci/lcov-merge.mjs`), so s
 longer install apt `lcov`. Measured on a 4-vCPU box (2026-09-30): the six shards take 46–75 s each
 (`auth`, whose files run one per process, is the longest); the `health` shard alone took 315 s with one process per file.
 
+**Local pre-push runs shards without coverage.** No local gate reads coverage, so `pre-push.sh` sets
+`FLUTTER_SHARD_COVERAGE=0` (`PREPUSH_FLUTTER_COVERAGE=1` restores it). The runner then drops `--coverage`,
+runs each shard as one batch, and batches `perFileRoots` too, since their isolation exists only for
+collector crashes. The watchdog and isolated re-run of a failed batch still apply. CI shard jobs keep
+coverage on (the default). `pre-push-changed.sh` runs `flutter test` at the same concurrency as the runner
+(`min(4, cpus)`, override `FLUTTER_TEST_CONCURRENCY`).
+
 **All shards run whenever the Flutter stack runs.** Per-domain shard selection was removed in plan
 `test-health-ci-5f3a`: with batched shards a full run costs about the wall-clock of one shard, and running
 every shard keeps the domain coverage gate and cross-domain widget tests on every Flutter PR (they were
