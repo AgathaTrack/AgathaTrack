@@ -7,6 +7,8 @@ const { decide } = require('./issue_pipeline_v2_decide');
 const { deriveDeliveryFacts, buildResume } = require('./issue_pipeline_v2_release');
 const { buildLaunchRecord, buildLaunchAcked } = require('./issue_pipeline_v2_launch');
 const { loadConfig } = require('./issue_pipeline_v2_config');
+const { applyResume } = require('./issue_pipeline_v2_apply_relaunch');
+const { commitOf } = require('./issue_pipeline_v2_secrets');
 
 const config = loadConfig();
 const engine = ['pawpet-engine'];
@@ -181,4 +183,47 @@ test('#3162: a resumed run done handoff verifies through the v2:resume commit', 
   const failed = { ...resumeComment, body: buildResume({ agent: 'cursor-b', ok: false, nonce: resumeNonce }) };
   assert.ok(!/commit=/.test(failed.body), 'a failed resume records no commitment');
   assert.equal(deliveryFacts([launchComment, failed, handoff(resumeNonce)]).lastDoneHandoffAt, null);
+});
+
+async function runApplyResume({ launchFn, dryRun = false }) {
+  const comments = [];
+  const calls = [];
+  const applied = [];
+  await applyResume(
+    { type: 'resume', agent: 'cursor-b', method: 'PR' },
+    () => ({
+      ctx: { dryRun, launchFn },
+      calls,
+      applied,
+      comment: async (body) => comments.push(body),
+      assign: async () => {},
+      unassignPoolAgentsOnIssue: async () => {},
+    }),
+  );
+  return { comments, applied };
+}
+
+test('#3162: applyResume hands the run a nonce and records only its hash as commit=', async () => {
+  const seen = [];
+  const ok = await runApplyResume({
+    launchFn: async (args) => {
+      seen.push(args);
+      return { runId: 'r2', cursorAgentId: 'bc-2' };
+    },
+  });
+  assert.equal(seen[0].purpose, 'resume');
+  assert.match(seen[0].nonce, /^[0-9a-f]{32,}$/);
+  assert.match(ok.comments[0], new RegExp(`ok=1 run=r2 cursor_agent=bc-2 commit=${commitOf(seen[0].nonce)} -->`));
+  assert.ok(!ok.comments[0].includes(seen[0].nonce), 'the nonce itself is never written');
+
+  // A launcher that returns its own nonce is the one the run holds, so that one is committed.
+  const own = await runApplyResume({ launchFn: async () => ({ runId: 'r3', nonce: 'ee'.repeat(16) }) });
+  assert.match(own.comments[0], new RegExp(`commit=${commitOf('ee'.repeat(16))}\\b`));
+
+  const failed = await runApplyResume({ launchFn: async () => { throw new Error('boom'); } });
+  assert.match(failed.comments[0], /ok=0/);
+  assert.ok(!/commit=/.test(failed.comments[0]), 'a failed resume records no commitment');
+
+  const dry = await runApplyResume({ launchFn: async () => assert.fail('dry run must not launch'), dryRun: true });
+  assert.ok(!/commit=/.test(dry.comments[0]), 'a dry run started no run, so it commits to nothing');
 });
