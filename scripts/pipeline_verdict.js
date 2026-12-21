@@ -26,7 +26,7 @@ const fs = require('node:fs');
 const { bodySha } = require('./issue_pipeline_v2_hash');
 const { rest, parseRepo } = require('../.github/scripts/github-project-lib');
 const { commitOf } = require('./issue_pipeline_v2_secrets');
-const { loadConfig } = require('./issue_pipeline_v2_config');
+const { loadConfig, agentActsAs } = require('./issue_pipeline_v2_config');
 const {
   getVerifiedLaunch,
   resolveDoorbellLifecycles,
@@ -37,8 +37,8 @@ const AWAIT_LAUNCH_TIMEOUT_MS = 5 * 60 * 1000;
 const AWAIT_LAUNCH_POLL_MS = 5000;
 const AWAIT_LAUNCH_MAX_COMMENT_PAGES = 10;
 
-function requireEnv(name) {
-  const value = process.env[name];
+function requireEnv(name, env = process.env) {
+  const value = env[name];
   if (!value) throw new Error(`missing ${name}`);
   return value;
 }
@@ -67,6 +67,7 @@ function issueApi(repo, number) {
   const { owner, repo: name } = parseRepo(repo);
   const base = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/issues/${number}`;
   return {
+    authenticatedLogin: async (token) => (await rest('GET', '/user', token)).login,
     body: async (token) => (await rest('GET', base, token)).body || '',
     setBody: (token, body) => rest('PATCH', base, token, { body }),
     comment: (token, body) => rest('POST', `${base}/comments`, token, { body }),
@@ -102,13 +103,12 @@ async function awaitLaunchConfirmation({ api, token, agentId, stage, commit, eng
   throw new Error('launch confirmation timeout');
 }
 
-async function ensureLaunchConfirmed(api, token) {
-  if (!isVersionedDoorbellRun()) return;
-  const agentId = requireEnv('PIPELINE_AGENT_ID');
-  const nonce = requireEnv('PIPELINE_RUN_NONCE');
-  const stage = process.env.PIPELINE_STAGE;
+async function ensureLaunchConfirmed(api, token, config, env) {
+  if (!isVersionedDoorbellRun(env)) return;
+  const agentId = requireEnv('PIPELINE_AGENT_ID', env);
+  const nonce = requireEnv('PIPELINE_RUN_NONCE', env);
+  const stage = env.PIPELINE_STAGE;
   if (!stage) throw new Error('missing PIPELINE_STAGE for versioned doorbell');
-  const config = loadConfig();
   const commit = commitOf(nonce);
   await awaitLaunchConfirmation({
     api,
@@ -120,16 +120,24 @@ async function ensureLaunchConfirmed(api, token) {
   });
 }
 
-async function main() {
-  const args = process.argv.slice(2);
+async function assertRunIdentity(api, token, config, agentId) {
+  const expected = agentActsAs(config, agentId);
+  if (!expected) throw new Error(`unknown pipeline agent: ${agentId}`);
+  const login = await api.authenticatedLogin(token);
+  if (login?.toLowerCase() !== expected.toLowerCase()) {
+    throw new Error(`pipeline agent ${agentId} must use GitHub account ${expected}; token authenticates as ${login || '(unknown)'}`);
+  }
+}
+
+async function main(args = process.argv.slice(2), env = process.env) {
   const flag = (name) => {
     const i = args.indexOf(`--${name}`);
     return i >= 0 ? args[i + 1] : undefined;
   };
   const [cmd, sub] = args.filter((a, i) => !a.startsWith('--') && !args[i - 1]?.startsWith('--'));
-  const repo = process.env.GITHUB_REPOSITORY;
-  const number = Number(process.env.PIPELINE_ISSUE || process.env.ISSUE_NUMBER);
-  const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+  const repo = env.GITHUB_REPOSITORY;
+  const number = Number(env.PIPELINE_ISSUE || env.ISSUE_NUMBER);
+  const token = env.GH_TOKEN || env.GITHUB_TOKEN;
   if (!repo || !number || !token) throw new Error('needs GITHUB_REPOSITORY, PIPELINE_ISSUE and a token');
   const api = issueApi(repo, number);
 
@@ -140,10 +148,11 @@ async function main() {
   }
 
   if (cmd === 'await-launch') {
-    const agentId = requireEnv('PIPELINE_AGENT_ID');
-    const nonce = requireEnv('PIPELINE_RUN_NONCE');
-    const stage = requireEnv('PIPELINE_STAGE');
+    const agentId = requireEnv('PIPELINE_AGENT_ID', env);
+    const nonce = requireEnv('PIPELINE_RUN_NONCE', env);
+    const stage = requireEnv('PIPELINE_STAGE', env);
     const config = loadConfig();
+    await assertRunIdentity(api, token, config, agentId);
     await awaitLaunchConfirmation({
       api,
       token,
@@ -155,11 +164,17 @@ async function main() {
     return;
   }
 
-  const agentId = requireEnv('PIPELINE_AGENT_ID');
-  const nonce = requireEnv('PIPELINE_RUN_NONCE');
+  const kinds = { spec: ['up'], review: ['up', 'down'], done: ['complete', 'handoff'] };
+  if (cmd !== 'edit' && !kinds[cmd]?.includes(sub)) {
+    throw new Error(`unknown command: ${cmd} ${sub || ''}`.trim());
+  }
+  const agentId = requireEnv('PIPELINE_AGENT_ID', env);
+  const nonce = requireEnv('PIPELINE_RUN_NONCE', env);
+  const config = loadConfig();
+  await assertRunIdentity(api, token, config, agentId);
+  await ensureLaunchConfirmed(api, token, config, env);
 
   if (cmd === 'edit') {
-    await ensureLaunchConfirmed(api, token);
     const from = flag('from');
     const file = flag('file');
     if (!from || !file) throw new Error('edit requires --from <hash> and --file <path>');
@@ -173,16 +188,10 @@ async function main() {
     return;
   }
 
-  const kinds = { spec: ['up'], review: ['up', 'down'], done: ['complete', 'handoff'] };
-  if (!kinds[cmd]?.includes(sub)) throw new Error(`unknown command: ${cmd} ${sub || ''}`.trim());
   if (cmd === 'done') {
-    if (isVersionedDoorbellRun()) {
-      await ensureLaunchConfirmed(api, token);
-    }
     await api.comment(token, buildDoneComment({ agentId, nonce, value: sub }));
     return;
   }
-  await ensureLaunchConfirmed(api, token);
   const hash = flag('hash');
   if (!hash) throw new Error('--hash is required');
   if (bodySha(await api.body(token)) !== hash) throw new Error('body changed since you read it; run read again');
@@ -197,6 +206,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+  main,
   buildVerdictComment,
   buildClaimComment,
   buildDoneComment,
