@@ -74,6 +74,28 @@ function latestOnHeadBlocksCarryForward(review) {
   return state === 'CHANGES_REQUESTED' || state === 'DISMISSED';
 }
 
+const NON_SUBSTANTIVE_REVIEW_STATES = new Set(['COMMENTED', 'PENDING']);
+
+/** Newest owner review that is not a comment-only / pending placeholder (any commit on the PR). */
+function ownersLatestSubstantiveReview(reviews, ownerLogin, botLogin) {
+  const list = [...(reviews || [])].sort((a, b) => Number(b.id) - Number(a.id));
+  for (const r of list) {
+    const login = r.user && r.user.login;
+    if (login !== ownerLogin || login === botLogin) continue;
+    const state = String(r.state).toUpperCase();
+    if (NON_SUBSTANTIVE_REVIEW_STATES.has(state)) continue;
+    return r;
+  }
+  return null;
+}
+
+/** Carry-forward allowed only when the candidate approval is still the owner's latest substantive review. */
+function carryForwardCandidateStillAuthoritative(reviews, candidate, ownerLogin, botLogin) {
+  if (!candidate) return false;
+  const latest = ownersLatestSubstantiveReview(reviews, ownerLogin, botLogin);
+  return latest != null && Number(latest.id) === Number(candidate.id);
+}
+
 /**
  * Resolves owner scope ack on the current head, or carry-forward from a pre-rebase approval.
  * @param {object} client  execute_plan_github client (compare + blob SHAs)
@@ -91,6 +113,7 @@ async function resolveOwnerScopeAckReview(client, reviews, opts) {
 
     const candidate = findCarryForwardApprovedReview(reviews, login, opts);
     if (!candidate) continue;
+    if (!carryForwardCandidateStillAuthoritative(reviews, candidate, login, opts.botLogin)) continue;
 
     const carry = await canCarryForwardScopeAck(client, {
       baseRef: opts.baseRef,
@@ -110,4 +133,6 @@ module.exports = {
   latestReviewsByOwnerOnHead,
   findCarryForwardApprovedReview,
   latestOnHeadBlocksCarryForward,
+  ownersLatestSubstantiveReview,
+  carryForwardCandidateStillAuthoritative,
 };

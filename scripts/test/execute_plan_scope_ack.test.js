@@ -127,3 +127,16 @@ test('resolveOwnerScopeAckReview denies carry-forward when current head review i
   ];
   assert.equal(await resolveOwnerScopeAckReview(carryClient(), reviews, carryOpts), null);
 });
+
+test('resolveOwnerScopeAckReview denies carry-forward after CHANGES_REQUESTED on intermediate head', async () => {
+  const H0 = '3'.repeat(40);
+  const reviews = [
+    { id: 1, state: 'APPROVED', commit_id: H0, user: { login: 'KanopeeKa' } },
+    { id: 2, state: 'CHANGES_REQUESTED', commit_id: H1, user: { login: 'KanopeeKa' } },
+  ];
+  const client = carryClient({
+    [`${MAIN_TIP}...${H0}`]: { merge_base_commit: { sha: MERGE }, files: [{ filename: FORBIDDEN }] },
+    [`shas:${H0}`]: { [FORBIDDEN]: 'blob-same' },
+  });
+  assert.equal(await resolveOwnerScopeAckReview(client, reviews, carryOpts), null);
+});
