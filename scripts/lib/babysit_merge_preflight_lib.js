@@ -28,6 +28,8 @@ function isBaseHot(iso, nowMs, hotMinutes = DEFAULT_BASE_HOT_MINUTES) {
   return nowMs - pushedMs < hotMinutes * 60 * 1000;
 }
 
+const { rollupIgnoringSupersededCancelled } = require('./babysit_merge_rollup_lib.js');
+
 const GREEN_CHECK_OUTCOMES = new Set(['SUCCESS', 'SKIPPED', 'NEUTRAL']);
 const IN_PROGRESS_CHECK_STATUS = new Set([
   'PENDING',
@@ -63,10 +65,11 @@ function isCheckRollupItemGreen(check) {
  * @param {{ state?: string, status?: string, conclusion?: string|null }[]|null|undefined} statusCheckRollup
  */
 function isPrCiGreen(statusCheckRollup) {
-  if (!Array.isArray(statusCheckRollup) || statusCheckRollup.length === 0) {
+  const rollup = rollupIgnoringSupersededCancelled(statusCheckRollup);
+  if (rollup.length === 0) {
     return false;
   }
-  return statusCheckRollup.every((check) => isCheckRollupItemGreen(check));
+  return rollup.every((check) => isCheckRollupItemGreen(check));
 }
 
 const {

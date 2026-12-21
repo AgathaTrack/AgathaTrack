@@ -99,6 +99,20 @@ assert.equal(
   ]).state,
   'green',
 );
+assert.equal(
+  summarizeCiRollup([
+    { name: 'delivery', status: 'COMPLETED', conclusion: 'CANCELLED' },
+    { name: 'delivery', status: 'COMPLETED', conclusion: 'SUCCESS' },
+    { name: 'ci-gate / CI passed', status: 'COMPLETED', conclusion: 'SUCCESS' },
+  ]).state,
+  'green',
+  'superseded cancelled delivery does not keep --ci-state red',
+);
+assert.equal(
+  summarizeCiRollup([{ name: 'ci-gate / CI passed', status: 'COMPLETED', conclusion: 'CANCELLED' }]).state,
+  'red',
+  'lone cancelled gate fails summarizeCiRollup',
+);
 
 // GH-04b: merge-time recheck. Every check must pass; a closed PR is obsolete, a moved head is superseded.
 {

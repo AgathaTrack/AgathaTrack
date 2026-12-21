@@ -56,6 +56,27 @@ assert.equal(
   isCheckRollupItemGreen({ status: 'COMPLETED', conclusion: 'FAILURE' }),
   false,
 );
+assert.equal(
+  isCheckRollupItemGreen({ status: 'COMPLETED', conclusion: 'CANCELLED' }),
+  false,
+  'lone cancelled conclusion is not green',
+);
+assert.equal(
+  isPrCiGreen([
+    { name: 'delivery', status: 'COMPLETED', conclusion: 'CANCELLED' },
+    { name: 'delivery', status: 'COMPLETED', conclusion: 'SUCCESS' },
+    { name: 'ci-gate / CI passed', status: 'COMPLETED', conclusion: 'SUCCESS' },
+  ]),
+  true,
+  'cancelled run ignored when the same check name also succeeded',
+);
+assert.equal(
+  isPrCiGreen([
+    { name: 'ci-gate / CI passed', status: 'COMPLETED', conclusion: 'CANCELLED' },
+  ]),
+  false,
+  'lone cancelled required gate stays red',
+);
 
 assert.equal(
   isBaseHot('2026-09-22T11:55:00.000Z', NOW, 10),
