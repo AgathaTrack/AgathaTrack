@@ -2,6 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { applyOwnerAssigneeOverride, loadConfig } = require('./issue_pipeline_v2_config');
 const { buildEvalInput } = require('./pipeline_delivery_guard');
 const { evaluateDeliveryEligibility, EXIT } = require('./lib/pipeline_delivery_eligibility');
 const { classifyMergeCloseoutEligibility } = require('./lib/pipeline_delivery_closeout_evidence');
@@ -67,6 +68,38 @@ test('buildEvalInput passes configured ownerAssignee into closeout eligibility (
   const decision = evaluateDeliveryEligibility(input);
   assert.equal(decision.allowed, true);
   assert.equal(decision.exitCode, EXIT.allowed);
+});
+
+test('buildEvalInput uses AGENT_ASSIGNEE override via loadContext config path (#3134)', () => {
+  const mergedAt = '2026-12-14T20:22:00Z';
+  const flags = { operation: 'closeout', role: 'delivery-worker' };
+  const prev = process.env.AGENT_ASSIGNEE;
+  process.env.AGENT_ASSIGNEE = 'EnvOwnerLogin';
+  try {
+    const config = applyOwnerAssigneeOverride(loadConfig(), process.env.AGENT_ASSIGNEE);
+    const input = buildEvalInput(
+      {
+        issueNumber: 3134,
+        facts: { stage: 'In Main', labels: [], blocked: '', manualOnly: false },
+        comments: [],
+        config,
+        auth: {
+          authoritativeMode: 'on',
+          authoritativeModeReadable: true,
+          scopeLabel: '',
+          scopeReadable: true,
+        },
+        caller: {},
+        pull: { number: 1, merged_at: mergedAt, body: 'Refs #3134', title: 'Fix' },
+        mergedAt,
+      },
+      flags,
+    );
+    assert.equal(input.ownerAssignee, 'EnvOwnerLogin');
+  } finally {
+    if (prev === undefined) delete process.env.AGENT_ASSIGNEE;
+    else process.env.AGENT_ASSIGNEE = prev;
+  }
 });
 
 test('buildEvalInput without ownerAssignee leaves ship-issue owner adoption ineligible', () => {
