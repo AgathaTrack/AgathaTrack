@@ -222,10 +222,10 @@ async function removeBusyLabel({ token, repository, issueNumber, fetchImpl = fet
   if (!res.ok && res.status !== 404) throw new Error(`remove busy on #${issueNumber} failed: HTTP ${res.status}`);
 }
 
-function buildReleaseBusyComment({ number, graceMin }) {
+function buildReleaseBusyComment({ number }) {
   return [
     WATCHDOG_MARKER,
-    `Watchdog: removed \`busy\` on #${number} after a babysit launch was acknowledged more than ${graceMin} min ago with no live pipeline activity.`,
+    `Watchdog: removed \`busy\` on #${number} after the pipeline babysit busy-release grace period with no live pipeline activity.`,
     'If delivery should continue, resume manually or let the engine tick pick the issue up.',
     '',
     '---',
@@ -314,7 +314,7 @@ async function main(argv = process.argv.slice(2), env = process.env) {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          body: buildReleaseBusyComment({ number: candidate.number, graceMin }),
+          body: buildReleaseBusyComment({ number: candidate.number }),
         }),
       });
       if (!res.ok) throw new Error(`comment on #${candidate.number} failed: HTTP ${res.status}`);
