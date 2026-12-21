@@ -11,14 +11,23 @@ import { describe, expect, it } from '@jest/globals';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
 function pgEnv(database, extra = {}) {
+  const PGUSER = process.env.PGUSER || 'user';
+  const PGPASSWORD = process.env.PGPASSWORD || 'password';
+  const PGHOST = process.env.PGHOST || 'localhost';
+  const PGPORT = process.env.PGPORT || '5432';
+  // migrate.js prefers DATABASE_URL (inherited or from server/.env; dotenv never overrides a set
+  // variable), so pin it to the disposable database too, or migrations could hit the app database.
+  const DATABASE_URL = `postgresql://${encodeURIComponent(PGUSER)}:${encodeURIComponent(PGPASSWORD)}`
+    + `@${PGHOST}:${PGPORT}/${database}`;
   return {
     ...process.env,
     APP_ENV: 'ci',
-    PGUSER: process.env.PGUSER || 'user',
-    PGPASSWORD: process.env.PGPASSWORD || 'password',
-    PGHOST: process.env.PGHOST || 'localhost',
-    PGPORT: process.env.PGPORT || '5432',
+    PGUSER,
+    PGPASSWORD,
+    PGHOST,
+    PGPORT,
     PGDATABASE: database,
+    DATABASE_URL,
     ...extra,
   };
 }
