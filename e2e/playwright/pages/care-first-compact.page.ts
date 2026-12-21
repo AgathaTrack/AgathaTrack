@@ -78,6 +78,14 @@ export class CareFirstCompactPage {
       await refreshFlutterAccessibility(this.page);
       return;
     }
+    const selectedPet = this.page.getByRole('button', { selected: true }).filter({
+      hasText: /Poppy|Dino|Cooper|Luna|Rex|Rainbow/i,
+    });
+    if ((await selectedPet.count()) > 0) {
+      await selectedPet.first().click();
+      await refreshFlutterAccessibility(this.page);
+      return;
+    }
     const selectedTile = this.page.locator(
       '[flt-semantics-identifier="unified_pet_tile"][aria-selected="true"]',
     );
