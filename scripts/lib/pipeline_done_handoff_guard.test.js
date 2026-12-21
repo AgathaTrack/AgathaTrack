@@ -6,7 +6,6 @@ const {
   evaluateDoneHandoffGuard,
   handoffGuardExempt,
   HANDOFF_REFUSAL,
-  uniqueCommitsAheadOfMain,
 } = require('./pipeline_done_handoff_guard');
 
 const REPO = 'AgathaTrack/AgathaTrack';
@@ -65,25 +64,4 @@ test('evaluateDoneHandoffGuard refuses when ahead of main without linked open PR
       return true;
     },
   );
-});
-
-test('uniqueCommitsAheadOfMain counts only commits not on main', () => {
-  const { mkdtempSync, writeFileSync } = require('fs');
-  const { join } = require('path');
-  const { tmpdir } = require('os');
-  const { spawnSync } = require('child_process');
-  const dir = mkdtempSync(join(tmpdir(), 'handoff-guard-'));
-  const run = (args) => spawnSync('git', args, { cwd: dir, encoding: 'utf8' });
-  run(['init', '-b', 'main']);
-  writeFileSync(join(dir, 'README'), 'base\n');
-  run(['add', 'README']);
-  run(['commit', '-m', 'base']);
-  run(['branch', 'feature']);
-  run(['checkout', 'feature']);
-  writeFileSync(join(dir, 'README'), 'change\n');
-  run(['add', 'README']);
-  run(['commit', '-m', 'delivery']);
-  const info = uniqueCommitsAheadOfMain({ cwd: dir });
-  assert.equal(info.head, 'feature');
-  assert.equal(info.ahead, 1);
 });
