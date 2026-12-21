@@ -553,7 +553,7 @@ Each child issue's spec cites these IDs before delivery. Only the owning child's
 |-------|--------------|-----------------|
 | #3020 HF-1 inbox authority | R-031, R-032, R-034 (inbox path) | CIM-16 – CIM-19 |
 | #3021 HF-2 eligibility | R-029, R-030 (Live) | CIM-14, CIM-15 |
-| #3023 01B context and eligibility | R-035, R-036 | CIM-23 – CIM-25, CIM-42, CIM-43 |
+| #3023 01B context and eligibility | R-035, R-036 | CIM-23 – CIM-25, CIM-42 – CIM-44 |
 | #3024 01C reconciliation foundation | R-033 (`ensureFresh`), R-037, R-038 | CIM-21, CIM-26, CIM-27 |
 | #3025 01D authority and personal feedback | R-034, R-039, R-040 | CIM-22, CIM-28, CIM-29 |
 | #3026 01E acceptance and rhythm lifecycle | R-041, R-042, R-043 | CIM-30 – CIM-33 |
