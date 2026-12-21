@@ -159,6 +159,26 @@ test('claude status maps workflow conclusion', async () => {
   assert.equal(await countActiveClaudeRuns({ owner: 'o', repo: 'r', deps: { restFn } }), 1);
 });
 
+test('claude status paginates workflow runs when the target is not on the first page', async () => {
+  const target = { name: 'pipeline-claude-deep', status: 'completed', conclusion: 'success' };
+  const filler = { name: 'pipeline-claude-other', status: 'completed', conclusion: 'success' };
+  let page = 0;
+  const restFn = async (method, path) => {
+    if (!path.includes('/runs?')) {
+      return {};
+    }
+    page += 1;
+    if (page === 1) {
+      return { workflow_runs: Array.from({ length: 100 }, () => filler) };
+    }
+    return { workflow_runs: [target] };
+  };
+  assert.equal(
+    await status({ runId: 'claude:deep', owner: 'o', repo: 'r', deps: { restFn } }),
+    'finished',
+  );
+});
+
 test('claude status: missing run after ack window reads failed, not running forever', async () => {
   const restFn = async () => ({ workflow_runs: [] });
   const sinceMs = Date.now() - 60 * 60 * 1000;

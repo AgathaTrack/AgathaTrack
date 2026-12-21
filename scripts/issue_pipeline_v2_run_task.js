@@ -117,7 +117,7 @@ function buildRunTask({
     }
   }
 
-  if (purpose === 'delivery' || purpose === 'resume' || purpose === 'babysit') {
+  if (!actionsOneShot && (purpose === 'delivery' || purpose === 'resume' || purpose === 'babysit')) {
     task += '\n\n' + fillPrompt(CLOSEOUT_PROMPT, { number, mergeSha: '<your merged PR squash SHA>', prNumbers: '<merged PR>' })
       .replace('Do not open a new PR, edit the issue, or run finish-work.', 'After merge, leave the issue checklist for the engine.');
   }

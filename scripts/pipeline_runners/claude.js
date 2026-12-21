@@ -83,19 +83,30 @@ async function launch({
   return { runId: `claude:${runRef}`, agentUrl: null };
 }
 
-async function listWorkflowRuns({ owner, repo, deps, sinceMs }) {
+async function listWorkflowRuns({ owner, repo, deps, page = 1 }) {
   const token = deps.dispatchToken || process.env.GH_PROJECTS_PAT;
   const restFn = deps.restFn || rest;
-  const created =
-    sinceMs != null && Number.isFinite(sinceMs)
-      ? `&created=>=${encodeURIComponent(new Date(sinceMs).toISOString())}`
-      : '';
   const payload = await restFn(
     'GET',
-    enc(owner, repo, `/actions/workflows/${WORKFLOW_FILE}/runs?per_page=100${created}`),
+    enc(owner, repo, `/actions/workflows/${WORKFLOW_FILE}/runs?per_page=100&page=${page}`),
     token,
   );
   return payload?.workflow_runs || [];
+}
+
+async function findWorkflowRunByRef({ owner, repo, deps, runRef }) {
+  const expectedName = `pipeline-claude-${runRef}`;
+  for (let page = 1; page <= 10; page += 1) {
+    const runs = await listWorkflowRuns({ owner, repo, deps, page });
+    const hit = runs.find((run) => run.name === expectedName || run.display_title === expectedName);
+    if (hit) {
+      return hit;
+    }
+    if (runs.length < 100) {
+      break;
+    }
+  }
+  return null;
 }
 
 async function countActiveClaudeRuns({ owner, repo, deps }) {
@@ -112,9 +123,7 @@ async function status({ runId, owner, repo, deps = {}, sinceMs } = {}) {
   if (!runRef) {
     return 'running';
   }
-  const runs = await listWorkflowRuns({ owner, repo, deps, sinceMs });
-  const expectedName = `pipeline-claude-${runRef}`;
-  let hit = runs.find((run) => run.name === expectedName || run.display_title === expectedName);
+  let hit = await findWorkflowRunByRef({ owner, repo, deps, runRef });
   if (!hit && /^\d+$/.test(runRef)) {
     const byId = await (deps.restFn || rest)(
       'GET',
