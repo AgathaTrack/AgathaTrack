@@ -17,7 +17,10 @@
  * scripts/ci/lcov-merge.mjs (no apt lcov).
  *
  * Usage (from flutter_app/): node ../scripts/ci/flutter-shard-runner.mjs <shard>
- * Env: FLUTTER_TEST_CONCURRENCY (default min(4, cpus)), FLUTTER_SHARD_BATCH_SIZE (24),
+ * Env: FLUTTER_SHARD_COVERAGE (1; 0 = no coverage, for local pre-push where no coverage gate runs:
+ *      per-file roots then run batched too, since their isolation exists for coverage crashes),
+ *      FLUTTER_TEST_CONCURRENCY (default min(4, cpus)), FLUTTER_SHARD_BATCH_SIZE (24; with no
+ *      coverage the default is one batch per shard),
  *      FLUTTER_SHARD_STALL_SEC (90), FLUTTER_SHARD_BATCH_TIMEOUT_SEC (900),
  *      FLUTTER_SHARD_FILE_TIMEOUT_SEC (300), FLUTTER_BIN (flutter)
  */
@@ -194,8 +197,9 @@ async function main(argv) {
     return 1;
   }
 
+  const coverage = process.env.FLUTTER_SHARD_COVERAGE !== '0';
   const concurrency = envInt('FLUTTER_TEST_CONCURRENCY', Math.min(4, os.cpus().length || 1));
-  const batchSize = envInt('FLUTTER_SHARD_BATCH_SIZE', 24);
+  const batchSize = envInt('FLUTTER_SHARD_BATCH_SIZE', coverage ? 24 : runnable.length);
   const stallSec = envInt('FLUTTER_SHARD_STALL_SEC', 90);
   const batchTimeout = envInt('FLUTTER_SHARD_BATCH_TIMEOUT_SEC', 900);
   const fileTimeout = envInt('FLUTTER_SHARD_FILE_TIMEOUT_SEC', 300);
@@ -207,10 +211,14 @@ async function main(argv) {
   const lcovParts = [];
   const failures = [];
   const recovered = [];
-  const { batches, perFile } = planRun(runnable, manifest.perFileRoots, batchSize);
+  const { batches, perFile } = planRun(runnable, coverage ? manifest.perFileRoots : [], batchSize);
   console.log(
-    `Shard ${shard}: ${runnable.length} files — ${batches.length} batch(es) at concurrency ${concurrency}, ${perFile.length} per-file (skipped ${skipped.length} tagged)`,
+    `Shard ${shard}: ${runnable.length} files — ${batches.length} batch(es) at concurrency ${concurrency}, ${perFile.length} per-file (skipped ${skipped.length} tagged)${coverage ? '' : ', coverage off'}`,
   );
+  /** `--coverage` flags for one run, or none when coverage is off. */
+  const coverageArgs = (lcovFile) => (coverage ? ['--coverage', `--coverage-path=${lcovFile}`] : []);
+  /** A run completed: with coverage, its lcov file exists; without, a clean exit is the proof. */
+  const completed = (lcovFile) => !coverage || fs.existsSync(lcovFile);
 
   let isolatedCount = 0;
   /** Run one file in its own process; returns true when it passed. */
@@ -224,8 +232,7 @@ async function main(argv) {
         'test',
         file,
         '--concurrency=1',
-        '--coverage',
-        `--coverage-path=${fileLcov}`,
+        ...coverageArgs(fileLcov),
         '--exclude-tags=integration',
         `--file-reporter=json:${fileReport}`,
       ],
@@ -252,25 +259,24 @@ async function main(argv) {
         'test',
         ...files,
         `--concurrency=${concurrency}`,
-        '--coverage',
-        `--coverage-path=${lcovPath}`,
+        ...coverageArgs(lcovPath),
         '--exclude-tags=integration',
         `--file-reporter=json:${reportPath}`,
       ],
       { reportPath, stallSec, timeoutSec: batchTimeout },
     );
     console.log('::endgroup::');
-    if (result.code === 0 && !result.killed && fs.existsSync(lcovPath)) {
-      lcovParts.push(lcovPath);
+    if (result.code === 0 && !result.killed && completed(lcovPath)) {
+      if (coverage) lcovParts.push(lcovPath);
       continue;
     }
     const report = parseReport(fs.existsSync(reportPath) ? fs.readFileSync(reportPath, 'utf8') : '');
     let rerun;
-    if (result.killed || !fs.existsSync(lcovPath)) {
+    if (result.killed || !completed(lcovPath)) {
       console.log(`::warning::Batch ${i + 1} did not complete (${result.killed || 'no coverage'}) — re-running all ${files.length} files in isolation`);
       rerun = files;
     } else {
-      lcovParts.push(lcovPath);
+      if (coverage) lcovParts.push(lcovPath);
       rerun = unprovenFiles(files, report);
       console.log(`Batch ${i + 1} failed — re-running ${rerun.length} non-passing file(s) in isolation`);
     }
@@ -285,7 +291,9 @@ async function main(argv) {
   }
 
   const merged = mergeLcovFiles(lcovParts);
-  if (merged.size > 0) {
+  if (!coverage) {
+    console.log(`Coverage off for shard ${shard} (FLUTTER_SHARD_COVERAGE=0)`);
+  } else if (merged.size > 0) {
     const text = formatLcov(merged);
     fs.writeFileSync(path.join(covDir, 'lcov.info'), text);
     fs.writeFileSync(path.join(covDir, `lcov.${shard}.info`), text);
@@ -297,7 +305,7 @@ async function main(argv) {
   const summary = [
     `### Flutter shard \`${shard}\``,
     '',
-    `- files: ${runnable.length} (${batches.length} batch(es) at concurrency ${concurrency}, ${perFile.length} per-file; ${skipped.length} skipped by tag)`,
+    `- files: ${runnable.length} (${batches.length} batch(es) at concurrency ${concurrency}, ${perFile.length} per-file; ${skipped.length} skipped by tag${coverage ? '' : '; coverage off'})`,
     `- passed after isolated re-run: ${recovered.length}${recovered.length ? ` — ${recovered.map((f) => `\`${f}\``).join(', ')}` : ''}`,
     `- failed: ${failures.length}${failures.length ? ` — ${failures.map((f) => `\`${f}\``).join(', ')}` : ''}`,
     '',

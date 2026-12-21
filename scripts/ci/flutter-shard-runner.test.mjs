@@ -1,4 +1,9 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import { chunk, parseReport, planRun, toRelative, unprovenFiles } from './flutter-shard-runner.mjs';
@@ -52,4 +57,39 @@ test('planRun runs per-file roots alone and batches the rest', () => {
     batches: [['test/core/a_test.dart', 'test/features/sharing/c_test.dart']],
   });
   assert.deepEqual(planRun(['test/core/a_test.dart'], [], 10), { perFile: [], batches: [['test/core/a_test.dart']] });
+});
+
+// End to end on the real manifest, with a stand-in `flutter` that records its arguments.
+
+const RUNNER = path.join(path.dirname(fileURLToPath(import.meta.url)), 'flutter-shard-runner.mjs');
+
+function runShard(shard, env) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shard-runner-'));
+  const log = path.join(dir, 'calls.log');
+  const fake = path.join(dir, 'flutter');
+  // Logs one line per call; writes the --coverage-path file when asked, as flutter does.
+  fs.writeFileSync(
+    fake,
+    `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >> "${log}"\nfor a in "$@"; do case "$a" in --coverage-path=*) printf 'SF:lib/a.dart\\nDA:1,1\\nend_of_record\\n' > "\${a#--coverage-path=}" ;; esac; done\nexit 0\n`,
+    { mode: 0o755 },
+  );
+  const res = spawnSync('node', [RUNNER, shard], { env: { ...process.env, FLUTTER_BIN: fake, ...env }, encoding: 'utf8' });
+  const calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : [];
+  return { status: res.status, stdout: res.stdout, calls };
+}
+
+test('coverage off: one batch per shard, no --coverage, per-file roots batched', () => {
+  const r = runShard('auth', { FLUTTER_SHARD_COVERAGE: '0' });
+  assert.equal(r.status, 0, r.stdout);
+  assert.equal(r.calls.length, 1, 'auth (a per-file root) runs as a single batch');
+  assert.doesNotMatch(r.calls[0], /--coverage/);
+  assert.match(r.stdout, /coverage off/);
+});
+
+test('coverage on (CI default): auth files run one per process with --coverage', () => {
+  const r = runShard('auth', {});
+  assert.equal(r.status, 0, r.stdout);
+  assert.ok(r.calls.length > 1, 'per-file isolation kept');
+  assert.ok(r.calls.every((c) => c.includes('--coverage')));
+  assert.match(r.stdout, /Wrote coverage\/lcov\.auth\.info/);
 });
