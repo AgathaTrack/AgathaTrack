@@ -31,7 +31,7 @@ const { evaluateSecondaryGate } = require('./lib/secondary_review_eval');
 const {
   isSecondaryReviewHeadReady,
   mergeCommitStatusesIntoRollup,
-} = require('./lib/babysit_merge_preflight_lib');
+} = require('./lib/babysit_merge_ruleset_ci_lib');
 const {
   assessSecondaryActuatorLifecycle,
   SECONDARY_PHASE,

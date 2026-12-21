@@ -16,7 +16,7 @@ const { evaluateSecondaryRequirement } = require('./lib/secondary_review_require
 const {
   isSecondaryReviewHeadReady,
   mergeCommitStatusesIntoRollup,
-} = require('./lib/babysit_merge_preflight_lib');
+} = require('./lib/babysit_merge_ruleset_ci_lib');
 const {
   STATES,
   buildStateCommentBody,

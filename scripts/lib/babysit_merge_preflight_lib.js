@@ -69,56 +69,11 @@ function isPrCiGreen(statusCheckRollup) {
   return statusCheckRollup.every((check) => isCheckRollupItemGreen(check));
 }
 
-/** Matches GitHub ruleset required contexts for `main` (non-blocking workflow checks excluded). */
-const RULESET_REQUIRED_CHECK_PATTERNS = [
-  /^(?:ci-gate \/ )?CI passed$/,
-  /^execute-plan-scope$/,
-  /^Analyze JavaScript$/,
-];
-
-function commitStatusToRollupItem(status) {
-  const state = String(status?.state || '').toLowerCase();
-  let conclusion = 'FAILURE';
-  if (state === 'success' || state === 'neutral') conclusion = 'SUCCESS';
-  if (state === 'pending') conclusion = 'NONE';
-  return {
-    name: status.context,
-    status: state === 'pending' ? 'IN_PROGRESS' : 'COMPLETED',
-    conclusion,
-  };
-}
-
-/** GraphQL rollup omits commit statuses (for example `execute-plan-scope`); merge before gate checks. */
-function mergeCommitStatusesIntoRollup(statusCheckRollup, commitStatuses) {
-  const merged = [...(statusCheckRollup || [])].filter((c) => c && c.name);
-  const names = new Set(merged.map((c) => c.name));
-  for (const status of commitStatuses || []) {
-    if (!status?.context || names.has(status.context)) continue;
-    merged.push(commitStatusToRollupItem(status));
-    names.add(status.context);
-  }
-  return merged;
-}
-
-function isRulesetMergeCiGreen(statusCheckRollup) {
-  if (!Array.isArray(statusCheckRollup) || statusCheckRollup.length === 0) {
-    return false;
-  }
-  for (const pattern of RULESET_REQUIRED_CHECK_PATTERNS) {
-    const match = statusCheckRollup.find((check) => pattern.test(check.name || ''));
-    if (!match || !isCheckRollupItemGreen(match)) {
-      return false;
-    }
-  }
-  return true;
-}
-
-function isSecondaryReviewHeadReady(pr, headSha) {
-  const checks = pr?.statusCheckRollup;
-  return typeof headSha === 'string' && headSha.length > 0
-    && pr?.headRefOid === headSha
-    && isRulesetMergeCiGreen(checks);
-}
+const {
+  isSecondaryReviewHeadReady,
+  isRulesetMergeCiGreen,
+  mergeCommitStatusesIntoRollup,
+} = require('./babysit_merge_ruleset_ci_lib');
 
 /**
  * @param {object[]} openPrs

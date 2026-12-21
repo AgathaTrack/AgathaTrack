@@ -14,7 +14,7 @@ const {
   CLAUDE_ATTESTATION_AUTHOR,
 } = require('./lib/secondary_review_claude_lib');
 const { CODEX_BOT_LOGIN } = require('./lib/codex_review_adapter');
-const { isSecondaryReviewHeadReady } = require('./lib/babysit_merge_preflight_lib');
+const { isSecondaryReviewHeadReady } = require('./lib/babysit_merge_ruleset_ci_lib');
 const { buildStateMarker, STATES } = require('./lib/secondary_review_request_lib');
 
 const fixtureDir = path.join(__dirname, 'fixtures/secondary_review/pr-2994');
