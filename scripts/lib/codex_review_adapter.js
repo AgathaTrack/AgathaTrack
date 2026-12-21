@@ -9,6 +9,9 @@ const STATUS_MARKER = '<!-- codex-pull-request-review-summary -->';
 const STATE_PREFIX = '<!-- codex-review-state:v1 ';
 const RECEIPT_MARKER = '<!-- codex-review-receipt:v1 -->';
 const SHA40 = /^[0-9a-f]{40}$/i;
+/** Live zero-findings receipt names the reviewed commit abbreviated (`**Reviewed commit:** `718c3c9b11``). */
+const RECEIPT_COMMIT_LINE = /\*\*Reviewed commit:\*\*\s*`([0-9a-f]{7,40})`/i;
+const MIN_ABBREVIATED_SHA = 7;
 
 /** When true, allow status-only completed reviews without receipts (requires live contract verification). */
 const ENABLE_STATUS_ONLY_CLEAN_COVERAGE = false;
@@ -97,6 +100,22 @@ function parseCodexReceiptReview(review) {
 }
 
 /**
+ * Live Codex posts a clean (zero-findings) result as an issue comment, not a pull review: receipt marker plus an
+ * abbreviated reviewed commit. Contract captured on PR #3145 (scripts/fixtures/secondary_review/pr-3145).
+ * @param {object} issueComment REST issue comment
+ */
+function parseCodexReceiptComment(issueComment) {
+  const login = issueComment?.user?.login;
+  if (!isCodexBotLogin(login)) return { state: 'unknown', reason: 'author' };
+  if (issueComment.user?.type !== 'Bot') return { state: 'unknown', reason: 'not_bot_type' };
+  const body = issueComment.body || '';
+  if (!body.includes(RECEIPT_MARKER)) return { state: 'unknown', reason: 'no_receipt' };
+  const match = RECEIPT_COMMIT_LINE.exec(body);
+  if (!match || match[1].length < MIN_ABBREVIATED_SHA) return { state: 'unknown', reason: 'bad_reviewed_commit' };
+  return { state: 'receipt_comment', commitPrefix: match[1].toLowerCase() };
+}
+
+/**
  * @param {object[]} statusComments parsed status comments (newest last)
  * @param {string} head lowercase sha
  */
@@ -152,6 +171,9 @@ function assessCodexCoverage({ headSha, reviews = [], issueComments = [] }) {
     .map(parseCodexStatusComment)
     .filter((s) => s.state === 'parsed');
 
+  const commentReceiptForHead = issueComments
+    .map(parseCodexReceiptComment)
+    .find((r) => r.state === 'receipt_comment' && head.startsWith(r.commitPrefix));
   const receiptForHead = receipts.find((r) => r.commitSha === head);
   if (receiptForHead) {
     const status = latestStatusForSha(statusComments, head);
@@ -166,6 +188,21 @@ function assessCodexCoverage({ headSha, reviews = [], issueComments = [] }) {
   }
 
   const latestStatus = latestStatusForSha(statusComments, head);
+  if (commentReceiptForHead) {
+    const reconciled = reconcileReceiptWithStatus({ commitSha: head }, latestStatus);
+    // A comment receipt only ever carries a clean result; findings arrive as pull reviews, so a status that
+    // reports findings next to it is inconsistent and must not count as coverage.
+    if (reconciled.covered && (latestStatus.hasAnyFindings || latestStatus.hasUnresolvedFindings)) {
+      return { covered: false, stale: false, blocked: true, reason: 'comment_receipt_status_findings', reviewSha: head };
+    }
+    return {
+      covered: reconciled.covered,
+      stale: false,
+      blocked: reconciled.blocked,
+      reason: reconciled.covered ? 'receipt_comment_clean' : reconciled.reason,
+      reviewSha: head,
+    };
+  }
   if (
     ENABLE_STATUS_ONLY_CLEAN_COVERAGE
     && latestStatus
@@ -197,6 +234,7 @@ module.exports = {
   isCodexBotLogin,
   parseCodexStatusComment,
   parseCodexReceiptReview,
+  parseCodexReceiptComment,
   assessCodexCoverage,
   reconcileReceiptWithStatus,
   latestStatusForSha,
