@@ -19,7 +19,8 @@ function isHumanHold(blocked) {
 }
 
 /**
- * Load issue REST payload plus org Stage / Blocked / labels for workflow gates.
+ * Load issue REST payload and parse Stage / Blocked / Attempts from `issue_field_values`
+ * by name (bot token path; no org issue-fields definition fetch). Includes labels for gates.
  */
 async function loadIssueWorkflowFacts({
   client,
