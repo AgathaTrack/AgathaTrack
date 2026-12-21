@@ -4,6 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 
 import { ALLOWLIST, CI_REACHED } from '../ci/script-test-reachability.mjs';
+import { GOVERNANCE_GATE_REGISTRY } from '../ci/governance-blocking-steps.mjs';
 import {
   PIPELINE_TEST_GLOBS,
   REPO_ROOT,
@@ -11,25 +12,28 @@ import {
   segmentGlobToRegExp,
 } from '../ci/pipeline-test-manifest.mjs';
 
+const SCRIPT_TEST_SUFFIXES = ['.test.js', '.test.mjs', '.test.sh'];
+
 const WORKFLOWS_DIR = path.join(REPO_ROOT, '.github', 'workflows');
 const PREPUSH_CHANGED = path.join(REPO_ROOT, 'scripts', 'pre-push-changed.sh');
 // The governance list pre-push-changed.sh runs lives in this shared library.
 const PREPUSH_GOVERNANCE = path.join(REPO_ROOT, 'scripts', 'lib', 'prepush-governance.sh');
 
-/** Every `.test.js` under scripts/ (recursive) and directly under .github/scripts/. */
+/** Every `.test.js` / `.test.mjs` / `.test.sh` under scripts/ (recursive) and directly under .github/scripts/. */
 function discoverScriptTests() {
   const found = [];
+  const isTestFile = (name) => SCRIPT_TEST_SUFFIXES.some((suf) => name.endsWith(suf));
   const walk = (dirRel) => {
     for (const entry of fs.readdirSync(path.join(REPO_ROOT, dirRel), { withFileTypes: true })) {
       if (entry.name === 'node_modules') continue;
       const rel = `${dirRel}/${entry.name}`;
       if (entry.isDirectory()) walk(rel);
-      else if (entry.isFile() && entry.name.endsWith('.test.js')) found.push(rel);
+      else if (entry.isFile() && isTestFile(entry.name)) found.push(rel);
     }
   };
   walk('scripts');
   for (const entry of fs.readdirSync(path.join(REPO_ROOT, '.github', 'scripts'), { withFileTypes: true })) {
-    if (entry.isFile() && entry.name.endsWith('.test.js')) found.push(`.github/scripts/${entry.name}`);
+    if (entry.isFile() && isTestFile(entry.name)) found.push(`.github/scripts/${entry.name}`);
   }
   return found.sort();
 }
@@ -153,3 +157,23 @@ test('CI runs the manifest runner', () => {
   const ci = fs.readFileSync(path.join(WORKFLOWS_DIR, '_reusable-test.yml'), 'utf8');
   assert.match(ci, /node scripts\/ci\/run-issue-pipeline-v2-tests\.mjs/);
 });
+
+test('each blocking governance gate command appears in CI workflow run steps', () => {
+  const wfText = runCommandText(fs.readFileSync(path.join(WORKFLOWS_DIR, '_reusable-test.yml'), 'utf8'));
+  const problems = [];
+  for (const gate of GOVERNANCE_GATE_REGISTRY) {
+    if (!gate.blocking || !gate.ci || gate.ci.workflow !== '.github/workflows/_reusable-test.yml') continue;
+    for (const needle of gate.ci.runIncludes) {
+      if (!wfText.includes(needle)) problems.push(`${gate.id}: missing ${needle}`);
+    }
+    if (gate.fixture) {
+      const fixPath = gate.fixture.split(/\s+/).pop();
+      const manifestTests = discoverPipelineTests();
+      if (!manifestTests.includes(fixPath) && !wfText.includes(fixPath)) {
+        problems.push(`${gate.id}: fixture not in CI (${gate.fixture})`);
+      }
+    }
+  }
+  assert.deepEqual(problems, []);
+});
+
