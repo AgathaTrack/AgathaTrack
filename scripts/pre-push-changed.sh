@@ -345,7 +345,7 @@ if prepush_pass_record "$START_SHA" "$MERGE_BASE"; then
 else
   echo "  No pass recorded (uncommitted changes, or HEAD moved during the run); re-run on the final commit"
 fi
-echo "  Merge: this gate passed on this SHA; merge also needs applicable CI green on it (docs/agent-efficiency/autonomous-pr-policy.md §Merge gates)"
+echo "  Merge gate: CI green on this SHA with ci-gate / CI passed (local pass is advisory; docs/agent-efficiency/autonomous-pr-policy.md §Merge gates)"
 
 if [[ ${#E2E_SPECS[@]} -gt 0 ]]; then
   echo "==> Playwright affected-spec replay (--e2e-specs)"

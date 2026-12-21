@@ -47,6 +47,8 @@ These gates previously ran only in local pre-push; they are registered in `gover
 
 **Local changed-files routing:** `./scripts/pre-push-changed.sh` calls `scripts/ci/run-prepush-governance.mjs`, which selects steps from `scripts/ci/prepush-routing.mjs` from the git diff. Diffs that touch only `.github/workflows/*` and `scripts/ci/*` (plus listed prepush docs) run tooling/workflow checks locally without handing off to `./scripts/pre-push.sh` or Flutter shards; unknown paths fall back to the full `prepush_governance_core` list. CI scope is unchanged (full suite on workflow edits).
 
+**Merge gate:** autonomous merge (`babysit_merge_preflight.sh --ci-state`, `summarizeCiRollup`) requires a green `ci-gate / CI passed` (or `CI passed`) on the **PR head SHA**. Local `./scripts/pre-push-changed.sh` is advisory unless `PREPUSH_MERGE_REQUIRED=1` (see `autonomous-pr-policy.md` §Merge gates).
+
 Each gate has a **fixture test** that fails on a deliberate violation (see `scripts/ci/governance-blocking-steps.mjs` → `fixture` column). `node --test scripts/ci/assert-ci-gate.test.js` asserts these steps stay **blocking** in `.github/workflows/_reusable-test.yml` and `_reusable-flutter-coverage.yml`, and that `ci-gate` still aggregates `test-suite` and `flutter-coverage`. Prepush parity: `node --test scripts/ci/prepush-parity.test.mjs`.
 
 ## Branch protection (manual human step)

@@ -61,6 +61,22 @@ function mergeCommitStatusesIntoRollup(statusCheckRollup, commitStatuses) {
   return merged;
 }
 
+const UMBRELLA_CI_PATTERN = /^(?:ci-gate \/ )?CI passed$/;
+
+function findUmbrellaCiCheck(statusCheckRollup) {
+  if (!Array.isArray(statusCheckRollup)) return null;
+  return (
+    statusCheckRollup.find((check) =>
+      UMBRELLA_CI_PATTERN.test(String(check.name || check.context || '').trim()),
+    ) || null
+  );
+}
+
+function isUmbrellaCiGreen(statusCheckRollup) {
+  const match = findUmbrellaCiCheck(statusCheckRollup);
+  return Boolean(match && isCheckRollupItemGreen(match));
+}
+
 function isRulesetMergeCiGreen(statusCheckRollup) {
   if (!Array.isArray(statusCheckRollup) || statusCheckRollup.length === 0) {
     return false;
@@ -82,6 +98,9 @@ function isSecondaryReviewHeadReady(pr, headSha) {
 }
 
 module.exports = {
+  UMBRELLA_CI_PATTERN,
+  findUmbrellaCiCheck,
+  isUmbrellaCiGreen,
   isRulesetMergeCiGreen,
   mergeCommitStatusesIntoRollup,
   isSecondaryReviewHeadReady,

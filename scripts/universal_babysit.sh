@@ -640,7 +640,7 @@ push_iteration_changes() {
 
 # Run pre-push validation
 run_prepush() {
-  echo -e "${YELLOW}Running pre-push validation...${NC}"
+  echo -e "${YELLOW}Running pre-push validation (advisory — merge gate is CI on PR head)...${NC}"
 
   # Same clean head SHA already passed: the gate input is unchanged, so do not run it twice.
   if [[ -f "$REPO_ROOT/scripts/lib/prepush-pass-stamp.sh" ]]; then
@@ -656,12 +656,15 @@ run_prepush() {
     if ./scripts/pre-push-changed.sh; then
       echo -e "  ${GREEN}pre-push-changed.sh passed${NC}"
       return 0
-    else
-      echo -e "  ${RED}pre-push-changed.sh failed${NC}"
+    fi
+    if [[ "${PREPUSH_MERGE_REQUIRED:-}" == 1 ]]; then
+      echo -e "  ${RED}pre-push-changed.sh failed (PREPUSH_MERGE_REQUIRED=1)${NC}"
       return 1
     fi
+    echo -e "  ${YELLOW}pre-push-changed.sh failed (advisory only; merge uses CI on PR head)${NC}"
+    return 0
   fi
-  
+
   echo "  pre-push-changed.sh not found, skipping"
   return 0
 }
