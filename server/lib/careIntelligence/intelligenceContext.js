@@ -4,15 +4,30 @@
  * client, so it can run inside a reconciler transaction. Never writes.
  */
 
+import { listPetVaccinationRecords } from '../pets/vaccinationRecords.js';
 import { ageMonthsAsOf } from './calendarAge.js';
 import { isPetEligibleForIntelligenceRule, ELIGIBILITY_RULE } from './eligibility.js';
+import { profileStatusFactKind, vaccinationSummaryFact } from './profileFactSemantics.js';
+
+const PET_PROFILE_SELECT = `id, species, date_of_birth, passed_away, name,
+  identification_status, chip_id, chip_dismissed, neuter_status, neuter_dismissed,
+  weight_reference_value, weight_reference_authority, weight_management_context`;
 
 const SOURCES_BY_RULE = {
   [ELIGIBILITY_RULE.RHYTHM]: ['care'],
   [ELIGIBILITY_RULE.S1]: ['care'],
   [ELIGIBILITY_RULE.S2]: ['weight'],
-  [ELIGIBILITY_RULE.WEIGHT_SAFEGUARD]: ['weight'],
+  [ELIGIBILITY_RULE.WEIGHT_SAFEGUARD]: ['weight_safeguard'],
+  [ELIGIBILITY_RULE.MICROCHIP_WELFARE]: [],
+  [ELIGIBILITY_RULE.NEUTER_WELFARE]: [],
+  [ELIGIBILITY_RULE.VACCINATION_WELFARE]: ['vaccination_summary'],
 };
+
+export const ALL_WELFARE_CONTEXT_RULES = [
+  ELIGIBILITY_RULE.MICROCHIP_WELFARE,
+  ELIGIBILITY_RULE.NEUTER_WELFARE,
+  ELIGIBILITY_RULE.VACCINATION_WELFARE,
+];
 
 /**
  * Required-source failures are not recoverable inside a transaction (PostgreSQL aborts
@@ -50,7 +65,7 @@ export async function buildIntelligenceContext(db, petId, { rules, clock, pet: k
     }
   } else {
     const petResult = await db.query(
-      'SELECT id, species, date_of_birth, passed_away, name FROM pets WHERE id = $1',
+      `SELECT ${PET_PROFILE_SELECT} FROM pets WHERE id = $1`,
       [petId],
     );
     pet = petResult.rows[0] || null;
@@ -62,8 +77,11 @@ export async function buildIntelligenceContext(db, petId, { rules, clock, pet: k
     pet,
     ageMonths: pet ? ageMonthsAsOf(pet.date_of_birth, clock) : null,
     eligible: {},
+    facts: {},
     careRows: null,
     weightRows: null,
+    weightSafeguardMeasurements: null,
+    vaccinationSummary: null,
   };
 
   for (const rule of wanted) {
@@ -86,5 +104,39 @@ export async function buildIntelligenceContext(db, petId, { rules, clock, pet: k
     );
     context.weightRows = weight.rows;
   }
+  if (needed.has('weight_safeguard')) {
+    const weight = await db.query(
+      `SELECT weight, unit, date, measurement_source
+       FROM weight_entries
+       WHERE pet_id = $1
+       ORDER BY date ASC`,
+      [petId],
+    );
+    context.weightSafeguardMeasurements = weight.rows.map((row) => ({
+      weight: Number(row.weight),
+      unit: row.unit || 'kg',
+      date: row.date,
+      measurement_source: row.measurement_source,
+    }));
+  }
+  if (needed.has('vaccination_summary')) {
+    const vaccinationPayload = await listPetVaccinationRecords(db, petId);
+    context.vaccinationSummary = vaccinationPayload.summary;
+  }
+
+  if (pet) {
+    context.facts.identification_status = {
+      kind: profileStatusFactKind(pet.identification_status),
+      value: String(pet.identification_status ?? 'unknown').toLowerCase(),
+    };
+    context.facts.neuter_status = {
+      kind: profileStatusFactKind(pet.neuter_status),
+      value: String(pet.neuter_status ?? 'unknown').toLowerCase(),
+    };
+  }
+  if (context.vaccinationSummary !== null) {
+    context.facts.vaccination_records = vaccinationSummaryFact(context.vaccinationSummary);
+  }
+
   return context;
 }
