@@ -13,7 +13,10 @@ const { rest } = require('../.github/scripts/github-project-lib');
 const { parseFlags } = require('./lib/github_issue_workflow_lib');
 const { getSecondaryReviewConfig } = require('./lib/secondary_review_config');
 const { evaluateSecondaryRequirement } = require('./lib/secondary_review_requirement');
-const { isSecondaryReviewHeadReady } = require('./lib/babysit_merge_preflight_lib');
+const {
+  isSecondaryReviewHeadReady,
+  mergeCommitStatusesIntoRollup,
+} = require('./lib/babysit_merge_preflight_lib');
 const {
   STATES,
   buildStateCommentBody,
@@ -64,7 +67,20 @@ function readReviewHead(ctx) {
     'pr', 'view', String(ctx.prNumber), '--repo', ctx.repoSlug,
     '--json', 'headRefOid,statusCheckRollup',
   ], { encoding: 'utf8' });
-  return JSON.parse(raw);
+  const pr = JSON.parse(raw);
+  const statusRaw = execFileSync(
+    'gh',
+  [
+      'api',
+      `repos/${ctx.repoSlug}/commits/${pr.headRefOid}/status`,
+      '-H',
+      'Accept: application/vnd.github+json',
+    ],
+    { encoding: 'utf8' },
+  );
+  const statuses = JSON.parse(statusRaw).statuses || [];
+  pr.statusCheckRollup = mergeCommitStatusesIntoRollup(pr.statusCheckRollup, statuses);
+  return pr;
 }
 
 async function snapshot(ctx) {

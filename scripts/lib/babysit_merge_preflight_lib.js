@@ -76,6 +76,30 @@ const RULESET_REQUIRED_CHECK_PATTERNS = [
   /^Analyze JavaScript$/,
 ];
 
+function commitStatusToRollupItem(status) {
+  const state = String(status?.state || '').toLowerCase();
+  let conclusion = 'FAILURE';
+  if (state === 'success' || state === 'neutral') conclusion = 'SUCCESS';
+  if (state === 'pending') conclusion = 'NONE';
+  return {
+    name: status.context,
+    status: state === 'pending' ? 'IN_PROGRESS' : 'COMPLETED',
+    conclusion,
+  };
+}
+
+/** GraphQL rollup omits commit statuses (for example `execute-plan-scope`); merge before gate checks. */
+function mergeCommitStatusesIntoRollup(statusCheckRollup, commitStatuses) {
+  const merged = [...(statusCheckRollup || [])].filter((c) => c && c.name);
+  const names = new Set(merged.map((c) => c.name));
+  for (const status of commitStatuses || []) {
+    if (!status?.context || names.has(status.context)) continue;
+    merged.push(commitStatusToRollupItem(status));
+    names.add(status.context);
+  }
+  return merged;
+}
+
 function isRulesetMergeCiGreen(statusCheckRollup) {
   if (!Array.isArray(statusCheckRollup) || statusCheckRollup.length === 0) {
     return false;
@@ -483,6 +507,7 @@ module.exports = {
   isLeaseStale,
   isPrCiGreen,
   isRulesetMergeCiGreen,
+  mergeCommitStatusesIntoRollup,
   isSecondaryReviewHeadReady,
   isCheckRollupItemGreen,
   canClaimMergeLease,

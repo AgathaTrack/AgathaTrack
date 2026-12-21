@@ -28,7 +28,10 @@ const { assessCursorReviewStatus } = require('./lib/pr_review_request_lib');
 const { resolveRepository } = require('./lib/execute_plan_project');
 
 const { evaluateSecondaryGate } = require('./lib/secondary_review_eval');
-const { isSecondaryReviewHeadReady } = require('./lib/babysit_merge_preflight_lib');
+const {
+  isSecondaryReviewHeadReady,
+  mergeCommitStatusesIntoRollup,
+} = require('./lib/babysit_merge_preflight_lib');
 const {
   assessSecondaryActuatorLifecycle,
   SECONDARY_PHASE,
@@ -203,6 +206,13 @@ function maybeRecoverSecondaryActuator(report, pr, { dispatched }) {
       'pr', 'view', String(pr.number), '--repo', `${pr.owner}/${pr.repo}`,
       '--json', 'headRefOid,statusCheckRollup',
     ]);
+    const statusPayload = ghJson([
+      'api', `repos/${pr.owner}/${pr.repo}/commits/${snapshot.headRefOid}/status`,
+    ]);
+    snapshot.statusCheckRollup = mergeCommitStatusesIntoRollup(
+      snapshot.statusCheckRollup,
+      statusPayload.statuses,
+    );
     if (!isSecondaryReviewHeadReady(snapshot, report.secondary.requestedSha)) return report;
   } catch (error) {
     console.error(`secondary review CI check failed: ${error.message}`);
