@@ -20,7 +20,7 @@ const {
   parseSupportHeadRef,
   validateSupportLinkage,
 } = require('./execute_plan_scope');
-const { findOwnerScopeAckReview } = require('./execute_plan_scope_ack');
+const { resolveOwnerScopeAckReview } = require('./execute_plan_scope_ack');
 const { deriveControl } = require('./execute_plan_control');
 const { planIdFromRefs, findControlIssue, labelNames } = require('./execute_plan_plans');
 const { SCOPE_CONTEXT, describeScope } = require('./execute_plan_scope_status');
@@ -226,10 +226,12 @@ async function runScopeCheck(client, { prNumber, headSha, headRef, baseRef, head
   let scopeAckReview = null;
   try {
     const reviews = await client.listPullReviews(prNumber);
-    scopeAckReview = findOwnerScopeAckReview(reviews, {
+    scopeAckReview = await resolveOwnerScopeAckReview(client, reviews, {
       headSha,
       owners: config.owners || [],
       botLogin: config.bot_login,
+      baseRef,
+      prChangedPaths: files,
     });
   } catch (e) {
     if (nonPlan) return nonPlanInfrastructureOutcome('reviews', e, mode);

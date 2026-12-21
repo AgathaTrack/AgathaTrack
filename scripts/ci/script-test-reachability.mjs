@@ -273,6 +273,8 @@ export const CI_REACHED = Object.freeze([
       'scripts/test/execute_plan_scenarios.test.js',
       'scripts/test/execute_plan_scope.test.js',
       'scripts/test/execute_plan_scope_ack.test.js',
+      'scripts/test/execute_plan_scope_base_drift.test.js',
+      'scripts/test/execute_plan_scope_carry_forward_run.test.js',
       'scripts/test/execute_plan_scope_nonplan.test.js',
       'scripts/test/execute_plan_scope_run.test.js',
       'scripts/test/execute_plan_scope_status.test.js',
