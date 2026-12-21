@@ -42,7 +42,7 @@ function uniqueCommitsAheadOfMain({ branch, git, cwd } = {}) {
 
 function handoffGuardExempt(env = process.env) {
   const purpose = String(env.PIPELINE_PURPOSE || env.INPUT_PURPOSE || '').trim();
-  if (purpose === 'closeout' || purpose === 'doorbell') {
+  if (purpose === 'closeout' || purpose === 'doorbell' || purpose === 'babysit') {
     return true;
   }
   if (String(env.PIPELINE_DOORBELL_V2 || '') === '1') {
@@ -52,7 +52,19 @@ function handoffGuardExempt(env = process.env) {
   if (stage && DOORBELL_STAGES.has(stage)) {
     return true;
   }
+  const method = String(env.PIPELINE_METHOD || env.INPUT_METHOD || 'PR').trim();
+  if (method !== 'PR') {
+    return true;
+  }
+  if (purpose && purpose !== 'delivery' && purpose !== 'resume') {
+    return true;
+  }
   return false;
+}
+
+/** True when `done handoff` must have an open linked PR into `main` on the run head. */
+function handoffGuardApplies(env = process.env) {
+  return !handoffGuardExempt(env);
 }
 
 async function listOpenLinkedPrsForHead({ owner, repo, issueNumber, headBranch, token, restFn = rest }) {
@@ -64,7 +76,10 @@ async function listOpenLinkedPrsForHead({ owner, repo, issueNumber, headBranch, 
   if (!Array.isArray(pulls)) {
     throw new Error('open PR lookup failed');
   }
-  return pulls.filter((pr) => prLinksIssue(pr, issueNumber));
+  return pulls.filter((pr) => {
+    const baseRef = pr.base?.ref || pr.base_ref || '';
+    return baseRef === 'main' && prLinksIssue(pr, issueNumber);
+  });
 }
 
 /**
@@ -82,8 +97,8 @@ async function evaluateDoneHandoffGuard({
   gitInfo,
   openLinkedPrsForHead,
 } = {}) {
-  if (handoffGuardExempt(env)) {
-    return { ok: true, reason: 'exempt-stage' };
+  if (!handoffGuardApplies(env)) {
+    return { ok: true, reason: 'exempt' };
   }
   if (!repo || !issueNumber || !token) {
     throw new Error('done handoff guard needs GITHUB_REPOSITORY, PIPELINE_ISSUE and a token');
@@ -115,6 +130,7 @@ module.exports = {
   HANDOFF_REFUSAL,
   DOORBELL_STAGES,
   handoffGuardExempt,
+  handoffGuardApplies,
   uniqueCommitsAheadOfMain,
   listOpenLinkedPrsForHead,
   evaluateDoneHandoffGuard,

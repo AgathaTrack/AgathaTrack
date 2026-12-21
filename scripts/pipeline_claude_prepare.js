@@ -123,6 +123,7 @@ async function main() {
   appendEnv('PIPELINE_ISSUE', String(issueNumber));
   appendEnv('PIPELINE_STAGE', stage);
   appendEnv('PIPELINE_PURPOSE', purpose);
+  appendEnv('PIPELINE_METHOD', method);
   if (purpose === 'doorbell') {
     appendEnv('PIPELINE_DOORBELL_V2', '1');
   }
