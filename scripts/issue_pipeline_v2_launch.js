@@ -285,6 +285,8 @@ const CLOSEOUT_PROMPT =
 
 const RESUME_DELIVERY_NOTE =
   'This is a resume of an existing delivery. Read the issue comments and linked PRs first. Continue the existing PR, light-plan integration branch or execute-plan programme; never open a second one. ' +
+  'When this run pushes commits, keep the linked `Refs` PR open on that branch (`node scripts/check_duplicate_open_pr.js --issue <n> --head <branch> --base main --title "<title>" --role delivery-worker` before opening one). ' +
+  'Do not run `node scripts/pipeline_verdict.js done handoff` until that PR exists — the CLI refuses when the branch is ahead of `main` without an open linked PR on the same head. ' +
   'Before you end the turn, if you made no commit, PR or verdict, post one issue comment saying why ' +
   '(for example already delivered — run `node scripts/github_issue_workflow.js finish-work --issue <n> --pr <merged PR>`). ' +
   'Then, as your last action, run `node scripts/pipeline_verdict.js done complete` if the issue is delivered, or `node scripts/pipeline_verdict.js done handoff` if it is not. ' +
@@ -292,13 +294,14 @@ const RESUME_DELIVERY_NOTE =
 
 const METHOD_PROMPTS = {
   PR:
-    'Delivery method: PR. After you open the PR, do not finish yet. Pick the driver from autonomous-pr-policy §Driver routing (rows 10–11; both `/babysit-plus`). ' +
+    'Delivery method: PR. After you push implementation commits, run `node scripts/check_duplicate_open_pr.js --issue <n> --head <branch> --base main --title "<title>" --role delivery-worker`, then open a `Refs` PR. ' +
+    'After you open the PR, do not finish yet. Pick the driver from autonomous-pr-policy §Driver routing (rows 10–11; both `/babysit-plus`). ' +
     'Read `.cursor/skills/babysit-plus/SKILL.md` (or `.claude/skills/babysit-plus/SKILL.md` in Claude Code) and follow it to completion. Do not invoke it through the Skill tool. ' +
     'Watch the PR until CI and reviews are terminal (Cursor: cursor-subscriptions; Claude Code: background watch or ScheduleWakeup per `.claude/skills/delivery-issue/SKILL.md`). ' +
     'Run `node scripts/babysit_pr_reviews.js wait --pr <url>` and complete babysit-plus through squash merge (`gate` then merge). ' +
     'If the run cannot continue, apply `auto-babysit+` to each ready PR into main you are handing to the engine (`gh pr edit <pr-url> --add-label auto-babysit+`). Then record the next babysit step on the issue, leave `busy` set, and do not set `Blocked` — engine `progress.babysit-fallback` resumes when idle. ' +
     'After squash merge, tick the DoD and run `node scripts/github_issue_workflow.js finish-work --issue <n> --pr <merged PR>`. Pre-UAT runs async in Actions. ' +
-    'As your last action, record the completion verdict: `node scripts/pipeline_verdict.js done complete` after the squash merge and finish-work, or `node scripts/pipeline_verdict.js done handoff` if you left `busy` set for a babysit fallback. ' +
+    'As your last action, record the completion verdict: `node scripts/pipeline_verdict.js done complete` after the squash merge and finish-work, or `node scripts/pipeline_verdict.js done handoff` only when an open linked PR on this branch remains (the CLI refuses handoff if the branch is ahead of `main` without one). ' +
     'The CLI reveals your run nonce from `PIPELINE_RUN_NONCE`; never type or print it. A comment or a reaction does not record completion.',
   'light-plan':
     'Delivery method: light-plan. Deliver this issue with the procedure in `.cursor/skills/light-plan/SKILL.md` (integration branch, phase PRs, one release PR that `Refs` this issue). ' +
