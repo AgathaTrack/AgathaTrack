@@ -49,6 +49,8 @@ These gates previously ran only in local pre-push; they are registered in `gover
 
 **Merge gate:** autonomous merge (`babysit_merge_preflight.sh --ci-state`, `summarizeCiRollup`) requires a green `ci-gate / CI passed` (or `CI passed`) on the **PR head SHA**. Local `./scripts/pre-push-changed.sh` is advisory unless `PREPUSH_MERGE_REQUIRED=1` (see `autonomous-pr-policy.md` §Merge gates).
 
+**CI deduplication (P4):** cPanel startup entry + fixture test run only inside `scripts/ci/pr-startup-smoke.sh` (not twice in the startup-smoke workflow). `ci_pr_eligibility.test.js` runs once via `scripts/ci/assert-ci-gate.test.sh` (not a separate Governance step). Standalone `.github/workflows/docs-validation.yml` remains until an admin confirms it is not branch-required — track in [#3182](https://github.com/AgathaTrack/AgathaTrack/issues/3182).
+
 Each gate has a **fixture test** that fails on a deliberate violation (see `scripts/ci/governance-blocking-steps.mjs` → `fixture` column). `node --test scripts/ci/assert-ci-gate.test.js` asserts these steps stay **blocking** in `.github/workflows/_reusable-test.yml` and `_reusable-flutter-coverage.yml`, and that `ci-gate` still aggregates `test-suite` and `flutter-coverage`. Prepush parity: `node --test scripts/ci/prepush-parity.test.mjs`.
 
 ## Branch protection (manual human step)
