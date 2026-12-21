@@ -63,7 +63,7 @@ D-012–D-014 record the disabled release. D-018 records rollout safeguards (#31
 | SECONDARY-CODE-REVIEW-D-016 | Phase 5 attestation shipped on `main` (#3091): supersedes D-015 intent for gate behaviour | Live |
 | SECONDARY-CODE-REVIEW-D-017 | AAT remediation: removed `CLAUDE_WORKFLOW_VERIFY_STUB` trust bypass; gate and prepare-mode regression tests for R-006 | Live |
 | SECONDARY-CODE-REVIEW-D-018 | Ship rollout safeguards with the committed mode `off`. The trusted relay and gate share the committed mode. The planned `main-only` activation requires a separate reviewed PR with live validation and owner approval. | Live |
-| SECONDARY-CODE-REVIEW-D-019 | Phase 5 activation (#3142): `COMMITTED_MODE=main-only` for Babysit+ merges into `main`; rollback via revert, `SECONDARY_REVIEW_MODE=off`, or recommit `off` | In delivery |
+| SECONDARY-CODE-REVIEW-D-019 | Phase 5 activation (#3142, #3143): `COMMITTED_MODE=main-only` on `main` at `050e3381`; rollback via revert, `SECONDARY_REVIEW_MODE=off`, or recommit `off` | Live |
 
 ## Evidence
 
