@@ -383,7 +383,6 @@ async function applyAction({ action: decided, ctx }) {
         let run = null;
         let failure = null;
         // Recorded before the handoff (a failure here throws before anything starts, so the next tick retries).
-        const nonce = randomNonceHex();
         const launchPurpose = action.purpose || 'delivery';
         const launchStage = action.stage || (launchPurpose === 'babysit' ? 'babysit' : undefined);
         const launchNonce = randomNonceHex();
@@ -397,7 +396,6 @@ async function applyAction({ action: decided, ctx }) {
                 agent: action.agent,
                 method: action.method,
                 purpose: launchPurpose,
-                nonce,
                 stage: launchStage,
                 nonce: launchNonce,
                 config: ctx.config,
@@ -421,7 +419,6 @@ async function applyAction({ action: decided, ctx }) {
               agent: action.agent,
               agentUrl: run.agentUrl,
               purpose: launchPurpose,
-              nonce,
               stage: launchStage,
               nonce: run.nonce || launchNonce,
               cursorAgentId: run.cursorAgentId,
