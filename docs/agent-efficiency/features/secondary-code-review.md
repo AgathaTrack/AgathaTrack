@@ -66,6 +66,7 @@ D-012–D-014 record the disabled release. D-018 records rollout safeguards (#31
 | SECONDARY-CODE-REVIEW-D-019 | Phase 5 activation (#3142): `COMMITTED_MODE=main-only` for Babysit+ merges into `main`; rollback via revert, `SECONDARY_REVIEW_MODE=off`, or recommit `off` | In delivery |
 | SECONDARY-CODE-REVIEW-D-020 | Live zero-findings Codex contract (PR #3145, fixtures `pr-3145`): the clean result is an issue-comment receipt with an abbreviated reviewed commit, not a pull review. `assessCodexCoverage` accepts it only with a Codex-bot author, a reviewed commit of at least 7 hex characters that prefixes the head, and a completed status comment for the full head SHA reporting no findings. Status-only coverage (D-006) stays disabled. | Live |
 | SECONDARY-CODE-REVIEW-D-021 | Activation merged on `main` via #3143 (`050e3381`); committed `main-only` is Live on trunk | Live |
+| SECONDARY-CODE-REVIEW-D-022 | The protected waiver workflow needs `pull-requests: write` to post its marker comment on a PR. Canary run 50714594287 failed with 403 under `pull-requests: read`; the waiver is still approved only through the `secondary-review-waiver` environment. | Live |
 
 ## Evidence
 
