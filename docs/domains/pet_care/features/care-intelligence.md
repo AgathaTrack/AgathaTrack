@@ -5,7 +5,7 @@ audience: both
 domain: pet_care
 feature_id: care_intelligence
 status: active
-last_updated: 2026-12-20
+last_updated: 2026-12-21
 related_prs: [1875, 1888, 1889, 3141]
 ---
 
@@ -257,7 +257,8 @@ Benchmark curation, evidence traces, and production safeguard persistence must a
 | CIM-24 — Given the daily job clock, when S2 runs, then it judges the series as of the job clock, not the wall clock | CARE-INTELLIGENCE-R-035 | test: server/test/db/s2JobClockScheduler.integration.test.js#creates S2 when weight entries qualify only at the injected job clock |
 | CIM-25 — Given a closed one-off dental vet instruction, when dental rhythm is evaluated, then it is not suppressed | CARE-INTELLIGENCE-R-036 | test: server/test/careIntelligence/ruleEngineCareFacts.test.js#closed one-off dental vet instruction does not suppress (CIM-25) |
 | CIM-42 — Given profile yes, no and unknown, when fact kinds are derived, then each maps to known, explicitly_negative or unknown | CARE-INTELLIGENCE-R-035 | test: server/test/careIntelligence/profileFactSemantics.test.js |
-| CIM-43 — Given the weight safeguard and welfare fixture pets, when evaluators run through `buildIntelligenceContext`, then outcomes match the direct evaluation path | CARE-INTELLIGENCE-R-035 | test: server/test/careIntelligence/intelligenceContextWelfareSafeguard.test.js#welfare evaluators agree with and without intelligence context |
+| CIM-43 — Given the weight safeguard and welfare golden matrix (pre-#3150 baseline `2cc2d0f3`), when evaluators run through `buildIntelligenceContext`, then full safeguard and welfare candidates match committed golden expectations | CARE-INTELLIGENCE-R-035 | test: server/test/careIntelligence/intelligenceContextWelfareSafeguard.test.js#golden comparison vs pre-#3150 direct evaluators |
+| CIM-44 — Given a required weight or vaccination read that throws, when safeguard or welfare sync runs, then the build rejects and no safeguard DELETE/INSERT or welfare upsert/withdraw executes | CARE-INTELLIGENCE-R-035 | test: server/test/careIntelligence/intelligenceContextWelfareSafeguard.test.js#sync-level failed required reads (CIM-44) |
 | CIM-26 — Given a source query that fails, when the reconciler runs, then existing state is unchanged and the outcome is `unavailable` | CARE-INTELLIGENCE-R-037 | none — #3024 |
 | CIM-27 — Given a view-only reader, when they GET recommendations, then no row is written as that user and no other user's inbox changes | CARE-INTELLIGENCE-R-038 | none — #3024 |
 | CIM-28 — Given an absence guest or can-log-care member, when they accept or mark Not relevant for this pet, then the server returns 403 | CARE-INTELLIGENCE-R-039 | none — #3025 |
@@ -489,7 +490,9 @@ Nine existing evaluator families are registered in `server/lib/careIntelligence/
 | Weight safeguard | `weight_safeguard` | weight entries chronological (life-stage anchor via pet weight reference fields on the locked row) | not used |
 | Welfare (microchip, neuter, vaccination) | `microchip_welfare`, `neuter_welfare`, `vaccination_welfare` | pet profile columns; vaccination summary (required read — failure aborts the build) | not used |
 
-Profile status fields map to fact kinds (`known` / `unknown` / `explicitly_negative`). A required source that throws rejects the whole context build; a successful empty query is `known` with zero rows, not `unknown`.
+Profile status fields map to fact kinds (`known` / `unknown` / `explicitly_negative`). Only the literals `yes`, `no` and `unknown` map to welfare semantics; other stored values count as `known` so legacy out-of-enum rows do not trigger neuter or microchip welfare. A required source that throws rejects the whole context build; a successful empty query is `known` with zero rows, not `unknown`.
+
+Golden regression: `server/test/careIntelligence/fixtures/welfareSafeguardGoldenExpected.json` (baseline parent of #3150). Regenerate with `node server/test/careIntelligence/scripts/captureWelfareSafeguardGolden.mjs` after an intentional evaluator change.
 
 ### Contracts (decision text — implementation in 01B–01J)
 

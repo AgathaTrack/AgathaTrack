@@ -12,6 +12,10 @@ describe('profileFactSemantics (01B)', () => {
     expect(profileStatusFactKind(null)).toBe(PROFILE_FACT_KIND.UNKNOWN);
   });
 
+  test('out-of-enum profile values are known, not welfare-eligible unknown', () => {
+    expect(profileStatusFactKind('legacy_value')).toBe(PROFILE_FACT_KIND.KNOWN);
+  });
+
   test('vaccination summary with numeric count is known; absent summary is unknown', () => {
     expect(vaccinationSummaryFact({ record_count: 0 }).kind).toBe(PROFILE_FACT_KIND.KNOWN);
     expect(vaccinationSummaryFact({ record_count: 2 }).record_count).toBe(2);

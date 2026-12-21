@@ -1,0 +1,140 @@
+{
+  "description": "Pet × weight × profile matrix for 01B golden comparison (baseline pre-#3150 direct evaluators).",
+  "cases": [
+    {
+      "id": "adult-dog-material-decline",
+      "pet": {
+        "id": "golden-adult-dog",
+        "species": "Dog",
+        "date_of_birth": "2018-01-01",
+        "passed_away": false,
+        "identification_status": "no",
+        "chip_id": "",
+        "chip_dismissed": false,
+        "neuter_status": "unknown",
+        "neuter_dismissed": false,
+        "weight_management_context": "none",
+        "weight_reference_authority": null,
+        "weight_reference_value": null
+      },
+      "weightMeasurements": [
+        { "date": "2026-01-01", "weight": 6.0, "unit": "kg", "measurement_source": "guardian" },
+        { "date": "2026-01-20", "weight": 5.7, "unit": "kg", "measurement_source": "guardian" },
+        { "date": "2026-02-10", "weight": 5.3, "unit": "kg", "measurement_source": "guardian" },
+        { "date": "2026-03-01", "weight": 5.0, "unit": "kg", "measurement_source": "guardian" }
+      ],
+      "vaccinationRecordCount": 0,
+      "clock": "2026-06-15T12:00:00.000Z"
+    },
+    {
+      "id": "young-puppy-growth-no-safeguard",
+      "pet": {
+        "id": "golden-puppy",
+        "species": "Dog",
+        "date_of_birth": "2025-09-01",
+        "passed_away": false,
+        "identification_status": "yes",
+        "chip_id": "982000123456789",
+        "chip_dismissed": false,
+        "neuter_status": "no",
+        "neuter_dismissed": false,
+        "weight_management_context": "none"
+      },
+      "weightMeasurements": [
+        { "date": "2026-01-01", "weight": 8.0, "unit": "kg", "measurement_source": "guardian" },
+        { "date": "2026-01-20", "weight": 8.5, "unit": "kg", "measurement_source": "guardian" },
+        { "date": "2026-02-10", "weight": 9.0, "unit": "kg", "measurement_source": "guardian" },
+        { "date": "2026-03-01", "weight": 9.4, "unit": "kg", "measurement_source": "guardian" }
+      ],
+      "vaccinationRecordCount": 2,
+      "clock": "2026-03-01T10:00:00.000Z"
+    },
+    {
+      "id": "vet-managed-suppressed",
+      "pet": {
+        "id": "golden-vet-managed",
+        "species": "Dog",
+        "date_of_birth": "2018-01-01",
+        "passed_away": false,
+        "identification_status": "yes",
+        "chip_id": "982000123456789",
+        "chip_dismissed": false,
+        "neuter_status": "yes",
+        "neuter_dismissed": false,
+        "weight_management_context": "vet_managed",
+        "weight_reference_authority": "vet_target",
+        "weight_reference_value": 5.0
+      },
+      "weightMeasurements": [
+        { "date": "2026-01-01", "weight": 6.0, "unit": "kg", "measurement_source": "guardian" },
+        { "date": "2026-01-20", "weight": 5.7, "unit": "kg", "measurement_source": "guardian" },
+        { "date": "2026-02-10", "weight": 5.3, "unit": "kg", "measurement_source": "guardian" },
+        { "date": "2026-03-01", "weight": 5.0, "unit": "kg", "measurement_source": "guardian" }
+      ],
+      "vaccinationRecordCount": 1,
+      "clock": "2026-06-15T12:00:00.000Z"
+    },
+    {
+      "id": "memorialised-ineligible",
+      "pet": {
+        "id": "golden-memorial",
+        "species": "Dog",
+        "date_of_birth": "2018-01-01",
+        "passed_away": true,
+        "identification_status": "no",
+        "chip_id": "",
+        "chip_dismissed": false,
+        "neuter_status": "unknown",
+        "neuter_dismissed": false,
+        "weight_management_context": "none"
+      },
+      "weightMeasurements": [
+        { "date": "2026-01-01", "weight": 6.0, "unit": "kg", "measurement_source": "guardian" },
+        { "date": "2026-03-01", "weight": 5.0, "unit": "kg", "measurement_source": "guardian" }
+      ],
+      "vaccinationRecordCount": 0,
+      "clock": "2026-06-15T12:00:00.000Z"
+    },
+    {
+      "id": "rabbit-species-ineligible",
+      "pet": {
+        "id": "golden-rabbit",
+        "species": "rabbit",
+        "date_of_birth": "2020-01-01",
+        "passed_away": false,
+        "identification_status": "no",
+        "chip_id": "",
+        "chip_dismissed": false,
+        "neuter_status": "unknown",
+        "neuter_dismissed": false,
+        "weight_management_context": "none"
+      },
+      "weightMeasurements": [
+        { "date": "2026-01-01", "weight": 2.0, "unit": "kg", "measurement_source": "guardian" },
+        { "date": "2026-03-01", "weight": 1.5, "unit": "kg", "measurement_source": "guardian" }
+      ],
+      "vaccinationRecordCount": 0,
+      "clock": "2026-06-15T12:00:00.000Z"
+    },
+    {
+      "id": "insufficient-weight-series",
+      "pet": {
+        "id": "golden-thin-series",
+        "species": "Dog",
+        "date_of_birth": "2018-01-01",
+        "passed_away": false,
+        "identification_status": "unknown",
+        "chip_id": "",
+        "chip_dismissed": false,
+        "neuter_status": "unknown",
+        "neuter_dismissed": false,
+        "weight_management_context": "none"
+      },
+      "weightMeasurements": [
+        { "date": "2026-03-01", "weight": 5.0, "unit": "kg", "measurement_source": "guardian" }
+      ],
+      "vaccinationRecordCount": 0,
+      "clock": "2026-06-15T12:00:00.000Z"
+    }
+  ]
+}
