@@ -45,6 +45,8 @@ These gates previously ran only in local pre-push; they are registered in `gover
 
 **Script test reachability:** `scripts/test/script-test-reachability.test.js` inventories `.test.js`, `.test.mjs`, and `.test.sh` under `scripts/` (plus `.github/scripts/*.test.js`). Every file must be owned by the pipeline manifest, a named CI `run:` step, or a documented allowlist entry in `scripts/ci/script-test-reachability.mjs`.
 
+**Local changed-files routing:** `./scripts/pre-push-changed.sh` calls `scripts/ci/run-prepush-governance.mjs`, which selects steps from `scripts/ci/prepush-routing.mjs` from the git diff. Diffs that touch only `.github/workflows/*` and `scripts/ci/*` (plus listed prepush docs) run tooling/workflow checks locally without handing off to `./scripts/pre-push.sh` or Flutter shards; unknown paths fall back to the full `prepush_governance_core` list. CI scope is unchanged (full suite on workflow edits).
+
 Each gate has a **fixture test** that fails on a deliberate violation (see `scripts/ci/governance-blocking-steps.mjs` → `fixture` column). `node --test scripts/ci/assert-ci-gate.test.js` asserts these steps stay **blocking** in `.github/workflows/_reusable-test.yml` and `_reusable-flutter-coverage.yml`, and that `ci-gate` still aggregates `test-suite` and `flutter-coverage`. Prepush parity: `node --test scripts/ci/prepush-parity.test.mjs`.
 
 ## Branch protection (manual human step)
