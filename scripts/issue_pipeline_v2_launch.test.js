@@ -147,7 +147,7 @@ test('launch facts: newest engine record decides, acked clears, others are ignor
     busy: true,
     confirmedDeliveryLaunch: true,
     runId: 'r1',
-    startedAt: Date.parse(at(3)),
+    startedAt: Date.parse(at(1)),
     deliveryAgentId: 'cursor-a',
   });
   const forged = note(buildLaunchRecord({ runId: 'evil', agent: 'cursor-a', purpose: 'delivery' }), 9, 'someone');

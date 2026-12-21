@@ -194,13 +194,21 @@ function deriveLaunchFacts({ comments, engineLogins, labels, attempts }) {
     return { failures, busy, confirmedDeliveryLaunch: false, ...(holder ? { deliveryAgentId: holder } : {}) };
   }
   if (latest.kind === 'launch-acked') {
+    const matchedLaunch = deliveryRecords
+      .filter(
+        (record) =>
+          (record.kind === 'launch' || record.kind === 'launch-pending') &&
+          (!latest.runId || record.runId === latest.runId),
+      )
+      .at(-1);
+    const startedAt = matchedLaunch?.at ?? latest.at;
     // Receipt is written before the stage PATCH; `busy` means the agent handoff completed.
     return {
       failures,
       busy,
       confirmedDeliveryLaunch: busy && currentAttempt,
       runId: latest.runId || undefined,
-      startedAt: latest.at,
+      startedAt,
       ...(holder ? { deliveryAgentId: holder } : {}),
     };
   }

@@ -43,13 +43,17 @@ function activeDeliveryRunId({ launch, comments, engineLogins }) {
   if (!launch?.confirmedDeliveryLaunch) {
     return null;
   }
-  const records = listLaunchRecords({ comments, engineLogins }).filter(
-    (record) =>
-      (record.purpose === 'delivery' || record.purpose === 'babysit' || record.purpose === 'closeout' || record.purpose === 'resume') &&
-      record.kind === 'launch-acked' &&
-      record.runId,
+  const records = listLaunchRecords({ comments, engineLogins }).filter((record) =>
+    ['delivery', 'babysit', 'closeout', 'resume'].includes(record.purpose),
   );
-  return records.at(-1)?.runId || null;
+  const latest = records.at(-1);
+  if (latest?.kind === 'launch-pending') {
+    return null;
+  }
+  if (latest?.kind === 'launch-acked' && latest.runId) {
+    return latest.runId;
+  }
+  return null;
 }
 
 function doneVerdictSince({ comments, config, engineLogins, sinceMs }) {
@@ -106,7 +110,7 @@ async function enrichLaunchRunnerState(facts, { owner, repo, token, config, comm
   }
   const sinceMs = launch.startedAt || null;
   const runEndedRecorded = launchRunEndedRecorded({ comments, engineLogins, runId });
-  let runnerState = 'running';
+  let runnerState;
   try {
     runnerState = await runner.status({
       runId,

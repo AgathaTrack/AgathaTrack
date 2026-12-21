@@ -19,9 +19,21 @@ test('launch-acked facts expose runId for runner status', () => {
     created_at: at,
     body: buildLaunchAcked({ runId: 'claude:abc' }),
   };
-  const facts = deriveLaunchFacts({ comments: [ack], engineLogins: engine, labels: ['busy'], attempts: 0 });
+  const launchAt = '2026-12-21T00:40:00Z';
+  const launch = {
+    user: { login: 'pawpet-engine' },
+    created_at: launchAt,
+    body: buildLaunchRecord({
+      runId: 'claude:abc',
+      agent: 'claude-a',
+      purpose: 'delivery',
+      stage: IN_PROGRESS,
+      nonce: 'bb'.repeat(16),
+    }),
+  };
+  const facts = deriveLaunchFacts({ comments: [launch, ack], engineLogins: engine, labels: ['busy'], attempts: 0 });
   assert.equal(facts.runId, 'claude:abc');
-  assert.equal(facts.startedAt, Date.parse(at));
+  assert.equal(facts.startedAt, Date.parse(launchAt));
 });
 
 test('launchEndedWithoutDelivery when runner failed and no done verdict', () => {

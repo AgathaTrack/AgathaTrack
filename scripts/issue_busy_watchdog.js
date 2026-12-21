@@ -186,15 +186,29 @@ function releaseBusyCandidates({ issues, commentsByIssue, config, engineLogins, 
   for (const issue of issues) {
     if (issue.pull_request || !issueIsBusy(issue)) continue;
     const comments = commentsByIssue.get(issue.number) || [];
-    const records = listLaunchRecords({ comments, engineLogins: [...engine] }).filter(
-      (record) => record.purpose === 'delivery' || record.purpose === 'babysit',
+    const labels = (issue.labels || []).map((label) => (typeof label === 'string' ? label : label.name));
+    if (
+      hasLivePipelineActivity({
+        comments,
+        now,
+        limits: config.limits,
+        engineLogins: [...engine],
+        issueIsBusy: true,
+        issueLabels: labels,
+      })
+    ) {
+      continue;
+    }
+    const records = listLaunchRecords({ comments, engineLogins: [...engine] }).filter((record) =>
+      ['delivery', 'babysit', 'resume', 'closeout'].includes(record.purpose),
     );
     const latest = records.at(-1);
     if (!latest || latest.kind !== 'launch-acked' || !Number.isFinite(latest.at)) continue;
     if (now - latest.at < graceMs) continue;
-  const stage = (latest.stage || '').toLowerCase();
+    if (latest.purpose !== 'babysit') continue;
+    const stage = (latest.stage || 'babysit').toLowerCase();
     if (stage === 'in progress') continue;
-    candidates.push({ number: issue.number, title: issue.title, runId: latest.runId, stage: latest.stage || 'unknown' });
+    candidates.push({ number: issue.number, title: issue.title, runId: latest.runId, stage: latest.stage || 'babysit' });
   }
   return candidates;
 }
