@@ -61,7 +61,7 @@ Local changed-files run saves time. CI runs the applicable required checks for e
 
 `pre-push.sh` and `pre-push-changed.sh` (including `--full`) share an **exclusive flock** via `scripts/lib/prepush-lock.sh` under `.git/prepush.lock.d`. A second invocation exits `2` with the other PID — **do not retry in a new shell until the first finishes**.
 
-**Pass record:** on success with a clean tracked tree, `pre-push-changed.sh` writes `.git/prepush-pass/<full sha>` (`scripts/lib/prepush-pass-stamp.sh`). `universal_babysit.sh` skips the gate when HEAD has a record and the tree is clean. `--full` and `pre-push.sh` write no record.
+**Pass record:** on success with a clean tracked tree, `pre-push-changed.sh` writes `.git/prepush-pass/<full sha>` (`scripts/lib/prepush-pass-stamp.sh`). The record is written only if HEAD did not move during the run, and stores the merge-base. `universal_babysit.sh` skips the gate when HEAD has a record, the tree is clean and the merge-base still matches. `--full` and `pre-push.sh` write no record.
 
 - When `./scripts/pre-push.sh` is run, run it **in the foreground** (no `| tail` / no background) so logs stream and the shell exit code matches the script. Never leave it as a background job across turns.
 - **`/dependabot-batch`**: see that skill’s **Local verification ladder** — push with `pre-push-changed`, trust PR CI for Flutter shards, run preventive Playwright once, then `pre-push.sh` once only for a release PR or a tooling change. Manifest-only bumps skip the redundant full `flutter test` inside `pre-push-changed` (analyze still runs; merge gate is changed-files plus applicable CI on the head SHA).
