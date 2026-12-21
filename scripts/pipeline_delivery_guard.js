@@ -96,6 +96,7 @@ function buildEvalInput(ctx, flags) {
     scopeLabel: auth.scopeLabel,
     scopeReadable: auth.scopeReadable,
     env: process.env,
+    ownerAssignee: config.limits?.ownerAssignee,
   };
 }
 
