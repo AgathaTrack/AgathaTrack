@@ -9,7 +9,7 @@ import { EVALUATION_FAMILIES } from '../../lib/careIntelligence/evaluationFamily
 import {
   reconcileSafeguardFamily,
   readStoredSafeguard,
-} from '../../lib/careIntelligence/familyReconcilers.js';
+} from './familyReconcilers.js';
 import { accessiblePetSql } from '../../lib/petAccess.js';
 import { weightContextFromPetRow } from './provenance.js';
 import { evaluateWeightSafeguard } from './weightSafeguardEvaluator.js';

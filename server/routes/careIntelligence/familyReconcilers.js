@@ -4,20 +4,22 @@
 
 import { v4 as uuidv4 } from 'uuid';
 
-import { ELIGIBILITY_RULE, isRecommendationEligibleForPet } from './eligibility.js';
-import { buildIntelligenceContext } from './intelligenceContext.js';
-import { reconcilePetIntelligenceEligibility } from './reconcileEligibility.js';
+import {
+  ELIGIBILITY_RULE,
+  isRecommendationEligibleForPet,
+  WITHDRAWN_INELIGIBLE_STATUS,
+} from '../../lib/careIntelligence/eligibility.js';
+import { buildIntelligenceContext } from '../../lib/careIntelligence/intelligenceContext.js';
+import { reconcilePetIntelligenceEligibility } from '../../lib/careIntelligence/reconcileEligibility.js';
+import { syncPetRecommendationsToInbox } from '../../lib/notifications/suggestionInbox.js';
 import {
   buildRecommendationInsertValues,
   evaluateCareRecommendationCandidates,
-} from '../../routes/careIntelligence/ruleEngine.js';
-import { syncPetSafeguardsOnLockedPet } from '../../routes/careIntelligence/safeguardsService.js';
-import { syncPetWelfareSuggestions } from '../../routes/careIntelligence/welfare/syncPetWelfareSuggestions.js';
-import { syncPetRecommendationsToInbox } from '../notifications/suggestionInbox.js';
-import { WITHDRAWN_INELIGIBLE_STATUS } from './eligibility.js';
-import { welfareSuggestionToMap, isWelfareDedupeSuppressed } from '../../routes/careIntelligence/welfareSuggestionsService.js';
-import { safeguardToMap } from '../../routes/careIntelligence/safeguardsService.js';
-import { recommendationToMap } from '../../routes/careIntelligence/shared.js';
+} from './ruleEngine.js';
+import { syncPetSafeguardsOnLockedPet, safeguardToMap } from './safeguardsService.js';
+import { syncPetWelfareSuggestions } from './welfare/syncPetWelfareSuggestions.js';
+import { welfareSuggestionToMap, isWelfareDedupeSuppressed } from './welfareSuggestionsService.js';
+import { recommendationToMap } from './shared.js';
 
 export async function syncPendingRecommendations(db, petId, candidates, pet) {
   const pending = [];
