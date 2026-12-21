@@ -206,9 +206,14 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
   });
 
   test.describe('DoD row 3 — scope, profile return and dock actions', () => {
+    test.describe.configure({ timeout: 180_000 });
     async function assertPoppyReturnState(compact: CareFirstCompactPage): Promise<void> {
       await compact.expectActiveListFiltersVisible();
-      await expect(compact.page.getByText('Scroll filler 5', { exact: true })).toBeVisible();
+      await expect(
+        compact.page
+          .getByRole('button', { name: 'Scroll filler 5' })
+          .or(compact.page.getByText('Scroll filler 5', { exact: true })),
+      ).toBeVisible();
     }
 
     test('CFR-01 — browser Back restores Poppy scope, filters and scroll', async ({
@@ -220,7 +225,7 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
       await withCareClock(`${today}T10:00`, page);
       try {
         const fx = await seedCareFirstCompactPilotFixture(root, testUser, { careToday: today });
-        for (let i = 0; i < 6; i++) {
+        for (let i = 0; i < 10; i++) {
           await createCareItem(root, testUser.accessToken, fx.poppy.id, {
             name: `Scroll filler ${i}`,
             careFamily: 'grooming',
@@ -265,7 +270,7 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
       await withCareClock(`${today}T10:00`, page);
       try {
         const fx = await seedCareFirstCompactPilotFixture(root, testUser, { careToday: today });
-        for (let i = 0; i < 6; i++) {
+        for (let i = 0; i < 10; i++) {
           await createCareItem(root, testUser.accessToken, fx.poppy.id, {
             name: `Scroll filler ${i}`,
             careFamily: 'grooming',

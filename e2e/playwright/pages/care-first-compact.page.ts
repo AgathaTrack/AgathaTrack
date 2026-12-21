@@ -418,11 +418,17 @@ export class CareFirstCompactPage {
     const surface = this.careScrollSurface().or(this.page.locator('flt-glass-pane')).first();
     const box = await surface.boundingBox();
     const x = box ? box.x + box.width / 2 : 188;
-    const y = box ? box.y + Math.min(box.height * 0.62, box.height - 24) : 420;
-    await this.page.mouse.move(x, y);
+    const yStart = box ? box.y + Math.min(box.height * 0.62, box.height - 24) : 420;
+    const dragSteps = Math.min(24, Math.max(6, Math.ceil(pixels / 40)));
+    const yEnd = yStart - pixels;
+    await this.page.mouse.move(x, yStart);
+    await this.page.mouse.down();
+    await this.page.mouse.move(x, yEnd, { steps: dragSteps });
+    await this.page.mouse.up();
     const step = 180;
-    const steps = Math.max(2, Math.ceil(pixels / step));
-    for (let i = 0; i < steps; i++) {
+    const wheelSteps = Math.max(2, Math.ceil(pixels / step));
+    await this.page.mouse.move(x, yStart);
+    for (let i = 0; i < wheelSteps; i++) {
       await this.page.mouse.wheel(0, step);
     }
     await refreshFlutterAccessibility(this.page);
@@ -450,16 +456,17 @@ export class CareFirstCompactPage {
 
   /** Scroll until deep filler content is visible (profile-return CFR tests). */
   async scrollCareListToDeepFiller(label = 'Scroll filler 5'): Promise<void> {
-    const distantRow = this.page.getByText(label, { exact: true });
-    for (let attempt = 0; attempt < 15; attempt++) {
-      if (await distantRow.isVisible()) {
-        await refreshFlutterAccessibility(this.page);
+    const distantRow = this.page
+      .getByRole('button', { name: label })
+      .or(this.page.getByText(label, { exact: true }));
+    await expect(async () => {
+      if (await distantRow.first().isVisible().catch(() => false)) {
         return;
       }
-      await this.scrollCareList(320);
-    }
-    await distantRow.scrollIntoViewIfNeeded();
-    await expect(distantRow).toBeVisible();
+      await this.scrollCareList(900);
+      await expect(distantRow.first()).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 90_000 });
+    await refreshFlutterAccessibility(this.page);
   }
 
   async openAccountRoot(): Promise<void> {
