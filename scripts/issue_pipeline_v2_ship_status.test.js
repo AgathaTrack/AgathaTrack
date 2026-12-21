@@ -49,7 +49,6 @@ test('keeps the normal route when each handoff condition is missing', () => {
     { facts: { ...facts, labels: ['ship-issue', 'busy'] } },
     { auth: { ...auth, authoritativeMode: 'off' } },
     { auth: { ...auth, authoritativeMode: 'dry-run' } },
-    { auth: { ...auth, scopeReadable: false } },
     { comments: [lease] },
     { comments: [lease, { ...delivery, user: { login: AUTHOR } }, acknowledgement] },
     { comments: [lease, comment(2, '<!-- v2:launch-pending agent=cursor-a purpose=delivery -->'), acknowledgement] },
@@ -61,6 +60,23 @@ test('keeps the normal route when each handoff condition is missing', () => {
   ];
   for (const scenario of scenarios) {
     assert.equal(buildShipStatus({ ...inputs, ...scenario }).action, 'route', JSON.stringify(scenario));
+  }
+});
+
+test('analysis stages cannot hand off even when delivery evidence is present', () => {
+  for (const stage of ['', 'To do', 'in analysis']) {
+    const status = buildShipStatus({ ...inputs, facts: { ...facts, stage } });
+    assert.equal(status.action, 'analyse');
+    assert.equal(status.delivery, undefined);
+  }
+});
+
+test('unreadable configuration and unrecognized stages park instead of routing delivery', () => {
+  for (const scenario of [
+    { auth: { ...auth, scopeReadable: false } },
+    { facts: { ...facts, stage: 'Unknown' } },
+  ]) {
+    assert.equal(buildShipStatus({ ...inputs, ...scenario }).action, 'park');
   }
 });
 

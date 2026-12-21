@@ -12,9 +12,9 @@ const REFS_ISSUE_RE = /\b(?:fixes|closes|resolves|refs)\s+#(\d+)\b/gi;
 
 /**
  * @param {{ body?: string, title?: string }} pr
- * @returns {number|null}
+ * @returns {number[]}
  */
-function primaryRefsIssue(pr) {
+function referencedIssueNumbers(pr) {
   const numbers = new Set();
   for (const text of [pr?.body, pr?.title].filter(Boolean)) {
     REFS_ISSUE_RE.lastIndex = 0;
@@ -26,8 +26,11 @@ function primaryRefsIssue(pr) {
       }
     }
   }
-  const sorted = [...numbers].sort((a, b) => a - b);
-  return sorted.length > 0 ? sorted[0] : null;
+  return [...numbers].sort((a, b) => a - b);
+}
+
+function primaryRefsIssue(pr) {
+  return referencedIssueNumbers(pr)[0] ?? null;
 }
 
 /**
@@ -117,6 +120,7 @@ function mapGuardExitToMergeBlock(status) {
 }
 
 module.exports = {
+  referencedIssueNumbers,
   primaryRefsIssue,
   runPipelineDeliveryGuardSync,
   mapGuardExitToMergeBlock,

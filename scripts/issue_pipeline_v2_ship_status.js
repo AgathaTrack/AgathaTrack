@@ -7,6 +7,7 @@ if (require.main === module) {
 
 const { parseArgs } = require('node:util');
 const { loadConfig } = require('./issue_pipeline_v2_config');
+const { canonicalStage } = require('./issue_pipeline_v2_decide');
 const { deliveryMethod, deriveLaunchFacts, listLaunchRecords } = require('./issue_pipeline_v2_launch');
 const { findShipLeaseComment, releaseShipLeaseBody, shipLeaseWakeGuard } = require('./issue_pipeline_v2_ship_lease');
 const { createGitHubClient, resolveToken } = require('./lib/execute_plan_github');
@@ -14,6 +15,8 @@ const { resolveRepository } = require('./lib/execute_plan_project');
 const { loadIssueWorkflowFacts } = require('./lib/github_issue_workflow_issue_facts');
 const { readAuthoritativePipelineConfig, resolveOwnershipFromConfig } = require('./lib/pipeline_authoritative_v2_config');
 const { findWorkerAuthority } = require('./lib/pipeline_delivery_worker_evidence');
+
+const ANALYSIS_STAGES = new Set(['Backlog', 'To do', 'In analysis']);
 
 function currentDeliveryWorker({ comments, engineLogins, labels }) {
   const launch = deriveLaunchFacts({ comments, engineLogins, labels });
@@ -46,17 +49,26 @@ function buildShipStatus({ facts, auth, comments, engineLogins, leaseId }) {
   const { labels } = facts;
   const ownership = resolveOwnershipFromConfig({ ...auth, issueLabels: labels }).ownership;
   const method = deliveryMethod(facts.body);
-  const status = { stage: facts.stage || 'Backlog', blocked: facts.blocked || null, labels, method, ownership };
+  const stage = canonicalStage(facts.stage);
+  const status = { stage: stage || facts.stage, blocked: facts.blocked || null, labels, method, ownership };
 
   if (leaseId) {
     const lease = shipLeaseWakeGuard({ comments, lease: leaseId });
     if (!lease.ok) return { ...status, action: 'stop-wake', reason: lease.reason };
   }
 
+  if (facts.state !== 'open' || facts.blocked || facts.manualOnly || labels.includes('blocked-by')) {
+    return { ...status, action: 'route' };
+  }
+  if (ownership === 'unknown' || !stage) {
+    return { ...status, action: 'park', reason: !stage ? 'unknown-stage' : 'pipeline-config-unreadable' };
+  }
+  if (ANALYSIS_STAGES.has(stage)) {
+    return { ...status, action: 'analyse' };
+  }
   if (
-    ownership !== 'live-v2' || facts.state !== 'open' || facts.stage !== 'In progress' ||
-    facts.blocked || facts.manualOnly || labels.includes('blocked-by') || !labels.includes('ship-issue') ||
-    !['PR', 'light-plan'].includes(method)
+    ownership !== 'live-v2' || stage !== 'In progress' ||
+    !labels.includes('ship-issue') || !['PR', 'light-plan'].includes(method)
   ) {
     return { ...status, action: 'route' };
   }
