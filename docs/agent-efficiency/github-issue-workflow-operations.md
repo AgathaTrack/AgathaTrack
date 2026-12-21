@@ -105,7 +105,7 @@ Merge authority for pipeline PRs opened in the chain matches **`/delivery-issue`
 
 **Analysis recovery.** The router reports `analyse` until the engine advances Stage. A failed launch goes back through the analysis retry. The verdict CLI checks the authenticated account against the assigned pool identity before accepting a write and prefers `GH_TOKEN` over `GITHUB_TOKEN`.
 
-**GitHub merge check.** The `Ship-issue delivery` workflow publishes `ship-issue-delivery` on PR heads targeting `main`. For linked live ship issues it requires engine delivery or resume authority at PR creation. A later launch cannot validate an early PR. The Actions job uses trusted base code and evaluates the PR as data. After deploying the workflow, have it run on open PRs targeting `main`, then add `ship-issue-delivery` as a required status from GitHub Actions in the `main` ruleset. The existing worker and Stage checks still apply at merge time.
+**GitHub merge check.** The `Ship-issue delivery` workflow publishes `ship-issue-delivery` on PR heads targeting `main`. For linked live ship issues it requires engine delivery or resume authority at PR creation. A later launch cannot validate an early PR. The Actions job checks out trusted `main` code and evaluates the PR as data. After deploying the workflow, trigger it for open PRs targeting `main` with a PR edit or push. Then add `ship-issue-delivery` as a required status from GitHub Actions in the `main` ruleset. Fork PR tokens cannot publish this status, as with `execute-plan-scope`. The existing worker and Stage checks still apply at merge time.
 
 ### Compact delivery context
 

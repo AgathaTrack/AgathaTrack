@@ -1,7 +1,7 @@
 name: Ship-issue delivery
 
 on:
-  pull_request_target:
+  pull_request:
     branches: [main]
     types: [opened, reopened, synchronize, edited, ready_for_review]
 
@@ -20,12 +20,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # Use only the protected base code. The PR supplies data to the check, never code.
-      - uses: actions/checkout@v5
+      # Use only trusted main code, as the required execute-plan scope check does.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: main
           persist-credentials: false
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with: { node-version: 22 }
       - name: Publish ship-issue-delivery on the PR head
         env:
@@ -34,4 +34,9 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           ISSUE_PIPELINE_V2: ${{ vars.ISSUE_PIPELINE_V2 }}
           ISSUE_PIPELINE_V2_LABEL: ${{ vars.ISSUE_PIPELINE_V2_LABEL }}
-        run: node scripts/pipeline_ship_pr_check.js
+        run: |
+          if [[ ! -f scripts/pipeline_ship_pr_check.js ]]; then
+            echo "::notice::Ship-issue delivery check will publish statuses after it lands on main."
+            exit 0
+          fi
+          node scripts/pipeline_ship_pr_check.js
