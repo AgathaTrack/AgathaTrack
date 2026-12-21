@@ -6,10 +6,13 @@ import {
   isWelfareRowEligibleWithdrawal,
 } from '../../lib/careIntelligence/eligibility.js';
 import { reconcilePetIntelligenceEligibility } from '../../lib/careIntelligence/reconcileEligibility.js';
+import { withPetIntelligenceWriter } from '../../lib/careIntelligence/petIntelligenceLock.js';
+import { ensureFresh, IntelligenceUnavailableError } from '../../lib/careIntelligence/ensureFresh.js';
+import { EVALUATION_FAMILIES } from '../../lib/careIntelligence/evaluationFamily.js';
 import {
-  runWithLockedPet,
-  withPetIntelligenceWriter,
-} from '../../lib/careIntelligence/petIntelligenceLock.js';
+  reconcileWelfareFamily,
+  readStoredWelfare,
+} from '../../lib/careIntelligence/familyReconcilers.js';
 import { syncPetWelfareSuggestions } from './welfare/syncPetWelfareSuggestions.js';
 
 export const WELFARE_SUGGESTION_STATUSES = new Set([
@@ -125,23 +128,23 @@ export async function upsertWelfareSuggestionCandidate(pool, petId, candidate, n
 export async function listPendingWelfareSuggestions(pool, userId, petId, now = new Date()) {
   const pet = await loadPetRow(pool, userId, petId);
   if (!pet) return null;
-  const { pet: lockedPet, result } = await runWithLockedPet(
-    pool,
-    petId,
-    async (db, locked) => {
-      await reconcilePetIntelligenceEligibility(db, locked);
-      await syncPetWelfareSuggestions(db, locked, now);
-      const rows = await db.query(
-        `SELECT * FROM welfare_suggestions WHERE pet_id = $1 AND status = 'pending'`,
-        [petId],
-      );
-      return rows.rows
-        .filter((row) => !isWelfareDedupeSuppressed(row, now))
-        .map(welfareSuggestionToMap);
-    },
-  );
-  if (!lockedPet) return null;
-  return result;
+  try {
+    const { pet: lockedPet, result } = await ensureFresh(
+      pool,
+      petId,
+      EVALUATION_FAMILIES.WELFARE,
+      {
+        clock: now,
+        reconcile: (db, locked) => reconcileWelfareFamily(db, locked, now),
+        readStored: (db, locked) => readStoredWelfare(db, locked, now),
+      },
+    );
+    if (!lockedPet) return null;
+    return result;
+  } catch (err) {
+    if (err instanceof IntelligenceUnavailableError) throw err;
+    throw err;
+  }
 }
 
 export async function respondToWelfareSuggestion(
