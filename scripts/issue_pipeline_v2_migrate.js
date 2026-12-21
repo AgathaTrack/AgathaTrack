@@ -15,6 +15,7 @@
  */
 
 const { listProjectIssues, rest, parseRepo } = require('../.github/scripts/github-project-lib');
+const { exitOnGraphqlSkip } = require('./issue_pipeline_v2_graphql');
 const { canonicalStage } = require('./issue_pipeline_v2_decide');
 const { loadConfig } = require('./issue_pipeline_v2_config');
 const { loadOrgFields, parseIssueFields, writeIssueFields } = require('./issue_pipeline_v2_fields');
@@ -123,6 +124,7 @@ async function main() {
 
 if (require.main === module) {
   main().catch((error) => {
+    if (exitOnGraphqlSkip(error)) return; // Claude Code session: the board needs GraphQL (#3109)
     console.error(error);
     process.exit(1);
   });
