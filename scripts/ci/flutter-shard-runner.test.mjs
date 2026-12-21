@@ -73,10 +73,25 @@ function runShard(shard, env) {
     `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >> "${log}"\nfor a in "$@"; do case "$a" in --coverage-path=*) printf 'SF:lib/a.dart\\nDA:1,1\\nend_of_record\\n' > "\${a#--coverage-path=}" ;; esac; done\nexit 0\n`,
     { mode: 0o755 },
   );
-  const res = spawnSync('node', [RUNNER, shard], { env: { ...process.env, FLUTTER_BIN: fake, ...env }, encoding: 'utf8' });
+  // Keep the checkout's coverage/ and the CI step summary untouched.
+  const childEnv = { ...process.env, FLUTTER_BIN: fake, FLUTTER_SHARD_COVERAGE_DIR: path.join(dir, 'coverage'), ...env };
+  delete childEnv.GITHUB_STEP_SUMMARY;
+  const res = spawnSync('node', [RUNNER, shard], { env: childEnv, encoding: 'utf8' });
   const calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : [];
-  return { status: res.status, stdout: res.stdout, calls };
+  return { status: res.status, stdout: res.stdout, calls, covDir: path.join(dir, 'coverage') };
 }
+
+test('subprocess runs leave the checkout coverage/ alone', () => {
+  const real = path.join(path.dirname(RUNNER), '..', '..', 'flutter_app', 'coverage', 'sentinel.txt');
+  fs.mkdirSync(path.dirname(real), { recursive: true });
+  fs.writeFileSync(real, 'keep\n');
+  try {
+    runShard('auth', {});
+    assert.ok(fs.existsSync(real), 'flutter_app/coverage was not wiped');
+  } finally {
+    fs.rmSync(real, { force: true });
+  }
+});
 
 test('coverage off: one batch per shard, no --coverage, per-file roots batched', () => {
   const r = runShard('auth', { FLUTTER_SHARD_COVERAGE: '0' });
@@ -91,5 +106,5 @@ test('coverage on (CI default): auth files run one per process with --coverage',
   assert.equal(r.status, 0, r.stdout);
   assert.ok(r.calls.length > 1, 'per-file isolation kept');
   assert.ok(r.calls.every((c) => c.includes('--coverage')));
-  assert.match(r.stdout, /Wrote coverage\/lcov\.auth\.info/);
+  assert.ok(fs.existsSync(path.join(r.covDir, 'lcov.auth.info')), 'lcov written to the isolated dir');
 });

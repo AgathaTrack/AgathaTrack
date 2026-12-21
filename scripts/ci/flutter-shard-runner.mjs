@@ -22,7 +22,8 @@
  *      FLUTTER_TEST_CONCURRENCY (default min(4, cpus)), FLUTTER_SHARD_BATCH_SIZE (24; with no
  *      coverage the default is one batch per shard),
  *      FLUTTER_SHARD_STALL_SEC (90), FLUTTER_SHARD_BATCH_TIMEOUT_SEC (900),
- *      FLUTTER_SHARD_FILE_TIMEOUT_SEC (300), FLUTTER_BIN (flutter)
+ *      FLUTTER_SHARD_FILE_TIMEOUT_SEC (300), FLUTTER_BIN (flutter),
+ *      FLUTTER_SHARD_COVERAGE_DIR (flutter_app/coverage; reports and lcov, wiped at start)
  */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -204,7 +205,7 @@ async function main(argv) {
   const batchTimeout = envInt('FLUTTER_SHARD_BATCH_TIMEOUT_SEC', 900);
   const fileTimeout = envInt('FLUTTER_SHARD_FILE_TIMEOUT_SEC', 300);
 
-  const covDir = path.join(FLUTTER_ROOT, 'coverage');
+  const covDir = process.env.FLUTTER_SHARD_COVERAGE_DIR || path.join(FLUTTER_ROOT, 'coverage');
   fs.rmSync(covDir, { recursive: true, force: true });
   fs.mkdirSync(path.join(covDir, 'parts'), { recursive: true });
 
@@ -297,7 +298,7 @@ async function main(argv) {
     const text = formatLcov(merged);
     fs.writeFileSync(path.join(covDir, 'lcov.info'), text);
     fs.writeFileSync(path.join(covDir, `lcov.${shard}.info`), text);
-    console.log(`Wrote coverage/lcov.${shard}.info (${merged.size} source files)`);
+    console.log(`Wrote ${path.relative(FLUTTER_ROOT, covDir)}/lcov.${shard}.info (${merged.size} source files)`);
   } else {
     console.log(`::warning::No coverage produced for shard ${shard}`);
   }
