@@ -86,8 +86,10 @@ function buildLaunchPending({ agent, purpose = 'delivery', closeout }) {
   return `<!-- v2:launch-pending agent=${agent} purpose=${purpose}${scope} -->\nLaunching ${agent} (run recorded when the agent starts).`;
 }
 
-function buildLaunchAcked({ runId }) {
-  return `<!-- v2:launch-acked run=${runId} -->\nRun ${runId} is working on this issue.`;
+function buildLaunchAcked({ runId, purpose }) {
+  const purposeAttr =
+    purpose && purpose !== 'delivery' ? ` purpose=${purpose}` : '';
+  return `<!-- v2:launch-acked run=${runId}${purposeAttr} -->\nRun ${runId} is working on this issue.`;
 }
 
 const RECORD = new RegExp(
@@ -123,6 +125,26 @@ function parseLaunchComment(comment) {
     at: Date.parse(comment.created_at),
     comment,
   };
+}
+
+function launchRecordPurpose(records, record) {
+  if (!record) {
+    return 'delivery';
+  }
+  if (record.purpose !== 'delivery') {
+    return record.purpose;
+  }
+  if (record.kind !== 'launch-acked' || !record.runId) {
+    return record.purpose;
+  }
+  const prior = records
+    .filter(
+      (r) =>
+        (r.kind === 'launch' || r.kind === 'launch-pending') &&
+        r.runId === record.runId,
+    )
+    .at(-1);
+  return prior?.purpose || record.purpose;
 }
 
 function listLaunchRecords({ comments, engineLogins }) {
@@ -488,6 +510,7 @@ module.exports = {
   isRiskyScopeLaunchFailure,
   RISKY_SCOPE_PREFLIGHT,
   buildLaunchAcked,
+  launchRecordPurpose,
   buildLaunchPending,
   listLaunchRecords,
   newestDeliveryLaunchAgentId,

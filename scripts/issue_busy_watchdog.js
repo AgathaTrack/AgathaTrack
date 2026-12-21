@@ -28,8 +28,8 @@ const {
   idleThresholdHoursForIssue,
   loadWatchdogLimits,
 } = require('./lib/pipeline_busy_activity');
+const { listLaunchRecords, launchRecordPurpose } = require('./issue_pipeline_v2_launch');
 const { loadConfig } = require('./issue_pipeline_v2_config');
-const { listLaunchRecords } = require('./issue_pipeline_v2_launch');
 
 const MAX_PAGES = 50;
 const MAX_COMMENT_PAGES = 20;
@@ -205,7 +205,7 @@ function releaseBusyCandidates({ issues, commentsByIssue, config, engineLogins, 
     const latest = records.at(-1);
     if (!latest || latest.kind !== 'launch-acked' || !Number.isFinite(latest.at)) continue;
     if (now - latest.at < graceMs) continue;
-    if (latest.purpose !== 'babysit') continue;
+    if (launchRecordPurpose(records, latest) !== 'babysit') continue;
     const stage = (latest.stage || 'babysit').toLowerCase();
     if (stage === 'in progress') continue;
     candidates.push({ number: issue.number, title: issue.title, runId: latest.runId, stage: latest.stage || 'babysit' });
