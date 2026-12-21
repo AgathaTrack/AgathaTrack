@@ -6,6 +6,7 @@ import { latestSourceWriteAt } from './sourceWatermark.js';
 import { mayReuseStoredEvaluation } from './ttlReuseFlag.js';
 import {
   recordEvaluationFailure,
+  recordEvaluationFailureBestEffort,
   recordEvaluationSuccess,
   withPetIntelligenceWriter,
 } from './petIntelligenceLock.js';
@@ -39,7 +40,10 @@ function outcomeDigest(result) {
 }
 
 function classifyFailure(err) {
-  if (err instanceof IntelligenceUnavailableError) return 'unavailable';
+  if (err instanceof IntelligenceUnavailableError) {
+    if (String(err.message || '').includes('time budget exceeded')) return 'timeout';
+    return 'unavailable';
+  }
   if (err?.code === 'INTELLIGENCE_UNAVAILABLE' || err?.code === 'SOURCE_UNAVAILABLE') {
     return 'unavailable';
   }
@@ -125,7 +129,8 @@ export async function ensureFresh(pool, petId, family, {
     const code = classifyFailure(err);
     if (['unavailable', 'evaluator_error', 'timeout', 'source_error'].includes(code)) {
       const safe = code === 'timeout' ? 'timeout' : code === 'evaluator_error' ? 'evaluator_error' : 'unavailable';
-      await recordEvaluationFailure(pool, petId, family, safe === 'timeout' ? 'timeout' : safe, { attemptStartedAt });
+      const record = code === 'timeout' ? recordEvaluationFailureBestEffort : recordEvaluationFailure;
+      await record(pool, petId, family, safe, { attemptStartedAt });
     }
     if (err instanceof IntelligenceUnavailableError || code === 'unavailable') {
       throw new IntelligenceUnavailableError();
