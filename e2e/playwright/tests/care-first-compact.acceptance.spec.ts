@@ -316,7 +316,18 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
         await compact.openRecordWeightFromDock();
         await waitForFlutterRoutePattern(page, new RegExp(`/pet/${fx.poppy.id}`), 30_000);
         await page.goBack();
-        await compact.tapScopeAll();
+        await waitForFlutterRoutePattern(page, /\/pc\/events(?:\?|$)/, 30_000);
+        await enableFlutterAccessibility(page);
+        if (
+          await page
+            .getByRole('button', { name: /View profile|Voir le profil/i })
+            .isVisible()
+            .catch(() => false)
+        ) {
+          await compact.selectPetByName('Poppy');
+        } else {
+          await compact.tapScopeAll();
+        }
         await compact.openShareReportFromDock();
         await expect(
           page.getByRole('button', { name: /Dino|Poppy/i }).first(),
