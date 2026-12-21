@@ -52,16 +52,26 @@ function latestReviewsByOwnerOnHead(reviews, { headSha, owners, botLogin }) {
   return latestByOwner;
 }
 
-function findNewestApprovedReviewOnOtherHead(reviews, ownerLogin, { headSha, botLogin }) {
+/** Newest owner APPROVED review on a pre-rebase head where that approval was not superseded on that commit. */
+function findCarryForwardApprovedReview(reviews, ownerLogin, { headSha, botLogin }) {
+  const latestByCommit = new Map();
   const list = [...(reviews || [])].sort((a, b) => Number(b.id) - Number(a.id));
   for (const r of list) {
     if (!r || r.commit_id === headSha) continue;
     const login = r.user && r.user.login;
     if (login !== ownerLogin || login === botLogin) continue;
-    if (String(r.state).toUpperCase() !== 'APPROVED') continue;
-    return r;
+    if (!latestByCommit.has(r.commit_id)) latestByCommit.set(r.commit_id, r);
+  }
+  const candidates = [...latestByCommit.values()].sort((a, b) => Number(b.id) - Number(a.id));
+  for (const latest of candidates) {
+    if (String(latest.state).toUpperCase() === 'APPROVED') return latest;
   }
   return null;
+}
+
+function latestOnHeadBlocksCarryForward(review) {
+  const state = review && String(review.state).toUpperCase();
+  return state === 'CHANGES_REQUESTED' || state === 'DISMISSED';
 }
 
 /**
@@ -77,9 +87,9 @@ async function resolveOwnerScopeAckReview(client, reviews, opts) {
   const latestOnHead = latestReviewsByOwnerOnHead(reviews, opts);
   for (const login of opts.owners || []) {
     const latest = latestOnHead.get(login);
-    if (latest && String(latest.state).toUpperCase() === 'CHANGES_REQUESTED') continue;
+    if (latest && latestOnHeadBlocksCarryForward(latest)) continue;
 
-    const candidate = findNewestApprovedReviewOnOtherHead(reviews, login, opts);
+    const candidate = findCarryForwardApprovedReview(reviews, login, opts);
     if (!candidate) continue;
 
     const carry = await canCarryForwardScopeAck(client, {
@@ -98,5 +108,6 @@ module.exports = {
   findOwnerScopeAckReview,
   resolveOwnerScopeAckReview,
   latestReviewsByOwnerOnHead,
-  findNewestApprovedReviewOnOtherHead,
+  findCarryForwardApprovedReview,
+  latestOnHeadBlocksCarryForward,
 };

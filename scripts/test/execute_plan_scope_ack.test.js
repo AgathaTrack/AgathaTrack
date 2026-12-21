@@ -43,21 +43,35 @@ const H2 = '2'.repeat(40);
 const MERGE = '0'.repeat(40);
 const FORBIDDEN = 'db/migrations/099_x.sql';
 
+const MAIN_TIP = 'f'.repeat(40);
+
 function carryClient(overrides = {}) {
   const routes = {
-    [`main...${H1}`]: { merge_base_commit: { sha: MERGE }, files: [{ filename: FORBIDDEN }] },
-    [`main...${H2}`]: { merge_base_commit: { sha: MERGE }, files: [{ filename: FORBIDDEN }] },
-    [`${MERGE}...main`]: { files: [{ filename: 'docs/readme.md' }] },
+    'sha:main': MAIN_TIP,
+    [`${MAIN_TIP}...${H1}`]: { merge_base_commit: { sha: MERGE }, files: [{ filename: FORBIDDEN }] },
+    [`${MAIN_TIP}...${H2}`]: { merge_base_commit: { sha: MERGE }, files: [{ filename: FORBIDDEN }] },
+    [`${MERGE}...${MAIN_TIP}`]: { ahead_by: 1, commits: [{ sha: 'c1' }], files: [] },
+    'commit:c1': [{ filename: 'docs/readme.md' }],
     [`shas:${H1}`]: { [FORBIDDEN]: 'blob-same' },
     [`shas:${H2}`]: { [FORBIDDEN]: 'blob-same' },
     ...overrides,
   };
+  const cmp = (key) => {
+    const entry = routes[key];
+    if (!entry) throw new Error(`compare ${key}`);
+    return {
+      merge_base_commit: entry.merge_base_commit ?? null,
+      files: entry.files || [],
+      commits: entry.commits || [],
+      ahead_by: entry.ahead_by ?? 0,
+      files_truncated: entry.files_truncated ?? false,
+      commits_truncated: entry.commits_truncated ?? false,
+    };
+  };
   return {
-    compare: async (base, head) => {
-      const entry = routes[`${base}...${head}`];
-      if (!entry) throw new Error(`compare ${base}...${head}`);
-      return entry;
-    },
+    getCommitSha: async (ref) => routes[`sha:${ref}`] || (ref === 'main' ? MAIN_TIP : ref),
+    compare: async (base, head) => cmp(`${base}...${head}`),
+    getCommit: async (sha) => ({ files: routes[`commit:${sha}`] || [] }),
     getFileShasAtRef: async (paths, ref) => {
       const map = routes[`shas:${ref}`];
       const out = new Map();
@@ -91,6 +105,25 @@ test('resolveOwnerScopeAckReview denies carry-forward when CHANGES_REQUESTED on 
 
 test('resolveOwnerScopeAckReview denies carry-forward when main drift overlaps PR paths', async () => {
   const reviews = [{ id: 99, state: 'APPROVED', commit_id: H1, user: { login: 'KanopeeKa' } }];
-  const client = carryClient({ [`${MERGE}...main`]: { files: [{ filename: FORBIDDEN }] } });
+  const client = carryClient({
+    [`${MERGE}...${MAIN_TIP}`]: { ahead_by: 1, commits: [{ sha: 'c1' }], files: [] },
+    'commit:c1': [{ filename: FORBIDDEN }],
+  });
   assert.equal(await resolveOwnerScopeAckReview(client, reviews, carryOpts), null);
+});
+
+test('resolveOwnerScopeAckReview ignores superseded APPROVED on pre-rebase head', async () => {
+  const reviews = [
+    { id: 98, state: 'APPROVED', commit_id: H1, user: { login: 'KanopeeKa' } },
+    { id: 99, state: 'CHANGES_REQUESTED', commit_id: H1, user: { login: 'KanopeeKa' } },
+  ];
+  assert.equal(await resolveOwnerScopeAckReview(carryClient(), reviews, carryOpts), null);
+});
+
+test('resolveOwnerScopeAckReview denies carry-forward when current head review is DISMISSED', async () => {
+  const reviews = [
+    { id: 99, state: 'APPROVED', commit_id: H1, user: { login: 'KanopeeKa' } },
+    { id: 100, state: 'DISMISSED', commit_id: H2, user: { login: 'KanopeeKa' } },
+  ];
+  assert.equal(await resolveOwnerScopeAckReview(carryClient(), reviews, carryOpts), null);
 });

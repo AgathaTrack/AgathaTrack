@@ -10,13 +10,27 @@ const {
 } = require('../lib/execute_plan_scope_base_drift');
 
 function mockClient(routes) {
+  const cmp = (key) => {
+    const entry = routes[key];
+    if (!entry) throw new Error(`missing compare ${key}`);
+    return {
+      merge_base_commit: entry.merge_base_commit ?? null,
+      files: entry.files || [],
+      commits: entry.commits || [],
+      ahead_by: entry.ahead_by ?? (entry.commits || []).length,
+      files_truncated: entry.files_truncated ?? false,
+      commits_truncated: entry.commits_truncated ?? false,
+    };
+  };
   return {
-    async compare(base, head) {
-      const key = `${base}...${head}`;
-      const entry = routes[key];
-      if (!entry) throw new Error(`missing compare ${key}`);
-      if (entry.throws) throw entry.throws;
-      return entry;
+    async getCommitSha(ref) {
+      if (routes[`sha:${ref}`]) return routes[`sha:${ref}`];
+      if (ref === 'main') return routes['sha:main'] || 'main-tip';
+      throw new Error(`missing sha:${ref}`);
+    },
+    compare: async (base, head) => cmp(`${base}...${head}`),
+    async getCommit(sha) {
+      return { files: routes[`commit:${sha}`] || [] };
     },
     async getFileShasAtRef(paths, ref) {
       const map = routes[`shas:${ref}`];
@@ -33,34 +47,49 @@ test('driftPathsOverlapPrPaths detects overlap including rename previous path', 
   assert.equal(driftPathsOverlapPrPaths(['docs/a.md', 'old.js'], ['old.js', 'server/x.js']), true);
 });
 
-test('listBaseDriftPaths returns paths on base since merge-base at approved head', async () => {
-  const baseRef = 'main';
-  const H1 = 'h1';
-  const mergeBase = 'mb';
+test('listBaseDriftPaths unions paths from each base commit since merge-base', async () => {
   const client = mockClient({
-    'main...h1': { merge_base_commit: { sha: mergeBase }, files: [] },
-    'mb...main': { files: [{ filename: 'docs/readme.md' }] },
+    'main-tip...h1': { merge_base_commit: { sha: 'mb' }, files: [] },
+    'mb...main-tip': { ahead_by: 1, commits: [{ sha: 'c1' }], files: [] },
+    'commit:c1': [{ filename: 'docs/readme.md' }],
   });
-  const res = await listBaseDriftPaths(client, { baseRef, approvedHeadSha: H1 });
+  const res = await listBaseDriftPaths(client, { baseSha: 'main-tip', approvedHeadSha: 'h1' });
   assert.equal(res.ok, true);
   assert.deepEqual(res.paths, ['docs/readme.md']);
 });
 
-test('canCarryForwardScopeAck allows docs-only drift with identical PR diff', async () => {
-  const baseRef = 'main';
-  const H1 = 'h1';
-  const H2 = 'h2';
-  const mergeBase = 'mb';
+test('listBaseDriftPaths detects overlap when a touched path was reverted on base', async () => {
   const prPath = 'db/migrations/099_x.sql';
   const client = mockClient({
-    'main...h1': { merge_base_commit: { sha: mergeBase }, files: [{ filename: prPath }] },
-    'main...h2': { merge_base_commit: { sha: mergeBase }, files: [{ filename: prPath }] },
-    'mb...main': { files: [{ filename: 'docs/readme.md' }] },
+    'main-tip...h1': { merge_base_commit: { sha: 'mb' }, files: [] },
+    'mb...main-tip': {
+      ahead_by: 2,
+      commits: [{ sha: 'c1' }, { sha: 'c2' }],
+      files: [],
+    },
+    'commit:c1': [{ filename: prPath }],
+    'commit:c2': [{ filename: prPath, previous_filename: prPath, status: 'modified' }],
+  });
+  const res = await listBaseDriftPaths(client, { baseSha: 'main-tip', approvedHeadSha: 'h1' });
+  assert.equal(res.ok, true);
+  assert.ok(driftPathsOverlapPrPaths(res.paths, [prPath]));
+});
+
+test('canCarryForwardScopeAck allows docs-only drift with identical PR diff', async () => {
+  const H1 = 'h1';
+  const H2 = 'h2';
+  const prPath = 'db/migrations/099_x.sql';
+  const client = mockClient({
+    'sha:main': 'main-tip',
+    'main-tip...h1': { merge_base_commit: { sha: 'mb' }, files: [{ filename: prPath }] },
+    'main-tip...h2': { merge_base_commit: { sha: 'mb' }, files: [{ filename: prPath }] },
+    'mb...main-tip': { ahead_by: 1, commits: [{ sha: 'c1' }], files: [] },
+    'commit:c1': [{ filename: 'docs/readme.md' }],
     'shas:h1': { [prPath]: 'blob-a' },
     'shas:h2': { [prPath]: 'blob-a' },
   });
   const res = await canCarryForwardScopeAck(client, {
-    baseRef,
+    baseRef: 'main',
     approvedHeadSha: H1,
     currentHeadSha: H2,
     prChangedPaths: [prPath],
@@ -71,9 +100,11 @@ test('canCarryForwardScopeAck allows docs-only drift with identical PR diff', as
 test('canCarryForwardScopeAck denies when base drift overlaps PR paths', async () => {
   const prPath = 'db/migrations/099_x.sql';
   const client = mockClient({
-    'main...h1': { merge_base_commit: { sha: 'mb' }, files: [{ filename: prPath }] },
-    'mb...main': { files: [{ filename: prPath }] },
-    'main...h2': { files: [{ filename: prPath }] },
+    'sha:main': 'main-tip',
+    'main-tip...h1': { merge_base_commit: { sha: 'mb' }, files: [{ filename: prPath }] },
+    'mb...main-tip': { ahead_by: 1, commits: [{ sha: 'c1' }], files: [] },
+    'commit:c1': [{ filename: prPath }],
+    'main-tip...h2': { files: [{ filename: prPath }] },
     'shas:h1': { [prPath]: 'a' },
     'shas:h2': { [prPath]: 'a' },
   });
@@ -89,14 +120,21 @@ test('canCarryForwardScopeAck denies when base drift overlaps PR paths', async (
 test('canCarryForwardScopeAck denies when blob SHA differs at same paths', async () => {
   const prPath = 'server/app.js';
   const client = mockClient({
-    'main...h1': { merge_base_commit: { sha: 'mb' }, files: [{ filename: prPath }] },
-    'main...h2': { merge_base_commit: { sha: 'mb' }, files: [{ filename: prPath }] },
-    'mb...main': { files: [{ filename: 'docs/x.md' }] },
+    'sha:main': 'main-tip',
+    'main-tip...h1': { merge_base_commit: { sha: 'mb' }, files: [{ filename: prPath }] },
+    'main-tip...h2': { merge_base_commit: { sha: 'mb' }, files: [{ filename: prPath }] },
+    'mb...main-tip': { ahead_by: 1, commits: [{ sha: 'c1' }], files: [] },
+    'commit:c1': [{ filename: 'docs/x.md' }],
     'shas:h1': { [prPath]: 'v1' },
     'shas:h2': { [prPath]: 'v2' },
   });
   assert.equal(
-    await prLogicalDiffMatches(client, { baseRef: 'main', approvedHeadSha: 'h1', currentHeadSha: 'h2' }),
+    await prLogicalDiffMatches(client, {
+      baseSha: 'main-tip',
+      approvedHeadSha: 'h1',
+      currentHeadSha: 'h2',
+      prChangedPaths: [prPath],
+    }),
     false,
   );
   const res = await canCarryForwardScopeAck(client, {
@@ -110,9 +148,10 @@ test('canCarryForwardScopeAck denies when blob SHA differs at same paths', async
 
 test('canCarryForwardScopeAck denies when changed-file set differs', async () => {
   const client = mockClient({
-    'main...h1': { merge_base_commit: { sha: 'mb' }, files: [{ filename: 'a.js' }] },
-    'main...h2': { merge_base_commit: { sha: 'mb' }, files: [{ filename: 'a.js' }, { filename: 'b.js' }] },
-    'mb...main': { files: [] },
+    'sha:main': 'main-tip',
+    'main-tip...h1': { merge_base_commit: { sha: 'mb' }, files: [{ filename: 'a.js' }] },
+    'main-tip...h2': { merge_base_commit: { sha: 'mb' }, files: [{ filename: 'a.js' }, { filename: 'b.js' }] },
+    'mb...main-tip': { ahead_by: 0, commits: [], files: [] },
     'shas:h1': { 'a.js': 'x' },
     'shas:h2': { 'a.js': 'x', 'b.js': 'y' },
   });
@@ -123,4 +162,23 @@ test('canCarryForwardScopeAck denies when changed-file set differs', async () =>
     prChangedPaths: ['a.js', 'b.js'],
   });
   assert.deepEqual(res, { ok: false, reason: 'pr_diff_changed' });
+});
+
+test('canCarryForwardScopeAck fails closed when compare file list is truncated', async () => {
+  const prPath = 'server/app.js';
+  const client = mockClient({
+    'sha:main': 'main-tip',
+    'main-tip...h1': { merge_base_commit: { sha: 'mb' }, files: [{ filename: prPath }], files_truncated: true },
+    'mb...main-tip': { ahead_by: 0, commits: [], files: [] },
+    'main-tip...h2': { files: [{ filename: prPath }] },
+    'shas:h1': { [prPath]: 'a' },
+    'shas:h2': { [prPath]: 'a' },
+  });
+  const res = await canCarryForwardScopeAck(client, {
+    baseRef: 'main',
+    approvedHeadSha: 'h1',
+    currentHeadSha: 'h2',
+    prChangedPaths: [prPath],
+  });
+  assert.deepEqual(res, { ok: false, reason: 'compare_incomplete' });
 });
