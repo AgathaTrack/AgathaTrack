@@ -32,17 +32,21 @@ test('every cheap prepush gate documents a CI workflow step', () => {
   }
 });
 
-test('pre-push-changed.sh invokes run_prepush_gate for each prepush-scoped cheap gate', () => {
+test('pre-push runs each prepush-scoped cheap gate (run_prepush_gate or shared governance list)', () => {
   const script = [PREPUSH_SH, PREPUSH_GOVERNANCE].map((f) => fs.readFileSync(f, 'utf8')).join('\n');
   assert.match(script, /run_prepush_gate /, 'pre-push-changed.sh must define run_prepush_gate');
-  const prepushIds = GOVERNANCE_GATE_REGISTRY.filter(
+  const prepushGates = GOVERNANCE_GATE_REGISTRY.filter(
     (g) => g.cheap && g.prepush !== 'exempt' && g.prepush !== 'full-only',
-  ).map((g) => g.id);
-  for (const id of prepushIds) {
-    assert.match(
-      script,
-      new RegExp(`run_prepush_gate[\\s"']+${id.replace(/-/g, '[-]')}`),
-      `pre-push-changed.sh must call run_prepush_gate for ${id}`,
+  );
+  for (const gate of prepushGates) {
+    const byId = new RegExp(`run_prepush_gate[\\s"']+${gate.id.replace(/-/g, '[-]')}`);
+    const primaryNeedle =
+      gate.ci?.runIncludes?.find((n) => n.includes('/') || n.includes('.js') || n.includes('.sh'))
+      ?? gate.command.split(/\s+/).find((t) => t.startsWith('scripts/') || t.startsWith('e2e/'))
+      ?? gate.command;
+    assert.ok(
+      byId.test(script) || script.includes(primaryNeedle),
+      `pre-push must run ${gate.id} via run_prepush_gate or ${primaryNeedle}`,
     );
   }
 });

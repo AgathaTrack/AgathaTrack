@@ -47,6 +47,15 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
 
+      - name: Deploy safety (prod DB migrate commands only)
+        run: bash scripts/ci/assert-prod-deploy-db-commands.sh
+
+      - name: Deploy safety (UAT SSH action pin and script_path)
+        run: bash scripts/ci/check-uat-ssh-action-pin.sh
+
+      - name: Deploy safety (non-production migrate wrappers)
+        run: bash scripts/test/require-non-prod-wrappers.test.sh
+
       - name: BDD scenario coverage gate (live script)
         run: node e2e/scripts/check_bdd_coverage.js
 
@@ -102,6 +111,37 @@ jobs:
 
       - name: Migration SQL transaction lint fixtures
         run: node --test scripts/check_migration_sql_transactions.test.js
+
+      - name: Occurrence write guard (Care domain)
+        run: node scripts/check_occurrence_writes.js
+
+      - name: PostgreSQL pool bootstrap guard
+        run: node scripts/check_pg_pool_bootstrap.js
+
+      - name: Care Item leaf boundary (live tree)
+        run: bash scripts/check_care_item_boundary.sh
+
+      - name: Care Item leaf boundary fixtures
+        run: bash scripts/test/check_care_item_boundary.test.sh
+
+      - name: Hardcoded shell returnTo guard
+        run: node scripts/check_hardcoded_shell_return_to.js
+
+      - name: Agent skill frontmatter
+        run: node scripts/check_skill_frontmatter.js
+
+      - name: Cursor fast model ban (live agent config tree)
+        run: node scripts/check_cursor_fast_model_ban.js
+
+      - name: Pre-push CI parity and tooling regression tests
+        run: |
+          node --test scripts/ci/prepush-parity.test.mjs
+          node --test scripts/ci/check-ci-retry-budget-refs.test.mjs
+          node --test scripts/e2e_debug_resolve.test.mjs
+          node --test scripts/e2e_debug_status.test.mjs
+
+      - name: Execute-plan snapshot drift test
+        run: node scripts/validate_execute_plan_snapshot.js --drift-test
 
       - name: Pre-UAT concurrency and covered-PR fixtures
         run: node --test scripts/promote_covered_prs.test.js
