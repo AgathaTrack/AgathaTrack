@@ -118,6 +118,8 @@ tree_fingerprint() {
       if [[ -f "$f" ]]; then cat -- "$f"; fi
     done
     printf 'env node=%s uname=%s flutter=%s\n' "$(node -v 2>/dev/null || echo none)" "$(uname -sm)" "${AGATHA_FLUTTER_VERSION:-unset}"
+    # Changes what the server stage validates (schema drift check), so a marker must not carry across it.
+    printf 'env schema_check=%s\n' "${PREPUSH_SCHEMA_CHECK:-0}"
     printf 'env PGHOST=%s PGPORT=%s PGDATABASE=%s PGUSER=%s\n' \
       "$(pg_setting PGHOST localhost)" "$(pg_setting PGPORT 5432)" "$(pg_setting PGDATABASE agatha_db)" "$(pg_setting PGUSER user)"
     if [[ -f server/.env ]]; then cat server/.env; fi
@@ -384,6 +386,14 @@ if $FULL_OK; then
   final_fp="$(tree_fingerprint)"
   printf 'fp=%s\nsha=%s\nat=%s\n' "$final_fp" "$SHA" "$(date -u +%FT%TZ)" | write_atomic "$(state_dir)/${SHA}/full-suite.pass"
   echo "FULL-SUITE PASSED on ${SHA} (tree fingerprint ${final_fp})"
+  # The full suite covers the changed-files gate: write the pass record babysit+ reads
+  # (scripts/lib/prepush-pass-stamp.sh; clean tracked tree and unchanged HEAD only).
+  # shellcheck source=scripts/lib/prepush-pass-stamp.sh
+  source "$ROOT/scripts/lib/prepush-pass-stamp.sh"
+  pass_merge_base="$(prepush_pass_merge_base || true)"
+  if [[ -n "$pass_merge_base" ]] && prepush_pass_record "$SHA" "$pass_merge_base"; then
+    echo "  Recorded pass for ${SHA}: babysit+ will not re-run pre-push on this clean SHA"
+  fi
   exit 0
 fi
 record passed done 0

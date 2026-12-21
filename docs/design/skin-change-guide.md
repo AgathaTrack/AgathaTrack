@@ -98,7 +98,7 @@ From `tokens.md` — these are intentional, not tokenization gaps:
 1. Edit `app_color_tokens.dart` (and the companion files above for
    consistency).
 2. `cd flutter_app && flutter analyze --no-fatal-warnings --no-fatal-infos`
-3. `cd flutter_app && flutter test --concurrency=1 --exclude-tags=integration`
+3. `cd flutter_app && flutter test --concurrency=4 --exclude-tags=integration`
    — `test/core/theme/app_theme_test.dart` and
    `test/core/theme/pdf_report_tokens_test.dart` assert the new values wire
    through correctly.

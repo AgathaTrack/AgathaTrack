@@ -11,6 +11,43 @@
  * `scripts/test/script-test-reachability.test.js`.
  */
 
+/** Script tests that only pre-push ran; the CI step `Script tests formerly run only by pre-push` runs them. */
+const PREPUSH_MOVED_TO_CI = Object.freeze([
+  'scripts/babysit_merge_preflight.test.js',
+  'scripts/babysit_pr_reviews.test.js',
+  'scripts/babysit_pr_reviews_gate.test.js',
+  'scripts/babysit_pr_reviews_transport.test.js',
+  'scripts/babysit_rest_snapshot_lib.test.js',
+  'scripts/babysit_pr_reviews_quiescence_gate.test.js',
+  'scripts/babysit_pr_reviews_lifecycle.test.js',
+  'scripts/test/dispatch_pr_handler_relay.test.js',
+  'scripts/check_secondary_review_config.test.js',
+  'scripts/codex_review_adapter.test.js',
+  'scripts/secondary_review_eval.test.js',
+  'scripts/secondary_review_config.test.js',
+  'scripts/lib/secondary_review_request_lib.test.js',
+  'scripts/lib/secondary_review_claude_lib.test.js',
+  'scripts/secondary_review_claude.test.js',
+  'scripts/lib/secondary_review_controls.test.js',
+  'scripts/ccr_gh_shim.test.js',
+  'scripts/ci/detect-deploy-package-changed.test.js',
+  'scripts/ci/prod-post-deploy-smoke.test.js',
+  'scripts/ci/public-access-smoke-lib.test.js',
+  'scripts/ci/resolve-promote-commit-sha.test.js',
+  'scripts/db/migration-governance-lib.test.js',
+  'scripts/db/normalize-schema-dump.test.js',
+  'scripts/db/regenerate-canonical.test.js',
+  'scripts/lib/agent_usage_report_lib.test.js',
+  'scripts/lib/agent_usage_report_window.test.js',
+  'scripts/lib/agent_usage_report_comparison.test.js',
+  'scripts/lib/env_proxy_agent_clis.test.js',
+  'scripts/lib/env_proxy_reexec.test.js',
+  'scripts/lib/pr_review_request_lib.test.js',
+  'scripts/pr_review_request.test.js',
+  'scripts/pr_review_request_restart.test.js',
+  'scripts/validate_openapi.test.js',
+]);
+
 /** @type {ReadonlyArray<{ workflow: string, needle: string, covers: readonly string[] }>} */
 export const CI_REACHED = Object.freeze([
   {
@@ -319,45 +356,17 @@ export const CI_REACHED = Object.freeze([
     covers: Object.freeze([
       'scripts/validate_eslint.test.js',
     ]),
-  },
+  },  // Formerly pre-push only (#2750, #3032): one CI step runs them all, each file named literally.
+  ...PREPUSH_MOVED_TO_CI.map((file) => Object.freeze({
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: file,
+    covers: Object.freeze([file]),
+  })),
 ]);
 
-const PREPUSH_ONLY =
-  'Runs in pre-push only (pre-push-changed.sh or pre-push.sh); no CI step reaches it. CI wiring tracked by #2750.';
-
-/** @type {ReadonlyArray<{ path: string, reason: string, issue: number }>} */
-export const ALLOWLIST = Object.freeze([
-  { path: 'scripts/babysit_merge_preflight.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/babysit_pr_reviews.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/babysit_pr_reviews_gate.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/babysit_pr_reviews_transport.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/babysit_rest_snapshot_lib.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/babysit_pr_reviews_quiescence_gate.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/babysit_pr_reviews_lifecycle.test.js', reason: PREPUSH_ONLY, issue: 3032 },
-  { path: 'scripts/test/dispatch_pr_handler_relay.test.js', reason: PREPUSH_ONLY, issue: 3032 },
-  { path: 'scripts/check_secondary_review_config.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/codex_review_adapter.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/secondary_review_eval.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/secondary_review_config.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/lib/secondary_review_request_lib.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/lib/secondary_review_claude_lib.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/secondary_review_claude.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/lib/secondary_review_controls.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/ccr_gh_shim.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/ci/detect-deploy-package-changed.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/ci/prod-post-deploy-smoke.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/ci/public-access-smoke-lib.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/ci/resolve-promote-commit-sha.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/db/migration-governance-lib.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/db/normalize-schema-dump.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/db/regenerate-canonical.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/lib/agent_usage_report_lib.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/lib/agent_usage_report_window.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/lib/agent_usage_report_comparison.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/lib/env_proxy_agent_clis.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/lib/env_proxy_reexec.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/lib/pr_review_request_lib.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/pr_review_request.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/pr_review_request_restart.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-  { path: 'scripts/validate_openapi.test.js', reason: PREPUSH_ONLY, issue: 2750 },
-]);
+/**
+ * Explicit gaps: a test that no CI step or manifest reaches, with a reason and a tracking issue.
+ * Empty since the last pre-push-only tests moved into CI; a new entry needs both fields.
+ * @type {ReadonlyArray<{ path: string, reason: string, issue: number }>}
+ */
+export const ALLOWLIST = Object.freeze([]);

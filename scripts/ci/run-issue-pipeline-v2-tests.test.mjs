@@ -117,7 +117,10 @@ test('parseTapTotals returns null for missing totals so a parse failure is not a
 
 test('CI and pre-push run the manifest runner and no hand-written v2 test list', () => {
   const ci = fs.readFileSync(path.join(REPO_ROOT, '.github/workflows/_reusable-test.yml'), 'utf8');
-  const prepush = fs.readFileSync(path.join(REPO_ROOT, 'scripts/pre-push-changed.sh'), 'utf8');
+  // pre-push-changed.sh and pre-push.sh run the shared governance list in scripts/lib/prepush-governance.sh.
+  const prepush = ['scripts/pre-push-changed.sh', 'scripts/lib/prepush-governance.sh']
+    .map((f) => fs.readFileSync(path.join(REPO_ROOT, f), 'utf8'))
+    .join('\n');
   assert.match(ci, /node scripts\/ci\/run-issue-pipeline-v2-tests\.mjs/);
   assert.match(prepush, /run_prepush_gate issue-pipeline-v2-tests/);
   for (const [label, text] of [['_reusable-test.yml', ci], ['pre-push-changed.sh', prepush]]) {

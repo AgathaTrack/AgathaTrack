@@ -7,7 +7,7 @@
 #   prereq_flutter         pinned Flutter SDK on PATH
 
 static_stage_names() {
-  printf '%s\n' governance server pipeline unreached flutter-codegen flutter-analyze
+  printf '%s\n' governance server pipeline flutter-codegen flutter-analyze
 }
 
 list_stages() {
@@ -87,57 +87,23 @@ prereq_flutter() {
   agatha_flutter_verify
 }
 
+# Governance and pipeline run the list shared with pre-push-changed.sh (scripts/lib/prepush-governance.sh),
+# with no changed-path narrowing, so this suite is a superset of the changed-files gate.
+prepush_governance_env() {
+  # shellcheck source=scripts/lib/prepush-governance.sh
+  source scripts/lib/prepush-governance.sh
+  run_prepush_gate() {
+    echo "==> Gate: $1"
+    node scripts/ci/run-governance-gate.mjs "$1"
+  }
+  CHANGED=""
+  MERGE_BASE="$(RESOLVE_MERGE_BASE_LABEL=pre-push bash scripts/db/lib/resolve-schema-merge-base.sh)"
+}
+
 stage_governance() {
-  node scripts/check_file_size.js
-  node scripts/check_hardcoded_shell_return_to.js
-  bash scripts/check_frozen_domain_boundaries.sh
-  bash scripts/check_care_item_boundary.sh
-  node scripts/check_feature_imports.js
-  node --test scripts/check_feature_imports.test.js
-  node scripts/validate_execute_plan_snapshot.js .agents/plans/_example.v2.snapshot.json
-  node scripts/validate_execute_plan_snapshot.js --drift-test
-  node --test scripts/execute_plan_runtime.test.js
-  node --test scripts/lib/env_proxy_reexec.test.js
-  node --test scripts/lib/env_proxy_agent_clis.test.js
-  node --test scripts/lib/uat_coordination_issue.test.js
-  node --test scripts/babysit_merge_preflight.test.js
-  node --test scripts/babysit_merge_preflight_coordination.test.js scripts/universal_babysit_merge.test.js scripts/babysit_merge_gates_lib.test.js
-  node --test scripts/ci/resolve-promote-commit-sha.test.js
-  node --test scripts/ci/assert-ci-gate.test.js
-  node --test scripts/ci/ci-scope.test.js
-  node --test scripts/ci/public-access-smoke-lib.test.js scripts/ci/prod-post-deploy-smoke.test.js
-  node --test e2e/scripts/select-affected-specs.test.mjs
-  node --test scripts/babysit_uat_shard_risk.test.mjs
-  node --test scripts/lib/prepush-lock.test.mjs scripts/lib/prepush-stages.test.mjs
-  node --test scripts/quality/generate-scorecard-metrics.test.mjs
-  node scripts/quality/generate-scorecard-metrics.mjs --write-scorecard
-  node scripts/quality/generate-scorecard-metrics.mjs --check
-  node scripts/ci/flutter-shards.mjs check
-  node --test scripts/ci/flutter-shards.test.mjs scripts/ci/flutter-shard-runner.test.mjs
-  node scripts/check_cursor_fast_model_ban.js
-  node --test scripts/lib/cursor_implementation_model.test.js
-  node scripts/check_skill_frontmatter.js
-  node scripts/check_delivery_issue_skill.js
-  node --test scripts/check_delivery_issue_skill.test.js
-  node scripts/check_analyse_issue_skill.js
-  node --test scripts/check_analyse_issue_skill.test.js
-  node scripts/check_ship_issue_skill.js
-  node --test scripts/check_ship_issue_skill.test.js
-  node --test scripts/check_babysit_skill_family.test.js
-  node --test scripts/github_issue_workflow.test.js
-  node --test scripts/db/normalize-schema-dump.test.js
-  node --test scripts/db/regenerate-canonical.test.js
-  node scripts/db/check-migration-manifest.js
-  local merge_base
-  merge_base="$(RESOLVE_MERGE_BASE_LABEL=pre-push bash scripts/db/lib/resolve-schema-merge-base.sh)"
-  node scripts/db/check-migration-canonical-freshness.js --base-ref "$merge_base"
-  node --test scripts/db/migration-governance-lib.test.js
-  node scripts/check_occurrence_writes.js
-  node e2e/scripts/check_bdd_coverage.js
-  node scripts/ci/run-governance-gate.mjs bdd-priority-tags
-  bash scripts/ci/check-uat-ssh-action-pin.sh
-  bash scripts/ci/shellcheck-uat-deploy-scripts.sh
-  bash scripts/ci/assert-prod-deploy-db-commands.sh
+  prepush_governance_env
+  run_prepush_gate docs-validation
+  prepush_governance_core
 }
 
 stage_server() {
@@ -145,28 +111,18 @@ stage_server() {
     cd server
     node ../scripts/npm_audit_gate.js --package server
     npm test -- --forceExit
+    npm run test:policy-coverage
   )
+  # Set by pre-push-changed.sh when it hands off a diff that touches schema paths (same rule as there).
+  if [[ "${PREPUSH_SCHEMA_CHECK:-}" == 1 ]]; then
+    echo "==> Schema drift check"
+    RESET_DB=false bash scripts/db/check-schema-equivalence.sh
+  fi
 }
 
 stage_pipeline() {
-  node scripts/ci/run-issue-pipeline-v2-tests.mjs
-  node --test scripts/pipeline_claude_run_lib.test.js scripts/pipeline_runners/claude.test.js
-}
-
-stage_unreached() {
-  node --test \
-    scripts/babysit_sync_base.test.js \
-    scripts/check_docs_canonical.test.js \
-    scripts/check_docs_canonical_instructions.test.js \
-    scripts/ci/classify-uat-smoke-failure.test.js \
-    scripts/ci/uat-post-deploy-smoke.test.js \
-    scripts/ci/uat-promote-tag-job-skipped.test.js \
-    scripts/cursor_launch_model_audit.test.js \
-    scripts/lib/aat_autoskip_eligibility.test.js \
-    scripts/lib/aat_prod_gate.test.js \
-    scripts/lib/auto_babysit_scope.test.js \
-    scripts/lib/cursor_launch_model_audit_lib.test.js \
-    scripts/lib/dependabot_batch_payload.test.js
+  prepush_governance_env
+  prepush_governance_pipeline
 }
 
 stage_flutter_codegen() {
@@ -192,7 +148,6 @@ run_stage_body() {
     governance) stage_governance ;;
     server) stage_server ;;
     pipeline) stage_pipeline ;;
-    unreached) stage_unreached ;;
     flutter-codegen) stage_flutter_codegen ;;
     flutter-analyze) stage_flutter_analyze ;;
     flutter-shard:*) stage_flutter_shard "${1#flutter-shard:}" ;;

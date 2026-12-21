@@ -37,5 +37,5 @@
 
 ```bash
 cd flutter_app && flutter analyze --no-fatal-warnings --no-fatal-infos
-cd flutter_app && flutter test --concurrency=1 --exclude-tags=integration
+cd flutter_app && flutter test --concurrency=4 --exclude-tags=integration
 ```

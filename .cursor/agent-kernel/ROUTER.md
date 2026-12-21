@@ -134,7 +134,7 @@ Map `verification[]` to existing commands — do not invent parallel checklists.
 | Release or tooling merge gate | `./scripts/pre-push.sh` + `ci-full` on the head SHA (autonomous-pr-policy §Merge gates) |
 | Route unit tests | `cd server && npx jest --env=node --forceExit test/<domain>/` |
 | Flutter analyze | `cd flutter_app && flutter analyze --no-fatal-warnings --no-fatal-infos` |
-| Flutter tests | `cd flutter_app && flutter test --concurrency=1 …` |
+| Flutter tests | `cd flutter_app && flutter test --concurrency=4 …` |
 | E2E shards | `./scripts/pre-push-changed.sh --e2e-shards <n>` |
 | Phase exit | `docs/agent-efficiency/phase-exit-checklists.md` profile |
 | UI quick pass | `accessibility` protocol §Quick pass |

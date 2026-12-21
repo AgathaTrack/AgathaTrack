@@ -17,6 +17,7 @@ const COPY = [
   'scripts/pre-push.sh',
   'scripts/lib/prepush-lock.sh',
   'scripts/lib/prepush-stage-defs.sh',
+  'scripts/lib/prepush-pass-stamp.sh',
   'scripts/flutter-sdk.sh',
 ];
 
@@ -144,8 +145,8 @@ test('--list-stages prints the real stage order with one entry per Flutter shard
   const r = runner(repo, ['--list-stages']);
   assert.equal(r.status, 0, r.stderr);
   const names = r.stdout.trim().split('\n');
-  assert.deepEqual(names.slice(0, 6), ['governance', 'server', 'pipeline', 'unreached', 'flutter-codegen', 'flutter-analyze']);
-  assert.deepEqual(names.slice(6, 8), ['flutter-shard:alpha', 'flutter-shard:beta']);
+  assert.deepEqual(names.slice(0, 5), ['governance', 'server', 'pipeline', 'flutter-codegen', 'flutter-analyze']);
+  assert.deepEqual(names.slice(5, 7), ['flutter-shard:alpha', 'flutter-shard:beta']);
   assert.equal(names.at(-1), 'format');
 });
 
@@ -286,6 +287,30 @@ test('full run records FULL-SUITE success only when every stage passed; --stage 
     assert.match(full.stdout, /skip pipeline/, 'the checkpointed stage was skipped, not rerun');
     assert.ok(fs.existsSync(path.join(path.dirname(markerFile(repo, 'pipeline')), 'full-suite.pass')));
     assert.match(runner(repo, ['--status']).stdout, /full-suite: passed on /);
+  } finally {
+    close();
+  }
+});
+
+test('PREPUSH_SCHEMA_CHECK is part of the tree fingerprint, so --resume never reuses a marker across it', () => {
+  const repo = makeRepo();
+  const plain = runner(repo, ['--print-fingerprint']).stdout.trim();
+  const schema = runner(repo, ['--print-fingerprint'], { PREPUSH_SCHEMA_CHECK: '1' }).stdout.trim();
+  assert.ok(plain && schema);
+  assert.notEqual(plain, schema);
+});
+
+test('a full-suite pass also writes the changed-files pass record babysit+ reads (one record)', async () => {
+  const repo = makeRepo();
+  git(repo, ['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+  const { port, close } = await openPort();
+  try {
+    const full = runner(repo, [], { PGHOST: '127.0.0.1', PGPORT: String(port) });
+    assert.equal(full.status, 0, full.stderr);
+    assert.match(full.stdout, /Recorded pass for /);
+    const sha = git(repo, ['rev-parse', 'HEAD']).trim();
+    const record = fs.readFileSync(path.join(repo, '.git', 'prepush-pass', sha), 'utf8');
+    assert.match(record, new RegExp(`^merge_base=${sha}$`, 'm'));
   } finally {
     close();
   }
