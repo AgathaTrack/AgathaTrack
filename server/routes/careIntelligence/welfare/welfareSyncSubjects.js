@@ -5,19 +5,19 @@ import {
   vaccinationWelfareDedupeKey,
 } from './vaccinationWelfareEvaluator.js';
 
-/** @typedef {{ evaluate: (pet: Record<string, unknown>, context?: object) => object | null, dedupeKey: (petId: string) => string }} WelfareSubject */
+/** @typedef {{ evaluate: (pet: Record<string, unknown>, intelligenceContext: object) => object | null, dedupeKey: (petId: string) => string }} WelfareSubject */
 
 export const WELFARE_SYNC_SUBJECTS = [
   {
-    evaluate: evaluateMicrochipWelfare,
+    evaluate: (pet, intelligenceContext) => evaluateMicrochipWelfare(pet, intelligenceContext),
     dedupeKey: microchipWelfareDedupeKey,
   },
   {
-    evaluate: evaluateNeuterWelfare,
+    evaluate: (pet, intelligenceContext) => evaluateNeuterWelfare(pet, intelligenceContext),
     dedupeKey: neuterWelfareDedupeKey,
   },
   {
-    evaluate: evaluateVaccinationWelfare,
+    evaluate: (pet, intelligenceContext) => evaluateVaccinationWelfare(pet, {}, intelligenceContext),
     dedupeKey: vaccinationWelfareDedupeKey,
   },
 ];

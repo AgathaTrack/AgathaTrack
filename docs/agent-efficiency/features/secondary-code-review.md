@@ -41,7 +41,7 @@ tags: [babysit, reviews]
 
 ## Decision log
 
-D-012–D-014 record the disabled release. D-018 records rollout safeguards (#3121). D-019 planned activation; D-020 records merge on `main` (#3143).
+D-012–D-014 record the disabled release. D-018 records rollout safeguards (#3121). D-019 activates `main-only` (#3142). D-020 records the live Codex zero-findings contract (#3157). D-021 records activation merge on `main` (#3143).
 
 | ID | Decision | Status |
 |----|----------|--------|
@@ -64,7 +64,8 @@ D-012–D-014 record the disabled release. D-018 records rollout safeguards (#31
 | SECONDARY-CODE-REVIEW-D-017 | AAT remediation: removed `CLAUDE_WORKFLOW_VERIFY_STUB` trust bypass; gate and prepare-mode regression tests for R-006 | Live |
 | SECONDARY-CODE-REVIEW-D-018 | Ship rollout safeguards with the committed mode `off`. The trusted relay and gate share the committed mode. The planned `main-only` activation requires a separate reviewed PR with live validation and owner approval. | Live |
 | SECONDARY-CODE-REVIEW-D-019 | Phase 5 activation (#3142): `COMMITTED_MODE=main-only` for Babysit+ merges into `main`; rollback via revert, `SECONDARY_REVIEW_MODE=off`, or recommit `off` | In delivery |
-| SECONDARY-CODE-REVIEW-D-020 | Activation merged on `main` via #3143 (`050e3381`); `COMMITTED_MODE=main-only` is Live on trunk | Live |
+| SECONDARY-CODE-REVIEW-D-020 | Live zero-findings Codex contract (PR #3145, fixtures `pr-3145`): the clean result is an issue-comment receipt with an abbreviated reviewed commit, not a pull review. `assessCodexCoverage` accepts it only with a Codex-bot author, a reviewed commit of at least 7 hex characters that prefixes the head, and a completed status comment for the full head SHA reporting no findings. Status-only coverage (D-006) stays disabled. | Live |
+| SECONDARY-CODE-REVIEW-D-021 | Activation merged on `main` via #3143 (`050e3381`); committed `main-only` is Live on trunk | Live |
 
 ## Evidence
 

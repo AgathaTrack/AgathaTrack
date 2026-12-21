@@ -232,6 +232,9 @@ test('compare maps fields', async () => {
     behind_by: 0,
     merge_base_commit: null,
     files: [{ filename: 'a.js', status: 'modified', previous_filename: 'old.js' }],
+    commits: [],
+    files_truncated: false,
+    commits_truncated: false,
   });
 });
 

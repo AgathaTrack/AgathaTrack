@@ -68,7 +68,7 @@ Triggered by `.github/workflows/ci.yml` → `_reusable-pr-startup-smoke.yml`,
 | `ci-gate / CI passed` | `ci.yml` → `_reusable-ci-gate.yml` (aggregator — see maintenance note below) |
 | `Analyze JavaScript` | `codeql.yml` (separate workflow; weekly schedule preserved) |
 
-**Forbidden paths:** every in-repo PR → `main` is scanned by required `execute-plan-scope` (trusted code on `main`). Owner approving review on the PR head clears forbidden hits; owner-authored PRs skip the scan ([#1980](https://github.com/AgathaTrack/AgathaTrack/issues/1980)). PRs with no plan ID to other bases (for example integration branches) are not scanned and make no GitHub reads; plan-ID PRs to other bases only look up their control issue.
+**Forbidden paths:** every in-repo PR → `main` is scanned by required `execute-plan-scope` (trusted code on `main`). Owner approving review on the PR head clears forbidden hits; owner-authored PRs skip the scan ([#1980](https://github.com/AgathaTrack/AgathaTrack/issues/1980)). When `main` moves after that approval but before merge, a required rebase still changes the head SHA — by default GitHub drops the review from the new commit. **Hybrid carry-forward** (owner scope-ack across non-overlapping rebase): an owner `APPROVED` review on the pre-rebase head still counts on the current head when (1) every commit landed on the PR base since the old merge-base touches no path in the PR's changed-file set (including rename `previous_filename` values), (2) the PR's logical diff vs the base is unchanged (same changed paths and identical blob SHAs per path at both heads), and (3) the owner has not submitted `CHANGES_REQUESTED` on the current head. Otherwise a fresh approving review on the current head is required. PRs with no plan ID to other bases (for example integration branches) are not scanned and make no GitHub reads; plan-ID PRs to other bases only look up their control issue.
 
 #### `ci-gate` maintenance (dependency list drift)
 
@@ -163,6 +163,13 @@ A file that passes only in isolation is reported as a warning in the job summary
 file per process. Coverage is merged in Node (`scripts/ci/lcov-merge.mjs`), so shards and the coverage job no
 longer install apt `lcov`. Measured on a 4-vCPU box (2026-09-30): the six shards take 46–75 s each
 (`auth`, whose files run one per process, is the longest); the `health` shard alone took 315 s with one process per file.
+
+**Local pre-push runs shards without coverage.** No local gate reads coverage, so `pre-push.sh` sets
+`FLUTTER_SHARD_COVERAGE=0` (`PREPUSH_FLUTTER_COVERAGE=1` restores it). The runner then drops `--coverage`,
+runs each shard as one batch, and batches `perFileRoots` too, since their isolation exists only for
+collector crashes. The watchdog and isolated re-run of a failed batch still apply. CI shard jobs keep
+coverage on (the default). `pre-push-changed.sh` runs `flutter test` at the same concurrency as the runner
+(`min(4, cpus)`, override `FLUTTER_TEST_CONCURRENCY`).
 
 **All shards run whenever the Flutter stack runs.** Per-domain shard selection was removed in plan
 `test-health-ci-5f3a`: with batched shards a full run costs about the wall-clock of one shard, and running

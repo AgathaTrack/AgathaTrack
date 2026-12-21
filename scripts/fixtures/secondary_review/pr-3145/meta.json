@@ -1,0 +1,7 @@
+{
+  "pr": 3145,
+  "captured": "2026-12-21",
+  "head_sha": "718c3c9b111ba56775e709989b3c45e2d8b8a190",
+  "earlier_reviewed_sha": "7b2fc95b6e05811f10a535332aa651e75e62e6f4",
+  "note": "Live zero-findings Codex result: receipt is an ISSUE COMMENT with an abbreviated reviewed commit (no pull review object); the mutable status comment carries the full SHA and finding booleans. Trigger: actuator-posted @codex review as owner_pat (round 1)."
+}

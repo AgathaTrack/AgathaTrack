@@ -209,7 +209,7 @@ Benchmark curation, evidence traces, and production safeguard persistence must a
 | CARE-INTELLIGENCE-R-032 | Revoking access archives a user's suggestion rows for that pet only when no other valid grant remains, recomputed after the revocation (HF-1, #3020) | Planned |
 | CARE-INTELLIGENCE-R-033 | Every registry rule has a freshness TTL (§ Freshness guarantees); for the GET families (rhythm, safeguard, welfare), stored intelligence read through `ensureFresh` is never older than its TTL; S1/S2 meet theirs through the daily job, and never older than its newest registry source write until that family's 01I triggers are live (#3024, #3030) | Planned |
 | CARE-INTELLIGENCE-R-034 | Intelligence actions follow the § Role × action matrix (D-024): personal feedback for anyone with current access, shared decisions for owner, co-parent and household full access only; fosters get none until per-decision foster permissions exist (D-028) (#3020, #3025) | Planned |
-| CARE-INTELLIGENCE-R-035 | One `IntelligenceContext` per evaluation with a single injected clock used by every evaluator, S2 included; ages are calendar months that respect the day of month (#3023; 01B partial: calendar age, the rhythm route and the S1/S2 scheduler read one shared context on one clock; the safeguard and the three welfare evaluators do not yet consume it) | Planned |
+| CARE-INTELLIGENCE-R-035 | One `IntelligenceContext` per evaluation with a single injected clock used by every shipped evaluator (rhythm route, S1/S2 scheduler, weight safeguard, microchip/neuter/vaccination welfare); ages are calendar months that respect the day of month; profile facts are `known`, `unknown` or `explicitly_negative`, distinct from a failed required read (#3023) | Live |
 | CARE-INTELLIGENCE-R-036 | `careStateFor(family)` reports active, paused, ended and `stopped_by_user` separately; ended routines and one-off items do not count as current care, and a vet instruction suppresses rhythm only while it is active and recurring (#3023) | Live |
 | CARE-INTELLIGENCE-R-037 | Evaluators are pure and return one typed outcome; the reconciler alone writes system-derived state (candidates, evidence, withdrawal, reopen, projection); an `unavailable` outcome never withdraws state and never advances an episode gap (#3024) | Planned |
 | CARE-INTELLIGENCE-R-038 | A GET never writes as the caller: stale state is reconciled by `ensureFresh` as a system actor within a time budget, and never for a caller without current access (#3024) | Planned |
@@ -256,6 +256,8 @@ Benchmark curation, evidence traces, and production safeguard persistence must a
 | CIM-23 — Given a pet born on 31 January, when evaluated on 1 February, then its age is 0 months | CARE-INTELLIGENCE-R-035 | test: server/test/careIntelligence/calendarAge.test.js#born 31 January is 0 months on 1 February (CIM-23) |
 | CIM-24 — Given the daily job clock, when S2 runs, then it judges the series as of the job clock, not the wall clock | CARE-INTELLIGENCE-R-035 | test: server/test/db/s2JobClockScheduler.integration.test.js#creates S2 when weight entries qualify only at the injected job clock |
 | CIM-25 — Given a closed one-off dental vet instruction, when dental rhythm is evaluated, then it is not suppressed | CARE-INTELLIGENCE-R-036 | test: server/test/careIntelligence/ruleEngineCareFacts.test.js#closed one-off dental vet instruction does not suppress (CIM-25) |
+| CIM-42 — Given profile yes, no and unknown, when fact kinds are derived, then each maps to known, explicitly_negative or unknown | CARE-INTELLIGENCE-R-035 | test: server/test/careIntelligence/profileFactSemantics.test.js |
+| CIM-43 — Given the weight safeguard and welfare fixture pets, when evaluators run through `buildIntelligenceContext`, then outcomes match the direct evaluation path | CARE-INTELLIGENCE-R-035 | test: server/test/careIntelligence/intelligenceContextWelfareSafeguard.test.js#welfare evaluators agree with and without intelligence context |
 | CIM-26 — Given a source query that fails, when the reconciler runs, then existing state is unchanged and the outcome is `unavailable` | CARE-INTELLIGENCE-R-037 | none — #3024 |
 | CIM-27 — Given a view-only reader, when they GET recommendations, then no row is written as that user and no other user's inbox changes | CARE-INTELLIGENCE-R-038 | none — #3024 |
 | CIM-28 — Given an absence guest or can-log-care member, when they accept or mark Not relevant for this pet, then the server returns 403 | CARE-INTELLIGENCE-R-039 | none — #3025 |
@@ -476,6 +478,19 @@ See [care-item-evolution.md](./care-item-evolution.md). DATA_MAP updated in rele
 
 Nine existing evaluator families are registered in `server/lib/careIntelligence/ruleRegistry.js` with stable `ruleId` values (`routine.*`, `observation.weight_trend`, `safeguard.weight_decline`, `welfare.*`). Schema tests live in `server/test/careIntelligence/ruleRegistry.test.js`. **01A does not import the registry from production routers.**
 
+### Shared intelligence context (01B, R-035)
+
+`buildIntelligenceContext` in `server/lib/careIntelligence/intelligenceContext.js` loads only registry-declared sources for the requested rules on the caller's client and clock. Callers that already hold the locked pet row pass it in to skip a redundant pets query.
+
+| Rule family | Context rules | Sources loaded | `careStateFor` |
+|-------------|---------------|----------------|----------------|
+| Rhythm (GET recommendations) | `rhythm` | `care_items` projection incl. `care_source`, `care_closed_reason` | Per-family via `careFamilyFacts` in the rule engine (R-036) |
+| S1 / S2 scheduler | `s1`, `s2` | care rows; weight entries (newest-first window) | S1 suppression/completion only — not on safeguard or welfare |
+| Weight safeguard | `weight_safeguard` | weight entries chronological (life-stage anchor via pet weight reference fields on the locked row) | not used |
+| Welfare (microchip, neuter, vaccination) | `microchip_welfare`, `neuter_welfare`, `vaccination_welfare` | pet profile columns; vaccination summary (required read — failure aborts the build) | not used |
+
+Profile status fields map to fact kinds (`known` / `unknown` / `explicitly_negative`). A required source that throws rejects the whole context build; a successful empty query is `known` with zero rows, not `unknown`.
+
 ### Contracts (decision text — implementation in 01B–01J)
 
 | Concept | Outcome / keys |
@@ -535,7 +550,7 @@ Each child issue's spec cites these IDs before delivery. Only the owning child's
 |-------|--------------|-----------------|
 | #3020 HF-1 inbox authority | R-031, R-032, R-034 (inbox path) | CIM-16 – CIM-19 |
 | #3021 HF-2 eligibility | R-029, R-030 (Live) | CIM-14, CIM-15 |
-| #3023 01B context and eligibility | R-035, R-036 | CIM-23 – CIM-25 |
+| #3023 01B context and eligibility | R-035, R-036 | CIM-23 – CIM-25, CIM-42, CIM-43 |
 | #3024 01C reconciliation foundation | R-033 (`ensureFresh`), R-037, R-038 | CIM-21, CIM-26, CIM-27 |
 | #3025 01D authority and personal feedback | R-034, R-039, R-040 | CIM-22, CIM-28, CIM-29 |
 | #3026 01E acceptance and rhythm lifecycle | R-041, R-042, R-043 | CIM-30 – CIM-33 |

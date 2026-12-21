@@ -2,6 +2,8 @@ import { createHash } from 'crypto';
 import { v4 as uuidv4 } from 'uuid';
 
 import { reconcilePetIntelligenceEligibility } from '../../lib/careIntelligence/reconcileEligibility.js';
+import { buildIntelligenceContext } from '../../lib/careIntelligence/intelligenceContext.js';
+import { ELIGIBILITY_RULE } from '../../lib/careIntelligence/eligibility.js';
 import { runWithLockedPet } from '../../lib/careIntelligence/petIntelligenceLock.js';
 import { accessiblePetSql } from '../../lib/petAccess.js';
 import { weightContextFromPetRow } from './provenance.js';
@@ -67,22 +69,6 @@ export function safeguardToMap(row) {
   };
 }
 
-async function loadWeightMeasurements(pool, petId) {
-  const result = await pool.query(
-    `SELECT weight, unit, date, measurement_source
-     FROM weight_entries
-     WHERE pet_id = $1
-     ORDER BY date ASC`,
-    [petId],
-  );
-  return result.rows.map((row) => ({
-    weight: Number(row.weight),
-    unit: row.unit || 'kg',
-    date: row.date,
-    measurement_source: row.measurement_source,
-  }));
-}
-
 async function loadPetRow(pool, userId, petId) {
   const petResult = await pool.query(
     `SELECT p.* FROM pets p
@@ -95,16 +81,22 @@ async function loadPetRow(pool, userId, petId) {
 /**
  * Evaluate and upsert active safeguard when criteria met; remove stale active rows.
  */
-async function syncPetSafeguardsOnLockedPet(db, pet) {
+async function syncPetSafeguardsOnLockedPet(db, pet, now = new Date()) {
   const petId = pet.id;
   await reconcilePetIntelligenceEligibility(db, pet);
 
-  const measurements = await loadWeightMeasurements(db, petId);
-  const weightContext = weightContextFromPetRow(pet);
-  const candidate = evaluateWeightSafeguard({
+  const clock = now instanceof Date && !Number.isNaN(now.getTime()) ? now : new Date();
+  const intelligenceContext = await buildIntelligenceContext(db, petId, {
+    rules: [ELIGIBILITY_RULE.WEIGHT_SAFEGUARD],
+    clock,
     pet,
-    measurements,
+  });
+  const weightContext = weightContextFromPetRow(intelligenceContext.pet || pet);
+  const candidate = evaluateWeightSafeguard({
+    pet: intelligenceContext.pet || pet,
+    measurements: intelligenceContext.weightSafeguardMeasurements || [],
     weightContext,
+    intelligenceContext,
   });
 
   const existingResult = await db.query(
