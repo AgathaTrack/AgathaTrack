@@ -982,11 +982,12 @@ test('targetAssignees: humans kept, one pool holder, owner only when it holds', 
   assert.deepEqual(targetAssignees(['human', 'pawpet-bot'], undefined, config), ['human', 'pawpet-bot']);
   assert.deepEqual(targetAssignees(['human', 'pawpet-bot'], 'KanopeeKa', config), ['human', 'KanopeeKa']);
 });
-
 // Every action case in apply has a fixture. A new `case` without one fails here, so it must also keep the
 // assignee in step with expectedHolder (the check below runs for each fixture).
 const FIXTURES = {
   none: { action: { type: 'none' }, stage: 'Done', facts: {} },
+  'closeout-body': { action: { type: 'closeout-body' }, stage: 'In progress', facts: {} },
+  'closeout-launch': { action: { type: 'closeout-launch', agent: 'pawpet-bot', closeoutScope: { pr: 1, mergeSha: 'a'.repeat(40) } }, stage: 'In progress', facts: {} },
   'request-spec': { action: { type: 'request-spec', agent: 'pawpet-bot' }, stage: 'To do', facts: { spec: { timedOut: [] } } },
   'request-review': { action: { type: 'request-review', agent: 'pawpet-bot', hash: 'h1' }, stage: 'In analysis', facts: { review: { timedOut: [] } } },
   reassign: { action: { type: 'reassign', stage: 'To do', agent: 'pawpet-bot', attempts: 1 }, stage: 'To do', facts: { spec: { commentId: 55, assignedTo: 'pawpet-bot', timedOut: [] } } },
@@ -1014,7 +1015,7 @@ test('every apply action case has a fixture, and each leaves the assignee equal 
     'every apply case needs a FIXTURES entry',
   );
   for (const [type, fixture] of Object.entries(FIXTURES)) {
-    const { sent, restFn } = recorder({ stage: fixture.stage, blocked: '', attempts: 0 });
+    const { restFn } = recorder({ stage: fixture.stage, blocked: '', attempts: 0 });
     const facts = { now: NOW_MS, stage: fixture.stage, ...fixture.facts };
     const context = ctx({ restFn, launchFn, facts, fields: allStageFields, assignees: ['human', 'pawpet-bot'] });
     const result = await applyAction({ action: fixture.action, ctx: context });
@@ -1023,6 +1024,5 @@ test('every apply action case has a fixture, and each leaves the assignee equal 
     const pool = context.assignees.filter((login) => login === 'pawpet-bot' || login === 'pawpet-claude');
     const want = expected === null || expected === 'KanopeeKa' ? [] : [expected];
     assert.deepEqual(pool, want, `${type}: final pool assignees must equal expectedHolder`);
-    assert.ok(sent.length >= 0);
   }
 });

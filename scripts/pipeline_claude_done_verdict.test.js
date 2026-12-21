@@ -113,7 +113,8 @@ test('delivery prompts order push, PR open, and handoff guard', () => {
   const babysitIdx = pr.indexOf('After you open the PR, do not finish yet');
   const handoffIdx = pr.indexOf('done handoff');
   assert.ok(pushIdx < openIdx && openIdx < babysitIdx && babysitIdx < handoffIdx);
-  assert.match(pr, /refuses handoff if the branch is ahead of `main` without one/);
+  assert.match(pr, /After squash merge the engine verifies and ticks the DoD/);
+  assert.match(pr, /done handoff` if you left `busy` set for a babysit fallback/);
   assert.match(RESUME_DELIVERY_NOTE, /check_duplicate_open_pr\.js/);
   assert.match(RESUME_DELIVERY_NOTE, /refuses when the branch is ahead of `main`/);
 });

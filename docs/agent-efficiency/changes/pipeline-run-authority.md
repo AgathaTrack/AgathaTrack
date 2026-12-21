@@ -263,7 +263,7 @@ the grant works on:
 | `delivery`, `resume`, `aat-remediation` | `resume`, `aat-remediation` | yes, if the PR is authorised (§6.5) |
 | `delivery`, `resume`, `aat-remediation` | `babysit` (fallback, review-debt) | yes, if authorised; otherwise no babysit launch |
 | `babysit` | `babysit`, `resume` | yes, if authorised |
-| any | `closeout` | yes, read-only (no attest, no merge) |
+| any | `closeout` | yes, for closeout and `attest-dod`. The bound PR cannot be edited or merged by this grant. |
 
 ### 6.4 Claims and operations
 
@@ -329,6 +329,7 @@ claim cannot be reused for another operation or revision. Verifiers ignore a dup
 | `maintain-pr` (push to the bound PR) | `attest-head` after each push | pr, base, head | delivery, resume, aat-remediation, babysit |
 | `merge` | `attest-head` **and** `merge-request` for the same head (or a carried-over request, §6.5) | pr, base, head | delivery, resume, aat-remediation, babysit |
 | `closeout` | `closeout` | issue (pr optional) | closeout |
+| Submit delivery DoD evidence | `attest-dod` | issue, linked delivery PR, exact squash merge SHA, ordered delivery checklist hash, ordered row outcomes and evidence references | delivery, resume, babysit, closeout |
 | finishing the run | `done` with `value=complete` or `value=handoff` | issue | all |
 | ending the run early | `release` | issue | all |
 
@@ -337,6 +338,15 @@ claim cannot be reused for another operation or revision. Verifiers ignore a dup
 **What an attestation means.** `attest-head` says that the run accepts the tree at that head as its delivery
 for the issue. It does not prove who wrote each commit underneath. A merge request says "merge this head now".
 A merge needs both.
+
+`attest-dod` is a close-out operation. Its claim uses the linked PR in `pr`, `main` in `base`, and the
+squash SHA in `head`. The signed `value` is base64url JSON containing the ordered checklist hash, row texts,
+outcomes, evidence, and references. The claim also binds the repository, issue and grant generation. The engine checks the
+current grant when it accepts the claim, verifies the merged delivery binding, recomputes the checklist hash and verifies
+each evidence reference. A changed checklist, new merge or superseded grant cannot authorize a checklist edit. The
+attestation carries no permission to implement or merge. Preserve the accepted claim across the matching signed
+`done` and process it once per grant. Existing worker verdict receipts carry the evidence until B-2 provides signed
+claims and the durable grant record.
 
 ### 6.5 Authorised PRs, adoption and head provenance
 
@@ -612,7 +622,7 @@ Implementation (B-2 onward) starts only after PR A (#3047) has merged and this d
 
 - **PR B-1 (this document):** proposal only. D1–D9 are recorded (§9); it can merge.
 - **PR B-2:** key transport check, keys, the `Run authority` and `Pipeline binding` fields, grant trail records, claims, verifiers, classifier and shadow
-  logging. Plugs into PR A's `findWorkerAuthority`.
+  logging. Includes the `attest-dod` verifier and its acceptance record. Plugs into PR A's `findWorkerAuthority`.
 - **PR B-3:** enforcement in the CLIs, the merge controller, hand-off from the babysit paths and the
   execute-plan driver, and the legacy cut-over.
 - **PR B-4:** `pipeline-authority` as a required status on `main` (D3; owner approval as a gate change).

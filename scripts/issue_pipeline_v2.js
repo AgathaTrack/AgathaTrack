@@ -226,6 +226,7 @@ async function buildReleaseFacts({ owner, repo, entry, canonical, comments, conf
       }),
     );
   }
+  if (canonical === 'In progress') facts.closeout = await require('./issue_pipeline_v2_closeout').loadCloseout({ facts, entry, owner, repo, token, comments, config, now, io });
   return facts;
 }
 
@@ -581,7 +582,7 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
         boardErrors.set(action.reason, [...known, entry.number]);
       }
       console.log(
-        JSON.stringify({ event: 'pipeline_v2_action', mode: runMode, writes: live && inScope, issue: entry.number, action }),
+        JSON.stringify({ event: 'pipeline_v2_action', mode: runMode, writes: live && inScope, issue: entry.number, action: action.closeout ? { ...action, closeout: { pr: action.closeout.pr, mergeSha: action.closeout.mergeSha } } : action }),
       );
       const result = await (io.applyAction || applyAction)({
         action,
@@ -600,7 +601,7 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
           restFn: io.restFn,
           launchFn:
             io.launchFn ||
-            (({ agent, method, stage, purpose = 'delivery', nonce, mergeSha, mergedPrNumbers, scopeRelaunchSha, relaunchReason }) => {
+            (({ agent, method, stage, purpose = 'delivery', nonce, mergeSha, mergedPrNumbers, scopeRelaunchSha, relaunchReason, issueBody }) => {
               // Every launch gets a nonce: the Claude runner refuses to dispatch without one (AAT launches had none).
               const launchNonce = nonce || randomNonceHex();
               return launchIssue({
@@ -616,7 +617,7 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
                 relaunchReason,
                 owner,
                 repo,
-                issue: entry.issue,
+                issue: require('./issue_pipeline_v2_closeout').closeoutLaunchIssue(entry.issue, relaunchReason, issueBody),
                 token: projectsPat,
                 apiKey: process.env.CURSOR_API_KEY || process.env.cursor_api_key,
                 deps: {

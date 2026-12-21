@@ -1,12 +1,12 @@
 ---
 name: delivery-issue
-description: Engine-first delivery for one issue from Ready through finish-work and hand off to the engine at In Main (legacy monitor until Done when v2 is off). Routes Method PR, light-plan, or execute-plan. Wakes mission=deliver. Spec docs/agent-efficiency/changes/delivery-issue-skill.md.
+description: Engine-first delivery for one issue from Ready through engine close-out and hand off at In Main (legacy monitor until Done when v2 is off). Routes Method PR, light-plan, or execute-plan. Wakes mission=deliver. Spec docs/agent-efficiency/changes/delivery-issue-skill.md.
 disable-model-invocation: true
 ---
 
 # delivery-issue
 
-**Outcome:** Delivery completes on `main` with DoD ticked and `finish-work` (`progress.finished` → **In Main**). When v2 owns the issue the orchestrator exits at **In Main** or later (below); it never runs AAT.
+**Outcome:** Delivery completes on `main` with DoD verified and delivery recorded (`progress.finished` → **In Main**). When v2 owns the issue the orchestrator exits at **In Main** or later (below); it never runs AAT.
 
 **Engine contract:** Wake `mission=deliver` and `issue_number`. Never write `Stage`, `Acceptance`, or `Acceptance fail reason`. Never close the issue.
 
@@ -50,7 +50,7 @@ Opening the delivery PR does **not** end the run. Read [babysit-plus/SKILL.md](.
 
 1. **Watch** the linked PR for the whole babysit loop (**Cursor:** `cursor-subscriptions` on CI and review; **Claude Code:** background watch, PR-activity subscription, or `ScheduleWakeup` — see the mirror skill).
 2. **`wait` + triage + CI + merge** — `node scripts/babysit_pr_reviews.js wait --pr <url>` per babysit-plus §0b; complete §0–§7; `babysit_pr_reviews.js gate` exit `0` or allowed `3` before merge.
-3. **Finish** — squash merge, tick delivery DoD, `node scripts/github_issue_workflow.js finish-work --issue <n> --pr <merged PR>`; pre-UAT is async in Actions.
+3. **Finish** — squash merge. For engine-owned delivery, record `node scripts/pipeline_verdict.js done complete --pr <merged PR>` and include `--dod-evidence <file>` if verified. The engine owns the checklist and close-out. Pre-UAT runs asynchronously in Actions.
 
 Do not stop after the first green CI or right after `create_pr` while the PR is open with pending reviews, unresolved threads, or red required checks.
 
@@ -87,9 +87,9 @@ Do not wake `acceptance` or `release` missions. Subscribe to issue comments and 
 
 On CLI refusal, read the JSON `reason`, fix the condition, and retry. Do not call `release-work` to bypass a failed delivery close-out.
 
-## DoD before `finish-work --pr`
+## DoD and delivery close-out
 
-Re-run `node scripts/ensure_pipeline_v2_scope.js --issue <n>` if intake skipped step 3 or the scope label was removed mid-delivery. Then tick delivery DoD, no open linked `Refs` PRs, merge to `main` when code required, `## Docs` on behaviour PRs, self-review on issue or release PR. Use `finish-work --issue <n> --pr <merged PR>` so the engine records the delivery PR (`v2:delivered`).
+Re-run `node scripts/ensure_pipeline_v2_scope.js --issue <n>` if intake skipped step 3 or the scope label was removed mid-delivery. For engine-owned delivery follow the [delivery contract](../../../docs/agent-efficiency/github-issue-workflow-behaviour.md#delivery-contract). Legacy delivery uses evidence-backed DoD ticks and `finish-work --issue <n> --pr <merged PR>` after the linked PRs have merged.
 
 ## Stop
 

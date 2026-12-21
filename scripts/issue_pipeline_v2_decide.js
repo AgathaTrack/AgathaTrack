@@ -436,73 +436,13 @@ function stalledDetail(facts) {
   };
 }
 
-function decideMergedCloseout(facts, config) {
-  const delivery = facts.delivery || {};
-  if (!delivery.mergedNotFinished || !delivery.engineLaunched) {
-    return null;
-  }
-  const closeoutHours = config.limits.closeoutHours ?? 2;
-  const closeoutQuiet =
-    delivery.lastActivityAt != null && facts.now - delivery.lastActivityAt >= closeoutHours * HOUR;
-  const launch = facts.launch || {};
-  const runInFlight = Boolean(
-    launch.runId && facts.now - launch.startedAt < config.limits.ackWindowMin * MIN,
-  );
-  const inactive =
-    delivery.lastActivityAt != null &&
-    facts.now - delivery.lastActivityAt >= config.limits.stalledInactivityHours * HOUR;
-  if (delivery.closeoutOkForMerge) {
-    if (delivery.busy && !inactive) {
-      return none('progress.working');
-    }
-    if (delivery.busy && inactive) {
-      return setBlocked('stalled', 'progress.stalled', stalledDetail(facts));
-    }
-    if (!closeoutQuiet) {
-      return none('progress.closeout-done-wait');
-    }
-    return setBlocked('stalled', 'progress.stalled', stalledDetail(facts));
-  }
-  if (!delivery.closeoutMarkerForMerge && !closeoutQuiet) {
-    return none('progress.closeout-wait');
-  }
-  if (runInFlight) {
-    return none('progress.working');
-  }
-  const failedCloseouts = delivery.failedCloseouts || 0;
-  if (failedCloseouts > config.limits.launchBackoffMin.length) {
-    return setBlocked('launch-failed', 'progress.closeout-failed');
-  }
-  if (
-    failedCloseouts > 0 &&
-    facts.now - delivery.lastCloseoutFailureAt < backoffDelayMs(failedCloseouts, config)
-  ) {
-    return none('progress.backoff');
-  }
-  if (closeoutQuiet || failedCloseouts > 0) {
-    if (delivery.busy && !inactive) {
-      return none('progress.working');
-    }
-    const method = facts.deliveryMethod || 'PR';
-    const capable = launchableAgents(config, method);
-    if (capable.length === 0) {
-      return noAgent('progress.no-launchable-agent');
-    }
-    return {
-      type: 'launch',
-      agent: pickAgent(capable, facts),
-      method,
-      purpose: 'closeout',
-      mergeSha: delivery.lastMergeSha,
-      row: 'progress.closeout',
-    };
-  }
-  return none('progress.closeout-wait');
-}
-
 function decideInProgress(facts, config) {
   const held = acceptanceInProgress(facts, config);
   if (held) return held;
+  const verifiedCloseout = require('./issue_pipeline_v2_merged_unfinished_decide').decideCloseout(facts, config, {
+    none, setBlocked, setStage, noAgent, launchableAgents, pickAgent, umbrellaBlocked, umbrellaWait,
+  });
+  if (verifiedCloseout) return verifiedCloseout;
   const delivery = facts.delivery || {};
   const finished =
     delivery.dodComplete &&
@@ -540,7 +480,7 @@ function decideInProgress(facts, config) {
   if (umbrellaChildDeliveryInFlight(facts) && !delivery.busy) {
     return none('progress.umbrella-child-delivery');
   }
-  const closeout = decideMergedCloseout(facts, config);
+  const closeout = require('./issue_pipeline_v2_merged_unfinished_decide').decideMergedCloseout(facts, config, { none, setBlocked, stalledDetail, backoffDelayMs, launchableAgents, pickAgent, noAgent });
   if (closeout) {
     return closeout;
   }
@@ -787,6 +727,7 @@ function decide(facts, config) {
     if (held) {
       return held;
     }
+    if (facts.holds?.hold?.row?.startsWith('progress.closeout-')) return none('blocked.closeout');
     if (
       blockedHold === 'stalled' &&
       facts.holds?.hold?.row === 'progress.merged-unfinished'
