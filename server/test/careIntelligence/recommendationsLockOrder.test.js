@@ -79,7 +79,7 @@ describe('care-recommendations GET lock order (01C FR-01)', () => {
     expect(commit).toBeGreaterThan(inboxProjection);
   });
 
-  test('no pool-level statement runs after the lock is taken', async () => {
+  test('no pool-level statement runs during the writer transaction after the lock is taken', async () => {
     const log = [];
     const app = createApp(makeRecordingPool(log));
 
@@ -89,7 +89,10 @@ describe('care-recommendations GET lock order (01C FR-01)', () => {
 
     const lock = log.findIndex((e) => e.channel === 'tx' && e.sql.includes('pg_advisory_xact_lock'));
     expect(lock).toBeGreaterThanOrEqual(0);
-    const poolAfterLock = log.slice(lock + 1).filter((e) => e.channel === 'pool');
-    expect(poolAfterLock).toEqual([]);
+    const commit = log.findIndex((e, i) => i > lock && e.channel === 'tx' && e.sql === 'COMMIT');
+    expect(commit).toBeGreaterThan(lock);
+    // R-038 post-reconcile access check may use the pool after COMMIT.
+    const poolDuringWriter = log.slice(lock + 1, commit).filter((e) => e.channel === 'pool');
+    expect(poolDuringWriter).toEqual([]);
   });
 });

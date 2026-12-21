@@ -115,6 +115,18 @@ export async function recordEvaluationSuccess(db, petId, family, { engineVersion
  * @param {{ attemptStartedAt: Date }} opts time the failed attempt began
  */
 export async function recordEvaluationFailure(pool, petId, family, code, { attemptStartedAt }) {
+  await writeEvaluationFailure(pool, petId, family, code, { attemptStartedAt, blocking: true });
+}
+
+/**
+ * Record failure without waiting on the writer lock (01C GET budget). No-op when ci:<pet> is busy.
+ * @param {import('pg').Pool} pool
+ */
+export async function recordEvaluationFailureBestEffort(pool, petId, family, code, { attemptStartedAt }) {
+  await writeEvaluationFailure(pool, petId, family, code, { attemptStartedAt, blocking: false });
+}
+
+async function writeEvaluationFailure(pool, petId, family, code, { attemptStartedAt, blocking }) {
   const isPool = typeof pool.connect === 'function' && typeof pool.totalCount === 'number';
   if (!isPool) {
     throw new Error('recordEvaluationFailure requires the pool, not a transaction client');
@@ -124,7 +136,15 @@ export async function recordEvaluationFailure(pool, petId, family, code, { attem
   }
   const safeCode = EVALUATION_FAILURE_CODES.includes(code) ? code : 'unknown';
   await withTransaction(pool, async (client) => {
-    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [petIntelligenceAdvisoryKey(petId)]);
+    if (blocking) {
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [petIntelligenceAdvisoryKey(petId)]);
+    } else {
+      const locked = await client.query(
+        'SELECT pg_try_advisory_xact_lock(hashtext($1)) AS acquired',
+        [petIntelligenceAdvisoryKey(petId)],
+      );
+      if (!locked.rows[0]?.acquired) return;
+    }
     await client.query(
       `INSERT INTO intelligence_evaluations
          (pet_id, rule_family, last_attempt_at, last_failure_at, last_error, attempts)
