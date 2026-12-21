@@ -5,7 +5,7 @@
       "id": "adult-dog-material-decline",
       "pet": {
         "id": "golden-adult-dog",
-        "species": "dog",
+        "species": "Dog",
         "date_of_birth": "2018-01-01",
         "passed_away": false,
         "identification_status": "no",
@@ -30,7 +30,7 @@
       "id": "young-puppy-growth-no-safeguard",
       "pet": {
         "id": "golden-puppy",
-        "species": "dog",
+        "species": "Dog",
         "date_of_birth": "2025-09-01",
         "passed_away": false,
         "identification_status": "yes",
@@ -53,7 +53,7 @@
       "id": "vet-managed-suppressed",
       "pet": {
         "id": "golden-vet-managed",
-        "species": "dog",
+        "species": "Dog",
         "date_of_birth": "2018-01-01",
         "passed_away": false,
         "identification_status": "yes",
@@ -78,7 +78,7 @@
       "id": "memorialised-ineligible",
       "pet": {
         "id": "golden-memorial",
-        "species": "dog",
+        "species": "Dog",
         "date_of_birth": "2018-01-01",
         "passed_away": true,
         "identification_status": "no",
@@ -120,7 +120,7 @@
       "id": "insufficient-weight-series",
       "pet": {
         "id": "golden-thin-series",
-        "species": "dog",
+        "species": "Dog",
         "date_of_birth": "2018-01-01",
         "passed_away": false,
         "identification_status": "unknown",

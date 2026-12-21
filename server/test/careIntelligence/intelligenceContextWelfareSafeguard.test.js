@@ -127,7 +127,7 @@ describe('golden comparison vs pre-#3150 direct evaluators', () => {
   }
 });
 
-describe('sync-level failed required reads (CIM-43)', () => {
+describe('sync-level failed required reads (CIM-44)', () => {
   test('syncPetSafeguardsOnLockedPet rejects before DELETE when weight read fails', async () => {
     const pet = { ...matrix.cases[0].pet };
     const sqlLog = [];

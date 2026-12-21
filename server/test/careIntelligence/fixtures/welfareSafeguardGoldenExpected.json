@@ -1,6 +1,6 @@
 {
   "baseline_commit": "2cc2d0f3a187e2a3705ce4f599f08033948c366f",
-  "captured_at": "2026-12-21T01:45:07.290Z",
+  "captured_at": "2026-12-21T01:58:14.376Z",
   "cases": [
     {
       "id": "adult-dog-material-decline",
@@ -31,7 +31,13 @@
           "engine_version": "1.0.0",
           "severity": 5
         },
-        "vaccination": null
+        "vaccination": {
+          "subject_key": "vaccination_welfare",
+          "dedupe_key": "welfare:vaccination:golden-adult-dog",
+          "rationale_key": "careWelfareVaccinationWhy",
+          "engine_version": "1.0.0",
+          "severity": 4
+        }
       }
     },
     {
@@ -94,7 +100,13 @@
           "engine_version": "1.0.0",
           "severity": 5
         },
-        "vaccination": null
+        "vaccination": {
+          "subject_key": "vaccination_welfare",
+          "dedupe_key": "welfare:vaccination:golden-thin-series",
+          "rationale_key": "careWelfareVaccinationWhy",
+          "engine_version": "1.0.0",
+          "severity": 4
+        }
       }
     }
   ]

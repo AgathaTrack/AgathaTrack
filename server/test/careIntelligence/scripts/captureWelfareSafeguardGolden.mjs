@@ -1,7 +1,14 @@
 /**
- * One-shot golden capture for 01B AAT remediation.
- * Run from repo root: node server/test/careIntelligence/scripts/captureWelfareSafeguardGolden.mjs
- * Baseline: pre-01B-welfare wiring at merge parent 2cc2d0f3 (main before #3150).
+ * Regenerate welfareSafeguardGoldenExpected.json from welfareSafeguardGoldenMatrix.json.
+ *
+ * Uses the same legacy* helpers as the Jest golden tests (direct evaluators without
+ * buildIntelligenceContext). That path matched production before #3150; `baseline_commit`
+ * records the SHA when the artifact was first validated, not a git checkout of evaluators.
+ *
+ * After an intentional evaluator change: update the matrix if needed, run this script on
+ * main, and bump `baseline_commit` in the same PR with rationale in care-intelligence.md.
+ *
+ *   node server/test/careIntelligence/scripts/captureWelfareSafeguardGolden.mjs
  */
 import { readFileSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
