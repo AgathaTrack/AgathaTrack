@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { runShipPrCheck } = require('./pipeline_ship_pr_check');
+const { runShipPrCheck } = require('./ship-issue-delivery');
 
 const headSha = 'a'.repeat(40);
 const pr = {

@@ -35,8 +35,8 @@ jobs:
           ISSUE_PIPELINE_V2: ${{ vars.ISSUE_PIPELINE_V2 }}
           ISSUE_PIPELINE_V2_LABEL: ${{ vars.ISSUE_PIPELINE_V2_LABEL }}
         run: |
-          if [[ ! -f scripts/pipeline_ship_pr_check.js ]]; then
+          if [[ ! -f .github/scripts/ship-issue-delivery.js ]]; then
             echo "::notice::Ship-issue delivery check will publish statuses after it lands on main."
             exit 0
           fi
-          node scripts/pipeline_ship_pr_check.js
+          node .github/scripts/ship-issue-delivery.js

@@ -1,11 +1,11 @@
 'use strict';
 
-const { loadConfig } = require('./issue_pipeline_v2_config');
-const { resolvePipelineMode } = require('./issue_pipeline_v2_mode');
-const { createGitHubClient } = require('./lib/execute_plan_github');
-const { referencedIssueNumbers } = require('./lib/babysit_pipeline_delivery_guard_lib');
-const { normalizeLabels } = require('./lib/github_issue_workflow_issue_facts');
-const { findWorkerAuthority } = require('./lib/pipeline_delivery_worker_evidence');
+const { loadConfig } = require('../../scripts/issue_pipeline_v2_config');
+const { resolvePipelineMode } = require('../../scripts/issue_pipeline_v2_mode');
+const { createGitHubClient } = require('../../scripts/lib/execute_plan_github');
+const { referencedIssueNumbers } = require('../../scripts/lib/babysit_pipeline_delivery_guard_lib');
+const { normalizeLabels } = require('../../scripts/lib/github_issue_workflow_issue_facts');
+const { findWorkerAuthority } = require('../../scripts/lib/pipeline_delivery_worker_evidence');
 
 const CONTEXT = 'ship-issue-delivery';
 
