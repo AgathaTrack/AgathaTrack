@@ -37,24 +37,6 @@ test('launch-acked facts expose runId for runner status', () => {
 });
 
 test('launchEndedWithoutDelivery when runner failed and no done verdict', () => {
-  const comments = [
-    {
-      user: { login: 'pawpet-engine' },
-      created_at: '2026-12-21T00:24:00Z',
-      body: buildLaunchRecord({
-        runId: 'claude:dead',
-        agent: 'claude-a',
-        purpose: 'delivery',
-        stage: IN_PROGRESS,
-        nonce: 'aa'.repeat(16),
-      }),
-    },
-    {
-      user: { login: 'pawpet-engine' },
-      created_at: '2026-12-21T00:25:00Z',
-      body: buildLaunchAcked({ runId: 'claude:dead' }),
-    },
-  ];
   const facts = {
     delivery: { busy: true, engineLaunched: true },
     launch: {
