@@ -56,7 +56,7 @@ export const GOVERNANCE_GATE_REGISTRY = [
   },
   {
     id: 'prepush-runner-tests',
-    command: 'node --test scripts/lib/prepush-lock.test.mjs scripts/lib/prepush-stages.test.mjs',
+    command: 'node --test scripts/lib/prepush-lock.test.mjs scripts/lib/prepush-stages.test.mjs scripts/lib/prepush-pass-stamp.test.mjs',
     cheap: true,
     prepush: 'governance',
     blocking: true,

@@ -385,6 +385,7 @@ function createGitHubClient(opts) {
     // Commits, refs, contents
     async compare(base, head) {
       const data = await rest('GET', `/compare/${enc(base)}...${enc(head)}`);
+      const commits = data.commits || [];
       return {
         status: data.status,
         ahead_by: data.ahead_by,
@@ -395,6 +396,9 @@ function createGitHubClient(opts) {
           status: f.status,
           ...(f.previous_filename ? { previous_filename: f.previous_filename } : {}),
         })),
+        commits: commits.map((c) => ({ sha: c.sha })),
+        files_truncated: (data.files || []).length >= 300,
+        commits_truncated: commits.length >= 250 && (data.ahead_by || 0) > commits.length,
       };
     },
     /** Commit SHA a branch, tag (annotated tags are peeled) or SHA resolves to. */

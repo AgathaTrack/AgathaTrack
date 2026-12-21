@@ -74,6 +74,7 @@ run_prepush_gate() {
 
 node "$ROOT/scripts/ci/check-ci-loop-label.mjs" "${CI_LOOP_EXTRA[@]}"
 
+START_SHA="$(git rev-parse HEAD)"
 MERGE_BASE="$(RESOLVE_MERGE_BASE_LABEL=pre-push-changed bash "$ROOT/scripts/db/lib/resolve-schema-merge-base.sh")"
 CHANGED="$(git diff --name-only "$MERGE_BASE" HEAD 2>/dev/null; git diff --name-only; git diff --cached --name-only)" 
 CHANGED="$(echo "$CHANGED" | sort -u | grep -v '^$' || true)"
@@ -399,6 +400,13 @@ PARITY_TOTAL="$(node "$ROOT/scripts/ci/prepush-parity-summary.mjs" --plan --flut
 node "$ROOT/scripts/ci/prepush-parity-summary.mjs" --emit --run "$PREPUSH_PARITY_RUN" --total "$PARITY_TOTAL" --sha "$HEAD_SHA"
 
 echo "✓ Changed-files pre-push passed"
+# shellcheck source=scripts/lib/prepush-pass-stamp.sh
+source "$ROOT/scripts/lib/prepush-pass-stamp.sh"
+if prepush_pass_record "$START_SHA" "$MERGE_BASE"; then
+  echo "  Recorded pass for $(git rev-parse HEAD) — babysit+ will not re-run this gate on the same clean SHA"
+else
+  echo "  No pass recorded (uncommitted changes, or HEAD moved during the run); re-run on the final commit"
+fi
 echo "  Merge: this gate passed on this SHA; merge also needs applicable CI green on it (docs/agent-efficiency/autonomous-pr-policy.md §Merge gates)"
 
 if [[ ${#E2E_SPECS[@]} -gt 0 ]]; then

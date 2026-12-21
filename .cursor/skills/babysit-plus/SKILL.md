@@ -210,7 +210,7 @@ When execute-plan phase declares `exit_checklist`, run every applicable item in 
 
 **Docs gate:** `## Docs` section present; canonical doc(s) updated or `N/A — reason`; any change doc this PR fully delivers deleted (deletion guard); `related_prs` includes this PR when docs changed; `bash scripts/validate_docs.sh` passes.
 
-Before merge attempt: `./scripts/pre-push-changed.sh` green on the head SHA and applicable CI green (autonomous-pr-policy §Merge gates). Integration or release PRs and merge-gate tooling changes also need `ci-full` and `./scripts/pre-push.sh` on the same SHA.
+Before merge attempt: `./scripts/pre-push-changed.sh` green on the head SHA and applicable CI green (autonomous-pr-policy §Merge gates). A recorded pass for the same clean head SHA counts — do not re-run it when nothing changed since that pass (`universal_babysit.sh` skips it). Integration or release PRs and merge-gate tooling changes also need `ci-full` and `./scripts/pre-push.sh` on the same SHA.
 
 ### 7. Merge (always)
 

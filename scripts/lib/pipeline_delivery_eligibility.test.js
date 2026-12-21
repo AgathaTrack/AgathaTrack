@@ -341,3 +341,58 @@ test('local ISSUE_PIPELINE_V2=dry-run does not downgrade authoritative on', () =
   assert.equal(o.ownership, 'live-v2');
   assert.equal(o.mode, 'on');
 });
+
+test('delivery-worker with purpose=delivery may merge at In progress without aat-remediation in purposeAllow (#3134)', () => {
+  const d = evaluateDeliveryEligibility({
+    ...baseV2,
+    operation: 'merge',
+    role: 'delivery-worker',
+    stage: 'In progress',
+    pipelineAgentId: 'cursor-a',
+    comments: deliveryLaunchFor('cursor-a'),
+  });
+  assert.equal(d.allowed, true);
+});
+
+test('aat-remediation-only worker refused at merge outside aat-only stage (#3134)', () => {
+  const at = Date.parse('2026-12-14T19:00:00Z');
+  const comments = [
+    comment(
+      1,
+      ENGINE[0],
+      at,
+      buildLaunchRecord({ runId: 'r1', agent: 'cursor-a', purpose: 'aat-remediation' }),
+    ),
+  ];
+  const d = evaluateDeliveryEligibility({
+    ...baseV2,
+    operation: 'merge',
+    role: 'delivery-worker',
+    stage: 'Ready',
+    pipelineAgentId: 'cursor-a',
+    comments,
+  });
+  assert.equal(d.allowed, false);
+  assert.equal(d.reason, 'no-worker-authority');
+});
+
+test('delivery-worker with purpose=resume may merge at In progress (#3134)', () => {
+  const at = Date.parse('2026-12-14T19:00:00Z');
+  const comments = [
+    comment(
+      1,
+      ENGINE[0],
+      at,
+      buildLaunchRecord({ runId: 'r1', agent: 'cursor-a', purpose: 'resume' }),
+    ),
+  ];
+  const d = evaluateDeliveryEligibility({
+    ...baseV2,
+    operation: 'merge',
+    role: 'delivery-worker',
+    stage: 'In progress',
+    pipelineAgentId: 'cursor-a',
+    comments,
+  });
+  assert.equal(d.allowed, true);
+});
