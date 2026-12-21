@@ -25,8 +25,15 @@ export const SAFEGUARD_TYPES = {
  *   policy_version: string,
  * }}
  */
-export function evaluateWeightSafeguard({ pet, measurements, weightContext = null }) {
-  if (!isPetEligibleForIntelligenceRule(pet, ELIGIBILITY_RULE.WEIGHT_SAFEGUARD)) {
+export function evaluateWeightSafeguard({
+  pet,
+  measurements,
+  weightContext = null,
+  intelligenceContext = null,
+}) {
+  const eligible = intelligenceContext?.eligible?.[ELIGIBILITY_RULE.WEIGHT_SAFEGUARD]
+    ?? isPetEligibleForIntelligenceRule(pet, ELIGIBILITY_RULE.WEIGHT_SAFEGUARD);
+  if (!eligible) {
     return null;
   }
   const result = evaluateReviewRelevance({
