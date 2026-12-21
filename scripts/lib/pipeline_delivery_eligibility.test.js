@@ -396,3 +396,16 @@ test('delivery-worker with purpose=resume may merge at In progress (#3134)', () 
   });
   assert.equal(d.allowed, true);
 });
+test('a verification-only closeout launch cannot implement, maintain or merge a delivery PR', () => {
+  for (const operation of ['implement', 'maintain-pr', 'merge']) {
+    const d = evaluateDeliveryEligibility({
+      operation, role: 'delivery-worker', stage: 'In progress',
+      authoritativeMode: 'on', authoritativeModeReadable: true, scopeLabel: '', scopeReadable: true,
+      engineLogins: ENGINE, pipelineAgentId: 'cursor-a',
+      comments: [comment(1, ENGINE[0], Date.parse('2026-12-21T01:00:00Z'),
+        buildLaunchRecord({ runId: 'run-closeout', agent: 'cursor-a', purpose: 'closeout' }))],
+    });
+    assert.equal(d.allowed, false);
+    assert.equal(d.reason, 'no-worker-authority');
+  }
+});

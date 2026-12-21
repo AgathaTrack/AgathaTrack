@@ -1,6 +1,6 @@
 ---
 name: delivery-issue
-description: Claude Code — engine-first delivery from Ready through finish-work, then hand off at In Main under v2 ownership (legacy monitor until Done otherwise). Same procedure as .cursor/skills/delivery-issue/SKILL.md; wait with background watch or PR subscription, never sleep (CLAUDE.md).
+description: Claude Code — engine-first delivery from Ready through engine close-out, then hand off at In Main under v2 ownership (legacy monitor until Done otherwise). Same procedure as .cursor/skills/delivery-issue/SKILL.md; wait with background watch or PR subscription, never sleep (CLAUDE.md).
 disable-model-invocation: true
 ---
 

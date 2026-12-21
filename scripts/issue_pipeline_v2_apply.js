@@ -269,7 +269,14 @@ async function applyAction({ action: decided, ctx }) {
 
     const ring = createDoorbellRinger({ ctx, base, calls, applied, comment, writeMarker, request, deleteQueuedLabel });
 
+    const { applyCloseoutBody, applyCloseoutLaunch } = require('./issue_pipeline_v2_closeout');
+    if (action.closeout && !await applyCloseoutBody({ action, ctx, request, base, applied, comment })) return { applied, calls };
     switch (action.type) {
+      case 'closeout-body':
+        break;
+      case 'closeout-launch':
+        await applyCloseoutLaunch({ action, ctx, applied, comment, editComment, request, base, deleteBusyLabel });
+        break;
       case 'request-spec':
         await comment(buildSpecRequest({ assigned: action.agent, config: ctx.config }), 'comment:spec-request');
         await ring(action.agent, 'To do', { round: 'R1', tier: 'a', attempt: 1, hash: ctx.facts.bodyHash, author: 'none' });
@@ -376,6 +383,7 @@ async function applyAction({ action: decided, ctx }) {
         let run = null;
         let failure = null;
         // Recorded before the handoff (a failure here throws before anything starts, so the next tick retries).
+        const nonce = randomNonceHex();
         const launchPurpose = action.purpose || 'delivery';
         const launchStage = action.stage || (launchPurpose === 'babysit' ? 'babysit' : undefined);
         const launchNonce = randomNonceHex();
@@ -389,6 +397,7 @@ async function applyAction({ action: decided, ctx }) {
                 agent: action.agent,
                 method: action.method,
                 purpose: launchPurpose,
+                nonce,
                 stage: launchStage,
                 nonce: launchNonce,
                 config: ctx.config,
@@ -412,6 +421,7 @@ async function applyAction({ action: decided, ctx }) {
               agent: action.agent,
               agentUrl: run.agentUrl,
               purpose: launchPurpose,
+              nonce,
               stage: launchStage,
               nonce: run.nonce || launchNonce,
               cursorAgentId: run.cursorAgentId,
@@ -528,6 +538,7 @@ async function applyAction({ action: decided, ctx }) {
           // Doorbell work (spec, review) ends on stage advance; delivery keeps `busy` until In progress ack.
           await deleteBusyLabel();
           applied.push('labels:busy-removed');
+          if (action.closeout) await deleteQueuedLabel();
         }
         if (action.row === 'todo.dor-pass') {
           await writeMarker({
@@ -600,7 +611,7 @@ async function applyAction({ action: decided, ctx }) {
           })
         ) {
           mergedUnfinishedBlockedPatched = true;
-        } else if (isEngineHold(action.reason)) {
+        } else if (isEngineHold(action.reason) || action.row === 'progress.closeout-decision') {
           await comment(
             buildHold({ reason: action.reason, row: action.row, detail: action.detail }),
             'comment:hold',

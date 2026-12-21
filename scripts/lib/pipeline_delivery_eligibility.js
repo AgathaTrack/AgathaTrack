@@ -261,9 +261,9 @@ function evaluateDeliveryEligibility(input) {
   // AAT remediation is checked only in the `aat-only` stage gate above; do not pass it here —
   // findWorkerAuthority treats aat-remediation in purposeAllow as an exclusive AAT-only scan.
   const purposeAllow =
-    role === 'babysit-worker' ? ['babysit'] : ['delivery', 'babysit', 'closeout', 'resume'];
+    role === 'babysit-worker' ? ['babysit', 'closeout'] : ['delivery', 'babysit', 'closeout', 'resume'];
 
-  const pendingPurposes = role === 'babysit-worker' ? ['babysit'] : ['delivery'];
+  const pendingPurposes = role === 'babysit-worker' ? ['babysit', 'closeout'] : ['delivery', 'closeout'];
   const needsWorkerEvidence = requiresWorkerEvidence(operation, role);
   if (needsWorkerEvidence && ['implement', 'maintain-pr', 'merge'].includes(operation)) {
     const pending = findPendingWorkerLaunch({
@@ -328,7 +328,7 @@ function evaluateDeliveryEligibility(input) {
       pipelineAgentId: input.pipelineAgentId,
       purposeAllow,
     });
-    if (!authority) {
+    if (!authority || authority.record?.purpose === 'closeout') {
       return {
         allowed: false,
         exitCode: EXIT.refused,

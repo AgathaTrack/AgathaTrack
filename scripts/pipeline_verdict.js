@@ -26,6 +26,7 @@ const fs = require('node:fs');
 const { bodySha } = require('./issue_pipeline_v2_hash');
 const { rest, parseRepo } = require('../.github/scripts/github-project-lib');
 const { commitOf } = require('./issue_pipeline_v2_secrets');
+const { buildAttestationMarker } = require('./lib/delivery_dod');
 const { loadConfig, agentActsAs } = require('./issue_pipeline_v2_config');
 const {
   getVerifiedLaunch,
@@ -60,8 +61,12 @@ function buildVerdictComment({ agentId, nonce, kind, hash, value }) {
  * step accepts it on a shared login. It has no `hash=`: it closes the run, it does not vote on a body.
  * The engine's verdict parser reads only `kind=spec|review`, so this line is never counted as a vote.
  */
-function buildDoneComment({ agentId, nonce, value }) {
-  return [`<!-- v2:verdict agent=${agentId} nonce=${nonce} kind=done value=${value} -->`, `\`done\` \`${value}\`.`].join('\n');
+function buildDoneComment({ agentId, nonce, value, attestation, pr }) {
+  return [
+    `<!-- v2:verdict agent=${agentId} nonce=${nonce} kind=done value=${value} -->`,
+    attestation ? buildAttestationMarker(attestation) : `\`done\` \`${value}\`.`,
+    pr ? `Delivery PR #${pr}` : null,
+  ].filter(Boolean).join('\n');
 }
 
 function issueApi(repo, number) {
@@ -193,7 +198,16 @@ async function main(args = process.argv.slice(2), env = process.env) {
     if (sub === 'handoff') {
       await evaluateDoneHandoffGuard({ repo, issueNumber: number, token, env });
     }
-    await api.comment(token, buildDoneComment({ agentId, nonce, value: sub }));
+    const file = flag('dod-evidence');
+    if (args.includes('--dod-evidence') && (!file || sub !== 'complete')) {
+      throw new Error('--dod-evidence requires done complete and a JSON file');
+    }
+    const attestation = file ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
+    const pr = flag('pr');
+    if (args.includes('--pr') && (sub !== 'complete' || !/^[1-9]\d*$/.test(pr))) {
+      throw new Error('--pr requires done complete and a merged PR number');
+    }
+    await api.comment(token, buildDoneComment({ agentId, nonce, value: sub, attestation, pr }));
     return;
   }
   const hash = flag('hash');
