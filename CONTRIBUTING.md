@@ -53,7 +53,7 @@ Manual breakdown if needed:
 cd server && npm ci && node ../scripts/npm_audit_gate.js --package server && npx jest --env=node --forceExit
 cd flutter_app && flutter pub get && dart run build_runner build --delete-conflicting-outputs
 cd flutter_app && flutter analyze --no-fatal-warnings --no-fatal-infos
-cd flutter_app && flutter test --concurrency=1 --exclude-tags=integration
+cd flutter_app && flutter test --concurrency=4 --exclude-tags=integration
 dart format flutter_app/lib flutter_app/test
 node scripts/check_file_size.js && node e2e/scripts/check_bdd_coverage.js
 ```

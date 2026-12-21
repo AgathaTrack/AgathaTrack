@@ -177,8 +177,10 @@ stage_flutter_analyze() {
   (cd flutter_app && flutter analyze --no-fatal-warnings --no-fatal-infos)
 }
 
+# Coverage off locally: no local gate reads it (CI's shard jobs keep it on), and it costs about half
+# the Flutter wall time. PREPUSH_FLUTTER_COVERAGE=1 restores it.
 stage_flutter_shard() {
-  (cd flutter_app && bash scripts/run_tests_ci_shard.sh "$1")
+  (cd flutter_app && FLUTTER_SHARD_COVERAGE="${PREPUSH_FLUTTER_COVERAGE:-0}" bash scripts/run_tests_ci_shard.sh "$1")
 }
 
 stage_format() {

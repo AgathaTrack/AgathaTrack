@@ -35,7 +35,7 @@ When `./scripts/pre-push-changed.sh` detects edits under `flutter_app/lib/featur
 |---------------|------|
 | `server/routes/**`, `server/test/**` | Targeted or full Jest |
 | `server/lib/**` | Jest |
-| `flutter_app/lib/features/<x>/**` | analyze + `test/features/<x>/` (domain-scoped) |
+| `flutter_app/lib/features/<x>/**` | analyze + `test/features/<x>/` (domain-scoped, `--concurrency` min(4, cpus)) |
 | `e2e/**` | BDD coverage + file size gates (+ cheap gates via `scripts/ci/governance-blocking-steps.mjs`) |
 | `scripts/**`, `.github/**` | Governance gates |
 

@@ -369,12 +369,15 @@ run_flutter() {
         fi
       fi
     done <<< "$CHANGED"
+    # Same default as CI's shard runner: min(4, cpus). FLUTTER_TEST_CONCURRENCY overrides.
+    local conc="${FLUTTER_TEST_CONCURRENCY:-$(node -e 'console.log(Math.min(4, require("os").cpus().length || 1))')}"
     if [[ ${#test_dirs[@]} -gt 0 ]]; then
       unique="$(printf '%s\n' "${test_dirs[@]}" | sort -u)"
-      echo "    flutter test $unique"
-      flutter test --concurrency=1 $unique
+      echo "    flutter test --concurrency=$conc $unique"
+      flutter test --concurrency="$conc" $unique
     else
-      flutter test --concurrency=1 --exclude-tags=integration
+      echo "    flutter test --concurrency=$conc (all)"
+      flutter test --concurrency="$conc" --exclude-tags=integration
     fi
   )
 }
