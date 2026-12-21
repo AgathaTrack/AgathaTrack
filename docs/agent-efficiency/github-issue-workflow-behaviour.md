@@ -138,7 +138,10 @@ through squash merge and `finish-work`: read babysit-plus from disk, watch the l
 terminal, and run `babysit_pr_reviews.js wait` / `gate` per that skill. **Wait mechanics by runner:** Cursor uses
 `cursor-subscriptions` (PR CI/review); Claude Code uses background watch, PR-activity subscription, or `ScheduleWakeup`
 (≥1200 s when idle) per `.claude/skills/delivery-issue/SKILL.md` — not `cursor-subscriptions`. Ending the session
-immediately after opening the PR while it stays open is a contract violation (R3).
+immediately after opening the PR while it stays open is a contract violation (R3). **`done handoff` without a PR:** a
+`Method: PR` or resume delivery run that pushed commits must open its `Refs` PR (after `check_duplicate_open_pr.js
+--role delivery-worker`) before `node scripts/pipeline_verdict.js done handoff`. The verdict CLI refuses handoff when the
+run branch is ahead of `main` and no open linked PR uses that head; no-commit runs and doorbell/closeout stages are exempt.
 
 | Situation | Who drives | Markers |
 |-----------|------------|---------|

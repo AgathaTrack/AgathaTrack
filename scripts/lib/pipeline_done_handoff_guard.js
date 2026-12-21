@@ -1,0 +1,121 @@
+'use strict';
+
+const { spawnSync } = require('child_process');
+const { parseRepo, rest } = require('../../.github/scripts/github-project-lib');
+const { prLinksIssue } = require('./list_linked_prs');
+const { DOORBELL_STAGES } = require('../issue_pipeline_v2_run_task');
+
+const HANDOFF_REFUSAL =
+  'done handoff refused: this branch has commits ahead of main but no open pull request links ' +
+  'this issue with head matching this branch. Push if needed, run ' +
+  '`node scripts/check_duplicate_open_pr.js --issue <n> --head <branch> --base main --title "<title>" --role delivery-worker`, ' +
+  'open a Refs PR, then record done handoff (or done complete after merge).';
+
+function runGit(args, { git = 'git', cwd = process.cwd() } = {}) {
+  const result = spawnSync(git, args, { encoding: 'utf8', cwd });
+  if (result.status !== 0) {
+    throw new Error(result.stderr?.trim() || `git ${args.join(' ')} failed`);
+  }
+  return (result.stdout || '').trim();
+}
+
+function resolveMainRef({ git = 'git', cwd = process.cwd() } = {}) {
+  for (const ref of ['origin/main', 'main']) {
+    const probe = spawnSync(git, ['rev-parse', '--verify', ref], { encoding: 'utf8', cwd });
+    if (probe.status === 0 && probe.stdout?.trim()) {
+      return ref;
+    }
+  }
+  throw new Error('cannot resolve main or origin/main');
+}
+
+function uniqueCommitsAheadOfMain({ branch, git, cwd } = {}) {
+  const head = branch || runGit(['rev-parse', '--abbrev-ref', 'HEAD'], { git, cwd });
+  if (head === 'HEAD') {
+    throw new Error('detached HEAD; cannot evaluate delivery handoff');
+  }
+  const mainRef = resolveMainRef({ git, cwd });
+  const base = runGit(['merge-base', mainRef, 'HEAD'], { git, cwd });
+  const ahead = runGit(['rev-list', '--count', `${base}..HEAD`], { git, cwd });
+  return { head, mainRef, ahead: Number(ahead) };
+}
+
+function handoffGuardExempt(env = process.env) {
+  const purpose = String(env.PIPELINE_PURPOSE || env.INPUT_PURPOSE || '').trim();
+  if (purpose === 'closeout' || purpose === 'doorbell') {
+    return true;
+  }
+  if (String(env.PIPELINE_DOORBELL_V2 || '') === '1') {
+    return true;
+  }
+  const stage = String(env.PIPELINE_STAGE || '').trim();
+  if (stage && DOORBELL_STAGES.has(stage)) {
+    return true;
+  }
+  return false;
+}
+
+async function listOpenLinkedPrsForHead({ owner, repo, issueNumber, headBranch, token, restFn = rest }) {
+  const head = `${owner}:${headBranch}`;
+  const path =
+    `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pulls` +
+    `?state=open&head=${encodeURIComponent(head)}&per_page=100`;
+  const pulls = await restFn('GET', path, token);
+  if (!Array.isArray(pulls)) {
+    throw new Error('open PR lookup failed');
+  }
+  return pulls.filter((pr) => prLinksIssue(pr, issueNumber));
+}
+
+/**
+ * Refuse done handoff when the run branch carries unique commits and no open linked PR uses that head.
+ * @returns {Promise<{ ok: true, reason: string }>}
+ */
+async function evaluateDoneHandoffGuard({
+  repo,
+  issueNumber,
+  token,
+  env = process.env,
+  git,
+  cwd,
+  restFn,
+  gitInfo,
+  openLinkedPrsForHead,
+} = {}) {
+  if (handoffGuardExempt(env)) {
+    return { ok: true, reason: 'exempt-stage' };
+  }
+  if (!repo || !issueNumber || !token) {
+    throw new Error('done handoff guard needs GITHUB_REPOSITORY, PIPELINE_ISSUE and a token');
+  }
+  const { head, ahead } = gitInfo || uniqueCommitsAheadOfMain({ git, cwd });
+  if (!Number.isFinite(ahead) || ahead <= 0) {
+    return { ok: true, reason: 'no-unique-commits' };
+  }
+  const { owner, repo: name } = parseRepo(repo);
+  const linked =
+    openLinkedPrsForHead ||
+    (await listOpenLinkedPrsForHead({
+      owner,
+      repo: name,
+      issueNumber,
+      headBranch: head,
+      token,
+      restFn,
+    }));
+  if (linked.length > 0) {
+    return { ok: true, reason: 'open-linked-pr' };
+  }
+  const error = new Error(HANDOFF_REFUSAL);
+  error.code = 'done-handoff-refused';
+  throw error;
+}
+
+module.exports = {
+  HANDOFF_REFUSAL,
+  DOORBELL_STAGES,
+  handoffGuardExempt,
+  uniqueCommitsAheadOfMain,
+  listOpenLinkedPrsForHead,
+  evaluateDoneHandoffGuard,
+};

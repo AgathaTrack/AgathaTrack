@@ -19,6 +19,9 @@ function pipelineRunEnvVars({ issueNumber, agentId, stage, nonce, botToken, purp
   if (stage) {
     vars.PIPELINE_STAGE = String(stage);
   }
+  if (purpose) {
+    vars.PIPELINE_PURPOSE = String(purpose);
+  }
   if (purpose === 'doorbell') {
     vars.PIPELINE_DOORBELL_V2 = '1';
   }

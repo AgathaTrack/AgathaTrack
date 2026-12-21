@@ -102,3 +102,18 @@ test('the delivery, light-plan, In Main and resume prompts all ask for the compl
   assert.match(RESUME_DELIVERY_NOTE, /pipeline_verdict\.js done complete/);
   assert.match(RESUME_DELIVERY_NOTE, /pipeline_verdict\.js done handoff/);
 });
+
+test('delivery prompts order push, PR open, and handoff guard', () => {
+  const pr = METHOD_PROMPTS.PR;
+  assert.match(pr, /After you push implementation commits/);
+  assert.match(pr, /check_duplicate_open_pr\.js.*delivery-worker/);
+  assert.match(pr, /open a `Refs` PR/);
+  const pushIdx = pr.indexOf('After you push');
+  const openIdx = pr.indexOf('open a `Refs` PR');
+  const babysitIdx = pr.indexOf('After you open the PR, do not finish yet');
+  const handoffIdx = pr.indexOf('done handoff');
+  assert.ok(pushIdx < openIdx && openIdx < babysitIdx && babysitIdx < handoffIdx);
+  assert.match(pr, /refuses handoff if the branch is ahead of `main` without one/);
+  assert.match(RESUME_DELIVERY_NOTE, /check_duplicate_open_pr\.js/);
+  assert.match(RESUME_DELIVERY_NOTE, /refuses when the branch is ahead of `main`/);
+});
