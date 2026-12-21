@@ -182,3 +182,26 @@ test('repair releases stale busy before normal delivery preflight and sees the u
   assert.deepEqual(calls, [['busy']]);
   assert.deepEqual(issue.labels, ['busy', 'ship-issue']);
 });
+
+test('a handed-off run leaves stale busy: close-out waits closeoutHours, not stalledInactivityHours (#3136)', async () => {
+  // #3136: the run hands off before the owner merges by hand, then posts an ignored second `complete`.
+  const handoff = note(buildDoneComment({ agentId: 'cursor-a', nonce: 'a0', value: 'handoff' }), bot, 0.5);
+  const comments = [handoff, note(done('a0'), bot, 1.5)];
+  const quiet = (config.limits.closeoutHours ?? 2) * 60;
+  const ready = await scenario({ comments, at: 1.5 + quiet });
+  assert.equal(ready.delivery.busy, true);
+  assert.equal(ready.closeout.workerExited, false, 'only the first verdict of the run counts');
+  assert.equal(ready.closeout.workerHandedOff, true);
+  const action = decide(ready, config);
+  assert.equal(action.type, 'closeout-launch');
+  assert.equal(action.row, 'progress.closeout');
+  // Control: the same handoff and merge, under closeoutHours quiet, still waits.
+  assert.equal(decide(await scenario({ comments, at: quiet - 10 }), config).reason, 'progress.closeout-wait');
+  // A run with no exit keeps busy live: the stalled window still applies.
+  assert.equal(decide(await scenario({ at: 1 + quiet }), config).reason, 'progress.closeout-wait');
+  // A newer worker launch still pending after the handoff is a live run.
+  const pending = note(buildLaunchPending({ agent: 'cursor-a', purpose: 'babysit' }), engine, 2);
+  const live = await scenario({ comments: [...comments, pending], at: 2 + quiet });
+  assert.equal(live.closeout.workerHandedOff, false);
+  assert.equal(decide(live, config).reason, 'progress.closeout-wait');
+});

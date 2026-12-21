@@ -13,8 +13,10 @@
  *                                 `complete` = the run finished its stage; `handoff` = it leaves `busy`
  *                                 set for a babysit fallback. Reveals the nonce (do this last).
  *
- * One verdict per run: the nonce is revealed once, and only the first reveal counts. A comment or a
- * reaction is not completion evidence on a shared login (PIPE-V2-D-REV3-011, -004; PIPE-V2-D-DONE-001).
+ * One verdict per run: the nonce is revealed once, and only the first reveal counts. `spec`, `review` and
+ * `done` refuse (exit 1, nothing posted) when the run already posted a verdict, or when the issue comments
+ * cannot all be read (PIPE-V2-D-REV3-013, #3136). A comment or a reaction is not completion evidence
+ * on a shared login (PIPE-V2-D-REV3-011, -004; PIPE-V2-D-DONE-001).
  */
 
 // CLI only — before any GitHub fetch: sandbox egress needs NODE_USE_ENV_PROXY at process start.
@@ -34,10 +36,12 @@ const {
   isLaunchConfirmedForCommit,
 } = require('./issue_pipeline_v2_doorbell_launch');
 const { evaluateDoneHandoffGuard } = require('./lib/pipeline_done_handoff_guard');
+const { assertNoPriorVerdict } = require('./lib/pipeline_verdict_once');
 
 const AWAIT_LAUNCH_TIMEOUT_MS = 5 * 60 * 1000;
 const AWAIT_LAUNCH_POLL_MS = 5000;
 const AWAIT_LAUNCH_MAX_COMMENT_PAGES = 10;
+const VERDICT_LOOKUP_MAX_PAGES = 50;
 
 function requireEnv(name, env = process.env) {
   const value = env[name];
@@ -77,14 +81,19 @@ function issueApi(repo, number) {
     body: async (token) => (await rest('GET', base, token)).body || '',
     setBody: (token, body) => rest('PATCH', base, token, { body }),
     comment: (token, body) => rest('POST', `${base}/comments`, token, { body }),
-    listComments: async (token, { maxPages = AWAIT_LAUNCH_MAX_COMMENT_PAGES } = {}) => {
+    // `strict`: every page must read, and a list cut off at `maxPages` throws instead of returning a prefix.
+    listComments: async (token, { maxPages = AWAIT_LAUNCH_MAX_COMMENT_PAGES, strict = false } = {}) => {
       const out = [];
       for (let page = 1; page <= maxPages; page += 1) {
         const batch = await rest('GET', `${base}/comments?per_page=100&page=${page}`, token);
-        if (!Array.isArray(batch) || batch.length === 0) break;
+        if (!Array.isArray(batch)) {
+          if (strict) throw new Error(`comments page ${page} did not return a list`);
+          break;
+        }
         out.push(...batch);
-        if (batch.length < 100) break;
+        if (batch.length < 100) return out;
       }
+      if (strict) throw new Error(`more than ${maxPages * 100} comments`);
       return out;
     },
   };
@@ -193,6 +202,11 @@ async function main(args = process.argv.slice(2), env = process.env) {
     await api.comment(token, buildClaimComment({ agentId, commit: commitOf(nonce), hash }));
     return;
   }
+
+  await assertNoPriorVerdict({
+    listComments: () => api.listComments(token, { maxPages: VERDICT_LOOKUP_MAX_PAGES, strict: true }),
+    nonce,
+  });
 
   if (cmd === 'done') {
     if (sub === 'handoff') {

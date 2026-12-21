@@ -270,3 +270,28 @@ test('apply: dedupes merged-unfinished alert by pr marker', async () => {
   assert.ok(sent.some((c) => /v2:hold/.test(c.body?.body || '')));
   assert.ok(!sent.some((c) => /v2:merged-unfinished/.test(c.body?.body || '')));
 });
+test('decideCloseout: a handed-off run\'s leftover busy waits closeoutHours, a live busy waits the stalled window (#3136)', () => {
+  const { decideCloseout } = require('./issue_pipeline_v2_merged_unfinished_decide');
+  const helpers = {
+    none: (reason) => ({ type: 'none', reason }),
+    setBlocked: (reason, row) => ({ type: 'set-blocked', reason, row }),
+    setStage: (to, row) => ({ type: 'set-stage', to, row }),
+    noAgent: (row) => ({ type: 'none', row }),
+    launchableAgents: () => ['pawpet-bot'],
+    pickAgent: (agents) => agents[0],
+    umbrellaBlocked: () => false,
+    umbrellaWait: (row) => ({ type: 'none', row }),
+  };
+  const closeout = (over) => ({
+    authorized: true, rows: 1, results: [], rowText: ['Ship on main'], mergeSha: 'a'.repeat(40), pr: 1, hash: 'h',
+    body: DOD_BODY, workerExited: false, workerHandedOff: false, verificationAttempts: 0, repairAttempts: 0, ...over,
+  });
+  const at = (quietMs, over) => decideCloseout({
+    now: NOW, body: DOD_BODY, closeout: closeout(over), delivery: { busy: true, lastActivityAt: NOW - quietMs },
+  }, config, helpers);
+  const quiet = closeoutHours * 60 * MIN;
+  assert.equal(at(quiet, { workerHandedOff: true }).row, 'progress.closeout');
+  assert.equal(at(quiet - MIN, { workerHandedOff: true }).reason, 'progress.closeout-wait');
+  assert.equal(at(quiet, {}).reason, 'progress.closeout-wait');
+  assert.equal(at(config.limits.stalledInactivityHours * 60 * MIN, {}).row, 'progress.closeout');
+});
