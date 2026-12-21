@@ -21,6 +21,7 @@ const LIMIT_KEYS = [
   'closeoutHours',
   'babysitFallbackHours',
   'busyReleaseGraceMin',
+  'handoffResumeMin',
   'noConvergenceVotes',
   'followUpMaxDepth',
 ];

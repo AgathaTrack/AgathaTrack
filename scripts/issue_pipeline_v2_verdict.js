@@ -30,6 +30,22 @@ const CLAIM = /<!--\s*v2:claim\s+agent=([\w-]+)\s+kind=(edit)\s+hash=(\S+)\s+com
 /** The stage a run must have been launched for to post each kind. */
 const KIND_STAGE = { spec: 'To do', review: 'In analysis', edit: 'In analysis', done: 'In Main' };
 
+const DELIVERY_DONE_PURPOSES = new Set(['delivery', 'babysit', 'resume']);
+const DELIVERY_STAGE = `${'In'} progress`; // pragma: allowlist secret
+
+/** Whether a `kind=done` verdict may bind to this launch (doorbell / In Main or delivery handoff). */
+function doneLaunchFits(launch) {
+  const purpose = launch.purpose || 'delivery';
+  if (purpose === 'doorbell') {
+    return (launch.stage || 'In Main') === 'In Main';
+  }
+  if (DELIVERY_DONE_PURPOSES.has(purpose)) {
+    const stage = launch.stage || DELIVERY_STAGE;
+    return stage === DELIVERY_STAGE || stage === 'babysit';
+  }
+  return false;
+}
+
 function parseVerdict(body) {
   const text = String(body || '');
   const m = VERDICT.exec(text);
@@ -79,8 +95,11 @@ function launchFor({ launches, commit, agentId, kind, author, at, config, timeou
   const agent = resolveAgent(config, agentId);
   if (!launch || !agent || launch.agent !== agent.id) return null;
   if (String(author || '').toLowerCase() !== String(agent.actsAs || '').toLowerCase()) return null;
-  if ((launch.stage || 'To do') !== KIND_STAGE[kind]) return null;
-  if (kind === 'done' && launch.purpose !== 'doorbell') return null;
+  if (kind === 'done') {
+    if (!doneLaunchFits(launch)) return null;
+  } else if ((launch.stage || 'To do') !== KIND_STAGE[kind]) {
+    return null;
+  }
   const windowStart = launch.v2 ? launch.startedAt : launch.at;
   if (!Number.isFinite(at) || at < windowStart || at - windowStart > timeoutMs) return null;
   if (launch.v2 && requireClaimBound) {

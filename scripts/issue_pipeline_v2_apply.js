@@ -378,17 +378,19 @@ async function applyAction({ action: decided, ctx }) {
         // Recorded before the handoff (a failure here throws before anything starts, so the next tick retries).
         const launchPurpose = action.purpose || 'delivery';
         const launchStage = action.stage || (launchPurpose === 'babysit' ? 'babysit' : undefined);
+        const launchNonce = randomNonceHex();
         await comment(buildLaunchPending({ agent: action.agent, purpose: launchPurpose }), 'comment:launch-pending');
         try {
           // The launcher marks the issue `busy` before the handoff; the plan shows that request too.
           calls.push({ method: 'POST', path: `${base}/labels`, body: { labels: ['busy'] } });
           run = ctx.dryRun
-            ? { runId: 'dry-run', agentUrl: '' }
+            ? { runId: 'dry-run', agentUrl: '', nonce: launchNonce }
             : await ctx.launchFn({
                 agent: action.agent,
                 method: action.method,
                 purpose: launchPurpose,
                 stage: launchStage,
+                nonce: launchNonce,
                 config: ctx.config,
                 mergeSha: action.mergeSha,
                 mergedPrNumbers: ctx.facts.delivery?.mergedPrNumbers,
@@ -411,6 +413,7 @@ async function applyAction({ action: decided, ctx }) {
               agentUrl: run.agentUrl,
               purpose: launchPurpose,
               stage: launchStage,
+              nonce: run.nonce || launchNonce,
               cursorAgentId: run.cursorAgentId,
             }),
             'comment:launch',

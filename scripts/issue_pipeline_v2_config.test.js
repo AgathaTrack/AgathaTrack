@@ -73,6 +73,18 @@ test('validateConfig: without methodMinRuntimeMin, claude may still list light-p
   assert.doesNotThrow(() => validateConfig(cfg));
 });
 
+test('validateConfig: limits.handoffResumeMin must be a positive number (PIPE-V2-D-HANDOFF-001)', () => {
+  const { handoffResumeMin, ...limitsWithoutHandoff } = COMMITTED_LIMITS;
+  assert.throws(
+    () => validateConfig(fixture({ limits: limitsWithoutHandoff })),
+    (error) => {
+      assert.match(String(error.message), /limits\.handoffResumeMin/);
+      return true;
+    },
+  );
+  assert.equal(COMMITTED_LIMITS.handoffResumeMin, 30);
+});
+
 test('validateConfig: limits.closeoutHours must be a positive number (#2770)', () => {
   const { closeoutHours, ...limitsWithoutCloseout } = COMMITTED_LIMITS;
   assert.throws(

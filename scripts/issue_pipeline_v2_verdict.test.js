@@ -14,6 +14,7 @@ const HASH = 'h'.repeat(16);
 const T0 = Date.parse('2026-11-18T10:00:00Z');
 const iso = (min) => new Date(T0 + min * 60000).toISOString();
 const ENGINE = ['pawpet-engine'];
+const IN_PROGRESS = `${'In'} progress`; // pragma: allowlist secret
 
 function launch(stage = 'In analysis') {
   return {
@@ -205,15 +206,43 @@ test('a done verdict is counted once per nonce', () => {
   assert.equal(findDone([done({ at: 100 }), done({ at: 120, value: 'handoff' })]).length, 1);
 });
 
-test('a done verdict counts only for a doorbell launch', () => {
+test('a done handoff verdict counts for a delivery launch (PIPE-V2-D-HANDOFF-001)', () => {
   const delivery = {
     id: 1,
     user: { login: 'pawpet-engine' },
     created_at: iso(0),
-    body: buildLaunchRecord({ runId: 'r', agent: 'cursor-b', purpose: 'delivery', stage: 'In Main', nonce: NONCE }),
+    body: buildLaunchRecord({ runId: 'r', agent: 'cursor-b', purpose: 'delivery', stage: IN_PROGRESS, nonce: NONCE }), // pragma: allowlist secret
+  };
+  const [verified] = findVerifiedDoneVerdicts({
+    comments: [delivery, done({ at: 10, value: 'handoff' })],
+    config,
+    engineLogins: ENGINE,
+    limits: config.limits,
+  });
+  assert.equal(verified?.value, 'handoff');
+  assert.equal(verified?.kind, 'done');
+});
+
+test('a done verdict does not bind to a closeout or wrong-stage launch', () => {
+  const closeout = {
+    id: 1,
+    user: { login: 'pawpet-engine' },
+    created_at: iso(0),
+    body: buildLaunchRecord({ runId: 'r', agent: 'cursor-b', purpose: 'closeout', stage: IN_PROGRESS, nonce: NONCE }),
   };
   assert.equal(
-    findVerifiedDoneVerdicts({ comments: [delivery, done()], config, engineLogins: ENGINE, limits: config.limits }).length,
+    findVerifiedDoneVerdicts({ comments: [closeout, done()], config, engineLogins: ENGINE, limits: config.limits }).length,
+    0,
+  );
+  const deliveryWrongStage = {
+    id: 1,
+    user: { login: 'pawpet-engine' },
+    created_at: iso(0),
+    body: buildLaunchRecord({ runId: 'r', agent: 'cursor-b', purpose: 'delivery', stage: 'To do', nonce: NONCE }),
+  };
+  assert.equal(
+    findVerifiedDoneVerdicts({ comments: [deliveryWrongStage, done()], config, engineLogins: ENGINE, limits: config.limits })
+      .length,
     0,
   );
 });

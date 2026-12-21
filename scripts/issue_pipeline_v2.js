@@ -624,7 +624,7 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
                   dispatchToken: projectsPat,
                   restFn: io.restFn,
                 },
-              });
+              }).then((launched) => ({ ...launched, nonce: launchNonce }));
             }),
         },
       });

@@ -552,10 +552,20 @@ function decideInProgress(facts, config) {
   if (mergedUnfinishedHand) {
     return mergedUnfinishedHand;
   }
+  const launch = facts.launch || {};
+  const runInAckWindow = launch.runId && facts.now - launch.startedAt < config.limits.ackWindowMin * MIN;
+  const handoffResumeMin = (config.limits.handoffResumeMin ?? 30) * MIN;
+  const handoffQuiet =
+    delivery.lastDoneHandoffAt != null &&
+    (delivery.openLinkedPrs || 0) === 0 &&
+    (facts.babysitOpenPrs || 0) === 0 &&
+    (facts.unlinkedBabysitOpenPrs || 0) === 0 &&
+    !runInAckWindow &&
+    facts.now - delivery.lastDoneHandoffAt >= handoffResumeMin;
   const inactive =
     delivery.lastActivityAt != null &&
     facts.now - delivery.lastActivityAt >= config.limits.stalledInactivityHours * HOUR;
-  if (!delivery.busy || inactive) {
+  if (!delivery.busy || inactive || handoffQuiet) {
     if (!delivery.engineLaunched) {
       return none('progress.hand-driven'); // not started by the engine, so not the engine's to restart
     }
@@ -576,7 +586,6 @@ function decideInProgress(facts, config) {
       ? noAgent('progress.no-launchable-agent')
       : { type: 'resume', agent: pickAgent(capable, facts), method, row: 'progress.resume' };
   }
-  const launch = facts.launch || {};
   const babysitHours = config.limits.babysitFallbackHours ?? 4;
   const babysitStale =
     delivery.lastActivityAt != null && facts.now - delivery.lastActivityAt >= babysitHours * HOUR;
