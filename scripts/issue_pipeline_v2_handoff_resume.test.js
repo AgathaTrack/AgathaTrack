@@ -99,4 +99,25 @@ test('PIPE-V2-D-HANDOFF-001: post-handoff resume, babysit unchanged, second quie
     config,
   }).delivery;
   assert.equal(preCycleHandoff.lastDoneHandoffAt, null, 'handoff before a resume does not count for the new cycle');
+
+  const failedResumeHandoff = deriveDeliveryFacts({
+    issue: { body: '', labels: ['busy'] },
+    prs: [],
+    comments: [
+      launchComment,
+      handoffComment,
+      {
+        user: { login: 'pawpet-engine' },
+        created_at: new Date(handoffAt + 31 * 60 * 1000).toISOString(),
+        body: buildResume({ agent: 'cursor-b', ok: false }),
+      },
+    ],
+    engineLogins: engine,
+    config,
+  }).delivery;
+  assert.equal(
+    failedResumeHandoff.lastDoneHandoffAt,
+    handoffAt,
+    'failed resume (ok=0) does not start a new delivery cycle',
+  );
 });

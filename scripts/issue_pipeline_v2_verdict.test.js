@@ -238,7 +238,7 @@ test('a done verdict does not bind to a closeout or wrong-stage launch', () => {
     id: 1,
     user: { login: 'pawpet-engine' },
     created_at: iso(0),
-    body: buildLaunchRecord({ runId: 'r', agent: 'cursor-b', purpose: 'delivery', stage: IN_PROGRESS, nonce: NONCE }), // pragma: allowlist secret
+    body: buildLaunchRecord({ runId: 'r', agent: 'cursor-b', purpose: 'delivery', stage: 'To do', nonce: NONCE }),
   };
   assert.equal(
     findVerifiedDoneVerdicts({ comments: [deliveryWrongStage, done()], config, engineLogins: ENGINE, limits: config.limits })

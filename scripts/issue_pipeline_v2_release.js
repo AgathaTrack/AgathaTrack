@@ -54,7 +54,11 @@ function newestDeliveryCycleAt(comments, engine) {
     if (!Number.isFinite(at)) {
       continue;
     }
-    if (markerNote(comment, engine, RESUME) && at > newest) {
+    if (
+      markerNote(comment, engine, RESUME) &&
+      !/<!--\s*v2:resume\b[^>]*\bok=0\b/.test(comment.body || '') &&
+      at > newest
+    ) {
       newest = at;
     }
     const record = parseLaunchComment(comment);
