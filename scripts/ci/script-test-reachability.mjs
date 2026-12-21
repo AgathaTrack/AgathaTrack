@@ -171,13 +171,6 @@ export const CI_REACHED = Object.freeze([
   },
   {
     workflow: '.github/workflows/_reusable-test.yml',
-    needle: 'scripts/test/ci_pr_eligibility.test.js',
-    covers: Object.freeze([
-      'scripts/test/ci_pr_eligibility.test.js',
-    ]),
-  },
-  {
-    workflow: '.github/workflows/_reusable-test.yml',
     needle: 'scripts/test/ci_lifecycle_integration.test.js',
     covers: Object.freeze([
       'scripts/test/ci_lifecycle_integration.test.js',
@@ -483,6 +476,11 @@ export const ALLOWLIST = Object.freeze([
   {
     path: 'scripts/ci/merge-audit-counter.test.sh',
     reason: 'Shell tests for merge-audit-counter.sh; CI runs the live counter only — wire in a follow-up.',
+    issue: 3170,
+  },
+  {
+    path: 'scripts/test/ci_pr_eligibility.test.js',
+    reason: 'Runs inside scripts/ci/assert-ci-gate.test.sh when Governance runs assert-ci-gate.test.js (no duplicate workflow step).',
     issue: 3170,
   },
 ]);
