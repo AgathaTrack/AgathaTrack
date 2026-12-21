@@ -3,7 +3,7 @@ title: Cursor Cloud environment
 owner: Documentation Team
 audience: agent
 status: active
-last_updated: 2026-11-18
+last_updated: 2026-12-20
 tags: [agent, engineering, cursor, environment]
 ---
 
@@ -45,6 +45,10 @@ In **Cursor → Cloud Agents** (team or personal defaults for this repo), set th
 GitHub Actions uses **`EXECUTE_PLAN_BOT_TOKEN`** in the **`automation`** environment (not the dashboard) for execute-plan and for `envVars` on issue/dispatch agent launches. Project board updates use **`GH_PROJECTS_PAT`** in **`automation`**, not the bot PAT.
 
 Full policy: `.cursor/skills/cloud-github-identity/SKILL.md`.
+
+### Org issue fields on the bot token
+
+The default `GH_TOKEN` cannot call `GET /orgs/AgathaTrack/issue-fields` (404). Agent-side **read** paths (`issue_pipeline_v2_ship_status.js`, `github_issue_workflow.js` closeout/guards via `loadIssueWorkflowFacts`) parse `Stage`, `Blocked`, and related values from each issue's REST `issue_field_values` (`issue_field_name`), not from org field definitions. Engine **writes** in GitHub Actions still use `loadOrgFields` with **`GH_PROJECTS_PAT`**.
 
 - Flutter 3.44.0 at `/opt/flutter/bin`, provisioned by `.cursor/Dockerfile`
 - Environment: `.cursor/environment.json` + `.cursor/Dockerfile` — install/start via `.cursor/scripts/cloud-*.sh`
