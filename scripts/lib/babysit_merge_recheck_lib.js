@@ -8,6 +8,7 @@ const {
   findAllLeaseHolders,
   isPrCiGreen,
 } = require('./babysit_merge_preflight_lib.js');
+const { rollupIgnoringSupersededCancelled } = require('./babysit_merge_rollup_lib.js');
 
 /**
  * Behind count from the REST compare endpoint (`compare/{base}...{head}`), where
@@ -44,10 +45,11 @@ const CI_RED_OUTCOMES = new Set([
  * @returns {{ state: 'green'|'red'|'pending', failing: string[] }}
  */
 function summarizeCiRollup(statusCheckRollup) {
-  if (!Array.isArray(statusCheckRollup) || statusCheckRollup.length === 0) {
+  const rollup = rollupIgnoringSupersededCancelled(statusCheckRollup);
+  if (rollup.length === 0) {
     return { state: 'pending', failing: [] };
   }
-  const failing = statusCheckRollup
+  const failing = rollup
     .filter((check) => {
       const outcome = String(check.state || check.conclusion || '').toUpperCase();
       return CI_RED_OUTCOMES.has(outcome);
@@ -56,7 +58,7 @@ function summarizeCiRollup(statusCheckRollup) {
   if (failing.length > 0) {
     return { state: 'red', failing };
   }
-  if (isPrCiGreen(statusCheckRollup)) {
+  if (isPrCiGreen(rollup)) {
     return { state: 'green', failing: [] };
   }
   return { state: 'pending', failing: [] };

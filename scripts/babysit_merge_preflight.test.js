@@ -58,16 +58,24 @@ assert.equal(
 );
 assert.equal(
   isCheckRollupItemGreen({ status: 'COMPLETED', conclusion: 'CANCELLED' }),
-  true,
-  'superseded workflow runs list CANCELLED alongside SUCCESS in rollup',
+  false,
+  'lone cancelled conclusion is not green',
 );
 assert.equal(
   isPrCiGreen([
-    { status: 'COMPLETED', conclusion: 'CANCELLED' },
-    { status: 'COMPLETED', conclusion: 'SUCCESS', name: 'CI passed (ubuntu-fast)' },
+    { name: 'delivery', status: 'COMPLETED', conclusion: 'CANCELLED' },
+    { name: 'delivery', status: 'COMPLETED', conclusion: 'SUCCESS' },
+    { name: 'ci-gate / CI passed', status: 'COMPLETED', conclusion: 'SUCCESS' },
   ]),
   true,
-  'cancelled entries do not block green when ci-gate succeeded',
+  'cancelled run ignored when the same check name also succeeded',
+);
+assert.equal(
+  isPrCiGreen([
+    { name: 'ci-gate / CI passed', status: 'COMPLETED', conclusion: 'CANCELLED' },
+  ]),
+  false,
+  'lone cancelled required gate stays red',
 );
 
 assert.equal(
