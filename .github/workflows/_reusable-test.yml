@@ -183,7 +183,7 @@ jobs:
         run: node scripts/ci/run-issue-pipeline-v2-tests.mjs
 
       - name: Pre-push runner regression tests (execution-level, #2989)
-        run: node --test scripts/lib/prepush-lock.test.mjs scripts/lib/prepush-stages.test.mjs scripts/lib/prepush-pass-stamp.test.mjs
+        run: node --test scripts/lib/prepush-lock.test.mjs scripts/lib/prepush-stages.test.mjs scripts/lib/prepush-pass-stamp.test.mjs scripts/lib/prepush-handoff.test.mjs
 
       - name: Script tests formerly run only by pre-push
         run: >-

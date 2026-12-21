@@ -292,6 +292,14 @@ test('full run records FULL-SUITE success only when every stage passed; --stage 
   }
 });
 
+test('PREPUSH_SCHEMA_CHECK is part of the tree fingerprint, so --resume never reuses a marker across it', () => {
+  const repo = makeRepo();
+  const plain = runner(repo, ['--print-fingerprint']).stdout.trim();
+  const schema = runner(repo, ['--print-fingerprint'], { PREPUSH_SCHEMA_CHECK: '1' }).stdout.trim();
+  assert.ok(plain && schema);
+  assert.notEqual(plain, schema);
+});
+
 test('a full-suite pass also writes the changed-files pass record babysit+ reads (one record)', async () => {
   const repo = makeRepo();
   git(repo, ['update-ref', 'refs/remotes/origin/main', 'HEAD']);

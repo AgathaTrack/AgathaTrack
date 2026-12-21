@@ -118,6 +118,8 @@ tree_fingerprint() {
       if [[ -f "$f" ]]; then cat -- "$f"; fi
     done
     printf 'env node=%s uname=%s flutter=%s\n' "$(node -v 2>/dev/null || echo none)" "$(uname -sm)" "${AGATHA_FLUTTER_VERSION:-unset}"
+    # Changes what the server stage validates (schema drift check), so a marker must not carry across it.
+    printf 'env schema_check=%s\n' "${PREPUSH_SCHEMA_CHECK:-0}"
     printf 'env PGHOST=%s PGPORT=%s PGDATABASE=%s PGUSER=%s\n' \
       "$(pg_setting PGHOST localhost)" "$(pg_setting PGPORT 5432)" "$(pg_setting PGDATABASE agatha_db)" "$(pg_setting PGUSER user)"
     if [[ -f server/.env ]]; then cat server/.env; fi
