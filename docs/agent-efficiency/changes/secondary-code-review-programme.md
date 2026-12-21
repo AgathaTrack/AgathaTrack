@@ -111,4 +111,4 @@ Refs the light-plan tracking issue for secondary review phases 2–4B.
 
 ## Phase 5 canary log
 
-Live canary on `main` with `SECONDARY_REVIEW_MODE=main-only` (repo variable), tracked in #3142 and #3143. Evidence is attached to #3142; this section records only that the canary ran.
+`SECONDARY_REVIEW_MODE` may only narrow the committed mode, never widen it (`resolveEffectiveMode`). While `main` is committed `off`, a repo variable of `main-only` throws, so a live canary on `main` is not possible before activation. Provider workflows are pinned to `main` and checked out from `main`, so validation needs the activation configuration (committed `main-only`) as the default branch of a private test repo, as in #3142. Canary evidence is attached to #3142 and linked from #3143.
