@@ -69,12 +69,31 @@ function isPrCiGreen(statusCheckRollup) {
   return statusCheckRollup.every((check) => isCheckRollupItemGreen(check));
 }
 
+/** Matches GitHub ruleset required contexts for `main` (non-blocking workflow checks excluded). */
+const RULESET_REQUIRED_CHECK_PATTERNS = [
+  /^(?:ci-gate \/ )?CI passed$/,
+  /^execute-plan-scope$/,
+  /^Analyze JavaScript$/,
+];
+
+function isRulesetMergeCiGreen(statusCheckRollup) {
+  if (!Array.isArray(statusCheckRollup) || statusCheckRollup.length === 0) {
+    return false;
+  }
+  for (const pattern of RULESET_REQUIRED_CHECK_PATTERNS) {
+    const match = statusCheckRollup.find((check) => pattern.test(check.name || ''));
+    if (!match || !isCheckRollupItemGreen(match)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function isSecondaryReviewHeadReady(pr, headSha) {
   const checks = pr?.statusCheckRollup;
   return typeof headSha === 'string' && headSha.length > 0
     && pr?.headRefOid === headSha
-    && isPrCiGreen(checks)
-    && checks.some((check) => /^(?:ci-gate \/ )?CI passed$/.test(check.name || ''));
+    && isRulesetMergeCiGreen(checks);
 }
 
 /**
@@ -463,6 +482,7 @@ module.exports = {
   isBaseHot,
   isLeaseStale,
   isPrCiGreen,
+  isRulesetMergeCiGreen,
   isSecondaryReviewHeadReady,
   isCheckRollupItemGreen,
   canClaimMergeLease,
