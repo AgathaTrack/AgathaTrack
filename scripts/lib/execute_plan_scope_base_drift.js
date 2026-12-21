@@ -41,7 +41,11 @@ async function unionPathsFromCompareCommits(client, base, head) {
   const paths = new Set();
   for (const c of commits) {
     const commit = await client.getCommit(c.sha);
-    for (const f of commit.files || []) {
+    const commitFiles = commit.files || [];
+    if (commitFiles.length >= COMPARE_FILE_CAP) {
+      return { ok: false, reason: 'compare_incomplete', paths: [] };
+    }
+    for (const f of commitFiles) {
       paths.add(f.filename);
       if (f.previous_filename) paths.add(f.previous_filename);
     }

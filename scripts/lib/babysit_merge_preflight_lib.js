@@ -69,13 +69,11 @@ function isPrCiGreen(statusCheckRollup) {
   return statusCheckRollup.every((check) => isCheckRollupItemGreen(check));
 }
 
-function isSecondaryReviewHeadReady(pr, headSha) {
-  const checks = pr?.statusCheckRollup;
-  return typeof headSha === 'string' && headSha.length > 0
-    && pr?.headRefOid === headSha
-    && isPrCiGreen(checks)
-    && checks.some((check) => /^(?:ci-gate \/ )?CI passed$/.test(check.name || ''));
-}
+const {
+  isSecondaryReviewHeadReady,
+  isRulesetMergeCiGreen,
+  mergeCommitStatusesIntoRollup,
+} = require('./babysit_merge_ruleset_ci_lib');
 
 /**
  * @param {object[]} openPrs
@@ -463,6 +461,8 @@ module.exports = {
   isBaseHot,
   isLeaseStale,
   isPrCiGreen,
+  isRulesetMergeCiGreen,
+  mergeCommitStatusesIntoRollup,
   isSecondaryReviewHeadReady,
   isCheckRollupItemGreen,
   canClaimMergeLease,
