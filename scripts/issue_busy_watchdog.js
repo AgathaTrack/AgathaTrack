@@ -314,7 +314,12 @@ async function main(argv = process.argv.slice(2), env = process.env) {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          body: buildReleaseBusyComment({ ...candidate, graceMin }),
+          body: buildReleaseBusyComment({
+            number: candidate.number,
+            runId: candidate.runId,
+            stage: candidate.stage,
+            graceMin,
+          }),
         }),
       });
       if (!res.ok) throw new Error(`comment on #${candidate.number} failed: HTTP ${res.status}`);
