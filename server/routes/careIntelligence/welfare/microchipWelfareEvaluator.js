@@ -18,12 +18,21 @@ import {
   ELIGIBILITY_RULE,
   isPetEligibleForIntelligenceRule,
 } from '../../../lib/careIntelligence/eligibility.js';
+import { PROFILE_FACT_KIND } from '../../../lib/careIntelligence/profileFactSemantics.js';
 
-export function evaluateMicrochipWelfare(pet) {
+export function evaluateMicrochipWelfare(pet, intelligenceContext = null) {
   if (!pet || !pet.id) return null;
-  if (!isPetEligibleForIntelligenceRule(pet, ELIGIBILITY_RULE.MICROCHIP_WELFARE)) return null;
-  const status = String(pet.identification_status ?? 'unknown').toLowerCase();
-  if (status !== 'no') return null;
+  const eligible = intelligenceContext?.eligible?.[ELIGIBILITY_RULE.MICROCHIP_WELFARE]
+    ?? isPetEligibleForIntelligenceRule(pet, ELIGIBILITY_RULE.MICROCHIP_WELFARE);
+  if (!eligible) return null;
+  if (intelligenceContext?.facts?.identification_status) {
+    if (intelligenceContext.facts.identification_status.kind !== PROFILE_FACT_KIND.EXPLICITLY_NEGATIVE) {
+      return null;
+    }
+  } else {
+    const status = String(pet.identification_status ?? 'unknown').toLowerCase();
+    if (status !== 'no') return null;
+  }
   const chip = String(pet.chip_id ?? '').trim();
   if (chip) return null;
   if (pet.chip_dismissed) return null;
