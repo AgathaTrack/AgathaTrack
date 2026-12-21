@@ -119,6 +119,9 @@ export function registerCareIntelligenceRoutes(router, pool) {
         },
       );
       if (!lockedPet) return res.status(404).json({ error: 'Pet not found' });
+      if (!(await hasPetCapability(pool, userId, petId, PET_CAPABILITIES.HEALTH_VIEW))) {
+        return res.status(403).json({ error: 'Forbidden' });
+      }
       res.json(pending || []);
     } catch (err) {
       if (err instanceof IntelligenceUnavailableError) {

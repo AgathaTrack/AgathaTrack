@@ -579,7 +579,7 @@ Each child issue's spec cites these IDs before delivery. Only the owning child's
 
 ## Freshness and write lock contract (01C, Live)
 
-- **Single writer.** System-derived intelligence state is written only through the shared pet writer (`withPetIntelligenceWriter` / `reconcilePet`). It takes the advisory lock `ci:<pet>` first, then the pet row lock, rereads the pet, and writes in one transaction. A caller that already holds a transaction reuses it and does not nest a new one.
+- **Single writer (01C scope).** Rhythm, safeguard and welfare GET paths and the profile welfare hook write system-derived state through `withPetIntelligenceWriter` / `reconcilePet` (`ci:<pet>` advisory lock, then pet row lock, one transaction). HF-2 eligibility backlog and inbox cleanup still use `reconcilePetIntelligenceEligibility` on their existing entry points until a follow-up migrates them onto the same writer order.
 - **`ensureFresh`.** Rhythm, safeguard and welfare GET handlers call `ensureFresh` with registry-backed TTLs, source watermarks under the same lock, and a 15s reconcile budget; timeout or hard failure yields `503 intelligence_unavailable` without advancing freshness.
 - **Freshness metadata.** `intelligence_evaluations (pet_id, rule_family)` records the last **successful** evaluation (`evaluated_at`, a legitimate negative included) and separate failure metadata. A failure never advances `evaluated_at` and never overwrites a newer success. Failure codes are an allow-list.
 - **TTL per family (registry, 01A).** Routine rhythm and welfare: P1D. Safeguard: PT6H. Scheduled S1/S2: P1D. Approved TTL reuse is gated by `CARE_INTELLIGENCE_TTL_REUSE` (default off).

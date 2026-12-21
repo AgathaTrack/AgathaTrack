@@ -24,7 +24,7 @@ export async function latestSourceWriteAt(db, petId, family) {
       break;
     case EVALUATION_FAMILIES.SAFEGUARD:
       sql = `SELECT GREATEST(
-        COALESCE((SELECT MAX(updated_at) FROM weight_entries WHERE pet_id = $1), '${INFINITY}'::timestamptz),
+        COALESCE((SELECT MAX(created_at) FROM weight_entries WHERE pet_id = $1), '${INFINITY}'::timestamptz),
         COALESCE((SELECT updated_at FROM pets WHERE id = $1), '${INFINITY}'::timestamptz)
       ) AS ts`;
       break;
@@ -39,7 +39,7 @@ export async function latestSourceWriteAt(db, petId, family) {
   }
   const result = await db.query(sql, [petId]);
   const ts = result.rows[0]?.ts;
-  if (!ts || ts === null) return null;
-  const parsed = new Date(ts);
+  if (ts == null) return null;
+  const parsed = ts instanceof Date ? ts : new Date(ts);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }

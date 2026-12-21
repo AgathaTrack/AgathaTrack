@@ -16,6 +16,9 @@ export function registerSafeguardRoutes(router, pool) {
       }
       const safeguards = await listActiveSafeguards(pool, userId, petId);
       if (safeguards === null) return res.status(404).json({ error: 'Pet not found' });
+      if (!(await hasPetCapability(pool, userId, petId, PET_CAPABILITIES.HEALTH_VIEW))) {
+        return res.status(403).json({ error: 'Forbidden' });
+      }
       res.json(safeguards);
     } catch (err) {
       if (err instanceof IntelligenceUnavailableError) {

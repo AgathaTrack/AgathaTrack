@@ -111,8 +111,12 @@ export async function ensureFresh(pool, petId, family, {
     return result;
   });
 
+  let timeoutHandle;
   const timeout = new Promise((_, reject) => {
-    setTimeout(() => reject(new IntelligenceUnavailableError('Reconciliation time budget exceeded')), budgetMs);
+    timeoutHandle = setTimeout(
+      () => reject(new IntelligenceUnavailableError('Reconciliation time budget exceeded')),
+      budgetMs,
+    );
   });
 
   try {
@@ -126,6 +130,11 @@ export async function ensureFresh(pool, petId, family, {
     if (err instanceof IntelligenceUnavailableError || code === 'unavailable') {
       throw new IntelligenceUnavailableError();
     }
+    if (err?.code === '42703' || err?.code === '42P01') {
+      throw new IntelligenceUnavailableError();
+    }
     throw err;
+  } finally {
+    clearTimeout(timeoutHandle);
   }
 }
