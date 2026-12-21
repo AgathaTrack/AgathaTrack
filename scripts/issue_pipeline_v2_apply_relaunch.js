@@ -53,6 +53,7 @@ async function applyResume(action, env) {
   const { ctx, calls, applied, comment, assign, unassignPoolAgentsOnIssue } = env();
   let ok = true;
   let resumed = null;
+  // The resumed run reveals this nonce in its `done` verdict; the record keeps only its hash (#3162).
   const nonce = randomNonceHex();
   try {
     if (!ctx.dryRun) {
@@ -63,7 +64,13 @@ async function applyResume(action, env) {
     ok = false;
   }
   // The resume is recorded even when it failed (`ok=0`): the next tick retries it on the launch backoff.
-  const receipt = buildResume({ agent: action.agent, ok, runId: resumed?.runId, cursorAgentId: resumed?.cursorAgentId });
+  const receipt = buildResume({
+    agent: action.agent,
+    ok,
+    runId: resumed?.runId,
+    cursorAgentId: resumed?.cursorAgentId,
+    nonce: resumed ? resumed.nonce || nonce : null,
+  });
   const launch = resumed?.runId ? buildLaunchRecord({ ...resumed, agent: action.agent, purpose: 'resume', nonce }).split('\n')[0] : '';
   await comment(
     [receipt, launch].filter(Boolean).join('\n'),
