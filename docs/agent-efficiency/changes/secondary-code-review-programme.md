@@ -13,7 +13,7 @@ related_prs: [2999, 3000]
 
 # Secondary code review programme
 
-Independent secondary review for Babysit+ family merge paths: **Codex preferred, Claude fallback**, shipped **disabled by default** (`mode: off` until owner activation).
+Independent secondary review for Babysit+ family merge paths: **Codex preferred, Claude fallback**. Pre-activation rollout kept `COMMITTED_MODE=off` (#3121); activation to `main-only` is #3142.
 
 **Phases:** one PR each (atomic-pr-policy). **Enforcement:** tooling-level (`babysit_pr_reviews.js gate`, `universal_babysit.sh`) — not a GitHub required check; UI native auto-merge bypasses the gate (documented boundary).
 
@@ -105,7 +105,7 @@ For rollback, set the Actions repository variable `SECONDARY_REVIEW_MODE=off`. T
 | 4A | Provider controls: availability, cooldown, budgets, protected waiver workflow | light-plan P3 |
 | 4B | Babysit, engine, execute-plan v2 integration; exit 7/4/5/6 continuations | light-plan P4 |
 | Release | Integration → `main`, `COMMITTED_MODE` stays `off` | release PR |
-| 5 | Formal AAT, live provider validation and controlled `main-only` activation | #3058 (attestation); separate activation PR |
+| 5 | Formal AAT, live provider validation and controlled `main-only` activation | #3058 (attestation); activation PR Refs #3142 |
 
 Refs the light-plan tracking issue for secondary review phases 2–4B.
 
