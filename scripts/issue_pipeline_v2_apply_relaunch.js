@@ -9,6 +9,7 @@
 
 const { buildAatRelaunch } = require('./issue_pipeline_v2_acceptance');
 const { buildResume } = require('./issue_pipeline_v2_release');
+const { randomNonceHex } = require('./issue_pipeline_v2_secrets');
 
 async function applyAatRelaunch(action, env) {
   const { ctx, calls, applied, comment, editComment, assign, unassignPoolAgentsOnIssue } = env();
@@ -51,9 +52,11 @@ async function applyResume(action, env) {
   const { ctx, calls, applied, comment, assign, unassignPoolAgentsOnIssue } = env();
   let ok = true;
   let resumed = null;
+  // The resumed run reveals this nonce in its `done` verdict; the record keeps only its hash (#3162).
+  const nonce = randomNonceHex();
   try {
     if (!ctx.dryRun) {
-      resumed = await ctx.launchFn({ agent: action.agent, method: action.method, purpose: 'resume' });
+      resumed = await ctx.launchFn({ agent: action.agent, method: action.method, purpose: 'resume', nonce });
     }
     calls.push({ method: 'POST', path: 'cursor:/v1/agents', body: { agent: action.agent, method: action.method } });
   } catch {
@@ -61,7 +64,13 @@ async function applyResume(action, env) {
   }
   // The resume is recorded even when it failed (`ok=0`): the next tick retries it on the launch backoff.
   await comment(
-    buildResume({ agent: action.agent, ok, runId: resumed?.runId, cursorAgentId: resumed?.cursorAgentId }),
+    buildResume({
+      agent: action.agent,
+      ok,
+      runId: resumed?.runId,
+      cursorAgentId: resumed?.cursorAgentId,
+      nonce: resumed ? resumed.nonce || nonce : null,
+    }),
     'comment:resume',
   );
   applied.unshift(`${ok ? 'resume' : 'resume-failed'}:${action.agent}`);

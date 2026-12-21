@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const IN_PROGRESS = ['In', ' progress'].join('');
 const { decide } = require('./issue_pipeline_v2_decide');
 const { deriveDeliveryFacts, buildResume } = require('./issue_pipeline_v2_release');
-const { buildLaunchRecord } = require('./issue_pipeline_v2_launch');
+const { buildLaunchRecord, buildLaunchAcked } = require('./issue_pipeline_v2_launch');
 const { loadConfig } = require('./issue_pipeline_v2_config');
 
 const config = loadConfig();
@@ -120,4 +120,65 @@ test('PIPE-V2-D-HANDOFF-001: post-handoff resume, babysit unchanged, second quie
     handoffAt,
     'failed resume (ok=0) does not start a new delivery cycle',
   );
+});
+const deliveryFacts = (comments) =>
+  deriveDeliveryFacts({ issue: { body: '', labels: ['busy'] }, prs: [], comments, engineLogins: engine, config }).delivery;
+
+test('#3162: a launch-acked written after the handoff does not hide it', () => {
+  const nonce = 'ab'.repeat(16);
+  const base = Date.parse('2026-12-16T01:00:00Z');
+  const handoffAt = base + 2 * 60 * 1000;
+  const comments = [
+    {
+      user: { login: 'pawpet-engine' },
+      created_at: new Date(base).toISOString(),
+      body: buildLaunchRecord({ runId: 'r', agent: 'cursor-b', purpose: 'delivery', stage: IN_PROGRESS, nonce }),
+    },
+    {
+      user: { login: 'pawpet-bot' },
+      created_at: new Date(handoffAt).toISOString(),
+      body: `<!-- v2:verdict agent=cursor-b nonce=${nonce} kind=done value=handoff -->`,
+    },
+    {
+      // The engine's next tick acks the run after it already handed off.
+      user: { login: 'pawpet-engine' },
+      created_at: new Date(handoffAt + 60 * 1000).toISOString(),
+      body: buildLaunchAcked({ runId: 'r' }),
+    },
+  ];
+  assert.equal(deliveryFacts(comments).lastDoneHandoffAt, handoffAt);
+});
+
+test('#3162: a resumed run done handoff verifies through the v2:resume commit', () => {
+  const launchNonce = 'ab'.repeat(16);
+  const resumeNonce = 'cd'.repeat(16);
+  const base = Date.parse('2026-12-16T01:00:00Z');
+  const resumeAt = base + 60 * 60 * 1000;
+  const handoffAt = resumeAt + 10 * 60 * 1000;
+  const launchComment = {
+    user: { login: 'pawpet-engine' },
+    created_at: new Date(base).toISOString(),
+    body: buildLaunchRecord({ runId: 'r', agent: 'cursor-b', purpose: 'delivery', stage: IN_PROGRESS, nonce: launchNonce }),
+  };
+  const resumeBody = buildResume({ agent: 'cursor-b', ok: true, runId: 'r2', nonce: resumeNonce });
+  assert.match(resumeBody, /ok=1 run=r2 commit=[0-9a-f]{64} -->/);
+  assert.ok(!resumeBody.includes(resumeNonce), 'only the hash of the nonce is written');
+  const resumeComment = {
+    user: { login: 'pawpet-engine' },
+    created_at: new Date(resumeAt).toISOString(),
+    body: resumeBody,
+  };
+  const handoff = (nonce) => ({
+    user: { login: 'pawpet-bot' },
+    created_at: new Date(handoffAt).toISOString(),
+    body: `<!-- v2:verdict agent=cursor-b nonce=${nonce} kind=done value=handoff -->`,
+  });
+  assert.equal(deliveryFacts([launchComment, resumeComment, handoff(resumeNonce)]).lastDoneHandoffAt, handoffAt);
+
+  // A resume with no commitment (written before #3162), or a failed one, binds nothing.
+  const legacy = { ...resumeComment, body: buildResume({ agent: 'cursor-b', ok: true, runId: 'r2' }) };
+  assert.equal(deliveryFacts([launchComment, legacy, handoff(resumeNonce)]).lastDoneHandoffAt, null);
+  const failed = { ...resumeComment, body: buildResume({ agent: 'cursor-b', ok: false, nonce: resumeNonce }) };
+  assert.ok(!/commit=/.test(failed.body), 'a failed resume records no commitment');
+  assert.equal(deliveryFacts([launchComment, failed, handoff(resumeNonce)]).lastDoneHandoffAt, null);
 });

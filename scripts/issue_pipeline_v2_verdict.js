@@ -59,6 +59,26 @@ function parseClaim(body) {
   return m ? { agentId: m[1], kind: m[2], hash: m[3], commit: m[4].toLowerCase() } : null;
 }
 
+const RESUME_OK =
+  /<!--\s*v2:resume\s+agent=([\w-]+)\s+ok=1(?:\s+run=[\w.:-]+)?(?:\s+cursor_agent=[\w.:-]+)?\s+commit=([a-f0-9]{64})\s*-->/i;
+
+/**
+ * Successful engine resumes that recorded a nonce commitment, as delivery-stage launches (#3162). A resume
+ * without `commit=` (written before this change) binds nothing, so its run's verdict stays unverified.
+ */
+function resumeLaunches(comments, engineLogins) {
+  const engine = new Set(engineLogins || []);
+  const out = [];
+  for (const comment of comments || []) {
+    if (!engine.has(comment.user?.login)) continue;
+    const match = RESUME_OK.exec(comment.body || '');
+    const at = Date.parse(comment.created_at);
+    if (!match || !Number.isFinite(at)) continue;
+    out.push({ agent: match[1], stage: null, purpose: 'resume', at, runId: null, commit: match[2].toLowerCase(), nonce: null });
+  }
+  return out;
+}
+
 /**
  * Doorbell launches by commit. A launch from before REV3-011 carries the plain nonce; its commit is
  * computed here so verdicts from runs already in flight still verify.
@@ -82,6 +102,7 @@ function launchesByCommit(comments, engineLogins) {
       });
     }
   }
+  legacyRecords.push(...resumeLaunches(comments, engineLogins));
   return buildLaunchIndex({
     comments,
     engineLogins,

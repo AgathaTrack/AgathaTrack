@@ -15,6 +15,7 @@ const { PullFilesOverflow } = require('./lib/execute_plan_github');
 const { fetchAllPages } = require('./issue_pipeline_v2_comments');
 const { parseLaunchComment } = require('./issue_pipeline_v2_launch');
 const { findVerifiedDoneVerdicts } = require('./issue_pipeline_v2_verdict');
+const { commitOf } = require('./issue_pipeline_v2_secrets');
 const {
   linksIssue,
   listLinkedPrs,
@@ -43,7 +44,11 @@ const REOPENED = 'v2:reopened';
 const INTENT_REVIEW = 'v2:intent-review';
 const CLOSEOUT_MARKER = /<!--\s*v2:closeout\b[^>]*\bmerge=([0-9a-f]+)\b[^>]*\bok=(0|1)\b/i;
 
-/** Newest engine delivery-cycle start: `v2:launch` (delivery) or `v2:resume`. */
+/**
+ * Newest engine delivery-cycle start: `v2:launch` / `v2:launch-pending` (delivery) or `v2:resume ok=1`.
+ * `v2:launch-acked` is a receipt, not a start: the engine writes it on a later tick, so a run that posts
+ * `done handoff` first would otherwise be older than its own cycle (#3162).
+ */
 function newestDeliveryCycleAt(comments, engine) {
   let newest = 0;
   for (const comment of comments || []) {
@@ -65,7 +70,7 @@ function newestDeliveryCycleAt(comments, engine) {
     if (
       record &&
       record.purpose === 'delivery' &&
-      ['launch', 'launch-pending', 'launch-acked'].includes(record.kind) &&
+      ['launch', 'launch-pending'].includes(record.kind) &&
       at > newest
     ) {
       newest = at;
@@ -284,8 +289,14 @@ function buildReopened({ stage }) {
   ].join('\n');
 }
 
-function buildResume({ agent, ok, runId = null, cursorAgentId = null }) {
-  const result = `${runId ? ` run=${runId}` : ''}${cursorAgentId ? ` cursor_agent=${cursorAgentId}` : ''}`;
+/**
+ * `nonce` is the resumed run's nonce: only its hash is written (`commit=`), so the run's `done` verdict can
+ * bind to this resume the way it binds to a `v2:launch` (PIPE-V2-D-REV3-011, #3162). A failed resume has no run.
+ */
+function buildResume({ agent, ok, runId = null, cursorAgentId = null, nonce = null }) {
+  const result =
+    `${runId ? ` run=${runId}` : ''}${cursorAgentId ? ` cursor_agent=${cursorAgentId}` : ''}` +
+    `${ok && nonce ? ` commit=${commitOf(nonce)}` : ''}`;
   return [
     `<!-- ${RESUME} agent=${agent} ok=${ok ? 1 : 0}${result} -->`,
     ok
