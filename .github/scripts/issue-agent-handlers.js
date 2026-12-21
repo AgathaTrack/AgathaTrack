@@ -2,7 +2,7 @@
 'use strict';
 
 const { rest, parseRepo } = require('./github-project-lib');
-const { isLightPlanTrackingIssue, lightPlanHasOpenChecklistItems, parseTrustedMergeCommitFromComments, deployContainsMergeCommit, parseLinkedIssues, isPlanControlIssue, mayEnterInMain, uatTagName, parseUatTag } = require('./issue-agent-handlers-shared');
+const { isLightPlanTrackingIssue, lightPlanHasOpenChecklistItems, parseTrustedMergeCommitFromComments, deployContainsMergeCommit, parseLinkedIssues, isPlanControlIssue, mayEnterInMain, uatTagName, parseUatTag, exitOnGraphqlUnavailable } = require('./issue-agent-handlers-shared');
 const { handleMergedPr } = require('./issue-agent-handlers-merge');
 const { postCoordinationIssueUatResult, handleUatWorkflowResult } = require('./issue-agent-handlers-uat');
 const { handleProdDeployResult } = require('./issue-agent-handlers-prod');
@@ -91,6 +91,7 @@ async function main() {
 
 if (require.main === module) {
   main().catch((error) => {
+    if (exitOnGraphqlUnavailable(error)) return; // Claude Code session: GraphQL reads are blocked (#3109)
     console.error(error);
     process.exit(1);
   });
