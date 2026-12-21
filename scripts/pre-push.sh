@@ -384,6 +384,14 @@ if $FULL_OK; then
   final_fp="$(tree_fingerprint)"
   printf 'fp=%s\nsha=%s\nat=%s\n' "$final_fp" "$SHA" "$(date -u +%FT%TZ)" | write_atomic "$(state_dir)/${SHA}/full-suite.pass"
   echo "FULL-SUITE PASSED on ${SHA} (tree fingerprint ${final_fp})"
+  # The full suite covers the changed-files gate: write the pass record babysit+ reads
+  # (scripts/lib/prepush-pass-stamp.sh; clean tracked tree and unchanged HEAD only).
+  # shellcheck source=scripts/lib/prepush-pass-stamp.sh
+  source "$ROOT/scripts/lib/prepush-pass-stamp.sh"
+  pass_merge_base="$(prepush_pass_merge_base || true)"
+  if [[ -n "$pass_merge_base" ]] && prepush_pass_record "$SHA" "$pass_merge_base"; then
+    echo "  Recorded pass for ${SHA}: babysit+ will not re-run pre-push on this clean SHA"
+  fi
   exit 0
 fi
 record passed done 0

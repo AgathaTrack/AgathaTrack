@@ -113,7 +113,7 @@ Full human checklist: `CONTRIBUTING.md`.
 ```bash
 cd flutter_app && dart run build_runner build --delete-conflicting-outputs   # when mocks change
 cd flutter_app && flutter analyze --no-fatal-warnings --no-fatal-infos
-cd flutter_app && flutter test --concurrency=1 --exclude-tags=integration
+cd flutter_app && flutter test --concurrency=4 --exclude-tags=integration
 ```
 
 Web build: `flutter build web --release --no-tree-shake-icons`

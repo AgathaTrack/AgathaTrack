@@ -6,6 +6,8 @@
  *   node scripts/quality/generate-scorecard-metrics.mjs [--json]
  *   node scripts/quality/generate-scorecard-metrics.mjs --write-scorecard
  *   node scripts/quality/generate-scorecard-metrics.mjs --check
+ *   node scripts/quality/generate-scorecard-metrics.mjs --check --allow-stale-block
+ *     (pre-push and CI: a stale doc block is a warning, never a tree write; the other checks still fail)
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,7 +25,7 @@ function fail(msg) {
   process.exit(1);
 }
 
-function runCheck(metrics) {
+function runCheck(metrics, { allowStaleBlock = false } = {}) {
   if (metrics.flutter.unowned > 0) {
     fail(`${metrics.flutter.unowned} Flutter test file(s) not owned by any CI shard`);
   }
@@ -37,9 +39,13 @@ function runCheck(metrics) {
     fail(`${metrics.preUat.shardOrphans} Playwright spec(s) missing from Pre-UAT shard manifest`);
   }
   if (!scorecardBlockMatchesMetrics(metrics)) {
-    fail(
-      'docs/quality/scorecard.md metrics block is stale — run with --write-scorecard (or CI will refresh)',
-    );
+    if (allowStaleBlock) {
+      console.warn(
+        'generate-scorecard-metrics: docs/quality/scorecard.md metrics block is stale (warning only) — refresh with --write-scorecard in a docs PR',
+      );
+    } else {
+      fail('docs/quality/scorecard.md metrics block is stale — run with --write-scorecard');
+    }
   }
   const scorecardPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'quality', 'scorecard.md');
   const coverageSection = fs.readFileSync(scorecardPath, 'utf8').split('## Changelog')[0];
@@ -63,7 +69,7 @@ function main() {
   }
 
   if (args.has('--check')) {
-    runCheck(metrics);
+    runCheck(metrics, { allowStaleBlock: args.has('--allow-stale-block') });
     console.log('generate-scorecard-metrics: OK');
     return;
   }

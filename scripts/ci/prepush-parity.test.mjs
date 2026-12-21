@@ -12,6 +12,8 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const PREPUSH_SH = path.join(REPO_ROOT, 'scripts/pre-push-changed.sh');
+// pre-push-changed.sh runs the shared governance list from this library.
+const PREPUSH_GOVERNANCE = path.join(REPO_ROOT, 'scripts/lib/prepush-governance.sh');
 
 function readWorkflow(relPath) {
   return fs.readFileSync(path.join(REPO_ROOT, relPath), 'utf8');
@@ -31,7 +33,7 @@ test('every cheap prepush gate documents a CI workflow step', () => {
 });
 
 test('pre-push-changed.sh invokes run_prepush_gate for each prepush-scoped cheap gate', () => {
-  const script = fs.readFileSync(PREPUSH_SH, 'utf8');
+  const script = [PREPUSH_SH, PREPUSH_GOVERNANCE].map((f) => fs.readFileSync(f, 'utf8')).join('\n');
   assert.match(script, /run_prepush_gate /, 'pre-push-changed.sh must define run_prepush_gate');
   const prepushIds = GOVERNANCE_GATE_REGISTRY.filter(
     (g) => g.cheap && g.prepush !== 'exempt' && g.prepush !== 'full-only',
