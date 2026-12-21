@@ -46,7 +46,9 @@ function pr(number, overrides = {}) {
     headRefName: 'feature',
     mergeable: 'MERGEABLE',
     labels: [],
-    statusCheckRollup: [{ __typename: 'CheckRun', name: 'ci', status: 'COMPLETED', conclusion: 'SUCCESS' }],
+    statusCheckRollup: [
+      { __typename: 'CheckRun', name: 'ci-gate / CI passed', status: 'COMPLETED', conclusion: 'SUCCESS' },
+    ],
     ...overrides,
   };
 }
