@@ -51,7 +51,7 @@ const {
 } = require('./issue_pipeline_v2_comments');
 const { deriveReviewFacts } = require('./issue_pipeline_v2_review');
 const { readReviewDebtSince } = require('./issue_pipeline_v2_review_debt');
-const { fetchBodyEdits, fetchCommentEditor, fetchIssueBlockedBy } = require('./issue_pipeline_v2_graphql');
+const { fetchBodyEdits, fetchCommentEditor, fetchIssueBlockedBy, logGraphqlSkip } = require('./issue_pipeline_v2_graphql');
 const { memoComments, countEngineWip, lastAssignedAgent } = require('./issue_pipeline_v2_tick_facts');
 const { noopBlockedBy } = require('./issue_pipeline_v2_test_fixtures');
 const { planRounds } = require('./issue_pipeline_v2_round_plan');
@@ -411,6 +411,8 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
   try {
     rows = await list({ projectId, statusFieldId, projectsPat, includeClosed: true, owner, repo });
   } catch (error) {
+    // A Claude Code session cannot list the Projects v2 board: a logged skip, not a failed tick (#3109).
+    if (logGraphqlSkip(error, null, readFailures)) return { mode: runMode, skipped: true, reason: error.reason, actions: [], errors: [], summary, readFailures, boardReadPartial: true };
     return {
       mode: runMode,
       boardListFailed: true,
@@ -460,9 +462,7 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
       readFailures.push({ issue: number, message: error?.message ?? String(error) });
       continue;
     }
-    if (!issue) {
-      continue;
-    }
+    if (!issue) continue;
     const parsed = parseIssueFields(issue, fields);
     const labels = (issue.labels || []).map((label) => label.name || label);
     if (
@@ -646,6 +646,7 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
         wip += 1; // a started run takes a slot; a failed launch or an out-of-scope simulation does not
       }
     } catch (error) {
+      if (logGraphqlSkip(error, entry.number, readFailures)) continue; // session: no decision, no write (#3109)
       // One issue's failure must not stop the rest of the board; the run still ends red.
       if (Array.isArray(error?.applied) && error.applied.length > 0) {
         const event = live && inScope ? 'pipeline_v2_applied' : 'pipeline_v2_planned';

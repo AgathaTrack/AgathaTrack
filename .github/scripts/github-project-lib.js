@@ -1,5 +1,19 @@
 'use strict';
 
+/** Claude Code cloud sessions (`CLAUDE_CODE_REMOTE=true`) get 403 on POST /graphql; Projects v2 has no REST (#3109). */
+class GraphqlUnavailableError extends Error {
+  constructor(operation) {
+    super(`${operation}: GitHub GraphQL is unavailable in a Claude Code session (graphql-unavailable)`);
+    Object.assign(this, { name: 'GraphqlUnavailableError', code: 'GRAPHQL_UNAVAILABLE', reason: 'graphql-unavailable', operation });
+  }
+}
+const isClaudeCodeSession = (env = process.env) => env.CLAUDE_CODE_REMOTE === 'true';
+const isGraphqlUnavailableError = (error) => error?.code === 'GRAPHQL_UNAVAILABLE';
+/** Throws before any fetch in a session; inert in GitHub Actions. An injected graphqlFn is not the endpoint. */
+function assertGraphqlAvailable(operation, env = process.env) {
+  if (isClaudeCodeSession(env)) throw new GraphqlUnavailableError(operation);
+}
+
 async function graphql(token, query, variables = {}) {
   const response = await fetch('https://api.github.com/graphql', {
     method: 'POST',
@@ -41,6 +55,7 @@ async function rest(method, path, token, body) {
 }
 
 async function fetchIssue(owner, repo, issueNumber, token) {
+  assertGraphqlAvailable('fetchIssue');
   const data = await graphql(
     token,
     `query($owner: String!, $repo: String!, $number: Int!) {
@@ -75,27 +90,17 @@ async function fetchIssue(owner, repo, issueNumber, token) {
 /** @param {string[]} optionNames */
 function suggestStatusOptionNames(statusName, optionNames) {
   const wanted = String(statusName || '').trim().toLowerCase();
-  if (!wanted) {
-    return [];
-  }
+  if (!wanted) return [];
   const scored = [];
   for (const name of optionNames) {
     const candidate = String(name).toLowerCase();
-    if (candidate === wanted) {
-      continue;
-    }
+    if (candidate === wanted) continue;
     let score = 0;
-    if (candidate.includes(wanted) || wanted.includes(candidate)) {
-      score += 3;
-    }
+    if (candidate.includes(wanted) || wanted.includes(candidate)) score += 3;
     for (const word of wanted.split(/\s+/)) {
-      if (word.length >= 3 && candidate.includes(word)) {
-        score += 1;
-      }
+      if (word.length >= 3 && candidate.includes(word)) score += 1;
     }
-    if (score > 0) {
-      scored.push({ name, score });
-    }
+    if (score > 0) scored.push({ name, score });
   }
   scored.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
   return scored.slice(0, 3).map((entry) => entry.name);
@@ -118,6 +123,7 @@ function formatStatusOptionNotFoundError(statusName, statusFieldId, optionNames)
 }
 
 async function getStatusOptionId(projectsPat, statusFieldId, statusName) {
+  assertGraphqlAvailable('getStatusOptionId');
   const data = await graphql(
     projectsPat,
     `query($fieldId: ID!) {
@@ -135,13 +141,7 @@ async function getStatusOptionId(projectsPat, statusFieldId, statusName) {
     (option) => option.name.toLowerCase() === statusName.toLowerCase(),
   );
   if (!match) {
-    throw new Error(
-      formatStatusOptionNotFoundError(
-        statusName,
-        statusFieldId,
-        options.map((option) => option.name),
-      ),
-    );
+    throw new Error(formatStatusOptionNotFoundError(statusName, statusFieldId, options.map((option) => option.name)));
   }
   return match.id;
 }
@@ -156,6 +156,7 @@ function getIssueProjectStatus(item, statusFieldId) {
 }
 
 async function ensureProjectItem(issue, projectId, projectsPat) {
+  assertGraphqlAvailable('ensureProjectItem');
   const existing = issue.projectItems.nodes.find((item) => item.project.id === projectId);
   if (existing) return existing.id;
 
@@ -179,6 +180,7 @@ async function updateProjectStatus({
   statusName,
   projectsPat,
 }) {
+  assertGraphqlAvailable('updateProjectStatus');
   const itemId = await ensureProjectItem(issue, projectId, projectsPat);
   const optionId = await getStatusOptionId(projectsPat, statusFieldId, statusName);
 
@@ -208,6 +210,7 @@ async function updateProjectStatus({
 const PROJECT_ITEMS_PAGE_SIZE = 100;
 
 async function fetchProjectV2Item({ itemId, statusFieldId, projectsPat }) {
+  assertGraphqlAvailable('fetchProjectV2Item');
   const data = await graphql(
     projectsPat,
     `query($itemId: ID!) {
@@ -243,11 +246,7 @@ async function fetchProjectV2Item({ itemId, statusFieldId, projectsPat }) {
   if (!item?.content) {
     return null;
   }
-  return {
-    projectItemId: item.id,
-    status: getIssueProjectStatus(item, statusFieldId),
-    issue: item.content,
-  };
+  return { projectItemId: item.id, status: getIssueProjectStatus(item, statusFieldId), issue: item.content };
 }
 
 const PROJECT_ITEM_FIELD_VALUES_FRAGMENT = `
@@ -270,12 +269,7 @@ function projectRowsFromItems(items, { statusFieldId, includeClosed = false }) {
     .map((item) => {
       const issue = item.content;
       if (!issue || (!includeClosed && issue.state !== 'OPEN')) return null;
-      const row = {
-        projectItemId: item.id,
-        status: getIssueProjectStatus(item, statusFieldId),
-        issue,
-      };
-      return row;
+      return { projectItemId: item.id, status: getIssueProjectStatus(item, statusFieldId), issue };
     })
     .filter(Boolean);
 }
@@ -300,6 +294,7 @@ function filterRowsByRepository(rows, owner, repo) {
 }
 
 async function fetchProjectV2ItemNodes({ projectId, projectsPat, graphqlFn = graphql }) {
+  if (graphqlFn === graphql) assertGraphqlAvailable('fetchProjectV2ItemNodes');
   const items = [];
   let after = null;
   while (true) {
@@ -356,6 +351,7 @@ async function listProjectIssues({
   repo = null,
   graphqlFn = graphql,
 }) {
+  if (graphqlFn === graphql) assertGraphqlAvailable('listProjectIssues');
   const items = await fetchProjectV2ItemNodes({ projectId, projectsPat, graphqlFn });
   const rows = projectRowsFromItems(items, { statusFieldId, includeClosed });
   return filterRowsByRepository(rows, owner, repo);
@@ -502,6 +498,7 @@ async function triggerWorkflowDispatch({
 }
 
 module.exports = {
+  GraphqlUnavailableError, isClaudeCodeSession, isGraphqlUnavailableError, assertGraphqlAvailable,
   graphql,
   rest,
   fetchIssue,
