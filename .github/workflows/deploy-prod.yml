@@ -94,6 +94,7 @@ jobs:
             scripts/issue_pipeline_v2_verdict.js
             scripts/pipeline_runners/claude.js
             scripts/pipeline_runners/cursor.js
+            scripts/lib/pipeline_launch_runner_status.js
             scripts/issue_pipeline_v2_run_task.js
             scripts/lib/cursor_implementation_model.js
             scripts/lib/cursor_fast_model_ban_lib.js

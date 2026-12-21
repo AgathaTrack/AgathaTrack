@@ -159,6 +159,21 @@ test('claude status maps workflow conclusion', async () => {
   assert.equal(await countActiveClaudeRuns({ owner: 'o', repo: 'r', deps: { restFn } }), 1);
 });
 
+test('claude status: missing run after ack window reads failed, not running forever', async () => {
+  const restFn = async () => ({ workflow_runs: [] });
+  const sinceMs = Date.now() - 60 * 60 * 1000;
+  assert.equal(
+    await status({
+      runId: 'claude:missing',
+      owner: 'o',
+      repo: 'r',
+      sinceMs,
+      deps: { restFn, ackWindowMin: 15 },
+    }),
+    'failed',
+  );
+});
+
 test('claude launch without a nonce is refused before any dispatch', async () => {
   const calls = [];
   await assert.rejects(

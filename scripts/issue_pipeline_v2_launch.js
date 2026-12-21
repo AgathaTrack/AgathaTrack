@@ -199,6 +199,8 @@ function deriveLaunchFacts({ comments, engineLogins, labels, attempts }) {
       failures,
       busy,
       confirmedDeliveryLaunch: busy && currentAttempt,
+      runId: latest.runId || undefined,
+      startedAt: latest.at,
       ...(holder ? { deliveryAgentId: holder } : {}),
     };
   }
@@ -233,10 +235,6 @@ function deriveLaunchFacts({ comments, engineLogins, labels, attempts }) {
   };
 }
 
-/**
- * The agent that holds the delivery run now: the newest engine launch, or the newest successful resume
- * (`v2:resume ok=1`) when that came after it. A resume restarts the run with the agent it names.
- */
 function currentHolderAgent({ comments, engineLogins, records }) {
   const started = records.filter((record) => record.kind === 'launch' || record.kind === 'launch-pending').at(-1);
   const engine = new Set(engineLogins || []);

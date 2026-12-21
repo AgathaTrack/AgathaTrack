@@ -17,12 +17,12 @@ const base = (over = {}) => ({
   ...over,
 });
 
-test('config: the committed file gives claude-a tier a, haiku and high effort; cursor-b is tier b', () => {
+test('config: the committed file gives claude-a tier a, opus and medium effort; cursor-b is tier b', () => {
   const config = loadConfig();
   const byId = Object.fromEntries(config.agents.map((a) => [a.id, a]));
   assert.equal(byId['claude-a'].tier, 'a');
-  assert.equal(byId['claude-a'].model, 'claude-haiku-5-5');
-  assert.equal(byId['claude-a'].effort, 'high');
+  assert.equal(byId['claude-a'].model, 'claude-opus-5-5');
+  assert.equal(byId['claude-a'].effort, 'medium');
   assert.equal(byId['cursor-a'].tier, 'a');
   assert.equal(byId['cursor-b'].tier, 'b');
   assert.equal(byId['cursor-b'].model, 'grok-4.7-medium', 'existing Cursor models are unchanged');
