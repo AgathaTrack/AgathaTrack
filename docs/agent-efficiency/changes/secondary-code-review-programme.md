@@ -108,3 +108,7 @@ For rollback, set the Actions repository variable `SECONDARY_REVIEW_MODE=off`. T
 | 5 | Formal AAT, live provider validation and controlled `main-only` activation | #3058 (attestation); separate activation PR |
 
 Refs the light-plan tracking issue for secondary review phases 2–4B.
+
+## Phase 5 canary log
+
+Live canary on `main` with `SECONDARY_REVIEW_MODE=main-only` (repo variable), tracked in #3142 and #3143. Evidence is attached to #3142; this section records only that the canary ran.
