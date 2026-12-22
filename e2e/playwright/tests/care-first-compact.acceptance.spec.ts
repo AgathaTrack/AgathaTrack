@@ -205,13 +205,12 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
   });
 
   test.describe('DoD row 3 — scope, profile return and dock actions', () => {
-    test('CFR-03 — pet rail multi-select syncs ?pet= and toggles membership', async ({
+    test('CFR-03 — pet rail multi-select filters the list and toggles membership', async ({
       page,
       testUser,
     }) => {
-      test.setTimeout(240_000);
       const root = baseURL();
-      const fx = await seedCareFirstCompactPilotFixture(root, testUser, {
+      await seedCareFirstCompactPilotFixture(root, testUser, {
         careToday: '2026-06-10',
       });
       await loginAs(page, testUser);
@@ -219,13 +218,17 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
       await enableFlutterAccessibility(page);
       const compact = new CareFirstCompactPage(page);
       await compact.selectPetByName('Poppy');
-      await compact.expectRoutePetQuery([fx.poppy.id]);
+      await expect(page.getByText('Brossage')).toBeVisible();
+      await expect(page.getByText('Antiparasitaire')).toHaveCount(0);
       await compact.selectPetByName('Dino');
-      await compact.expectRoutePetQuery([fx.poppy.id, fx.dino.id]);
+      await expect(page.getByText('Brossage')).toBeVisible();
+      await expect(page.getByText('Antiparasitaire')).toBeVisible();
       await compact.selectPetByName('Poppy');
-      await compact.expectRoutePetQuery([fx.dino.id]);
+      await expect(page.getByText('Antiparasitaire')).toBeVisible();
+      await expect(page.getByText('Brossage')).toHaveCount(0);
       await compact.selectPetByName('Dino');
-      await compact.expectRoutePetQuery([]);
+      await expect(page.getByText('Brossage')).toBeVisible();
+      await expect(page.getByText('Antiparasitaire')).toBeVisible();
     });
     test.describe.configure({ timeout: 180_000 });
     async function assertPoppyReturnState(compact: CareFirstCompactPage): Promise<void> {
