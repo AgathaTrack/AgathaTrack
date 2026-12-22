@@ -44,7 +44,10 @@ function uniqueCommitsAheadOfMain({ branch, git, cwd } = {}) {
   const mergeBase = runGit(['merge-base', mainRef, 'HEAD'], { git, cwd, allowFailure: true });
   let ahead;
   if (mergeBase.status === 0 && mergeBase.stdout) {
-    const count = runGit(['rev-list', '--count', `${mergeBase.stdout}..HEAD`], { git, cwd });
+    const count = runGit(['rev-list', '--count', `${mergeBase.stdout}..HEAD`], { git, cwd, allowFailure: true });
+    if (count.status !== 0) {
+      return { head: branchName, mainRef, ahead: null, aheadUnknown: true };
+    }
     ahead = Number(count.stdout);
   } else {
     const count = runGit(['rev-list', '--count', `${mainRef}..HEAD`], { git, cwd, allowFailure: true });
