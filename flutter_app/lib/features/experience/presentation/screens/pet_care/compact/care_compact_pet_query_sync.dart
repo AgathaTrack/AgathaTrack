@@ -9,6 +9,16 @@ import 'care_compact_filters.dart';
 bool _samePetIdSet(Set<String> a, Set<String> b) =>
     a.length == b.length && a.containsAll(b);
 
+/// Pet IDs to encode in `?pet=`. Omits a singleton [CareScope.listFilter] on All
+/// so reload does not resolve as [CareScope.pet] (D-CIE-059).
+Set<String> careCompactPetQueryIds(CareScope scope) {
+  final ids = careCompactRailSelectedPetIds(scope);
+  if (scope.kind == CareScopeKind.all && ids.length == 1) {
+    return const {};
+  }
+  return ids;
+}
+
 /// Keeps `?pet=` on `/pc/events` aligned with compact scope (R-025, D-CIE-059).
 void syncCareCompactPetQuery(
   BuildContext context,
@@ -16,7 +26,7 @@ void syncCareCompactPetQuery(
   CareScope scope,
 ) {
   final state = GoRouterState.of(context);
-  final nextIds = careCompactRailSelectedPetIds(scope);
+  final nextIds = careCompactPetQueryIds(scope);
   final currentIds = GlobalEventsPetQuery.petIdsFromUri(state.uri);
   if (_samePetIdSet(currentIds, nextIds)) return;
 

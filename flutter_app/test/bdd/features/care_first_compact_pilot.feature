@@ -70,6 +70,20 @@ Feature: Care-first compact pilot golden journey
     Then Care restores scope, filters and scroll offset
 
   @P1
+  Scenario: CFR-01b — in-app Back restores Poppy scope, filters and scroll
+    Given the compact pilot fixture with Poppy scoped, filtered and scrolled
+    When the guardian returns from Poppy's profile with in-app Back
+    Then Care restores scope, filters and scroll offset
+
+  @P1
+  Scenario: CFR-02 — dock prefills Poppy for weight; All still uses report picker
+    Given the compact pilot fixture with Poppy selected on Care
+    When the guardian records weight from the actions dock
+    Then weight entry opens for Poppy
+    When the guardian opens share report from the dock on household scope
+    Then the report picker lists pets
+
+  @P1
   Scenario: CFI-01 — Account Manage pets, tags, bulk share and passed-away access
     Given the compact pilot fixture
     When the guardian opens Manage pets from Account

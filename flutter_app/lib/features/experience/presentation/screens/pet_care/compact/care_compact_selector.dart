@@ -142,9 +142,7 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
     final peekWidth = careCompactAddPetPeekWidth(viewportWidth);
     final railHeight = PetTileDimensions.heightFor(context);
     final railSelected = careCompactRailSelectedPetIds(scope);
-    final singleSelectedPetId = railSelected.length == 1
-        ? railSelected.single
-        : null;
+    final profilePetId = scope.kind == CareScopeKind.pet ? scope.petId : null;
     final summary = _summaryLine(l, attention, scope);
 
     return Semantics(
@@ -183,7 +181,7 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
                 filterActiveCount: seam.filter.activeCount,
                 onOpenFilter: seam.filter.open,
               ),
-              if (singleSelectedPetId != null) ...[
+              if (profilePetId != null) ...[
                 const SizedBox(height: 8),
                 Align(
                   alignment: Alignment.centerLeft,
@@ -193,7 +191,7 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
                     label: l.careCompactViewProfile,
                     child: TextButton(
                       key: const Key('care_compact_view_profile'),
-                      onPressed: () => _openProfile(singleSelectedPetId),
+                      onPressed: () => _openProfile(profilePetId),
                       style: TextButton.styleFrom(
                         minimumSize: const Size(48, 48),
                       ),
