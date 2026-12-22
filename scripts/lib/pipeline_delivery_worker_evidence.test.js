@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
+  DEFAULT_LAUNCH_PURPOSE,
   findWorkerAuthority,
   findPendingWorkerLaunch,
   isSupersededOrFailedDeliveryLaunch,
@@ -22,8 +23,38 @@ const comment = (id, login, ms, body) => ({
 const baseCtx = {
   engineLogins: ENGINE,
   pipelineAgentId: 'cursor-a',
-  purposeAllow: ['delivery', 'babysit', 'closeout', 'resume'],
+  purposeAllow: [DEFAULT_LAUNCH_PURPOSE, 'babysit', 'closeout', 'resume'].filter(Boolean),
 };
+
+test('accepts aat-relaunch when default launch purpose is allowed', () => {
+  const launchAt = Date.parse('2026-12-14T18:00:00Z');
+  const relaunchAt = Date.parse('2026-12-14T20:00:00Z');
+  const agent = baseCtx.pipelineAgentId;
+  const auth = findWorkerAuthority({
+    ...baseCtx,
+    comments: [
+      comment(
+        1,
+        ENGINE[0],
+        launchAt,
+        buildLaunchRecord({
+          runId: 'r-old',
+          agent,
+          purpose: /purpose=(\w+)/.exec(buildLaunchRecord({ runId: 'p', agent: 'p' }))?.[1],
+        }),
+      ),
+      comment(
+        2,
+        ENGINE[0],
+        relaunchAt,
+        `<!-- v2:aat-relaunch merge=abc reason=implementation agent=${agent} -->\nRelaunch.`,
+      ),
+    ],
+  });
+  assert.ok(auth);
+  assert.equal(auth.kind, 'aat-remediation');
+  assert.equal(auth.at, relaunchAt);
+});
 
 test('accepts purpose=delivery engine launch without AAT relaunch', () => {
   const at = Date.parse('2026-12-14T19:00:00Z');

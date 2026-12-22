@@ -1,10 +1,15 @@
 'use strict';
 
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   evaluateDoneHandoffGuard,
   handoffGuardExempt,
+  uniqueCommitsAheadOfMain,
   HANDOFF_REFUSAL,
 } = require('./pipeline_done_handoff_guard');
 
@@ -94,6 +99,63 @@ test('evaluateDoneHandoffGuard refuses when ahead of main without linked open PR
     (error) => {
       assert.equal(error.code, 'done-handoff-refused');
       assert.equal(error.message, HANDOFF_REFUSAL);
+      return true;
+    },
+  );
+});
+
+test('uniqueCommitsAheadOfMain uses rev-list fallback when merge-base fails (shallow main)', () => {
+  const gitDir = fs.mkdtempSync(path.join(os.tmpdir(), 'handoff-guard-shallow-'));
+  const run = (args, opts = {}) => {
+    const result = spawnSync('git', args, { cwd: gitDir, encoding: 'utf8', ...opts });
+    if (result.status !== 0) {
+      throw new Error(`git ${args.join(' ')}: ${result.stderr || result.stdout}`);
+    }
+    return result.stdout.trim();
+  };
+  run(['init']);
+  run(['config', 'user.email', 'agent@test']);
+  run(['config', 'user.name', 'agent']);
+  run(['commit', '--allow-empty', '-m', 'main-tip']);
+  run(['branch', '-M', 'main']);
+  run(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+  run(['checkout', '--orphan', 'feature']);
+  run(['commit', '--allow-empty', '-m', 'feature-1']);
+  run(['commit', '--allow-empty', '-m', 'feature-2']);
+
+  const mergeBaseFails = spawnSync('git', ['merge-base', 'origin/main', 'HEAD'], { cwd: gitDir, encoding: 'utf8' });
+  assert.notEqual(mergeBaseFails.status, 0, 'fixture should mimic shallow main (merge-base fails)');
+
+  const info = uniqueCommitsAheadOfMain({ cwd: gitDir });
+  assert.equal(info.head, 'feature');
+  assert.equal(info.ahead, 2);
+  assert.equal(info.aheadUnknown, undefined);
+});
+
+test('evaluateDoneHandoffGuard allows resume handoff when ahead is unknown but linked open PR exists', async () => {
+  const out = await evaluateDoneHandoffGuard({
+    repo: REPO,
+    issueNumber: ISSUE,
+    token: TOKEN,
+    env: { PIPELINE_METHOD: 'PR', PIPELINE_PURPOSE: 'resume', PIPELINE_STAGE: '[REDACTED]' },
+    gitInfo: { head: 'cursor/resumed', ahead: null, aheadUnknown: true },
+    openLinkedPrsForHead: [{ number: 12, state: 'open', body: 'Refs #42' }],
+  });
+  assert.equal(out.reason, 'open-linked-pr');
+});
+
+test('evaluateDoneHandoffGuard refuses when ahead is unknown and no linked open PR', async () => {
+  await assert.rejects(
+    evaluateDoneHandoffGuard({
+      repo: REPO,
+      issueNumber: ISSUE,
+      token: TOKEN,
+      env: { PIPELINE_METHOD: 'PR', PIPELINE_PURPOSE: 'resume' },
+      gitInfo: { head: 'cursor/resumed', ahead: null, aheadUnknown: true },
+      openLinkedPrsForHead: [],
+    }),
+    (error) => {
+      assert.equal(error.code, 'done-handoff-refused');
       return true;
     },
   );

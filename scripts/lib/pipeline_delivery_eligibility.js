@@ -258,12 +258,16 @@ function evaluateDeliveryEligibility(input) {
     };
   }
 
-  // AAT remediation is checked only in the `aat-only` stage gate above; do not pass it here —
-  // findWorkerAuthority treats aat-remediation in purposeAllow as an exclusive AAT-only scan.
+  // Exclusive aat-remediation scan uses purposeAllow ['aat-remediation'] in the `aat-only` stage gate.
+  // Implementation-stage runs may also bind via v2:aat-relaunch when purposeAllow includes the default launch purpose.
+  const { DEFAULT_LAUNCH_PURPOSE } = require('./pipeline_launch_default_purpose');
   const purposeAllow =
-    role === 'babysit-worker' ? ['babysit', 'closeout'] : ['delivery', 'babysit', 'closeout', 'resume'];
+    role === 'babysit-worker'
+      ? ['babysit', 'closeout']
+      : [DEFAULT_LAUNCH_PURPOSE, 'babysit', 'closeout', 'resume'].filter(Boolean);
 
-  const pendingPurposes = role === 'babysit-worker' ? ['babysit', 'closeout'] : ['delivery', 'closeout'];
+  const pendingPurposes =
+    role === 'babysit-worker' ? ['babysit', 'closeout'] : [DEFAULT_LAUNCH_PURPOSE, 'closeout'].filter(Boolean);
   const needsWorkerEvidence = requiresWorkerEvidence(operation, role);
   if (needsWorkerEvidence && ['implement', 'maintain-pr', 'merge'].includes(operation)) {
     const pending = findPendingWorkerLaunch({
