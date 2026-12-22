@@ -1,12 +1,43 @@
 'use strict';
 
 const { listLaunchRecords } = require('../issue_pipeline_v2_launch');
+const { DEFAULT_LAUNCH_PURPOSE } = require('./pipeline_launch_default_purpose');
 
 const RESUME_OK = /<!--\s*v2:resume\s+agent=([\w-]+)\s+ok=1\b/i;
 const AAT_RELAUNCH = /<!--\s*v2:aat-relaunch\b([^>]*)-->/i;
 const DELIVERED = /<!--\s*v2:delivered\b/i;
 const DONE_COMPLETE =
   /<!--\s*v2:verdict\s+agent=([\w-]+)\s+nonce=[a-f0-9]+\s+kind=done\s+value=complete\s*-->/i;
+
+function scanAatRelaunchAuthority({ comments, engineLogins, pipelineAgentId }) {
+  const engine = new Set(engineLogins || []);
+  for (let i = (comments || []).length - 1; i >= 0; i -= 1) {
+    const comment = comments[i];
+    if (!engine.has(comment.user?.login)) {
+      continue;
+    }
+    const relaunch = AAT_RELAUNCH.exec(comment.body || '');
+    if (!relaunch) {
+      continue;
+    }
+    const attrs = relaunch[1];
+    if (!/\breason=(implementation|quality)\b/i.test(attrs)) {
+      continue;
+    }
+    const agentMatch = /\bagent=([\w-]+)\b/i.exec(attrs);
+    if (!agentMatch || agentMatch[1] !== pipelineAgentId) {
+      continue;
+    }
+    if (/\bfailed=1\b/i.test(attrs)) {
+      continue;
+    }
+    const at = Date.parse(comment.created_at);
+    if (Number.isFinite(at)) {
+      return { kind: 'aat-remediation', at };
+    }
+  }
+  return null;
+}
 
 function authorityEndedAfter({ comments, engineLogins, agent, sinceAt }) {
   const engine = new Set(engineLogins || []);
@@ -39,36 +70,28 @@ function findWorkerAuthority(ctx) {
   }
   const engine = new Set(ctx.engineLogins || []);
   const comments = ctx.comments || [];
-  const purposes = new Set(ctx.purposeAllow || ['delivery', 'babysit', 'closeout', 'resume']);
+  const purposes = new Set(
+    ctx.purposeAllow || [DEFAULT_LAUNCH_PURPOSE, 'babysit', 'closeout', 'resume'].filter(Boolean),
+  );
 
   if (purposes.has('aat-remediation')) {
-    for (let i = comments.length - 1; i >= 0; i -= 1) {
-      const comment = comments[i];
-      if (!engine.has(comment.user?.login)) {
-        continue;
-      }
-      const body = comment.body || '';
-      const relaunch = AAT_RELAUNCH.exec(body);
-      if (!relaunch) {
-        continue;
-      }
-      const attrs = relaunch[1];
-      if (!/\breason=(implementation|quality)\b/i.test(attrs)) {
-        continue;
-      }
-      const agentMatch = /\bagent=([\w-]+)\b/i.exec(attrs);
-      if (!agentMatch || agentMatch[1] !== pipelineAgentId) {
-        continue;
-      }
-      if (/\bfailed=1\b/i.test(attrs)) {
-        continue;
-      }
-      const at = Date.parse(comment.created_at);
-      if (Number.isFinite(at)) {
-        return { kind: 'aat-remediation', at };
+    return scanAatRelaunchAuthority({ comments, engineLogins: ctx.engineLogins, pipelineAgentId });
+  }
+
+  if (DEFAULT_LAUNCH_PURPOSE && purposes.has(DEFAULT_LAUNCH_PURPOSE)) {
+    const aat = scanAatRelaunchAuthority({ comments, engineLogins: ctx.engineLogins, pipelineAgentId });
+    if (aat) {
+      if (
+        !authorityEndedAfter({
+          comments,
+          engineLogins: ctx.engineLogins,
+          agent: pipelineAgentId,
+          sinceAt: aat.at,
+        })
+      ) {
+        return aat;
       }
     }
-    return null;
   }
 
   const records = listLaunchRecords({ comments, engineLogins: ctx.engineLogins }).filter((record) =>
@@ -188,6 +211,7 @@ function isSupersededOrFailedDeliveryLaunch(latest) {
 }
 
 module.exports = {
+  DEFAULT_LAUNCH_PURPOSE,
   findWorkerAuthority,
   findPendingWorkerLaunch,
   findIssuePendingLaunch,
