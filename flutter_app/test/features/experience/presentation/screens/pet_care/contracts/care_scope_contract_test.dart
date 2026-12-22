@@ -149,14 +149,8 @@ void main() {
 
   group('compact rail selection', () {
     test('maps scope to rail IDs and back', () {
-      expect(
-        careCompactRailSelectedPetIds(const CareScope.all()),
-        isEmpty,
-      );
-      expect(
-        careCompactRailSelectedPetIds(const CareScope.pet('b')),
-        {'b'},
-      );
+      expect(careCompactRailSelectedPetIds(const CareScope.all()), isEmpty);
+      expect(careCompactRailSelectedPetIds(const CareScope.pet('b')), {'b'});
       expect(
         careCompactRailSelectedPetIds(
           const CareScope.all(listFilter: {'a', 'b'}),

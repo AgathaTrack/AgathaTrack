@@ -259,8 +259,10 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
           _scrollRailToIndex(last, scrollStep);
           _moveKeyboardFocus(last);
         },
-        const SingleActivator(LogicalKeyboardKey.space): () => _togglePet(pet.id),
-        const SingleActivator(LogicalKeyboardKey.enter): () => _togglePet(pet.id),
+        const SingleActivator(LogicalKeyboardKey.space): () =>
+            _togglePet(pet.id),
+        const SingleActivator(LogicalKeyboardKey.enter): () =>
+            _togglePet(pet.id),
       },
       child: Focus(
         focusNode: _focusForPet(pet.id),
