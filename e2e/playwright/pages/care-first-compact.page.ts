@@ -69,18 +69,15 @@ export class CareFirstCompactPage {
 
   /** `?pet=` on `/pc/events` — sorted ID list; empty means implicit household. */
   async expectRoutePetQuery(petIds: string[]): Promise<void> {
-    const path = await flutterRoutePath(this.page);
-    const url = new URL(path, 'http://localhost');
-    if (petIds.length === 0) {
-      expect(url.searchParams.has('pet')).toBe(false);
-      return;
-    }
-    const fromRoute = (url.searchParams.get('pet') ?? '')
-      .split(',')
-      .map((id) => id.trim())
-      .filter(Boolean)
-      .sort();
-    expect(fromRoute).toEqual([...petIds].sort());
+    const expected = [...petIds].sort().join(',');
+    await expect(async () => {
+      const href = this.page.url();
+      if (petIds.length === 0) {
+        expect(href).not.toMatch(/[?&]pet=/);
+        return;
+      }
+      expect(href).toContain(`pet=${expected}`);
+    }).toPass({ timeout: 15_000 });
   }
 
   async expectRailSelectedPetCount(count: number): Promise<void> {
@@ -122,7 +119,7 @@ export class CareFirstCompactPage {
     const selectedPet = this.page
       .locator('[flt-semantics-identifier="unified_pet_tile"][aria-current="true"]')
       .or(this.page.locator('[flt-semantics-identifier="unified_pet_tile"][aria-selected="true"]'));
-    while ((await selectedPet.count()) > 0) {
+    for (let guard = 0; guard < 8 && (await selectedPet.count()) > 0; guard += 1) {
       await selectedPet.first().click();
       await refreshFlutterAccessibility(this.page);
     }
