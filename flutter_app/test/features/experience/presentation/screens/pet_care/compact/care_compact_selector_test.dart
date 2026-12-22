@@ -14,6 +14,10 @@ import 'package:pet_profile_app/l10n/app_localizations.dart';
 
 import 'care_compact_test_helpers.dart';
 
+Uri _location(WidgetTester tester) => GoRouter.of(
+  tester.element(find.byType(PetCareEventsScreen)),
+).routerDelegate.currentConfiguration.uri;
+
 List<Pet> _manyPets(int count) => List.generate(
   count,
   (i) => Pet(id: 'pet-$i', name: 'Pet $i', species: 'Dog', breed: ''),
@@ -96,7 +100,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       readProvider(tester, careScopeControllerProvider).scope,
-      CareScope.pet(pets[1].id),
+      CareScope.pet(pets.first.id),
     );
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.end);
@@ -106,7 +110,7 @@ void main() {
     final lastId = pets.last.id;
     expect(
       readProvider(tester, careScopeControllerProvider).scope,
-      CareScope.pet(lastId),
+      CareScope.pet(pets.first.id),
     );
     expect(
       find.byKey(Key('care_compact_selector_pet_$lastId')),
@@ -290,6 +294,48 @@ void main() {
     expect(summaryLine, contains(l.careCompactMutedAttentionQualifier(2)));
   });
 
+  testWidgets('second pet tap adds to selection without clearing the first', (
+    tester,
+  ) async {
+    setViewport(tester, 599);
+    await tester.pumpWidget(buildCompactCare(entries: allFixture()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(Key('care_compact_selector_pet_${luna.id}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key('care_compact_selector_pet_${rex.id}')));
+    await tester.pumpAndSettle();
+
+    expect(
+      readProvider(tester, careScopeControllerProvider).scope,
+      CareScope.all(listFilter: {luna.id, rex.id}),
+    );
+    expect(find.byKey(const Key('care_compact_view_profile')), findsNothing);
+    expect(find.text('Heartworm'), findsOneWidget);
+    expect(find.text('Flea drops'), findsOneWidget);
+  });
+
+  testWidgets('tapping a selected pet in multi-select deselects only that pet', (
+    tester,
+  ) async {
+    setViewport(tester, 599);
+    await tester.pumpWidget(buildCompactCare(entries: allFixture()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(Key('care_compact_selector_pet_${luna.id}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key('care_compact_selector_pet_${rex.id}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key('care_compact_selector_pet_${luna.id}')));
+    await tester.pumpAndSettle();
+
+    expect(
+      readProvider(tester, careScopeControllerProvider).scope,
+      CareScope.pet(rex.id),
+    );
+    expect(find.byKey(const Key('care_compact_view_profile')), findsOneWidget);
+  });
+
   testWidgets('tapping selected pet again clears scope to household all', (
     tester,
   ) async {
@@ -312,6 +358,28 @@ void main() {
       CareScope.all(),
     );
     expect(find.byKey(const Key('care_compact_view_profile')), findsNothing);
+  });
+
+  testWidgets('rail selection syncs comma-separated pet query', (tester) async {
+    setViewport(tester, 599);
+    await tester.pumpWidget(buildCompactCare(entries: allFixture()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(Key('care_compact_selector_pet_${luna.id}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key('care_compact_selector_pet_${rex.id}')));
+    await tester.pumpAndSettle();
+
+    final multi = _location(tester).queryParameters['pet'] ?? '';
+    expect(multi.split(','), containsAll([luna.id, rex.id]));
+
+    await tester.tap(find.byKey(Key('care_compact_selector_pet_${luna.id}')));
+    await tester.pumpAndSettle();
+    expect(_location(tester).queryParameters['pet'], rex.id);
+
+    await tester.tap(find.byKey(Key('care_compact_selector_pet_${rex.id}')));
+    await tester.pumpAndSettle();
+    expect(_location(tester).queryParameters.containsKey('pet'), isFalse);
   });
 
   testWidgets('tile semantics include pet name, status and selection', (

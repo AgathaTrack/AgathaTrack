@@ -205,6 +205,29 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
   });
 
   test.describe('DoD row 3 — scope, profile return and dock actions', () => {
+    test('CFR-03 — pet rail multi-select syncs ?pet= and toggles membership', async ({
+      page,
+      testUser,
+    }) => {
+      const root = baseURL();
+      const fx = await seedCareFirstCompactPilotFixture(root, testUser, {
+        careToday: '2026-06-10',
+      });
+      await loginAs(page, testUser);
+      await page.goto(flutterGotoUrl('/pc/events'));
+      await enableFlutterAccessibility(page);
+      const compact = new CareFirstCompactPage(page);
+      await compact.selectPetByName('Poppy');
+      await compact.selectPetByName('Dino');
+      await compact.expectRailSelectedPetCount(2);
+      await compact.expectRoutePetQuery([fx.poppy.id, fx.dino.id]);
+      await compact.selectPetByName('Poppy');
+      await compact.expectRailSelectedPetCount(1);
+      await compact.expectRoutePetQuery([fx.dino.id]);
+      await compact.tapScopeAll();
+      await compact.expectRailSelectedPetCount(0);
+      await compact.expectRoutePetQuery([]);
+    });
     test.describe.configure({ timeout: 180_000 });
     async function assertPoppyReturnState(compact: CareFirstCompactPage): Promise<void> {
       await compact.expectActiveListFiltersVisible();

@@ -12,6 +12,7 @@ import '../contracts/care_attention_providers.dart';
 import '../contracts/care_scope_contract.dart';
 import '../contracts/care_scope_state.dart';
 import 'care_compact_attention_summary.dart';
+import 'care_compact_pet_query_sync.dart';
 import 'care_compact_pet_rail.dart';
 import 'care_compact_seam.dart';
 import 'care_compact_summary_filter_row.dart';
@@ -53,39 +54,30 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
     super.dispose();
   }
 
-  void _clearPetSelection() {
-    final current = widget.seam.scope;
-    final listFilter = current.kind == CareScopeKind.all
-        ? current.listFilter
-        : const <String>{};
-    ref
-        .read(careScopeControllerProvider.notifier)
-        .select(CareScope.all(listFilter: listFilter));
+  void _applyRailSelection(Set<String> selectedPetIds) {
+    final next = careScopeForRailSelection(selectedPetIds);
+    ref.read(careScopeControllerProvider.notifier).select(next);
+    syncCareCompactPetQuery(context, ref, next);
   }
 
   void _togglePet(String petId) {
-    final scope = widget.seam.scope;
-    if (scope.kind == CareScopeKind.pet && scope.petId == petId) {
-      _clearPetSelection();
-      return;
+    final selected = careCompactRailSelectedPetIds(widget.seam.scope);
+    final next = Set<String>.from(selected);
+    if (next.contains(petId)) {
+      next.remove(petId);
+    } else {
+      next.add(petId);
     }
-    _selectPet(petId);
-  }
-
-  void _selectPet(String petId) {
     final index = widget.seam.eligiblePets.indexWhere((p) => p.id == petId);
     if (index >= 0 && index != _keyboardFocusIndex) {
       setState(() => _keyboardFocusIndex = index);
     }
-    ref.read(careScopeControllerProvider.notifier).select(CareScope.pet(petId));
+    _applyRailSelection(next);
   }
 
-  void _onKeyboardFocusIndex(int index) {
+  void _moveKeyboardFocus(int index) {
     if (index < 0 || index >= widget.seam.eligiblePets.length) return;
     setState(() => _keyboardFocusIndex = index);
-    ref
-        .read(careScopeControllerProvider.notifier)
-        .select(CareScope.pet(widget.seam.eligiblePets[index].id));
     WidgetsBinding.instance.addPostFrameCallback((_) => _focusPetAt(index));
   }
 
@@ -149,7 +141,10 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
     final tileWidth = petCareDashboardPetCardWidth(viewportWidth);
     final peekWidth = careCompactAddPetPeekWidth(viewportWidth);
     final railHeight = PetTileDimensions.heightFor(context);
-    final selectedPetId = scope.kind == CareScopeKind.pet ? scope.petId : null;
+    final railSelected = careCompactRailSelectedPetIds(scope);
+    final singleSelectedPetId = railSelected.length == 1
+        ? railSelected.single
+        : null;
     final summary = _summaryLine(l, attention, scope);
 
     return Semantics(
@@ -179,7 +174,7 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
                   index: index,
                   tileWidth: tileWidth,
                   railHeight: railHeight,
-                  selectedPetId: selectedPetId,
+                  railSelected: railSelected,
                 ),
               ),
               const SizedBox(height: 10),
@@ -188,7 +183,7 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
                 filterActiveCount: seam.filter.activeCount,
                 onOpenFilter: seam.filter.open,
               ),
-              if (selectedPetId != null) ...[
+              if (singleSelectedPetId != null) ...[
                 const SizedBox(height: 8),
                 Align(
                   alignment: Alignment.centerLeft,
@@ -198,7 +193,7 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
                     label: l.careCompactViewProfile,
                     child: TextButton(
                       key: const Key('care_compact_view_profile'),
-                      onPressed: () => _openProfile(selectedPetId),
+                      onPressed: () => _openProfile(singleSelectedPetId),
                       style: TextButton.styleFrom(
                         minimumSize: const Size(48, 48),
                       ),
@@ -222,10 +217,10 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
     required int index,
     required double tileWidth,
     required double railHeight,
-    required String? selectedPetId,
+    required Set<String> railSelected,
   }) {
     final pet = seam.eligiblePets[index];
-    final isSelected = selectedPetId == pet.id;
+    final isSelected = railSelected.contains(pet.id);
     final status = switch (attention) {
       CareAttentionResolved(:final petStatus) =>
         petStatus[pet.id] ?? CarePetStatus.unavailable,
@@ -246,24 +241,26 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
         const SingleActivator(LogicalKeyboardKey.arrowRight): () {
           if (index + 1 < itemCount) {
             _scrollRailToIndex(index + 1, scrollStep);
-            _onKeyboardFocusIndex(index + 1);
+            _moveKeyboardFocus(index + 1);
           }
         },
         const SingleActivator(LogicalKeyboardKey.arrowLeft): () {
           if (index > 0) {
             _scrollRailToIndex(index - 1, scrollStep);
-            _onKeyboardFocusIndex(index - 1);
+            _moveKeyboardFocus(index - 1);
           }
         },
         const SingleActivator(LogicalKeyboardKey.home): () {
           _scrollRailToIndex(0, scrollStep);
-          _onKeyboardFocusIndex(0);
+          _moveKeyboardFocus(0);
         },
         const SingleActivator(LogicalKeyboardKey.end): () {
           final last = itemCount - 1;
           _scrollRailToIndex(last, scrollStep);
-          _onKeyboardFocusIndex(last);
+          _moveKeyboardFocus(last);
         },
+        const SingleActivator(LogicalKeyboardKey.space): () => _togglePet(pet.id),
+        const SingleActivator(LogicalKeyboardKey.enter): () => _togglePet(pet.id),
       },
       child: Focus(
         focusNode: _focusForPet(pet.id),

@@ -67,6 +67,33 @@ export class CareFirstCompactPage {
     await refreshFlutterAccessibility(this.page);
   }
 
+  /** `?pet=` on `/pc/events` — sorted ID list; empty means implicit household. */
+  async expectRoutePetQuery(petIds: string[]): Promise<void> {
+    const path = await flutterRoutePath(this.page);
+    const url = new URL(path, 'http://localhost');
+    if (petIds.length === 0) {
+      expect(url.searchParams.has('pet')).toBe(false);
+      return;
+    }
+    const fromRoute = (url.searchParams.get('pet') ?? '')
+      .split(',')
+      .map((id) => id.trim())
+      .filter(Boolean)
+      .sort();
+    expect(fromRoute).toEqual([...petIds].sort());
+  }
+
+  async expectRailSelectedPetCount(count: number): Promise<void> {
+    await refreshFlutterAccessibility(this.page);
+    const selector = this.page
+      .locator('[flt-semantics-identifier="care_compact_selector"]')
+      .or(this.page.locator('[key="care_compact_selector"]'));
+    const selected = selector.locator(
+      '[flt-semantics-identifier="unified_pet_tile"][aria-selected="true"]',
+    );
+    await expect(selected).toHaveCount(count);
+  }
+
   /** Pet profile link when one pet is scoped (#3140); not per-tile eye pills. */
   async openViewProfileForScopedPet(): Promise<void> {
     await refreshFlutterAccessibility(this.page);
@@ -95,17 +122,8 @@ export class CareFirstCompactPage {
     const selectedPet = this.page
       .locator('[flt-semantics-identifier="unified_pet_tile"][aria-current="true"]')
       .or(this.page.locator('[flt-semantics-identifier="unified_pet_tile"][aria-selected="true"]'));
-    if ((await selectedPet.count()) > 0) {
+    while ((await selectedPet.count()) > 0) {
       await selectedPet.first().click();
-      await refreshFlutterAccessibility(this.page);
-      return;
-    }
-    const selector = this.page
-      .locator('[flt-semantics-identifier="care_compact_selector"]')
-      .or(this.page.locator('[key="care_compact_selector"]'));
-    const selectedInSelector = selector.locator('[aria-selected="true"]');
-    if ((await selectedInSelector.count()) > 0) {
-      await selectedInSelector.first().click();
       await refreshFlutterAccessibility(this.page);
     }
   }
