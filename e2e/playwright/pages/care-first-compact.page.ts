@@ -70,7 +70,7 @@ export class CareFirstCompactPage {
       (await inSelector.count()) > 0
         ? inSelector.first()
         : this.page.getByRole('button', { name: new RegExp(name, 'i') }).first();
-    await target.click({ timeout: 15_000, force: true });
+    await target.click({ timeout: 15_000 });
     await refreshFlutterAccessibility(this.page);
   }
 
