@@ -202,7 +202,7 @@ run_governance() {
       exit "$code"
     fi
   fi
-  if echo "$CHANGED" | grep -qE '^(scripts/pipeline_runners/|scripts/issue_pipeline|scripts/pipeline_|\.github/pipeline-agents\.json|\.github/workflows/issue-pipeline-v2\.yml)'; then
+  if echo "$CHANGED" | grep -qE '^(scripts/pipeline_runners/|scripts/issue_pipeline|scripts/pipeline_|scripts/lib/pipeline_|\.github/pipeline-agents\.json|\.github/workflows/issue-pipeline-v2\.yml)'; then
     prepush_governance_pipeline
   fi
 }
