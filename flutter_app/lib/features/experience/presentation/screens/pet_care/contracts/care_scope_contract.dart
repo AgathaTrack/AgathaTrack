@@ -155,3 +155,23 @@ CareScope reconcileCareScope({
   final eligible = eligiblePetIds.toSet();
   return _reconcile(scope, eligible) ?? const CareScope.all();
 }
+
+/// Pet IDs currently selected on the compact rail. Empty means implicit household
+/// (all eligible pets); matches `?pet=` when synced (R-025).
+Set<String> careCompactRailSelectedPetIds(CareScope scope) {
+  if (scope.kind == CareScopeKind.pet) {
+    final id = scope.petId;
+    return id == null ? const {} : {id};
+  }
+  return scope.listFilter;
+}
+
+/// Maps a rail multi-select set to [CareScope]: 0 → household All, 1 → pet,
+/// 2+ → All with [CareScope.listFilter].
+CareScope careScopeForRailSelection(Set<String> selectedPetIds) {
+  if (selectedPetIds.isEmpty) return const CareScope.all();
+  if (selectedPetIds.length == 1) {
+    return CareScope.pet(selectedPetIds.single);
+  }
+  return CareScope.all(listFilter: selectedPetIds);
+}

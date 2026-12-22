@@ -3,6 +3,8 @@
  * Scenario: CFS-01 — all-clear state is distinct from overdue
  * Scenario: CFS-04 — filtered empty offers working reset
  * Scenario: CFR-01 — browser Back restores Poppy scope, filters and scroll
+ * Scenario: CFR-01b — in-app Back restores Poppy scope, filters and scroll
+ * Scenario: CFR-02 — dock prefills Poppy for weight; All still uses report picker
  * Scenario: CFI-01 — Account Manage pets, tags, bulk share and passed-away access
  * Completes outstanding #2982 DoD rows 2–4 (care states, return state, manage/interop).
  */

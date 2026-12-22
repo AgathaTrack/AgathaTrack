@@ -147,6 +147,25 @@ void main() {
     });
   });
 
+  group('compact rail selection', () {
+    test('maps scope to rail IDs and back', () {
+      expect(careCompactRailSelectedPetIds(const CareScope.all()), isEmpty);
+      expect(careCompactRailSelectedPetIds(const CareScope.pet('b')), {'b'});
+      expect(
+        careCompactRailSelectedPetIds(
+          const CareScope.all(listFilter: {'a', 'b'}),
+        ),
+        {'a', 'b'},
+      );
+      expect(careScopeForRailSelection({}), const CareScope.all());
+      expect(careScopeForRailSelection({'b'}), const CareScope.pet('b'));
+      expect(
+        careScopeForRailSelection({'a', 'b'}),
+        const CareScope.all(listFilter: {'a', 'b'}),
+      );
+    });
+  });
+
   group('orderedCareEligiblePets', () {
     test(
       'orders by creation date, then name, then ID, and drops passed-away pets',

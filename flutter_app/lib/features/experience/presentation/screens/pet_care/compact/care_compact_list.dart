@@ -19,6 +19,7 @@ import '../care_compact_profile_return.dart';
 import 'care_compact_filter_controls.dart';
 import 'care_compact_filters.dart';
 import 'care_compact_list_state.dart';
+import 'care_compact_pet_query_sync.dart';
 import 'care_compact_slots.dart';
 import 'care_compact_state_views.dart';
 
@@ -158,7 +159,10 @@ class _CareCompactListState extends ConsumerState<CareCompactList> {
     if (petIds.isEmpty) {
       _clearLinkedSelection();
     } else {
-      _scopeController.setListFilter(petIds);
+      final changeEvent = _scopeController.setListFilter(petIds);
+      if (changeEvent != null) {
+        syncCareCompactPetQuery(context, ref, changeEvent.to);
+      }
     }
   }
 

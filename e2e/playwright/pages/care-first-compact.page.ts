@@ -60,11 +60,49 @@ export class CareFirstCompactPage {
 
   async selectPetByName(name: string): Promise<void> {
     await refreshFlutterAccessibility(this.page);
-    await this.page
-      .getByRole('button', { name: new RegExp(name, 'i') })
-      .first()
-      .click();
+    const selector = this.page
+      .locator('[flt-semantics-identifier="care_compact_selector"]')
+      .or(this.page.locator('[key="care_compact_selector"]'));
+    const inSelector = selector.getByRole('button', {
+      name: new RegExp(name, 'i'),
+    });
+    const target =
+      (await inSelector.count()) > 0
+        ? inSelector.first()
+        : this.page.getByRole('button', { name: new RegExp(name, 'i') }).first();
+    await target.click({ timeout: 15_000 });
     await refreshFlutterAccessibility(this.page);
+  }
+
+  /** `?pet=` on `/pc/events` — sorted ID list; empty means implicit household. */
+  async expectRoutePetQuery(petIds: string[]): Promise<void> {
+    await expect(async () => {
+      const href = this.page.url();
+      if (petIds.length === 0) {
+        expect(href).not.toMatch(/[?&]pet=/);
+        return;
+      }
+      for (const id of petIds) {
+        expect(href).toContain(id);
+      }
+      const match = href.match(/[?&]pet=([^&#]+)/);
+      expect(match).not.toBeNull();
+      const fromUrl = (match?.[1] ?? '').split(',').map((id) => id.trim()).filter(Boolean);
+      expect(fromUrl.length).toBe(petIds.length);
+    }).toPass({ timeout: 20_000 });
+  }
+
+  async expectRailSelectedPetCount(count: number): Promise<void> {
+    await expect(async () => {
+      await refreshFlutterAccessibility(this.page);
+      const selector = this.page
+        .locator('[flt-semantics-identifier="care_compact_selector"]')
+        .or(this.page.locator('[key="care_compact_selector"]'));
+      const selected = selector.locator(
+        '[flt-semantics-identifier="unified_pet_tile"][aria-selected="true"]',
+      );
+      await expect(selected).toHaveCount(count);
+    }).toPass({ timeout: 15_000 });
   }
 
   /** Pet profile link when one pet is scoped (#3140); not per-tile eye pills. */
@@ -95,17 +133,8 @@ export class CareFirstCompactPage {
     const selectedPet = this.page
       .locator('[flt-semantics-identifier="unified_pet_tile"][aria-current="true"]')
       .or(this.page.locator('[flt-semantics-identifier="unified_pet_tile"][aria-selected="true"]'));
-    if ((await selectedPet.count()) > 0) {
+    for (let guard = 0; guard < 8 && (await selectedPet.count()) > 0; guard += 1) {
       await selectedPet.first().click();
-      await refreshFlutterAccessibility(this.page);
-      return;
-    }
-    const selector = this.page
-      .locator('[flt-semantics-identifier="care_compact_selector"]')
-      .or(this.page.locator('[key="care_compact_selector"]'));
-    const selectedInSelector = selector.locator('[aria-selected="true"]');
-    if ((await selectedInSelector.count()) > 0) {
-      await selectedInSelector.first().click();
       await refreshFlutterAccessibility(this.page);
     }
   }

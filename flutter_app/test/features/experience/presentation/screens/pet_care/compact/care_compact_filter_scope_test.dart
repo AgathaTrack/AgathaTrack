@@ -89,6 +89,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(_scope(tester).scope, CareScope.all(listFilter: {rex.id}));
+    expect(_location(tester).queryParameters.containsKey('pet'), isFalse);
     expect(find.text('Filters 1'), findsOneWidget);
     expect(find.text('Flea drops'), findsNothing);
   });
@@ -129,6 +130,8 @@ void main() {
 
     expect(_chip('family', 'dental'), findsOneWidget);
     expect(_scope(tester).scope, CareScope.all(listFilter: {milo.id}));
+    expect(_location(tester).queryParameters.containsKey('pet'), isFalse);
+    expect(find.byKey(const Key('care_compact_view_profile')), findsNothing);
     expect(
       find.byKey(const Key('care_compact_filtered_empty')),
       findsOneWidget,
