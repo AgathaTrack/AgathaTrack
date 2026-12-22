@@ -31,6 +31,13 @@ test('unknown path fails closed to full core (exit 2 from runner)', () => {
   assert.equal(ctx.unknown, true);
 });
 
+test('flutter care_item changes include care-item boundary gate', () => {
+  const ctx = classifyChangedPaths(['flutter_app/lib/features/care_item/domain/foo.dart']);
+  assert.equal(ctx.hasFlutter, true);
+  const steps = stepsForChangedContext(ctx);
+  assert.ok(steps.some((s) => s.id === 'care-item-boundary'));
+});
+
 test('mixed flutter and scripts runs both tag sets', () => {
   const ctx = classifyChangedPaths([
     'flutter_app/lib/main.dart',
