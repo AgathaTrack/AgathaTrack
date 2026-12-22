@@ -20,6 +20,7 @@ APP_ENV=ci RESET_DB=false bash "${ROOT}/scripts/db/check-bootstrap-paths-equival
 
 echo "==> cPanel Passenger-style startup (require bin/start.js)"
 node "${ROOT}/scripts/check_cpanel_startup_entry.js"
+node --test "${ROOT}/scripts/check_cpanel_startup_entry.test.js"
 
 cd "${ROOT}/server"
 node "${ROOT}/scripts/ci/passenger-require-start.cjs" >"$SERVER_LOG" 2>&1 &

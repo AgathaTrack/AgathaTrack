@@ -106,7 +106,16 @@ test('behind base: one final sync under the lease, then merge pinned to the reba
   }));
 
 test('required CI red after the final rebase: lease released, no merge', () =>
-  withFixture({ behind: 1, prs: { 900: pr(900, { statusCheckRollup: [{ name: 'ci', status: 'COMPLETED', conclusion: 'FAILURE' }] }) } }, (f) => {
+  withFixture(
+    {
+      behind: 1,
+      prs: {
+        900: pr(900, {
+          statusCheckRollup: [{ name: 'ci-gate / CI passed', status: 'COMPLETED', conclusion: 'FAILURE' }],
+        }),
+      },
+    },
+    (f) => {
     const r = f.runUniversal(['--merge']);
     assert.equal(r.status, 1, r.stdout);
     assert.equal(outcomes(r.stdout).at(-1).outcome, 'required_ci_failed');
@@ -282,7 +291,11 @@ test('a lease that is confirmed as already held by this PR is not removed by thi
 test('interruption while holding the lease: the trap releases it, and nothing merges', async () => {
   const f = makeFixture({
     behind: 0,
-    prs: { 900: pr(900, { statusCheckRollup: [{ name: 'ci', status: 'IN_PROGRESS', conclusion: '' }] }) },
+    prs: {
+      900: pr(900, {
+        statusCheckRollup: [{ name: 'ci-gate / CI passed', status: 'IN_PROGRESS', conclusion: '' }],
+      }),
+    },
   });
   try {
     const child = spawn(f.scriptPath('universal_babysit.sh'), ['--pr', '900', '--merge'], {

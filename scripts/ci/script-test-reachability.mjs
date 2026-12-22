@@ -171,13 +171,6 @@ export const CI_REACHED = Object.freeze([
   },
   {
     workflow: '.github/workflows/_reusable-test.yml',
-    needle: 'scripts/test/ci_pr_eligibility.test.js',
-    covers: Object.freeze([
-      'scripts/test/ci_pr_eligibility.test.js',
-    ]),
-  },
-  {
-    workflow: '.github/workflows/_reusable-test.yml',
     needle: 'scripts/test/ci_lifecycle_integration.test.js',
     covers: Object.freeze([
       'scripts/test/ci_lifecycle_integration.test.js',
@@ -362,6 +355,101 @@ export const CI_REACHED = Object.freeze([
     needle: file,
     covers: Object.freeze([file]),
   })),
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/ci/prepush-parity.test.mjs',
+    covers: Object.freeze(['scripts/ci/prepush-parity.test.mjs']),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/ci/prepush-routing.test.mjs',
+    covers: Object.freeze(['scripts/ci/prepush-routing.test.mjs']),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/ci/check-ci-retry-budget-refs.test.mjs',
+    covers: Object.freeze(['scripts/ci/check-ci-retry-budget-refs.test.mjs']),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/e2e_debug_resolve.test.mjs',
+    covers: Object.freeze(['scripts/e2e_debug_resolve.test.mjs']),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/e2e_debug_status.test.mjs',
+    covers: Object.freeze(['scripts/e2e_debug_status.test.mjs']),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/test/check_care_item_boundary.test.sh',
+    covers: Object.freeze(['scripts/test/check_care_item_boundary.test.sh']),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/test/require-non-prod-wrappers.test.sh',
+    covers: Object.freeze(['scripts/test/require-non-prod-wrappers.test.sh']),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/babysit_uat_shard_risk.test.mjs',
+    covers: Object.freeze(['scripts/babysit_uat_shard_risk.test.mjs']),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/ci/flutter-shards.test.mjs',
+    covers: Object.freeze(['scripts/ci/flutter-shards.test.mjs']),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/ci/flutter-shard-runner.test.mjs',
+    covers: Object.freeze(['scripts/ci/flutter-shard-runner.test.mjs']),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/lib/prepush-lock.test.mjs',
+    covers: Object.freeze(['scripts/lib/prepush-lock.test.mjs']),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/lib/prepush-stages.test.mjs',
+    covers: Object.freeze(['scripts/lib/prepush-stages.test.mjs']),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/lib/prepush-pass-stamp.test.mjs',
+    covers: Object.freeze(['scripts/lib/prepush-pass-stamp.test.mjs']),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/lib/prepush-handoff.test.mjs',
+    covers: Object.freeze(['scripts/lib/prepush-handoff.test.mjs']),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/quality/generate-scorecard-metrics.test.mjs',
+    covers: Object.freeze(['scripts/quality/generate-scorecard-metrics.test.mjs']),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/validate_docs.fixture.test.mjs',
+    covers: Object.freeze(['scripts/validate_docs.fixture.test.mjs']),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/test/check_frozen_domain_boundaries.test.sh',
+    covers: Object.freeze(['scripts/test/check_frozen_domain_boundaries.test.sh']),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/test/architecture-checkers.fixture.test.mjs',
+    covers: Object.freeze(['scripts/test/architecture-checkers.fixture.test.mjs']),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/test/npm_audit_gate.fixture.test.mjs',
+    covers: Object.freeze(['scripts/test/npm_audit_gate.fixture.test.mjs']),
+  },
 ]);
 
 /**
@@ -369,4 +457,30 @@ export const CI_REACHED = Object.freeze([
  * Empty since the last pre-push-only tests moved into CI; a new entry needs both fields.
  * @type {ReadonlyArray<{ path: string, reason: string, issue: number }>}
  */
-export const ALLOWLIST = Object.freeze([]);
+export const ALLOWLIST = Object.freeze([
+  {
+    path: 'scripts/ci/governance-blocking-steps.test.mjs',
+    reason: 'Executed inside assert-ci-gate.test.sh via assert-ci-gate.test.js driver, not a standalone workflow step.',
+    issue: 3170,
+  },
+  {
+    path: 'scripts/ci/assert-ci-gate.test.sh',
+    reason: 'Shell driver spawned by scripts/ci/assert-ci-gate.test.js; workflow run steps name only the .js wrapper.',
+    issue: 3170,
+  },
+  {
+    path: 'scripts/ci/ci-scope.test.sh',
+    reason: 'Shell cases executed via node --test scripts/ci/ci-scope.test.js spawning this script.',
+    issue: 3170,
+  },
+  {
+    path: 'scripts/ci/merge-audit-counter.test.sh',
+    reason: 'Shell tests for merge-audit-counter.sh; CI runs the live counter only — wire in a follow-up.',
+    issue: 3170,
+  },
+  {
+    path: 'scripts/test/ci_pr_eligibility.test.js',
+    reason: 'Runs inside scripts/ci/assert-ci-gate.test.sh when Governance runs assert-ci-gate.test.js (no duplicate workflow step).',
+    issue: 3170,
+  },
+]);

@@ -61,6 +61,45 @@ function mergeCommitStatusesIntoRollup(statusCheckRollup, commitStatuses) {
   return merged;
 }
 
+const UMBRELLA_CI_PATTERN = /^(?:ci-gate \/ )?CI passed$/;
+
+function findUmbrellaCiCheck(statusCheckRollup) {
+  if (!Array.isArray(statusCheckRollup)) return null;
+  return (
+    statusCheckRollup.find((check) =>
+      UMBRELLA_CI_PATTERN.test(String(check.name || check.context || '').trim()),
+    ) || null
+  );
+}
+
+/** Umbrella merge gate must be positively successful — SKIPPED/NEUTRAL do not satisfy it. */
+function isUmbrellaCiSuccessful(check) {
+  if (!check) return false;
+  const status = String(check.status || '').toUpperCase();
+  const state = String(check.state || '').toUpperCase();
+  const conclusion = String(check.conclusion || '').toUpperCase();
+  if (IN_PROGRESS_CHECK_STATUS.has(status) || IN_PROGRESS_CHECK_STATUS.has(state)) {
+    return false;
+  }
+  if (status === 'COMPLETED' || status === '') {
+    const outcome = state || conclusion;
+    return outcome === 'SUCCESS';
+  }
+  return false;
+}
+
+function isUmbrellaCiInProgress(check) {
+  if (!check) return false;
+  const status = String(check.status || '').toUpperCase();
+  const state = String(check.state || '').toUpperCase();
+  return IN_PROGRESS_CHECK_STATUS.has(status) || IN_PROGRESS_CHECK_STATUS.has(state);
+}
+
+function isUmbrellaCiGreen(statusCheckRollup) {
+  const match = findUmbrellaCiCheck(statusCheckRollup);
+  return Boolean(match && isUmbrellaCiSuccessful(match));
+}
+
 function isRulesetMergeCiGreen(statusCheckRollup) {
   if (!Array.isArray(statusCheckRollup) || statusCheckRollup.length === 0) {
     return false;
@@ -82,6 +121,11 @@ function isSecondaryReviewHeadReady(pr, headSha) {
 }
 
 module.exports = {
+  UMBRELLA_CI_PATTERN,
+  findUmbrellaCiCheck,
+  isUmbrellaCiGreen,
+  isUmbrellaCiSuccessful,
+  isUmbrellaCiInProgress,
   isRulesetMergeCiGreen,
   mergeCommitStatusesIntoRollup,
   isSecondaryReviewHeadReady,

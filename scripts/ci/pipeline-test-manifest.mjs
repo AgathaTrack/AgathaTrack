@@ -34,6 +34,7 @@ export const PIPELINE_TEST_GLOBS = Object.freeze([
   '.github/scripts/*.test.js',
   'scripts/test/script-test-reachability.test.js',
   'scripts/check_cursor_fast_model_ban.test.js',
+  'scripts/ci/run-issue-pipeline-v2-tests.test.mjs',
 ]);
 
 /**

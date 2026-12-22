@@ -9,6 +9,11 @@ const {
   isPrCiGreen,
 } = require('./babysit_merge_preflight_lib.js');
 const { rollupIgnoringSupersededCancelled } = require('./babysit_merge_rollup_lib.js');
+const {
+  findUmbrellaCiCheck,
+  isUmbrellaCiGreen,
+  isUmbrellaCiInProgress,
+} = require('./babysit_merge_ruleset_ci_lib.js');
 
 /**
  * Behind count from the REST compare endpoint (`compare/{base}...{head}`), where
@@ -42,12 +47,12 @@ const CI_RED_OUTCOMES = new Set([
  * when any check is incomplete or the rollup is empty (checks not registered yet after a
  * push); green only when every check passed or was skipped.
  * @param {object[]|null|undefined} statusCheckRollup
- * @returns {{ state: 'green'|'red'|'pending', failing: string[] }}
+ * @returns {{ state: 'green'|'red'|'pending', failing: string[], missingRequired?: string[] }}
  */
 function summarizeCiRollup(statusCheckRollup) {
   const rollup = rollupIgnoringSupersededCancelled(statusCheckRollup);
   if (rollup.length === 0) {
-    return { state: 'pending', failing: [] };
+    return { state: 'pending', failing: [], missingRequired: ['ci-gate / CI passed'] };
   }
   const failing = rollup
     .filter((check) => {
@@ -57,6 +62,23 @@ function summarizeCiRollup(statusCheckRollup) {
     .map((check) => check.name || check.context || check.workflowName || 'unnamed-check');
   if (failing.length > 0) {
     return { state: 'red', failing };
+  }
+  if (!isUmbrellaCiGreen(rollup)) {
+    const umbrella = findUmbrellaCiCheck(rollup);
+    if (!umbrella) {
+      return {
+        state: 'pending',
+        failing: [],
+        missingRequired: ['ci-gate / CI passed'],
+      };
+    }
+    if (isUmbrellaCiInProgress(umbrella)) {
+      return { state: 'pending', failing: [] };
+    }
+    return {
+      state: 'red',
+      failing: [umbrella.name || umbrella.context || 'ci-gate / CI passed'],
+    };
   }
   if (isPrCiGreen(rollup)) {
     return { state: 'green', failing: [] };

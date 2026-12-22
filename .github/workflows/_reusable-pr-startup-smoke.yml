@@ -50,11 +50,6 @@ jobs:
         working-directory: server
         run: npm ci
 
-      - name: cPanel Passenger startup entry check
-        run: |
-          node scripts/check_cpanel_startup_entry.js
-          node --test scripts/check_cpanel_startup_entry.test.js
-
       - name: Fetch PR base commit (canonical freshness diff)
         if: github.event_name == 'pull_request'
         run: git fetch --depth=1 origin "${{ github.event.pull_request.base.sha }}"
@@ -68,7 +63,9 @@ jobs:
           PGDATABASE: agatha_db
           E2E: '1'
           MIGRATION_LINT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: bash scripts/ci/pr-startup-smoke.sh
+        run: |
+          test -f scripts/check_cpanel_startup_entry.test.js
+          bash scripts/ci/pr-startup-smoke.sh
 
       - name: Write startup smoke job summary
         if: always()
