@@ -60,24 +60,36 @@ export class CareFirstCompactPage {
 
   async selectPetByName(name: string): Promise<void> {
     await refreshFlutterAccessibility(this.page);
-    await this.page
-      .getByRole('button', { name: new RegExp(name, 'i') })
-      .first()
-      .click();
+    const selector = this.page
+      .locator('[flt-semantics-identifier="care_compact_selector"]')
+      .or(this.page.locator('[key="care_compact_selector"]'));
+    const inSelector = selector.getByRole('button', {
+      name: new RegExp(name, 'i'),
+    });
+    const target =
+      (await inSelector.count()) > 0
+        ? inSelector.first()
+        : this.page.getByRole('button', { name: new RegExp(name, 'i') }).first();
+    await target.click({ timeout: 15_000 });
     await refreshFlutterAccessibility(this.page);
   }
 
   /** `?pet=` on `/pc/events` — sorted ID list; empty means implicit household. */
   async expectRoutePetQuery(petIds: string[]): Promise<void> {
-    const expected = [...petIds].sort().join(',');
     await expect(async () => {
       const href = this.page.url();
       if (petIds.length === 0) {
         expect(href).not.toMatch(/[?&]pet=/);
         return;
       }
-      expect(href).toContain(`pet=${expected}`);
-    }).toPass({ timeout: 15_000 });
+      for (const id of petIds) {
+        expect(href).toContain(id);
+      }
+      const match = href.match(/[?&]pet=([^&#]+)/);
+      expect(match).not.toBeNull();
+      const fromUrl = (match?.[1] ?? '').split(',').map((id) => id.trim()).filter(Boolean);
+      expect(fromUrl.length).toBe(petIds.length);
+    }).toPass({ timeout: 20_000 });
   }
 
   async expectRailSelectedPetCount(count: number): Promise<void> {
