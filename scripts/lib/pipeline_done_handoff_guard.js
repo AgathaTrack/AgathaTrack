@@ -11,12 +11,12 @@ const HANDOFF_REFUSAL =
   '`node scripts/check_duplicate_open_pr.js --issue <n> --head <branch> --base main --title "<title>" --role delivery-worker`, ' +
   'open a Refs PR, then record done handoff (or done complete after merge).';
 
-function runGit(args, { git = 'git', cwd = process.cwd() } = {}) {
+function runGit(args, { git = 'git', cwd = process.cwd(), allowFailure = false } = {}) {
   const result = spawnSync(git, args, { encoding: 'utf8', cwd });
-  if (result.status !== 0) {
+  if (result.status !== 0 && !allowFailure) {
     throw new Error(result.stderr?.trim() || `git ${args.join(' ')} failed`);
   }
-  return (result.stdout || '').trim();
+  return { status: result.status ?? 1, stdout: (result.stdout || '').trim() };
 }
 
 function resolveMainRef({ git = 'git', cwd = process.cwd() } = {}) {
@@ -29,15 +29,31 @@ function resolveMainRef({ git = 'git', cwd = process.cwd() } = {}) {
   throw new Error('cannot resolve main or origin/main');
 }
 
+/**
+ * Commits on HEAD not reachable from main. Uses merge-base when available; falls back to
+ * `${mainRef}..HEAD` when merge-base fails (shallow `main` in pipeline-claude-run.yml).
+ * @returns {{ head: string, mainRef: string, ahead: number | null, aheadUnknown?: boolean }}
+ */
 function uniqueCommitsAheadOfMain({ branch, git, cwd } = {}) {
-  const head = branch || runGit(['rev-parse', '--abbrev-ref', 'HEAD'], { git, cwd });
+  const { stdout: head } = runGit(['rev-parse', '--abbrev-ref', 'HEAD'], { git, cwd });
   if (head === 'HEAD') {
     throw new Error('detached HEAD; cannot evaluate delivery handoff');
   }
+  const branchName = branch || head;
   const mainRef = resolveMainRef({ git, cwd });
-  const base = runGit(['merge-base', mainRef, 'HEAD'], { git, cwd });
-  const ahead = runGit(['rev-list', '--count', `${base}..HEAD`], { git, cwd });
-  return { head, mainRef, ahead: Number(ahead) };
+  const mergeBase = runGit(['merge-base', mainRef, 'HEAD'], { git, cwd, allowFailure: true });
+  let ahead;
+  if (mergeBase.status === 0 && mergeBase.stdout) {
+    const count = runGit(['rev-list', '--count', `${mergeBase.stdout}..HEAD`], { git, cwd });
+    ahead = Number(count.stdout);
+  } else {
+    const count = runGit(['rev-list', '--count', `${mainRef}..HEAD`], { git, cwd, allowFailure: true });
+    if (count.status !== 0) {
+      return { head: branchName, mainRef, ahead: null, aheadUnknown: true };
+    }
+    ahead = Number(count.stdout);
+  }
+  return { head: branchName, mainRef, ahead };
 }
 
 function handoffGuardExempt(env = process.env) {
@@ -103,12 +119,10 @@ async function evaluateDoneHandoffGuard({
   if (!repo || !issueNumber || !token) {
     throw new Error('done handoff guard needs GITHUB_REPOSITORY, PIPELINE_ISSUE and a token');
   }
-  const { head, ahead } = gitInfo || uniqueCommitsAheadOfMain({ git, cwd });
-  if (!Number.isFinite(ahead) || ahead <= 0) {
-    return { ok: true, reason: 'no-unique-commits' };
-  }
+  const gitResult = gitInfo || uniqueCommitsAheadOfMain({ git, cwd });
+  const { head, ahead, aheadUnknown } = gitResult;
   const { owner, repo: name } = parseRepo(repo);
-  const linked =
+  const loadLinked = async () =>
     openLinkedPrsForHead ||
     (await listOpenLinkedPrsForHead({
       owner,
@@ -118,6 +132,19 @@ async function evaluateDoneHandoffGuard({
       token,
       restFn,
     }));
+  if (aheadUnknown) {
+    const linked = await loadLinked();
+    if (linked.length > 0) {
+      return { ok: true, reason: 'open-linked-pr' };
+    }
+    const error = new Error(HANDOFF_REFUSAL);
+    error.code = 'done-handoff-refused';
+    throw error;
+  }
+  if (!Number.isFinite(ahead) || ahead <= 0) {
+    return { ok: true, reason: 'no-unique-commits' };
+  }
+  const linked = await loadLinked();
   if (linked.length > 0) {
     return { ok: true, reason: 'open-linked-pr' };
   }
