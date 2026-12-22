@@ -118,3 +118,13 @@ test('delivery prompts order push, PR open, and handoff guard', () => {
   assert.match(RESUME_DELIVERY_NOTE, /check_duplicate_open_pr\.js/);
   assert.match(RESUME_DELIVERY_NOTE, /refuses when the branch is ahead of `main`/);
 });
+
+test('delivery prompts say a run records one verdict and `done handoff` ends it (#3136)', () => {
+  const pr = METHOD_PROMPTS.PR;
+  assert.match(pr, /A run records one verdict and the CLI refuses a second/);
+  assert.match(pr, /`done handoff` ends the run, so after it do no more merges, babysitting or verdicts/);
+  assert.match(pr, /wait for it and record only `done complete --pr <n>`/);
+  assert.ok(pr.indexOf('done handoff` ends the run') > pr.indexOf('done handoff` if you left `busy`'));
+  assert.match(RESUME_DELIVERY_NOTE, /Record one verdict only \(the CLI refuses a second\)/);
+  assert.match(RESUME_DELIVERY_NOTE, /after `done handoff` do no more merges, babysitting or verdicts/);
+});

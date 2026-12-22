@@ -83,6 +83,13 @@ async function loadCloseout({ facts, entry, owner, repo, token, comments, config
   const worker = launches.filter((launch) => launch.kind === 'launch' && EXIT_PURPOSES.has(launch.purpose)).at(-1);
   const exit = exits.get(worker?.commit);
   const workerExited = exit?.value === 'complete' && exit.at >= Date.parse(merge.mergedAt);
+  // The latest worker's first verified exit was `handoff` and no newer worker launch is pending: that run has
+  // ended, so a leftover `busy` is stale. No linked PR is open (checked above), so no babysit fallback is
+  // pending either (PIPE-V2-D-HANDOFF-002, #3136).
+  // `launch-acked` is a receipt (it parses as purpose=delivery), not a run: only a newer launch or pending one is.
+  const newestWorker = launches.filter((launch) => ['launch', 'launch-pending'].includes(launch.kind)
+    && EXIT_PURPOSES.has(launch.purpose)).at(-1);
+  const workerHandedOff = exit?.value === 'handoff' && newestWorker === worker;
   const verifier = attempts.filter((launch) => !launch.repair).at(-1);
   const verification = exits.get(verifier?.commit);
   const direct = workerExited && worker.purpose !== 'closeout' && worker.at <= Date.parse(merge.mergedAt);
@@ -108,7 +115,7 @@ async function loadCloseout({ facts, entry, owner, repo, token, comments, config
     }
   }
   return {
-    authorized, mergeSha: merge.mergeSha, pr: merge.number, hash, rows: rows.length, results, workerExited,
+    authorized, mergeSha: merge.mergeSha, pr: merge.number, hash, rows: rows.length, results, workerExited, workerHandedOff,
     body: evidenceBody(entry.issue.body, results), rowText: rows.map(({ text }) => text),
     delivered: comments.some((comment) => engineLogins.includes(comment.user?.login)
       && Number(DELIVERED_MARKER.exec(comment.body || '')?.[1]) === merge.number),

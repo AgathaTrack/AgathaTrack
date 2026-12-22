@@ -323,7 +323,7 @@ const RESUME_DELIVERY_NOTE =
   'Do not run `node scripts/pipeline_verdict.js done handoff` until that PR exists — the CLI refuses when the branch is ahead of `main` without an open linked PR on the same head. ' +
   'Before you end the turn, if you made no commit, PR or verdict, post one issue comment saying why ' +
   '(for example already merged — record the completion verdict). ' +
-  'Then, as your last action, run `node scripts/pipeline_verdict.js done complete` if the issue is delivered, or `node scripts/pipeline_verdict.js done handoff` if it is not. ' +
+  'Then, as your last action, run `node scripts/pipeline_verdict.js done complete` if the issue is delivered, or `node scripts/pipeline_verdict.js done handoff` if it is not. Record one verdict only (the CLI refuses a second): after `done handoff` do no more merges, babysitting or verdicts. ' +
   'A comment alone does not record completion on this login.';
 
 const METHOD_PROMPTS = {
@@ -335,7 +335,7 @@ const METHOD_PROMPTS = {
     'Run `node scripts/babysit_pr_reviews.js wait --pr <url>` and complete babysit-plus through squash merge (`gate` then merge). ' +
     'If the run cannot continue, apply `auto-babysit+` to each ready PR into main you are handing to the engine (`gh pr edit <pr-url> --add-label auto-babysit+`). Then record the next babysit step on the issue, leave `busy` set, and do not set `Blocked` — engine `progress.babysit-fallback` resumes when idle. ' +
     'After squash merge the engine verifies and ticks the DoD. Pre-UAT runs async in Actions. ' +
-    'As your last action, record the completion verdict: `node scripts/pipeline_verdict.js done complete` after the squash merge (add --pr <merged PR>), or `node scripts/pipeline_verdict.js done handoff` if you left `busy` set for a babysit fallback. ' +
+    'As your last action, record the completion verdict: `node scripts/pipeline_verdict.js done complete` after the squash merge (add --pr <merged PR>), or `node scripts/pipeline_verdict.js done handoff` if you left `busy` set for a babysit fallback. A run records one verdict and the CLI refuses a second: `done handoff` ends the run, so after it do no more merges, babysitting or verdicts, even if you are woken by a later merge or review; if the merge may still land in this session, wait for it and record only `done complete --pr <n>`. ' +
     'If you can verify the exact merge tree, add --dod-evidence <file> to done complete. The Close-out task format follows. Otherwise the engine assigns verification. ' +
     'The CLI reveals your run nonce from `PIPELINE_RUN_NONCE`; never type or print it. A comment or a reaction does not record completion.',
   'light-plan':

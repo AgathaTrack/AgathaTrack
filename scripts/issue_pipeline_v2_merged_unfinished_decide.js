@@ -114,8 +114,11 @@ function decideCloseout(facts, config, { none, setBlocked, setStage, noAgent, la
   const quietMs = (config.limits.closeoutHours ?? 2) * 60 * MIN;
   const inactiveMs = config.limits.stalledInactivityHours * 60 * MIN;
   const activity = facts.now - (facts.delivery.lastActivityAt ?? facts.now);
+  // `busy` extends the wait to the stalled window only while a run may still be working: a handed-off
+  // run has ended, so its leftover `busy` waits `closeoutHours` like any quiet merge (PIPE-V2-D-HANDOFF-002, #3136).
+  const liveBusy = facts.delivery.busy && !closeout.workerHandedOff;
   if (!closeout.last && !closeout.workerExited
-    && activity < (facts.delivery.busy ? Math.max(quietMs, inactiveMs) : quietMs)) {
+    && activity < (liveBusy ? Math.max(quietMs, inactiveMs) : quietMs)) {
     return none('progress.closeout-wait');
   }
 
