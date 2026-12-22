@@ -142,7 +142,7 @@ export const PREPUSH_ROUTE_STEPS = Object.freeze([
   { id: 'file-size', tags: ['always'], gateId: 'file-size' },
   { id: 'hardcoded-shell-return-to', tags: ['tooling', 'workflows'], gateId: 'hardcoded-shell-return-to' },
   { id: 'frozen-boundaries', tags: ['flutter', 'server'], gateId: 'frozen-boundaries' },
-  { id: 'care-item-boundary', tags: ['server'], gateId: 'care-item-boundary' },
+  { id: 'care-item-boundary', tags: ['server', 'flutter'], gateId: 'care-item-boundary' },
   { id: 'feature-imports', tags: ['flutter'], gateId: 'feature-imports' },
   { id: 'feature-imports-fixture', tags: ['flutter'], command: 'node --test scripts/check_feature_imports.test.js' },
   { id: 'prepush-runner-tests', tags: ['tooling', 'workflows'], gateId: 'prepush-runner-tests' },
