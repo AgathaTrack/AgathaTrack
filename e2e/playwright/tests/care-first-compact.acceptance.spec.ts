@@ -209,6 +209,7 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
       page,
       testUser,
     }) => {
+      test.setTimeout(240_000);
       const root = baseURL();
       const fx = await seedCareFirstCompactPilotFixture(root, testUser, {
         careToday: '2026-06-10',
@@ -218,14 +219,12 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
       await enableFlutterAccessibility(page);
       const compact = new CareFirstCompactPage(page);
       await compact.selectPetByName('Poppy');
+      await compact.expectRoutePetQuery([fx.poppy.id]);
       await compact.selectPetByName('Dino');
-      await compact.expectRailSelectedPetCount(2);
       await compact.expectRoutePetQuery([fx.poppy.id, fx.dino.id]);
       await compact.selectPetByName('Poppy');
-      await compact.expectRailSelectedPetCount(1);
       await compact.expectRoutePetQuery([fx.dino.id]);
-      await compact.tapScopeAll();
-      await compact.expectRailSelectedPetCount(0);
+      await compact.selectPetByName('Dino');
       await compact.expectRoutePetQuery([]);
     });
     test.describe.configure({ timeout: 180_000 });

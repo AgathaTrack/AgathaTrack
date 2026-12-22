@@ -81,14 +81,16 @@ export class CareFirstCompactPage {
   }
 
   async expectRailSelectedPetCount(count: number): Promise<void> {
-    await refreshFlutterAccessibility(this.page);
-    const selector = this.page
-      .locator('[flt-semantics-identifier="care_compact_selector"]')
-      .or(this.page.locator('[key="care_compact_selector"]'));
-    const selected = selector.locator(
-      '[flt-semantics-identifier="unified_pet_tile"][aria-selected="true"]',
-    );
-    await expect(selected).toHaveCount(count);
+    await expect(async () => {
+      await refreshFlutterAccessibility(this.page);
+      const selector = this.page
+        .locator('[flt-semantics-identifier="care_compact_selector"]')
+        .or(this.page.locator('[key="care_compact_selector"]'));
+      const selected = selector.locator(
+        '[flt-semantics-identifier="unified_pet_tile"][aria-selected="true"]',
+      );
+      await expect(selected).toHaveCount(count);
+    }).toPass({ timeout: 15_000 });
   }
 
   /** Pet profile link when one pet is scoped (#3140); not per-tile eye pills. */
