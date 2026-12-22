@@ -31,6 +31,11 @@ test('unknown path fails closed to full core (exit 2 from runner)', () => {
   assert.equal(ctx.unknown, true);
 });
 
+test('scripts/lib/pipeline helper classifies as pipeline touch', () => {
+  const ctx = classifyChangedPaths(['scripts/lib/pipeline_busy_activity.js']);
+  assert.equal(ctx.hasPipeline, true);
+});
+
 test('flutter care_item changes include care-item boundary gate', () => {
   const ctx = classifyChangedPaths(['flutter_app/lib/features/care_item/domain/foo.dart']);
   assert.equal(ctx.hasFlutter, true);

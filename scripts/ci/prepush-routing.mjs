@@ -41,6 +41,7 @@ const PIPELINE = [
   /^\.github\/workflows\/issue-pipeline-v2\.yml$/,
   /^scripts\/issue_pipeline/,
   /^scripts\/pipeline_/,
+  /^scripts\/lib\/pipeline_/,
 ];
 
 /** Paths that never widen to full governance when they are the only changes. */
