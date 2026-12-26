@@ -20,6 +20,8 @@ function classifyReviewer(login, body = '', cursorLogin = null) {
 const COPILOT_REQUEST_GRACE_MS = 3 * 60 * 1000;
 /** After a Copilot review is submitted, inline threads may lag; merging is blocked until this elapses. */
 const COPILOT_REVIEW_QUIESCENCE_MS = 3 * 60 * 1000;
+/** Same as the `wait` / `gate` default timeout: after this a pending Copilot review counts as unavailable. */
+const COPILOT_WAIT_TIMEOUT_MS = 15 * 60 * 1000;
 
 /**
  * A pending request wins over an earlier review: GitHub keeps Copilot in `requested_reviewers`
@@ -222,6 +224,31 @@ function buildCollectReport({
   };
 }
 
+/**
+ * Why a secondary (Codex) review must not be requested yet, or null when the primary review is finished.
+ * Shared by the babysit gate and the secondary request actuator, so every route applies the same order.
+ * `copilotWaitExpired` — Copilot was asked and never answered; it counts as unavailable, as in `gate`.
+ */
+function primaryReviewHold(report, { copilotWaitExpired = false } = {}) {
+  if (report.summary.unresolvedCount > 0) return 'unresolved_review_threads';
+  if (report.primaryLifecycleBlocksMerge) return `primary_lifecycle_${report.primaryLifecycle?.phase || 'unknown'}`;
+  if (report.copilotQuiescence?.active) return 'copilot_quiescence';
+  if (report.readyForTriage) return null;
+  const onlyCopilotPending = report.reviewers.cursor.state !== 'pending';
+  return copilotWaitExpired && onlyCopilotPending ? null : 'primary_review_pending';
+}
+
+/** Copilot has been requested for at least `timeoutMs` (latest request in the issue timeline). */
+function isCopilotWaitExpired({ timeline, timeoutMs = COPILOT_WAIT_TIMEOUT_MS, now = Date.now() }) {
+  let latest = null;
+  for (const event of timeline || []) {
+    if (event?.event !== 'review_requested' || !isCopilotLogin(event.requested_reviewer?.login)) continue;
+    const ts = Date.parse(event.created_at || '');
+    if (Number.isFinite(ts) && (latest === null || ts > latest)) latest = ts;
+  }
+  return latest !== null && now - latest >= timeoutMs;
+}
+
 function parsePrRef(prRef, defaultOwner, defaultRepo) {
   const raw = String(prRef || '').trim();
   if (!raw) {
@@ -299,6 +326,9 @@ module.exports = {
   normalizeReviewThreads,
   buildCollectReport,
   buildReviewCollectReport,
+  primaryReviewHold,
+  isCopilotWaitExpired,
+  COPILOT_WAIT_TIMEOUT_MS,
   parsePrRef,
   readReviewThreadPage,
 };

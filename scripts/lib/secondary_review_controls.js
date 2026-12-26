@@ -71,7 +71,7 @@ function waiverCoversHead(waiver, headSha) {
 
 function budgetExhausted(markerState, env = process.env) {
   const config = getSecondaryReviewConfig(env);
-  const maxRounds = config.maxReviewRounds || 2;
+  const maxRounds = config.maxReviewRounds;
   const rounds = Number(markerState?.round || markerState?.rounds || 0);
   return rounds >= maxRounds;
 }

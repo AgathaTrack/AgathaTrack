@@ -208,7 +208,7 @@ function reconcileCodexActuator({
   }
   if (markerState.head_sha && markerState.head_sha !== headSha) {
     const nextRound = Number(markerState.round || 0) + 1;
-    if (nextRound > (config.maxReviewRounds || 2)) {
+    if (nextRound > config.maxReviewRounds) {
       return { action: 'blocked', reason: 'review_round_budget_exhausted' };
     }
     return { action: 'request', reason: 'head_moved', round: nextRound };

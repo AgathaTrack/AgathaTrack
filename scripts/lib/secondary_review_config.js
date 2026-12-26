@@ -15,7 +15,7 @@ const CONFIG = Object.freeze({
   policyRev: POLICY_REV,
   mode: COMMITTED_MODE,
   preferredProvider: 'codex',
-  maxReviewRounds: 2,
+  maxReviewRounds: 3,
   startTimeoutMin: 3,
   reviewTimeoutMin: 15,
   failOpen: false,

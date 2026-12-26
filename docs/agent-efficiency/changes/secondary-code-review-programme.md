@@ -19,7 +19,7 @@ Independent secondary review for Babysit+ family merge paths: **Codex only** (th
 
 ## Rebase / exact-commit coverage (Phase 4B)
 
-Final rebases invalidate exact SHA coverage. Babysit requests secondary review through the merge gate, and authorized agents can request it through the relay label. The actuator waits for green CI on the current head before spending a review round. Opening or pushing a PR does not dispatch the relay. The proposed rollout retains `maxReviewRounds` (two requests per PR) and requires the owner to confirm that policy before activation. Reaching the cap prevents new automated requests. Valid review coverage and protected waivers still satisfy the gate.
+Final rebases invalidate exact SHA coverage. Babysit requests secondary review through the merge gate, and authorized agents can request it through the relay label. The actuator waits for green CI on the current head and a finished primary review before spending a review round (R-007). Opening or pushing a PR does not dispatch the relay. `maxReviewRounds` allows three requests per PR (R-008, D-024). Reaching the cap prevents new automated requests. Valid review coverage and protected waivers still satisfy the gate.
 
 ## Integrated corrections (review + owner notes)
 

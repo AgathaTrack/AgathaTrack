@@ -248,7 +248,7 @@ gh pr view <url> --json state,mergedAt,mergeCommit
 | `0` | No Copilot review in progress; every thread resolved — merge |
 | `2` | Unresolved threads → `--release`, back to §2 (triage, fix, reply + resolve, push, CI) |
 | `3` | Copilot still pending after the timeout, nothing unresolved → §0b step 4 comment, then merge |
-| `4` | Secondary review does not cover head → request/wait (`secondary-review-requested` label when enabled), never merge |
+| `4` | Secondary review does not cover head → request/wait (`secondary-review-requested` label when enabled), never merge. Any later commit spends another of the three Codex rounds: finish docs, fixes and base sync **before** `gate` or the label |
 | `5` | Secondary blocked (budget, providers, invalid waiver) → escalate; never merge |
 | `6` | Copilot quiescence — merge blocked until publication window elapses; triage threads; poll or retry `gate` (not exit `3`) |
 | `1` | Script error → fix and re-run; never merge on an error |
