@@ -183,6 +183,71 @@ test('repair releases stale busy before normal delivery preflight and sees the u
   assert.deepEqual(issue.labels, ['busy', 'ship-issue']);
 });
 
+const evidenceMixed = (merge = sha) => ({
+  merge,
+  rows: [{ text: 'Code exists', status: 'inconclusive', evidence: 'Could not confirm',
+    reference: { kind: 'file', path: 'scripts/code.js' } }, { text: 'Tests pass', status: 'missing',
+    evidence: 'No tests yet' }],
+});
+
+test('missing plus inconclusive launches repair instead of burning verification budget (#3024)', async () => {
+  const comments = [verifier('d1', 2), note(done('d1', evidenceMixed()), bot, 3)];
+  const action = decide(await scenario({ comments }), config);
+  assert.equal(action.row, 'progress.closeout-repair');
+  assert.equal(action.type, 'closeout-launch');
+});
+
+test('missing plus inconclusive still repairs after three inconclusive-only verification cycles (#3024)', async () => {
+  const comments = [];
+  for (const [i, nonce] of ['d2', 'd3', 'd4'].entries()) {
+    comments.push(verifier(nonce, i + 2), note(done(nonce, evidenceMixed()), bot, i + 2));
+  }
+  const action = decide(await scenario({ comments, at: 10 }), config);
+  assert.equal(action.row, 'progress.closeout-repair');
+  assert.notEqual(action.reason, 'stalled');
+});
+
+test('missing plus decision still routes to decision hold (#3024)', async () => {
+  const rows = [{ text: 'Code exists', status: 'missing', evidence: 'Gap' }, { text: 'Tests pass',
+    status: 'decision', evidence: 'Owner must choose' }];
+  const attestation = { merge: sha, rows };
+  const action = decide(await scenario({
+    comments: [verifier('e1', 2), note(done('e1', attestation), bot, 3)],
+  }), config);
+  assert.equal(action.reason, 'decision');
+  assert.equal(action.row, 'progress.closeout-decision');
+});
+
+test('inconclusive-only rows still exhaust verification budget (#3024)', async () => {
+  const onlyInconclusive = (merge = sha) => ({
+    merge,
+    rows: [{ text: 'Code exists', status: 'met', evidence: 'ok',
+      reference: { kind: 'file', path: 'scripts/code.js' } }, { text: 'Tests pass', status: 'inconclusive',
+      evidence: 'unclear' }],
+  });
+  const comments = [];
+  for (const [i, nonce] of ['f0', 'f1', 'f2'].entries()) {
+    comments.push(verifier(nonce, i + 2), note(done(nonce, onlyInconclusive()), bot, i + 2));
+  }
+  const exhausted = decide(await scenario({ comments }), config);
+  assert.equal(exhausted.row, 'progress.closeout-exhausted');
+});
+
+test('delivery-dod repair task names inconclusive measurement work (#3024)', () => {
+  const { buildRunTask } = require('./issue_pipeline_v2_run_task');
+  const { METHOD_PROMPTS } = require('./issue_pipeline_v2_launch');
+  const task = buildRunTask({
+    prompts: { METHOD_PROMPTS },
+    stage: 'In progress',
+    method: 'PR',
+    number: 3024,
+    purpose: 'delivery',
+    scopeRelaunchSha: sha,
+    relaunchReason: 'delivery-dod',
+  });
+  assert.match(task, /tests or measurements needed for rows it found inconclusive/);
+});
+
 test('a handed-off run leaves stale busy: close-out waits closeoutHours, not stalledInactivityHours (#3136)', async () => {
   // #3136: the run hands off before the owner merges by hand, then posts an ignored second `complete`.
   // The engine's `launch-acked` receipt follows the launch, as in production; it is not a newer worker.
