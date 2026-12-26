@@ -63,6 +63,7 @@ class ShellPlainBackButton extends StatelessWidget {
     final label = accessibleLabel ?? l.careContextAwayBack;
 
     final button = Semantics(
+      identifier: 'experience_back_button',
       label: label,
       button: true,
       excludeSemantics: true,
