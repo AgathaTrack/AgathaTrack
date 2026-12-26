@@ -6,6 +6,9 @@ const { applyOwnerAssigneeOverride, loadConfig } = require('./issue_pipeline_v2_
 const { buildEvalInput } = require('./pipeline_delivery_guard');
 const { evaluateDeliveryEligibility, EXIT } = require('./lib/pipeline_delivery_eligibility');
 const { classifyMergeCloseoutEligibility } = require('./lib/pipeline_delivery_closeout_evidence');
+const { createFakeFetch } = require('./test/helpers/execute_plan_fake_fetch');
+const { createGitHubClient } = require('./lib/execute_plan_github');
+const { loadIssueWorkflowFacts } = require('./lib/github_issue_workflow_issue_facts');
 
 const ENGINE = ['pawpet-engine'];
 const iso = (ms) => new Date(ms).toISOString();
@@ -148,4 +151,48 @@ test('buildEvalInput without ownerAssignee leaves ship-issue owner adoption inel
     }),
     'confirmed-premature',
   );
+});
+
+test('buildEvalInput uses loadIssueWorkflowFacts stage when org issue-fields is unavailable (name-based field reads)', async () => {
+  const issueNumber = 3000 + 137;
+  const R = '/repos/AgathaTrack/AgathaTrack';
+  const ORG_FIELDS = 'GET /orgs/AgathaTrack/issue-fields';
+  const fake = createFakeFetch({
+    [ORG_FIELDS]: { status: 404, body: { message: 'Not Found' } },
+    [`GET ${R}/issues/${issueNumber}`]: {
+      body: {
+        state: 'open',
+        body: 'Method: PR',
+        labels: [{ name: 'busy' }],
+        issue_field_values: [
+          { issue_field_name: 'Stage', single_select_option: { name: 'Ready' } },
+          { issue_field_name: 'Blocked', value: '' },
+          { issue_field_name: 'Attempts', value: 0 },
+        ],
+      },
+    },
+  });
+  const client = createGitHubClient({ repo: 'AgathaTrack/AgathaTrack', token: 't', fetchImpl: fake });
+  const facts = await loadIssueWorkflowFacts({ client, issueNumber, config: loadConfig() });
+  const flags = { operation: 'implement', role: '[REDACTED]-worker' };
+  const input = buildEvalInput(
+    {
+      issueNumber,
+      facts,
+      comments: [],
+      config: loadConfig(),
+      auth: {
+        authoritativeMode: 'on',
+        authoritativeModeReadable: true,
+        scopeLabel: '',
+        scopeReadable: true,
+      },
+      caller: { pipelineAgentId: '[REDACTED]-worker' },
+      pull: null,
+      mergedAt: null,
+    },
+    flags,
+  );
+  assert.equal(input.stage, 'Ready');
+  assert.equal(fake.calls.some((call) => call.key === ORG_FIELDS), false);
 });
