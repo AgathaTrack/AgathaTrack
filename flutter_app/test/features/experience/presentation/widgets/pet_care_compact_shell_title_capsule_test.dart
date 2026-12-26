@@ -82,7 +82,10 @@ void main() {
     final iconButton = tester.widget<IconButton>(
       find.byKey(const Key('experience_back_button')),
     );
-    expect(iconButton.style?.foregroundColor?.resolve({}), AppColorTokens.heading);
+    expect(
+      iconButton.style?.foregroundColor?.resolve({}),
+      AppColorTokens.heading,
+    );
     expect(find.byTooltip('Back'), findsOneWidget);
   });
 

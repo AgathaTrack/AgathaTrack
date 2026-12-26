@@ -6,7 +6,9 @@ import 'package:pet_profile_app/core/widgets/shell_plain_back_button.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 
 void main() {
-  testWidgets('uses 20px heading-coloured arrow and Back label', (tester) async {
+  testWidgets('uses 20px heading-coloured arrow and Back label', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: const [
@@ -16,9 +18,7 @@ void main() {
           GlobalCupertinoLocalizations.delegate,
         ],
         supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-          body: ShellPlainBackButton(onPressed: () {}),
-        ),
+        home: Scaffold(body: ShellPlainBackButton(onPressed: () {})),
       ),
     );
     await tester.pumpAndSettle();
@@ -33,7 +33,10 @@ void main() {
     final iconButton = tester.widget<IconButton>(
       find.byKey(const Key('experience_back_button')),
     );
-    expect(iconButton.style?.foregroundColor?.resolve({}), AppColorTokens.heading);
+    expect(
+      iconButton.style?.foregroundColor?.resolve({}),
+      AppColorTokens.heading,
+    );
 
     expect(
       tester.getSemantics(find.byType(ShellPlainBackButton)),
