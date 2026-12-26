@@ -19,7 +19,7 @@ function buildReviewRequest({ hash, assigned, history = [], config }) {
     `## Review requested for \`${hash}\``,
     '',
     assigned
-      ? `@${mention}: review this version of the issue (\`.cursor/skills/review-agent/SKILL.md\`).`
+      ? `@${mention}: review this version of the issue (\`.cursor/skills/review-agent/SKILL.md\`). If an earlier round on this hash ended in \`review down\`, read that review's **Blocking** items first, fix them with your one body edit or say in your comment why each does not block, and do not post \`review up\` while one is unanswered; a \`review down\` without an edit closes your round and another run reviews the same version.`
       : 'Waiting for a reviewer.',
     '',
     'Listed agents vote with a signed verdict only: `node scripts/pipeline_verdict.js review up|down --hash <hash>`, ' +

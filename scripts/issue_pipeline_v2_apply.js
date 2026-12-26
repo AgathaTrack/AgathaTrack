@@ -202,11 +202,13 @@ async function applyAction({ action: decided, ctx }) {
     return author.human ? 'human' : author.type;
   };
   const brandOf = (id) => resolveAgent(ctx.config, id)?.runner || null;
-  // The assignee and hash of the newest review round, when its edit closed it (a new hash, not a hold).
+  // The assignee, hash and verdict marker for the newest review round when its edit or a red closed it.
   const lastRoundEdit = (derived) => {
     const last = (derived || []).filter((round) => round.kind === 'review').at(-1);
     const attempt = last?.attempts.at(-1);
-    return attempt?.hashOut && attempt.hashOut !== last.hashIn ? { type: attempt.type, hash: attempt.hashOut } : null;
+    if (attempt?.result !== 'red') return null;
+    const edit = Boolean(attempt.hashOut) && attempt.hashOut !== last.hashIn;
+    return { type: attempt.type, hash: edit ? attempt.hashOut : last.hashIn, verdict: edit ? 'edit' : 'red' };
   };
   // A review number `k` gives its label; a null `k` (no plan) gives no label.
   const currentRound = (k) => (k === null || k === undefined ? null : roundFor(k));
@@ -298,7 +300,7 @@ async function applyAction({ action: decided, ctx }) {
             identity: edited.type,
             brand: brandOf(edited.type),
             hash: edited.hash,
-            verdict: selfVote ? 'edit-self-vote' : 'edit',
+            verdict: edited.verdict === 'edit' && selfVote ? 'edit-self-vote' : edited.verdict,
           });
         }
         await comment(
@@ -312,7 +314,8 @@ async function applyAction({ action: decided, ctx }) {
       case 'reassign': {
         const inReview = action.stage === 'In analysis';
         const held = inReview ? ctx.facts.review : ctx.facts.spec;
-        const history = [...new Set([...(held?.timedOut || []), ...(held?.assignedTo ? [held.assignedTo] : [])])];
+        const history = [...new Set([...(held?.timedOut || []), ...(held?.assignedTo ? [held.assignedTo] : [])])]
+          .filter((id) => id !== action.agent);
         const body = inReview
           ? buildReviewRequest({
               hash: ctx.facts.review.requestedHash,
