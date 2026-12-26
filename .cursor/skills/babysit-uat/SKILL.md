@@ -85,6 +85,8 @@ Run **all** of `/babysit-plus` **§Pre-PR critical review** (including `/canonic
 
 Required checks still pending or running, including Playwright legs and `ci-gate`: `gh pr checks <url> --watch` (babysit-plus §5) until they finish. That wait is part of Phase 1.
 
+**Second review:** the same procedure as [`/babysit` §Second review](../babysit/SKILL.md#second-review), run before the merge claim (babysit-plus §7).
+
 **Resolve all review conversations** on every merge this skill performs (feature PR, remedial PR, round 2+): triage every thread, reply, resolve, re-check after each push, then `gate --pr` exit `0` before `gh pr merge` (autonomous-pr-policy §Babysit skill family).
 
 1. Sync, wait for automatic reviews (§0b), triage, debt, CI loop with review re-check after every push (§5), then `pre-push-changed.sh` on the head SHA (`pre-push.sh` + `ci-full` for release or tooling PRs)

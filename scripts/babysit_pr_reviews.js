@@ -8,6 +8,8 @@
  *   node scripts/babysit_pr_reviews.js wait --pr <url|num> [--timeout-min 15] [--interval-sec 30]
  *   node scripts/babysit_pr_reviews.js gate --pr <url|num> [--timeout-min 15] [--interval-sec 30]
  *
+ * `gate` also waits for an in-progress secondary (Codex) review after the primary review is ready
+ * (lib/babysit_secondary_wait.js). `wait` and `collect` stay primary-only.
  * Policy: docs/agent-efficiency/autonomous-pr-policy.md §Automatic reviews
  */
 
@@ -16,6 +18,7 @@ const { setTimeout: sleepMs } = require('timers/promises');
 const { parseFlags } = require('./lib/github_issue_workflow_lib');
 const {
   buildReviewCollectReport,
+  isCopilotLogin,
   normalizeReviewThreads,
   parsePrRef,
   primaryReviewHold,
@@ -23,6 +26,8 @@ const {
 } = require('./lib/babysit_pr_reviews_lib');
 const {
   buildReviewThreadsResponse,
+  checkRollupFromRest,
+  collectPages,
   isCcrGraphqlRefusal,
 } = require('./lib/babysit_rest_snapshot_lib');
 const { assessCursorReviewStatus } = require('./lib/pr_review_request_lib');
@@ -37,10 +42,12 @@ const {
   assessSecondaryActuatorLifecycle,
   SECONDARY_PHASE,
 } = require('./lib/secondary_review_request_lib');
+const { resolveBabysitWaitExit } = require('./lib/babysit_pr_reviews_gate');
+const { CONFIG } = require('./lib/secondary_review_config');
 const {
-  resolveBabysitGateExit,
-  resolveBabysitWaitExit,
-} = require('./lib/babysit_pr_reviews_gate');
+  resolveGateExitAfterSecondaryWait,
+  waitForSecondaryReview,
+} = require('./lib/babysit_secondary_wait');
 
 const EXIT_ERROR = 1;
 const EXIT_COPILOT_UNAVAILABLE = 3;
@@ -81,7 +88,8 @@ function usage() {
 Outputs JSON with Copilot, Codex and legacy Cursor-review status and unresolved review threads (Copilot, Cursor, human).
   collect  one snapshot; exit 0 on success.
   wait     poll until no automated review is in progress; exit 0, or 3 when one is still pending at the timeout.
-  gate     wait, then exit 0 when mergeReady and secondary satisfied; 2 when unresolved threads remain;
+  gate     wait, then wait again while the secondary (Codex) review is in progress (up to reviewTimeoutMin; a
+           request this run dispatched must start within startTimeoutMin); exit 0 when mergeReady and secondary satisfied; 2 when unresolved threads remain;
            3 when an automated review is still pending at the timeout and nothing is unresolved;
            4 when secondary review does not cover head; 5 when secondary blocked; 6 Copilot quiescence (merge blocked);
            7 when primary review lifecycle missing or configuration-blocked on an eligible agent PR.
@@ -186,10 +194,17 @@ function fetchReviewSnapshot(pr, { timedOut = false } = {}) {
   return report;
 }
 
+/**
+ * Dispatches the secondary-review request when it is due. `dispatched` is true when this run has dispatched it,
+ * now or on an earlier poll, so the gate knows to wait for the request to start.
+ * @returns {{ report: object, dispatched: boolean }}
+ */
 function maybeRecoverSecondaryActuator(report, pr, { dispatched }) {
-  if (dispatched.has(`secondary:${pr.number}`)) return report;
-  if (primaryReviewHold(report)) return report;
-  if (!report.secondaryActuatorBlocksRecovery) return report;
+  const key = `secondary:${pr.number}`;
+  const notDispatched = { report, dispatched: false };
+  if (dispatched.has(key)) return { report, dispatched: true };
+  if (primaryReviewHold(report)) return notDispatched;
+  if (!report.secondaryActuatorBlocksRecovery) return notDispatched;
   const phase = report.secondaryActuator?.phase;
   if (
     phase !== SECONDARY_PHASE.MISSING
@@ -197,29 +212,33 @@ function maybeRecoverSecondaryActuator(report, pr, { dispatched }) {
     && phase !== SECONDARY_PHASE.CONFIG_BLOCKED
     && phase !== SECONDARY_PHASE.PROVIDER_UNAVAILABLE
   ) {
-    return report;
+    return notDispatched;
   }
-  if (report.secondary.reason === 'review_round_budget_exhausted') return report;
-  if (report.secondaryGate?.exitCode !== 4 && report.secondaryGate?.exitCode !== 5) return report;
+  if (report.secondary.reason === 'review_round_budget_exhausted') return notDispatched;
+  if (report.secondaryGate?.exitCode !== 4 && report.secondaryGate?.exitCode !== 5) return notDispatched;
   try {
-    const snapshot = ghJson([
-      'pr', 'view', String(pr.number), '--repo', `${pr.owner}/${pr.repo}`,
-      '--json', 'headRefOid,statusCheckRollup',
-    ]);
-    const statusPayload = ghJson([
-      'api', `repos/${pr.owner}/${pr.repo}/commits/${snapshot.headRefOid}/status`,
-    ]);
-    snapshot.statusCheckRollup = mergeCommitStatusesIntoRollup(
-      snapshot.statusCheckRollup,
-      statusPayload.statuses,
-    );
-    if (!isSecondaryReviewHeadReady(snapshot, report.secondary.requestedSha)) return report;
+    // REST only: `gh pr view` is GraphQL, which Claude Code sessions refuse, and a refusal here silently skipped the dispatch.
+    const api = (apiPath) => ghJson(['api', apiPath]);
+    const repoPath = `${pr.owner}/${pr.repo}`;
+    const pull = api(`repos/${repoPath}/pulls/${pr.number}`);
+    const sha = pull.head.sha;
+    const checkRuns = collectPages(api, `repos/${repoPath}/commits/${sha}/check-runs`, 'check_runs');
+    const statusPayload = api(`repos/${repoPath}/commits/${sha}/status`);
+    const snapshot = {
+      headRefOid: sha,
+      statusCheckRollup: mergeCommitStatusesIntoRollup(
+        checkRollupFromRest({ checkRuns }),
+        statusPayload.statuses,
+      ),
+    };
+    if (!isSecondaryReviewHeadReady(snapshot, report.secondary.requestedSha)) return notDispatched;
   } catch (error) {
     console.error(`secondary review CI check failed: ${error.message}`);
-    return report;
+    return notDispatched;
   }
-  if (dispatchSecondaryReviewRecovery(pr.number)) dispatched.add(`secondary:${pr.number}`);
-  return report;
+  if (!dispatchSecondaryReviewRecovery(pr.number)) return notDispatched;
+  dispatched.add(key);
+  return { report, dispatched: true };
 }
 
 function parsePositiveInt(value, flagName) {
@@ -304,7 +323,7 @@ async function waitForReviews(flags, { recoveryDispatched = new Set(), recoverSe
     let report = fetchReviewSnapshot(pr);
     report = maybeRecoverPrimaryLifecycle(report, pr, { dispatched: recoveryDispatched });
     if (recoverSecondary && report.readyForTriage) {
-      report = maybeRecoverSecondaryActuator(report, pr, { dispatched: recoveryDispatched });
+      report = maybeRecoverSecondaryActuator(report, pr, { dispatched: recoveryDispatched }).report;
     }
     if (report.readyForTriage) return report;
     const limitMin = report.reviewers.cursor.state === 'pending' ? Math.max(timeoutMin, fallbackTimeoutMin) : timeoutMin;
@@ -312,11 +331,49 @@ async function waitForReviews(flags, { recoveryDispatched = new Set(), recoverSe
       report = fetchReviewSnapshot(pr, { timedOut: true });
       report = maybeRecoverPrimaryLifecycle(report, pr, { dispatched: recoveryDispatched });
       return recoverSecondary
-        ? maybeRecoverSecondaryActuator(report, pr, { dispatched: recoveryDispatched })
+        ? maybeRecoverSecondaryActuator(report, pr, { dispatched: recoveryDispatched }).report
         : report;
     }
     await sleepMs(intervalSec * 1000);
   }
+}
+
+/**
+ * Gate only, after the primary review is ready. Waits while the secondary (Codex) review is in progress, or while a
+ * request this run dispatched has not started yet. Any other state returns at once (SECONDARY-CODE-REVIEW-R-011).
+ */
+/**
+ * Identity of the latest Copilot review request (timeline event time), or null when none. An expired primary
+ * timeout belongs to this request only: a fresh request has a new identity and must be waited on.
+ */
+function copilotRequestIdentity(pr) {
+  const timeline = ghPaginated(`repos/${pr.owner}/${pr.repo}/issues/${pr.number}/timeline`);
+  let latest = null;
+  for (const event of timeline) {
+    if (event?.event !== 'review_requested' || !isCopilotLogin(event.requested_reviewer?.login)) continue;
+    if (latest === null || String(event.created_at) > latest) latest = String(event.created_at);
+  }
+  return latest;
+}
+
+async function waitForSecondaryGate(flags, pr, report, { dispatched }) {
+  const intervalMs = parsePositiveInt(flags['interval-sec'] || 30, '--interval-sec') * 1000;
+  const expiredRequest = report.timedOut === true ? copilotRequestIdentity(pr) : null;
+  return waitForSecondaryReview({
+    initialReport: report,
+    dispatchedThisRun: dispatched.has(`secondary:${pr.number}`),
+    // Keep the expired timeout only while it still belongs to the same Copilot request.
+    fetchReport: () => {
+      const stillExpired = report.timedOut === true
+        && expiredRequest !== null
+        && copilotRequestIdentity(pr) === expiredRequest;
+      return fetchReviewSnapshot(pr, { timedOut: stillExpired });
+    },
+    sleep: (ms) => sleepMs(ms),
+    intervalMs,
+    startTimeoutMs: CONFIG.startTimeoutMin * 60 * 1000,
+    reviewTimeoutMs: CONFIG.reviewTimeoutMin * 60 * 1000,
+  });
 }
 
 async function run(cmd, flags) {
@@ -331,9 +388,19 @@ async function run(cmd, flags) {
       return resolveBabysitWaitExit(report);
     }
     case 'gate': {
-      const report = await waitForReviews(flags, { recoverSecondary: true });
+      const pr = resolvePr(flags);
+      const recoveryDispatched = new Set();
+      const primary = await waitForReviews(flags, { recoverSecondary: true, recoveryDispatched });
+      const { report, stopReason, polls } = await waitForSecondaryGate(flags, pr, primary, {
+        dispatched: recoveryDispatched,
+      });
+      report.secondaryWait = {
+        dispatched: recoveryDispatched.has(`secondary:${pr.number}`),
+        stopReason,
+        polls,
+      };
       print(report);
-      return resolveBabysitGateExit(report);
+      return resolveGateExitAfterSecondaryWait(report, stopReason);
     }
     default:
       usage();
