@@ -21,6 +21,7 @@ async function applyAatRelaunch(action, env) {
   const pending = await comment(buildAatRelaunch({ ...base, failed: false }), 'comment:aat-relaunch');
   let failure = null;
   let launched = null;
+  const nonce = randomNonceHex();
   try {
     if (!ctx.dryRun) {
       launched = await ctx.launchFn({
@@ -28,6 +29,7 @@ async function applyAatRelaunch(action, env) {
         method: action.method,
         scopeRelaunchSha: action.mergeSha,
         relaunchReason: reason,
+        nonce,
       });
     }
     calls.push({ method: 'POST', path: 'cursor:/v1/agents', body: { agent: action.agent, method: action.method } });
@@ -37,12 +39,21 @@ async function applyAatRelaunch(action, env) {
   if (failure) {
     await comment(buildAatRelaunch({ ...base, failed: true }), 'comment:aat-relaunch-failed');
   } else if (launched?.runId && pending?.id) {
-    // Fill the result into the original comment so attempts are still counted from it.
-    await editComment(
-      pending.id,
-      buildAatRelaunch({ ...base, failed: false, runId: launched.runId, cursorAgentId: launched.cursorAgentId }),
-      'edit:aat-relaunch-result',
-    );
+    const runNonce = launched.nonce || nonce;
+    const relaunchBody = buildAatRelaunch({
+      ...base,
+      failed: false,
+      runId: launched.runId,
+      cursorAgentId: launched.cursorAgentId,
+      nonce: runNonce,
+    });
+    const launchLine = buildLaunchRecord({
+      ...launched,
+      agent: action.agent,
+      purpose: 'delivery',
+      nonce: runNonce,
+    }).split('\n')[0];
+    await editComment(pending.id, [relaunchBody, launchLine].join('\n'), 'edit:aat-relaunch-result');
   }
   applied.unshift(`${failure ? 'aat-relaunch-failed' : 'aat-relaunch'}:${action.agent}`);
   if (failure) await unassignPoolAgentsOnIssue();

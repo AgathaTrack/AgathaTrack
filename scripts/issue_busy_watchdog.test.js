@@ -135,6 +135,48 @@ test('selectStaleBusyIssues skips live marker after wall-clock idle', async () =
   assert.deepEqual(stale.map((s) => s.number), []);
 });
 
+test('selectStaleBusyIssues normalizes listLinkedPrs result shape', async () => {
+  const dod = '### Definition of Done\n- [x] Code\n- [x] Tests\n';
+  const issues = [
+    {
+      number: 3136,
+      title: 'closeout pending',
+      updated_at: hoursAgo(30),
+      labels: ['busy'],
+      body: dod,
+    },
+  ];
+  const engine = CONFIG.engine.logins[0];
+  const fetchComments = async () => [
+    {
+      id: 1,
+      body: `<!-- v2:launch purpose=delivery agent=cursor-a -->`,
+      created_at: hoursAgo(29),
+      updated_at: hoursAgo(29),
+      user: { login: engine },
+    },
+  ];
+  const listLinkedPrsFn = async () => ({
+    prs: [{ number: 3200, merged: true, base: 'main', state: 'closed' }],
+    busyReleasedAt: null,
+  });
+  const { stale } = await selectStaleBusyIssues({
+    issues,
+    now: NOW,
+    overrideHours: null,
+    config: CONFIG,
+    engineLogins: CONFIG.engine.logins,
+    fetchComments,
+    maxMarkerChecks: 10,
+    commentFetchDelayMs: 0,
+    token: 't',
+    repository: 'o/r',
+    listLinkedPrsFn,
+  });
+  assert.equal(stale.length, 1);
+  assert.equal(typeof stale[0].mergedAwaitingCloseout, 'boolean');
+});
+
 test('selectStaleBusyIssues caps marker checks and reports skip count', async () => {
   const issues = Array.from({ length: 3 }, (_, i) => ({
     number: 10 + i,

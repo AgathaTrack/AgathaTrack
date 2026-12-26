@@ -90,6 +90,9 @@ jobs:
             scripts/lib/github_issue_workflow_markers.js
             scripts/lib/github_pulls_strict.js
             scripts/lib/list_linked_prs.js
+            scripts/lib/pipeline_aat_relaunch_marker.js
+            scripts/lib/pipeline_closeout_unauthorized_hold.js
+            scripts/lib/pipeline_delivery_worker_launch_evidence.js
             scripts/issue_pipeline_v2_secrets.js
             scripts/issue_pipeline_v2_verdict.js
             scripts/pipeline_runners/claude.js

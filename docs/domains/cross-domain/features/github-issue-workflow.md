@@ -4,7 +4,7 @@ domain: cross-domain
 feature_id: github-issue-workflow
 status: active
 last_updated: 2026-12-26
-related_prs: [2665, 2717, 2942, 3004, 3210]
+related_prs: [2665, 2717, 2942, 3004, 3208, 3210]
 tags: [agent, pipeline, github]
 ---
 
@@ -46,6 +46,7 @@ Assignee display semantics (current holder, assign-after-success): **PIPE-V2-D-2
 | GITHUB-ISSUE-WORKFLOW-D-007 | Owner `/ship-issue` closeout without a pre-merge `purpose=delivery` launch: when the owner posts an engine-adoption comment on the tracking issue, `finish-work --pr` may classify the merge as confirmed-eligible (D-V2-2, #3096 option 1). | Light-plan owner-orchestrated release merges without engine delivery doorbell | Superseded by GITHUB-ISSUE-WORKFLOW-D-008 | 2026-12-15 | — |
 | GITHUB-ISSUE-WORKFLOW-D-008 | Owner closeout adoption binds to the single merge it closes out (supersedes D-007). An explicit `<!-- v2:ship-closeout-adoption pr=<n> -->` marker authorises only PR `<n>`, with no time bound. A legacy bare marker or `Option 1 for closure` line authorises a merge only when created strictly after the newest `v2:delivered` on the issue and strictly before that PR's `merged_at`. A `pr=` naming another PR is refused. An unset owner assignee or an unknown PR number fails closed (no hardcoded owner). Until `/ship-issue` emits `pr=` markers, the owner posts the marker, or the option-1 line, before merge. | Basis is the owner's option-1 engine-adoption closeout choice on #3096. Before this, one owner comment authorised every later merge on the issue (#3115) | Live | 2026-12-16 | — |
 | GITHUB-ISSUE-WORKFLOW-D-009 | Close-out repair launches when **any** unresolved row is `missing`, not only when all unresolved rows are `missing`; inconclusive-only rows still use the verification attempt budget (PIPE-V2-D-CLOSE-011). | #3024 `progress.closeout-exhausted` when missing and inconclusive mixed after three verification closes | Live | 2026-12-26 | — |
+| GITHUB-ISSUE-WORKFLOW-D-010 | AAT relaunch counts as delivery launch for close-out authority; unlabelled worker merges by `actsAs` author; busy-watchdog comments ignored for activity; unauthorized close-out surfaced after quiet; worker supersession after relaunch (PIPE-V2-D-CLOSE-013/014). | Issue 3136 stranded after acceptance remediation | Live | 2026-12-26 | 3208 |
 
 ## Acceptance criteria
 
