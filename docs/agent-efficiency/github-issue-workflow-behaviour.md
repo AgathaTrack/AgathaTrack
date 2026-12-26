@@ -49,7 +49,7 @@ merge, UAT and prod handlers skip the issues the engine owns. Left running they 
 move `Status` after the *first* merged PR, remove `busy` and reopen.
 `on` without a valid engine identity ends the tick red, because the legacy writers have already stepped aside.
 
-When `ISSUE_PIPELINE_V2_LABEL` is set (typically `go`), that label **permits agent launches** (doorbells, delivery/babysit launches, analyse pickups). Issues without `go` still receive engine **finishing** writes when a title-linked merge and completion checks pass (GITHUB-ISSUE-WORKFLOW-D-009). PRs into `main` with `Refs #n` must put `(#n)` in the PR title or `Delivery: partial` in the body (R-008).
+When `ISSUE_PIPELINE_V2_LABEL` is set (typically `go`), that label **permits agent launches** (doorbells, delivery/babysit launches, analyse pickups). Issues without `go` still receive engine **finishing** writes when a title-linked merge and completion checks pass (GITHUB-ISSUE-WORKFLOW-D-010). PRs into `main` with `Refs #n` must put `(#n)` in the PR title or `Delivery: partial` in the body (R-008).
 
 ### Transitions
 
