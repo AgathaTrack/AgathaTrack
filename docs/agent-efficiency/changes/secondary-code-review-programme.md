@@ -8,7 +8,7 @@ folds_into: docs/agent-efficiency/features/secondary-code-review.md
 plan: secondary-code-review-phase0
 last_updated: 2026-12-26
 tags: [babysit, reviews, codex]
-related_prs: [2999, 3000]
+related_prs: [2999, 3000, 3219]
 ---
 
 # Secondary code review programme
