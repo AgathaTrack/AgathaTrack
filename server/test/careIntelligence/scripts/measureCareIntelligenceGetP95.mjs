@@ -29,8 +29,23 @@ function p95(samples) {
   return sorted[Math.max(0, idx)];
 }
 
+const WARMUP_REQUESTS = 50;
+
+async function warmEndpoint(fetchFn) {
+  for (let i = 0; i < WARMUP_REQUESTS; i += 1) {
+    await fetchFn();
+  }
+}
+
 async function sampleEndpoint(base, token, petId, path) {
   const url = `${base}/api/pets/${petId}/${path}`;
+  await warmEndpoint(async () => {
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) {
+      throw new Error(`${path} warm-up returned ${res.status}`);
+    }
+    await res.json();
+  });
   const durations = [];
   for (let i = 0; i < REQUESTS_PER_ENDPOINT; i += 1) {
     const start = performance.now();
@@ -52,6 +67,11 @@ async function sampleEndpoint(base, token, petId, path) {
 
 async function sampleNotificationsList(base, token) {
   const url = `${base}/api/notifications`;
+  await warmEndpoint(async () => {
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) throw new Error(`notifications warm-up returned ${res.status}`);
+    await res.json();
+  });
   const durations = [];
   for (let i = 0; i < REQUESTS_PER_ENDPOINT; i += 1) {
     const start = performance.now();
@@ -73,6 +93,11 @@ async function sampleNotificationsList(base, token) {
 
 async function sampleUnreadCount(base, token) {
   const url = `${base}/api/notifications/unread-count`;
+  await warmEndpoint(async () => {
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) throw new Error(`unread-count warm-up returned ${res.status}`);
+    await res.json();
+  });
   const durations = [];
   for (let i = 0; i < REQUESTS_PER_ENDPOINT; i += 1) {
     const start = performance.now();

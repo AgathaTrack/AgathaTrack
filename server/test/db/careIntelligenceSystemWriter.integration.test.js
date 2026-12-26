@@ -15,7 +15,6 @@ import { NOTIFICATION_KIND_SUGGESTION } from '../../lib/notificationKind.js';
 import { buildS1DedupeKey } from '../../lib/suggestions/s1MissingRecurringCare.js';
 import { reconcilePet } from '../../routes/careIntelligence/reconcilePet.js';
 import { EVALUATION_FAMILIES } from '../../lib/careIntelligence/evaluationFamily.js';
-import { WITHDRAWN_INELIGIBLE_STATUS } from '../../lib/careIntelligence/eligibility.js';
 import {
   insertRecommendation,
   recommendationStatus,

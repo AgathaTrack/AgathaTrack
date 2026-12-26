@@ -1,13 +1,13 @@
 import {
-  isProjectionV2Enabled,
+  isInboxProjectionDisabled,
   mayWriteInboxProjections,
 } from '../../lib/careIntelligence/projectionRolloutFlag.js';
 
 describe('projectionRolloutFlag (FR-03 class b)', () => {
-  it('is off unless CARE_INTELLIGENCE_PROJECTION_V2=true', () => {
-    expect(isProjectionV2Enabled({})).toBe(false);
-    expect(mayWriteInboxProjections({})).toBe(false);
-    expect(isProjectionV2Enabled({ CARE_INTELLIGENCE_PROJECTION_V2: 'true' })).toBe(true);
-    expect(mayWriteInboxProjections({ CARE_INTELLIGENCE_PROJECTION_V2: 'true' })).toBe(true);
+  it('projects by default and stops only when CARE_INTELLIGENCE_DISABLE_INBOX_PROJECTION=true', () => {
+    expect(isInboxProjectionDisabled({})).toBe(false);
+    expect(mayWriteInboxProjections({})).toBe(true);
+    expect(mayWriteInboxProjections({ CARE_INTELLIGENCE_DISABLE_INBOX_PROJECTION: 'true' })).toBe(false);
+    expect(mayWriteInboxProjections({ CARE_INTELLIGENCE_DISABLE_INBOX_PROJECTION: '1' })).toBe(false);
   });
 });
