@@ -25,6 +25,8 @@ const {
 } = require('./lib/babysit_pr_reviews_lib');
 const {
   buildReviewThreadsResponse,
+  checkRollupFromRest,
+  collectPages,
   isCcrGraphqlRefusal,
 } = require('./lib/babysit_rest_snapshot_lib');
 const { assessCursorReviewStatus } = require('./lib/pr_review_request_lib');
@@ -214,17 +216,20 @@ function maybeRecoverSecondaryActuator(report, pr, { dispatched }) {
   if (report.secondary.reason === 'review_round_budget_exhausted') return notDispatched;
   if (report.secondaryGate?.exitCode !== 4 && report.secondaryGate?.exitCode !== 5) return notDispatched;
   try {
-    const snapshot = ghJson([
-      'pr', 'view', String(pr.number), '--repo', `${pr.owner}/${pr.repo}`,
-      '--json', 'headRefOid,statusCheckRollup',
-    ]);
-    const statusPayload = ghJson([
-      'api', `repos/${pr.owner}/${pr.repo}/commits/${snapshot.headRefOid}/status`,
-    ]);
-    snapshot.statusCheckRollup = mergeCommitStatusesIntoRollup(
-      snapshot.statusCheckRollup,
-      statusPayload.statuses,
-    );
+    // REST only: `gh pr view` is GraphQL, which Claude Code sessions refuse, and a refusal here silently skipped the dispatch.
+    const api = (apiPath) => ghJson(['api', apiPath]);
+    const repoPath = `${pr.owner}/${pr.repo}`;
+    const pull = api(`repos/${repoPath}/pulls/${pr.number}`);
+    const sha = pull.head.sha;
+    const checkRuns = collectPages(api, `repos/${repoPath}/commits/${sha}/check-runs`, 'check_runs');
+    const statusPayload = api(`repos/${repoPath}/commits/${sha}/status`);
+    const snapshot = {
+      headRefOid: sha,
+      statusCheckRollup: mergeCommitStatusesIntoRollup(
+        checkRollupFromRest({ checkRuns }),
+        statusPayload.statuses,
+      ),
+    };
     if (!isSecondaryReviewHeadReady(snapshot, report.secondary.requestedSha)) return notDispatched;
   } catch (error) {
     console.error(`secondary review CI check failed: ${error.message}`);
