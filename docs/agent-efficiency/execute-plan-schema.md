@@ -366,19 +366,18 @@ differ); non-finite numbers fail closed. A ratchet violation is `forbidden`, not
 expansion.
 
 **Never in a plan:** paths matched by `agent-safety-lib.js` — auth, billing, secrets,
-migrations, infra, `server/config/security.js` — are rejected before any scope or exception
-glob is consulted, so no plan can authorise them.
+migrations, infra, `server/config/security.js` — unless the phase needs them. They need no owner review
+(CI-GATE-D-023): the scope check classifies them by the plan's own globs and lists them as advisory.
 
 **Infrastructure failures:** when the scope runner cannot load the plan control state or complete
 the check (missing status comment, snapshot load error, wrapper catch), it publishes `failure` with
 title **`error`**, not `drift`. The driver republishes once per head per epoch; a persistent `error`
 → STOP `check-missing`. Own-plan tampering and evaluation `drift` are unchanged.
 
-**Forbidden (sensitive) paths:** `forbidden` fails the PR scope check but does **not** STOP the plan.
-The driver waits (`scope-ack`) until an owner listed in `.github/execute-plan.config.json` submits an
-**APPROVING** pull request review on the PR head (`review.commit_id === head.sha`). The first time a
-given PR head needs that review, the driver posts **one** comment on the control issue (tracked in the
-status JSON field `scope_ack_notify`; no `needs-owner` label). Phase PRs may treat ≤10 harmless
+**`forbidden`** means the phase's own `forbidden_paths` matched. It fails the PR scope check without stopping
+the plan: the driver launches agent `fix-scope`. Sensitive paths inside the phase scope pass and are listed
+under `Sensitive paths (advisory, no owner review required)`. Sensitive paths outside it are `unclassified`.
+An owner **APPROVING** review on the head is optional and still clears `forbidden` files. Phase PRs may treat ≤10 harmless
 `unclassified` files as **advisory** (green `ok`, files listed under `Unclassified (advisory)` in the
 job summary) when no other violations apply. When an owner review clears `forbidden` files, the check
 is green but the job summary lists them under **`Forbidden — owner-approved (review #…)`** for audit.

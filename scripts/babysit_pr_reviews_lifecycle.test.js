@@ -50,21 +50,21 @@ test('gate exit 7 when eligible agent PR has no primary lifecycle marker', () =>
   assert.equal(resolveBabysitWaitExit(report), EXIT_PRIMARY_LIFECYCLE);
 });
 
-test('gate exit 7 when configuration blocked (missing Cursor key)', () => {
+test('gate exit 7 when configuration blocked (missing owner Copilot token)', () => {
   const comment = {
     id: 1,
     user: { login: 'github-actions[bot]' },
-    body: buildStateCommentBody({ state: STATES.UNAVAILABLE, reason: 'missing_cursor_api_key' }),
+    body: buildStateCommentBody({ state: STATES.UNAVAILABLE, reason: 'missing_owner_copilot_token' }),
   };
   const report = gateReport({ issueComments: [comment] });
   assert.equal(resolveBabysitGateExit(report), EXIT_PRIMARY_LIFECYCLE);
 });
 
-test('gate exit 7 when Cursor launch failed is not a confirmed exception', () => {
+test('gate exit 7 when a failed Copilot request is not a confirmed exception', () => {
   const comment = {
     id: 1,
     user: { login: 'github-actions[bot]' },
-    body: buildStateCommentBody({ state: STATES.UNAVAILABLE, reason: 'cursor_launch_failed' }),
+    body: buildStateCommentBody({ state: STATES.UNAVAILABLE, reason: 'copilot_request_failed' }),
   };
   const report = gateReport({ issueComments: [comment] });
   assert.equal(report.primaryLifecycle.mergeAllowed, false);

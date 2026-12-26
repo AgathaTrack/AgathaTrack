@@ -190,7 +190,7 @@ method `merge` (scope is always green for sync PRs). S2 `release.pr == null` and
    alone is present. Workers may add only this label when reporting an unblockable failure (contracts §3.6).
 2. `draft` → the draft action (agent, L-rules), unless rule 1b applies. Phase `implement` when
    `merged_into_integration` → `wait(phase-merged)` (no launch; #2259).
-3. Scope check `reason ∈ {drift, protected, forbidden}` → STOP `drift`.
+3. Scope check `reason ∈ {drift, protected}` → STOP `drift`.
 3b. Scope check `failure` with reason `plan-stopped` (left by an earlier `enforce-stop`; the plan is
    running, D1) → head already in `status.dispatched.scope_republish` after the epoch ? STOP
    `scope-stale` : driver `republish-scope`.
@@ -203,7 +203,7 @@ method `merge` (scope is always green for sync PRs). S2 `release.pr == null` and
    (`status.ci_stuck_track`, recorded when the driver launches `fix-ci` / `fix-scope`), STOP `ci-stuck`
    before counting `failed_attempts_since_epoch`. Entries before the epoch are ignored (same window as launch
    budgets). Otherwise: attempts ≥ `ci_per_phase` → STOP `ci-budget`; else, when the only failing check is
-   `execute-plan-scope` with reason `unclassified`/`companion-cap`/`too-many-files` → agent
+   `execute-plan-scope` with reason `forbidden`/`unclassified`/`companion-cap`/`too-many-files` → agent
    `fix-scope`; else agent `fix-ci` (L-rules). The `ci-budget` STOP for a fixable scope failure carries the side-PR hint in its detail.
 5. `unresolved_threads` non-empty → agent `triage-review` (L-rules).
 6. `mergeable_state == "dirty"` → release PR: driver `open-sync-pr`; other PRs: agent
@@ -323,6 +323,7 @@ WP5 writes U):
 | `p-worker-tick-no-launch.json` | L3 | agent `implement`, launch false |
 | `p-ready-arm-auto-merge.json` | PR-ladder 9 | `phase:ready` / driver `arm-auto-merge` |
 | `p-ready-red-fix-ci.json` | PR-ladder 4 | `phase:ready` / agent `fix-ci` |
+| `p-scope-forbidden-fix-scope.json` | PR-ladder 4 | agent `fix-scope` |
 | `p-scope-unclassified-fix-scope.json` | PR-ladder 4 | agent `fix-scope` |
 | `p-scope-drift-stop.json` | PR-ladder 3 | stop `drift` |
 | `p-ci-budget-stop.json` | PR-ladder 4 | stop `ci-budget` |

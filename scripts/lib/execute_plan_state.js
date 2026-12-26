@@ -17,8 +17,9 @@ const MISSING_CHECK_MS = 15 * 60 * 1000;
 const MISSING_CHECK_HARD_MS = 2 * 60 * 60 * 1000;
 const SCOPE_CHECK = 'execute-plan-scope';
 const SCOPE_STOP = new Set(['drift', 'protected']);
-const SCOPE_FIXABLE = new Set(['unclassified', 'companion-cap', 'too-many-files']);
+const SCOPE_FIXABLE = new Set(['forbidden', 'unclassified', 'companion-cap', 'too-many-files']);
 const SCOPE_CAUSE = {
+  forbidden: 'the phase touches files its plan forbids',
   unclassified: 'the phase touches files outside its scope',
   'companion-cap': 'the phase exceeds its companion-file allowance',
   'too-many-files': 'the diff is too large for the scope check to list',
@@ -237,9 +238,6 @@ function prLadder(pr, rawCtx) {
   if (scope && scope.conclusion === 'failure' && scope.reason === 'error') {
     if (republished) return stop('check-missing', `execute-plan-scope error persists on PR #${pr.number} after a republish`);
     return finish(ctx, { ...base, action: driver('republish-scope', { pr: pr.number, head_sha: pr.head_sha }), looked });
-  }
-  if (scope && scope.conclusion === 'failure' && scope.reason === 'forbidden') {
-    return finish(ctx, { ...base, action: wait('scope-ack', { pr: pr.number, head_sha: pr.head_sha }), looked });
   }
   // PR-ladder 4
   const failing = checks.filter((c) => classifyRequiredCheck(c) === 'failure');

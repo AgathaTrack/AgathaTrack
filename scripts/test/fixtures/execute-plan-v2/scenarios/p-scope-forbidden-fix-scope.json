@@ -1,6 +1,6 @@
 {
-  "name": "scope forbidden without owner ack → wait scope-ack (no STOP)",
-  "rule": "PR-ladder 3e",
+  "name": "scope forbidden → fix-scope (no owner wait)",
+  "rule": "PR-ladder 4",
   "snapshot_patch": {},
   "observations_patch": {
     "phases": [
@@ -40,11 +40,10 @@
     "lease": null
   },
   "expected": {
-    "launch": false,
+    "launch": true,
     "stop": null,
     "state": "phase:ready",
-    "actor": "driver",
-    "kind": "wait",
-    "reason": "scope-ack"
+    "actor": "agent",
+    "kind": "fix-scope"
   }
 }

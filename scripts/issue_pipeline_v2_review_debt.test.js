@@ -82,7 +82,7 @@ test('copilot request: falls back to the PR updated_at when the request event is
   assert.equal(await copilotRequestSince({ owner: 'o', repo: 'r', prNumber: 7, token: 't', restFn }), Date.parse(T2));
 });
 
-test('copilot request: superseded Cursor fallback is not pending Copilot debt', async () => {
+test('copilot request: a request the runner gave up on is not pending Copilot debt', async () => {
   const timeline = [
     { event: 'review_requested', requested_reviewer: { login: 'Copilot' }, created_at: T1 },
   ];
@@ -90,7 +90,7 @@ test('copilot request: superseded Cursor fallback is not pending Copilot debt', 
   const restFn = async (_m, path) => {
     if (path.includes('/issues/7/comments') && !path.includes('/timeline')) {
       commentsCall = true;
-      return [markerComment({ state: STATES.CURSOR_LAUNCHED, launched_at: T2 })];
+      return [markerComment({ state: STATES.UNAVAILABLE, reason: 'primary_providers_unavailable' })];
     }
     if (path.includes('/timeline')) return timeline;
     if (path.includes('/comments') || path.includes('/reviews')) return [];

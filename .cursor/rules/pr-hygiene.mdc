@@ -17,6 +17,7 @@ Only after this review passes: commit, push, create/update the PR.
 
 ## Automatic review (Copilot-first)
 
+- **Only Copilot and Codex are needed** on any PR. Never request or wait for another reviewer (autonomous-pr-policy §Automatic reviews).
 - **Primary:** GitHub **Copilot** PR review when enabled — triage when threads exist.
 - **Resolve all review conversations:** every babysit-family skill must triage, reply on, and **resolve** every unresolved review thread before merge (autonomous-pr-policy §Babysit skill family · §Automatic reviews).
 - **Wait / gate:** `node scripts/babysit_pr_reviews.js wait --pr <url>` after each push; `node scripts/babysit_pr_reviews.js gate --pr <url>` exit `0` (or allowed `3`) immediately before merge — never merge on CI green alone.

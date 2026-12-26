@@ -27,7 +27,6 @@ const WORKFLOW_BASENAMES = [
   'pipeline-claude-run.yml',
   'pr-review-request.yml',
   'secondary-review-request.yml',
-  'secondary-review-claude.yml',
   'secondary-review-waiver.yml',
   'wp11-owner-probe.yml',
 ];

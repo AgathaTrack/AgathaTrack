@@ -134,14 +134,14 @@ test('non-plan PR forbidden path → failure in enforce mode', async () => {
   }
 });
 
-test('non-plan PR forbidden path → success forbidden-advisory in report-only mode', async () => {
+test('non-plan PR forbidden path → success forbidden-advisory in report-only mode, the default', async () => {
   const prev = process.env.FORBIDDEN_GATE_MODE;
-  process.env.FORBIDDEN_GATE_MODE = 'report-only';
+  delete process.env.FORBIDDEN_GATE_MODE;
   try {
     const { client } = setup({ files: ['db/migrations/099_x.sql'] });
     const res = await runScopeCheck(client, { ...phasePr, headRef: 'copilot/fix-1', baseRef: 'main' });
     assert.deepEqual([res.conclusion, res.title], ['success', 'forbidden-advisory']);
-    assert.match(res.summary, /would block/);
+    assert.match(res.summary, /no owner review required/);
   } finally {
     if (prev === undefined) delete process.env.FORBIDDEN_GATE_MODE;
     else process.env.FORBIDDEN_GATE_MODE = prev;

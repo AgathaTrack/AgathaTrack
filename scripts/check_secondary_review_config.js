@@ -16,8 +16,8 @@ function assert(condition, message) {
 try {
   assert(COMMITTED_MODE === 'main-only', 'committed mode must be main-only after activation');
   assert(CONFIG.failOpen === false, 'failOpen must remain false');
-  assert(CONFIG.claude.model === 'claude-sonnet-5-5', 'claude model must stay pinned to sonnet');
-  assert(!/fast|opus|fable/i.test(CONFIG.claude.model), 'forbidden claude model family');
+  assert(CONFIG.preferredProvider === 'codex', 'Codex is the only secondary review provider');
+  assert(CONFIG.fallbackProvider === undefined, 'no fallback reviewer (SECONDARY-CODE-REVIEW-D-026)');
   assert(resolveEffectiveMode({ SECONDARY_REVIEW_MODE: 'off' }) === 'off');
   assert(resolveEffectiveMode({}) === COMMITTED_MODE);
   assert(resolveEffectiveMode({ SECONDARY_REVIEW_MODE: 'main-only' }) === 'main-only');

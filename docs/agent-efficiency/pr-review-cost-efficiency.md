@@ -69,7 +69,7 @@ When Copilot is unavailable or posts no threads: proceed after self-review + CI 
 
 ---
 
-## Agent-authored PRs (Copilot request + Cursor fallback)
+## Agent-authored PRs (Copilot request)
 
 The `copilot_code_review` ruleset requests Copilot **as the PR author**. Only the owner's personal account has a
 Copilot licence, so PRs opened by `pawpet-bot` / `pawpet-claude` never get the automatic review. The org does not
@@ -80,17 +80,14 @@ buy a second licence.
 | Step | Behaviour |
 |------|-----------|
 | Trigger | `pull-request-relay.yml` on `pull_request` (`opened` / `ready_for_review` / `reopened` / `synchronize`, and `edited` when the base branch changed → `main`, same-repo, non-draft, author `pawpet-bot` or `pawpet-claude`) re-dispatches `workflow_dispatch` on `main` (`pr-review-request.yml`); the handler re-fetches the PR via API. The review-request relay is **exempt** from the moved-head skip (recovery beats superseded `opened` events, #3032). `babysit_pr_reviews.js gate` / `wait` may dispatch the same workflow once when the primary lifecycle is missing on an eligible PR. PR workflow YAML is never checked out on the relay path. |
-| 1. Request Copilot | With `OWNER_COPILOT_REQUEST_TOKEN` (owner fine-grained PAT, Pull requests: read and write). A Copilot request the ruleset already made (as the unlicensed author) is withdrawn and replaced, so Copilot reviews on the owner's licence. No owner token → straight to step 3. |
+| 1. Request Copilot | With `OWNER_COPILOT_REQUEST_TOKEN` (owner fine-grained PAT, Pull requests: read and write). A Copilot request the ruleset already made (as the unlicensed author) is withdrawn and replaced, so Copilot reviews on the owner's licence. No owner token, or a refused request → `unavailable` with a configuration reason, which blocks merge (exit `7`) and is retried on the next run. |
 | 2. Wait | Up to 8 min for `copilot_work_started` (issue events) or a Copilot review. The last check runs after the deadline: a PR closed or a Copilot start in the final interval stops the run. |
-| 3. Fallback | Withdraw the Copilot request and launch a **review-only** Cursor agent (`composer-2.5`, bot identity) from the PR head with `workOnCurrentBranch: false`, so any stray change lands on a new agent branch, not the PR. It posts one `COMMENT` review with inline findings marked `<!-- cursor-pr-review -->`, and must not edit, push, approve or request changes (prompt rule; the bot token itself can push). |
-| State | One `github-actions[bot]` comment with a `<!-- pr-review-request: … -->` marker (`requested` → `copilot` / `cursor-launch-intent` / `cursor-launched` / `unavailable`). Per PR, not per head SHA: no cancel-and-re-request while `requested`; `cursor-launch-intent` is written before the Cursor API call for idempotent recovery. On restart, `cursor-launch-intent` reconciliation treats a Cursor run in `CREATING`, `RUNNING`, or `FINISHED` as launched (writes `cursor-launched` with recorded ids); `FINISHED` only confirms the agent ran — `assessCursorReviewStatus` still gates merge on a marked review after `launched_at`. `cursor-launched` records `launched_at`, `reviewer_login`, and agent ids when known. Configuration failures (`missing_cursor_api_key`, `cursor_launch_unknown_outcome`) block merge (babysit exit `7`); confirmed provider unavailability uses the exception path (exit `3`). Markers from other authors are ignored. |
+| 3. Not started | Withdraw the Copilot request and record `unavailable` (`primary_providers_unavailable`). No other reviewer is launched. |
+| State | One `github-actions[bot]` comment with a `<!-- pr-review-request: … -->` marker (`requested` → `copilot` / `unavailable`). Per PR, not per head SHA: no cancel-and-re-request while `requested`. Configuration failures (`missing_owner_copilot_token`, `copilot_request_failed`) block merge (babysit exit `7`); `primary_providers_unavailable` uses the exception path (exit `3`). Markers from other authors are ignored. Old `cursor-launch-intent` / `cursor-launched` markers: a Cursor review that already finished still counts, otherwise Copilot is requested again. |
 
-Babysit: `babysit_pr_reviews.js` reports the fallback as `reviewers.cursor`, waits for it (up to
-`--fallback-timeout-min`, default 25) and labels its threads `cursor`. Only marked reviews by `reviewer_login`
-submitted after `launched_at` count, so a quoted marker never completes the fallback. Once the marker is
-`cursor-launched` or `unavailable`, a leftover Copilot request counts as superseded, not pending. `unavailable`
-(no Cursor key, launch failed) sets `cursorUnavailable` → `wait` / `gate` exit `3` (§Copilot unavailable). Cursor
-threads are triaged like Copilot threads. Repository variable `PR_REVIEW_FALLBACK` defaults to `on`; set it to `off`
+Babysit: `babysit_pr_reviews.js` waits for the open request (up to `--fallback-timeout-min`, default 25). Once the
+marker is `unavailable`, a leftover Copilot request counts as superseded, not pending → `wait` / `gate` exit `3`
+(§Copilot unavailable). Repository variable `PR_REVIEW_FALLBACK` defaults to `on`; set it to `off`
 to disable the workflow. Human-authored PRs keep the ruleset path.
 
 ---
@@ -269,10 +266,13 @@ Copilot credits and Actions minutes are separate meters. Levers: batch pushes, i
 | AEC-D-015 | Copilot quiescence: for 3 min after the latest submitted Copilot review, `babysit_pr_reviews.js gate` exit `6` blocks merge while triage remains allowed; distinct from exit `3` (unavailable) and polled by `universal_babysit.sh` at merge time (#2017 race) | Live |
 | AEC-D-017 | Pre-UAT E2E (`pre-uat-e2e.yml`) uses `cancel-in-progress: false`: one running plus one pending run, the pending run tests `origin/main` HEAD when it starts, so a merge burst ends on a green run for the latest head (Fred, 2026-12-15). A superseded run stays red and is not promoted. Promotion manifest records `covered_pr_numbers` since the previous green Pre-UAT head. Supersedes the cancel part of AEC-D-002 | Live |
 | AEC-D-016 | The post-launch GET guard is Composer-fast billing specific. A launch that explicitly requests a non-Composer model (`cursor-b` `grok-4.7-medium`) skips the GET poll and logs `cursor_launch_model_verify_skipped`: the Cursor GET responses expose no model fields, so the check could never succeed and every `cursor-b` acceptance launch failed (`#3021` 2026-12-15, `#2887` 2026-12-10, none successful since 2026-11-29). The explicit `*-fast` id ban and the POST-response fast refusal still apply to every model; Composer launches keep the full poll and pin fallback (AEC-D-008..012) | Live |
+| AEC-D-018 | Copilot and Codex are the only reviewers any PR needs (owner request, 2026-12-26). Removed: owner approval for sensitive paths (CI-GATE-D-023), `CODEOWNERS`, the Cursor fallback for Copilot, and the Claude fallback for Codex (SECONDARY-CODE-REVIEW-D-026). Supersedes the owner-ack part of AEC-D-013 | Live |
 
 ---
 
 ## Copilot unavailable
+
+No other reviewer stands in for Copilot. Where the Codex review is required it stays required.
 
 1. Do not request Copilot reviewer without credits.
 2. Self-review + applicable CI + `./scripts/pre-push-changed.sh` on the head SHA before merge to `main`; release or tooling PRs also `ci-full` and `./scripts/pre-push.sh`.

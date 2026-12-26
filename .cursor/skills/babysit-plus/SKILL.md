@@ -128,7 +128,7 @@ Applies to `/babysit`, `/babysit-plus` and `/babysit-uat`. **Copilot** is the pr
    ```bash
    node scripts/babysit_pr_reviews.js wait --pr <url>
    ```
-   Returns once no Copilot or Cursor-fallback review is in progress (a PR younger than 3 min counts as awaiting Copilot; agent-authored PRs: pr-review-cost-efficiency §Agent-authored PRs). The JSON `threads` array lists **every unresolved thread** from Copilot, the Cursor fallback and humans. Never declare “no automated review” while `reviewers.copilot.state` or `reviewers.cursor.state` is `pending` or `threads` is non-empty. A script error is never “no threads” — fix it and re-run.
+   Returns once no Copilot review or request is in progress (a PR younger than 3 min counts as awaiting Copilot; agent-authored PRs: pr-review-cost-efficiency §Agent-authored PRs). The JSON `threads` array lists **every unresolved thread** whoever wrote it. Never declare “no automated review” while `reviewers.copilot.state` or `reviewers.cursor.state` is `pending` or `threads` is non-empty. A script error is never “no threads” — fix it and re-run.
 4. **Copilot unavailable:** `wait` exits `3` (Copilot still pending after 15 min) → comment `Copilot review did not finish within 15 min; proceeding on triage + CI + pre-push.` once and continue — do **not** halt. Copilot absent (never requested) → proceed.
 5. **Autofix:** Off — babysit+ owns fixes; do not re-run adversarial review in agent turns (slim babysit).
 
