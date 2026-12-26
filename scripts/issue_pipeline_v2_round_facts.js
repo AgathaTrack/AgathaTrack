@@ -21,7 +21,7 @@ const { agentLogins } = require('./issue_pipeline_v2_config');
  *   - an edit closes the round: the assignee is the run that produced `edit.hash`, and it posts no
  *     verdict for that version. The round's attempt is `red` with `hashOut` set, which decideRound
  *     reads as "closed by an edit";
- *   - a `down` with the body still on the same hash holds the round (`red`, no `hashOut`);
+ *   - a `down` with the body still on the same hash closes the round (`red`, no `hashOut`);
  *   - an `up` on the request's own hash is `green`;
  *   - a body hash that no attempt produced was written by a human (no author recorded).
  *
@@ -31,17 +31,19 @@ const { agentLogins } = require('./issue_pipeline_v2_config');
 /**
  * @param {object} input
  * @param {{author: string|null, hash: string|null}|null} input.spec   the spec pass; author null = human
- * @param {Array<{hash: string, assigned: string|null, history: string[], at: number, edit: {hash: string, at: number}|null}>} input.requests
- *        review requests, oldest first; `assigned` and `history` are agent ids; `edit` is the assignee's edit in this round
+ * @param {Array<{hash: string, assigned: string|null, history: string[], at: number, createdAt?: number, edit: {hash: string, at: number}|null}>} input.requests
+ *        review requests, oldest first; `assigned` and `history` are agent ids; `createdAt` is the comment's creation time; `edit` is the assignee's edit in this round
  * @param {Array<{agentId: string, value: string, hash: string, nonce: string, at: number}>} input.verdicts
  *        verified review verdicts on request hashes (value 'up' | 'down')
  * @param {Array<{agentId: string, nonce: string|null, at: number}>} input.launches
  *        doorbell launches for the In analysis stage
+ * @param {Array<{agentId: string, at: number}>} [input.launchFailures]
+ *        doorbell ring failures (`v2:launch-failed`) for the In analysis stage
  * @param {number|null} [input.releasedAt] newest `v2:release`: when it is newer than the last request,
  *        that round's earlier silent attempts no longer count, so it gets one more attempt (a retry)
  * @returns {Array<object>} rounds for `decideRound`, oldest first
  */
-function deriveRoundRecords({ spec, requests = [], verdicts = [], launches = [], releasedAt = null }) {
+function deriveRoundRecords({ spec, requests = [], verdicts = [], launches = [], launchFailures = [], releasedAt = null }) {
   const rounds = [];
   if (spec && spec.hash) {
     rounds.push({
@@ -58,17 +60,24 @@ function deriveRoundRecords({ spec, requests = [], verdicts = [], launches = [],
     const tier = reviewIndex <= 3 ? 'a' : 'b';
     const next = requests[i + 1];
     const attempts = [];
+    // Launch records of this round: from the request's creation (a reassignment edits it) to the next request.
+    const opened = request.createdAt ?? request.at;
+    const closed = next ? next.createdAt ?? next.at : Infinity;
+    const inRound = (record) => record.at >= opened && record.at < closed;
+    const started = launches.filter(inRound);
+    const failed = launchFailures.filter(inRound).sort((a, b) => a.at - b.at);
 
     // Attempts that went silent before the current one are in the request's history. A release after
     // the last request (a human retry) drops them, so the round can be tried again.
     const released = !next && releasedAt != null && releasedAt > request.at;
     for (const id of released ? [] : request.history || []) {
-      attempts.push({ type: id, nonce: null, startedAt: request.at, result: 'silent', hashOut: null });
+      const neverStarted = failed.some((f) => f.agentId === id) && !started.some((l) => l.agentId === id);
+      attempts.push({ type: id, nonce: null, startedAt: request.at, result: neverStarted ? 'launch-failed' : 'silent', hashOut: null });
     }
 
     if (request.assigned) {
-      const launch = launches
-        .filter((l) => l.agentId === request.assigned && l.at >= request.at)
+      const launch = started
+        .filter((l) => l.agentId === request.assigned)
         .sort((a, b) => b.at - a.at)[0];
       const attempt = {
         type: request.assigned,
@@ -84,18 +93,24 @@ function deriveRoundRecords({ spec, requests = [], verdicts = [], launches = [],
       } else {
         // Only a signed verdict on this request's own hash, from the assignee, counts.
         const verdict = verdicts
-          .filter((v) => v.agentId === request.assigned && v.at >= request.at && v.hash === request.hash)
+          .filter((v) => v.agentId === request.assigned && v.hash === request.hash && inRound(v))
           .sort((a, b) => a.at - b.at)[0];
         // The nonce comes only from a verdict. Before one, the launch record is not used: the nonce is
         // the run's identity and is not published until the run votes.
         attempt.nonce = verdict?.nonce ?? null;
         if (verdict?.value === 'up') attempt.result = 'green';
         else if (verdict?.value === 'down') attempt.result = 'red';
+        else {
+          const lastFailed = failed.filter((f) => f.agentId === request.assigned).at(-1);
+          const lastStarted = Math.max(-Infinity, ...started.filter((l) => l.agentId === request.assigned).map((l) => l.at));
+          if (lastFailed && lastFailed.at >= lastStarted) attempt.result = 'launch-failed';
+        }
       }
       attempts.push(attempt);
     }
 
-    rounds.push({ tier, kind: 'review', hashIn: request.hash, attempts });
+    const counted = failed.filter((f) => releasedAt == null || f.at > releasedAt).map((f) => ({ type: f.agentId, at: f.at }));
+    rounds.push({ tier, kind: 'review', hashIn: request.hash, attempts, launchFailures: counted });
   });
 
   return rounds;
