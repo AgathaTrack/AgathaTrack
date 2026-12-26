@@ -59,6 +59,39 @@ function refsIssueNumbers(pr) {
   return out;
 }
 
+/**
+ * Issue numbers a PR closes with a closing keyword (`Closes #n`, `Fixes #n`, `Resolves #n`). AGENTS.md
+ * requires `Refs #n` on delivery PRs, so a closing keyword is a second delivery claiming the issue.
+ */
+function closingKeywordIssueNumbers(pr) {
+  const out = new Set();
+  const texts = [pr.body, pr.title].filter(Boolean);
+  const pattern = /\b(?:fixes|closes|resolves)\s+#(\d+)\b/gi;
+  for (const text of texts) {
+    pattern.lastIndex = 0;
+    let match;
+    while ((match = pattern.exec(String(text))) !== null) {
+      const number = Number(match[1]);
+      if (Number.isInteger(number) && number > 0) {
+        out.add(number);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Throws when `gh pr list` may have returned a truncated page. A truncated list hides open PRs from the
+ * guard, so the guard must refuse rather than pass (fail closed).
+ */
+function assertOpenPrListComplete(openPrs, limit) {
+  if (Array.isArray(openPrs) && openPrs.length >= limit) {
+    throw new Error(
+      `open PR list returned ${openPrs.length} entries (limit ${limit}); the duplicate guard cannot see all open PRs. Re-run with --json-prs or after closing stale PRs.`,
+    );
+  }
+}
+
 /** Issue number embedded in a branch name (e.g. `cursor/issue-NNNN-slug`). */
 function issueInBranchName(branch, taskId) {
   if (!Number.isInteger(taskId) || taskId < 1) {
@@ -128,7 +161,24 @@ function evaluateDuplicateOpenPr({
     const sameBase = prBase === normalizedBase;
     const sharesTask = prSharesTaskId(pr, taskId);
     const refsOverlap = prRefsOverlap(pr, taskId);
-    const similarity = jaccardSimilarity(titleTokens, normalizeTitleTokens(pr.title));
+    const closesTask = closingKeywordIssueNumbers(pr).has(taskId);
+    const prTokens = normalizeTitleTokens(pr.title);
+    // Two titles with no words left after stop-word removal are not similar (Jaccard of two empty sets is 1).
+    const similarity = titleTokens.length && prTokens.length ? jaccardSimilarity(titleTokens, prTokens) : 0;
+
+    if (sameBase && closesTask) {
+      if (force) {
+        continue;
+      }
+      return {
+        exitCode: 2,
+        level: 'block',
+        messages: [
+          `duplicate open PR #${pr.number} into ${normalizedBase} closes task #${taskId} with a closing keyword (head ${prHead}); delivery PRs use Refs.`,
+        ],
+        match: { pr, reason: 'closing-keyword-same-base' },
+      };
+    }
 
     if (sameBase && sharesTask) {
       if (force) {
@@ -166,7 +216,12 @@ function evaluateDuplicateOpenPr({
       continue;
     }
 
-    if (!sameBase && sharesTask) {
+    if (!sameBase && closesTask) {
+      warnTaskDifferentBase = true;
+      messages.push(
+        `warn: open PR #${pr.number} closes task #${taskId} into ${prBase} (different base than ${normalizedBase}; allowed for light-plan release).`,
+      );
+    } else if (!sameBase && sharesTask) {
       warnTaskDifferentBase = true;
       messages.push(
         `warn: open PR #${pr.number} shares task id #${taskId} into ${prBase} (different base than ${normalizedBase}; allowed for light-plan release).`,
@@ -196,6 +251,8 @@ module.exports = {
   leadingIssueInTitle,
   prSharesTaskId,
   prRefsOverlap,
+  closingKeywordIssueNumbers,
+  assertOpenPrListComplete,
   linksIssue,
   evaluateDuplicateOpenPr,
 };
