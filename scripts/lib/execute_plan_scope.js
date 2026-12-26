@@ -212,14 +212,15 @@ function ownPlanFiles(snapshot) {
 
 /**
  * Rules 3a–3h for one file, before the companion cap and the own-plan-file verification.
+ * `gateMode` 'report-only' classifies a sensitive path like any other file, so the plan's own rules still apply.
  * @returns {{ file, verdict: 'own-plan-file'|'protected'|'forbidden'|'allowed'|'exception:tests'|'exception:docs'|'companion'|'unclassified' }}
  */
-function classifyPath(file, { snapshot, category, phaseId }) {
+function classifyPath(file, { snapshot, category, phaseId, gateMode = 'enforce' }) {
   const verdict = (v) => ({ file, verdict: v });
   if (ownPlanFiles(snapshot).includes(file)) return verdict('own-plan-file');
   if (matchesAny(file, PROTECTED_PATHS)) return verdict('protected');
   const phases = scopePhases(snapshot, category, phaseId);
-  if (isForbiddenPath(file)) {
+  if (gateMode === 'enforce' && isForbiddenPath(file)) {
     for (const p of phases) {
       const sensitive = p.approved_sensitive_paths || [];
       if (!sensitive.length || !matchesAny(file, sensitive)) continue;
@@ -273,10 +274,12 @@ function isAdvisoryUnclassifiedFile(file) {
 }
 
 /**
- * @param {{ files: string[], snapshot, category, phaseId, ownPlanFilesVerified: boolean, stopped: { stopped: boolean, reason: string|null }, unchangedOnMain, scopeAckReview?: object|null }} args
- * @returns {{ conclusion: 'success'|'failure', title: string, violations: {file:string, reason:string}[], companionsUsed: string[], advisoryUnclassified?: string[], ownerApprovedForbidden?: string[], scopeAckReviewId?: number }}
+ * @param {{ files: string[], snapshot, category, phaseId, ownPlanFilesVerified: boolean, stopped: { stopped: boolean, reason: string|null }, unchangedOnMain, scopeAckReview?: object|null, gateMode?: 'report-only'|'enforce' }} args
+ * @returns {{ conclusion: 'success'|'failure', title: string, violations: {file:string, reason:string}[], companionsUsed: string[], advisorySensitive?: string[], advisoryUnclassified?: string[], ownerApprovedForbidden?: string[], scopeAckReviewId?: number }}
  */
-function evaluateDiff({ files, snapshot, category, phaseId, ownPlanFilesVerified, stopped, unchangedOnMain, scopeAckReview }) {
+function evaluateDiff({
+  files, snapshot, category, phaseId, ownPlanFilesVerified, stopped, unchangedOnMain, scopeAckReview, gateMode = 'enforce',
+}) {
   if (stopped && stopped.stopped && category !== 'sync-resolve' && category !== 'remedial' && category !== 'support') {
     return { conclusion: 'failure', title: 'plan-stopped', violations: [], companionsUsed: [] };
   }
@@ -292,6 +295,8 @@ function evaluateDiff({ files, snapshot, category, phaseId, ownPlanFilesVerified
   const companionsUsed = [];
   const ownerApprovedForbidden = [];
   const scopeAckActive = Boolean(scopeAckReview);
+  // An owner review stays optional: when given, it still clears sensitive paths outside the phase scope.
+  const pathMode = scopeAckActive ? 'enforce' : gateMode;
 
   if (category === 'release') {
     for (const file of files || []) {
@@ -312,7 +317,7 @@ function evaluateDiff({ files, snapshot, category, phaseId, ownPlanFilesVerified
 
   for (const file of files || []) {
     if (skip.has(file)) continue;
-    const { verdict } = classifyPath(file, { snapshot, category, phaseId });
+    const { verdict } = classifyPath(file, { snapshot, category, phaseId, gateMode: pathMode });
     if (verdict === 'own-plan-file') {
       if (!(category === 'release' && ownPlanFilesVerified === true)) {
         violations.push({ file, reason: 'drift' });
@@ -329,6 +334,10 @@ function evaluateDiff({ files, snapshot, category, phaseId, ownPlanFilesVerified
     }
   }
 
+  const advisorySensitive = pathMode === 'enforce'
+    ? []
+    : (files || []).filter((file) => !skip.has(file) && isForbiddenPath(file));
+
   let advisoryUnclassified = [];
   if (category === 'phase' && violations.length > 0 && violations.every((v) => v.reason === 'unclassified')) {
     const filesU = violations.map((v) => v.file);
@@ -343,6 +352,7 @@ function evaluateDiff({ files, snapshot, category, phaseId, ownPlanFilesVerified
     title: titleFor(violations),
     violations,
     companionsUsed,
+    ...(advisorySensitive.length ? { advisorySensitive } : {}),
     ...(advisoryUnclassified.length ? { advisoryUnclassified } : {}),
     ...(ownerApprovedForbidden.length ? {
       ownerApprovedForbidden,

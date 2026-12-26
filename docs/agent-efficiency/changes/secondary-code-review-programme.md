@@ -13,7 +13,7 @@ related_prs: [2999, 3000]
 
 # Secondary code review programme
 
-Independent secondary review for Babysit+ family merge paths: **Codex preferred, Claude fallback**. Pre-activation rollout kept `COMMITTED_MODE=off` (#3121); activation to `main-only` is #3142.
+Independent secondary review for Babysit+ family merge paths: **Codex only** (the Claude fallback described below was removed, SECONDARY-CODE-REVIEW-D-026). Pre-activation rollout kept `COMMITTED_MODE=off` (#3121); activation to `main-only` is #3142.
 
 **Phases:** one PR each (atomic-pr-policy). **Enforcement:** tooling-level (`babysit_pr_reviews.js gate`, `universal_babysit.sh`) — not a GitHub required check; UI native auto-merge bypasses the gate (documented boundary).
 

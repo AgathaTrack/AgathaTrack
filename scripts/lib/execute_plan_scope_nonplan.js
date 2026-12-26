@@ -9,8 +9,12 @@ const { findForbiddenPaths } = require('../../.github/scripts/agent-safety-lib')
 
 const SUMMARY_MAX_LINES = 50;
 
+/**
+ * Sensitive paths are reported, not blocked: no PR needs an owner review (CI-GATE-D-023).
+ * `FORBIDDEN_GATE_MODE=enforce` restores the owner-approval gate.
+ */
 function forbiddenGateMode() {
-  return process.env.FORBIDDEN_GATE_MODE === 'report-only' ? 'report-only' : 'enforce';
+  return process.env.FORBIDDEN_GATE_MODE === 'enforce' ? 'enforce' : 'report-only';
 }
 
 /**
@@ -90,7 +94,7 @@ function renderForbiddenPathSummary({
 }) {
   const lines = [];
   if (wouldBlockOnly) {
-    lines.push(`Report-only: ${violations.length} path(s) would block in enforce mode:`);
+    lines.push(`Report-only: ${violations.length} sensitive path(s) changed (no owner review required):`);
     for (const v of violations.slice(0, SUMMARY_MAX_LINES)) lines.push(`- \`${v.file}\``);
     if (violations.length > SUMMARY_MAX_LINES) {
       lines.push(`- … and ${violations.length - SUMMARY_MAX_LINES} more`);

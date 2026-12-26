@@ -337,6 +337,27 @@ test('owner scope-ack review clears forbidden violations but lists them for audi
   assert.equal(r.scopeAckReviewId, 42);
 });
 
+test('report-only: a sensitive path in the phase scope passes without an owner review and is listed', () => {
+  const snap = snapshot([phase('1', { allowed_paths: ['db/migrations/**'] })]);
+  const args = {
+    files: ['db/migrations/099_x.sql'], snapshot: snap, category: 'phase', phaseId: '1',
+    ownPlanFilesVerified: false, stopped: { stopped: false, reason: null },
+  };
+  const r = evaluateDiff({ ...args, gateMode: 'report-only' });
+  assert.deepEqual([r.conclusion, r.title], ['success', 'ok']);
+  assert.deepEqual(r.advisorySensitive, ['db/migrations/099_x.sql']);
+  assert.equal(evaluateDiff({ ...args, gateMode: 'enforce' }).title, 'forbidden');
+});
+
+test('report-only: plan scope still blocks sensitive paths outside the phase or banned by it', () => {
+  const run = (over) => evaluateDiff({
+    files: ['db/migrations/099_x.sql'], snapshot: snapshot([phase('1', over)]), category: 'phase', phaseId: '1',
+    ownPlanFilesVerified: false, stopped: { stopped: false, reason: null }, gateMode: 'report-only',
+  });
+  assert.equal(run({ allowed_paths: ['server/**'] }).title, 'unclassified');
+  assert.equal(run({ allowed_paths: ['db/**'], forbidden_paths: ['db/migrations/**'] }).title, 'forbidden');
+});
+
 test('approved_sensitive_paths still requires matching phase allowed_paths', () => {
   const snap = snapshot([phase('1', {
     allowed_paths: ['db/migrations/104_*'],

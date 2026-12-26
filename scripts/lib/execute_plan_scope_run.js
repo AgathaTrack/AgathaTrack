@@ -139,6 +139,13 @@ function renderSummary(evaluation) {
       lines.push(`- … and ${evaluation.violations.length - SUMMARY_MAX_LINES} more`);
     }
   }
+  if (evaluation.advisorySensitive && evaluation.advisorySensitive.length) {
+    lines.push('', 'Sensitive paths (advisory, no owner review required):');
+    for (const f of evaluation.advisorySensitive.slice(0, SUMMARY_MAX_LINES)) lines.push(`- \`${f}\``);
+    if (evaluation.advisorySensitive.length > SUMMARY_MAX_LINES) {
+      lines.push(`- … and ${evaluation.advisorySensitive.length - SUMMARY_MAX_LINES} more`);
+    }
+  }
   if (evaluation.advisoryUnclassified && evaluation.advisoryUnclassified.length) {
     lines.push('', 'Unclassified (advisory):');
     for (const f of evaluation.advisoryUnclassified.slice(0, SUMMARY_MAX_LINES)) lines.push(`- \`${f}\``);
@@ -290,7 +297,7 @@ async function runScopeCheck(client, { prNumber, headSha, headRef, baseRef, head
       })
     : new Set();
   const evaluation = evaluateDiff({
-    files, snapshot, category, phaseId, ownPlanFilesVerified, stopped, unchangedOnMain, scopeAckReview,
+    files, snapshot, category, phaseId, ownPlanFilesVerified, stopped, unchangedOnMain, scopeAckReview, gateMode: mode,
   });
   if (category === 'phase' && files.includes(BUNDLE_BUDGET_FILE)) {
     const cmp = await client.compare(baseRef, headSha);

@@ -5,7 +5,7 @@
  * Repo variable SECONDARY_REVIEW_MODE may only narrow committed MODE (never widen).
  */
 
-const POLICY_REV = 1;
+const POLICY_REV = 2;
 
 /** @typedef {'off' | 'main-only' | 'all'} SecondaryReviewMode */
 
@@ -15,7 +15,6 @@ const CONFIG = Object.freeze({
   policyRev: POLICY_REV,
   mode: COMMITTED_MODE,
   preferredProvider: 'codex',
-  fallbackProvider: 'claude',
   maxReviewRounds: 2,
   startTimeoutMin: 3,
   reviewTimeoutMin: 15,
@@ -25,12 +24,6 @@ const CONFIG = Object.freeze({
   cooldownMinDefault: 60,
   ownerLogins: Object.freeze([]),
   labelRequest: 'secondary-review-requested',
-  claude: Object.freeze({
-    model: 'claude-sonnet-5-5',
-    effort: 'medium',
-    maxTurns: 12,
-    timeoutMin: 15,
-  }),
   codex: Object.freeze({
     model: 'provider-managed',
     triggerIdentity: 'owner_pat',

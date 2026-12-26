@@ -9,13 +9,10 @@ const {
   PRIMARY_PHASE,
 } = require('./pr_review_request_lib');
 const { isCodexBotLogin } = require('./codex_review_adapter');
-/** `cursorLogin` — identity the Cursor fallback agent posts as (`reviewers.cursor.reviewerLogin`). */
+/** `cursorLogin` — identity the retired Cursor fallback agent posted as (`reviewers.cursor.reviewerLogin`). */
 function classifyReviewer(login, body = '', cursorLogin = null) {
   if (isCopilotLogin(login)) return 'copilot';
   if (isCodexBotLogin(login)) return 'codex';
-  if (login === 'pawpet-claude' && String(body || '').includes('<!-- claude-secondary-review:v1 -->')) {
-    return 'claude';
-  }
   return isTrustedCursorReview(login, body, cursorLogin) ? 'cursor' : 'human';
 }
 
@@ -129,8 +126,8 @@ const CURSOR_NOT_EVALUATED = Object.freeze({
 });
 
 /**
- * `readyForTriage` — `threads` is the full set to triage: no automated review (Copilot, or the Cursor
- *   fallback on agent-authored PRs) in progress, or the wait timed out and it counts as unavailable.
+ * `readyForTriage` — `threads` is the full set to triage: no automated review (Copilot, or the owner's
+ *   Copilot request on agent-authored PRs) in progress, or the wait timed out and it counts as unavailable.
  * `mergeReady` — no automated review in progress and nothing unresolved.
  */
 function buildCollectReport({
@@ -145,9 +142,9 @@ function buildCollectReport({
   const unresolvedThreads = threads.filter((thread) => !thread.isResolved);
   const countBy = (reviewer) => unresolvedThreads.filter((thread) => thread.reviewer === reviewer).length;
 
-  // The runner withdrew Copilot for the fallback; a request it could not delete must not stall babysit.
+  // The runner gave up on Copilot; a request it could not delete must not stall babysit.
   const copilot = cursor.supersedesCopilot && copilotRaw.state === 'pending'
-    ? { ...copilotRaw, state: 'skipped', reason: 'superseded_by_cursor_fallback' }
+    ? { ...copilotRaw, state: 'skipped', reason: 'superseded_by_runner' }
     : copilotRaw;
   const copilotPending = copilot.state === 'pending';
   const cursorPending = cursor.state === 'pending';
@@ -188,7 +185,7 @@ function buildCollectReport({
   }
   if (cursor.state === 'blocked') {
     warnings.push(
-      `Automated review configuration blocked (${cursor.reason}) — fix credentials or reconcile launch before merge.`
+      `Automated review configuration blocked (${cursor.reason}) — fix the Copilot request before merge.`
     );
   } else if (cursor.state === 'unavailable') {
     warnings.push(
@@ -196,10 +193,10 @@ function buildCollectReport({
     );
   } else if (cursorUnavailable) {
     warnings.push(
-      'Cursor fallback review still pending after the wait timeout — treat it as unavailable (pr-review-cost-efficiency.md §Copilot unavailable) and triage the threads present.'
+      'Copilot request still open after the wait timeout — treat it as unavailable (pr-review-cost-efficiency.md §Copilot unavailable) and triage the threads present.'
     );
   } else if (cursorPending) {
-    warnings.push('Cursor fallback review in progress (agent-authored PR) — more threads may arrive. Run `wait` before triage or merge.');
+    warnings.push('Copilot request in progress (agent-authored PR) — more threads may arrive. Run `wait` before triage or merge.');
   }
 
   return {

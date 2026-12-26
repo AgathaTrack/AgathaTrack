@@ -81,6 +81,45 @@ test('reconcile blocks when head moved past maxReviewRounds', () => {
   assert.equal(plan.action, 'blocked');
 });
 
+test('Codex unavailable: waits out the cooldown, then asks again on the same head and round', () => {
+  const head = '2222222222222222222222222222222222222222';
+  const pull = { state: 'open', base: { ref: 'main' }, head: { ref: 'cursor/x', sha: head } };
+  const at = (minAgo) => new Date(Date.now() - minAgo * 60_000).toISOString();
+  const trigger = (created) => ({
+    body: `@codex review\n<!-- secondary-codex-request:v1 -->\n<!-- head:${head} -->`, created_at: created,
+  });
+  const limit = {
+    user: { login: 'chatgpt-codex-connector[bot]', type: 'Bot' },
+    body: 'You have reached your Codex usage limits for code reviews.',
+    created_at: at(89),
+  };
+  const plan = (requestedAt, comments) => reconcileCodexActuator({
+    pull, issueComments: comments, reviews: [], env: {},
+    markerState: { state: STATES.UNAVAILABLE, reason: 'provider-reported-limit', head_sha: head, requested_at: requestedAt, round: 2 },
+  });
+  const comments = [trigger(at(90)), limit];
+  assert.equal(plan(at(30), comments).action, 'unavailable');
+  assert.deepEqual(plan(at(90), comments), { action: 'request', reason: 'provider_retry', round: 2 });
+
+  const lifecycle = (requestedAt) => assessSecondaryActuatorLifecycle({
+    pull, env: {}, reviews: [],
+    issueComments: [...comments, {
+      user: { login: MARKER_AUTHOR },
+      body: `<!-- secondary-review-request: ${JSON.stringify({ state: STATES.UNAVAILABLE, head_sha: head, requested_at: requestedAt })} -->`,
+    }],
+  });
+  assert.equal(lifecycle(at(30)).recoveryRecommended, false);
+  assert.equal(lifecycle(at(90)).recoveryRecommended, true);
+  assert.equal(lifecycle(at(90)).mergeAllowed, false);
+
+  // The old usage-limit notice does not count against the retry's newer trigger.
+  const retried = reconcileCodexActuator({
+    pull, reviews: [], env: {}, issueComments: [...comments, trigger(at(1))],
+    markerState: { state: STATES.CODEX_REQUESTED, head_sha: head, requested_at: at(1), round: 2 },
+  });
+  assert.equal(retried.action, 'wait');
+});
+
 test('assessSecondaryActuatorLifecycle mode off is not required', () => {
   const life = assessSecondaryActuatorLifecycle({
     pull: { base: { ref: 'main' }, state: 'open' },

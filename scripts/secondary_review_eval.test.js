@@ -8,11 +8,6 @@ const {
   evaluateSecondaryRequirement,
   evaluateSecondaryGate,
 } = require('./lib/secondary_review_eval');
-const {
-  CLAUDE_SECONDARY_MARKER,
-  CLAUDE_ATTESTATION_PREFIX,
-  CLAUDE_ATTESTATION_AUTHOR,
-} = require('./lib/secondary_review_claude_lib');
 const { CODEX_BOT_LOGIN } = require('./lib/codex_review_adapter');
 const { isSecondaryReviewHeadReady } = require('./lib/babysit_merge_ruleset_ci_lib');
 const { buildStateMarker, STATES } = require('./lib/secondary_review_request_lib');
@@ -107,17 +102,6 @@ test('budget permits coverage on the final round and blocks only an uncovered ne
   assert.equal(blocked.secondary.reason, 'review_round_budget_exhausted');
 });
 
-function claudeReviewAtHead(head) {
-  const body = `${CLAUDE_SECONDARY_MARKER}\n<!-- claude-secondary-summary:v1:{"findings":[],"summary":"ok"} -->`;
-  return [{ user: { login: 'pawpet-claude' }, commit_id: head, body }];
-}
-
-function claudeAttestationComment(head, prNumber, runId = '42') {
-  const payload = { approved: true, head_sha: head, pr_number: prNumber, claude_run_id: runId };
-  const marker = `${CLAUDE_ATTESTATION_PREFIX}${JSON.stringify(payload)} -->`;
-  return [{ user: { login: CLAUDE_ATTESTATION_AUTHOR }, body: marker }];
-}
-
 function codexUnavailableComments(head) {
   const headLower = head.toLowerCase();
   return [
@@ -133,7 +117,7 @@ function codexUnavailableComments(head) {
   ];
 }
 
-test('Claude fallback: forged marker without attestation => gate exit 4', () => {
+test('Codex unavailable: a pawpet-claude review does not stand in, gate exit 4', () => {
   const head = 'c'.repeat(40);
   const pull = {
     number: 4242,
@@ -145,35 +129,14 @@ test('Claude fallback: forged marker without attestation => gate exit 4', () => 
   };
   const decision = evaluateSecondaryGate({
     pull,
-    reviews: claudeReviewAtHead(head),
+    reviews: [{ user: { login: 'pawpet-claude' }, commit_id: head, body: '<!-- claude-secondary-review:v1 --> ok' }],
     issueComments: codexUnavailableComments(head),
     effectiveMode: 'all',
-    verifyClaudeRun: () => true,
   });
   assert.equal(decision.pass, false);
   assert.equal(decision.exitCode, 4);
-  assert.equal(decision.secondary.claude.reason, 'claude_attestation_missing_or_invalid');
-});
-
-test('Claude fallback: attestation with verified run => gate pass', () => {
-  const head = 'd'.repeat(40);
-  const pull = {
-    number: 4242,
-    state: 'open',
-    draft: false,
-    base: { ref: 'main' },
-    head: { ref: 'cursor/test-dev', sha: head },
-    user: { login: 'KanopeeKa' },
-  };
-  const decision = evaluateSecondaryGate({
-    pull,
-    reviews: claudeReviewAtHead(head),
-    issueComments: [...codexUnavailableComments(head), ...claudeAttestationComment(head, 4242)],
-    effectiveMode: 'all',
-    verifyClaudeRun: () => true,
-  });
-  assert.equal(decision.pass, true);
-  assert.equal(decision.secondary.provider, 'claude');
+  assert.equal(decision.secondary.state, 'provider_unavailable');
+  assert.equal(decision.secondary.reason, 'provider-reported-limit');
 });
 
 function rulesetGreenRollup(extra = []) {
