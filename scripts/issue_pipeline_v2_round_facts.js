@@ -103,7 +103,9 @@ function deriveRoundRecords({ spec, requests = [], verdicts = [], launches = [],
         if (verdict?.value === 'up') attempt.result = 'green';
         else if (verdict?.value === 'down') attempt.result = 'red';
         else {
-          const lastFailed = failed.filter((f) => f.agentId === request.assigned).at(-1);
+          const lastFailed = failed
+            .filter((f) => f.agentId === request.assigned && (releasedAt == null || f.at > releasedAt))
+            .at(-1);
           // A newer launch that started, or is still pending or deferred, replaces an earlier failure.
           const newer = [...started, ...openLaunches.filter(inRound)].some((l) => l.agentId === request.assigned && l.at >= lastFailed?.at);
           if (lastFailed && !newer) attempt.result = 'launch-failed';
