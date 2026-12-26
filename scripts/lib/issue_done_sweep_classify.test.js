@@ -30,4 +30,17 @@ describe('classifyOpenIssue', () => {
     });
     assert.equal(bucket, 'ready_to_close');
   });
+
+  test('linked PR with Delivery: partial never auto-closes, even when otherwise ready', () => {
+    const bucket = classifyOpenIssue({
+      issue: { number: 1, body: '- [x] done', labels: [] },
+      stage: 'In progress',
+      linkedPrs: [
+        { number: 2, title: 'Ship feature (#1)', body: 'Delivery: partial', merged_at: 'x', merge_commit_sha: 'sha' },
+      ],
+      prodContainsMerge: true,
+      openLinkedPrs: 0,
+    });
+    assert.equal(bucket, 'needs_review');
+  });
 });

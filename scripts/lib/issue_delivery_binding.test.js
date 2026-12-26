@@ -1,6 +1,6 @@
 'use strict';
 
-const { describe, test } = require('node:test');
+const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { parseLinkedIssues, subjectDeliveryNumber } = require('./issue_delivery_binding');
 

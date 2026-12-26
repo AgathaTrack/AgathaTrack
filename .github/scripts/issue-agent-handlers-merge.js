@@ -35,6 +35,10 @@ async function recordAmbiguousBindingAlert({ owner, repo, prNumber, issueNumbers
     reason,
     api,
   });
+  // Skipped alerts (for example a valid `Delivery: partial` PR) are not ambiguous: no warning or summary line.
+  if (alert?.skipped) {
+    return alert;
+  }
   const lines = workflowWarningLines({ prNumber, issueNumbers, reason });
   for (const line of lines) {
     console.log(line);

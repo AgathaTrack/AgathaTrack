@@ -10,12 +10,38 @@
 const { parseRepo, rest } = require('../.github/scripts/github-project-lib');
 const { listLinkedPrs } = require('./issue_pipeline_v2_release');
 const { latestDeploySha, deployContains } = require('./issue_pipeline_v2_release');
-const { classifyOpenIssue, labelNames } = require('./lib/issue_done_sweep_classify');
+const { classifyOpenIssue, prTitleDeliversIssue } = require('./lib/issue_done_sweep_classify');
 const { parseIssueFields } = require('./issue_pipeline_v2_fields');
 const { loadOrgFields } = require('./issue_pipeline_v2_fields');
+const { fetchIssueBlockedBy } = require('./issue_pipeline_v2_graphql');
+const { listSubIssues } = require('./issue_pipeline_v2_umbrella');
 
 const SWEEP_MARKER = '<!-- issue-done-sweep-report -->';
 const MAX_PAGES = 50;
+
+function isAcceptanceFailed(parsed) {
+  return String(parsed.acceptance || '').toLowerCase() === 'fail';
+}
+
+/**
+ * `listLinkedPrs` returns normalized fields (mergedAt, mergeSha) without title or body. Classification
+ * needs the REST shape, so each linked PR is read once more. A failed read throws; the caller fails closed.
+ */
+async function readLinkedPrEvidence({ owner, repo, token, linkedPrs }) {
+  const evidence = [];
+  for (const pr of linkedPrs) {
+    const raw = await rest('GET', `/repos/${owner}/${repo}/pulls/${pr.number}`, token);
+    evidence.push({
+      number: pr.number,
+      state: raw.state,
+      title: raw.title || '',
+      body: raw.body || '',
+      merged_at: raw.merged_at || null,
+      merge_commit_sha: raw.merge_commit_sha || null,
+    });
+  }
+  return evidence;
+}
 
 function sweepModeFromEnv() {
   const raw = String(process.env.ISSUE_DONE_SWEEP_MODE || 'report').trim().toLowerCase();
@@ -67,32 +93,46 @@ async function main() {
   const mode = sweepModeFromEnv();
   const reportIssue = Number(process.env.ISSUE_DONE_SWEEP_REPORT_ISSUE || process.argv.find((a, i) => process.argv[i - 1] === '--report-issue') || 0) || null;
   const prodSha = await latestDeploySha({ owner, repo, environment: 'PROD', token });
-  const fields = await loadOrgFields({ token });
+  const fields = await loadOrgFields({ org: owner, token });
   const issues = await listOpenIssues({ owner, repo, token, restFn: rest });
   const ready = [];
   const needsReview = [];
+  const evidenceByNumber = new Map();
   for (const issue of issues) {
     if (reportIssue && issue.number === reportIssue) {
       continue;
     }
-    let parsed = { stage: '' };
+    let parsed;
     try {
       parsed = parseIssueFields(issue, fields);
     } catch {
       needsReview.push({ number: issue.number, title: issue.title, bucket: 'needs_review', reason: 'unreadable fields' });
       continue;
     }
-    let linkedPrs = [];
+    let linkedPrs;
     try {
       const linked = await listLinkedPrs({ owner, repo, issueNumber: issue.number, token, issue, stage: parsed.stage });
-      linkedPrs = linked.mergedIntoMain || linked.merged || [];
+      linkedPrs = await readLinkedPrEvidence({ owner, repo, token, linkedPrs: linked.prs || [] });
     } catch {
       needsReview.push({ number: issue.number, title: issue.title, bucket: 'needs_review', reason: 'unreadable linked PRs' });
       continue;
     }
-    const openLinked = (linkedPrs || []).filter((pr) => pr.state === 'open').length;
+    // Blockers and sub-issues fail closed: an unreadable list is never read as "none open".
+    const blockers = await fetchIssueBlockedBy({ owner, repo, issueNumber: issue.number, token });
+    if (blockers.error) {
+      needsReview.push({ number: issue.number, title: issue.title, bucket: 'needs_review', reason: 'unreadable blockers' });
+      continue;
+    }
+    let subIssues;
+    try {
+      subIssues = await listSubIssues({ owner, repo, issueNumber: issue.number, token });
+    } catch {
+      needsReview.push({ number: issue.number, title: issue.title, bucket: 'needs_review', reason: 'unreadable sub-issues' });
+      continue;
+    }
+    const openLinked = linkedPrs.filter((pr) => pr.state === 'open').length;
     let prodContainsMerge = false;
-    const titleLinked = linkedPrs.find((pr) => pr.merged_at && /\(#\d+\)/.test(pr.title || ''));
+    const titleLinked = linkedPrs.find((pr) => prTitleDeliversIssue(pr, issue.number));
     if (titleLinked?.merge_commit_sha && prodSha) {
       prodContainsMerge = await deployContains({
         owner,
@@ -102,19 +142,21 @@ async function main() {
         token,
       });
     }
-    const bucket = classifyOpenIssue({
+    const evidence = {
       issue,
       stage: parsed.stage,
       linkedPrs,
       prodContainsMerge,
       openLinkedPrs: openLinked,
       blocked: parsed.blocked,
-      acceptanceFailed: String(parsed.acceptance || '').toLowerCase() === 'fail',
-      blockedByOpen: [],
-      subIssuesOpen: 0,
-    });
+      acceptanceFailed: isAcceptanceFailed(parsed),
+      blockedByOpen: blockers.open,
+      subIssuesOpen: subIssues.filter((sub) => sub.state === 'open').length,
+    };
+    const bucket = classifyOpenIssue(evidence);
     if (bucket === 'ready_to_close') {
       ready.push({ number: issue.number, title: issue.title, bucket });
+      evidenceByNumber.set(issue.number, evidence);
     } else if (bucket === 'needs_review') {
       needsReview.push({ number: issue.number, title: issue.title, bucket, reason: parsed.stage || 'checklist or link' });
     }
@@ -141,14 +183,19 @@ async function main() {
   }
   if (mode === 'close') {
     for (const row of ready) {
-      const issue = issues.find((i) => i.number === row.number);
-      if (!issue) continue;
+      const evidence = evidenceByNumber.get(row.number);
+      if (!evidence) continue;
+      // Re-read the issue itself (labels, Stage, Blocked, Acceptance) right before closing; the
+      // linked-PR, deploy and blocker evidence from the sweep is reused as read.
+      const current = await rest('GET', `/repos/${owner}/${repo}/issues/${row.number}`, token);
+      if (current.state !== 'open') continue;
+      const currentFields = parseIssueFields(current, fields);
       const recheck = classifyOpenIssue({
-        issue,
-        stage: parseIssueFields(issue, fields).stage,
-        linkedPrs: [],
-        prodContainsMerge: true,
-        openLinkedPrs: 0,
+        ...evidence,
+        issue: current,
+        stage: currentFields.stage,
+        blocked: currentFields.blocked,
+        acceptanceFailed: isAcceptanceFailed(currentFields),
       });
       if (recheck !== 'ready_to_close') {
         continue;
