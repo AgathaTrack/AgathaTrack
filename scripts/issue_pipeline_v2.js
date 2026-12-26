@@ -19,7 +19,7 @@ const {
 } = require('./issue_pipeline_v2_config');
 const { validatePipelineDispatch, resolveRunMode } = require('./issue_pipeline_v2_dispatch');
 const { decide, canonicalStage, PIPELINE_AUTHORS } = require('./issue_pipeline_v2_decide');
-const { launchAllowedByGoLabel, shouldDryRunAction } = require('./lib/pipeline_v2_scope');
+const { launchAllowedByGoLabel, buildTickScopeEnv, prepareTickAction } = require('./lib/pipeline_v2_scope');
 const { loadOrgFields, parseIssueFields } = require('./issue_pipeline_v2_fields');
 const {
   deliveryMethod,
@@ -505,8 +505,7 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
   // first startable agent. Each in-scope assignment this tick advances the ring.
   let roundRobinAfter = await lastAssignedAgent({ entries, commentsOf, config });
   const roundRobinOrder = startableIds(config);
-  const scopeLabel = io.scopeLabel !== undefined ? io.scopeLabel : process.env.ISSUE_PIPELINE_V2_LABEL || '';
-  const scopeEnv = { ...process.env, ISSUE_PIPELINE_V2_LABEL: scopeLabel };
+  const { scopeEnv } = buildTickScopeEnv(io);
   const now = Date.now();
   const actions = [];
   const errors = [];
@@ -562,6 +561,7 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
         facts.followUp = { depth: await followUpDepth({ body: entry.issue.body, getIssue }), parent: parseFollowUp(entry.issue.body) };
       }
       const action = decide(facts, config);
+      const { dryRun, writesLive } = prepareTickAction({ action, labels: issueLabels, env: scopeEnv, live });
       summary.decisions += 1;
       if (action.row === 'blocked-by' || action.row === 'blocked-by.read-failed') {
         console.log(
@@ -599,7 +599,7 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
         JSON.stringify({
           event: 'pipeline_v2_action',
           mode: runMode,
-          writes: live && !shouldDryRunAction({ action, labels: issueLabels, env: scopeEnv, live }),
+          writes: writesLive,
           issue: entry.number,
           action: action.closeout ? { ...action, closeout: { pr: action.closeout.pr, mergeSha: action.closeout.mergeSha } } : action,
         }),
@@ -616,8 +616,7 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
           parsed: entry.parsed,
           assignees: (entry.issue.assignees || []).map((a) => a.login),
           facts,
-          // `go` gates launches only; finishing writes still apply when `shouldDryRunAction` is false.
-          dryRun: shouldDryRunAction({ action, labels: issueLabels, env: scopeEnv, live }),
+          dryRun,
           restFn: io.restFn,
           launchFn:
             io.launchFn ||
@@ -650,13 +649,10 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
         },
       });
       actions[actions.length - 1].applied = result.applied;
-      // The action line above is logged before it is applied, so say what actually happened. A
-      // dry-run (mode, identity or scope) wrote nothing: say `planned`, never `applied`.
       if (result.applied.length > 0) {
-        const writesApplied = live && !shouldDryRunAction({ action, labels: issueLabels, env: scopeEnv, live });
-        const event = writesApplied ? 'pipeline_v2_applied' : 'pipeline_v2_planned';
+        const event = writesLive ? 'pipeline_v2_applied' : 'pipeline_v2_planned';
         console.log(JSON.stringify({ event, issue: entry.number, [event === 'pipeline_v2_applied' ? 'applied' : 'planned']: result.applied }));
-        if (writesApplied) {
+        if (writesLive) {
           summary.confirmedEffects += result.applied.length;
         }
         if (result.applied.some((line) => line.startsWith('runner-queued:'))) {
@@ -667,14 +663,12 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
         launchAllowedByGoLabel({ labels: issueLabels, env: scopeEnv }) &&
         result.applied.some((entry) => entry.startsWith('launch:'))
       ) {
-        wip += 1; // a started run takes a slot; a failed launch or an out-of-scope simulation does not
+        wip += 1;
       }
     } catch (error) {
-      if (logGraphqlSkip(error, entry.number, readFailures)) continue; // session: no decision, no write (#3109)
-      // One issue's failure must not stop the rest of the board; the run still ends red.
+      if (logGraphqlSkip(error, entry.number, readFailures)) continue;
       if (Array.isArray(error?.applied) && error.applied.length > 0) {
-        const writesApplied = live && !shouldDryRunAction({ action, labels: issueLabels, env: scopeEnv, live });
-        const event = writesApplied ? 'pipeline_v2_applied' : 'pipeline_v2_planned';
+        const event = writesLive ? 'pipeline_v2_applied' : 'pipeline_v2_planned';
         console.log(JSON.stringify({
           event,
           issue: entry.number,

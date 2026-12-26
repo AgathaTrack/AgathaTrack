@@ -57,8 +57,21 @@ function shouldDryRunAction({ action, labels = [], env = process.env, live = tru
   return false;
 }
 
+/** Scope label from tick IO or env, for launch gating (`go`). */
+function buildTickScopeEnv(io, processEnv = process.env) {
+  const scopeLabel = io.scopeLabel !== undefined ? io.scopeLabel : String(processEnv.ISSUE_PIPELINE_V2_LABEL || '');
+  return { scopeEnv: { ...processEnv, ISSUE_PIPELINE_V2_LABEL: scopeLabel } };
+}
+
+function prepareTickAction({ action, labels, env, live }) {
+  const dryRun = shouldDryRunAction({ action, labels, env, live });
+  return { dryRun, writesLive: live && !dryRun };
+}
+
 module.exports = {
   launchAllowedByGoLabel,
   actionRequiresLaunchScope,
   shouldDryRunAction,
+  buildTickScopeEnv,
+  prepareTickAction,
 };

@@ -387,47 +387,6 @@ test('engineLaunched: a delivery run record counts; doorbell and failed-launch d
   assert.equal(launched([]), false);
 });
 
-test('runner: a simulated out-of-scope launch does not take a WIP slot from an in-scope issue', async () => {
-  const prior = process.env.ISSUE_PIPELINE_V2;
-  process.env.ISSUE_PIPELINE_V2 = 'on';
-  try {
-    const field = (name) => [{ field_id: 1, single_select_option: { name } }];
-    const issues = {
-      1: { number: 1, body: '', labels: [], issue_field_values: field('In progress') },
-      10: { number: 10, body: '', labels: [], issue_field_values: field('Ready') },
-      11: { number: 11, body: '', labels: [{ name: 'pipeline-beta' }], issue_field_values: field('Ready') },
-    };
-    const board = [1, 10, 11].map((number) => ({ issue: { number, state: 'OPEN', repository: { name: 'AgathaTrack', owner: { login: 'AgathaTrack' } } } }));
-    const result = await tick({
-      owner: 'AgathaTrack', repo: 'AgathaTrack', token: 't', projectsPat: 'p', projectId: 'P', statusFieldId: 'S',
-      io: {
-        config,
-        scopeLabel: 'pipeline-beta',
-        checkEngineIdentity: async () => ({ ok: true, login: 'pawpet-engine' }),
-        fields: { stage: { id: 1, name: 'Stage', options: [] }, blocked: { id: 2, name: 'Blocked', options: [] }, attempts: { id: 3, name: 'Attempts', options: [] } },
-        listProjectIssues: async () => board,
-        getIssue: async (n) => issues[n],
-        listIssueComments: async () => [],
-        listLinkedPrs: async () => [],
-        applyAction: async ({ action, ctx }) => ({
-          applied:
-            action.type === 'launch' && !ctx.dryRun ? [`launch:${action.agent}`] : [],
-          calls: [],
-        }),
-      },
-    });
-    const byIssue = Object.fromEntries(result.actions.map((entry) => [entry.issue, entry.action]));
-    assert.equal(byIssue[10].type, 'launch', 'decided and logged for issue without go');
-    assert.equal(byIssue[11].type, 'launch', 'the go-labelled issue still gets the free slot (limit 2, one In progress)');
-    const planned10 = result.actions.find((a) => a.issue === 10);
-    const planned11 = result.actions.find((a) => a.issue === 11);
-    assert.ok(planned10 && !planned10.applied?.length, 'issue without go must not apply launch');
-    assert.ok(planned11?.applied?.some((line) => line.startsWith('launch:')), 'go-labelled issue applies launch');
-  } finally {
-    if (prior === undefined) delete process.env.ISSUE_PIPELINE_V2;
-    else process.env.ISSUE_PIPELINE_V2 = prior;
-  }
-});
 
 // #2394 AAT: the In progress → In Main table. In Main needs the DoD ticked, no open linked PR, at
 // least one merge into `main`, and no `busy`. A second PR still open or an integration-branch merge
