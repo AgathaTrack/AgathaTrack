@@ -17,4 +17,4 @@ How AgathaTrack docs are structured, written, and enforced.
 | [feature-template.md](./feature-template.md) | Copy-paste template for `features/*.md` |
 | [documentation-migration-handover.md](./changes/documentation-migration-handover.md) | Active migration plan for `/canonical-docs consolidate` (Wave 0+) |
 
-Validation: `bash scripts/validate_docs.sh` (CI: Validate Documentation).
+Validation: `bash scripts/validate_docs.sh` (CI: `--strict` in the `test-suite` Governance job, under `ci-gate / CI passed`).
