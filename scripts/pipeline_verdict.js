@@ -66,8 +66,10 @@ function buildVerdictComment({ agentId, nonce, kind, hash, value }) {
  * The engine's verdict parser reads only `kind=spec|review`, so this line is never counted as a vote.
  */
 function buildDoneComment({ agentId, nonce, value, attestation, pr }) {
+  // `pr=` is machine-readable (PIPE-V2-D-3106-002); the prose line below is for humans only.
+  const prAttr = pr ? ` pr=${pr}` : '';
   return [
-    `<!-- v2:verdict agent=${agentId} nonce=${nonce} kind=done value=${value} -->`,
+    `<!-- v2:verdict agent=${agentId} nonce=${nonce} kind=done value=${value}${prAttr} -->`,
     attestation ? buildAttestationMarker(attestation) : `\`done\` \`${value}\`.`,
     pr ? `Delivery PR #${pr}` : null,
   ].filter(Boolean).join('\n');

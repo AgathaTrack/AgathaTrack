@@ -7,8 +7,9 @@ const { DEFAULT_LAUNCH_PURPOSE } = require('./pipeline_launch_default_purpose');
 const RESUME_OK = /<!--\s*v2:resume\s+agent=([\w-]+)\s+ok=1\b/i;
 const AAT_RELAUNCH = /<!--\s*v2:aat-relaunch\b([^>]*)-->/i;
 const DELIVERED = /<!--\s*v2:delivered\b/i;
+// `pr=<n>` is the optional delivery PR attribute (PIPE-V2-D-3106-002); a PR-bearing completion still ends authority.
 const DONE_COMPLETE =
-  /<!--\s*v2:verdict\s+agent=([\w-]+)\s+nonce=[a-f0-9]+\s+kind=done\s+value=complete\s*-->/i;
+  /<!--\s*v2:verdict\s+agent=([\w-]+)\s+nonce=[a-f0-9]+\s+kind=done\s+value=complete(?:\s+pr=[1-9]\d*)?\s*-->/i;
 
 function scanAatRelaunchAuthority({ comments, engineLogins, pipelineAgentId }) {
   const engine = new Set(engineLogins || []);
