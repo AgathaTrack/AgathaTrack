@@ -125,7 +125,7 @@ function buildRunTask({
     if (relaunchReason === 'delivery-dod') {
       return [
         task,
-        `Repair delivery DoD at merge ${scopeRelaunchSha}. Read the current unchecked delivery rows in issue #${number}. Implement only those missing rows in one PR that Refs #${number}, with (#${number}) in its title. Babysit it through squash merge, then record done complete --pr <merged PR>. The engine verifies the new merge. Keep the issue checklist and Stage unchanged during the run.`,
+        `Repair delivery DoD at merge ${scopeRelaunchSha}. Read the current unchecked delivery rows in issue #${number}. Implement every row the close-out found missing, and add the tests or measurements needed for rows it found inconclusive (out-of-scope work stays out). Land one PR that Refs #${number}, with (#${number}) in its title. Babysit it through squash merge, then record done complete --pr <merged PR>. The engine verifies the new merge. Keep the issue checklist and Stage unchanged during the run.`,
       ].join('\n\n');
     }
     const scopeNote = relaunchReason === 'scope'

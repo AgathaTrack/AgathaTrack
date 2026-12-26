@@ -12,8 +12,8 @@ tags: [babysit, reviews]
 
 ## Summary / scope
 
-- **Owns:** Optional second automated review (Codex → Claude) evaluated at `babysit_pr_reviews.js gate` before merge on Babysit+ family paths.
-- **Does not own:** Primary Copilot/Cursor review policy, CI, issue stages, execute-plan v2 tick gate.
+- **Owns:** Optional second automated review (Codex only) evaluated at `babysit_pr_reviews.js gate` before merge on Babysit+ family paths.
+- **Does not own:** Primary Copilot review policy, CI, issue stages, execute-plan v2 tick gate.
 - **Depends on:** `autonomous-pr-policy.md` §Automatic reviews, `pr-review-cost-efficiency.md` §Agent-authored PRs.
 
 ## Requirements
@@ -25,8 +25,8 @@ tags: [babysit, reviews]
 | SECONDARY-CODE-REVIEW-R-003 | Coverage requires exact full 40-hex head SHA (no patch-id equivalent in initial rollout) | Live |
 | SECONDARY-CODE-REVIEW-R-004 | Execute-plan v2 programme PRs evaluate secondary as `not-required` (snapshot-bound, not branch-name alone) | Live |
 | SECONDARY-CODE-REVIEW-R-005 | Waivers use automation-inaccessible approval (environment-protected dispatch), not owner-PAT comments | Live |
-| SECONDARY-CODE-REVIEW-R-006 | Claude fallback coverage requires a successful `secondary-review-claude.yml` run attestation on the PR head, not a marker-only `pawpet-claude` review | Live |
-| SECONDARY-CODE-REVIEW-R-007 | On every route (merge gate, label, manual dispatch) Codex is requested only when CI is green on the head and the primary review is finished: no pending Copilot or Cursor-fallback review, publication window elapsed, every review thread resolved. A Copilot request unanswered for 15 minutes counts as unavailable. A held request spends no round | Live |
+| SECONDARY-CODE-REVIEW-R-006 | Codex is the only secondary reviewer. No other review stands in for it. When Codex reports itself unavailable the gate stays closed (exit `4`; exit `5` during the cooldown), and Codex is asked again on the same head after `cooldownMinDefault` minutes without using a review round | Live |
+| SECONDARY-CODE-REVIEW-R-007 | On every route (merge gate, label, manual dispatch) Codex is requested only when CI is green on the head and the primary review is finished: no pending Copilot review, publication window elapsed, every review thread resolved. A Copilot request unanswered for 15 minutes counts as unavailable. A held request spends no round | Live |
 | SECONDARY-CODE-REVIEW-R-008 | At most three automated Codex requests per PR (`maxReviewRounds`), one per head | Live |
 
 ## Acceptance criteria
@@ -38,13 +38,15 @@ tags: [babysit, reviews]
 | Given `main-only` is activated When Babysit evaluates eligible PRs Then it requires secondary review for PRs targeting `main` and excludes PRs targeting other branches | SECONDARY-CODE-REVIEW-R-001 | test: scripts/secondary_review_eval.test.js |
 | Given secondary required and head uncovered When `gate` runs Then exit `4` | SECONDARY-CODE-REVIEW-R-002 | test: scripts/secondary_review_eval.test.js |
 | Given execute-plan v2 programme PR When secondary evaluated Then `not-required: execute-plan-v2` | SECONDARY-CODE-REVIEW-R-004 | test: scripts/secondary_review_eval.test.js |
-| Given Claude fallback required and marker-only `pawpet-claude` review at head When `gate` runs Then exit `4` | SECONDARY-CODE-REVIEW-R-006 | test: scripts/secondary_review_eval.test.js |
-| Given Claude fallback required and valid attestation plus verified workflow run When `gate` runs Then pass with provider `claude` | SECONDARY-CODE-REVIEW-R-006 | test: scripts/secondary_review_eval.test.js |
+| Given Codex unavailable and a `pawpet-claude` review at head When `gate` runs Then exit `4` | SECONDARY-CODE-REVIEW-R-006 | test: scripts/secondary_review_eval.test.js |
+| Given Codex unavailable on this head When the cooldown has passed Then Codex is requested again with the same round | SECONDARY-CODE-REVIEW-R-006 | test: scripts/lib/secondary_review_request_lib.test.js |
 | Given green CI and a Copilot review pending, still publishing or with unresolved threads When the request actuator runs Then no Codex request is posted and no round is spent | SECONDARY-CODE-REVIEW-R-007 | test: scripts/lib/secondary_review_request_lib.test.js |
 | Given Copilot has not answered 15 minutes after its request When the request actuator runs Then Codex is requested | SECONDARY-CODE-REVIEW-R-007 | test: scripts/lib/secondary_review_request_lib.test.js |
 | Given two Codex rounds are spent When the head moves Then a third is requested, and a fourth is blocked | SECONDARY-CODE-REVIEW-R-008 | test: scripts/lib/secondary_review_request_lib.test.js |
 
 ## Decision log
+
+**Superseded by D-026, not in force whatever their Status cell says:** D-009, D-015, D-016, D-017, and the Claude fallback parts of D-013 and D-014. The workflow and `assessClaudeCoverage` they name are deleted. The rows are kept unedited as history.
 
 D-012–D-014 record the disabled release. D-018 records rollout safeguards (#3121). D-019 activates `main-only` (#3142). D-020 records the live Codex zero-findings contract (#3157). D-021 records activation merge on `main` (#3143).
 
@@ -75,6 +77,7 @@ D-012–D-014 record the disabled release. D-018 records rollout safeguards (#31
 | SECONDARY-CODE-REVIEW-D-023 | The request actuator applies the merge gate's primary-review check (`primaryReviewHold`), so the label and manual routes can no longer spend a round before Copilot findings are fixed | Live |
 | SECONDARY-CODE-REVIEW-D-024 | Owner decision 2026-12-26: `maxReviewRounds` goes from 2 to 3 (first review, review of the fixes, one spare). #3176 and #3189 each needed a waiver for one small commit after round 2. Replaces the two-request cap approved in #3142 | Live |
 | SECONDARY-CODE-REVIEW-D-025 | Agents finish docs, fixes and the base sync before the first `gate` run or label, because any later commit makes the Codex review stale | Live |
+| SECONDARY-CODE-REVIEW-D-026 | Claude fallback removed (owner request, 2026-12-26): no PR needs a reviewer other than Copilot and Codex. Supersedes D-009, D-015, D-016 and D-017. Codex unavailability is retried after the cooldown; the waiver workflow (R-005) stays as the optional escape | Live |
 
 ## Evidence
 
@@ -84,5 +87,3 @@ See `docs/agent-efficiency/changes/secondary-code-review-programme.md` §Phase 0
 
 - Bot vs owner Codex trigger matrix (Phase 0 validation runbook).
 - Whether Codex auto-review fires on bot-authored PR open beyond account-connect errors.
-- Claude subscription billing ceiling under owner account (confirm outside repo).
-- Interim Claude-only deployment after Phase 3 verification and explicit owner approval.

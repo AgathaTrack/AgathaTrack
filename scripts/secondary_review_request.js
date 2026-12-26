@@ -8,7 +8,7 @@
  * Runs from secondary-review-request.yml (workflow_dispatch on main only).
  */
 
-const { execSync, execFileSync } = require('child_process');
+const { execFileSync } = require('child_process');
 const path = require('path');
 const { rest } = require('../.github/scripts/github-project-lib');
 const { parseFlags } = require('./lib/github_issue_workflow_lib');
@@ -182,18 +182,7 @@ async function run(ctx) {
         requested_at: markerState?.requested_at || now,
         round: markerState?.round,
       });
-      if (!ctx.dryRun) {
-        try {
-          execSync(
-            `gh workflow run secondary-review-claude.yml --repo ${ctx.repoSlug} --ref main -f pr_number=${ctx.prNumber}`,
-            { stdio: 'pipe', encoding: 'utf8' },
-          );
-          console.log('dispatched secondary-review-claude.yml fallback');
-        } catch (error) {
-          console.error(`Claude fallback dispatch failed: ${error.stderr || error.message}`);
-          process.exitCode = 1;
-        }
-      }
+      console.log('Codex unavailable; it is asked again after the cooldown');
       return;
     }
     case 'request': {

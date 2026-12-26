@@ -14,6 +14,7 @@ const {
   parseStateMarker,
   MARKER_AUTHOR,
 } = require('./secondary_review_request_lib');
+const { buildStateCommentBody: primaryReviewStateBody } = require('./pr_review_request_lib');
 const { run } = require('../secondary_review_request');
 
 const accountFixture = JSON.parse(
@@ -84,6 +85,45 @@ test('reconcile allows a third Codex round, then blocks a further new head', () 
   assert.deepEqual(planAfter(3), { action: 'blocked', reason: 'review_round_budget_exhausted' });
 });
 
+test('Codex unavailable: waits out the cooldown, then asks again on the same head and round', () => {
+  const head = '2222222222222222222222222222222222222222';
+  const pull = { state: 'open', base: { ref: 'main' }, head: { ref: 'cursor/x', sha: head } };
+  const at = (minAgo) => new Date(Date.now() - minAgo * 60_000).toISOString();
+  const trigger = (created) => ({
+    body: `@codex review\n<!-- secondary-codex-request:v1 -->\n<!-- head:${head} -->`, created_at: created,
+  });
+  const limit = {
+    user: { login: 'chatgpt-codex-connector[bot]', type: 'Bot' },
+    body: 'You have reached your Codex usage limits for code reviews.',
+    created_at: at(89),
+  };
+  const plan = (requestedAt, comments) => reconcileCodexActuator({
+    pull, issueComments: comments, reviews: [], env: {},
+    markerState: { state: STATES.UNAVAILABLE, reason: 'provider-reported-limit', head_sha: head, requested_at: requestedAt, round: 2 },
+  });
+  const comments = [trigger(at(90)), limit];
+  assert.equal(plan(at(30), comments).action, 'unavailable');
+  assert.deepEqual(plan(at(90), comments), { action: 'request', reason: 'provider_retry', round: 2 });
+
+  const lifecycle = (requestedAt) => assessSecondaryActuatorLifecycle({
+    pull, env: {}, reviews: [],
+    issueComments: [...comments, {
+      user: { login: MARKER_AUTHOR },
+      body: `<!-- secondary-review-request: ${JSON.stringify({ state: STATES.UNAVAILABLE, head_sha: head, requested_at: requestedAt })} -->`,
+    }],
+  });
+  assert.equal(lifecycle(at(30)).recoveryRecommended, false);
+  assert.equal(lifecycle(at(90)).recoveryRecommended, true);
+  assert.equal(lifecycle(at(90)).mergeAllowed, false);
+
+  // The old usage-limit notice does not count against the retry's newer trigger.
+  const retried = reconcileCodexActuator({
+    pull, reviews: [], env: {}, issueComments: [...comments, trigger(at(1))],
+    markerState: { state: STATES.CODEX_REQUESTED, head_sha: head, requested_at: at(1), round: 2 },
+  });
+  assert.equal(retried.action, 'wait');
+});
+
 test('assessSecondaryActuatorLifecycle mode off is not required', () => {
   const life = assessSecondaryActuatorLifecycle({
     pull: { base: { ref: 'main' }, state: 'open' },
@@ -112,7 +152,7 @@ test('parseStateMarker trusts github-actions bot only', () => {
 });
 
 /** Runs the real actuator (dry run) against a faked GitHub: `fetch` for REST, a `gh` stand-in for `collect`. */
-async function runActuator({ copilot, resolved = true, requestedMinAgo = 60, ciGreen = true, threadsFail = false, pushDuringChecks = false }) {
+async function runActuator({ copilot, resolved = true, requestedMinAgo = 60, ciGreen = true, threadsFail = false, pushDuringChecks = false, author = 'KanopeeKa', comments = [] }) {
   const slug = 'AgathaTrack/AgathaTrack';
   const sha = 'c'.repeat(40);
   const ago = (min) => new Date(Date.now() - min * 60_000).toISOString();
@@ -120,12 +160,12 @@ async function runActuator({ copilot, resolved = true, requestedMinAgo = 60, ciG
     state: 'open',
     draft: false,
     created_at: ago(120),
-    user: { login: 'KanopeeKa' },
+    user: { login: author },
     base: { ref: 'main' },
     head: { ref: 'cursor/x-dev', sha },
     requested_reviewers: copilot === 'pending' ? [{ login: 'Copilot' }] : [],
   };
-  const reviews = copilot === 'pending' ? [] : [{
+  const reviews = ['pending', 'absent'].includes(copilot) ? [] : [{
     user: { login: 'copilot-pull-request-reviewer[bot]' },
     submitted_at: ago(copilot === 'just-submitted' ? 1 : 30),
     commit_id: sha,
@@ -135,7 +175,7 @@ async function runActuator({ copilot, resolved = true, requestedMinAgo = 60, ciG
     isResolved: resolved,
     comments: { nodes: [{ author: { login: 'copilot-pull-request-reviewer' }, body: 'Fix this', path: 'a.js', line: 1, url: 'u' }] },
   };
-  const connection = { pageInfo: { hasNextPage: false, endCursor: null }, nodes: copilot === 'pending' ? [] : [thread] };
+  const connection = { pageInfo: { hasNextPage: false, endCursor: null }, nodes: reviews.length ? [thread] : [] };
   const checks = ['Analyze JavaScript', 'ci-gate / CI passed', 'execute-plan-scope'].map((name) => ({
     name, status: 'COMPLETED', conclusion: ciGreen ? 'SUCCESS' : 'FAILURE',
   }));
@@ -143,7 +183,7 @@ async function runActuator({ copilot, resolved = true, requestedMinAgo = 60, ciG
     [`/repos/${slug}/pulls/7`]: pull,
     [`/repos/${slug}/pulls/7/reviews`]: reviews,
     [`/repos/${slug}/pulls/7/comments`]: [],
-    [`/repos/${slug}/issues/7/comments`]: [],
+    [`/repos/${slug}/issues/7/comments`]: comments,
     [`/repos/${slug}/issues/7/timeline`]: [
       { event: 'review_requested', created_at: ago(requestedMinAgo), requested_reviewer: { login: 'Copilot' } },
     ],
@@ -220,6 +260,17 @@ for (const [name, input, reason] of [
 
 test('actuator proceeds when Copilot never answered within the wait timeout', async () => {
   assert.match(await runActuator({ copilot: 'pending', requestedMinAgo: 16 }), /would post Codex trigger/);
+});
+
+test('actuator proceeds on an agent PR once Copilot is recorded as not started', async () => {
+  const unavailable = {
+    user: { login: 'github-actions[bot]' },
+    created_at: new Date(Date.now() - 30 * 60_000).toISOString(),
+    body: primaryReviewStateBody({ state: 'unavailable', reason: 'primary_providers_unavailable' }),
+  };
+  const agentPr = { copilot: 'absent', author: 'pawpet-claude' };
+  assert.match(await runActuator({ ...agentPr, comments: [unavailable] }), /would post Codex trigger/);
+  assert.match(await runActuator(agentPr), /primary review not finished \(primary_lifecycle_/);
 });
 
 test('actuator fails without a request when review threads cannot be read', async () => {

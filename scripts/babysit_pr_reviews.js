@@ -78,7 +78,7 @@ function usage() {
   node scripts/babysit_pr_reviews.js wait --pr <url|owner/repo#n|n> [--timeout-min 15] [--fallback-timeout-min 25] [--interval-sec 30]
   node scripts/babysit_pr_reviews.js gate --pr <url|owner/repo#n|n> [--timeout-min 15] [--fallback-timeout-min 25] [--interval-sec 30]
 
-Outputs JSON with Copilot and Cursor-fallback status and unresolved review threads (Copilot, Cursor, human).
+Outputs JSON with Copilot, Codex and legacy Cursor-review status and unresolved review threads (Copilot, Cursor, human).
   collect  one snapshot; exit 0 on success.
   wait     poll until no automated review is in progress; exit 0, or 3 when one is still pending at the timeout.
   gate     wait, then exit 0 when mergeReady and secondary satisfied; 2 when unresolved threads remain;
@@ -195,6 +195,7 @@ function maybeRecoverSecondaryActuator(report, pr, { dispatched }) {
     phase !== SECONDARY_PHASE.MISSING
     && phase !== SECONDARY_PHASE.STALE
     && phase !== SECONDARY_PHASE.CONFIG_BLOCKED
+    && phase !== SECONDARY_PHASE.PROVIDER_UNAVAILABLE
   ) {
     return report;
   }
@@ -290,7 +291,7 @@ function maybeRecoverPrimaryLifecycle(report, pr, { dispatched }) {
 
 /**
  * Polls until no automated review is in progress; returns the last report (timedOut when the deadline passed).
- * While the Cursor fallback is pending the deadline stretches to --fallback-timeout-min (Copilot wait + agent run).
+ * While the owner's Copilot request is still open the deadline stretches to --fallback-timeout-min (runner wait + Copilot review).
  */
 async function waitForReviews(flags, { recoveryDispatched = new Set(), recoverSecondary = false } = {}) {
   const timeoutMin = parsePositiveInt(flags['timeout-min'] || 15, '--timeout-min');

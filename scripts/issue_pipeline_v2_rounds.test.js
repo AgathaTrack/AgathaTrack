@@ -163,15 +163,13 @@ test('two silent attempts on one round: stalled', () => {
   assert.deepEqual([out.type, out.reason], ['set-blocked', 'stalled']);
 });
 
-test('a red without an edit holds the round on the same hash, then counts as silent after the timeout', () => {
+test('a red without an edit closes its round and starts the next round on the same hash', () => {
   const hold = { tier: 'a', kind: 'review', hashIn: 'h0', attempts: [{ type: 'claude-a', nonce: 'n2', startedAt: FRESH, result: 'red', hashOut: null }] };
-  const waiting = decideRound({ bodyHash: 'h0', rounds: [spec('h0'), hold], now: NOW, config });
-  assert.deepEqual([waiting.type, waiting.reason], ['none', 'analysis.round-waiting']);
-  const expired = { ...hold, attempts: [{ ...hold.attempts[0], startedAt: STALE }] };
-  const retry = decideRound({ bodyHash: 'h0', rounds: [spec('h0'), expired], now: NOW, config });
-  assert.equal(retry.type, 'request-round');
-  assert.equal(retry.attempt, 2);
-  assert.equal(retry.hash, 'h0', 'the rejected body stays the hash under review; nothing new is handed out');
+  const fresh = decideRound({ bodyHash: 'h0', rounds: [spec('h0'), hold], now: NOW, config });
+  assert.deepEqual([fresh.type, fresh.round, fresh.attempt, fresh.hash, fresh.agent], ['request-round', 'R3', 1, 'h0', 'cursor-a']);
+  const stale = { ...hold, attempts: [{ ...hold.attempts[0], startedAt: STALE }] };
+  const next = decideRound({ bodyHash: 'h0', rounds: [spec('h0'), stale], now: NOW, config });
+  assert.deepEqual([next.type, next.round, next.attempt, next.hash, next.agent], ['request-round', 'R3', 1, 'h0', 'cursor-a']);
 });
 
 test('a pending round is not asked again: a repeated watcher wake does nothing', () => {
@@ -242,6 +240,17 @@ test('a holder outside the tier pool is reassigned at once, not after the timeou
   assert.equal(out.failureClass, 'not-startable');
   assert.equal(out.agent, 'claude-a', 'the other brand from cursor-a, the spec writer');
   assert.equal(out.attempt, 2);
+});
+
+test('unattributed body author: after a red by claude-a the next reviewer alternates from author brand', () => {
+  const rounds = [
+    spec('h0'),
+    { tier: 'a', kind: 'review', hashIn: 'h1', attempts: [{ type: 'claude-a', nonce: 'n2', startedAt: FRESH, result: 'red', hashOut: null }] },
+  ];
+  const bodyAuthor = { human: false, type: null, nonce: null, brand: 'cursor', unattributed: true, editor: 'pawpet-bot' };
+  const out = decideRound({ bodyHash: 'h1', rounds, now: NOW, config, bodyAuthor });
+  assert.equal(out.agent, 'claude-a', 'author brand cursor: alternate from cursor, not from reviewer claude-a');
+  assert.notEqual(out.agent, 'cursor-a');
 });
 
 test('a green from outside the tier pool does not converge; the round is retried with a pool identity', () => {

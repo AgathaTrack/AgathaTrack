@@ -6,7 +6,7 @@
 
 const { execFileSync } = require('child_process');
 const { getSecondaryReviewConfig } = require('./secondary_review_config');
-const { parseStateMarker, STATES } = require('./secondary_review_request_lib');
+const { parseStateMarker, requestCooldownRemainingMs, STATES } = require('./secondary_review_request_lib');
 
 const WAIVER_MARKER_PREFIX = '<!-- secondary-review-waiver:v1:';
 const WAIVER_AUTHOR = 'github-actions[bot]';
@@ -67,15 +67,6 @@ function waiverCoversHead(waiver, headSha) {
   const expires = Date.parse(waiver.expires_at || '');
   if (!Number.isFinite(expires) || Date.now() > expires) return false;
   return true;
-}
-
-function requestCooldownRemainingMs(markerState, env = process.env) {
-  const config = getSecondaryReviewConfig(env);
-  const cooldownMin = config.cooldownMinDefault || 60;
-  const requestedAt = Date.parse(markerState?.requested_at || markerState?.intent_at || '');
-  if (!Number.isFinite(requestedAt)) return 0;
-  const until = requestedAt + cooldownMin * 60 * 1000;
-  return Math.max(0, until - Date.now());
 }
 
 function budgetExhausted(markerState, env = process.env) {

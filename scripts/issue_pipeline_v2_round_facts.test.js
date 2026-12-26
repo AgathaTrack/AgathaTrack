@@ -46,7 +46,7 @@ test('an edit closes the round: the next request is the produced hash, authored 
   assert.equal(out.fallback, true);
 });
 
-test('a red with the body still on the same hash holds the round rather than handing it on', () => {
+test('a red with the body still on the same hash closes the round and hands on to the next round', () => {
   const rounds = deriveRoundRecords({
     spec,
     requests: [{ hash: 'h0', assigned: 'claude-a', history: [], at: NOW - 1000 }],
@@ -56,7 +56,7 @@ test('a red with the body still on the same hash holds the round rather than han
   });
   assert.equal(rounds[1].attempts[0].hashOut, null, 'no edit, so nothing was produced');
   const out = decideRound({ bodyHash: 'h0', rounds, now: NOW, config });
-  assert.equal(out.reason, 'analysis.round-waiting');
+  assert.deepEqual([out.type, out.round, out.hash], ['request-round', 'R3', 'h0']);
 });
 
 test('attempts that went silent appear as silent before the current one', () => {
@@ -100,6 +100,42 @@ test('the fourth review onwards is tier b; the budget follows the request count'
   const out = decideRound({ bodyHash: 'h3', rounds, now: NOW, config });
   assert.equal(out.tier, 'b');
   assert.equal(out.round, 'C1');
+});
+
+test('assignee launch-failed ignores failures older than releasedAt', () => {
+  const requestAt = T0;
+  const releaseAt = T0 + 30 * 60 * 1000;
+  const rounds = deriveRoundRecords({
+    spec,
+    requests: [{ hash: 'h0', assigned: 'cursor-a', history: [], at: requestAt }],
+    verdicts: [],
+    launches: [],
+    launchFailures: [{ agentId: 'cursor-a', at: requestAt + 1000 }],
+    openLaunches: [],
+    releasedAt: releaseAt,
+  });
+  assert.notEqual(rounds[1].attempts[0].result, 'launch-failed');
+  assert.equal(rounds[1].launchFailures.length, 0);
+});
+
+test('assignee launch time is scoped to its own review round', () => {
+  const t1 = T0;
+  const t2 = T0 + 30 * 60 * 1000;
+  const rounds = deriveRoundRecords({
+    spec,
+    requests: [
+      { hash: 'h0', assigned: 'claude-a', history: [], at: t1, createdAt: t1 },
+      { hash: 'h0', assigned: 'claude-a', history: [], at: t2, createdAt: t2 },
+    ],
+    verdicts: [],
+    launches: [
+      { agentId: 'claude-a', nonce: null, at: t1 + 1000 },
+      { agentId: 'claude-a', nonce: null, at: t2 + 1000 },
+    ],
+    launchFailures: [],
+    openLaunches: [],
+  });
+  assert.equal(rounds[1].attempts[0].startedAt, t1 + 1000);
 });
 
 test('no spec record: no rounds yet, and decideRound waits', () => {

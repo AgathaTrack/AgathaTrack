@@ -40,7 +40,7 @@ test('classifyReviewer maps copilot logins and everyone else to human', () => {
   assert.equal(classifyReviewer('chatgpt-codex-connector[bot]'), 'codex');
   assert.equal(
     classifyReviewer('pawpet-claude', '<!-- claude-secondary-review:v1 --> findings'),
-    'claude',
+    'human',
   );
   assert.equal(classifyReviewer('cursor[bot]'), 'human');
   assert.equal(classifyReviewer('human-dev'), 'human');
@@ -263,13 +263,13 @@ test('normalizeReviewThreads labels Cursor fallback threads by the first comment
   assert.equal(normalized.reviewer, 'cursor');
 });
 
-test('buildCollectReport: Cursor fallback pending blocks triage until the timeout', () => {
+test('buildCollectReport: an open Copilot request run blocks triage until the timeout', () => {
   const absentCopilot = { state: 'absent', reason: 'no_review', inlineCommentCount: 0 };
-  const cursor = { state: 'pending', reason: 'review_running', inlineCommentCount: 0 };
+  const cursor = { state: 'pending', reason: 'awaiting_copilot', inlineCommentCount: 0 };
   const running = buildCollectReport({ prNumber: 1, copilot: absentCopilot, cursor, threads: [] });
   assert.equal(running.readyForTriage, false);
   assert.equal(running.mergeReady, false);
-  assert.match(running.warnings[0], /Cursor fallback review in progress/);
+  assert.match(running.warnings[0], /Copilot request in progress/);
 
   const timedOut = buildCollectReport({ prNumber: 1, copilot: absentCopilot, cursor, threads: [], timedOut: true });
   assert.equal(timedOut.cursorUnavailable, true);
@@ -291,7 +291,7 @@ test('buildCollectReport: completed Cursor review counts its unresolved threads'
   assert.equal(report.reviewers.cursor.state, 'complete');
 });
 
-test('buildCollectReport: a leftover Copilot request is superseded once the fallback took over', () => {
+test('buildCollectReport: a leftover Copilot request is superseded once the runner gave up on it', () => {
   const report = buildCollectReport({
     prNumber: 1,
     copilot: { state: 'pending', reason: 'review_requested', inlineCommentCount: 0 },
@@ -299,21 +299,21 @@ test('buildCollectReport: a leftover Copilot request is superseded once the fall
     threads: [],
   });
   assert.equal(report.reviewers.copilot.state, 'skipped');
-  assert.equal(report.reviewers.copilot.reason, 'superseded_by_cursor_fallback');
+  assert.equal(report.reviewers.copilot.reason, 'superseded_by_runner');
   assert.equal(report.mergeReady, true);
 });
 
-test('buildCollectReport: an unavailable fallback is triage-ready but flags review unavailable (exit 3)', () => {
+test('buildCollectReport: an unavailable Copilot is triage-ready but flags review unavailable (exit 3)', () => {
   const report = buildCollectReport({
     prNumber: 1,
     copilot: { state: 'pending', reason: 'review_requested', inlineCommentCount: 0 },
-    cursor: { state: 'unavailable', reason: 'cursor_launch_failed', inlineCommentCount: 0, reviewerLogin: null, supersedesCopilot: true },
+    cursor: { state: 'unavailable', reason: 'primary_providers_unavailable', inlineCommentCount: 0, reviewerLogin: null, supersedesCopilot: true },
     threads: [],
   });
   assert.equal(report.readyForTriage, true);
   assert.equal(report.cursorUnavailable, true);
   assert.equal(report.mergeReady, false);
-  assert.match(report.warnings[0], /cursor_launch_failed/);
+  assert.match(report.warnings[0], /primary_providers_unavailable/);
 });
 
 test('readReviewThreadPage throws on GraphQL errors instead of returning zero threads', () => {

@@ -149,4 +149,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { buildEvalInput, evaluateOnce, LAUNCH_WAIT_MS };
+module.exports = { buildEvalInput, evaluateOnce, loadContext, LAUNCH_WAIT_MS };

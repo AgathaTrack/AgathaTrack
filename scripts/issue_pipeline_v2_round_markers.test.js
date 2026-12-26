@@ -145,6 +145,34 @@ test('the spec pass closes R1 with the spec writer', async () => {
   assert.deepEqual([close.round, close.identity, close.verdict], ['R1', 'cursor-a', 'spec']);
 });
 
+test('request-review after a red without an edit writes a close marker with verdict=red', async () => {
+  const roundPlan = {
+    reviews: 1,
+    derived: [{ tier: 'a', kind: 'review', hashIn: 'h0', attempts: [{ type: 'claude-a', nonce: null, startedAt: 0, result: 'red', hashOut: null }] }],
+  };
+  const result = await applyAction({
+    action: { type: 'request-review', agent: 'cursor-a', hash: 'h0' },
+    ctx: ctx({ facts: { stage: 'In analysis', roundPlan } }),
+  });
+  const close = markersIn(result).find((marker) => marker.event === 'close');
+  assert.deepEqual([close.round, close.tier, close.identity, close.hash, close.verdict], ['R2', 'a', 'claude-a', 'h0', 'red']);
+});
+
+test('reassign to an agent already in timedOut leaves that agent out of the new request history', async () => {
+  const facts = {
+    stage: 'In analysis',
+    review: { commentId: 77, assignedTo: 'claude-a', timedOut: ['cursor-a'], requestedHash: 'h1', requestedAt: 0 },
+  };
+  const result = await applyAction({
+    action: { type: 'reassign', stage: 'In analysis', agent: 'cursor-a', attempts: 1, failureClass: 'timeout' },
+    ctx: ctx({ facts, config }),
+  });
+  const patch = result.calls.find((call) => call.method === 'PATCH');
+  assert.match(patch.body.body, /assigned=cursor-a/);
+  assert.match(patch.body.body, /history=claude-a/);
+  assert.doesNotMatch(patch.body.body, /history=cursor-a/);
+});
+
 test('a blocked round closes with the blocking reason on the current round label', async () => {
   const facts = { stage: 'In analysis', review: { requestedHash: 'h9' }, roundPlan: { reviews: 6, derived: [] } };
   const result = await applyAction({

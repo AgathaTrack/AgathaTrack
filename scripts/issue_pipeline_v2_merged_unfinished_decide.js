@@ -157,7 +157,7 @@ function decideCloseout(facts, config, { none, setBlocked, setStage, noAgent, la
       ...detail, missing: detail.missing || 'Repair worker exited without a new linked merge',
     });
   }
-  const repair = unresolved.length > 0 && unresolved.every((row) => row.status === 'missing');
+  const repair = unresolved.some((row) => row.status === 'missing');
   const exhausted = repair ? closeout.repairsStarted >= 2 || closeout.repairAttempts >= 3 : closeout.verificationAttempts >= 3;
   if (exhausted) return { ...setBlocked('stalled', 'progress.closeout-exhausted', detail), ...progress };
 
