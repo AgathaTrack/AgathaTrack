@@ -30,7 +30,7 @@ const {
 } = require('./lib/pipeline_busy_activity');
 const { listLaunchRecords, launchRecordPurpose } = require('./issue_pipeline_v2_launch');
 const { issueMergedAwaitingCloseout } = require('./lib/pipeline_closeout_unauthorized_hold');
-const { listLinkedPrs } = require('./lib/list_linked_prs');
+const { listLinkedPrs, normalizeListLinkedPrsResult } = require('./lib/list_linked_prs');
 const { loadConfig } = require('./issue_pipeline_v2_config');
 
 const MAX_PAGES = 50;
@@ -189,7 +189,8 @@ async function selectStaleBusyIssues({
     if (token && repository && listLinkedPrsFn) {
       const [owner, repo] = repository.split('/');
       try {
-        linkedPrs = await listLinkedPrsFn({ owner, repo, issueNumber: candidate.number, token });
+        const linked = await listLinkedPrsFn({ owner, repo, issueNumber: candidate.number, token });
+        linkedPrs = normalizeListLinkedPrsResult(linked).prs;
       } catch {
         linkedPrs = [];
       }
