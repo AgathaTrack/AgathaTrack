@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_color_tokens.dart';
 import '../../../../core/widgets/app_logo_title.dart';
-import '../../../../core/widgets/shell_plain_back_button.dart';
 import '../../../../core/widgets/branded_logo.dart';
 import 'package:pet_profile_app/core/experience/app_experience.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -122,8 +121,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        leading: ShellPlainBackButton(
-          accessibleLabel: l10n.backToSignIn,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          tooltip: l10n.backToSignIn,
           onPressed: () => context.go('/landing'),
         ),
         title: AppLogoTitle(title: l10n.resetPassword),
