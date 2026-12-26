@@ -112,7 +112,7 @@ test('parseStateMarker trusts github-actions bot only', () => {
 });
 
 /** Runs the real actuator (dry run) against a faked GitHub: `fetch` for REST, a `gh` stand-in for `collect`. */
-async function runActuator({ copilot, resolved = true, requestedMinAgo = 60, ciGreen = true, threadsFail = false }) {
+async function runActuator({ copilot, resolved = true, requestedMinAgo = 60, ciGreen = true, threadsFail = false, pushDuringChecks = false }) {
   const slug = 'AgathaTrack/AgathaTrack';
   const sha = 'c'.repeat(40);
   const ago = (min) => new Date(Date.now() - min * 60_000).toISOString();
@@ -154,6 +154,7 @@ async function runActuator({ copilot, resolved = true, requestedMinAgo = 60, ciG
   fs.writeFileSync(config, JSON.stringify({
     api,
     threadsFail,
+    pushDuringChecks,
     view: { headRefOid: sha, statusCheckRollup: checks },
     graphql: { data: { repository: { pullRequest: { reviewThreads: connection } } } },
   }));
@@ -164,6 +165,11 @@ const out = (value) => process.stdout.write(JSON.stringify(value));
 if (args[0] === '--version') process.stdout.write('gh version 0.0.0');
 else if (args[0] === 'pr') out(cfg.view);
 else if (args[1] === 'graphql') {
+  if (cfg.pushDuringChecks) {
+    cfg.view.headRefOid = 'd'.repeat(40);
+    cfg.api['/repos/AgathaTrack/AgathaTrack/commits/' + cfg.view.headRefOid + '/status'] = { statuses: [] };
+    require('fs').writeFileSync(${JSON.stringify(config)}, JSON.stringify(cfg));
+  }
   if (cfg.threadsFail) { process.stderr.write('HTTP 500'); process.exit(1); }
   out(cfg.graphql);
 } else {
@@ -202,6 +208,7 @@ for (const [name, input, reason] of [
   ['Copilot threads are unresolved', { copilot: 'done', resolved: false }, /unresolved_review_threads/],
   ['Copilot is still reviewing', { copilot: 'pending', requestedMinAgo: 5 }, /primary_review_pending/],
   ['Copilot threads may still be publishing', { copilot: 'just-submitted' }, /copilot_quiescence/],
+  ['a push lands while the primary review is checked', { copilot: 'done', pushDuringChecks: true }, /CI is not green for the current PR head/],
   ['CI is red', { copilot: 'done', ciGreen: false }, /CI is not green/],
 ]) {
   test(`actuator spends no Codex round while ${name}`, async () => {

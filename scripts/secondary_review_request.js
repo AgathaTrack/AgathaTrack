@@ -198,13 +198,14 @@ async function run(ctx) {
     }
     case 'request': {
       const headSha = snap.pull.head.sha;
-      if (!isSecondaryReviewHeadReady(readReviewHead(ctx), headSha)) {
-        console.log('wait: CI is not green for the current PR head');
-        return;
-      }
       const hold = await readPrimaryReviewHold(ctx);
       if (hold) {
         console.log(`wait: primary review not finished (${hold})`);
+        return;
+      }
+      // Last read before spending a round: it also rejects a head that moved during the checks above.
+      if (!isSecondaryReviewHeadReady(readReviewHead(ctx), headSha)) {
+        console.log('wait: CI is not green for the current PR head');
         return;
       }
       const ownerToken = resolveTriggerToken(process.env, config);
