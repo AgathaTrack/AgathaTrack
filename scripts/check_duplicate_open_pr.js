@@ -17,7 +17,10 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const { parseFlags } = require('./lib/github_issue_workflow_lib');
 const { buildForceOverrideComment } = require('./lib/github_issue_workflow_claim');
-const { evaluateDuplicateOpenPr } = require('./lib/check_duplicate_open_pr_lib');
+const {
+  evaluateDuplicateOpenPr,
+  assertOpenPrListComplete,
+} = require('./lib/check_duplicate_open_pr_lib');
 const { resolveRepository } = require('./lib/execute_plan_project');
 
 function usage() {
@@ -26,6 +29,8 @@ function usage() {
     [--integration-branch <branch>] [--force --reason "<text>"] [--json-prs <path>]`);
   process.exit(1);
 }
+
+const OPEN_PR_LIMIT = 1000;
 
 function loadOpenPrs(flags) {
   if (flags['json-prs']) {
@@ -44,7 +49,7 @@ function loadOpenPrs(flags) {
       '--state',
       'open',
       '--limit',
-      '100',
+      String(OPEN_PR_LIMIT),
       '--json',
       'number,title,body,baseRefName,headRefName,state',
     ],
@@ -53,7 +58,9 @@ function loadOpenPrs(flags) {
   if (result.status !== 0) {
     throw new Error(result.stderr || result.stdout || 'gh pr list failed');
   }
-  return JSON.parse(result.stdout || '[]');
+  const prs = JSON.parse(result.stdout || '[]');
+  assertOpenPrListComplete(prs, OPEN_PR_LIMIT);
+  return prs;
 }
 
 function main() {
@@ -101,8 +108,17 @@ function main() {
     process.exit(guard.status === null ? 2 : guard.status);
   }
 
+  let openPrs;
+  try {
+    openPrs = loadOpenPrs(flags);
+  } catch (error) {
+    // Fail closed: an unreadable or truncated open-PR list refuses, it never passes.
+    console.error(`check_duplicate_open_pr: ${error.message}`);
+    process.exit(2);
+  }
+
   const evaluation = evaluateDuplicateOpenPr({
-    openPrs: loadOpenPrs(flags),
+    openPrs,
     taskId,
     headBranch: head,
     baseBranch: base,

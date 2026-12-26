@@ -3,6 +3,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
+  assertOpenPrListComplete,
+  closingKeywordIssueNumbers,
   evaluateDuplicateOpenPr,
   jaccardSimilarity,
   normalizeTitleTokens,
@@ -194,3 +196,83 @@ test('--force skips block on shared task id', () => {
   });
   assert.equal(result.exitCode, 0);
 });
+
+test('blocks same-base PR that closes the task with a closing keyword (unrelated branch and title)', () => {
+  const openPrs = [
+    {
+      number: 120,
+      state: 'open',
+      baseRefName: 'main',
+      headRefName: 'cursor/unrelated-branch',
+      title: 'Tidy the notifier',
+      body: 'Closes #2419',
+    },
+  ];
+  const result = evaluateDuplicateOpenPr({
+    openPrs,
+    taskId: ISSUE,
+    headBranch: 'cursor/new-branch',
+    baseBranch: 'main',
+    proposedTitle: 'Unrelated new work',
+  });
+  assert.equal(result.exitCode, 2);
+  assert.equal(result.level, 'block');
+  assert.equal(result.match.reason, 'closing-keyword-same-base');
+});
+
+test('--force skips the closing keyword block on the same base', () => {
+  const openPrs = [
+    { number: 121, state: 'open', baseRefName: 'main', headRefName: 'cursor/x', title: 'X', body: 'Fixes #2419' },
+  ];
+  const result = evaluateDuplicateOpenPr({
+    openPrs,
+    taskId: ISSUE,
+    headBranch: 'cursor/new-branch',
+    baseBranch: 'main',
+    proposedTitle: 'Unrelated new work',
+    force: true,
+  });
+  assert.equal(result.exitCode, 0);
+  assert.notEqual(result.level, 'block');
+});
+
+test('closing keyword on a different base warns and does not block (light-plan release)', () => {
+  const openPrs = [
+    { number: 122, state: 'open', baseRefName: 'cursor/x-integration-ab12', headRefName: 'cursor/x-dev', title: 'Phase', body: 'Resolves #2419' },
+  ];
+  const result = evaluateDuplicateOpenPr({
+    openPrs,
+    taskId: ISSUE,
+    headBranch: 'cursor/new-branch',
+    baseBranch: 'main',
+    proposedTitle: 'Release',
+  });
+  assert.equal(result.exitCode, 0);
+  assert.notEqual(result.level, 'block');
+});
+
+test('two titles with no words after stop-word removal do not block as similar', () => {
+  const openPrs = [
+    { number: 123, state: 'open', baseRefName: 'main', headRefName: 'cursor/y', title: 'the a', body: '' },
+  ];
+  const result = evaluateDuplicateOpenPr({
+    openPrs,
+    taskId: ISSUE,
+    headBranch: 'cursor/new-branch',
+    baseBranch: 'main',
+    proposedTitle: 'and or',
+  });
+  assert.equal(result.exitCode, 0);
+  assert.equal(result.level, 'ok');
+});
+
+test('closingKeywordIssueNumbers reads closing keywords only, not Refs', () => {
+  const pr = { title: 'Fixes #5', body: 'Closes #7 and Refs #9, resolves #11' };
+  assert.deepEqual([...closingKeywordIssueNumbers(pr)].sort((a, b) => a - b), [5, 7, 11]);
+});
+
+test('assertOpenPrListComplete refuses a list at the limit and passes below it', () => {
+  assert.doesNotThrow(() => assertOpenPrListComplete(new Array(999).fill({}), 1000));
+  assert.throws(() => assertOpenPrListComplete(new Array(1000).fill({}), 1000), /cannot see all open PRs/);
+});
+
