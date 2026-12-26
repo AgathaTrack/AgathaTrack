@@ -39,7 +39,7 @@ flowchart TD
 
 **Promotion rule (AEC-D-019):** every green Pre-UAT run promotes the exact commit it tested, even when `main` has moved on since. Two guards in `scripts/ci/check-uat-promotable.sh`: the commit must be on `main`, and no `uat-*` tag may sit on a later commit. So UAT only moves forward.
 
-**Ops replay:** `workflow_dispatch` on `pre-uat-e2e.yml` or `promote-uat.yml` — see [uat-promote-manual.md](./uat-promote-manual.md).
+**Ops replay:** `workflow_dispatch` on `pre-uat-e2e.yml` or `promote-uat.yml` — see [uat-promote-manual.md](./uat-promote-manual.md). A manual promote runs the same two guards as the automatic chain, so a replay of an older commit is refused.
 
 ---
 

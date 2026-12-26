@@ -147,6 +147,9 @@ test('workflow contract: Pre-UAT records the tested commit, and promote and depl
   assert.doesNotMatch(gate, /origin\/main/);
   const promote = wf('promote-uat.yml');
   assert.match(promote, /fetch-depth: 0[\s\S]*check-uat-promotable\.sh/);
+  // The manual (workflow_dispatch) path must run the same guard, not just the workflow_run path.
+  const manual = promote.split('  validate-inputs:')[1].split('  promote-tag:')[0];
+  assert.match(manual, /fetch-depth: 0[\s\S]*check-uat-promotable\.sh/);
   assert.doesNotMatch(promote, /workflow_run\.head_sha/);
   assert.doesNotMatch(wf('deploy-uat.yml'), /workflow_run\.head_sha/);
 });
