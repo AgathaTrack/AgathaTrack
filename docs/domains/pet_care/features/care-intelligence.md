@@ -491,7 +491,7 @@ Nine existing evaluator families are registered in `server/lib/careIntelligence/
 
 Profile status fields map to fact kinds (`known` / `unknown` / `explicitly_negative`). Only the literals `yes`, `no` and `unknown` map to welfare semantics; other stored values count as `known` so legacy out-of-enum rows do not trigger neuter or microchip welfare. A required source that throws rejects the whole context build; a successful empty query is `known` with zero rows, not `unknown`.
 
-Golden regression: `server/test/careIntelligence/fixtures/welfareSafeguardGoldenExpected.json` (baseline parent of #3150). Regenerate with `node server/test/careIntelligence/scripts/captureWelfareSafeguardGolden.mjs` after an intentional evaluator change.
+Golden regression: `server/test/careIntelligence/fixtures/welfareSafeguardGoldenExpected.json` (baseline parent of #3150). Regenerate with `node server/test/careIntelligence/scripts/captureWelfareSafeguardGolden.mjs` after an intentional evaluator change. The 01C harness manifest (`server/test/careIntelligence/fixtures/reconcileGoldenManifest.json`) labels the baseline parent of merge #3093 (`21997c56`) and post-slice deltas #3107, #3124, #3141, #3150. GET p95 evidence: `node server/test/careIntelligence/scripts/measureCareIntelligenceGetP95.mjs` (500 requests per endpoint). Migration 109 isolated up/down/up: `server/test/db/intelligenceEvaluations.integration.test.js` and `server/test/migrations/109_intelligence_evaluations.test.js`.
 
 ### Contracts (decision text — implementation in 01B–01J)
 
