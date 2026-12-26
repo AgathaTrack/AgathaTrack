@@ -4,11 +4,11 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
 
-import { createDbPool } from '../db/helpers/careHarness.js';
+import { createDbPool } from './helpers/careHarness.js';
 import {
   applyIntelligenceEvaluationsDown,
   applyIntelligenceEvaluationsMigration,
-} from '../db/helpers/intelligenceEvaluationsSql.js';
+} from './helpers/intelligenceEvaluationsSql.js';
 
 const LOCK_KEY = 9109;
 
