@@ -49,6 +49,8 @@ node scripts/babysit_pr_reviews.js gate --pr <n>
 ./scripts/babysit_merge_preflight.sh --pr <n> --ci-state --json   # CI poll: 0 green, 1 red, 2 pending
 ```
 
+`gate` can take longer than a foreground command allows: it waits for the second review (up to about 18 minutes in total; see `.cursor/skills/babysit/SKILL.md` §Second review). Run it with `run_in_background` and wait for the completion notice. Never `sleep`.
+
 `scripts/ccr-bin/gh` is kept for other callers that still spawn `gh` with the old `pr view`, `pr list` or `repo view` calls. The babysit scripts do not depend on it.
 
 Exit codes mean what the policy says, so the review gate is the policy's gate here too. The review-thread read fails closed: a malformed thread, or a review comment no CCR thread accounts for, exits `1` with the error text from `babysit_pr_reviews.js` (the failing `gh api` path is printed). A REST error from the sync, preflight or snapshot scripts also exits non-zero and prints its own path. A script error is never a clean result: do not read it as "up to date" or "no threads", and never merge on it. Contract and tests: `scripts/lib/babysit_rest_snapshot_lib.js`, `scripts/babysit_pr_reviews_transport.test.js`, `scripts/babysit_rest_snapshot_lib.test.js`.
