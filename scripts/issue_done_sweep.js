@@ -19,8 +19,9 @@ const { listSubIssues } = require('./issue_pipeline_v2_umbrella');
 const SWEEP_MARKER = '<!-- issue-done-sweep-report -->';
 const MAX_PAGES = 50;
 
+/** The acceptance engine writes the Acceptance org field as `Failed` (issue_pipeline_v2_acceptance.js). */
 function isAcceptanceFailed(parsed) {
-  return String(parsed.acceptance || '').toLowerCase() === 'fail';
+  return String(parsed.acceptance || '').trim().toLowerCase() === 'failed';
 }
 
 /**
@@ -132,7 +133,10 @@ async function main() {
     }
     const openLinked = linkedPrs.filter((pr) => pr.state === 'open').length;
     let prodContainsMerge = false;
-    const titleLinked = linkedPrs.find((pr) => prTitleDeliversIssue(pr, issue.number));
+    // The latest delivery merge decides containment: an earlier deployed merge does not cover a later one.
+    const titleLinked = linkedPrs
+      .filter((pr) => prTitleDeliversIssue(pr, issue.number))
+      .sort((a, b) => Date.parse(b.merged_at) - Date.parse(a.merged_at))[0];
     if (titleLinked?.merge_commit_sha && prodSha) {
       prodContainsMerge = await deployContains({
         owner,

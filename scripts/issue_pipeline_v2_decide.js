@@ -653,16 +653,7 @@ function decideInMain(facts, config) {
   if (!facts.delivery?.lastMergeSha) {
     return none('main.no-merge');
   }
-  if (!facts.intentReview?.requested) {
-    const startable = startableIds(config);
-    const deliverer = facts.deliveryLaunchAgentId || null;
-    const independent = deliverer ? startable.filter((id) => id !== deliverer) : startable;
-    const pool = independent.length > 0 ? independent : startable;
-    if (pool.length > 0) {
-      return { type: 'request-intent-review', agent: pickAgent(pool, facts), row: 'main.intent-request' };
-    }
-    // Intent review is non-gating; still evaluate UAT when nobody is startable for a ring.
-  } else {
+  if (facts.intentReview?.requested) {
     const intentRetry = runnerQueuedRetry({
       facts,
       config,
@@ -675,7 +666,18 @@ function decideInMain(facts, config) {
     if (intentRetry) {
       return intentRetry;
     }
+  } else if (launchAllowedByGoLabel({ labels: facts.labels || [], mode: facts.mode })) {
+    const startable = startableIds(config);
+    const deliverer = facts.deliveryLaunchAgentId || null;
+    const independent = deliverer ? startable.filter((id) => id !== deliverer) : startable;
+    const pool = independent.length > 0 ? independent : startable;
+    if (pool.length > 0) {
+      return { type: 'request-intent-review', agent: pickAgent(pool, facts), row: 'main.intent-request' };
+    }
+    // Intent review is non-gating; still evaluate UAT when nobody is startable for a ring.
   }
+  // Without `go` the request is a launch and is dry-run, so no marker is ever written and the same request
+  // would repeat on every tick. Skip it here and evaluate the finishing transition below.
   if (facts.uatContainsLatestMerge) {
     return setStage('In UAT', 'main.uat');
   }
