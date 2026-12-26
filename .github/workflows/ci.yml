@@ -240,6 +240,8 @@ jobs:
           GITHUB_EVENT_PULL_REQUEST_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           GITHUB_EVENT_PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
           CI_SCOPE_HEAD_SHA: ${{ github.sha }}
+          CI_SCOPE_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CI_SCOPE_FORCE_FULL: ${{ github.event_name == 'workflow_dispatch' && inputs.force_full || 'false' }}
         run: bash scripts/ci/resolve-ci-scope.sh
 

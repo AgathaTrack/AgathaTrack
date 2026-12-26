@@ -35,6 +35,8 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.sha }}
+          # A dispatched run has no PR base commit, so the schema gates need history to find the merge base.
+          fetch-depth: ${{ github.event_name != 'workflow_dispatch' && 1 || 0 }}
 
       - name: Begin job timing
         run: echo "JOB_START_EPOCH=$(date +%s)" >> "$GITHUB_ENV"

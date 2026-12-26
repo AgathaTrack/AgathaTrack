@@ -311,6 +311,59 @@ fi
 [[ "$RESOLVED_ERR" == *"::warning::CI scope fail-closed"*"%0A::error::pwn.html"* ]] \
   || { echo "FAIL: newline in reason was not percent-encoded: $RESOLVED_ERR" >&2; exit 1; }
 
+# Case 14 — ci-full escapes on a pull_request event, where HEAD_SHA is GitHub's synthetic merge commit.
+# `gh` is a stand-in: it prints FAKE_LABELS, or fails when FAKE_LABELS is "unreadable".
+mkdir -p "$FIXTURE_TMP/bin"
+cat >"$FIXTURE_TMP/bin/gh" <<'GH'
+#!/usr/bin/env bash
+[[ "$*" == "api repos/o/r/pulls/7 --jq .labels[].name" && "$FAKE_LABELS" != unreadable ]] || exit 1
+printf '%s\n' "$FAKE_LABELS"
+GH
+chmod +x "$FIXTURE_TMP/bin/gh"
+
+# Docs-only PR whose head commit subject is $2; sets PR_DIR, PR_BASE, PR_HEAD and PR_MERGE.
+fixture_pr() {
+  PR_DIR="$(fixture_repo "$1")"
+  PR_BASE="$(git -C "$PR_DIR" rev-parse HEAD)"
+  fixture_git -C "$PR_DIR" checkout -q -b pr
+  echo "docs change" >>"$PR_DIR/docs/base.md"
+  fixture_git -C "$PR_DIR" commit -q -am "$2"
+  PR_HEAD="$(git -C "$PR_DIR" rev-parse HEAD)"
+  fixture_git -C "$PR_DIR" checkout -q --detach "$PR_BASE"
+  fixture_git -C "$PR_DIR" merge -q --no-ff -m "Merge $PR_HEAD into $PR_BASE" pr
+  PR_MERGE="$(git -C "$PR_DIR" rev-parse HEAD)"
+}
+
+resolve_pr() {
+  RESOLVED_JSON="$(env -u GITHUB_OUTPUT -u GITHUB_STEP_SUMMARY -u CI_SCOPE_E2E_SELECTION -u CI_SCOPE_E2E_SELECTION_FILE \
+    PATH="$FIXTURE_TMP/bin:$PATH" FAKE_LABELS="$1" GITHUB_REPOSITORY=o/r GITHUB_EVENT_PULL_REQUEST_NUMBER=7 \
+    CI_SCOPE_BASE_SHA="$PR_BASE" CI_SCOPE_HEAD_SHA="$PR_MERGE" CI_SCOPE_PR_HEAD_SHA="$PR_HEAD" CI_SCOPE_FORCE_FULL=false \
+    bash "$PR_DIR/scripts/ci/resolve-ci-scope.sh" 2>"$FIXTURE_TMP/stderr")"
+  RESOLVED_ERR="$(cat "$FIXTURE_TMP/stderr")"
+}
+
+fixture_pr escape-label "docs: change"
+resolve_pr $'bug\nci-full-later'
+assert_eq "$(json_field scope)" "DOCS_ONLY" "a PR without the exact ci-full label keeps its scope"
+resolve_pr $'bug\nci-full'
+assert_eq "$(json_field scope)" "FULL" "the ci-full label forces FULL on a PR"
+resolve_pr unreadable
+assert_eq "$(json_field scope)" "FULL" "unreadable PR labels force FULL"
+[[ "$RESOLVED_ERR" == *"cannot read the labels of PR #7"* ]] || { echo "FAIL: unreadable labels not reported: $RESOLVED_ERR" >&2; exit 1; }
+fixture_pr escape-token "docs: change [ci-full]"
+resolve_pr bug
+assert_eq "$(json_field scope)" "FULL" "the [ci-full] token on the PR head commit forces FULL"
+
+# Case 15 — wiring: the scope step passes what the escapes need, and dispatched schema jobs get history.
+scope_step="$(sed -n '/- name: Resolve path scope/,/run: bash/p' "$ROOT/.github/workflows/ci.yml")"
+for needle in 'GH_TOKEN: ' 'CI_SCOPE_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}'; do
+  [[ "$scope_step" == *"$needle"* ]] || { echo "FAIL: ci.yml scope step lacks $needle" >&2; exit 1; }
+done
+for workflow in _reusable-pr-startup-smoke.yml _reusable-test.yml; do
+  grep -Fq "fetch-depth: \${{ github.event_name != 'workflow_dispatch' && 1 || 0 }}" "$ROOT/.github/workflows/$workflow" \
+    || { echo "FAIL: $workflow does not fetch history on workflow_dispatch" >&2; exit 1; }
+done
+
 # Case 12 — gate: a fail-closed (FULL) scope cannot be accepted with skipped product jobs,
 # and an unreadable scope (no JSON at all) cannot pass either. A genuine docs-only scope still does.
 gate_run() {
