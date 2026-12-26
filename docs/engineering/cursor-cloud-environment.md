@@ -88,6 +88,7 @@ The list lives in `scripts/lib/env_proxy_agent_clis.js` (also referenced by that
 | `scripts/issue_pipeline_v2_reconcile_assignees.js` | `github-project-lib` | GitHub Actions / manual ops (#2696 assignee reconcile) | **actions-only** |
 | `scripts/pr_review_request.js` | `github-project-lib` | GitHub Actions | **actions-only** |
 | `scripts/secondary_review_request.js` | `github-project-lib` | GitHub Actions (`secondary-review-request.yml`) | **actions-only** |
+| `scripts/codex_review_watchdog.js` | `github-project-lib`, `gh` subprocess | GitHub Actions (`codex-review-watchdog.yml`) | **actions-only** |
 | `scripts/pipeline_claude_prepare.js` | `issue_pipeline_v2_comments` → `github-project-lib` / `fetch` | GitHub Actions (`pipeline-claude-run.yml`) | **actions-only** |
 | `scripts/pipeline_claude_verify.js` | `github-project-lib` | GitHub Actions | **actions-only** |
 | `scripts/cursor_composer_pin_launch_probe.js` | `launch-cursor-agent` → Cursor API | GitHub Actions (`wp11-owner-probe` `mode=pin-probe`) | **actions-only** |

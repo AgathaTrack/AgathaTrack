@@ -266,4 +266,12 @@ if (require.main === module) {
     });
 }
 
-module.exports = { buildContext, run, snapshot, reconcileCodexActuator };
+module.exports = {
+  buildContext,
+  listAll,
+  readPrimaryReviewHold,
+  readReviewHead,
+  reconcileCodexActuator,
+  run,
+  snapshot,
+};
