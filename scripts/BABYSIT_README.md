@@ -50,31 +50,10 @@ This directory contains automated PR babysitting and validation scripts that int
 
 ## GitHub Actions Integration
 
-The repository includes a workflow file at `.github/workflows/docs-validation.yml` that:
-
-1. **Triggers on**: PRs touching markdown files
-2. **Runs**: Documentation validation on every push
-3. **Comments**: Posts validation results as PR comments
-4. **Auto-fixes**: Attempts to auto-fix common issues
-5. **Blocks merge**: If validation fails
-
-### Customizing the Workflow
-
-To enable auto-fix in CI, update `.github/workflows/docs-validation.yml`:
-
-```yaml
-jobs:
-  auto-fix-docs:
-    needs: validate-docs
-    if: failure() && needs.validate-docs.result == 'failure'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@v4
-      - run: ./scripts/auto_fix_docs.sh --pr ${{ github.event.pull_request.number }}
-```
+Strict documentation validation runs in the Governance job of `test-suite`
+(`.github/workflows/_reusable-test.yml`) on every PR that `ci.yml` covers, docs-only PRs included.
+A failure fails the required `ci-gate / CI passed` check and so blocks merge. CI does not post
+comments or auto-fix; run `./scripts/auto_fix_docs.sh` yourself.
 
 ## Integration with Existing Skills
 
@@ -242,8 +221,7 @@ Edit `auto_fix_docs.sh` to:
    ```
 
 3. **Enable CI validation**
-   - Ensure `.github/workflows/docs-validation.yml` is active
-   - Add to branch protection rules
+   - Already on: `validate_docs.sh --strict` runs under the required `ci-gate / CI passed` check
 
 ### For Contributors
 
