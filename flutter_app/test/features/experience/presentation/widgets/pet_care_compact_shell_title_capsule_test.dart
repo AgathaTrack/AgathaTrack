@@ -120,6 +120,32 @@ void main() {
     final detailTitleDx = tester.getTopLeft(find.text('Care details')).dx;
     expect(detailTitleDx, rootTitleDx);
   });
+
+  testWidgets(
+    'detail back control is its own button, not merged into the title',
+    (tester) async {
+      // Regression guard: the back control must stay a separate button node.
+      // If it merges into the title header, assistive tech and role-based
+      // automation lose the Back button (CFR-01b, #3221).
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _wrap(
+          PetCareCompactShellTitleCapsule(
+            title: 'Buddy',
+            isRoot: false,
+            onBackPressed: _noop,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(RegExp(r'^Back$'))),
+        isSemantics(label: 'Back', isButton: true, hasTapAction: true),
+      );
+      handle.dispose();
+    },
+  );
 }
 
 void _noop() {}

@@ -65,6 +65,7 @@ class ShellPlainBackButton extends StatelessWidget {
     final button = Semantics(
       label: label,
       button: true,
+      container: true,
       excludeSemantics: true,
       onTap: onPressed,
       child: IconButton(
