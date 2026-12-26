@@ -3,7 +3,7 @@ title: CI/CD gates
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-07
+last_updated: 2026-12-26
 tags: [ci, gates, pipeline]
 ---
 # CI/CD gate contract
@@ -138,7 +138,7 @@ are no longer gated only by local pre-push (parallel-programmes §6 TEST.2).
 
 **Web build cache:** `pre-uat-e2e.yml` on `main` **saves** `flutter_app/build/web`; PR `ci.yml` **restores** it (`web_cache: restore`). First PR after a cache miss builds normally. On cache **hit**, Flutter setup/build steps are skipped but **`verify-web-artifact.sh` still runs** on the restored tree. Cache key includes PostHog presence (`ph0`/`ph1`) and hashes build scripts plus `flutter_app` inputs.
 
-**Force full suite:** PR label `ci-full`, commit message token `[ci-full]`, or `workflow_dispatch` with `force_full: true`. Release and merge-gate tooling PRs use this as full-suite evidence (autonomous-pr-policy §Merge gates).
+**Force full suite:** PR label `ci-full`, commit message token `[ci-full]`, or `workflow_dispatch` with `force_full: true`. The label is read live but adding it does not start CI: add it before a push, or re-run the PR's CI. The token is read from the PR head commit. If the labels cannot be read, the full stack runs. The step summary names the escape that applied. Release and merge-gate tooling PRs use this as full-suite evidence (autonomous-pr-policy §Merge gates).
 
 **Fail-closed scope (CI-GATE-D-022):** a reduced profile is only derived from a diff that was read successfully and is non-empty. The resolver validates base and head as commits, reads the diff NUL-delimited with `--no-renames` (both sides of a rename are classified), and checks the git exit status. A missing or shallow base, a missing merge base, a failed `git diff`, or an empty diff forces the full stack with a `::warning::` and a `Fail-closed` line in the step summary. The reason can contain PR-controlled path names (git allows newlines in filenames), so `%`, CR and LF are percent-encoded before they reach workflow-command output. A path no rule classifies forces the full stack, except docs (`docs/`, `.cursor/`, `.agents/`, root `*.md`, …) and the explicit tooling allowlist in `ci-scope-lib.sh` (`scripts/**`, `.github/scripts/**`, `.github/ISSUE_TEMPLATE/**`, `.claude/**`, two `.github/*.json` pipeline configs). Scope errors can therefore only add validation, and `ci-gate` still rejects any skip the scope did not list.
 
@@ -632,6 +632,8 @@ GitHub blocks `pull_request_target` in public repositories from **2026-12-02** u
 **Decision:** CI-GATE-D-020 — **GH-02** trigger filtering: canonical `scripts/lib/execute_plan_driver_dispatch.js` + `execute_plan_driver_trigger.js` (`planIdFromRefs`, kill switch, `disabled_manually`, strict 422). Relay: `dispatch-execute-plan-driver-relay.js` with trusted-main bootstrap fallback. `execute-plan-driver.yml`: `preflight` job (issues label `if` + `execute-plan-driver-preflight.js`) gates the `automation` `drive` job. Measure workflow records vs runner allocation separately (scheduled triggers still create workflow runs when `off`). Supersedes parallel #2915 relay-only scope.
 
 **Decision:** CI-GATE-D-022 — **GH-05a** fail-closed scope resolution: an unreadable, incomplete or empty diff, or an unclassified path, forces the full stack instead of `DOCS_ONLY`/`SCRIPTS_INFRA` (replayed against the live resolver: invalid base, empty diff and failed `git diff` each returned `DOCS_ONLY` with every product job skipped before this change). Server lockfiles now force full as documented (the `server/*` rule had shadowed them). Automation-profile allowlisting (GH-05c) is not part of this decision.
+
+**Decision:** CI-GATE-D-024 — **Working full-suite escapes.** The scope step gets `GH_TOKEN` and the PR head SHA. Without them the `ci-full` label lookup failed silently and the `[ci-full]` token was read from GitHub's merge commit, so neither worked on PRs. Unreadable labels now fail closed to the full stack. Dispatched runs check out history in `startup-smoke` and `backend-integration`, because the schema gates need a merge base when there is no PR base commit (seen on [#3212](https://github.com/AgathaTrack/AgathaTrack/pull/3212)).
 
 **Decision:** CI-GATE-D-017 — Phase 3 moves `execute-plan-scope.yml` to `pull_request` (same PR lifecycle types as before) while keeping `pull_request_review` (`submitted`, `dismissed`) so owner approval still re-evaluates forbidden-path hits without a new push. `actionlint.yml` enforces `check_workflow_no_pull_request_target.js`. Same-repo trust relies on trusted `main` checkout plus Guard-rail owner review on `.github/` ([#2478](https://github.com/AgathaTrack/AgathaTrack/issues/2478)).
 
