@@ -57,7 +57,6 @@ function nextSecondaryWaitStep(state, input) {
   const { report, headSha, dispatchedThisRun, elapsedMs, startTimeoutMs, reviewTimeoutMs } = input;
   const current = { seenInProgress: false, settled: false, ...state };
 
-  if (current.settled) return step(STEP.STOP, 'settled', current);
   if ((report.summary?.unresolvedCount || 0) > 0) return step(STEP.STOP, 'unresolved_threads', current);
   if (headSha && lower(report.secondary?.requestedSha) !== lower(headSha)) {
     return step(STEP.STOP, 'head_moved', current);
@@ -66,6 +65,8 @@ function nextSecondaryWaitStep(state, input) {
   if (report.primaryLifecycleBlocksMerge || report.copilotQuiescence?.active) {
     return step(STEP.STOP, 'primary_not_clean', current);
   }
+  // Checked after the safety checks above, so the settle poll is held to the same bar as every other poll.
+  if (current.settled) return step(STEP.STOP, 'settled', current);
   const actuator = report.secondaryActuator;
   if (!actuator?.required) return step(STEP.STOP, 'not_required', current);
   if (report.secondaryGate?.exitCode === EXIT_SECONDARY_BLOCKED) return step(STEP.STOP, 'blocked', current);
@@ -152,6 +153,11 @@ async function waitForSecondaryReview({
 function resolveGateExitAfterSecondaryWait(report, stopReason) {
   const code = resolveBabysitGateExit(report);
   if (code === 0 && stopReason === 'head_moved') return EXIT_SECONDARY_PENDING;
+  // A primary review that became pending during the wait falls through to the Copilot-unavailable exit 3, which
+  // the merge path reads as merge-permitting. It is a continuation instead.
+  if (code === 3 && stopReason === 'primary_pending' && !report.copilotUnavailable && !report.cursorUnavailable) {
+    return EXIT_SECONDARY_PENDING;
+  }
   return code;
 }
 

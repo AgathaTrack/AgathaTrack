@@ -120,7 +120,7 @@ test('threads appearing only in the extra settle snapshot: exit 2, not 0', async
     ],
   );
   assert.equal(result.exit, EXIT_UNRESOLVED);
-  assert.equal(result.stopReason, 'settled');
+  assert.equal(result.stopReason, 'unresolved_threads', 'the settle poll is held to the same checks');
   assert.equal(result.sleeps.length, 2, 'the completion poll and one settle interval');
 });
 
@@ -224,13 +224,32 @@ test('in_progress then gone from the snapshot (not in flight): stops, exit 4', a
   assert.equal(result.exit, EXIT_SECONDARY_PENDING);
 });
 
-test('primary review pending again during the wait: stops, never 0', async () => {
+test('primary review pending again during the wait: stops, never 0 or 3', async () => {
   const result = await runWait(
     snapshot({ phase: P.IN_PROGRESS }),
     [snapshot({ phase: P.IN_PROGRESS }), snapshot({ phase: P.IN_PROGRESS, ready: false })],
   );
   assert.equal(result.stopReason, 'primary_pending');
-  assert.notEqual(result.exit, EXIT_OK);
+  assert.equal(result.exit, EXIT_SECONDARY_PENDING);
+});
+
+test('primary goes pending after Codex completes: exit 4, never the merge-permitting 3', async () => {
+  const result = await runWait(
+    snapshot({ phase: P.IN_PROGRESS }),
+    [snapshot({ phase: P.COMPLETE, ready: false })],
+  );
+  assert.equal(result.stopReason, 'primary_pending');
+  assert.equal(result.exit, EXIT_SECONDARY_PENDING);
+});
+
+test('head moves on the settle snapshot: never 0', async () => {
+  const result = await runWait(
+    snapshot({ phase: P.IN_PROGRESS }),
+    [snapshot({ phase: P.COMPLETE }), snapshot({ phase: P.COMPLETE, sha: OTHER })],
+  );
+  assert.equal(result.stopReason, 'head_moved');
+  assert.equal(result.exit, EXIT_SECONDARY_PENDING);
+  assert.equal(result.sleeps.length, 2);
 });
 
 test('Copilot quiescence after the review completes: stops at once, exit 6', async () => {
