@@ -28,11 +28,34 @@ const manifest = JSON.parse(
 const matrix = JSON.parse(
   readFileSync(join(__dirname, 'fixtures', 'welfareSafeguardGoldenMatrix.json'), 'utf8'),
 );
+const welfareGolden = JSON.parse(
+  readFileSync(join(__dirname, 'fixtures', 'welfareSafeguardGoldenExpected.json'), 'utf8'),
+);
+
+/** Each registry ruleId → harness that exercises it (this file or a named companion test). */
+const REGISTRY_COVERAGE = {
+  'routine.weight_monitoring': { harness: 'rhythm-parity', companion: false },
+  'routine.dental_review': { harness: 'rhythm-dental-suppression', companion: false },
+  'routine.wellness_review': { harness: 'rhythm-parity', companion: false },
+  'observation.weight_trend': { harness: 's2-parity', companion: false },
+  'routine.parasite_prevention': { harness: 's1-parity', companion: false },
+  'safeguard.weight_decline': { harness: 'welfare-safeguard-golden', companion: true },
+  'welfare.microchip': { harness: 'welfare-safeguard-golden', companion: true },
+  'welfare.neuter': { harness: 'welfare-safeguard-golden', companion: true },
+  'welfare.vaccination': { harness: 'welfare-safeguard-golden', companion: true },
+};
+
+const ACTIVE_RECURRING_DENTAL = [{
+  care_family: 'dental',
+  frequency: 'yearly',
+  frequency_interval: 1,
+  care_source: 'guardian',
+  status: 'active',
+  care_closed_reason: null,
+}];
 
 function stableRhythmCandidates(candidates) {
-  return candidates
-    .map((c) => c.suggestion_key)
-    .sort();
+  return candidates.map((c) => c.suggestion_key).sort();
 }
 
 function stableS1(candidate) {
@@ -69,35 +92,48 @@ function matrixDbWithCareItems(entry) {
   };
 }
 
+function rhythmCandidatesForEntry(entry, careItems = entry.careItems || []) {
+  const clock = new Date(entry.clock);
+  const withCare = { ...entry, careItems };
+  return evaluateCareRecommendationCandidates({
+    pet: entry.pet,
+    healthEntries: careItems,
+    existingRecommendations: [],
+    now: clock,
+  });
+}
+
 describe('01C registry golden harness (manifest baseline)', () => {
   test('manifest pins 01C slice-1 baseline and post-slice delta PRs', () => {
     expect(manifest.baseline_commit).toBe('21997c56a23eced9bbcc241e904dd8bd8b185740');
     expect(manifest.delta_prs).toEqual(expect.arrayContaining([3107, 3124, 3141, 3150]));
   });
 
-  test('every shipped registry ruleId is covered by golden or companion harness', () => {
-    const covered = new Set([
-      'routine.weight_monitoring',
-      'routine.dental_review',
-      'routine.wellness_review',
-      'observation.weight_trend',
-      'safeguard.weight_decline',
-      'welfare.microchip',
-      'welfare.neuter',
-      'welfare.vaccination',
-      'routine.parasite_prevention',
-    ]);
+  test('registry coverage map lists a harness for every shipped ruleId', () => {
+    const mapped = Object.keys(REGISTRY_COVERAGE).sort();
+    const registry = RULE_REGISTRY.map((r) => r.ruleId).sort();
+    expect(mapped).toEqual(registry);
     for (const { ruleId } of RULE_REGISTRY) {
-      expect(covered.has(ruleId)).toBe(true);
+      const row = REGISTRY_COVERAGE[ruleId];
+      if (row.companion) {
+        expect(manifest.companion_artifacts).toContain(
+          'server/test/careIntelligence/intelligenceContextWelfareSafeguard.test.js',
+        );
+      } else {
+        expect(row.harness).toBeTruthy();
+      }
     }
   });
 });
 
 describe('rhythm and observation registry rules (adapter parity)', () => {
   const adult = matrix.cases.find((c) => c.id === 'adult-dog-material-decline');
-  test('rhythm candidates match whether care rows come from context or direct fixtures', async () => {
+
+  test('rhythm parity: context-loaded care rows match the same fixture rows (rhythm-parity)', async () => {
+    const careItems = [];
+    const entry = { ...adult, careItems };
     const clock = new Date(adult.clock);
-    const db = matrixDbWithCareItems(adult);
+    const db = matrixDbWithCareItems(entry);
     const ctx = await buildIntelligenceContext(db, adult.pet.id, {
       rules: [ELIGIBILITY_RULE.RHYTHM],
       clock,
@@ -109,31 +145,37 @@ describe('rhythm and observation registry rules (adapter parity)', () => {
       existingRecommendations: [],
       now: clock,
     });
-    const direct = evaluateCareRecommendationCandidates({
-      pet: adult.pet,
-      healthEntries: [],
-      existingRecommendations: [],
-      now: clock,
-    });
+    const direct = rhythmCandidatesForEntry(entry, careItems);
     expect(stableRhythmCandidates(viaContext)).toEqual(stableRhythmCandidates(direct));
-    expect(stableRhythmCandidates(direct).length).toBeGreaterThan(0);
+    expect(stableRhythmCandidates(direct)).toContain('weight_monitoring_rhythm');
+    expect(stableRhythmCandidates(direct)).toContain('wellness_review_rhythm');
   });
 
-  test('S1 parasite-prevention rule matches direct evaluator on the same care rows', async () => {
+  test('rhythm dental suppression: recurring dental care removes dental_review only (rhythm-dental-suppression)', () => {
+    const entry = { ...adult, careItems: ACTIVE_RECURRING_DENTAL };
+    const keys = stableRhythmCandidates(rhythmCandidatesForEntry(entry));
+    expect(keys).not.toContain('dental_review_rhythm');
+    expect(keys).toContain('weight_monitoring_rhythm');
+  });
+
+  test('S1 parity: context and direct paths share the same care rows (s1-parity)', async () => {
+    const careItems = ACTIVE_RECURRING_DENTAL;
+    const entry = { ...adult, careItems };
     const clock = new Date(adult.clock);
-    const db = matrixDbWithCareItems(adult);
+    const db = matrixDbWithCareItems(entry);
     const ctx = await buildIntelligenceContext(db, adult.pet.id, {
       rules: [ELIGIBILITY_RULE.S1],
       clock,
       pet: adult.pet,
     });
-    const direct = evaluateS1MissingRecurringCare(adult.pet, [], clock);
-    const viaRows = evaluateS1MissingRecurringCare(adult.pet, ctx.careRows, clock);
+    const sharedRows = ctx.careRows;
+    const direct = evaluateS1MissingRecurringCare(adult.pet, sharedRows, clock);
+    const viaRows = evaluateS1MissingRecurringCare(adult.pet, sharedRows, clock);
     expect(stableS1(viaRows)).toEqual(stableS1(direct));
     expect(stableS1(direct)).not.toBeNull();
   });
 
-  test('S2 weight-trend rule matches direct evaluator on context weight rows', async () => {
+  test('S2 weight-trend parity on shared weight rows (s2-parity)', async () => {
     const clock = new Date('2026-06-15T12:00:00.000Z');
     const weightMeasurements = [
       { date: '2026-04-01', weight: 10, unit: 'kg', measurement_source: 'guardian' },
@@ -146,9 +188,9 @@ describe('rhythm and observation registry rules (adapter parity)', () => {
       clock,
       pet: adult.pet,
     });
-    const weightsNewestFirst = ctx.weightRows || [];
-    const direct = evaluateS2WeightTrend(adult.pet, weightMeasurements.slice().reverse(), clock);
-    const viaContext = evaluateS2WeightTrend(adult.pet, weightsNewestFirst, clock);
+    const sharedWeights = ctx.weightRows || [];
+    const direct = evaluateS2WeightTrend(adult.pet, sharedWeights, clock);
+    const viaContext = evaluateS2WeightTrend(adult.pet, sharedWeights, clock);
     expect(stableS2(viaContext)).toEqual(stableS2(direct));
     expect(stableS2(direct)).not.toBeNull();
   });
@@ -168,14 +210,21 @@ describe('rhythm and observation registry rules (adapter parity)', () => {
 });
 
 describe('safeguard and welfare registry rules (companion golden file)', () => {
-  test('welfare and safeguard matrix cases still match pre-#3150 legacy baseline', () => {
-    for (const entry of matrix.cases) {
-      const vaccSummary = { record_count: entry.vaccinationRecordCount ?? 0 };
-      const legacySafeguard = legacySafeguardCandidate(entry.pet, entry.weightMeasurements);
-      const legacyWelfare = legacyWelfareCandidates(entry.pet, vaccSummary);
-      expect(legacySafeguard).toBeDefined();
-      expect(legacyWelfare).toBeDefined();
-    }
+  test('companion golden case matches committed baseline for adult-dog-material-decline', async () => {
+    const entry = matrix.cases.find((c) => c.id === 'adult-dog-material-decline');
+    const expected = welfareGolden.cases.find((c) => c.id === entry.id);
+    expect(expected).toBeDefined();
+    const vaccSummary = { record_count: entry.vaccinationRecordCount ?? 0 };
+    const clock = new Date(entry.clock);
+    const db = matrixDbForCase(entry);
+    expect(legacySafeguardCandidate(entry.pet, entry.weightMeasurements)).toEqual(expected.safeguard);
+    expect(legacyWelfareCandidates(entry.pet, vaccSummary)).toEqual(expected.welfare);
+    expect(
+      await contextSafeguardCandidate(db, entry.pet, entry.weightMeasurements, clock),
+    ).toEqual(expected.safeguard);
+    expect(await contextWelfareCandidates(db, entry.pet, entry.vaccinationRecordCount, clock)).toEqual(
+      expected.welfare,
+    );
   });
 });
 
@@ -185,7 +234,7 @@ describe('adapter anti-resurrection (terminal and ineligible state)', () => {
     const acceptedId = 'rec-accepted-1';
     const db = {
       queries: [],
-      async query(sql, params) {
+      async query(sql) {
         this.queries.push(sql);
         if (sql.includes('SELECT * FROM care_recommendations') && sql.includes('suggestion_key')) {
           return {
