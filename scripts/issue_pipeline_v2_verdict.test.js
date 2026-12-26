@@ -246,3 +246,12 @@ test('a done verdict does not bind to a closeout or wrong-stage launch', () => {
     0,
   );
 });
+
+test('a done verdict exposes the PR it names (pr=) and null when the marker has none', () => {
+  const withPr = { ...done({ at: 100 }), body: `<!-- v2:verdict agent=cursor-b nonce=${NONCE} kind=done value=complete pr=3150 -->` };
+  const [named] = findDone([withPr]);
+  assert.equal(named.pr, 3150);
+  const [legacy] = findDone([done({ at: 100 })]);
+  assert.equal(legacy.pr, null);
+});
+

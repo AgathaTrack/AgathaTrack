@@ -94,3 +94,11 @@ test('a failed or truncated comment lookup refuses the verdict and says to retry
   await main(['done', 'complete'], env);
   assert.equal(posted.length, 1, 'exactly 5,000 comments is not truncated');
 });
+
+test('the completion marker carries the delivery PR as pr= (PIPE-V2-D-3106-002)', () => {
+  const marker = buildDoneComment({ agentId: 'cursor-a', nonce: 'abcd', value: 'complete', pr: 3156 }).split('\n')[0];
+  assert.match(marker, / kind=done value=complete pr=3156 -->$/);
+  const bare = buildDoneComment({ agentId: 'cursor-a', nonce: 'abcd', value: 'handoff' }).split('\n')[0];
+  assert.doesNotMatch(bare, /pr=/);
+});
+

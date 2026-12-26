@@ -7,7 +7,10 @@
  *   launch record (engine, at start)   <!-- v2:launch run=<id> agent=<id> purpose=doorbell stage=<s> commit=<sha256(nonce)> -->
  *   claim (run, any time)              <!-- v2:claim agent=<id> kind=edit hash=<h> commit=<sha256(nonce)> -->
  *   verdict (run, last)                <!-- v2:verdict agent=<id> nonce=<nonce> kind=spec|review hash=<h> value=up|down -->
- *   done (intent run, last)            <!-- v2:verdict agent=<id> nonce=<nonce> kind=done value=complete|handoff -->
+ *   done (intent run, last)            <!-- v2:verdict agent=<id> nonce=<nonce> kind=done value=complete|handoff [pr=<n>] -->
+ *
+ * `pr=<n>` names the delivery PR a completion closes. It is optional, so runs that predate it still verify;
+ * a verified done verdict exposes it as `pr` (null when absent).
  *
  * A done verdict closes an intent-review run. It has no hash, is never a spec or review vote, and is
  * not bound by the launch window: an intent review can outlast it (PIPE-V2-D-2696-002).
@@ -24,7 +27,7 @@ const { commitOf } = require('./issue_pipeline_v2_secrets');
 
 const VERDICT =
   /<!--\s*v2:verdict\s+agent=([\w-]+)\s+nonce=([a-f0-9]+)\s+kind=(spec|review)\s+hash=(\S+)\s+value=(up|down)(?:\s+sig=[a-f0-9]+)?\s*-->/i;
-const DONE = /<!--\s*v2:verdict\s+agent=([\w-]+)\s+nonce=([a-f0-9]+)\s+kind=(done)\s+value=(complete|handoff)\s*-->/i;
+const DONE = /<!--\s*v2:verdict\s+agent=([\w-]+)\s+nonce=([a-f0-9]+)\s+kind=(done)\s+value=(complete|handoff)(?:\s+pr=([1-9]\d*))?\s*-->/i;
 const CLAIM = /<!--\s*v2:claim\s+agent=([\w-]+)\s+kind=(edit)\s+hash=(\S+)\s+commit=([a-f0-9]{64})\s*-->/i;
 
 /** The stage a run must have been launched for to post each kind. */
@@ -49,9 +52,9 @@ function doneLaunchFits(launch) {
 function parseVerdict(body) {
   const text = String(body || '');
   const m = VERDICT.exec(text);
-  if (m) return { agentId: m[1], nonce: m[2].toLowerCase(), kind: m[3], hash: m[4], value: m[5] };
+  if (m) return { agentId: m[1], nonce: m[2].toLowerCase(), kind: m[3], hash: m[4], value: m[5], pr: null };
   const d = DONE.exec(text);
-  return d ? { agentId: d[1], nonce: d[2].toLowerCase(), kind: d[3], hash: null, value: d[4] } : null;
+  return d ? { agentId: d[1], nonce: d[2].toLowerCase(), kind: d[3], hash: null, value: d[4], pr: d[5] ? Number(d[5]) : null } : null;
 }
 
 function parseClaim(body) {
