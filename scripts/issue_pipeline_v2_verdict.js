@@ -54,7 +54,8 @@ function parseVerdict(body) {
   const m = VERDICT.exec(text);
   if (m) return { agentId: m[1], nonce: m[2].toLowerCase(), kind: m[3], hash: m[4], value: m[5], pr: null };
   const d = DONE.exec(text);
-  return d ? { agentId: d[1], nonce: d[2].toLowerCase(), kind: d[3], hash: null, value: d[4], pr: d[5] ? Number(d[5]) : null } : null;
+  // `pr=` names the PR a completion closes; a handoff has none, so a stray attribute is never exposed.
+  return d ? { agentId: d[1], nonce: d[2].toLowerCase(), kind: d[3], hash: null, value: d[4], pr: d[4] === 'complete' && d[5] ? Number(d[5]) : null } : null;
 }
 
 function parseClaim(body) {

@@ -255,3 +255,10 @@ test('a done verdict exposes the PR it names (pr=) and null when the marker has 
   assert.equal(legacy.pr, null);
 });
 
+test('a handoff verdict never exposes a pr= attribute (only complete names the PR it closes)', () => {
+  const handoffWithPr = { ...done({ at: 100, value: 'handoff' }), body: `<!-- v2:verdict agent=cursor-b nonce=${NONCE} kind=done value=handoff pr=3150 -->` };
+  const [verified] = findDone([handoffWithPr]);
+  assert.equal(verified.value, 'handoff');
+  assert.equal(verified.pr, null);
+});
+
