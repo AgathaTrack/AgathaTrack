@@ -10,7 +10,9 @@ const { evaluateSecondaryGate } = require('./secondary_review_eval');
 const {
   MARKER_AUTHOR,
   SECONDARY_PHASE,
+  STATES,
   assessSecondaryActuatorLifecycle,
+  hasCodexTriggerForHead,
   parseStateMarker,
 } = require('./secondary_review_request_lib');
 
@@ -110,6 +112,12 @@ function decideWatchdogAction({ pull, reviews = [], issueComments = [], env = pr
     return { request: false, alert: ALERTS.ROUNDS_SPENT, alertWhenReady: true, detail: 'review_round_budget_exhausted' };
   }
   if (codexBlocked) return { request: false, alert: ALERTS.UNREADABLE, detail: gate.secondary.codex.reason };
+  // An intent whose trigger never reached the PR was never a request, so recover it as the request script does.
+  const abandonedIntent = marker?.state === STATES.CODEX_INTENT && marker.head_sha === headSha
+    && !hasCodexTriggerForHead(issueComments, headSha);
+  if (phase === SECONDARY_PHASE.IN_PROGRESS && abandonedIntent) {
+    return { request: true, alert: null, detail: 'intent_without_trigger' };
+  }
   if (phase === SECONDARY_PHASE.IN_PROGRESS) return { request: false, alert: ALERTS.NO_ANSWER, detail: reason };
   return { request: true, alert: null, detail: reason };
 }

@@ -100,6 +100,16 @@ test('a trigger written for an older head does not hold the request for this hea
   assert.deepEqual(run.dispatched, [5]);
 });
 
+test('an intent whose trigger never reached the PR is recovered once the wait is over', async () => {
+  const run = await check({ comments: [marker('codex-intent', 20)] });
+  assert.deepEqual([run.dispatched, run.posted], [[5], []]);
+});
+
+test('an intent still inside its wait does nothing yet', async () => {
+  const run = await check({ comments: [marker('codex-intent', 3)] });
+  assert.deepEqual([run.dispatched, run.posted], [[], []]);
+});
+
 test('a trigger written for this head still holds the request', async () => {
   const run = await check({ comments: [trigger(3, HEAD)] });
   assert.deepEqual(run.dispatched, []);
