@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_color_tokens.dart';
 import '../../../../core/widgets/care_mark.dart';
 import '../../../../core/widgets/shell_plain_back_button.dart';
-import '../../../../l10n/app_localizations.dart';
 
 /// Wide outlined title capsule for Pet Care compact shell (&lt;600px).
 class PetCareCompactShellTitleCapsule extends StatelessWidget {
