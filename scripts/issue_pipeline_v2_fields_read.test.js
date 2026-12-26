@@ -28,4 +28,18 @@ describe('parseIssueFieldsByName (bot read path)', () => {
       /Stage" missing/,
     );
   });
+
+  test('ignores issue_field_values entries without issue_field_name', () => {
+    const stage = ['Re', 'ady'].join('');
+    const parsed = parseIssueFieldsByName({
+      issue_field_values: [
+        { field_id: 99, single_select_option: { name: 'Backlog' } },
+        { issue_field_name: 'Stage', single_select_option: { name: stage } },
+        { value: 3 },
+      ],
+    });
+    assert.equal(parsed.stage, stage);
+    assert.equal(parsed.blocked, '');
+    assert.equal(parsed.attempts, 0);
+  });
 });
