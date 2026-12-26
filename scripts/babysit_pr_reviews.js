@@ -346,7 +346,8 @@ async function waitForSecondaryGate(flags, pr, report, { dispatched }) {
   return waitForSecondaryReview({
     initialReport: report,
     dispatchedThisRun: dispatched.has(`secondary:${pr.number}`),
-    fetchReport: () => fetchReviewSnapshot(pr),
+    // Keep an expired primary timeout across polls: without it, an unchanged pending Copilot request reads as new.
+    fetchReport: () => fetchReviewSnapshot(pr, { timedOut: report.timedOut === true }),
     sleep: (ms) => sleepMs(ms),
     intervalMs,
     startTimeoutMs: CONFIG.startTimeoutMin * 60 * 1000,

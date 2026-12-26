@@ -157,6 +157,17 @@ test('dispatched this run, starts, then completes clean: exit 0', async () => {
   assert.equal(result.stopReason, 'settled');
 });
 
+test('dispatched request completes between polls without an in_progress snapshot: settled, exit 0', async () => {
+  const result = await runWait(
+    snapshot({ phase: P.MISSING }),
+    [snapshot({ phase: P.COMPLETE }), snapshot({ phase: P.COMPLETE })],
+    { dispatchedThisRun: true },
+  );
+  assert.equal(result.stopReason, 'settled');
+  assert.equal(result.exit, EXIT_OK);
+  assert.equal(result.sleeps.length, 2, 'one wait for the request to start, then one settle poll');
+});
+
 test('CI not green so nothing dispatched: exit 4 with no wait', async () => {
   const result = await runWait(snapshot({ phase: P.MISSING }), [snapshot({ phase: P.MISSING })]);
   assert.equal(result.exit, EXIT_SECONDARY_PENDING);

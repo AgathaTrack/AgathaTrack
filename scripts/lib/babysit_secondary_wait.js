@@ -55,7 +55,7 @@ function step(action, reason, state) {
  */
 function nextSecondaryWaitStep(state, input) {
   const { report, headSha, dispatchedThisRun, elapsedMs, startTimeoutMs, reviewTimeoutMs } = input;
-  const current = { seenInProgress: false, settled: false, ...state };
+  const current = { seenInProgress: false, settled: false, waited: false, ...state };
 
   if ((report.summary?.unresolvedCount || 0) > 0) return step(STEP.STOP, 'unresolved_threads', current);
   if (headSha && lower(report.secondary?.requestedSha) !== lower(headSha)) {
@@ -75,21 +75,23 @@ function nextSecondaryWaitStep(state, input) {
   if (BLOCKED_PHASES.includes(phase)) return step(STEP.STOP, 'blocked', current);
 
   if (phase === SECONDARY_PHASE.COMPLETE) {
-    if (!current.seenInProgress) return step(STEP.STOP, 'already_complete', current);
+    // Complete on entry (nothing waited on) returns at once. Complete after any wait, including a dispatched
+    // request that finished between polls without an in_progress snapshot, is settled first.
+    if (!current.seenInProgress && !current.waited) return step(STEP.STOP, 'already_complete', current);
     return step(STEP.SETTLE, 'completed_after_wait', { ...current, settled: true });
   }
 
   if (phase === SECONDARY_PHASE.IN_PROGRESS) {
     const seen = { ...current, seenInProgress: true };
     if (elapsedMs >= reviewTimeoutMs) return step(STEP.STOP, 'review_timeout', seen);
-    return step(STEP.WAIT, 'in_progress', seen);
+    return step(STEP.WAIT, 'in_progress', { ...seen, waited: true });
   }
 
   if (current.seenInProgress) return step(STEP.STOP, 'phase_changed', current);
 
   if (dispatchedThisRun && START_PHASES.includes(phase)) {
     if (elapsedMs >= startTimeoutMs) return step(STEP.STOP, 'start_timeout', current);
-    return step(STEP.WAIT, 'awaiting_start', current);
+    return step(STEP.WAIT, 'awaiting_start', { ...current, waited: true });
   }
 
   return step(STEP.STOP, 'not_pending', current);
