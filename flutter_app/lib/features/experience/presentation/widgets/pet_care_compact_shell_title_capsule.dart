@@ -90,8 +90,8 @@ class _RootMarkWell extends StatelessWidget {
   Widget build(BuildContext context) {
     return const ExcludeSemantics(
       child: SizedBox(
-        width: 40,
-        height: 40,
+        width: ShellPlainBackButton.capsuleLeadingSlotWidth,
+        height: ShellPlainBackButton.touchSize,
         child: Center(child: CareMark(size: 24)),
       ),
     );

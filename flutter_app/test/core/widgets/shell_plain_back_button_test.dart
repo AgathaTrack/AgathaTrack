@@ -9,6 +9,8 @@ void main() {
   testWidgets('uses 20px heading-coloured arrow and Back label', (
     tester,
   ) async {
+    var taps = 0;
+    final handle = tester.ensureSemantics();
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: const [
@@ -18,7 +20,7 @@ void main() {
           GlobalCupertinoLocalizations.delegate,
         ],
         supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(body: ShellPlainBackButton(onPressed: () {})),
+        home: Scaffold(body: ShellPlainBackButton(onPressed: () => taps++)),
       ),
     );
     await tester.pumpAndSettle();
@@ -37,10 +39,46 @@ void main() {
       iconButton.style?.foregroundColor?.resolve({}),
       AppColorTokens.heading,
     );
-
     expect(
       tester.getSemantics(find.byType(ShellPlainBackButton)),
-      matchesSemantics(label: 'Back', isButton: true),
+      isSemantics(label: 'Back', isButton: true, hasTapAction: true),
     );
+    await tester.tap(find.byKey(const Key('experience_back_button')));
+    expect(taps, 1);
+    handle.dispose();
+  });
+
+  testWidgets('title-aligned slot keeps 48x48 hit target', (tester) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Center(
+            child: ShellPlainBackButton(
+              titleAlignedLeadingSlot: true,
+              onPressed: () => taps++,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final origin = tester.getTopLeft(find.byType(ShellPlainBackButton));
+    await tester.tapAt(
+      origin +
+          Offset(
+            ShellPlainBackButton.touchSize - 2,
+            ShellPlainBackButton.touchSize / 2,
+          ),
+    );
+    expect(taps, 1);
   });
 }

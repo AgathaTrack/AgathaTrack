@@ -17,13 +17,14 @@ class ShellPlainBackButton extends StatelessWidget {
 
   static const double iconSize = 20;
   static const double touchSize = 48;
-  static const double capsuleLeadingSlotWidth = 40;
+  /// Matches [_RootMarkWell] / compact capsule leading width for title alignment.
+  static const double capsuleLeadingSlotWidth = touchSize;
 
   final VoidCallback onPressed;
   final Key? buttonKey;
   final String? accessibleLabel;
 
-  /// When true, occupies a 40px capsule row slot so titles align with root tabs.
+  /// When true, uses [capsuleLeadingSlotWidth] so titles align with root tabs.
   final bool titleAlignedLeadingSlot;
 
   static ButtonStyle plainBackStyle() {
@@ -63,14 +64,14 @@ class ShellPlainBackButton extends StatelessWidget {
     final button = Semantics(
       label: label,
       button: true,
-      child: ExcludeSemantics(
-        child: IconButton(
-          key: buttonKey ?? const Key('experience_back_button'),
-          tooltip: label,
-          onPressed: onPressed,
-          icon: const Icon(Icons.arrow_back, size: iconSize),
-          style: plainBackStyle(),
-        ),
+      excludeSemantics: true,
+      onTap: onPressed,
+      child: IconButton(
+        key: buttonKey ?? const Key('experience_back_button'),
+        tooltip: label,
+        onPressed: onPressed,
+        icon: const Icon(Icons.arrow_back, size: iconSize),
+        style: plainBackStyle(),
       ),
     );
 
@@ -80,13 +81,8 @@ class ShellPlainBackButton extends StatelessWidget {
 
     return SizedBox(
       width: capsuleLeadingSlotWidth,
-      height: capsuleLeadingSlotWidth,
-      child: OverflowBox(
-        maxWidth: touchSize,
-        maxHeight: touchSize,
-        alignment: Alignment.center,
-        child: button,
-      ),
+      height: touchSize,
+      child: button,
     );
   }
 }
