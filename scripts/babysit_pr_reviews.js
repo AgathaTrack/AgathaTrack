@@ -18,6 +18,7 @@ const { setTimeout: sleepMs } = require('timers/promises');
 const { parseFlags } = require('./lib/github_issue_workflow_lib');
 const {
   buildReviewCollectReport,
+  isCopilotLogin,
   normalizeReviewThreads,
   parsePrRef,
   primaryReviewHold,
@@ -341,13 +342,33 @@ async function waitForReviews(flags, { recoveryDispatched = new Set(), recoverSe
  * Gate only, after the primary review is ready. Waits while the secondary (Codex) review is in progress, or while a
  * request this run dispatched has not started yet. Any other state returns at once (SECONDARY-CODE-REVIEW-R-011).
  */
+/**
+ * Identity of the latest Copilot review request (timeline event time), or null when none. An expired primary
+ * timeout belongs to this request only: a fresh request has a new identity and must be waited on.
+ */
+function copilotRequestIdentity(pr) {
+  const timeline = ghPaginated(`repos/${pr.owner}/${pr.repo}/issues/${pr.number}/timeline`);
+  let latest = null;
+  for (const event of timeline) {
+    if (event?.event !== 'review_requested' || !isCopilotLogin(event.requested_reviewer?.login)) continue;
+    if (latest === null || String(event.created_at) > latest) latest = String(event.created_at);
+  }
+  return latest;
+}
+
 async function waitForSecondaryGate(flags, pr, report, { dispatched }) {
   const intervalMs = parsePositiveInt(flags['interval-sec'] || 30, '--interval-sec') * 1000;
+  const expiredRequest = report.timedOut === true ? copilotRequestIdentity(pr) : null;
   return waitForSecondaryReview({
     initialReport: report,
     dispatchedThisRun: dispatched.has(`secondary:${pr.number}`),
-    // Keep an expired primary timeout across polls: without it, an unchanged pending Copilot request reads as new.
-    fetchReport: () => fetchReviewSnapshot(pr, { timedOut: report.timedOut === true }),
+    // Keep the expired timeout only while it still belongs to the same Copilot request.
+    fetchReport: () => {
+      const stillExpired = report.timedOut === true
+        && expiredRequest !== null
+        && copilotRequestIdentity(pr) === expiredRequest;
+      return fetchReviewSnapshot(pr, { timedOut: stillExpired });
+    },
     sleep: (ms) => sleepMs(ms),
     intervalMs,
     startTimeoutMs: CONFIG.startTimeoutMin * 60 * 1000,
