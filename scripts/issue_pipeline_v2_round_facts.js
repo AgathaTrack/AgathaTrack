@@ -76,8 +76,8 @@ function deriveRoundRecords({ spec, requests = [], verdicts = [], launches = [],
     }
 
     if (request.assigned) {
-      const launch = launches
-        .filter((l) => l.agentId === request.assigned && l.at >= request.at)
+      const launch = started
+        .filter((l) => l.agentId === request.assigned)
         .sort((a, b) => b.at - a.at)[0];
       const attempt = {
         type: request.assigned,
@@ -93,7 +93,7 @@ function deriveRoundRecords({ spec, requests = [], verdicts = [], launches = [],
       } else {
         // Only a signed verdict on this request's own hash, from the assignee, counts.
         const verdict = verdicts
-          .filter((v) => v.agentId === request.assigned && v.at >= request.at && v.hash === request.hash)
+          .filter((v) => v.agentId === request.assigned && v.hash === request.hash && inRound(v))
           .sort((a, b) => a.at - b.at)[0];
         // The nonce comes only from a verdict. Before one, the launch record is not used: the nonce is
         // the run's identity and is not published until the run votes.
