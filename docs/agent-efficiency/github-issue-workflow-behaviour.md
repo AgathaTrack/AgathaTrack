@@ -60,8 +60,10 @@ rule (PIPE-V2-D-TICK-001). The planned tick changes are in
 | To do | spec requested from the next tier-a agent in the round robin (`cursor-a`, `claude-a`; tier b waits for the challenge tier); the agent drafts the sections and the Definition of Ready passes (a signed `spec up` verdict on the body; reactions are not votes) | → In analysis |
 | To do | no spec result after every agent timed out once (30 min each) | stays, `Blocked=stalled` |
 | In analysis | one verified green on the current body hash from a pool identity, from a run other than the one that wrote the hash (PIPE-V2-D-REV3-003, live with REV3-012). Reviewers use **Blocking** / **Nits** comment buckets; **`review up` when Blocking is empty** even if Nits remain (PIPE-V2-D-REV5-001) | → Ready |
-| In analysis | 6 signed verdicts and agent body edits without convergence | stays, `Blocked=no-convergence` |
-| In analysis | no vote after every eligible reviewer timed out | stays, `Blocked=stalled` |
+| In analysis | `review down` without a body edit on the current hash | the next review round starts on the same hash (PIPE-V2-D-REV6-001) |
+| In analysis | seven review rounds (R2 to R4, then C1 to C4) without convergence | stays, `Blocked=no-convergence` |
+| In analysis | two started runs in one round without a usable verdict | stays, `Blocked=stalled` |
+| In analysis | repeated doorbell launch failures in one round after backoff is exhausted | stays, `Blocked=launch-failed` (PIPE-V2-D-REV6-002) |
 | Ready | a WIP slot is free (WIP is a slot count, not the Stage column: each issue counts once, as an In progress issue the engine launched, or as a Ready issue with a delivery launch in flight (confirmed engine `v2:launch` / `v2:launch-pending` handoff with `busy`, or started inside the ack window); hand-driven and `manual-only` work takes no slot, and an unreadable issue holds one): the engine starts a run for the agreed method | → In progress once a **confirmed** engine delivery launch has handed off with `busy` (not orchestrator `busy`, spec doorbell `busy`, or `busy` alone) |
 | Ready | `busy` without a confirmed engine delivery launch record (for example a fresh `v2:ship` supervisor lease, or analyse-only completion with human `busy`) | stays (`ready.busy-without-confirmed-launch`); the engine does not relaunch over `busy` |
 | Ready | `Method: execute-plan` on the delivery plan | stays, `Blocked=decision` (`ready.method-owner-only`); engine posts the owner-only message (PIPE-V2-D-CLOSE-005 phase 1). Owner runs `/execute-plan` on a control issue or removes the method until phase 2 |
@@ -116,7 +118,7 @@ rule (PIPE-V2-D-TICK-001). The planned tick changes are in
 - **Infrastructure faults do not use a budget.** An acceptance launch, a scope relaunch or a resume that fails to start
   is retried on `limits.launchBackoffMin` (5, 30, 120 min), then becomes `Blocked=launch-failed`. Only a run that
   started and produced nothing usable counts toward `aat.maxInconclusive` or the one resume. A doorbell that fails to
-  ring in To do or In analysis still counts as that agent's attempt (see the change doc).
+  ring in **To do** still counts as that agent's attempt. In analysis uses PIPE-V2-D-REV6-002 instead.
 - **No launchable agent is a board-level error.** Ready, In progress resume, acceptance and scope relaunch report
   `no launchable agent (<row>) for issues #…` once per run and end the run red; nothing is written on the issues.
 
@@ -227,7 +229,7 @@ Grammar and helpers: `scripts/issue_pipeline_v2_ship_lease.js`. The orchestrator
 | `question` | human | To do | human reply (the agent re-checks and clears) |
 | `no-convergence` | human | In analysis | owner decision (comment or body edit) |
 | `decision` | human | any | owner answer |
-| `launch-failed` | engine | Ready, In progress (resume), In Main (acceptance launch, scope relaunch) | the engine, when the stage rule no longer ends in a hold; or a human clear, which is a retry |
+| `launch-failed` | engine | Ready, In progress (resume), In Main (acceptance launch, scope relaunch), In analysis (review doorbell) | the engine, when the stage rule no longer ends in a hold; or a human clear, which is a retry |
 | `stalled` | engine | To do, In analysis, In progress, In Main | the engine, when the stage rule no longer ends in a hold; or a human clear, which is a retry |
 | `paused` | human (owner) | any | the owner sets and clears it |
 | `sensitive` | human (owner) | Ready (legacy risky preflight) | owner clears `Blocked`, fixes the body or adds `owner-approved-delivery` and retries; or runs delivery manually |
