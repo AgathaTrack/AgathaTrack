@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/widgets/app_logo_title.dart';
+import '../../../../core/widgets/shell_plain_back_button.dart';
 import '../../../../core/widgets/async_state/async_error_state.dart';
 import '../../../../core/widgets/async_state/labelled_progress.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -81,9 +82,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: AppLogoTitle(title: l.notifications),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          tooltip: l.goBack,
+        leading: ShellPlainBackButton(
           onPressed: () => context.go(widget.backPath),
         ),
         actions: [

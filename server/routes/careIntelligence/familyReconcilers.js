@@ -10,7 +10,8 @@ import {
   WITHDRAWN_INELIGIBLE_STATUS,
 } from '../../lib/careIntelligence/eligibility.js';
 import { buildIntelligenceContext } from '../../lib/careIntelligence/intelligenceContext.js';
-import { reconcilePetIntelligenceEligibility } from '../../lib/careIntelligence/reconcileEligibility.js';
+import { mayWriteInboxProjections } from '../../lib/careIntelligence/projectionRolloutFlag.js';
+import { reconcilePetIntelligenceEligibilityLocked } from '../../lib/careIntelligence/reconcileEligibility.js';
 import { syncPetRecommendationsToInbox } from '../../lib/notifications/suggestionInbox.js';
 import {
   buildRecommendationInsertValues,
@@ -99,7 +100,7 @@ export async function syncPendingRecommendations(db, petId, candidates, pet) {
 }
 
 export async function reconcileRhythmFamily(db, pet, clock) {
-  await reconcilePetIntelligenceEligibility(db, pet);
+  await reconcilePetIntelligenceEligibilityLocked(db, pet);
   const context = await buildIntelligenceContext(db, pet.id, {
     rules: [ELIGIBILITY_RULE.RHYTHM],
     clock,
@@ -118,7 +119,9 @@ export async function reconcileRhythmFamily(db, pet, clock) {
   const pendingRows = isRecommendationEligibleForPet(pet)
     ? await syncPendingRecommendations(db, pet.id, candidates, pet)
     : [];
-  await syncPetRecommendationsToInbox(db, null, pet.id);
+  if (mayWriteInboxProjections()) {
+    await syncPetRecommendationsToInbox(db, null, pet.id);
+  }
   return pendingRows.map(recommendationToMap);
 }
 
@@ -144,7 +147,7 @@ export async function readStoredSafeguard(db, pet) {
 }
 
 export async function reconcileWelfareFamily(db, pet, clock) {
-  await reconcilePetIntelligenceEligibility(db, pet);
+  await reconcilePetIntelligenceEligibilityLocked(db, pet);
   await syncPetWelfareSuggestions(db, pet, clock);
   const rows = await db.query(
     `SELECT * FROM welfare_suggestions WHERE pet_id = $1 AND status = 'pending'`,

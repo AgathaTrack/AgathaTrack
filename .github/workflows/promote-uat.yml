@@ -2,7 +2,8 @@ name: Promote UAT (tag on merge to main)
 
 # Pre-UAT E2E green → uat-YYMMDD-PR# tag → deploy-uat.yml (workflow_run).
 # Manual replay: workflow_dispatch with commit_sha + pr_number.
-# Throttle: tag only when origin/main HEAD matches the green E2E commit.
+# Tags the exact commit Pre-UAT tested, even when main has moved on, as long as that commit
+# is on main and no uat-* tag sits on a later commit (AEC-D-019).
 # See docs/pipelines/promotion-contract.md and docs/e2e/uat-deploy-tiers.md
 on:
   workflow_run:
@@ -45,7 +46,10 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          # Full history and tags: check-uat-promotable.sh compares commits.
+          fetch-depth: 0
           sparse-checkout: |
+            scripts/ci/check-uat-promotable.sh
             scripts/ci/resolve-merge-pr.sh
             scripts/ci/resolve-promote-commit-sha.sh
             scripts/ci/append-summary.sh
@@ -58,7 +62,6 @@ jobs:
         id: commit
         env:
           PRE_UAT_RUN_ID: ${{ github.event.workflow_run.id }}
-          PRE_UAT_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/ci/resolve-promote-commit-sha.sh
 
@@ -69,21 +72,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/ci/resolve-merge-pr.sh
 
-      - name: Guard against stale main HEAD (latest-green throttle)
+      # resolve-merge-pr.sh fails the job when the commit has no single PR, so this runs last.
+      - name: Guard against commits off main or older than UAT
         id: guard
         env:
           TESTED_SHA: ${{ steps.commit.outputs.commit_sha }}
-        run: |
-          git fetch origin main --depth=1
-          current="$(git rev-parse origin/main)"
-          if [[ "$current" != "$TESTED_SHA" ]]; then
-            echo "::notice::Skipping tag — main is ${current:0:7}, Pre-UAT tested ${TESTED_SHA:0:7}."
-            echo "promotion_status=blocked" >> "$GITHUB_OUTPUT"
-            echo "promotion_block_reason=stale_pre_uat_head" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "promotion_status=${{ steps.resolve.outputs.promotion_status }}" >> "$GITHUB_OUTPUT"
-          echo "promotion_block_reason=${{ steps.resolve.outputs.promotion_block_reason }}" >> "$GITHUB_OUTPUT"
+        run: bash scripts/ci/check-uat-promotable.sh
 
       - name: Write resolve summary
         if: always()
@@ -109,12 +103,17 @@ jobs:
     outputs:
       commit_sha: ${{ steps.validate.outputs.commit_sha }}
       pr_number: ${{ steps.validate.outputs.pr_number }}
-      promotion_status: ${{ steps.validate.outputs.promotion_status }}
-      promotion_block_reason: ${{ steps.validate.outputs.promotion_block_reason }}
+      promotion_status: ${{ steps.guard.outputs.promotion_status }}
+      promotion_block_reason: ${{ steps.guard.outputs.promotion_block_reason }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          fetch-depth: 1
+          # Full history and tags: check-uat-promotable.sh compares commits (same guard as resolve-pr).
+          fetch-depth: 0
+          sparse-checkout: |
+            scripts/ci/check-uat-promotable.sh
+            scripts/ci/append-summary.sh
+          sparse-checkout-cone-mode: false
 
       - name: Begin job timing
         run: echo "JOB_START_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
@@ -129,29 +128,31 @@ jobs:
           commit_sha="${INPUT_COMMIT_SHA:?}"
           pr_number="${INPUT_PR_NUMBER:?}"
 
-          if ! git cat-file -e "${commit_sha}^{commit}" 2>/dev/null; then
-            git fetch origin "${commit_sha}" --depth=1
-          fi
-
-          if ! git merge-base --is-ancestor "${commit_sha}" origin/main 2>/dev/null; then
-            git fetch origin main --depth=50
-          fi
-
-          if ! git merge-base --is-ancestor "${commit_sha}" origin/main; then
-            {
-              echo "promotion_status=blocked"
-              echo "promotion_block_reason=commit_not_on_main"
-            } >> "$GITHUB_OUTPUT"
-            echo "::error::commit ${commit_sha} is not on origin/main"
+          if [[ ! "$commit_sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::commit_sha must be a full 40-character lowercase SHA" >&2
             exit 1
           fi
 
           {
             echo "commit_sha=${commit_sha}"
             echo "pr_number=${pr_number}"
-            echo "promotion_status=ok"
-            echo "promotion_block_reason="
           } >> "$GITHUB_OUTPUT"
+
+      # Same guard as the workflow_run path (resolve-pr): the commit must be on main and must not sit
+      # behind an existing uat-* tag. Without it a manual replay could roll UAT back (AEC-D-019).
+      - name: Guard against commits off main or older than UAT
+        id: guard
+        env:
+          TESTED_SHA: ${{ steps.validate.outputs.commit_sha }}
+        run: bash scripts/ci/check-uat-promotable.sh
+
+      - name: Refuse a commit that is not promotable
+        if: steps.guard.outputs.promotion_status != 'ok'
+        env:
+          BLOCK_REASON: ${{ steps.guard.outputs.promotion_block_reason }}
+        run: |
+          echo "::error::Manual promote refused: ${BLOCK_REASON:-unknown}"
+          exit 1
 
       - name: Write validate summary
         if: always()
@@ -164,7 +165,7 @@ jobs:
             "job=validate-inputs" \
             "commit_sha=${{ steps.validate.outputs.commit_sha || inputs.commit_sha }}" \
             "pr_number=${{ steps.validate.outputs.pr_number || inputs.pr_number }}" \
-            "promotion_status=${{ steps.validate.outputs.promotion_status || 'failed' }}" \
+            "promotion_status=${{ steps.guard.outputs.promotion_status || 'failed' }}" \
             "run_id=${{ github.run_id }}" \
             "duration_sec=${dur}"
 

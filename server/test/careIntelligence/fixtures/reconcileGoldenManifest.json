@@ -1,0 +1,10 @@
+{
+  "baseline_merge": "f3c69200",
+  "baseline_commit": "21997c56a23eced9bbcc241e904dd8bd8b185740",
+  "description": "Golden harness baseline is the parent of #3093 (01C slice 1). Labelled deltas are evaluator/context PRs after that point.",
+  "delta_prs": [3107, 3124, 3141, 3150],
+  "companion_artifacts": [
+    "server/test/careIntelligence/fixtures/welfareSafeguardGoldenExpected.json",
+    "server/test/careIntelligence/intelligenceContextWelfareSafeguard.test.js"
+  ]
+}

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_color_tokens.dart';
 import '../../../../core/widgets/care_mark.dart';
-import '../../../../l10n/app_localizations.dart';
+import '../../../../core/widgets/shell_plain_back_button.dart';
 
 /// Wide outlined title capsule for Pet Care compact shell (&lt;600px).
 class PetCareCompactShellTitleCapsule extends StatelessWidget {
@@ -28,7 +28,6 @@ class PetCareCompactShellTitleCapsule extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final l = AppLocalizations.of(context)!;
     final borderColor = theme.colorScheme.outlineVariant;
 
     return Padding(
@@ -52,9 +51,9 @@ class PetCareCompactShellTitleCapsule extends StatelessWidget {
                   if (isRoot)
                     _RootMarkWell()
                   else
-                    _BackWell(
-                      backButtonKey: backButtonKey,
-                      tooltip: l.goBack,
+                    ShellPlainBackButton(
+                      buttonKey: backButtonKey,
+                      titleAlignedLeadingSlot: true,
                       onPressed: onBackPressed,
                     ),
                   const SizedBox(width: 8),
@@ -91,37 +90,9 @@ class _RootMarkWell extends StatelessWidget {
   Widget build(BuildContext context) {
     return const ExcludeSemantics(
       child: SizedBox(
-        width: 40,
-        height: 40,
+        width: ShellPlainBackButton.capsuleLeadingSlotWidth,
+        height: ShellPlainBackButton.touchSize,
         child: Center(child: CareMark(size: 24)),
-      ),
-    );
-  }
-}
-
-class _BackWell extends StatelessWidget {
-  const _BackWell({
-    required this.backButtonKey,
-    required this.tooltip,
-    required this.onPressed,
-  });
-
-  final Key? backButtonKey;
-  final String tooltip;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColorTokens.petCareSoft,
-      shape: const CircleBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: IconButton(
-        key: backButtonKey ?? const Key('experience_back_button'),
-        tooltip: tooltip,
-        onPressed: onPressed,
-        icon: const Icon(Icons.arrow_back),
-        constraints: const BoxConstraints.tightFor(width: 48, height: 48),
       ),
     );
   }

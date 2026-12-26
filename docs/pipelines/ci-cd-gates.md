@@ -417,9 +417,10 @@ wait for one green **CI** run — GitHub only lists checks that have reported at
 Full tier model: [e2e/uat-deploy-tiers.md](../e2e/uat-deploy-tiers.md).
 
 **CI owns promotion:** every merge to `main` triggers async **Pre-UAT E2E**
-(`pre-uat-e2e.yml` on `push`). Green E2E at current `origin/main` HEAD chains to
+(`pre-uat-e2e.yml` on `push`). A green run chains to
 **Promote UAT** (`promote-uat.yml` via `workflow_run`) → `uat-*` tag → **Deploy UAT**
-(`deploy-uat.yml` via `workflow_run`). Throttle: stale runs skip when `main` advanced.
+(`deploy-uat.yml` via `workflow_run`). The tested commit is promoted even when `main` has
+advanced, unless a later commit already has a `uat-*` tag (AEC-D-019).
 
 Pre-UAT does **not** block merge — it runs post-merge only. Manual replay:
 `workflow_dispatch` on `pre-uat-e2e.yml` or `promote-uat.yml`; ops localhost replay:
@@ -429,8 +430,8 @@ Pre-UAT does **not** block merge — it runs post-merge only. Manual replay:
 |-------------|-----------|---------|
 | Pre-UAT E2E (`pre-uat-e2e.yml`) | **No** (post-merge async) | Full localhost Playwright on `origin/main` HEAD |
 | Pre-UAT `csp-prod-smoke` (`csp-prod-smoke` job) | **No** for merge; **Yes** for promotion (required by `gate-summary`) | `security.csp-prod.spec.ts` (`--grep @csp-prod`) on a server started **without** `E2E=1` (production CSP). Needs `resolve-commit` and `build-web`; CI-GATE-D-019 |
-| `Pre-UAT E2E gate` (`gate-summary`) | **No** for merge; **Yes** for promotion | Aggregates `build-web`, all `e2e-full` shards, and `csp-prod-smoke`; requires all three green plus `test_sha == origin/main` so Pre-UAT E2E ends `success` and the automatic UAT tag path in `promote-uat.yml` can run (`workflow_run` still fires on failed Pre-UAT runs, but tagging jobs are skipped unless conclusion is `success`) |
-| Promote UAT (`promote-uat.yml`) | **Yes** (implicit) | Create `uat-*` tag after green Pre-UAT at HEAD |
+| `Pre-UAT E2E gate` (`gate-summary`) | **No** for merge; **Yes** for promotion | Aggregates `build-web`, all `e2e-full` shards, and `csp-prod-smoke`; requires all three green and records the tested commit as artifact `pre-uat-tested-<sha>`, so Pre-UAT E2E ends `success` and the automatic UAT tag path in `promote-uat.yml` can run (`workflow_run` still fires on failed Pre-UAT runs, but tagging jobs are skipped unless conclusion is `success`) |
+| Promote UAT (`promote-uat.yml`) | **Yes** (implicit) | Create `uat-*` tag on the commit a green Pre-UAT tested |
 | `Build Flutter web` (`build-web`) | **Yes** | Web build + artifact for UAT deploy |
 | `Build and deploy to UAT` (`deploy`) | **Yes** | FTP/SSH deploy |
 | `UAT post-deploy smoke` (`smoke`) | **Yes** | HTTP health on live UAT (`scripts/uat-post-deploy-smoke.sh`) |

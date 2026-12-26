@@ -7,7 +7,7 @@
 // Pre-UAT head and the promoted commit, so the promotion manifest can record them.
 //
 // Approximation: the window starts at the previous green Pre-UAT head, not the
-// previous promoted tag. A superseded run that ended green can move the window
+// previous promoted tag. A green run that was not promoted can move the window
 // start forward. Treat covered_pr_numbers as "PRs since the last green Pre-UAT".
 //
 // Never fails the promotion: on any error it prints an empty list and a reason.

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/widgets/async_state/async_state.dart';
+import '../../../../core/widgets/shell_plain_back_button.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../auth/auth.dart';
 import '../../../pet_profile/pet_profile.dart';
@@ -38,8 +39,7 @@ class HouseholdDetailPage extends ConsumerWidget {
         : Scaffold(
             appBar: AppBar(
               title: Text(l.householdsTitle),
-              leading: IconButton(
-                icon: const Icon(Icons.arrow_back),
+              leading: ShellPlainBackButton(
                 onPressed: () => context.go('/pc/people/households'),
               ),
             ),
@@ -466,8 +466,7 @@ class _HouseholdDetailBodyState extends ConsumerState<_HouseholdDetailBody> {
     return Scaffold(
       appBar: AppBar(
         title: Text(l.householdsTitle),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
+        leading: ShellPlainBackButton(
           onPressed: () => context.go('/pc/people/households'),
         ),
       ),

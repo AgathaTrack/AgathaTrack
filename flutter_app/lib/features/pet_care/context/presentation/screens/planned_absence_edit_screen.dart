@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../../core/router/shell_return_navigation.dart';
 import '../../../../../core/widgets/async_state/async_state.dart';
 import '../../../../../core/widgets/app_logo_title.dart';
+import '../../../../../core/widgets/shell_plain_back_button.dart';
 import '../../../../../core/widgets/form/app_form_actions_bar.dart';
 import '../../../../../core/widgets/form/app_form_breakpoints.dart';
 import '../../../../../core/widgets/form/app_form_destructive_button.dart';
@@ -361,11 +362,7 @@ class _PlannedAbsenceEditScreenState
       child: Scaffold(
         appBar: AppBar(
           title: AppLogoTitle(title: l.careContextAwayTripDetailsTitle),
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
-            tooltip: l.goBack,
-            onPressed: _handleBack,
-          ),
+          leading: ShellPlainBackButton(onPressed: _handleBack),
         ),
         body: _isLoading
             ? LabelledProgress(label: l.awayPlanLoading)

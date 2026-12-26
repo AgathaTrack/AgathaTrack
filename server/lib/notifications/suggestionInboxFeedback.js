@@ -1,4 +1,4 @@
-import { withPetRowLock, withTransaction } from '../db/withTransaction.js';
+import { withPetIntelligenceWriter } from '../careIntelligence/petIntelligenceLock.js';
 import { NOTIFICATION_KIND_SUGGESTION } from '../notificationKind.js';
 import { accessiblePetForSuggestionInboxSql } from '../petAccess.js';
 import { suggestionRecipientSql } from './suggestionInboxAccess.js';
@@ -77,7 +77,17 @@ export async function applySuggestionFeedback(pool, userId, notificationId, acti
   const suppressUntil = new Date();
   suppressUntil.setUTCDate(suppressUntil.getUTCDate() + suppressDays);
 
-  return withTransaction(pool, async (db) => {
+  const peek = await pool.query(
+    `SELECT pet_id FROM notifications
+     WHERE id = $1 AND user_id = $2 AND kind = $3 AND archived_at IS NULL`,
+    [notificationId, userId, NOTIFICATION_KIND_SUGGESTION],
+  );
+  const petId = peek.rows[0]?.pet_id;
+  if (!petId) {
+    return { error: 'Notification not found', status: 404 };
+  }
+
+  const { result } = await withPetIntelligenceWriter(pool, petId, async (db) => {
     const locked = await db.query(
       `SELECT * FROM notifications
        WHERE id = $1 AND user_id = $2 AND kind = $3 AND archived_at IS NULL
@@ -88,13 +98,9 @@ export async function applySuggestionFeedback(pool, userId, notificationId, acti
       return { error: 'Notification not found', status: 404 };
     }
     const row = locked.rows[0];
-    const petId = row.pet_id;
-
-    if (!petId) {
+    if (row.pet_id !== petId) {
       return { error: 'Notification not found', status: 404 };
     }
-
-    await withPetRowLock(db, petId);
 
     const access = await db.query(
       `SELECT EXISTS (
@@ -133,4 +139,5 @@ export async function applySuggestionFeedback(pool, userId, notificationId, acti
       wireType: row.type,
     };
   });
+  return result ?? { error: 'Notification not found', status: 404 };
 }
