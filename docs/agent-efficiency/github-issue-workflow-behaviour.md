@@ -3,7 +3,7 @@ title: GitHub issue workflow — behaviour
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-21
+last_updated: 2026-12-26
 tags: [documentation, github-issues, automation, pipeline-v2]
 ---
 # Issue pipeline — behaviour
@@ -89,7 +89,7 @@ rule (PIPE-V2-D-TICK-001). The planned tick changes are in
 | In Main | `aat.enabled` is on, both fields exist, and the issue is not a follow-up | acceptance must pass for the latest merge into `main` (`aatSatisfied`) and that merge must be in the newest successful UAT deploy. No intent-review doorbell |
 | In UAT | the newest successful `deploy-prod.yml` run's commit contains it | → Done, issue closed (`busy` removed). **PIPE-AAT-D-016:** the engine does not add `in-prod`; Done plus close is the signal for v2-tracked issues. Legacy handlers may still close non-v2 issues without the label |
 | none | a follow-up (see below) of depth 1 or 2 | → To do; deeper → Backlog |
-| In progress / In Main / In UAT | the issue was closed (as completed) before Done, for example by a merge | reopened once (`v2:reopened` comment); a second close, a `not_planned` close and a `manual-only` issue are left alone |
+| In progress / In Main / In UAT | the issue was closed (as completed) before Done, for example by a merge | reopened once (`v2:reopened` comment); a second close, a `not_planned` close and a `manual-only` issue are left alone. The issue is found by its `Stage`, whatever its board `Status`, except that a card on **Done** is left alone (PIPE-V2-D-REOPEN-001). To finish an issue by hand, set `Stage` to Done **before** closing it |
 | any | an AGENTS.md escalation item is hit | stays, `Blocked=decision` |
 | any | `Blocked` is an engine hold (`stalled`, `launch-failed`) and the stage rule, re-run on full facts, no longer ends in an engine hold (a newer merge, a late vote, a merged PR, an agent back at work) | the engine clears `Blocked` (`v2:release by=engine`); the stage rule acts on the next tick |
 | any | a human clears an engine hold | a retry: the engine records `v2:release by=human`, and the stage's earlier attempts stop counting |
