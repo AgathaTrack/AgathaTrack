@@ -43,4 +43,18 @@ describe('classifyOpenIssue', () => {
     });
     assert.equal(bucket, 'needs_review');
   });
+
+  test('an earlier partial PR does not veto a later full title-linked delivery', () => {
+    const bucket = classifyOpenIssue({
+      issue: { number: 1, body: '- [x] done', labels: [] },
+      stage: 'In progress',
+      linkedPrs: [
+        { number: 2, title: 'Part one', body: 'Delivery: partial\nRefs #1', merged_at: 'x', merge_commit_sha: 'a' },
+        { number: 3, title: 'Ship feature (#1)', body: 'Refs #1', merged_at: 'y', merge_commit_sha: 'sha' },
+      ],
+      prodContainsMerge: true,
+      openLinkedPrs: 0,
+    });
+    assert.equal(bucket, 'ready_to_close');
+  });
 });

@@ -32,13 +32,21 @@ async function readLinkedPrEvidence({ owner, repo, token, linkedPrs }) {
   const evidence = [];
   for (const pr of linkedPrs) {
     const raw = await rest('GET', `/repos/${owner}/${repo}/pulls/${pr.number}`, token);
+    const mergedAt = raw.merged_at || null;
+    const mergeSha = raw.merge_commit_sha || null;
+    // A PR title can be edited after merge; the squash subject on `main` is the immutable delivery declaration.
+    let title = raw.title || '';
+    if (mergedAt && mergeSha) {
+      const commit = await rest('GET', `/repos/${owner}/${repo}/commits/${mergeSha}`, token);
+      title = String(commit?.commit?.message || '').split('\n')[0];
+    }
     evidence.push({
       number: pr.number,
       state: raw.state,
-      title: raw.title || '',
+      title,
       body: raw.body || '',
-      merged_at: raw.merged_at || null,
-      merge_commit_sha: raw.merge_commit_sha || null,
+      merged_at: mergedAt,
+      merge_commit_sha: mergeSha,
     });
   }
   return evidence;
@@ -113,6 +121,8 @@ async function main() {
     let linkedPrs;
     try {
       const linked = await listLinkedPrs({ owner, repo, issueNumber: issue.number, token, issue, stage: parsed.stage });
+      // An unreadable linked PR is missing from the list; close decisions must not rest on an incomplete list.
+      if (linked.incomplete) throw new Error('linked PR evidence incomplete');
       linkedPrs = await readLinkedPrEvidence({ owner, repo, token, linkedPrs: linked.prs || [] });
     } catch {
       needsReview.push({ number: issue.number, title: issue.title, bucket: 'needs_review', reason: 'unreadable linked PRs' });

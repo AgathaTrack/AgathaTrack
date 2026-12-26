@@ -66,8 +66,9 @@ function classifyOpenIssue(input) {
   if (bodyOnlyRefs || hasOpenChecklistItem(issue.body)) {
     return 'needs_review';
   }
-  // A linked PR that declares `Delivery: partial` never completes the issue, so it is never auto-closed.
-  if (linkedPrs.some((pr) => PARTIAL_DELIVERY_LINE.test(String(pr.body || '')))) {
+  // A historical `Delivery: partial` PR does not veto a later full delivery. Only a title-linked delivery
+  // that itself declares partial is contradictory, so it is never auto-closed.
+  if (mergedTitleLinked.some((pr) => PARTIAL_DELIVERY_LINE.test(String(pr.body || '')))) {
     return 'needs_review';
   }
   if (!mergedTitleLinked.length) {

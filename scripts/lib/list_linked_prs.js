@@ -319,9 +319,13 @@ async function listLinkedPrs({
   };
 
   const prs = [];
+  // A linked number whose PR could not be read is dropped from `prs`; `incomplete` tells callers the list
+  // may be missing a PR, so a close decision must not rest on it.
+  let incomplete = false;
   for (const number of [...sources.keys()].sort((a, b) => a - b)) {
     const pull = await fetchPull(number);
     if (!pull) {
+      incomplete = true;
       continue;
     }
     if (!prLinksIssue(pull, issueNumber)) {
@@ -360,7 +364,11 @@ async function listLinkedPrs({
         continue;
       }
       const pull = await fetchPull(number);
-      if (!pull || !prLinksIssue(pull, issueNumber)) {
+      if (!pull) {
+        incomplete = true;
+        continue;
+      }
+      if (!prLinksIssue(pull, issueNumber)) {
         continue;
       }
       sources.set(number, new Set(['search']));
@@ -390,7 +398,7 @@ async function listLinkedPrs({
     }),
   );
 
-  return { prs, busyReleasedAt };
+  return { prs, busyReleasedAt, incomplete };
 }
 
 module.exports = {
