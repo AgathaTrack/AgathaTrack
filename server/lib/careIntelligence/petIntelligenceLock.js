@@ -63,31 +63,43 @@ export async function withPetIntelligenceWriter(db, petId, fn, opts = {}) {
   return withTransaction(db, (client) => runLockedPetWriter(client, petId, fn, opts));
 }
 
+function rethrowIntelligenceLockTimeout(err) {
+  if (err?.code === '55P03' || err?.code === 'INTELLIGENCE_LOCK_TIMEOUT') {
+    const timeoutErr = new Error('pet_intelligence_lock_timeout');
+    timeoutErr.code = 'INTELLIGENCE_LOCK_TIMEOUT';
+    throw timeoutErr;
+  }
+  throw err;
+}
+
 async function runLockedPetWriter(client, petId, fn, opts = {}) {
   const key = petIntelligenceAdvisoryKey(petId);
   const timeoutMs = opts.lockTimeoutMs;
-  if (timeoutMs != null && Number.isFinite(timeoutMs) && timeoutMs > 0) {
-    const boundedMs = Math.floor(timeoutMs);
-    await client.query(`SET LOCAL lock_timeout = '${boundedMs}ms'`);
-    try {
-      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [key]);
-    } catch (err) {
-      if (err?.code === '55P03' || err?.code === 'INTELLIGENCE_LOCK_TIMEOUT') {
-        const timeoutErr = new Error('pet_intelligence_lock_timeout');
-        timeoutErr.code = 'INTELLIGENCE_LOCK_TIMEOUT';
-        throw timeoutErr;
-      }
-      throw err;
+  const boundedMs = timeoutMs != null && Number.isFinite(timeoutMs) && timeoutMs > 0
+    ? Math.floor(timeoutMs)
+    : null;
+
+  const acquireAndRun = async () => {
+    if (boundedMs != null) {
+      await client.query(`SET LOCAL lock_timeout = '${boundedMs}ms'`);
     }
-  } else {
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [key]);
+    const pet = await lockPetRowForIntelligence(client, petId);
+    if (!pet) {
+      return { pet: null, result: null };
+    }
+    const result = await fn(client, pet);
+    return { pet, result };
+  };
+
+  if (boundedMs != null) {
+    try {
+      return await acquireAndRun();
+    } catch (err) {
+      rethrowIntelligenceLockTimeout(err);
+    }
   }
-  const pet = await lockPetRowForIntelligence(client, petId);
-  if (!pet) {
-    return { pet: null, result: null };
-  }
-  const result = await fn(client, pet);
-  return { pet, result };
+  return acquireAndRun();
 }
 
 /**
