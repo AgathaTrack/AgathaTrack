@@ -41,6 +41,8 @@ tags: [babysit, reviews]
 
 ## Decision log
 
+**Superseded by D-026, not in force whatever their Status cell says:** D-009, D-015, D-016, D-017, and the Claude fallback parts of D-013 and D-014. The workflow and `assessClaudeCoverage` they name are deleted. The rows are kept unedited as history.
+
 D-012–D-014 record the disabled release. D-018 records rollout safeguards (#3121). D-019 activates `main-only` (#3142). D-020 records the live Codex zero-findings contract (#3157). D-021 records activation merge on `main` (#3143).
 
 | ID | Decision | Status |

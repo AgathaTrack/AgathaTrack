@@ -11,10 +11,12 @@ const SUMMARY_MAX_LINES = 50;
 
 /**
  * Sensitive paths are reported, not blocked: no PR needs an owner review (CI-GATE-D-023).
- * `FORBIDDEN_GATE_MODE=enforce` restores the owner-approval gate.
+ * `FORBIDDEN_GATE_MODE=enforce` restores the owner-approval gate. Unset or empty means report-only; any other
+ * value counts as `enforce`, so a typo never turns a restored gate off.
  */
 function forbiddenGateMode() {
-  return process.env.FORBIDDEN_GATE_MODE === 'enforce' ? 'enforce' : 'report-only';
+  const raw = (process.env.FORBIDDEN_GATE_MODE || '').trim();
+  return raw === '' || raw === 'report-only' ? 'report-only' : 'enforce';
 }
 
 /**

@@ -6,14 +6,14 @@ status: in-delivery
 status_since: 2026-12-14
 folds_into: docs/agent-efficiency/features/secondary-code-review.md
 plan: secondary-code-review-phase0
-last_updated: 2026-12-21
-tags: [babysit, reviews, codex, claude]
+last_updated: 2026-12-26
+tags: [babysit, reviews, codex]
 related_prs: [2999, 3000]
 ---
 
 # Secondary code review programme
 
-Independent secondary review for Babysit+ family merge paths: **Codex only** (the Claude fallback described below was removed, SECONDARY-CODE-REVIEW-D-026). Pre-activation rollout kept `COMMITTED_MODE=off` (#3121); activation to `main-only` is #3142.
+Independent secondary review for Babysit+ family merge paths: **Codex only** (the Claude fallback was removed, SECONDARY-CODE-REVIEW-D-026; rows marked *Retired* are history, not instructions). Pre-activation rollout kept `COMMITTED_MODE=off` (#3121); activation to `main-only` is #3142.
 
 **Phases:** one PR each (atomic-pr-policy). **Enforcement:** tooling-level (`babysit_pr_reviews.js gate`, `universal_babysit.sh`) — not a GitHub required check; UI native auto-merge bypasses the gate (documented boundary).
 
@@ -25,9 +25,7 @@ Final rebases invalidate exact SHA coverage. Babysit requests secondary review t
 
 | Topic | Decision |
 |-------|----------|
-| Claude trigger | `workflow_dispatch` on `main` only — never `@claude review` or comment handlers |
-| Claude credential | `CLAUDE_CODE_OAUTH_TOKEN` only in `automation`; never `ANTHROPIC_API_KEY`. Subscription allowance — do not assume omitting API key guarantees zero extra charges (confirm owner account settings) |
-| Claude findings | Structured output via pinned action mechanisms — no filesystem write grant for JSON |
+| Claude trigger, credential, findings | *Retired* (D-026): no Claude review is dispatched or counted |
 | Codex request | Owner PAT first (owner `@codex review` confirmed on PR #2994); bot triggers unverified |
 | Auto-review | PRs #2992–#2996 showed no Codex activity; #2994 manual only — observe next fresh agent PR |
 | Account connect errors | Classify connector “create a Codex account and connect to github” as `provider-authentication-or-account-association-unavailable` (fixtures #2999/#3000) |
@@ -80,15 +78,15 @@ Quota-safe steps; missing results block **activation**, not fixture-based develo
 | V3 | Codex GitHub app installation + account association | Connector does not return account-connect error |
 | V4 | Zero-findings review on a trivial doc-only PR | Explicit completion metadata; record receipt presence or verified status-only shape |
 | V5 | Usage-limit / auth errors | Capture `gh api` payloads; classify per fixture taxonomy |
-| V6 | Claude dispatch (`workflow_dispatch`, subscription token only) | Trusted workflow identity; `claude-sonnet-5-5` medium, max 12 turns |
+| V6 | *Retired* (D-026): Claude dispatch | Do not run |
 | V7 | Label → relay from authorized bot PAT | Secondary-review label relay only from allowlisted senders |
-| V8 | Claude interim-only readiness (optional) | Owner approves activation path when Codex live remains blocked |
+| V8 | *Retired* (D-026): Claude interim-only readiness | Do not run |
 
 Record authenticated payloads under `scripts/fixtures/secondary_review/` with classification; append decision-log rows in the canonical feature doc when shapes are confirmed.
 
 ## Phase 5 rollout and rollback
 
-Before merging activation, attach the V1–V7 results and owner approval to the activation PR. Capture the PR head, request identity, provider result and workflow run URL where applicable. AAT evidence for the disabled release and the Claude attestation fix supports the code change. Live validation must also confirm the automated Codex request, its clean-review contract, and the attested Claude fallback.
+Before merging activation, attach the V1–V5 and V7 results and owner approval to the activation PR. Capture the PR head, request identity, provider result and workflow run URL where applicable. AAT evidence for the disabled release supports the code change. Live validation must also confirm the automated Codex request and its clean-review contract.
 
 Merge the rollout safeguards with committed mode `off`. Once the validation evidence and approval are recorded, a separate activation PR sets the committed mode to `main-only` and updates the config guard. After activation, leaving `SECONDARY_REVIEW_MODE` unset uses the committed default. The trusted helper resolves the committed mode before forwarding authorized review labels.
 
@@ -101,7 +99,7 @@ For rollback, set the Actions repository variable `SECONDARY_REVIEW_MODE=off`. T
 | 0 | Fixtures + programme doc (no behaviour change) | #2999 |
 | 1 | Config, evaluator, gate exits 4/5, docs/skills, `mode: off` | #3000 |
 | 2 | Codex actuator: automated requests, dedupe per head, reconciliation, label relay | light-plan P1 |
-| 3 | Claude fallback: `workflow_dispatch` on `main`, subscription token only, validators | light-plan P2 |
+| 3 | *Retired* (D-026): Claude fallback, delivered then removed | light-plan P2 |
 | 4A | Provider controls: availability, cooldown, budgets, protected waiver workflow | light-plan P3 |
 | 4B | Babysit, engine, execute-plan v2 integration; exit 7/4/5/6 continuations | light-plan P4 |
 | Release | Integration → `main`, `COMMITTED_MODE` stays `off` | release PR |
