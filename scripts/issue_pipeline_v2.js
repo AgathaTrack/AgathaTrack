@@ -6,7 +6,7 @@
  * `decide()` and logs the action. Writes happen only in `on` mode with a token that is the configured engine identity.
  */
 
-const { listProjectIssues, rest, parseRepo } = require('../.github/scripts/github-project-lib');
+const { fetchProjectV2Item, listProjectIssues, rest, parseRepo } = require('../.github/scripts/github-project-lib');
 const { resolvePipelineMode } = require('./issue_pipeline_v2_mode');
 const { bodySha } = require('./issue_pipeline_v2_hash');
 const { randomNonceHex } = require('./issue_pipeline_v2_secrets');
@@ -57,6 +57,7 @@ const { maybeEnrichInProgressLaunch } = require('./lib/pipeline_launch_runner_st
 const { noopBlockedBy } = require('./issue_pipeline_v2_test_fixtures');
 const { planRounds } = require('./issue_pipeline_v2_round_plan');
 const { deriveHoldFacts, sinceRelease } = require('./issue_pipeline_v2_holds');
+const { loadClosedEntries } = require('./issue_pipeline_v2_closed_entries');
 const RELEASE_STAGES = new Set(['In progress', 'In Main', 'In UAT']);
 
 function mode() {
@@ -455,36 +456,8 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
       readFailures.push({ issue: number, message: error?.message ?? String(error) });
     }
   }
-  // Closed board items still on a delivery column (Status In progress / In Main / In UAT): a merge
-  // may have auto-closed an issue that is still being delivered. Only those whose Stage is a
-  // delivery stage and that were closed as completed can need reopening.
-  const closedNumbers = rows
-    .filter(
-      (row) =>
-        row.issue &&
-        row.issue.state === 'CLOSED' &&
-        ['in progress', 'in main', 'in uat'].includes(String(row.status || '').trim().toLowerCase()),
-    )
-    .map((row) => row.issue.number);
-  for (const number of closedNumbers) {
-    let issue;
-    try {
-      issue = await getIssue(number);
-    } catch (error) {
-      readFailures.push({ issue: number, message: error?.message ?? String(error) });
-      continue;
-    }
-    if (!issue) continue;
-    const parsed = parseIssueFields(issue, fields);
-    const labels = (issue.labels || []).map((label) => label.name || label);
-    if (
-      issue.state_reason === 'completed' &&
-      ['In progress', 'In Main', 'In UAT'].includes(canonicalStage(parsed.stage)) &&
-      !labels.includes('manual-only')
-    ) {
-      entries.push({ number, issue, parsed, stage: parsed.stage, labels, closed: true });
-    }
-  }
+  // Closed before Done (a merge auto-closed it, or a person did): these can need reopening.
+  entries.push(...(await loadClosedEntries({ rows, owner, repo, token: projectsPat, fields, getIssue, readFailures, restFn: io.restFn })));
   // One comment read per issue per tick, shared by the board pass below and the per-issue facts.
   const listComments = memoComments(io.listIssueComments || listIssueComments);
   // The org fields are already loaded for this tick; the umbrella stage reads reuse them.
@@ -611,6 +584,7 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
           // With a scope label, only labelled issues are written to; the rest are still decided and logged.
           dryRun: !live || !inScope,
           restFn: io.restFn,
+          readCard: () => (io.fetchProjectV2Item || fetchProjectV2Item)({ itemId: entry.projectItemId, statusFieldId, projectsPat }),
           launchFn:
             io.launchFn ||
             (({ agent, method, stage, purpose = 'delivery', nonce, mergeSha, mergedPrNumbers, scopeRelaunchSha, relaunchReason, issueBody }) => {

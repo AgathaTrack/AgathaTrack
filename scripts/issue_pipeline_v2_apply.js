@@ -43,6 +43,7 @@ const {
 } = require('./issue_pipeline_v2_holds');
 const { applyMergedUnfinishedSetBlocked } = require('./issue_pipeline_v2_merged_unfinished_apply');
 const { STAGES } = require('./issue_pipeline_v2_decide');
+const { closedInDelivery, onDoneColumn } = require('./issue_pipeline_v2_closed_entries');
 
 const IN_PROGRESS_STAGE = STAGES[4];
 
@@ -514,6 +515,15 @@ async function applyAction({ action: decided, ctx }) {
         await afterDoorbell(action.agent);
         break;
       case 'reopen':
+        if (!ctx.dryRun) {
+          // The board read is up to a tick old: someone may have set Done (Stage or card), or reopened it, since.
+          const card = await ctx.readCard();
+          const current = await request('GET', base);
+          if (!card || onDoneColumn(card) || !closedInDelivery(current, parseIssueFields(current, ctx.fields))) {
+            console.log(JSON.stringify({ event: 'pipeline_v2_reopen_skipped', issue: ctx.issueNumber, reason: 'changed-since-read' }));
+            return { applied: [], calls };
+          }
+        }
         await request('PATCH', base, { state: 'open' });
         applied.push('reopen');
         await comment(buildReopened({ stage: action.stage }), 'comment:reopened');
