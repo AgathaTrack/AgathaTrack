@@ -4,8 +4,7 @@
  * Enforce merge-time delivery binding on PRs into main (R-007, D-005): a `Refs #n` PR must declare
  * which issue it delivers via `(#n)` in the title, or `Delivery: partial` in the body.
  */
-const { parseLinkedIssues } = require('../../.github/scripts/issue-agent-handlers-shared');
-const { subjectDeliveryNumber } = require('../../.github/scripts/issue-agent-handlers-binding');
+const { parseLinkedIssues, subjectDeliveryNumber } = require('./issue_delivery_binding');
 
 const PARTIAL_DELIVERY_LINE = /^Delivery:\s*partial\s*$/im;
 

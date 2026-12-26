@@ -1,6 +1,6 @@
 'use strict';
 
-const { subjectDeliveryNumber } = require('../../.github/scripts/issue-agent-handlers-binding');
+const { subjectDeliveryNumber } = require('./issue_delivery_binding');
 const { dodComplete } = require('../issue_pipeline_v2_release');
 
 const PARTIAL_DELIVERY_LINE = /^Delivery:\s*partial\s*$/im;
