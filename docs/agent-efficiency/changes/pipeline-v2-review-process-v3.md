@@ -63,7 +63,7 @@ With no history, least recently used falls back to config order.
 
 ## 4. Down state
 
-- An identity is **down** on an issue after two consecutive failed attempts within the current tier.
+- An identity is **down** on an issue after two consecutive failed attempts within the current tier (started runs that went silent; `launch-failed` rings do not count, PIPE-V2-D-REV6-002).
 - A successful attempt resets its count.
 - Entering the challenge tier resets all counts.
 - The state is derived from markers, not stored.
@@ -91,7 +91,7 @@ The writer is the least recently used tier-a identity. The spec pass moves the i
 - **Budget:** three reviews after the spec (R2, R3, R4).
 - **Fast path:** R2 green converges immediately.
 - **Implicit approval:** removed. Every convergence is an explicit green on the current hash.
-- **Red:** a red must edit the body with its reasons. A red that does not edit keeps its round open on the same hash; the other brand does not receive the rejected body. The round ends on an edit (new hash) or on silence at `reviewTimeoutMin`, and a silent timeout counts as a failed attempt. The deviation is logged (PIPE-V2-D-REV3-005).
+- **Red:** a red with an edit closes the round on the new hash. A red without an edit closes the round on the same hash; the next round starts on that hash and another agent answers the blocking items (PIPE-V2-D-REV6-001; superseded PIPE-V2-D-REV3-005). A silent timeout in a round counts as a failed attempt only when the run started (PIPE-V2-D-REV6-002).
 
 ## 7. Challenge tier (b)
 
@@ -175,7 +175,8 @@ Required before P6:
 - R2 and R3 not green, R4 green;
 - the full normal tier failing, then challenge C1 green;
 - the full challenge tier failing, then `no-convergence`;
-- two failed attempts on a round, then `stalled`;
+- reds without edits advancing through R2 to C4 on one hash, then `no-convergence` (PIPE-V2-D-REV6-001);
+- two started runs without a verdict in one round, then `stalled`; launch failures retried without using attempts (PIPE-V2-D-REV6-002);
 - one identity down, then a fallback round that repeats the brand;
 - a fallback round whose identity converges, marked `fallback=true`;
 - the three #2480 scenarios, which must still be rejected when the identities are unknown or differ;

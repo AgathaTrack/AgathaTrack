@@ -371,6 +371,7 @@ const STAGE_PROMPTS = {
     'Post one review comment with **Blocking:** (must fix before up; you may edit once) and **Nits:** (implementer or a later PR); use `- (none)` when empty (PIPE-V2-D-REV5-001). ' +
     'Edit the body only for Blocking items you can fix in one pass: `node scripts/pipeline_verdict.js edit --from <hash> --file <path>`. Do not edit for Nits alone. ' +
     'An edit is your approval of the new version: it closes your round, another run reviews the new hash, and you post NO verdict after an edit. ' +
+    'If an earlier round on this same hash ended in `review down`, read that review\'s **Blocking** items first: fix them with your one body edit, or explain in your review comment why each does not block; do not post `review up` while one is unanswered; a `review down` without an edit closes your round and another run reviews the same version. ' +
     'If you did not edit and Blocking is empty, record `node scripts/pipeline_verdict.js review up --hash <hash>` even when Nits remain. ' +
     'If Blocking is non-empty and you did not edit, record `node scripts/pipeline_verdict.js review down --hash <hash>`. ' +
     'Post at most one verdict, as your last action; it reveals your run nonce, which the CLI reads from `PIPELINE_RUN_NONCE`; never type or print it. ' +
