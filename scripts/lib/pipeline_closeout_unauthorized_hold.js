@@ -60,9 +60,18 @@ function latestCloseoutUnauthorizedAlertPr(comments, engineLogins) {
   return pr;
 }
 
-/** DoD complete, engine delivery history, and no engine `v2:delivered` yet (close-out pending). */
-function issueMergedAwaitingCloseout({ issueBody, comments, engineLogins }) {
+/**
+ * DoD complete, at least one linked PR merged into main, no open linked PRs, engine delivery
+ * history, and no engine `v2:delivered` yet (close-out pending).
+ */
+function issueMergedAwaitingCloseout({ issueBody, comments, engineLogins, linkedPrs }) {
   if (!dodComplete(issueBody)) {
+    return false;
+  }
+  const prs = linkedPrs || [];
+  const mergedMain = prs.some((pr) => pr.merged && pr.base === 'main');
+  const openLinked = prs.some((pr) => pr.state === 'open');
+  if (!mergedMain || openLinked) {
     return false;
   }
   if (listDeliveryWorkerLaunchRecords({ comments, engineLogins }).length === 0) {

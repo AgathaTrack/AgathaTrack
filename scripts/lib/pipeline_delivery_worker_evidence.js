@@ -1,6 +1,7 @@
 'use strict';
 
 const { listLaunchRecords } = require('../issue_pipeline_v2_launch');
+const { listDeliveryWorkerLaunchRecords } = require('./pipeline_delivery_worker_launch_evidence');
 const { DEFAULT_LAUNCH_PURPOSE } = require('./pipeline_launch_default_purpose');
 
 const RESUME_OK = /<!--\s*v2:resume\s+agent=([\w-]+)\s+ok=1\b/i;
@@ -66,9 +67,7 @@ function aatRelaunchFailedAfter({ comments, engineLogins, pipelineAgentId, since
 }
 
 function newerDeliveryLaunchForOtherAgent({ comments, engineLogins, pipelineAgentId, sinceAt }) {
-  const records = listLaunchRecords({ comments, engineLogins }).filter((record) =>
-    (record.purpose || 'delivery') === 'delivery',
-  );
+  const records = listDeliveryWorkerLaunchRecords({ comments, engineLogins });
   return records.some(
     (record) =>
       record.kind === 'launch' &&

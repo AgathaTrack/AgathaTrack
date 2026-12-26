@@ -190,7 +190,7 @@ test('findPendingWorkerLaunch returns newest launch-pending for caller', () => {
   assert.equal(pending.kind, 'launch-pending');
 });
 
-test('aat-relaunch authority is superseded by a newer delivery launch for another agent', () => {
+test('aat-relaunch without companion launch is superseded by another agent delivery launch', () => {
   const t0 = Date.parse('2026-12-14T18:00:00Z');
   const t1 = Date.parse('2026-12-14T19:00:00Z');
   const agent = 'cursor-a';

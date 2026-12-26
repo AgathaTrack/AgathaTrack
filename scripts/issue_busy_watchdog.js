@@ -30,6 +30,7 @@ const {
 } = require('./lib/pipeline_busy_activity');
 const { listLaunchRecords, launchRecordPurpose } = require('./issue_pipeline_v2_launch');
 const { issueMergedAwaitingCloseout } = require('./lib/pipeline_closeout_unauthorized_hold');
+const { listLinkedPrs } = require('./lib/list_linked_prs');
 const { loadConfig } = require('./issue_pipeline_v2_config');
 
 const MAX_PAGES = 50;
@@ -140,6 +141,9 @@ async function selectStaleBusyIssues({
   config,
   engineLogins,
   fetchComments,
+  token = null,
+  repository = null,
+  listLinkedPrsFn = listLinkedPrs,
   maxMarkerChecks = MAX_MARKER_CHECKS_PER_RUN,
   commentFetchDelayMs = COMMENT_FETCH_DELAY_MS,
 }) {
@@ -181,12 +185,22 @@ async function selectStaleBusyIssues({
     ) {
       continue;
     }
+    let linkedPrs = [];
+    if (token && repository && listLinkedPrsFn) {
+      const [owner, repo] = repository.split('/');
+      try {
+        linkedPrs = await listLinkedPrsFn({ owner, repo, issueNumber: candidate.number, token });
+      } catch {
+        linkedPrs = [];
+      }
+    }
     stale.push({
       ...candidate,
       mergedAwaitingCloseout: issueMergedAwaitingCloseout({
         issueBody: candidate.body,
         comments,
         engineLogins,
+        linkedPrs,
       }),
     });
   }
@@ -275,6 +289,8 @@ async function main(argv = process.argv.slice(2), env = process.env) {
     overrideHours,
     config,
     engineLogins,
+    token,
+    repository,
     fetchComments: (issueNumber) => listIssueComments({ token, repository, issueNumber }),
     maxMarkerChecks: MAX_MARKER_CHECKS_PER_RUN,
     commentFetchDelayMs: COMMENT_FETCH_DELAY_MS,
