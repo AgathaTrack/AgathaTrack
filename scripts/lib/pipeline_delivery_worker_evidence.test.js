@@ -151,6 +151,24 @@ test('refuses after done-complete verdict for this agent', () => {
   assert.equal(auth, null);
 });
 
+test('a PR-bearing completion (pr=) ends worker authority like a bare completion (PIPE-V2-D-3106-002)', () => {
+  const t0 = Date.parse('2026-12-14T18:00:00Z');
+  const t1 = Date.parse('2026-12-14T19:00:00Z');
+  const auth = findWorkerAuthority({
+    ...baseCtx,
+    comments: [
+      comment(1, ENGINE[0], t0, buildLaunchRecord({ runId: 'r1', agent: 'cursor-a', purpose: 'delivery' })),
+      comment(
+        2,
+        ENGINE[0],
+        t1,
+        '<!-- v2:verdict agent=cursor-a nonce=abc123 kind=done value=complete pr=3150 -->\nDone.',
+      ),
+    ],
+  });
+  assert.equal(auth, null);
+});
+
 test('resume ok supersedes an older launch for the same agent', () => {
   const t0 = Date.parse('2026-12-14T18:00:00Z');
   const t1 = Date.parse('2026-12-14T19:30:00Z');

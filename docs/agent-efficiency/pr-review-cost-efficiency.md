@@ -3,7 +3,7 @@ title: Pr Review Cost Efficiency
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-15
+last_updated: 2026-12-26
 tags: [agent-efficiency, policy, actions-cost]
 ---
 # PR review & cost efficiency
@@ -145,7 +145,7 @@ Wire: PIPE-V2-D-SHIP-004 (amended). Lease grammar and retirement: `github-issue-
 | `composer-2.5` for babysit | Avoid thinking-model burn on triage/CI |
 | Copilot once per PR (dashboard) | Automatic review off agent pool |
 | Push batching | Fewer `ci.yml` runs (`AGENTS.md` §Autonomy and merging) |
-| Pre-UAT cancel superseded runs | Stale E2E grids stop when `main` advances |
+| Pre-UAT coalescing (AEC-D-017) | A merge burst queues one pending E2E grid, not one per merge |
 
 ---
 
@@ -264,9 +264,10 @@ Copilot credits and Actions minutes are separate meters. Levers: batch pushes, i
 | AEC-D-013 | `execute-plan-scope.yml` runs on `pull_request` + `pull_request_review` (not `pull_request_target`) so forbidden-path gating and owner-ack re-runs survive GitHub's 2026-12-02 public-repo block. Runner still checks out trusted `main`; owner **APPROVING** review remains the ack path. Same-repo integrity relies on Guard-rail CODEOWNERS ruleset on `.github/` ([#2478](https://github.com/AgathaTrack/AgathaTrack/issues/2478) Phase 3) — agents must not weaken scope workflow YAML without owner review | Live |
 | AEC-D-014 | Weekly usage report is tokens-only, run by a human from the Cursor usage CSV plus PRs; no scheduled workflow. One inclusive UTC window applies to usage and PRs; opened by `createdAt`, merged by `mergedAt`; comparisons only across explicit equal-length non-overlapping windows. Heuristics are labelled. Guide: §Weekly usage report | Live |
 | AEC-D-015 | Copilot quiescence: for 3 min after the latest submitted Copilot review, `babysit_pr_reviews.js gate` exit `6` blocks merge while triage remains allowed; distinct from exit `3` (unavailable) and polled by `universal_babysit.sh` at merge time (#2017 race) | Live |
-| AEC-D-017 | Pre-UAT E2E (`pre-uat-e2e.yml`) uses `cancel-in-progress: false`: one running plus one pending run, the pending run tests `origin/main` HEAD when it starts, so a merge burst ends on a green run for the latest head (Fred, 2026-12-15). A superseded run stays red and is not promoted. Promotion manifest records `covered_pr_numbers` since the previous green Pre-UAT head. Supersedes the cancel part of AEC-D-002 | Live |
+| AEC-D-017 | Pre-UAT E2E (`pre-uat-e2e.yml`) uses `cancel-in-progress: false`: one running plus one pending run, the pending run tests `origin/main` HEAD when it starts, so a merge burst ends on a green run for the latest head (Fred, 2026-12-15). A superseded run stays red and is not promoted (this part superseded by AEC-D-019). Promotion manifest records `covered_pr_numbers` since the previous green Pre-UAT head. Supersedes the cancel part of AEC-D-002 | Live |
 | AEC-D-016 | The post-launch GET guard is Composer-fast billing specific. A launch that explicitly requests a non-Composer model (`cursor-b` `grok-4.7-medium`) skips the GET poll and logs `cursor_launch_model_verify_skipped`: the Cursor GET responses expose no model fields, so the check could never succeed and every `cursor-b` acceptance launch failed (`#3021` 2026-12-15, `#2887` 2026-12-10, none successful since 2026-11-29). The explicit `*-fast` id ban and the POST-response fast refusal still apply to every model; Composer launches keep the full poll and pin fallback (AEC-D-008..012) | Live |
 | AEC-D-018 | Copilot and Codex are the only reviewers any PR needs (owner request, 2026-12-26). Removed: owner approval for sensitive paths (CI-GATE-D-023), `CODEOWNERS`, the Cursor fallback for Copilot, and the Claude fallback for Codex (SECONDARY-CODE-REVIEW-D-026). Supersedes the owner-ack part of AEC-D-013 | Live |
+| AEC-D-019 | A green Pre-UAT run promotes the commit it tested even when `main` moved on during the run, provided the commit is on `main` and no `uat-*` tag sits on a later one (owner request, 2026-12-26). Replaces the "latest `main` HEAD only" throttle. Rule and guards: [uat-deploy-tiers.md](../e2e/uat-deploy-tiers.md) §Pipeline overview | Live |
 
 ---
 

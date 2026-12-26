@@ -1,0 +1,40 @@
+name: Codex review watchdog
+
+# Requests a missing Codex review on agent PRs to `main`, and alerts the owner when one does not arrive.
+# A failed run means it posted a new alert or could not check a PR.
+# Policy: docs/agent-efficiency/features/secondary-code-review.md (R-009, R-010)
+on:
+  schedule:
+    - cron: '47 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codex-review-watchdog
+  cancel-in-progress: false
+
+jobs:
+  watchdog:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      checks: read
+      statuses: read
+      actions: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { ref: main }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: { node-version: 22 }
+      - name: Check Codex reviews
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SECONDARY_REVIEW_MODE: ${{ vars.SECONDARY_REVIEW_MODE }}
+          SECONDARY_REVIEW_ACTUATOR: ${{ vars.SECONDARY_REVIEW_ACTUATOR || 'on' }}
+        run: node scripts/codex_review_watchdog.js --apply

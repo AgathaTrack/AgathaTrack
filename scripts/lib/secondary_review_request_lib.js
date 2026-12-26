@@ -384,6 +384,7 @@ module.exports = {
   buildStateCommentBody,
   classifyCodexConnectorComment,
   findProviderSignal,
+  hasCodexTriggerForHead,
   buildCodexTriggerComment,
   reconcileCodexActuator,
   assessSecondaryActuatorLifecycle,

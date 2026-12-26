@@ -24,12 +24,21 @@ import { runSuggestionGeneration } from '../../lib/suggestions/suggestionGenerat
 let pool;
 let app;
 
+let priorProjectionEnv;
+
 beforeAll(async () => {
+  priorProjectionEnv = process.env.CARE_INTELLIGENCE_DISABLE_INBOX_PROJECTION;
+  delete process.env.CARE_INTELLIGENCE_DISABLE_INBOX_PROJECTION;
   pool = createDbPool();
   app = createApp(pool);
 }, 60000);
 
 afterAll(async () => {
+  if (priorProjectionEnv === undefined) {
+    delete process.env.CARE_INTELLIGENCE_DISABLE_INBOX_PROJECTION;
+  } else {
+    process.env.CARE_INTELLIGENCE_DISABLE_INBOX_PROJECTION = priorProjectionEnv;
+  }
   if (pool) await pool.end();
 });
 
