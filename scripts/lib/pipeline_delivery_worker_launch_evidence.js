@@ -7,8 +7,6 @@
 
 const { listLaunchRecords, parseLaunchComment } = require('../issue_pipeline_v2_launch');
 const { resolveAgent } = require('../issue_pipeline_v2_config');
-const { commitOf } = require('../issue_pipeline_v2_secrets');
-
 const AAT_RELAUNCH = /<!--\s*v2:aat-relaunch\b([^>]*)-->/i;
 const WATCHDOG_MARKER = '<!-- busy-watchdog -->';
 /** `issue-busy-watchdog.yml` posts with `PAWPET_CLAUDE_TOKEN`. */

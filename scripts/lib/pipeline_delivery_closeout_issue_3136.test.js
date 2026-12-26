@@ -9,8 +9,6 @@ const { classifyMergeCloseoutEligibility } = require('./pipeline_delivery_closeo
 const { deriveDeliveryFacts } = require('../issue_pipeline_v2_release');
 const { loadCloseout } = require('../issue_pipeline_v2_closeout');
 const { decide } = require('../issue_pipeline_v2_decide');
-const { deliveryChecklist } = require('./delivery_dod');
-
 const config = loadConfig();
 const ENGINE = config.engine.logins;
 const BOT = 'pawpet-bot';
