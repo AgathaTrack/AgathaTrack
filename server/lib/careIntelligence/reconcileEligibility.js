@@ -3,6 +3,7 @@
  */
 
 import { NOTIFICATION_KIND_SUGGESTION } from '../notificationKind.js';
+import { userCanAccessPet } from '../petAccess.js';
 import { buildS1DedupeKey } from '../suggestions/s1MissingRecurringCare.js';
 import { buildS2DedupeKey } from '../suggestions/s2WeightTrend.js';
 import {
@@ -12,6 +13,12 @@ import {
   isPetEligibleForIntelligenceRule,
   isPetMemorialised,
 } from './eligibility.js';
+import { withPetIntelligenceWriter } from './petIntelligenceLock.js';
+
+const ALL_ELIGIBILITY_RULES = Object.values(ELIGIBILITY_RULE);
+
+const INBOX_RECONCILE_LOCK_WAIT_MS = 2000;
+
 function microchipWelfareDedupeKey(petId) {
   return `welfare:microchip:${petId}`;
 }
@@ -90,16 +97,22 @@ function ineligibleWave1DedupeKeys(pet) {
   return keys;
 }
 
+/** True when reconciliation may change intelligence or inbox projection rows. */
+export function petRequiresEligibilityReconciliation(pet) {
+  if (!pet?.id) return false;
+  if (isPetMemorialised(pet)) return true;
+  return ALL_ELIGIBILITY_RULES.some((rule) => !isPetEligibleForIntelligenceRule(pet, rule));
+}
+
 /**
- * Idempotent eligibility reconciliation for one pet (any executor).
+ * Eligibility reconciliation for one pet inside an active `ci:<pet>` writer transaction.
  *
- * @param {import('pg').Pool | import('pg').PoolClient} pool
- * @param {Record<string, unknown>} pet full pets row
+ * @param {import('pg').PoolClient} db checked-out client (same transaction as advisory + pet lock)
+ * @param {Record<string, unknown>} pet full pets row under lock
  */
-export async function reconcilePetIntelligenceEligibility(pool, pet) {
+export async function reconcilePetIntelligenceEligibilityLocked(db, pet) {
   if (!pet?.id) return;
   const petId = pet.id;
-  const db = pool;
   const memorialised = isPetMemorialised(pet);
 
   if (memorialised || !isPetEligibleForIntelligenceRule(pet, ELIGIBILITY_RULE.RHYTHM)) {
@@ -130,11 +143,33 @@ export async function reconcilePetIntelligenceEligibility(pool, pet) {
 }
 
 /**
+ * @param {import('pg').Pool | import('pg').PoolClient} pool
+ * @param {Record<string, unknown>} pet
+ */
+export async function reconcilePetIntelligenceEligibility(pool, pet) {
+  if (!pet?.id) return;
+  await withPetIntelligenceWriter(pool, pet.id, async (db, locked) => {
+    await reconcilePetIntelligenceEligibilityLocked(db, locked);
+  });
+}
+
+async function withWriterOrTimeout(pool, petId, fn) {
+  return withPetIntelligenceWriter(pool, petId, fn, { lockTimeoutMs: INBOX_RECONCILE_LOCK_WAIT_MS });
+}
+
+async function reconcilePetById(pool, petId) {
+  await withWriterOrTimeout(pool, petId, async (db, pet) => {
+    if (!pet || !petRequiresEligibilityReconciliation(pet)) return;
+    await reconcilePetIntelligenceEligibilityLocked(db, pet);
+  });
+}
+
+/**
  * Memorialised pets with stale pending rows (no profile visit required).
  */
 export async function reconcileMemorialisedIntelligenceBacklog(pool, { limit = 200 } = {}) {
   const result = await pool.query(
-    `SELECT DISTINCT p.*
+    `SELECT DISTINCT p.id
      FROM pets p
      WHERE COALESCE(p.passed_away, false) = true
        AND (
@@ -155,18 +190,20 @@ export async function reconcileMemorialisedIntelligenceBacklog(pool, { limit = 2
      LIMIT $1`,
     [limit],
   );
-  for (const pet of result.rows) {
-    await reconcilePetIntelligenceEligibility(pool, pet);
+  for (const { id } of result.rows) {
+    await reconcilePetById(pool, id);
   }
   return result.rows.length;
 }
 
 /**
  * Clear ineligible suggestion projections for pets visible in a user's inbox.
+ * @returns {Promise<void>}
+ * @throws when the per-pet writer lock cannot be acquired in time
  */
 export async function reconcileIneligibleIntelligenceForUserInbox(pool, userId) {
   const result = await pool.query(
-    `SELECT DISTINCT ON (p.id) p.*
+    `SELECT DISTINCT p.id
      FROM pets p
      INNER JOIN notifications n ON n.pet_id = p.id
      WHERE n.user_id = $1
@@ -176,7 +213,10 @@ export async function reconcileIneligibleIntelligenceForUserInbox(pool, userId) 
      ORDER BY p.id ASC`,
     [userId, NOTIFICATION_KIND_SUGGESTION],
   );
-  for (const pet of result.rows) {
-    await reconcilePetIntelligenceEligibility(pool, pet);
+  for (const { id } of result.rows) {
+    if (!(await userCanAccessPet(pool, id, userId))) {
+      continue;
+    }
+    await reconcilePetById(pool, id);
   }
 }

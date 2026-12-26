@@ -5,7 +5,7 @@ import {
   WITHDRAWN_INELIGIBLE_OUTCOME,
   isWelfareRowEligibleWithdrawal,
 } from '../../lib/careIntelligence/eligibility.js';
-import { reconcilePetIntelligenceEligibility } from '../../lib/careIntelligence/reconcileEligibility.js';
+import { reconcilePetIntelligenceEligibilityLocked } from '../../lib/careIntelligence/reconcileEligibility.js';
 import { withPetIntelligenceWriter } from '../../lib/careIntelligence/petIntelligenceLock.js';
 import { ensureFresh, IntelligenceUnavailableError } from '../../lib/careIntelligence/ensureFresh.js';
 import { EVALUATION_FAMILIES } from '../../lib/careIntelligence/evaluationFamily.js';
@@ -159,7 +159,7 @@ export async function respondToWelfareSuggestion(
 
   // 01C: advisory-first shared writer (ci:<pet> before the pet row lock).
   const { pet: lockedPet, result } = await withPetIntelligenceWriter(pool, petId, async (db, locked) => {
-    await reconcilePetIntelligenceEligibility(db, locked);
+    await reconcilePetIntelligenceEligibilityLocked(db, locked);
 
     const recResult = await db.query(
       `SELECT * FROM welfare_suggestions WHERE id = $1 AND pet_id = $2`,

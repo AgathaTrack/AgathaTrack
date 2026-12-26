@@ -7,7 +7,7 @@ import {
   isRecommendationEligibleForPet,
   WITHDRAWN_INELIGIBLE_STATUS,
 } from '../../lib/careIntelligence/eligibility.js';
-import { reconcilePetIntelligenceEligibility } from '../../lib/careIntelligence/reconcileEligibility.js';
+import { reconcilePetIntelligenceEligibilityLocked } from '../../lib/careIntelligence/reconcileEligibility.js';
 import { withPetIntelligenceWriter } from '../../lib/careIntelligence/petIntelligenceLock.js';
 import { ensureFresh, IntelligenceUnavailableError } from '../../lib/careIntelligence/ensureFresh.js';
 import { EVALUATION_FAMILIES } from '../../lib/careIntelligence/evaluationFamily.js';
@@ -149,7 +149,7 @@ export function registerCareIntelligenceRoutes(router, pool) {
 
       // 01C: advisory-first shared writer (ci:<pet> before the pet row lock).
       const { pet: lockedPetRow, result: outcome } = await withPetIntelligenceWriter(pool, petId, async (db, pet) => {
-        await reconcilePetIntelligenceEligibility(db, pet);
+        await reconcilePetIntelligenceEligibilityLocked(db, pet);
 
         const recResult = await db.query(
           `SELECT * FROM care_recommendations WHERE id = $1 AND pet_id = $2`,
