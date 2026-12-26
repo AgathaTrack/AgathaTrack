@@ -3,7 +3,7 @@ title: GitHub issue workflow (pipeline v2)
 domain: cross-domain
 feature_id: github-issue-workflow
 status: active
-last_updated: 2026-12-15
+last_updated: 2026-12-26
 related_prs: [2665, 2717, 2942, 3004]
 tags: [agent, pipeline, github]
 ---
