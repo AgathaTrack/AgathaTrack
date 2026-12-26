@@ -190,6 +190,50 @@ test('findPendingWorkerLaunch returns newest launch-pending for caller', () => {
   assert.equal(pending.kind, 'launch-pending');
 });
 
+test('aat-relaunch authority is superseded by a newer delivery launch for another agent', () => {
+  const t0 = Date.parse('2026-12-14T18:00:00Z');
+  const t1 = Date.parse('2026-12-14T19:00:00Z');
+  const agent = 'cursor-a';
+  const auth = findWorkerAuthority({
+    ...baseCtx,
+    comments: [
+      comment(1, ENGINE[0], t0, `<!-- v2:aat-relaunch merge=abc reason=implementation agent=${agent} run=r0 -->`),
+      comment(2, ENGINE[0], t1, buildLaunchRecord({ runId: 'r2', agent: 'cursor-b', purpose: 'delivery' })),
+    ],
+  });
+  assert.equal(auth, null);
+});
+
+test('aat-relaunch authority ends when a failure marker follows the start', () => {
+  const t0 = Date.parse('2026-12-14T18:00:00Z');
+  const t1 = Date.parse('2026-12-14T18:30:00Z');
+  const agent = 'cursor-a';
+  const auth = findWorkerAuthority({
+    ...baseCtx,
+    comments: [
+      comment(1, ENGINE[0], t0, `<!-- v2:aat-relaunch merge=abc reason=implementation agent=${agent} -->`),
+      comment(
+        2,
+        ENGINE[0],
+        t1,
+        `<!-- v2:aat-relaunch merge=abc reason=implementation agent=${agent} failed=1 -->`,
+      ),
+    ],
+  });
+  assert.equal(auth, null);
+});
+
+test('aat-relaunch without run= still authorizes the worker while pending', () => {
+  const t0 = Date.parse('2026-12-14T18:00:00Z');
+  const agent = 'cursor-a';
+  const auth = findWorkerAuthority({
+    ...baseCtx,
+    comments: [comment(1, ENGINE[0], t0, `<!-- v2:aat-relaunch merge=abc reason=implementation agent=${agent} -->`)],
+  });
+  assert.ok(auth);
+  assert.equal(auth.kind, 'aat-remediation');
+});
+
 test('isSupersededOrFailedDeliveryLaunch treats launch-failed as stale', () => {
   const latest = { kind: 'launch-failed', agent: 'cursor-a' };
   assert.equal(isSupersededOrFailedDeliveryLaunch(latest), true);

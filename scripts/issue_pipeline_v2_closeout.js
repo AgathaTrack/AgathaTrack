@@ -67,7 +67,7 @@ async function loadCloseout({ facts, entry, owner, repo, token, comments, config
   const engineLogins = config.engine.logins;
   const authorized = classifyMergeCloseoutEligibility({
     comments, engineLogins, mergedAt: merge.mergedAt, issueNumber: entry.number, pullNumber: merge.number,
-    mergeSha: merge.mergeSha, engineDeliveryPr: merge.autoBabysit,
+    mergeSha: merge.mergeSha, engineDeliveryPr: merge.autoBabysit, pull: merge, config,
     labels: (entry.issue.labels || []).map((label) => label.name || label),
     ownerAssignee: config.limits.ownerAssignee,
   }) === 'confirmed-eligible';

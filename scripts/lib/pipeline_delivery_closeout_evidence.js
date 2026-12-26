@@ -2,6 +2,10 @@
 
 const { listLaunchRecords, newestDeliveredCommentAt } = require('../issue_pipeline_v2_launch');
 const { isAutoBabysitTarget, isPipelineLogin } = require('./auto_babysit_scope');
+const {
+  deliveryLaunchesBeforeMerge,
+  pullAuthorMatchesLaunchedWorker,
+} = require('./pipeline_delivery_worker_launch_evidence');
 
 /**
  * @typedef {'confirmed-eligible'|'confirmed-premature'|'unknown'} MergeEligibilityClass
@@ -110,7 +114,7 @@ function hasOwnerShipCloseoutAdoption(comments, ownerAssignee, binding) {
  * Proxy when historical Stage at merge time is unavailable: confirmed engine
  * `v2:launch` purpose=delivery before PR merged_at (engine launches only from Ready).
  *
- * @param {{ comments?: object[], engineLogins?: string[], mergedAt: string|number, issueNumber: number, pullNumber?: number, mergeSha?: string, engineDeliveryPr?: boolean, labels?: string[], ownerAssignee?: string }} input
+ * @param {{ comments?: object[], engineLogins?: string[], mergedAt: string|number, issueNumber: number, pullNumber?: number, mergeSha?: string, engineDeliveryPr?: boolean, labels?: string[], ownerAssignee?: string, pull?: object, config?: object }} input
  * @returns {MergeEligibilityClass}
  */
 function classifyMergeCloseoutEligibility(input) {
@@ -142,14 +146,12 @@ function classifyMergeCloseoutEligibility(input) {
   ) {
     return 'confirmed-eligible';
   }
-  const deliveryLaunches = records.filter(
-    (r) =>
-      r.kind === 'launch' &&
-      r.purpose === 'delivery' &&
-      Number.isFinite(r.at) &&
-      r.at < mergedAtMs &&
-      r.at > newestDeliveredAt,
-  );
+  const deliveryLaunches = deliveryLaunchesBeforeMerge({
+    comments: input.comments,
+    engineLogins: input.engineLogins,
+    mergedAtMs,
+    newestDeliveredAt,
+  });
   if (deliveryLaunches.length === 0) {
     return 'confirmed-premature';
   }
@@ -158,16 +160,28 @@ function classifyMergeCloseoutEligibility(input) {
     return 'confirmed-premature';
   }
   const engineDeliveryPr = input.engineDeliveryPr;
+  const pull = input.pull;
+  const config = input.config;
+  if (engineDeliveryPr === true) {
+    return 'confirmed-eligible';
+  }
   if (engineDeliveryPr === false) {
+    if (config && pullAuthorMatchesLaunchedWorker(pull, deliveryLaunches, config)) {
+      return 'confirmed-eligible';
+    }
     return 'confirmed-premature';
   }
-  if (engineDeliveryPr === undefined) {
-    const pull = input.pull;
-    if (pull && !isAutoBabysitTarget(pull) && !isPipelineLogin(pull.user?.login)) {
-      return 'confirmed-premature';
-    }
+  const pullAuthor = pull?.user?.login || pull?.author;
+  if (!pull || !pullAuthor) {
+    return 'confirmed-eligible';
   }
-  return 'confirmed-eligible';
+  if (isAutoBabysitTarget(pull) || isPipelineLogin(pullAuthor)) {
+    return 'confirmed-eligible';
+  }
+  if (config && pullAuthorMatchesLaunchedWorker(pull, deliveryLaunches, config)) {
+    return 'confirmed-eligible';
+  }
+  return 'confirmed-premature';
 }
 
 module.exports = {

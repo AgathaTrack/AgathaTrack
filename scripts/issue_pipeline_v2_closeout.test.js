@@ -137,7 +137,7 @@ test('edited, stale, coauthored and unverifiable evidence never finishes deliver
   assert.equal(bad.closeout.results[1].status, 'inconclusive');
   const changed = await scenario({ body: original.replace('Tests pass', 'Integration tests pass'), comments: [note(done('a0', evidence()), bot, 2)] });
   assert.equal(decide(changed, config).row, 'progress.closeout');
-  assert.equal(decide(await scenario({ authorized: false }), config).reason, 'progress.closeout-unauthorized');
+  assert.equal(decide(await scenario({ authorized: false }), config).reason, 'progress.closeout-wait');
   assert.equal(decide(await scenario(), config).reason, 'progress.closeout-wait');
 });
 
