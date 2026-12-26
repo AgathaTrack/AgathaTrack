@@ -2,6 +2,10 @@
 /**
  * Measure p95 latency for the three care-intelligence GET families (500 requests each).
  *
+ * Start the API with E2E=1 so createApiLimiter skips throttling (550+ requests/endpoint),
+ * or raise API_RATE_LIMIT_MAX for a dedicated benchmark run.
+ *
+ *   E2E=1 node server/bin/start.js &
  *   node server/test/careIntelligence/scripts/measureCareIntelligenceGetP95.mjs \
  *     --base http://localhost:3000 --token "$TOKEN" --pet-id "$PET_ID"
  */
