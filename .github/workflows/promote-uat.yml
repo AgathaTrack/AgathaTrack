@@ -2,7 +2,8 @@ name: Promote UAT (tag on merge to main)
 
 # Pre-UAT E2E green → uat-YYMMDD-PR# tag → deploy-uat.yml (workflow_run).
 # Manual replay: workflow_dispatch with commit_sha + pr_number.
-# Throttle: tag only when origin/main HEAD matches the green E2E commit.
+# Tags the exact commit Pre-UAT tested, even when main has moved on, as long as that commit
+# is on main and no uat-* tag sits on a later commit (AEC-D-019).
 # See docs/pipelines/promotion-contract.md and docs/e2e/uat-deploy-tiers.md
 on:
   workflow_run:
@@ -45,7 +46,10 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          # Full history and tags: check-uat-promotable.sh compares commits.
+          fetch-depth: 0
           sparse-checkout: |
+            scripts/ci/check-uat-promotable.sh
             scripts/ci/resolve-merge-pr.sh
             scripts/ci/resolve-promote-commit-sha.sh
             scripts/ci/append-summary.sh
@@ -58,7 +62,6 @@ jobs:
         id: commit
         env:
           PRE_UAT_RUN_ID: ${{ github.event.workflow_run.id }}
-          PRE_UAT_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/ci/resolve-promote-commit-sha.sh
 
@@ -69,21 +72,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/ci/resolve-merge-pr.sh
 
-      - name: Guard against stale main HEAD (latest-green throttle)
+      # resolve-merge-pr.sh fails the job when the commit has no single PR, so this runs last.
+      - name: Guard against commits off main or older than UAT
         id: guard
         env:
           TESTED_SHA: ${{ steps.commit.outputs.commit_sha }}
-        run: |
-          git fetch origin main --depth=1
-          current="$(git rev-parse origin/main)"
-          if [[ "$current" != "$TESTED_SHA" ]]; then
-            echo "::notice::Skipping tag — main is ${current:0:7}, Pre-UAT tested ${TESTED_SHA:0:7}."
-            echo "promotion_status=blocked" >> "$GITHUB_OUTPUT"
-            echo "promotion_block_reason=stale_pre_uat_head" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "promotion_status=${{ steps.resolve.outputs.promotion_status }}" >> "$GITHUB_OUTPUT"
-          echo "promotion_block_reason=${{ steps.resolve.outputs.promotion_block_reason }}" >> "$GITHUB_OUTPUT"
+        run: bash scripts/ci/check-uat-promotable.sh
 
       - name: Write resolve summary
         if: always()
