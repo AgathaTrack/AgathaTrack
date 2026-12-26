@@ -33,8 +33,7 @@ class PetCareCompactShellTitleCapsule extends StatelessWidget {
     return Padding(
       padding: const EdgeInsetsDirectional.only(end: gapToTrailingActions),
       child: Semantics(
-        identifier: titleSemanticsIdentifier,
-        container: true,
+        explicitChildNodes: true,
         child: DecoratedBox(
           key: const Key('pet_care_compact_title_capsule'),
           decoration: BoxDecoration(
@@ -61,6 +60,7 @@ class PetCareCompactShellTitleCapsule extends StatelessWidget {
                     child: Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: Semantics(
+                        identifier: titleSemanticsIdentifier,
                         header: true,
                         label: title,
                         child: Text(

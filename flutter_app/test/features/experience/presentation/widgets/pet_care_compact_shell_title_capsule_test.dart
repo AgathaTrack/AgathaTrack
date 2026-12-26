@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:pet_profile_app/core/theme/app_color_tokens.dart';
@@ -61,16 +62,32 @@ void main() {
   });
 
   testWidgets('detail back is plain arrow with Back semantics', (tester) async {
+    final handle = tester.ensureSemantics();
     await tester.pumpWidget(
       _wrap(
         const PetCareCompactShellTitleCapsule(
           title: 'Care details',
           isRoot: false,
           onBackPressed: _noop,
+          titleSemanticsIdentifier: 'pet_care_compact_detail_title',
         ),
       ),
     );
     await tester.pumpAndSettle();
+
+    expect(
+      tester.getSemantics(find.byKey(const Key('experience_back_button'))),
+      isSemantics(
+        identifier: 'experience_back_button',
+        label: 'Back',
+        isButton: true,
+        hasTapAction: true,
+      ),
+    );
+    final titleSemantics = tester.getSemantics(find.text('Care details'));
+    expect(titleSemantics.identifier, 'pet_care_compact_detail_title');
+    expect(titleSemantics.hasFlag(SemanticsFlag.isHeader), isTrue);
+    handle.dispose();
 
     final icon = tester.widget<Icon>(
       find.descendant(
