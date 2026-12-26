@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../widgets/shell_plain_back_button.dart';
 import '../../l10n/app_localizations.dart';
 
 /// Optional hook before opening pet detail (compact Care profile return, 02C).
@@ -420,18 +421,12 @@ class ShellSubscreenBackButton extends StatelessWidget {
     final l = AppLocalizations.of(context)!;
     final returnTo = shellReturnToFromState(GoRouterState.of(context));
     final label = semanticsLabel ?? l.backToAccount;
-    return Semantics(
-      label: label,
-      button: true,
-      child: IconButton(
-        icon: const Icon(Icons.arrow_back),
-        tooltip: label,
-        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        onPressed: () => handleShellBack(
-          context,
-          returnTo: returnTo,
-          defaultPath: defaultPath,
-        ),
+    return ShellPlainBackButton(
+      accessibleLabel: label,
+      onPressed: () => handleShellBack(
+        context,
+        returnTo: returnTo,
+        defaultPath: defaultPath,
       ),
     );
   }
