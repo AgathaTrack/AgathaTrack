@@ -36,7 +36,7 @@ const { missionGuard } = require('./issue_pipeline_mission');
 const { launchableAgents, resolveAgent, nextInLine, startableIds, reviewPoolIds } = require('./issue_pipeline_v2_config');
 const { progressStallMissing } = require('./issue_pipeline_v2_release');
 const { aatGateOn, acceptanceInMain, acceptanceInProgress, pathsWaiveBinds } = require('./issue_pipeline_v2_acceptance');
-const { launchAllowedByGoLabel } = require('./lib/pipeline_v2_scope');
+const { launchAllowedByGoLabel, actionRequiresLaunchScope } = require('./lib/pipeline_v2_scope');
 const { decideRound, cursorLastUsed } = require('./issue_pipeline_v2_rounds');
 const {
   decideEngineHold,
@@ -640,12 +640,17 @@ function decideInMain(facts, config) {
     && sha
     && acceptance === 'skipped'
     && pathsWaiveBinds(facts.aat || { waives: [] }, sha);
-  if (
-    aatGateOn(facts, config) &&
-    launchAllowedByGoLabel({ labels: facts.labels || [], mode: facts.mode }) &&
-    !pathsSkipped
-  ) {
-    return acceptanceInMain(facts, config);
+  if (aatGateOn(facts, config) && !pathsSkipped) {
+    const acceptanceAction = acceptanceInMain(facts, config);
+    if (launchAllowedByGoLabel({ labels: facts.labels || [], mode: facts.mode })) {
+      return acceptanceAction;
+    }
+    // Without `go` a launch-only acceptance action is dry-run and never recorded, and the issue must not
+    // finish before acceptance. Verdict-driven and write-only actions (fail, reset, waive, pass) still apply.
+    if (actionRequiresLaunchScope(acceptanceAction)) {
+      return none('main.acceptance-waits-go');
+    }
+    return acceptanceAction;
   }
   // An issue moved to In Main by hand may have no linked PR merged into `main`. There is then no
   // merge to review or to find in a deploy, and a request could never be satisfied: it would repeat

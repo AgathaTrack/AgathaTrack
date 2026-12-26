@@ -57,4 +57,17 @@ describe('classifyOpenIssue', () => {
     });
     assert.equal(bucket, 'ready_to_close');
   });
+
+  test('an unchecked item with a * bullet or indentation blocks ready_to_close', () => {
+    for (const body of ['* [ ] unfinished criterion', '  - [ ] indented unfinished']) {
+      const bucket = classifyOpenIssue({
+        issue: { number: 1, body: `- [x] done\n${body}`, labels: [] },
+        stage: 'In progress',
+        linkedPrs: [{ number: 2, title: 'Ship feature (#1)', body: 'Refs #1', merged_at: 'x', merge_commit_sha: 'sha' }],
+        prodContainsMerge: true,
+        openLinkedPrs: 0,
+      });
+      assert.equal(bucket, 'needs_review', body);
+    }
+  });
 });

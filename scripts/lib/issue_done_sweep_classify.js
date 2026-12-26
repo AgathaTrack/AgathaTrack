@@ -10,7 +10,8 @@ function labelNames(labels) {
 }
 
 function hasOpenChecklistItem(body) {
-  return /^- \[ \]/m.test(String(body || ''));
+  // Any bullet marker (-, *, +), indented or not, with an unchecked box.
+  return /^\s*[-*+]\s+\[ \]/m.test(String(body || ''));
 }
 
 /**
