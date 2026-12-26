@@ -19,7 +19,7 @@ function botReadRoutes(issueBody) {
 }
 
 describe('loadIssueWorkflowFacts (bot token read path)', () => {
-  test('reads stage, blocked and attempts from issue_field_values by name; never calls org issue-fields', async () => {
+  test('reads stage, blocked and attempts from issue_field_values by name; never calls org issue-fields', async (t) => {
     const fake = createFakeFetch(
       botReadRoutes({
         state: 'open',
@@ -33,6 +33,7 @@ describe('loadIssueWorkflowFacts (bot token read path)', () => {
         ],
       }),
     );
+    t.mock.method(globalThis, 'fetch', fake);
     const client = createGitHubClient({
       repo: 'AgathaTrack/AgathaTrack',
       token: 't',
@@ -54,7 +55,7 @@ describe('loadIssueWorkflowFacts (bot token read path)', () => {
     );
   });
 
-  test('unset pipeline fields read as empty defaults', async () => {
+  test('unset pipeline fields read as empty defaults', async (t) => {
     const fake = createFakeFetch(
       botReadRoutes({
         state: 'open',
@@ -63,6 +64,7 @@ describe('loadIssueWorkflowFacts (bot token read path)', () => {
         issue_field_values: [],
       }),
     );
+    t.mock.method(globalThis, 'fetch', fake);
     const client = createGitHubClient({
       repo: 'AgathaTrack/AgathaTrack',
       token: 't',
@@ -76,5 +78,6 @@ describe('loadIssueWorkflowFacts (bot token read path)', () => {
     assert.equal(facts.stage, '');
     assert.equal(facts.blocked, '');
     assert.equal(facts.parsed.attempts, 0);
+    assert.equal(fake.calls.some((call) => call.key === ORG_FIELDS_PATH), false);
   });
 });
