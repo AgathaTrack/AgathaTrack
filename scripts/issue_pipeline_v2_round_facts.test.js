@@ -102,6 +102,42 @@ test('the fourth review onwards is tier b; the budget follows the request count'
   assert.equal(out.round, 'C1');
 });
 
+test('assignee launch-failed ignores failures older than releasedAt', () => {
+  const requestAt = T0;
+  const releaseAt = T0 + 30 * 60 * 1000;
+  const rounds = deriveRoundRecords({
+    spec,
+    requests: [{ hash: 'h0', assigned: 'cursor-a', history: [], at: requestAt }],
+    verdicts: [],
+    launches: [],
+    launchFailures: [{ agentId: 'cursor-a', at: requestAt + 1000 }],
+    openLaunches: [],
+    releasedAt: releaseAt,
+  });
+  assert.notEqual(rounds[1].attempts[0].result, 'launch-failed');
+  assert.equal(rounds[1].launchFailures.length, 0);
+});
+
+test('assignee launch time is scoped to its own review round', () => {
+  const t1 = T0;
+  const t2 = T0 + 30 * 60 * 1000;
+  const rounds = deriveRoundRecords({
+    spec,
+    requests: [
+      { hash: 'h0', assigned: 'claude-a', history: [], at: t1, createdAt: t1 },
+      { hash: 'h0', assigned: 'claude-a', history: [], at: t2, createdAt: t2 },
+    ],
+    verdicts: [],
+    launches: [
+      { agentId: 'claude-a', nonce: null, at: t1 + 1000 },
+      { agentId: 'claude-a', nonce: null, at: t2 + 1000 },
+    ],
+    launchFailures: [],
+    openLaunches: [],
+  });
+  assert.equal(rounds[1].attempts[0].startedAt, t1 + 1000);
+});
+
 test('no spec record: no rounds yet, and decideRound waits', () => {
   const rounds = deriveRoundRecords({ spec: null, requests: [], verdicts: [], launches: [], bodyHash: 'h0' });
   assert.deepEqual(rounds, []);
