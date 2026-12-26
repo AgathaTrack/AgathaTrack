@@ -249,6 +249,8 @@ test('closing keyword on a different base warns and does not block (light-plan r
   });
   assert.equal(result.exitCode, 0);
   assert.notEqual(result.level, 'block');
+  assert.match(result.messages.join('\n'), /closes task #2419 into cursor\/x-integration-ab12/);
+  assert.doesNotMatch(result.messages.join('\n'), /refs issue/);
 });
 
 test('two titles with no words after stop-word removal do not block as similar', () => {

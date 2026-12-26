@@ -36,7 +36,11 @@ function loadOpenPrs(flags) {
   if (flags['json-prs']) {
     const raw = fs.readFileSync(flags['json-prs'], 'utf8');
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : parsed.prs || [];
+    const list = Array.isArray(parsed) ? parsed : parsed && parsed.prs;
+    if (!Array.isArray(list)) {
+      throw new Error('--json-prs must be a JSON array or an object with a prs array');
+    }
+    return list;
   }
   const { owner, repo } = resolveRepository();
   const result = spawnSync(

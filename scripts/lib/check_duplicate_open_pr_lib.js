@@ -216,7 +216,12 @@ function evaluateDuplicateOpenPr({
       continue;
     }
 
-    if (!sameBase && sharesTask) {
+    if (!sameBase && closesTask) {
+      warnTaskDifferentBase = true;
+      messages.push(
+        `warn: open PR #${pr.number} closes task #${taskId} into ${prBase} (different base than ${normalizedBase}; allowed for light-plan release).`,
+      );
+    } else if (!sameBase && sharesTask) {
       warnTaskDifferentBase = true;
       messages.push(
         `warn: open PR #${pr.number} shares task id #${taskId} into ${prBase} (different base than ${normalizedBase}; allowed for light-plan release).`,
