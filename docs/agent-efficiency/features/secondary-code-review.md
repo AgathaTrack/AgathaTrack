@@ -3,7 +3,7 @@ title: Secondary code review (Babysit+)
 domain: agent-efficiency
 feature_id: secondary-code-review
 status: active
-related_prs: [2999, 3000, 3044, 3091, 3121, 3143, 3212]
+related_prs: [2999, 3000, 3044, 3091, 3121, 3143, 3212, 3239]
 last_updated: 2026-12-26
 tags: [babysit, reviews]
 ---
