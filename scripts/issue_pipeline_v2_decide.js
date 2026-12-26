@@ -649,7 +649,7 @@ function decideInMain(facts, config) {
     && pathsWaiveBinds(facts.aat || { waives: [] }, sha);
   if (
     aatGateOn(facts, config) &&
-    launchAllowedByGoLabel({ labels: facts.labels || [] }) &&
+    launchAllowedByGoLabel({ labels: facts.labels || [], mode: facts.mode }) &&
     !pathsSkipped
   ) {
     return acceptanceInMain(facts, config);

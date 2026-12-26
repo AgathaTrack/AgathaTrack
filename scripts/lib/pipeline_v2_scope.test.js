@@ -26,6 +26,11 @@ describe('pipeline_v2_scope', () => {
     assert.equal(shouldDryRunAction({ action, labels: ['go'], env, live: true }), false);
   });
 
+  test('decide dry-run facts gate launches on scope without env on', () => {
+    assert.equal(launchAllowedByGoLabel({ labels: [], mode: 'dry-run' }), true);
+    assert.equal(launchAllowedByGoLabel({ labels: [], env, mode: 'dry-run' }), false);
+  });
+
   test('go label limits WIP launches only', async () => {
     const { tick } = require('../issue_pipeline_v2');
     const config = require('../issue_pipeline_v2_config').loadConfig();

@@ -494,6 +494,8 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
       continue;
     }
     const issueLabels = entry.labels || [];
+    let dryRun = false;
+    let writesLive = false;
     try {
       const facts = {
         ...buildBaseFacts({
@@ -534,7 +536,7 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
         facts.followUp = { depth: await followUpDepth({ body: entry.issue.body, getIssue }), parent: parseFollowUp(entry.issue.body) };
       }
       const action = decide(facts, config);
-      const { dryRun, writesLive } = prepareTickAction({ action, labels: issueLabels, env: scopeEnv, live });
+      ({ dryRun, writesLive } = prepareTickAction({ action, labels: issueLabels, env: scopeEnv, live }));
       summary.decisions += 1;
       if (action.row === 'blocked-by' || action.row === 'blocked-by.read-failed') {
         console.log(

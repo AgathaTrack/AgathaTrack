@@ -18,16 +18,16 @@ test('labelNames accepts GraphQL nodes, REST labels and plain lists', () => {
   assert.deepEqual(labelNames({}), []);
 });
 
-test('the engine owns an issue only in `on`, and only labelled issues when a scope label is set', () => {
+test('the engine owns every in-scope issue when v2 is `on`; `go` gates launches only', () => {
   assert.equal(v2Owns({ labels: [], env: {} }), false);
   assert.equal(v2Owns({ labels: [], env: { ISSUE_PIPELINE_V2: 'dry-run' } }), false, 'dry-run writes nothing, so legacy keeps working');
-  assert.equal(v2Owns({ labels: [], env: { ISSUE_PIPELINE_V2: 'on' } }), true, 'whole board');
+  assert.equal(v2Owns({ labels: [], env: { ISSUE_PIPELINE_V2: 'on' } }), true);
   const scoped = { ISSUE_PIPELINE_V2: 'on', ISSUE_PIPELINE_V2_LABEL: 'pipeline-beta' };
   assert.equal(v2Owns({ labels: ['pipeline-beta'], env: scoped }), true);
-  assert.equal(v2Owns({ labels: ['task'], env: scoped }), false);
+  assert.equal(v2Owns({ labels: ['task'], env: scoped }), true, 'scope label no longer limits ownership');
 });
 
-test('labels are fetched only when a scope label makes them matter', async () => {
+test('v2OwnsLazy never fetches labels (launch scope is decided in the pipeline tick)', async () => {
   let fetched = 0;
   const getLabels = async () => {
     fetched += 1;
@@ -36,8 +36,11 @@ test('labels are fetched only when a scope label makes them matter', async () =>
   assert.equal(await v2OwnsLazy({ getLabels, env: {} }), false);
   assert.equal(await v2OwnsLazy({ getLabels, env: { ISSUE_PIPELINE_V2: 'on' } }), true);
   assert.equal(fetched, 0);
-  assert.equal(await v2OwnsLazy({ getLabels, env: { ISSUE_PIPELINE_V2: 'on', ISSUE_PIPELINE_V2_LABEL: 'pipeline-beta' } }), true);
-  assert.equal(fetched, 1);
+  assert.equal(
+    await v2OwnsLazy({ getLabels, env: { ISSUE_PIPELINE_V2: 'on', ISSUE_PIPELINE_V2_LABEL: 'pipeline-beta' } }),
+    true,
+  );
+  assert.equal(fetched, 0);
 });
 
 const { inEngineScope } = require('./pipeline-v2-owner');

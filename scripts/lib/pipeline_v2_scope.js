@@ -6,9 +6,15 @@
  */
 const { pipelineV2Mode, pipelineV2ScopeLabel } = require('../../.github/scripts/pipeline-v2-owner');
 
-/** @param {{ labels?: string[], env?: object }} input */
-function launchAllowedByGoLabel({ labels = [], env = process.env } = {}) {
-  if (pipelineV2Mode(env) !== 'on') {
+/** Pipeline is live for launch gating when env is `on` or pure decide facts use dry-run/on. */
+function pipelineV2LiveForLaunch({ mode, env = process.env } = {}) {
+  const resolved = mode ?? pipelineV2Mode(env);
+  return resolved === 'on' || resolved === 'dry-run';
+}
+
+/** @param {{ labels?: string[], env?: object, mode?: string }} input */
+function launchAllowedByGoLabel({ labels = [], env = process.env, mode } = {}) {
+  if (!pipelineV2LiveForLaunch({ mode, env })) {
     return false;
   }
   const scope = pipelineV2ScopeLabel(env);
@@ -69,6 +75,7 @@ function prepareTickAction({ action, labels, env, live }) {
 }
 
 module.exports = {
+  pipelineV2LiveForLaunch,
   launchAllowedByGoLabel,
   actionRequiresLaunchScope,
   shouldDryRunAction,
