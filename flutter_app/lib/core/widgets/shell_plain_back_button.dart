@@ -17,6 +17,7 @@ class ShellPlainBackButton extends StatelessWidget {
 
   static const double iconSize = 20;
   static const double touchSize = 48;
+
   /// Matches [_RootMarkWell] / compact capsule leading width for title alignment.
   static const double capsuleLeadingSlotWidth = touchSize;
 
