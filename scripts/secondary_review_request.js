@@ -81,8 +81,19 @@ function readReviewHead(ctx) {
     { encoding: 'utf8' },
   );
   const statuses = JSON.parse(statusRaw).statuses || [];
-  pr.statusCheckRollup = mergeCommitStatusesIntoRollup(pr.statusCheckRollup, statuses);
+  pr.statusCheckRollup = mergeStatusesWithFinishTimes(pr.statusCheckRollup, statuses);
   return pr;
+}
+
+/**
+ * The rollup with commit statuses merged in, each status carrying its own finish time (`completedAt`), so the
+ * watchdog's settle window counts it. Without a time a status would look settled at once.
+ */
+function mergeStatusesWithFinishTimes(statusCheckRollup, statuses) {
+  const finishedAt = new Map((statuses || []).map((s) => [s.context, s.updated_at || s.created_at]));
+  return mergeCommitStatusesIntoRollup(statusCheckRollup, statuses).map((c) => (
+    c.completedAt || c.status !== 'COMPLETED' || !finishedAt.get(c.name)
+      ? c : { ...c, completedAt: finishedAt.get(c.name) }));
 }
 
 /**
@@ -266,4 +277,13 @@ if (require.main === module) {
     });
 }
 
-module.exports = { buildContext, run, snapshot, reconcileCodexActuator };
+module.exports = {
+  buildContext,
+  listAll,
+  mergeStatusesWithFinishTimes,
+  readPrimaryReviewHold,
+  readReviewHead,
+  reconcileCodexActuator,
+  run,
+  snapshot,
+};
