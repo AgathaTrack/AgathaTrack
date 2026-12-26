@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/router/shell_return_navigation.dart';
 import '../../../../core/widgets/async_state/async_state.dart';
 import '../../../../core/widgets/app_logo_title.dart';
+import '../../../../core/widgets/shell_plain_back_button.dart';
 import '../../../../core/widgets/form/app_form_breakpoints.dart';
 import '../../../../core/widgets/form/app_form_discard_dialog.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -215,11 +216,7 @@ class _HealthEntryFormScreenState extends ConsumerState<HealthEntryFormScreen> {
               fontWeight: FontWeight.w600,
             ),
           ),
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
-            tooltip: l.goBack,
-            onPressed: _handleBack,
-          ),
+          leading: ShellPlainBackButton(onPressed: _handleBack),
         ),
         body: body,
         bottomNavigationBar: isPhone && showForm

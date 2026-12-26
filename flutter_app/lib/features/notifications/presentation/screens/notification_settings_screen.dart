@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/widgets/app_logo_title.dart';
+import '../../../../core/widgets/shell_plain_back_button.dart';
 import '../../../../core/widgets/async_state/async_error_state.dart';
 import '../../../../core/widgets/async_state/labelled_progress.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -74,11 +75,7 @@ class _NotificationSettingsScreenState
     return Scaffold(
       appBar: AppBar(
         title: AppLogoTitle(title: l.notificationSettings),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          tooltip: l.notificationSettingsTooltip,
-          onPressed: () => context.pop(),
-        ),
+        leading: ShellPlainBackButton(onPressed: () => context.pop()),
       ),
       body: prefsAsync.when(
         loading: () => Center(child: LabelledProgress(label: l.loadingLabel)),
