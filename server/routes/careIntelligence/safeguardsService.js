@@ -1,7 +1,7 @@
 import { createHash } from 'crypto';
 import { v4 as uuidv4 } from 'uuid';
 
-import { reconcilePetIntelligenceEligibility } from '../../lib/careIntelligence/reconcileEligibility.js';
+import { reconcilePetIntelligenceEligibilityLocked } from '../../lib/careIntelligence/reconcileEligibility.js';
 import { buildIntelligenceContext } from '../../lib/careIntelligence/intelligenceContext.js';
 import { ELIGIBILITY_RULE } from '../../lib/careIntelligence/eligibility.js';
 import { ensureFresh, IntelligenceUnavailableError } from '../../lib/careIntelligence/ensureFresh.js';
@@ -88,7 +88,7 @@ async function loadPetRow(pool, userId, petId) {
  */
 export async function syncPetSafeguardsOnLockedPet(db, pet, now = new Date()) {
   const petId = pet.id;
-  await reconcilePetIntelligenceEligibility(db, pet);
+  await reconcilePetIntelligenceEligibilityLocked(db, pet);
 
   const clock = now instanceof Date && !Number.isNaN(now.getTime()) ? now : new Date();
   const intelligenceContext = await buildIntelligenceContext(db, petId, {

@@ -15,6 +15,7 @@ import { seedPet } from './helpers/careEligibilityFixtures.js';
 let pool;
 
 beforeAll(async () => {
+  process.env.CARE_INTELLIGENCE_PROJECTION_V2 = 'true';
   pool = createDbPool();
 }, 60000);
 

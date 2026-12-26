@@ -25,6 +25,7 @@ let pool;
 let app;
 
 beforeAll(async () => {
+  process.env.CARE_INTELLIGENCE_PROJECTION_V2 = 'true';
   pool = createDbPool();
   app = createApp(pool);
 }, 60000);
