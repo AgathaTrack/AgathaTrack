@@ -4,7 +4,7 @@ domain: cross-domain
 feature_id: github-issue-workflow
 status: active
 last_updated: 2026-12-26
-related_prs: [2665, 2717, 2942, 3004]
+related_prs: [2665, 2717, 2942, 3004, 3210]
 tags: [agent, pipeline, github]
 ---
 
@@ -92,5 +92,5 @@ See [Labels (v2)](../../../agent-efficiency/github-issue-workflow-behaviour.md#l
 | Given an incorrect or unreadable evidence reference, when the engine reconciles, then delivery waits for valid evidence. | GITHUB-ISSUE-WORKFLOW-R-006 | test: scripts/issue_pipeline_v2_closeout.test.js#edited, stale, coauthored and unverifiable evidence never finishes delivery |
 | Given inconclusive evidence, a human decision or no delivery rows, when the engine reconciles, then it retries within budget or records the hold and unresolved rows. | GITHUB-ISSUE-WORKFLOW-R-006 | test: scripts/issue_pipeline_v2_closeout.test.js#verification retries are bounded, and incomplete or empty DoD routes to an explicit hold |
 | Given both missing and inconclusive delivery rows, when the engine reconciles, then it launches repair instead of exhausting verification-only retries. | GITHUB-ISSUE-WORKFLOW-R-006 | test: scripts/issue_pipeline_v2_closeout.test.js#missing plus inconclusive launches repair instead of burning verification budget (#3024) |
-| Given missing and inconclusive rows after three inconclusive-only verification cycles on other merges, when the engine reconciles a mix that includes missing, then repair still launches. | GITHUB-ISSUE-WORKFLOW-R-006 | test: scripts/issue_pipeline_v2_closeout.test.js#missing plus inconclusive still repairs after three inconclusive-only verification cycles (#3024) |
+| Given missing and inconclusive rows after three verification attempts on the same merge, when the engine reconciles, then repair still launches. | GITHUB-ISSUE-WORKFLOW-R-006 | test: scripts/issue_pipeline_v2_closeout.test.js#missing plus inconclusive still repairs after three verification attempts on the same merge (#3024) |
 | Given missing and decision rows together, when the engine reconciles, then it holds for a human decision rather than launching repair. | GITHUB-ISSUE-WORKFLOW-R-006 | test: scripts/issue_pipeline_v2_closeout.test.js#missing plus decision still routes to decision hold (#3024) |
