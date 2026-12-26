@@ -18,6 +18,7 @@ const {
   buildReviewCollectReport,
   normalizeReviewThreads,
   parsePrRef,
+  primaryReviewHold,
   readReviewThreadPage,
 } = require('./lib/babysit_pr_reviews_lib');
 const {
@@ -187,9 +188,7 @@ function fetchReviewSnapshot(pr, { timedOut = false } = {}) {
 
 function maybeRecoverSecondaryActuator(report, pr, { dispatched }) {
   if (dispatched.has(`secondary:${pr.number}`)) return report;
-  if (report.summary.unresolvedCount > 0 || report.primaryLifecycleBlocksMerge || report.copilotQuiescence?.active) {
-    return report;
-  }
+  if (primaryReviewHold(report)) return report;
   if (!report.secondaryActuatorBlocksRecovery) return report;
   const phase = report.secondaryActuator?.phase;
   if (

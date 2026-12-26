@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { buildCollectReport } = require('./lib/babysit_pr_reviews_lib');
+const { buildCollectReport, primaryReviewHold } = require('./lib/babysit_pr_reviews_lib');
 const { evaluateSecondaryGate } = require('./lib/secondary_review_eval');
 const {
   resolveBabysitGateExit,
@@ -171,4 +171,15 @@ test('gate matrix: primary unavailable with secondary satisfied => exit 3', () =
     { reviews, issueComments },
   );
   assert.equal(resolveBabysitGateExit(report), EXIT_COPILOT_UNAVAILABLE);
+});
+
+test('primaryReviewHold: the Copilot timeout never overrides a pending Cursor fallback', () => {
+  const pending = { state: 'pending', reason: 'review_requested', inlineCommentCount: 0 };
+  const cursor = { ...pending, reviewerLogin: null, supersedesCopilot: false };
+  assert.equal(primaryReviewHold(baseReport()), null);
+  assert.equal(primaryReviewHold(baseReport({ copilot: pending }), { copilotWaitExpired: true }), null);
+  assert.equal(
+    primaryReviewHold(baseReport({ copilot: pending, cursor }), { copilotWaitExpired: true }),
+    'primary_review_pending',
+  );
 });

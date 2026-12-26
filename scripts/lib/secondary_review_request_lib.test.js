@@ -3,6 +3,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const {
   classifyCodexConnectorComment,
@@ -13,6 +14,7 @@ const {
   parseStateMarker,
   MARKER_AUTHOR,
 } = require('./secondary_review_request_lib');
+const { run } = require('../secondary_review_request');
 
 const accountFixture = JSON.parse(
   fs.readFileSync(
@@ -69,16 +71,17 @@ test('reconcile re-requests when intent recorded without trigger comment', () =>
   assert.equal(plan.reason, 'intent_without_trigger');
 });
 
-test('reconcile blocks when head moved past maxReviewRounds', () => {
+test('reconcile allows a third Codex round, then blocks a further new head', () => {
   const head = '1111111111111111111111111111111111111111';
-  const plan = reconcileCodexActuator({
+  const planAfter = (round) => reconcileCodexActuator({
     pull: { head: { sha: head } },
     issueComments: [],
     reviews: [],
-    markerState: { state: STATES.CODEX_COMPLETE, head_sha: '0'.repeat(40), round: 2 },
-    env: { SECONDARY_REVIEW_MAX_ROUNDS: '2' },
+    markerState: { state: STATES.CODEX_COMPLETE, head_sha: '0'.repeat(40), round },
+    env: {},
   });
-  assert.equal(plan.action, 'blocked');
+  assert.deepEqual(planAfter(2), { action: 'request', reason: 'head_moved', round: 3 });
+  assert.deepEqual(planAfter(3), { action: 'blocked', reason: 'review_round_budget_exhausted' });
 });
 
 test('assessSecondaryActuatorLifecycle mode off is not required', () => {
@@ -106,4 +109,112 @@ test('parseStateMarker trusts github-actions bot only', () => {
   const parsed = parseStateMarker(comments);
   assert.equal(parsed.commentId, 2);
   assert.equal(parsed.state.state, STATES.CODEX_REQUESTED);
+});
+
+/** Runs the real actuator (dry run) against a faked GitHub: `fetch` for REST, a `gh` stand-in for `collect`. */
+async function runActuator({ copilot, resolved = true, requestedMinAgo = 60, ciGreen = true, threadsFail = false }) {
+  const slug = 'AgathaTrack/AgathaTrack';
+  const sha = 'c'.repeat(40);
+  const ago = (min) => new Date(Date.now() - min * 60_000).toISOString();
+  const pull = {
+    state: 'open',
+    draft: false,
+    created_at: ago(120),
+    user: { login: 'KanopeeKa' },
+    base: { ref: 'main' },
+    head: { ref: 'cursor/x-dev', sha },
+    requested_reviewers: copilot === 'pending' ? [{ login: 'Copilot' }] : [],
+  };
+  const reviews = copilot === 'pending' ? [] : [{
+    user: { login: 'copilot-pull-request-reviewer[bot]' },
+    submitted_at: ago(copilot === 'just-submitted' ? 1 : 30),
+    commit_id: sha,
+    body: '',
+  }];
+  const thread = {
+    isResolved: resolved,
+    comments: { nodes: [{ author: { login: 'copilot-pull-request-reviewer' }, body: 'Fix this', path: 'a.js', line: 1, url: 'u' }] },
+  };
+  const connection = { pageInfo: { hasNextPage: false, endCursor: null }, nodes: copilot === 'pending' ? [] : [thread] };
+  const checks = ['Analyze JavaScript', 'ci-gate / CI passed', 'execute-plan-scope'].map((name) => ({
+    name, status: 'COMPLETED', conclusion: ciGreen ? 'SUCCESS' : 'FAILURE',
+  }));
+  const api = {
+    [`/repos/${slug}/pulls/7`]: pull,
+    [`/repos/${slug}/pulls/7/reviews`]: reviews,
+    [`/repos/${slug}/pulls/7/comments`]: [],
+    [`/repos/${slug}/issues/7/comments`]: [],
+    [`/repos/${slug}/issues/7/timeline`]: [
+      { event: 'review_requested', created_at: ago(requestedMinAgo), requested_reviewer: { login: 'Copilot' } },
+    ],
+    [`/repos/${slug}/commits/${sha}/status`]: { statuses: [] },
+  };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'secondary-actuator-'));
+  const config = path.join(dir, 'config.json');
+  fs.writeFileSync(config, JSON.stringify({
+    api,
+    threadsFail,
+    view: { headRefOid: sha, statusCheckRollup: checks },
+    graphql: { data: { repository: { pullRequest: { reviewThreads: connection } } } },
+  }));
+  fs.writeFileSync(path.join(dir, 'gh'), `#!/usr/bin/env node
+const cfg = JSON.parse(require('fs').readFileSync(${JSON.stringify(config)}, 'utf8'));
+const args = process.argv.slice(2);
+const out = (value) => process.stdout.write(JSON.stringify(value));
+if (args[0] === '--version') process.stdout.write('gh version 0.0.0');
+else if (args[0] === 'pr') out(cfg.view);
+else if (args[1] === 'graphql') {
+  if (cfg.threadsFail) { process.stderr.write('HTTP 500'); process.exit(1); }
+  out(cfg.graphql);
+} else {
+  const data = cfg.api['/' + args.find((arg) => arg.startsWith('repos/'))];
+  out(args.includes('--slurp') ? [data] : data);
+}
+`, { mode: 0o755 });
+
+  const saved = { fetch: global.fetch, log: console.log, path: process.env.PATH, repo: process.env.GITHUB_REPOSITORY, mode: process.env.SECONDARY_REVIEW_MODE };
+  const lines = [];
+  global.fetch = async (url) => ({ ok: true, status: 200, json: async () => api[new URL(url).pathname] });
+  console.log = (line) => lines.push(String(line));
+  process.env.PATH = `${dir}${path.delimiter}${saved.path}`;
+  process.env.GITHUB_REPOSITORY = slug;
+  delete process.env.SECONDARY_REVIEW_MODE;
+  try {
+    await run({ repoSlug: slug, prNumber: 7, base: `/repos/${slug}`, token: 't', dryRun: true, stateCommentId: null });
+  } finally {
+    global.fetch = saved.fetch;
+    console.log = saved.log;
+    process.env.PATH = saved.path;
+    for (const [key, value] of [['GITHUB_REPOSITORY', saved.repo], ['SECONDARY_REVIEW_MODE', saved.mode]]) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  return lines.join('\n');
+}
+
+test('actuator requests Codex once Copilot is done and its threads are resolved', async () => {
+  assert.match(await runActuator({ copilot: 'done' }), /would post Codex trigger/);
+});
+
+for (const [name, input, reason] of [
+  ['Copilot threads are unresolved', { copilot: 'done', resolved: false }, /unresolved_review_threads/],
+  ['Copilot is still reviewing', { copilot: 'pending', requestedMinAgo: 5 }, /primary_review_pending/],
+  ['Copilot threads may still be publishing', { copilot: 'just-submitted' }, /copilot_quiescence/],
+  ['CI is red', { copilot: 'done', ciGreen: false }, /CI is not green/],
+]) {
+  test(`actuator spends no Codex round while ${name}`, async () => {
+    const output = await runActuator(input);
+    assert.match(output, reason);
+    assert.doesNotMatch(output, /would post Codex trigger|secondary state ->/);
+  });
+}
+
+test('actuator proceeds when Copilot never answered within the wait timeout', async () => {
+  assert.match(await runActuator({ copilot: 'pending', requestedMinAgo: 16 }), /would post Codex trigger/);
+});
+
+test('actuator fails without a request when review threads cannot be read', async () => {
+  await assert.rejects(runActuator({ copilot: 'done', threadsFail: true }));
 });

@@ -2,6 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const { CONFIG } = require('./lib/secondary_review_config');
 const fs = require('fs');
 const path = require('path');
 const {
@@ -95,7 +96,7 @@ test('budget permits coverage on the final round and blocks only an uncovered ne
   const head = fixture('meta.json').codex_review_commit_id;
   const marker = {
     user: { login: 'github-actions[bot]' },
-    body: buildStateMarker({ state: STATES.CODEX_REQUESTED, head_sha: head, round: 2 }),
+    body: buildStateMarker({ state: STATES.CODEX_REQUESTED, head_sha: head, round: CONFIG.maxReviewRounds }),
   };
   const pull = { state: 'open', base: { ref: 'main' }, head: { ref: 'cursor/test-dev', sha: head } };
   const issueComments = [...comments, marker];

@@ -16,7 +16,7 @@ const CONFIG = Object.freeze({
   mode: COMMITTED_MODE,
   preferredProvider: 'codex',
   fallbackProvider: 'claude',
-  maxReviewRounds: 2,
+  maxReviewRounds: 3,
   startTimeoutMin: 3,
   reviewTimeoutMin: 15,
   failOpen: false,

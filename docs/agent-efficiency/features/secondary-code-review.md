@@ -4,7 +4,7 @@ domain: agent-efficiency
 feature_id: secondary-code-review
 status: active
 related_prs: [2999, 3000, 3044, 3091, 3121, 3143]
-last_updated: 2026-12-20
+last_updated: 2026-12-26
 tags: [babysit, reviews]
 ---
 
@@ -26,6 +26,8 @@ tags: [babysit, reviews]
 | SECONDARY-CODE-REVIEW-R-004 | Execute-plan v2 programme PRs evaluate secondary as `not-required` (snapshot-bound, not branch-name alone) | Live |
 | SECONDARY-CODE-REVIEW-R-005 | Waivers use automation-inaccessible approval (environment-protected dispatch), not owner-PAT comments | Live |
 | SECONDARY-CODE-REVIEW-R-006 | Claude fallback coverage requires a successful `secondary-review-claude.yml` run attestation on the PR head, not a marker-only `pawpet-claude` review | Live |
+| SECONDARY-CODE-REVIEW-R-007 | On every route (merge gate, label, manual dispatch) Codex is requested only when CI is green on the head and the primary review is finished: no pending Copilot or Cursor-fallback review, publication window elapsed, every review thread resolved. A Copilot request unanswered for 15 minutes counts as unavailable. A held request spends no round | Live |
+| SECONDARY-CODE-REVIEW-R-008 | At most three automated Codex requests per PR (`maxReviewRounds`), one per head | Live |
 
 ## Acceptance criteria
 
@@ -38,6 +40,9 @@ tags: [babysit, reviews]
 | Given execute-plan v2 programme PR When secondary evaluated Then `not-required: execute-plan-v2` | SECONDARY-CODE-REVIEW-R-004 | test: scripts/secondary_review_eval.test.js |
 | Given Claude fallback required and marker-only `pawpet-claude` review at head When `gate` runs Then exit `4` | SECONDARY-CODE-REVIEW-R-006 | test: scripts/secondary_review_eval.test.js |
 | Given Claude fallback required and valid attestation plus verified workflow run When `gate` runs Then pass with provider `claude` | SECONDARY-CODE-REVIEW-R-006 | test: scripts/secondary_review_eval.test.js |
+| Given green CI and a Copilot review pending, still publishing or with unresolved threads When the request actuator runs Then no Codex request is posted and no round is spent | SECONDARY-CODE-REVIEW-R-007 | test: scripts/lib/secondary_review_request_lib.test.js |
+| Given Copilot has not answered 15 minutes after its request When the request actuator runs Then Codex is requested | SECONDARY-CODE-REVIEW-R-007 | test: scripts/lib/secondary_review_request_lib.test.js |
+| Given two Codex rounds are spent When the head moves Then a third is requested, and a fourth is blocked | SECONDARY-CODE-REVIEW-R-008 | test: scripts/lib/secondary_review_request_lib.test.js |
 
 ## Decision log
 
@@ -67,6 +72,9 @@ D-012–D-014 record the disabled release. D-018 records rollout safeguards (#31
 | SECONDARY-CODE-REVIEW-D-020 | Live zero-findings Codex contract (PR #3145, fixtures `pr-3145`): the clean result is an issue-comment receipt with an abbreviated reviewed commit, not a pull review. `assessCodexCoverage` accepts it only with a Codex-bot author, a reviewed commit of at least 7 hex characters that prefixes the head, and a completed status comment for the full head SHA reporting no findings. Status-only coverage (D-006) stays disabled. | Live |
 | SECONDARY-CODE-REVIEW-D-021 | Activation merged on `main` via #3143 (`050e3381`); committed `main-only` is Live on trunk | Live |
 | SECONDARY-CODE-REVIEW-D-022 | The protected waiver workflow needs `pull-requests: write` to post its marker comment on a PR. Canary run 50714594287 failed with 403 under `pull-requests: read`; the waiver is still approved only through the `secondary-review-waiver` environment. | Live |
+| SECONDARY-CODE-REVIEW-D-023 | The request actuator applies the merge gate's primary-review check (`primaryReviewHold`), so the label and manual routes can no longer spend a round before Copilot findings are fixed | Live |
+| SECONDARY-CODE-REVIEW-D-024 | Owner decision 2026-12-26: `maxReviewRounds` goes from 2 to 3 (first review, review of the fixes, one spare). #3176 and #3189 each needed a waiver for one small commit after round 2. Replaces the two-request cap approved in #3142 | Live |
+| SECONDARY-CODE-REVIEW-D-025 | Agents finish docs, fixes and the base sync before the first `gate` run or label, because any later commit makes the Codex review stale | Live |
 
 ## Evidence
 
