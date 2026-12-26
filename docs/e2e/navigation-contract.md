@@ -87,6 +87,8 @@ Compile-time flag `CARE_FIRST_COMPACT` (default **on** as of #2981; see `care_fi
 
 Page object: `openBottomNavTab('Care'|'Away'|'Contacts'|'Account')` via `pet_care_nav_*` identifiers. Integrated pilot journeys: `CareFirstCompactPage` + `care-first-compact-pilot.seed.ts`; Playwright specs `care-first-compact.golden-journey.spec.ts`, `care-first-compact.acceptance.spec.ts`, and `care-first-compact.shell-regression.spec.ts` (tag `@care-first-pilot`). Run `e2e/scripts/run-care-first-pilot-e2e.sh` (builds flag-off then flag-on web before Playwright `@care-first-pilot`).
 
+**Detail chrome (compact &lt;600px):** non-root title capsules expose a separate in-app back control — `flt-semantics-identifier="experience_back_button"` (and `getByRole('button', { name: /Back|Retour/i })`) beside the titled header (`pet_care_compact_detail_title`), not merged into a single heading node.
+
 ### Default compact shell (flag off)
 
 Viewport **&lt;600px** exposes the five-tab bottom bar (`Key('guardian_bottom_navigation')` until renamed) on all Pet Care workspace routes.

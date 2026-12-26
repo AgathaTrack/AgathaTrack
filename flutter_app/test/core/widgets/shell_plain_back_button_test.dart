@@ -40,8 +40,13 @@ void main() {
       AppColorTokens.heading,
     );
     expect(
-      tester.getSemantics(find.byType(ShellPlainBackButton)),
-      isSemantics(label: 'Back', isButton: true, hasTapAction: true),
+      tester.getSemantics(find.byKey(const Key('experience_back_button'))),
+      isSemantics(
+        identifier: 'experience_back_button',
+        label: 'Back',
+        isButton: true,
+        hasTapAction: true,
+      ),
     );
     await tester.tap(find.byKey(const Key('experience_back_button')));
     expect(taps, 1);
