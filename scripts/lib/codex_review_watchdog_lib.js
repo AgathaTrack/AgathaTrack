@@ -20,6 +20,7 @@ const READY_SETTLE_MIN = 15;
 const ALERT_PREFIX = '<!-- codex-review-watchdog:';
 const ALERT_SUFFIX = '-->';
 const MANUAL_REQUEST = /^\s*@codex\s+review\b/i;
+const HEAD_MARKER = /<!-- head:([0-9a-f]+) -->/i;
 
 const ALERTS = Object.freeze({
   NO_ANSWER: 'no_answer',
@@ -54,10 +55,17 @@ function isWatchedPull(pull, config = getSecondaryReviewConfig()) {
     && config.relaySenderAllowlist.includes(pull.user?.login);
 }
 
-/** Time of the latest Codex request: the recorded one for this head, or a hand-written comment. */
+/** A request for this head: a hand-written one (no head marker), or a trigger the actuator wrote for this head. */
+function isRequestForHead(body, headSha) {
+  if (!MANUAL_REQUEST.test(body)) return false;
+  const marked = HEAD_MARKER.exec(body);
+  return !marked || marked[1].toLowerCase() === String(headSha).toLowerCase();
+}
+
+/** Time of the latest Codex request for this head: the recorded one, or a hand-written comment. */
 function latestRequestMs({ marker, issueComments, headSha }) {
   const times = (issueComments || [])
-    .filter((c) => MANUAL_REQUEST.test(String(c.body || '')))
+    .filter((c) => isRequestForHead(String(c.body || ''), headSha))
     .map((c) => Date.parse(c.created_at || ''));
   if (marker?.head_sha === headSha) times.push(Date.parse(marker.requested_at || marker.intent_at || ''));
   const known = times.filter(Number.isFinite);

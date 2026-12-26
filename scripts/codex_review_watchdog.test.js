@@ -5,7 +5,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { runWatchdog } = require('./codex_review_watchdog');
-const { ALERT_TEXT, buildAlertComment } = require('./lib/codex_review_watchdog_lib');
+const { ALERT_TEXT, buildAlertComment, hasSettled } = require('./lib/codex_review_watchdog_lib');
+const { mergeStatusesWithFinishTimes } = require('./secondary_review_request');
 const { buildStateCommentBody } = require('./lib/secondary_review_request_lib');
 
 const HEAD = 'a'.repeat(40);
@@ -92,6 +93,26 @@ for (const [name, opts] of Object.entries({
 
 test('asks again when a request made by hand stays unanswered', async () => {
   assert.deepEqual((await check({ comments: [human('@codex review', 20)] })).dispatched, [5]);
+});
+
+test('a trigger written for an older head does not hold the request for this head', async () => {
+  const run = await check({ comments: [trigger(3, OLD)] });
+  assert.deepEqual(run.dispatched, [5]);
+});
+
+test('a trigger written for this head still holds the request', async () => {
+  const run = await check({ comments: [trigger(3, HEAD)] });
+  assert.deepEqual(run.dispatched, []);
+});
+
+test('a commit status finished recently keeps the head unsettled', () => {
+  // The GraphQL rollup omits commit statuses, so the other checks come from rollup(30) without execute-plan-scope.
+  const checks = rollup(30).filter((c) => c.name !== 'execute-plan-scope');
+  const status = (min) => [{ context: 'execute-plan-scope', state: 'success', updated_at: ago(min) }];
+  const recent = mergeStatusesWithFinishTimes(checks, status(2));
+  assert.equal(recent.find((c) => c.name === 'execute-plan-scope').completedAt, ago(2));
+  assert.equal(hasSettled(recent, START), false);
+  assert.equal(hasSettled(mergeStatusesWithFinishTimes(checks, status(20)), START), true);
 });
 
 for (const [name, kind, dispatched, opts] of [
