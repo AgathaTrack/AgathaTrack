@@ -15,6 +15,7 @@ import { NOTIFICATION_KIND_SUGGESTION } from '../../lib/notificationKind.js';
 import { buildS1DedupeKey } from '../../lib/suggestions/s1MissingRecurringCare.js';
 import { reconcilePet } from '../../routes/careIntelligence/reconcilePet.js';
 import { EVALUATION_FAMILIES } from '../../lib/careIntelligence/evaluationFamily.js';
+import { runSuggestionExpirySweep } from '../../lib/suggestions/suggestionUpsert.js';
 import {
   insertRecommendation,
   recommendationStatus,
@@ -105,7 +106,7 @@ describe('01C system writer paths (real PG)', () => {
     expect(await recommendationStatus(pool, recId)).toBe('accepted');
   });
 
-  it('HEALTH_VIEW org viewer may read recommendations but cannot edit the profile', async () => {
+  it('HEALTH_VIEW org viewer may read recommendations without system evaluation writes', async () => {
     const owner = await seedPet(pool);
     const viewer = await seedPet(pool);
     const orgId = randomUUID();
@@ -143,6 +144,75 @@ describe('01C system writer paths (real PG)', () => {
     );
     expect(auditsAfter.rows[0].n).toBe(auditsBefore.rows[0].n);
   });
+
+  it('stranger without access receives 403 and triggers no evaluation writes', async () => {
+    const owner = await seedPet(pool);
+    const stranger = await seedPet(pool);
+    const evalBefore = await pool.query(
+      `SELECT COUNT(*)::int AS n FROM intelligence_evaluations WHERE pet_id = $1`,
+      [owner.petId],
+    );
+    const getRecs = await request(app)
+      .get(`/api/pets/${owner.petId}/care-recommendations`)
+      .set(authed(stranger));
+    expect(getRecs.status).toBe(403);
+    const evalAfter = await pool.query(
+      `SELECT COUNT(*)::int AS n FROM intelligence_evaluations WHERE pet_id = $1`,
+      [owner.petId],
+    );
+    expect(evalAfter.rows[0].n).toBe(evalBefore.rows[0].n);
+  });
+
+  it('concurrent ensureFresh GETs leave one rhythm evaluation row', async () => {
+    const owner = await seedPet(pool);
+    const [a, b] = await Promise.all([
+      request(app).get(`/api/pets/${owner.petId}/care-recommendations`).set(authed(owner)),
+      request(app).get(`/api/pets/${owner.petId}/care-recommendations`).set(authed(owner)),
+    ]);
+    expect(a.status).toBe(200);
+    expect(b.status).toBe(200);
+    const evalRows = await pool.query(
+      'SELECT COUNT(*)::int AS n FROM intelligence_evaluations WHERE pet_id = $1 AND rule_family = $2',
+      [owner.petId, 'rhythm'],
+    );
+    expect(evalRows.rows[0].n).toBe(1);
+  });
+
+  it('concurrent expiry sweep and reconcilePet serialize on ci:<pet> without deadlock', async () => {
+    const owner = await seedPet(pool);
+    const suggestionId = randomUUID();
+    const past = new Date(Date.now() - 86_400_000);
+    await pool.query(
+      `INSERT INTO notifications (id, user_id, pet_id, title, message, kind, priority, is_read, read,
+         created_at, suggestion_dedupe_key, suggestion_state, suggestion_expires_at)
+       VALUES ($1,$2,$3,'S1','Suggestion',$4,'normal',false,false,NOW(),$5,'new',$6)`,
+      [suggestionId, owner.userId, owner.petId, NOTIFICATION_KIND_SUGGESTION, buildS1DedupeKey(owner.petId), past],
+    );
+    const holder = await pool.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+        petIntelligenceAdvisoryKey(owner.petId),
+      ]);
+      const expiryP = runSuggestionExpirySweep(pool, new Date());
+      const reconcileP = reconcilePet(pool, owner.petId, {
+        families: [EVALUATION_FAMILIES.RHYTHM],
+        actor: 'system',
+      });
+      await waitForLockWaiter();
+      await holder.query('COMMIT');
+      await Promise.all([expiryP, reconcileP]);
+    } finally {
+      holder.release();
+    }
+    const archived = await pool.query('SELECT archived_at FROM notifications WHERE id = $1', [suggestionId]);
+    expect(archived.rows[0].archived_at).not.toBeNull();
+    const evalRows = await pool.query(
+      'SELECT COUNT(*)::int AS n FROM intelligence_evaluations WHERE pet_id = $1 AND rule_family = $2',
+      [owner.petId, 'rhythm'],
+    );
+    expect(evalRows.rows[0].n).toBe(1);
+  }, 15000);
 
   it('concurrent profile update and reconcilePet serialize on ci:<pet> without duplicate rows', async () => {
     const owner = await seedPet(pool);
