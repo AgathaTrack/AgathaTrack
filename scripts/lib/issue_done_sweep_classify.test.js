@@ -1,0 +1,33 @@
+'use strict';
+
+const { describe, test } = require('node:test');
+const assert = require('node:assert/strict');
+const { classifyOpenIssue } = require('./issue_done_sweep_classify');
+
+describe('classifyOpenIssue', () => {
+  test('#3162 pattern: body refs, no title link, open checklist → needs_review', () => {
+    const bucket = classifyOpenIssue({
+      issue: { number: 3162, body: '- [ ] P1 done\nRefs #3162', labels: [] },
+      stage: 'In progress',
+      linkedPrs: [
+        { number: 3164, title: 'Resume binding', merged_at: '2026-12-21', merge_commit_sha: 'abc' },
+      ],
+      prodContainsMerge: true,
+      openLinkedPrs: 0,
+    });
+    assert.equal(bucket, 'needs_review');
+  });
+
+  test('ready when title-linked merge in prod and DoD complete', () => {
+    const bucket = classifyOpenIssue({
+      issue: { number: 1, body: '- [x] done', labels: [] },
+      stage: 'In progress',
+      linkedPrs: [
+        { number: 2, title: 'Ship feature (#1)', merged_at: 'x', merge_commit_sha: 'sha' },
+      ],
+      prodContainsMerge: true,
+      openLinkedPrs: 0,
+    });
+    assert.equal(bucket, 'ready_to_close');
+  });
+});

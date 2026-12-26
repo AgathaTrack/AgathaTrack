@@ -409,12 +409,20 @@ test('runner: a simulated out-of-scope launch does not take a WIP slot from an i
         getIssue: async (n) => issues[n],
         listIssueComments: async () => [],
         listLinkedPrs: async () => [],
-        applyAction: async ({ action }) => ({ applied: action.type === 'launch' ? [`launch:${action.agent}`] : [], calls: [] }),
+        applyAction: async ({ action, ctx }) => ({
+          applied:
+            action.type === 'launch' && !ctx.dryRun ? [`launch:${action.agent}`] : [],
+          calls: [],
+        }),
       },
     });
     const byIssue = Object.fromEntries(result.actions.map((entry) => [entry.issue, entry.action]));
-    assert.equal(byIssue[10].type, 'launch', 'decided and logged');
-    assert.equal(byIssue[11].type, 'launch', 'the in-scope issue still gets the free slot (limit 2, one In progress)');
+    assert.equal(byIssue[10].type, 'launch', 'decided and logged for issue without go');
+    assert.equal(byIssue[11].type, 'launch', 'the go-labelled issue still gets the free slot (limit 2, one In progress)');
+    const planned10 = result.actions.find((a) => a.issue === 10);
+    const planned11 = result.actions.find((a) => a.issue === 11);
+    assert.ok(planned10 && !planned10.applied?.length, 'issue without go must not apply launch');
+    assert.ok(planned11?.applied?.some((line) => line.startsWith('launch:')), 'go-labelled issue applies launch');
   } finally {
     if (prior === undefined) delete process.env.ISSUE_PIPELINE_V2;
     else process.env.ISSUE_PIPELINE_V2 = prior;

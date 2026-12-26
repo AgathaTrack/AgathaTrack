@@ -48,7 +48,8 @@ function resolveOwnershipFromConfig(input) {
     if (explicitV2Session) {
       return { ownership: 'pending-enrollment', mode: 'on', scopeLabel: scope, reason: 'pending-enrollment' };
     }
-    return { ownership: 'confirmed-legacy', mode: 'off', scopeLabel: scope, reason: 'out-of-scope' };
+    // Without `go`, the engine still finishes delivery; only launches stay dry-run.
+    return { ownership: 'live-v2', mode: 'on', scopeLabel: scope, reason: 'no-go-launch-only' };
   }
   return { ownership: 'live-v2', mode: 'on', scopeLabel: scope };
 }

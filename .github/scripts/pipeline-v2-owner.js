@@ -2,13 +2,11 @@
 
 /**
  * Who writes an issue's `Stage`? (#2385) Once the v2 engine is `on`, it is the only writer for the
- * issues it owns, so the legacy merge / UAT / prod handlers must leave those
- * issues alone: they move the board `Status` after the first merged PR, remove `busy` and reopen,
- * which contradicts the engine's rules (In Main only after the last PR and the Definition of Done).
+ * issues it owns, so the legacy merge / UAT / prod handlers must leave those issues alone.
  *
- * The engine owns an issue when `ISSUE_PIPELINE_V2=on` and either no soak label is configured
- * (`ISSUE_PIPELINE_V2_LABEL` empty: the whole board) or the issue carries that label. In `off` and
- * `dry-run` the legacy writers keep working exactly as before.
+ * When `ISSUE_PIPELINE_V2=on`, the engine owns every in-scope repository issue on the Pawpet board.
+ * The optional `ISSUE_PIPELINE_V2_LABEL` (`go`) gates **agent launches** only (`pipeline_v2_scope.js`);
+ * finishing writes (In progress → In Main → In UAT → Done) still run without `go`.
  */
 
 function pipelineV2Mode(env = process.env) {
@@ -30,11 +28,8 @@ function labelNames(issueOrLabels) {
 
 /** @param {{ labels?: string[], env?: object }} args */
 function v2Owns({ labels = [], env = process.env } = {}) {
-  if (pipelineV2Mode(env) !== 'on') {
-    return false;
-  }
-  const scope = pipelineV2ScopeLabel(env);
-  return scope === '' || labels.includes(scope);
+  void labels;
+  return pipelineV2Mode(env) === 'on';
 }
 
 /**
@@ -42,13 +37,8 @@ function v2Owns({ labels = [], env = process.env } = {}) {
  * @param {{ getLabels: () => Promise<string[]>, env?: object }} args
  */
 async function v2OwnsLazy({ getLabels, env = process.env }) {
-  if (pipelineV2Mode(env) !== 'on') {
-    return false;
-  }
-  if (pipelineV2ScopeLabel(env) === '') {
-    return true;
-  }
-  return v2Owns({ labels: await getLabels(), env });
+  void getLabels;
+  return pipelineV2Mode(env) === 'on';
 }
 
 /**
