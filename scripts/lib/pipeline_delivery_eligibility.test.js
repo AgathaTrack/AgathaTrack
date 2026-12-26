@@ -195,6 +195,20 @@ test('A1–A3: unrecognised or unidentified role never passes merge/implement (r
   assert.equal(wrongAgent.allowed, false);
 });
 
+test('hand-driven light-plan: implement allowed without engine launch markers', () => {
+  const d = evaluateDeliveryEligibility({
+    ...baseV2,
+    operation: 'implement',
+    role: 'delivery-worker',
+    stage: 'In progress',
+    labels: ['light-plan', 'busy'],
+    comments: [],
+    issueNumber: 3207,
+  });
+  assert.equal(d.allowed, true);
+  assert.equal(d.reason, 'clear');
+});
+
 test('light-plan phase PR into integration: merge allowed without engine launch markers', () => {
   const d = evaluateDeliveryEligibility({
     ...baseV2,

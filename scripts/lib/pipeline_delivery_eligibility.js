@@ -109,6 +109,12 @@ function requiresWorkerEvidence(operation, role) {
   return ['implement', 'maintain-pr', 'merge'].includes(operation);
 }
 
+/** Hand-driven programme (light-plan / execute-plan): babysit opens PRs without engine launch markers. */
+function handDrivenProgrammeDelivery(input) {
+  const labels = input.labels || [];
+  return labels.includes('light-plan') || labels.includes('execute-plan');
+}
+
 /** Light-plan / execute-plan phase PRs into integration: babysit+ merge without engine launch markers. */
 function programmePhaseIntegrationMerge(input) {
   const operation = String(input.operation || '');
@@ -284,7 +290,9 @@ function evaluateDeliveryEligibility(input) {
   const pendingPurposes =
     role === 'babysit-worker' ? ['babysit', 'closeout'] : [DEFAULT_LAUNCH_PURPOSE, 'closeout'].filter(Boolean);
   const needsWorkerEvidence =
-    requiresWorkerEvidence(operation, role) && !programmePhaseIntegrationMerge(input);
+    requiresWorkerEvidence(operation, role) &&
+    !programmePhaseIntegrationMerge(input) &&
+    !(handDrivenProgrammeDelivery(input) && ['implement', 'maintain-pr', 'merge'].includes(operation));
   if (needsWorkerEvidence && ['implement', 'maintain-pr', 'merge'].includes(operation)) {
     const pending = findPendingWorkerLaunch({
       comments: input.comments,
