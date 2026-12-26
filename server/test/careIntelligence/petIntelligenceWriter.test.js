@@ -56,6 +56,25 @@ describe('withPetIntelligenceWriter', () => {
     expect(log.some((e) => e.sql?.includes('pg_advisory_xact_lock'))).toBe(true);
   });
 
+  it('throws INTELLIGENCE_LOCK_TIMEOUT when pet row lock cannot be acquired in time', async () => {
+    const client = {
+      query: async (sql) => {
+        if (sql.includes('FOR UPDATE')) {
+          const err = new Error('lock timeout');
+          err.code = '55P03';
+          throw err;
+        }
+        if (sql.includes('pg_advisory_xact_lock')) return { rows: [{}] };
+        return { rows: [{ id: 'pet' }], command: sql.trim().split(' ')[0] };
+      },
+      release: () => {},
+    };
+    const pool = { connect: async () => client, totalCount: 1 };
+    await expect(
+      withPetIntelligenceWriter(pool, uuidv4(), async () => 'ok', { lockTimeoutMs: 5 }),
+    ).rejects.toMatchObject({ code: 'INTELLIGENCE_LOCK_TIMEOUT' });
+  });
+
   it('throws INTELLIGENCE_LOCK_TIMEOUT when advisory lock cannot be acquired in time', async () => {
     const client = {
       query: async (sql) => {
