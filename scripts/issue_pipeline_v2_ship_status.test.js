@@ -46,7 +46,6 @@ test('keeps the normal route when each handoff condition is missing', () => {
     { facts: { ...facts, body: '## Delivery plan\nMethod: execute-plan' } },
     { facts: { ...facts, labels: ['busy', 'soak'] } },
     { facts: { ...facts, labels: ['ship-issue', 'soak'] } },
-    { facts: { ...facts, labels: ['ship-issue', 'busy'] } },
     { auth: { ...auth, authoritativeMode: 'off' } },
     { auth: { ...auth, authoritativeMode: 'dry-run' } },
     { comments: [lease] },

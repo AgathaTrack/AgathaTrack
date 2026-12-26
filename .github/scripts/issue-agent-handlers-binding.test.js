@@ -90,6 +90,10 @@ function uatArgs(io, conclusion = 'success') {
 const MUTATIONS = /^(labels|reopen|stage|comment):/;
 const mutationsOf = (calls) => calls.filter((c) => MUTATIONS.test(c));
 
+/** Lifecycle writes on tracking issues; PR-level ambiguous-binding alerts use `comment:<prNumber>`. */
+const lifecycleMutationsOf = (calls, prNumber) =>
+  mutationsOf(calls).filter((c) => prNumber == null || c !== `comment:${prNumber}`);
+
 test('#3084 class: several references, title names #2981: #3083 gets no Stage, reopen, busy or comment write', async (t) => {
   const body = 'Refs #2973\nRefs #2981\nRefs #2982\nRefs #3083';
   const { io, calls } = makeIo({ commitMessage: squash('Roll out compact Care-first (#2981) (#3084)', [2973, 2981, 2982, 3083]), prBody: body });
@@ -105,7 +109,8 @@ test('several references and a title naming none: fail closed, no lifecycle writ
   const result = await handleMergedPr(mergeArgs('Refs #2800\nRefs #2801', io, 3084));
 
   assert.equal(result.outcome, 'ambiguous_delivery_binding');
-  assert.deepEqual(mutationsOf(calls), []);
+  assert.deepEqual(lifecycleMutationsOf(calls, 3084), []);
+  assert.ok(calls.includes('comment:3084'), 'ambiguous binding posts one idempotent PR comment');
   assert.equal(result.references.find((r) => r.number === 2800).outcome, 'reference_ambiguous');
 });
 
@@ -114,7 +119,7 @@ test('title that ends in the PR number is not an issue binding', async (t) => {
   const result = await handleMergedPr(mergeArgs('Refs #2800\nRefs #2801', io, 3084));
 
   assert.equal(result.outcome, 'ambiguous_delivery_binding');
-  assert.deepEqual(mutationsOf(calls), []);
+  assert.deepEqual(lifecycleMutationsOf(calls, 3084), []);
 });
 
 test('subject names an issue the commit does not reference: no binding, fail closed', async (t) => {
@@ -122,7 +127,7 @@ test('subject names an issue the commit does not reference: no binding, fail clo
   const result = await handleMergedPr(mergeArgs('Refs #2800\nRefs #2801', io, 3084));
 
   assert.equal(result.outcome, 'ambiguous_delivery_binding');
-  assert.deepEqual(mutationsOf(calls), []);
+  assert.deepEqual(lifecycleMutationsOf(calls, 3084), []);
 });
 
 test('historical title shape `(02B, #2978)` is not a binding, so several references fail closed', async (t) => {
@@ -130,7 +135,7 @@ test('historical title shape `(02B, #2978)` is not a binding, so several referen
   const result = await handleMergedPr(mergeArgs('Refs #2978\nRefs #2979', io, 2995));
 
   assert.equal(result.outcome, 'ambiguous_delivery_binding');
-  assert.deepEqual(mutationsOf(calls), []);
+  assert.deepEqual(lifecycleMutationsOf(calls, 2995), []);
 });
 
 test('body edited after merge (#3088 review): immutable refs 2981 + 3083, body now names only 3083: only #2981 is written', async (t) => {
@@ -164,7 +169,7 @@ test('body edited so the body names only #3083 (#3088 review): the merge-time ti
 
   assert.equal(result.outcome, 'ambiguous_delivery_binding');
   assert.match(result.reason, /names #2981, which the PR does not reference/);
-  assert.deepEqual(mutationsOf(calls), [], 'the edited body cannot move delivery to #3083');
+  assert.deepEqual(lifecycleMutationsOf(calls, 3084), [], 'the edited body cannot move delivery to #3083');
 });
 
 test('UAT with a different workflow SHA that references #3083 (#3088 review): the PR merge SHA binds, #3083 is untouched', async (t) => {
@@ -245,9 +250,9 @@ test('one reference and no title issue (#3088, owner choice: fail closed): nothi
   const merge = makeIo({ commitMessage: squash('Roll out compact Care-first', [2981]), prBody: 'Refs #2981' });
   const mergeResult = await handleMergedPr(mergeArgs('Refs #2981', merge.io, 3084));
   assert.equal(mergeResult.outcome, 'ambiguous_delivery_binding');
-  assert.deepEqual(mutationsOf(merge.calls), []);
+  assert.deepEqual(lifecycleMutationsOf(merge.calls, 3084), []);
 
   const uat = makeIo({ commitMessage: squash('Roll out compact Care-first', [2981]), prBody: 'Refs #2981' });
   await handleUatWorkflowResult(uatArgs(uat.io, 'success'));
-  assert.deepEqual(mutationsOf(uat.calls), []);
+  assert.deepEqual(lifecycleMutationsOf(uat.calls, 3084), []);
 });

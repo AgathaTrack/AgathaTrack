@@ -36,6 +36,7 @@ const { missionGuard } = require('./issue_pipeline_mission');
 const { launchableAgents, resolveAgent, nextInLine, startableIds, reviewPoolIds } = require('./issue_pipeline_v2_config');
 const { progressStallMissing } = require('./issue_pipeline_v2_release');
 const { aatGateOn, acceptanceInMain, acceptanceInProgress, pathsWaiveBinds } = require('./issue_pipeline_v2_acceptance');
+const { launchAllowedByGoLabel } = require('./lib/pipeline_v2_scope');
 const { decideRound, cursorLastUsed } = require('./issue_pipeline_v2_rounds');
 const {
   decideEngineHold,
@@ -646,7 +647,13 @@ function decideInMain(facts, config) {
     && sha
     && acceptance === 'skipped'
     && pathsWaiveBinds(facts.aat || { waives: [] }, sha);
-  if (aatGateOn(facts, config) && !pathsSkipped) return acceptanceInMain(facts, config);
+  if (
+    aatGateOn(facts, config) &&
+    launchAllowedByGoLabel({ labels: facts.labels || [], mode: facts.mode }) &&
+    !pathsSkipped
+  ) {
+    return acceptanceInMain(facts, config);
+  }
   // An issue moved to In Main by hand may have no linked PR merged into `main`. There is then no
   // merge to review or to find in a deploy, and a request could never be satisfied: it would repeat
   // on every tick. Wait until a merge exists.

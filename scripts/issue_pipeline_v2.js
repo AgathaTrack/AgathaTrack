@@ -6,7 +6,7 @@
  * `decide()` and logs the action. Writes happen only in `on` mode with a token that is the configured engine identity.
  */
 
-const { listProjectIssues, rest, parseRepo } = require('../.github/scripts/github-project-lib');
+const { fetchProjectV2Item, listProjectIssues, rest, parseRepo } = require('../.github/scripts/github-project-lib');
 const { resolvePipelineMode } = require('./issue_pipeline_v2_mode');
 const { bodySha } = require('./issue_pipeline_v2_hash');
 const { randomNonceHex } = require('./issue_pipeline_v2_secrets');
@@ -19,6 +19,7 @@ const {
 } = require('./issue_pipeline_v2_config');
 const { validatePipelineDispatch, resolveRunMode } = require('./issue_pipeline_v2_dispatch');
 const { decide, canonicalStage, PIPELINE_AUTHORS } = require('./issue_pipeline_v2_decide');
+const { launchAllowedByGoLabel, buildTickScopeEnv, prepareTickAction } = require('./lib/pipeline_v2_scope');
 const { loadOrgFields, parseIssueFields } = require('./issue_pipeline_v2_fields');
 const {
   deliveryMethod,
@@ -57,6 +58,7 @@ const { maybeEnrichInProgressLaunch } = require('./lib/pipeline_launch_runner_st
 const { noopBlockedBy } = require('./issue_pipeline_v2_test_fixtures');
 const { planRounds } = require('./issue_pipeline_v2_round_plan');
 const { deriveHoldFacts, sinceRelease } = require('./issue_pipeline_v2_holds');
+const { loadClosedEntries } = require('./issue_pipeline_v2_closed_entries');
 const RELEASE_STAGES = new Set(['In progress', 'In Main', 'In UAT']);
 
 function mode() {
@@ -455,36 +457,8 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
       readFailures.push({ issue: number, message: error?.message ?? String(error) });
     }
   }
-  // Closed board items still on a delivery column (Status In progress / In Main / In UAT): a merge
-  // may have auto-closed an issue that is still being delivered. Only those whose Stage is a
-  // delivery stage and that were closed as completed can need reopening.
-  const closedNumbers = rows
-    .filter(
-      (row) =>
-        row.issue &&
-        row.issue.state === 'CLOSED' &&
-        ['in progress', 'in main', 'in uat'].includes(String(row.status || '').trim().toLowerCase()),
-    )
-    .map((row) => row.issue.number);
-  for (const number of closedNumbers) {
-    let issue;
-    try {
-      issue = await getIssue(number);
-    } catch (error) {
-      readFailures.push({ issue: number, message: error?.message ?? String(error) });
-      continue;
-    }
-    if (!issue) continue;
-    const parsed = parseIssueFields(issue, fields);
-    const labels = (issue.labels || []).map((label) => label.name || label);
-    if (
-      issue.state_reason === 'completed' &&
-      ['In progress', 'In Main', 'In UAT'].includes(canonicalStage(parsed.stage)) &&
-      !labels.includes('manual-only')
-    ) {
-      entries.push({ number, issue, parsed, stage: parsed.stage, labels, closed: true });
-    }
-  }
+  // Closed before Done (a merge auto-closed it, or a person did): these can need reopening.
+  entries.push(...(await loadClosedEntries({ rows, owner, repo, token: projectsPat, fields, getIssue, readFailures, restFn: io.restFn })));
   // One comment read per issue per tick, shared by the board pass below and the per-issue facts.
   const listComments = memoComments(io.listIssueComments || listIssueComments);
   // The org fields are already loaded for this tick; the umbrella stage reads reuse them.
@@ -504,7 +478,7 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
   // first startable agent. Each in-scope assignment this tick advances the ring.
   let roundRobinAfter = await lastAssignedAgent({ entries, commentsOf, config });
   const roundRobinOrder = startableIds(config);
-  const scopeLabel = io.scopeLabel !== undefined ? io.scopeLabel : process.env.ISSUE_PIPELINE_V2_LABEL || '';
+  const { scopeEnv } = buildTickScopeEnv(io);
   const now = Date.now();
   const actions = [];
   const errors = [];
@@ -519,7 +493,9 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
     if (only && entry.number !== only) {
       continue;
     }
-    const inScope = !scopeLabel || (entry.labels || []).includes(scopeLabel);
+    const issueLabels = entry.labels || [];
+    let dryRun = false;
+    let writesLive = false;
     try {
       const facts = {
         ...buildBaseFacts({
@@ -560,6 +536,7 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
         facts.followUp = { depth: await followUpDepth({ body: entry.issue.body, getIssue }), parent: parseFollowUp(entry.issue.body) };
       }
       const action = decide(facts, config);
+      ({ dryRun, writesLive } = prepareTickAction({ action, labels: issueLabels, env: scopeEnv, live }));
       summary.decisions += 1;
       if (action.row === 'blocked-by' || action.row === 'blocked-by.read-failed') {
         console.log(
@@ -572,7 +549,7 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
           }),
         );
       }
-      if (inScope && action.agent) {
+      if (launchAllowedByGoLabel({ labels: issueLabels, env: scopeEnv }) && action.agent) {
         roundRobinAfter = action.agent;
       }
       actions.push({ issue: entry.number, stage: entry.parsed.stage || 'Backlog', action });
@@ -594,7 +571,13 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
         boardErrors.set(action.reason, [...known, entry.number]);
       }
       console.log(
-        JSON.stringify({ event: 'pipeline_v2_action', mode: runMode, writes: live && inScope, issue: entry.number, action: action.closeout ? { ...action, closeout: { pr: action.closeout.pr, mergeSha: action.closeout.mergeSha } } : action }),
+        JSON.stringify({
+          event: 'pipeline_v2_action',
+          mode: runMode,
+          writes: writesLive,
+          issue: entry.number,
+          action: action.closeout ? { ...action, closeout: { pr: action.closeout.pr, mergeSha: action.closeout.mergeSha } } : action,
+        }),
       );
       const result = await (io.applyAction || applyAction)({
         action,
@@ -608,9 +591,9 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
           parsed: entry.parsed,
           assignees: (entry.issue.assignees || []).map((a) => a.login),
           facts,
-          // With a scope label, only labelled issues are written to; the rest are still decided and logged.
-          dryRun: !live || !inScope,
+          dryRun,
           restFn: io.restFn,
+          readCard: () => (io.fetchProjectV2Item || fetchProjectV2Item)({ itemId: entry.projectItemId, statusFieldId, projectsPat }),
           launchFn:
             io.launchFn ||
             (({ agent, method, stage, purpose = 'delivery', nonce, mergeSha, mergedPrNumbers, scopeRelaunchSha, relaunchReason, issueBody }) => {
@@ -642,26 +625,26 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
         },
       });
       actions[actions.length - 1].applied = result.applied;
-      // The action line above is logged before it is applied, so say what actually happened. A
-      // dry-run (mode, identity or scope) wrote nothing: say `planned`, never `applied`.
       if (result.applied.length > 0) {
-        const event = live && inScope ? 'pipeline_v2_applied' : 'pipeline_v2_planned';
+        const event = writesLive ? 'pipeline_v2_applied' : 'pipeline_v2_planned';
         console.log(JSON.stringify({ event, issue: entry.number, [event === 'pipeline_v2_applied' ? 'applied' : 'planned']: result.applied }));
-        if (live && inScope) {
+        if (writesLive) {
           summary.confirmedEffects += result.applied.length;
         }
         if (result.applied.some((line) => line.startsWith('runner-queued:'))) {
           summary.deferrals += 1;
         }
       }
-      if (inScope && result.applied.some((entry) => entry.startsWith('launch:'))) {
-        wip += 1; // a started run takes a slot; a failed launch or an out-of-scope simulation does not
+      if (
+        launchAllowedByGoLabel({ labels: issueLabels, env: scopeEnv }) &&
+        result.applied.some((entry) => entry.startsWith('launch:'))
+      ) {
+        wip += 1;
       }
     } catch (error) {
-      if (logGraphqlSkip(error, entry.number, readFailures)) continue; // session: no decision, no write (#3109)
-      // One issue's failure must not stop the rest of the board; the run still ends red.
+      if (logGraphqlSkip(error, entry.number, readFailures)) continue;
       if (Array.isArray(error?.applied) && error.applied.length > 0) {
-        const event = live && inScope ? 'pipeline_v2_applied' : 'pipeline_v2_planned';
+        const event = writesLive ? 'pipeline_v2_applied' : 'pipeline_v2_planned';
         console.log(JSON.stringify({
           event,
           issue: entry.number,

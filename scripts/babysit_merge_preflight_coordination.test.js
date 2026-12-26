@@ -267,6 +267,25 @@ test('recheck: a clear PR passes with exit 0', () =>
     assert.equal(json(r).reason, 'clear');
   }));
 
+test('recheck: Refs #n into main without (#n) in the title is blocked (delivery title rule)', () =>
+  withFixture(
+    {
+      behind: 0,
+      prs: {
+        900: pr(900, {
+          labels: ['merge-lease'],
+          title: 'Ship feature',
+          body: 'Refs #3207',
+        }),
+      },
+    },
+    (f) => {
+      const r = f.runPreflight(['--recheck', '--expect-sha', f.head(), '--json']);
+      assert.equal(r.status, 3, r.stderr);
+      assert.equal(json(r).delivery_guard.reason, 'delivery_title_rule');
+    },
+  ));
+
 test('ci-state: green is exit 0, red names the failing check (exit 1), empty rollup is pending (exit 2)', () => {
   withFixture({ behind: 0 }, (f) => {
     const r = f.runPreflight(['--ci-state', '--json']);

@@ -66,7 +66,7 @@ function recorder(getIssueSnapshot) {
       sent.push({ method, path, token, body });
       if (method === 'GET' && path === issuePath) {
         const snap = typeof getIssueSnapshot === 'function' ? getIssueSnapshot() : getIssueSnapshot;
-        return issueFromParsed(snap);
+        return { ...issueFromParsed(snap), ...snap?.issue };
       }
       return { id: 1 };
     },
@@ -999,7 +999,7 @@ const FIXTURES = {
   'aat-waive': { action: { type: 'aat-waive', acceptance: 'skipped', mergeSha: 'abc' }, stage: 'In Main', facts: {} },
   'aat-reset': { action: { type: 'aat-reset', mergeSha: 'abc' }, stage: 'In Main', facts: {} },
   'request-intent-review': { action: { type: 'request-intent-review', agent: 'pawpet-bot' }, stage: 'In Main', facts: {} },
-  reopen: { action: { type: 'reopen', stage: 'To do' }, stage: 'Done', facts: {} },
+  reopen: { action: { type: 'reopen', stage: 'In Main' }, stage: 'In Main', issue: { state: 'closed', state_reason: 'completed' }, facts: {} },
   resume: { action: { type: 'resume', agent: 'pawpet-bot', method: 'PR' }, stage: 'In progress', facts: { launch: { busy: false } } },
   'set-stage': { action: { type: 'set-stage', to: 'In analysis' }, stage: 'To do', facts: {} },
   'release-hold': { action: { type: 'release-hold', by: 'human', from: 'stalled', cause: 'released' }, stage: 'Ready', facts: {} },
@@ -1015,9 +1015,9 @@ test('every apply action case has a fixture, and each leaves the assignee equal 
     'every apply case needs a FIXTURES entry',
   );
   for (const [type, fixture] of Object.entries(FIXTURES)) {
-    const { restFn } = recorder({ stage: fixture.stage, blocked: '', attempts: 0 });
+    const { restFn } = recorder({ stage: fixture.stage, blocked: '', attempts: 0, issue: fixture.issue });
     const facts = { now: NOW_MS, stage: fixture.stage, ...fixture.facts };
-    const context = ctx({ restFn, launchFn, facts, fields: allStageFields, assignees: ['human', 'pawpet-bot'] });
+    const context = ctx({ restFn, launchFn, facts, fields: allStageFields, assignees: ['human', 'pawpet-bot'], readCard: async () => ({ status: 'In Main' }) });
     const result = await applyAction({ action: fixture.action, ctx: context });
     const expected = expectedHolder(projectFacts(facts, fixture.action, result.applied, NOW_MS), config);
     if (expected === undefined) continue;

@@ -22,6 +22,7 @@
  * --ci-state exit codes: 0 green, 1 red, 2 pending, 3 error.
  */
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -57,6 +58,12 @@ import {
   primaryRefsIssue,
   runPipelineDeliveryGuardSync,
 } from './lib/babysit_pipeline_delivery_guard_lib.js';
+
+const require = createRequire(import.meta.url);
+const {
+  evaluatePrDeliveryTitle,
+  formatFailureMessage,
+} = require('./lib/pr_delivery_title_rule.js');
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -335,7 +342,33 @@ function sleepMs(ms) {
  * Gate evaluation in order: remote gates (no local work), then the base-branch decision.
  * `behindBase` is queried only when every remote gate passes. `force` keeps its existing meaning.
  */
+function prDeliveryTitleMergeBlock(pr) {
+  const result = evaluatePrDeliveryTitle({
+    baseRefName: pr.baseRefName,
+    title: pr.title,
+    body: pr.body,
+    prNumber: pr.number,
+    labels: pr.labels,
+    authorLogin: pr.authorLogin || '',
+  });
+  if (result.ok) {
+    return null;
+  }
+  return {
+    allowed: false,
+    exitCode: 3,
+    reason: 'delivery_title_rule',
+    action: 'halt',
+    message: formatFailureMessage(result),
+    delivery_title: result,
+  };
+}
+
 function pipelineDeliveryMergeBlock(pr, { waitLaunch = true } = {}) {
+  const titleBlock = prDeliveryTitleMergeBlock(pr);
+  if (titleBlock) {
+    return titleBlock;
+  }
   const issueNumber = primaryRefsIssue(pr);
   if (issueNumber == null) {
     // Standalone PRs have no pipeline issue to check.

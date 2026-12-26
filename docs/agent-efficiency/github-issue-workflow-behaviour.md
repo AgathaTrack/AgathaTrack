@@ -3,7 +3,7 @@ title: GitHub issue workflow — behaviour
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-21
+last_updated: 2026-12-26
 tags: [documentation, github-issues, automation, pipeline-v2]
 ---
 # Issue pipeline — behaviour
@@ -44,10 +44,12 @@ The issue-fields `PATCH` replaces an issue's whole value set, so every engine wr
 (`buildIssueFieldPatch` / `withCurrentValues`); a write of `Attempts` alone would remove `Stage` and `Blocked`. Agents patching fields by hand do the same.
 Before a live field write, `applyAction` and migration re-read the issue so values changed during doorbell or launch are not overwritten by the tick-start snapshot.
 
-**One writer per issue.** While `ISSUE_PIPELINE_V2=on` (within `ISSUE_PIPELINE_V2_LABEL` when it is set), the legacy
+**One writer per issue.** While `ISSUE_PIPELINE_V2=on`, the legacy
 merge, UAT and prod handlers skip the issues the engine owns. Left running they would
 move `Status` after the *first* merged PR, remove `busy` and reopen.
 `on` without a valid engine identity ends the tick red, because the legacy writers have already stepped aside.
+
+When `ISSUE_PIPELINE_V2_LABEL` is set (typically `go`), that label **permits agent launches** (doorbells, delivery/babysit launches, analyse pickups). Issues without `go` still receive engine **finishing** writes when a title-linked merge and completion checks pass (GITHUB-ISSUE-WORKFLOW-D-010). PRs into `main` with `Refs #n` must put `(#n)` in the PR title or `Delivery: partial` in the body (R-008).
 
 ### Transitions
 
@@ -60,8 +62,10 @@ rule (PIPE-V2-D-TICK-001). The planned tick changes are in
 | To do | spec requested from the next tier-a agent in the round robin (`cursor-a`, `claude-a`; tier b waits for the challenge tier); the agent drafts the sections and the Definition of Ready passes (a signed `spec up` verdict on the body; reactions are not votes) | → In analysis |
 | To do | no spec result after every agent timed out once (30 min each) | stays, `Blocked=stalled` |
 | In analysis | one verified green on the current body hash from a pool identity, from a run other than the one that wrote the hash (PIPE-V2-D-REV3-003, live with REV3-012). Reviewers use **Blocking** / **Nits** comment buckets; **`review up` when Blocking is empty** even if Nits remain (PIPE-V2-D-REV5-001) | → Ready |
-| In analysis | 6 signed verdicts and agent body edits without convergence | stays, `Blocked=no-convergence` |
-| In analysis | no vote after every eligible reviewer timed out | stays, `Blocked=stalled` |
+| In analysis | `review down` without a body edit on the current hash | the next review round starts on the same hash (PIPE-V2-D-REV6-001) |
+| In analysis | seven review rounds (R2 to R4, then C1 to C4) without convergence | stays, `Blocked=no-convergence` |
+| In analysis | two started runs in one round without a usable verdict | stays, `Blocked=stalled` |
+| In analysis | repeated doorbell launch failures in one round after backoff is exhausted | stays, `Blocked=launch-failed` (PIPE-V2-D-REV6-002) |
 | Ready | a WIP slot is free (WIP is a slot count, not the Stage column: each issue counts once, as an In progress issue the engine launched, or as a Ready issue with a delivery launch in flight (confirmed engine `v2:launch` / `v2:launch-pending` handoff with `busy`, or started inside the ack window); hand-driven and `manual-only` work takes no slot, and an unreadable issue holds one): the engine starts a run for the agreed method | → In progress once a **confirmed** engine delivery launch has handed off with `busy` (not orchestrator `busy`, spec doorbell `busy`, or `busy` alone) |
 | Ready | `busy` without a confirmed engine delivery launch record (for example a fresh `v2:ship` supervisor lease, or analyse-only completion with human `busy`) | stays (`ready.busy-without-confirmed-launch`); the engine does not relaunch over `busy` |
 | Ready | `Method: execute-plan` on the delivery plan | stays, `Blocked=decision` (`ready.method-owner-only`); engine posts the owner-only message (PIPE-V2-D-CLOSE-005 phase 1). Owner runs `/execute-plan` on a control issue or removes the method until phase 2 |
@@ -74,7 +78,7 @@ rule (PIPE-V2-D-TICK-001). The planned tick changes are in
 | In progress | the newest actionable acceptance verdict for the latest merge into `main` is `fail` with `reason=scope` or `reason=implementation` (`aat.enabled`, both fields, not a follow-up) | stays. `scope` and `implementation` each relaunch delivery once for that merge (PIPE-AAT-D-021); the blocking fix lands as one PR that `Refs` the parent. Neither sets `Blocked` while a linked PR is open or a relaunched run is busy; a relaunch that goes quiet for `stalledInactivityHours` sets `Blocked=stalled`. A newer merge into `main` ends the hold |
 | In progress | umbrella (an issue with GitHub sub-issues, PIPE-UMB-D-001): a sub-issue is not In Main, In UAT or Done (one closed as not planned is ignored) | stays, `progress.umbrella-waiting`, and the blockers are logged. Checked before the In Main move |
 | In progress | `busy` released less than `limits.busyReleaseGraceMin` ago (default 30 min) and `progress.finished` is not met | stays (`progress.busy-grace`): no resume and no hold |
-| In progress | Authorized PR merged into main, no linked PR open | A verified worker exit starts close-out immediately, including when busy is still present. Without a verified exit the engine waits for the configured close-out quiet window, or the inactivity window while busy. A `busy` left by a run whose first verified exit was `done handoff` is stale (no linked PR is open and no newer worker is pending), so it waits only the close-out quiet window (PIPE-V2-D-HANDOFF-002). Accepted evidence updates the issue body. The engine retries inconclusive verification up to three attempts. A missing row launches one repair worker for the merge, with at most two repair workers per review cycle. A new merge reopens verification. A human decision or exhausted budget writes Blocked and names the unresolved rows. Complete evidence records delivery, releases busy and advances to In Main for AAT. |
+| In progress | Authorized PR merged into main, no linked PR open | A verified worker exit starts close-out immediately, including when busy is still present. Without a verified exit the engine waits for the configured close-out quiet window, or the inactivity window while busy. A `busy` left by a run whose first verified exit was `done handoff` is stale (no linked PR is open and no newer worker is pending), so it waits only the close-out quiet window (PIPE-V2-D-HANDOFF-002). Accepted evidence updates the issue body. The engine retries inconclusive-only verification up to three attempts. **Any** unresolved row marked `missing` launches one repair worker for that merge (even when other rows are `inconclusive`), with at most two repair workers per review cycle; repair workers implement missing rows and add tests or measurements for inconclusive rows. A `decision` row or empty checklist still holds for a human. A new merge reopens verification. Exhausted repair or verification budgets write Blocked and name the unresolved rows. Complete evidence records delivery, releases busy and advances to In Main for AAT. |
 | [REDACTED] | engine-launched (`delivery.engineLaunched`), and two or more **open** linked PRs authored by a pipeline login share the same `base` (for example two into `main`) | `Blocked=question`, row `progress.duplicate-delivery`. The engine posts a `v2:duplicate-delivery` comment listing the PR numbers and base. Checked before resume and working rows (PIPE-V2-D-CLOSE-003, one driver per issue). Different bases (a light-plan phase into integration plus a release into `main`) do not trigger it. **Umbrella parents:** this row does not fire when every PR in the group also `Refs` a **different** sub-issue (child-slice rollup); it still fires for two direct parent deliveries or two PRs for the same child. While child-slice PRs are open and `busy` is clear, the parent waits (`progress.umbrella-child-delivery`), not `progress.resume` |
 | In progress | `busy`, in-flight delivery launch (`launch-acked` or `launch`), and `launch.runnerState` is `failed`, or `finished` without a verified `done` verdict since that launch | `progress.run-failed`: records `v2:launch-run-ended`, clears `busy`, resumes on the launch backoff (same counters as `progress.resume`). Does not wait for `stalledInactivityHours` |
 | In progress | `busy` gone early or 24 h without activity | one resume (relaunch), then `Blocked=stalled`; issues the engine did not launch are never resumed. A resume that fails to start does not use the one resume: it is retried on the launch backoff, then `Blocked=launch-failed`. Not taken while a scope or implementation acceptance fail still holds. Engine `stalled` holds list which finish rows failed and which linked PRs were considered |
@@ -89,7 +93,7 @@ rule (PIPE-V2-D-TICK-001). The planned tick changes are in
 | In Main | `aat.enabled` is on, both fields exist, and the issue is not a follow-up | acceptance must pass for the latest merge into `main` (`aatSatisfied`) and that merge must be in the newest successful UAT deploy. No intent-review doorbell |
 | In UAT | the newest successful `deploy-prod.yml` run's commit contains it | → Done, issue closed (`busy` removed). **PIPE-AAT-D-016:** the engine does not add `in-prod`; Done plus close is the signal for v2-tracked issues. Legacy handlers may still close non-v2 issues without the label |
 | none | a follow-up (see below) of depth 1 or 2 | → To do; deeper → Backlog |
-| In progress / In Main / In UAT | the issue was closed (as completed) before Done, for example by a merge | reopened once (`v2:reopened` comment); a second close, a `not_planned` close and a `manual-only` issue are left alone |
+| In progress / In Main / In UAT | the issue was closed (as completed) before Done, for example by a merge | reopened once (`v2:reopened` comment); a second close, a `not_planned` close and a `manual-only` issue are left alone. The issue is found by its `Stage`, whatever its board `Status`, except that a card on **Done** is left alone (PIPE-V2-D-REOPEN-001). To finish an issue by hand, set `Stage` to Done **before** closing it |
 | any | an AGENTS.md escalation item is hit | stays, `Blocked=decision` |
 | any | `Blocked` is an engine hold (`stalled`, `launch-failed`) and the stage rule, re-run on full facts, no longer ends in an engine hold (a newer merge, a late vote, a merged PR, an agent back at work) | the engine clears `Blocked` (`v2:release by=engine`); the stage rule acts on the next tick |
 | any | a human clears an engine hold | a retry: the engine records `v2:release by=human`, and the stage's earlier attempts stop counting |
@@ -116,7 +120,7 @@ rule (PIPE-V2-D-TICK-001). The planned tick changes are in
 - **Infrastructure faults do not use a budget.** An acceptance launch, a scope relaunch or a resume that fails to start
   is retried on `limits.launchBackoffMin` (5, 30, 120 min), then becomes `Blocked=launch-failed`. Only a run that
   started and produced nothing usable counts toward `aat.maxInconclusive` or the one resume. A doorbell that fails to
-  ring in To do or In analysis still counts as that agent's attempt (see the change doc).
+  ring in **To do** still counts as that agent's attempt. In analysis uses PIPE-V2-D-REV6-002 instead.
 - **No launchable agent is a board-level error.** Ready, In progress resume, acceptance and scope relaunch report
   `no launchable agent (<row>) for issues #…` once per run and end the run red; nothing is written on the issues.
 
@@ -227,7 +231,7 @@ Grammar and helpers: `scripts/issue_pipeline_v2_ship_lease.js`. The orchestrator
 | `question` | human | To do | human reply (the agent re-checks and clears) |
 | `no-convergence` | human | In analysis | owner decision (comment or body edit) |
 | `decision` | human | any | owner answer |
-| `launch-failed` | engine | Ready, In progress (resume), In Main (acceptance launch, scope relaunch) | the engine, when the stage rule no longer ends in a hold; or a human clear, which is a retry |
+| `launch-failed` | engine | Ready, In progress (resume), In Main (acceptance launch, scope relaunch), In analysis (review doorbell) | the engine, when the stage rule no longer ends in a hold; or a human clear, which is a retry |
 | `stalled` | engine | To do, In analysis, In progress, In Main | the engine, when the stage rule no longer ends in a hold; or a human clear, which is a retry |
 | `paused` | human (owner) | any | the owner sets and clears it |
 | `sensitive` | human (owner) | Ready (legacy risky preflight) | owner clears `Blocked`, fixes the body or adds `owner-approved-delivery` and retries; or runs delivery manually |

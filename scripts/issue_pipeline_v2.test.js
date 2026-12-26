@@ -970,7 +970,7 @@ test('runner: off does nothing; dry-run decides over the board and never writes'
     process.env.ISSUE_PIPELINE_V2 = 'on';
     const sent = [];
     const result = await tick({ ...args, io: boardIo({ restFn: async (...call) => { sent.push(call); return {}; } }) });
-    assert.deepEqual(sent, [], 'no engine identity configured, so nothing is sent');
+    assert.deepEqual(sent.filter(([method]) => method !== 'GET'), [], 'no engine identity configured, so nothing is written');
     assert.equal(result.issueCount, 3, 'closed, other-repo and same-name-other-owner issues are not read');
     assert.equal(result.wip, 0, 'manual-only issues do not take WIP');
     const byIssue = Object.fromEntries(result.actions.map((entry) => [entry.issue, entry.action]));
