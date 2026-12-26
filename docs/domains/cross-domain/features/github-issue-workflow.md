@@ -4,7 +4,7 @@ domain: cross-domain
 feature_id: github-issue-workflow
 status: active
 last_updated: 2026-12-26
-related_prs: [2665, 2717, 2942, 3004, 3210]
+related_prs: [2665, 2717, 2942, 3004, 3208, 3210]
 tags: [agent, pipeline, github]
 ---
 
@@ -38,7 +38,6 @@ Assignee display semantics (current holder, assign-after-success): **PIPE-V2-D-2
 | ID | Decision | Rationale | Status | Date | PR |
 |----|----------|-----------|--------|------|-----|
 | GITHUB-ISSUE-WORKFLOW-D-001 | Canonical product spec for this capability remains in `docs/agent-efficiency/github-issue-workflow-behaviour.md` and `github-issue-workflow-wire.md` until `/canonical-docs consolidate` | Split wire vs behaviour predates domain feature docs | Live | 2026-11-26 | 2665 |
-| GITHUB-ISSUE-WORKFLOW-D-008 | Close-out authority treats successful `v2:aat-relaunch` as a delivery launch, recognizes unlabelled worker merges by `actsAs` author, ignores busy-watchdog activity, surfaces unauthorized close-out after quiet, and hardens worker-authority supersession (PIPE-V2-D-CLOSE-011/012) | Issue 3136 stranded after acceptance remediation | Live | 2026-12-26 | (this PR) |
 | GITHUB-ISSUE-WORKFLOW-D-002 | Consolidate pointer: behaviour + wire + operations index are canonical; CD runbooks under `docs/pipelines/`; change docs use `folds_into` on behaviour or wire | Umbrella #2717 S14 R3 | Live | 2026-11-29 | 2717 |
 | GITHUB-ISSUE-WORKFLOW-D-003 | `release-work`, validated `finish-work --pr`, and `finish-work --no-work` are separate CLI contracts; analyse skills use `release-work`; delivery uses `--pr`; hand-driven merge without DoD raises `progress.merged-unfinished` (no agent launch) | Prevent #2975-style silent handoff | Live | 2026-12-14 | — |
 | GITHUB-ISSUE-WORKFLOW-D-004 | The owner does not tick delivery DoD rows. The engine ticks them at close-out on the close-out run's evidence attest (R-006). Owner approvals move out of DoD into a decision hold before Ready | Removes the owner from the tick path; #3022 showed owner-dependent rows stalling delivery. Owner-dependent DoD rows stalled delivery (see the PR #3086 description) | Live | 2026-12-15 | — |
@@ -47,6 +46,7 @@ Assignee display semantics (current holder, assign-after-success): **PIPE-V2-D-2
 | GITHUB-ISSUE-WORKFLOW-D-007 | Owner `/ship-issue` closeout without a pre-merge `purpose=delivery` launch: when the owner posts an engine-adoption comment on the tracking issue, `finish-work --pr` may classify the merge as confirmed-eligible (D-V2-2, #3096 option 1). | Light-plan owner-orchestrated release merges without engine delivery doorbell | Superseded by GITHUB-ISSUE-WORKFLOW-D-008 | 2026-12-15 | — |
 | GITHUB-ISSUE-WORKFLOW-D-008 | Owner closeout adoption binds to the single merge it closes out (supersedes D-007). An explicit `<!-- v2:ship-closeout-adoption pr=<n> -->` marker authorises only PR `<n>`, with no time bound. A legacy bare marker or `Option 1 for closure` line authorises a merge only when created strictly after the newest `v2:delivered` on the issue and strictly before that PR's `merged_at`. A `pr=` naming another PR is refused. An unset owner assignee or an unknown PR number fails closed (no hardcoded owner). Until `/ship-issue` emits `pr=` markers, the owner posts the marker, or the option-1 line, before merge. | Basis is the owner's option-1 engine-adoption closeout choice on #3096. Before this, one owner comment authorised every later merge on the issue (#3115) | Live | 2026-12-16 | — |
 | GITHUB-ISSUE-WORKFLOW-D-009 | Close-out repair launches when **any** unresolved row is `missing`, not only when all unresolved rows are `missing`; inconclusive-only rows still use the verification attempt budget (PIPE-V2-D-CLOSE-011). | #3024 `progress.closeout-exhausted` when missing and inconclusive mixed after three verification closes | Live | 2026-12-26 | — |
+| GITHUB-ISSUE-WORKFLOW-D-010 | AAT relaunch counts as delivery launch for close-out authority; unlabelled worker merges by `actsAs` author; busy-watchdog comments ignored for activity; unauthorized close-out surfaced after quiet; worker supersession after relaunch (PIPE-V2-D-CLOSE-013/014). | Issue 3136 stranded after acceptance remediation | Live | 2026-12-26 | 3208 |
 
 ## Acceptance criteria
 
