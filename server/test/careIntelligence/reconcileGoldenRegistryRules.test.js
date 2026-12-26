@@ -157,7 +157,7 @@ describe('rhythm and observation registry rules (adapter parity)', () => {
     expect(keys).toContain('weight_monitoring_rhythm');
   });
 
-  test('S1 parity: context and direct paths share the same care rows (s1-parity)', async () => {
+  test('S1 parity: adapter care rows match independent fixture care items (s1-parity)', async () => {
     const careItems = ACTIVE_RECURRING_DENTAL;
     const entry = { ...adult, careItems };
     const clock = new Date(adult.clock);
@@ -167,11 +167,10 @@ describe('rhythm and observation registry rules (adapter parity)', () => {
       clock,
       pet: adult.pet,
     });
-    const sharedRows = ctx.careRows;
-    const direct = evaluateS1MissingRecurringCare(adult.pet, sharedRows, clock);
-    const viaRows = evaluateS1MissingRecurringCare(adult.pet, sharedRows, clock);
-    expect(stableS1(viaRows)).toEqual(stableS1(direct));
-    expect(stableS1(direct)).not.toBeNull();
+    const directBaseline = evaluateS1MissingRecurringCare(adult.pet, careItems, clock);
+    const viaAdapter = evaluateS1MissingRecurringCare(adult.pet, ctx.careRows, clock);
+    expect(stableS1(viaAdapter)).toEqual(stableS1(directBaseline));
+    expect(stableS1(directBaseline)).not.toBeNull();
   });
 
   test('S2 weight-trend parity on shared weight rows (s2-parity)', async () => {
@@ -187,11 +186,19 @@ describe('rhythm and observation registry rules (adapter parity)', () => {
       clock,
       pet: adult.pet,
     });
-    const sharedWeights = ctx.weightRows || [];
-    const direct = evaluateS2WeightTrend(adult.pet, sharedWeights, clock);
-    const viaContext = evaluateS2WeightTrend(adult.pet, sharedWeights, clock);
-    expect(stableS2(viaContext)).toEqual(stableS2(direct));
-    expect(stableS2(direct)).not.toBeNull();
+    const legacyWeightRows = weightMeasurements
+      .slice()
+      .reverse()
+      .map((row) => ({
+        weight: row.weight,
+        unit: row.unit,
+        date: row.date,
+        created_at: null,
+      }));
+    const directBaseline = evaluateS2WeightTrend(adult.pet, legacyWeightRows, clock);
+    const viaAdapter = evaluateS2WeightTrend(adult.pet, ctx.weightRows || [], clock);
+    expect(stableS2(viaAdapter)).toEqual(stableS2(directBaseline));
+    expect(stableS2(directBaseline)).not.toBeNull();
   });
 
   test('memorialised pet yields no rhythm candidates (ineligible, no resurrection)', () => {
