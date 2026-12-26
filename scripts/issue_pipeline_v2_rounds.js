@@ -15,10 +15,11 @@
  *   round is `fallback=true`. A human author has no brand, so any candidate is eligible.
  * - One green on the current hash converges when it comes from a run other than the run that wrote
  *   the hash. An edit by the reviewer is its approval: it closes the round and the next round starts on
- *   the edited hash, with another run. A down without an edit holds the round on the same hash until
- *   the reviewer edits or the silence timeout fires.
+ *   the edited hash, with another run. A down without an edit closes its round; the next round starts on
+ *   the same hash (PIPE-V2-D-REV6-001). Alternation for that next round starts from the reviewer's brand.
  * - Budgets: three reviews in tier a (R2 to R4), then four in tier b (C1 to C4). A red on C4 is
- *   `no-convergence`. A round with two failed attempts is `stalled`.
+ *   `no-convergence`. A round with two started runs that produced no usable verdict is `stalled`.
+ *   A launch that never started (`launch-failed`) does not use one of the two attempts (REV6-002).
  * - Authorship comes from the round record (the run that produced each hash), never from a login.
  *
  * Input (all plain data; nothing touches GitHub):
@@ -26,15 +27,18 @@
  *   rounds      ordered list, oldest first. Each round:
  *                 { tier: 'a' | 'b', kind: 'spec' | 'review', hashIn,
  *                   attempts: [{ type, nonce, startedAt, result, hashOut }] }
- *               result is one of 'spec' (spec pass), 'green', 'red' (a down hold, or closed by an
- *               edit when hashOut is set), or null while the run is pending. `hashOut` is the body
- *               hash the attempt produced (spec and edit); null otherwise.
+ *               result is one of 'spec' (spec pass), 'green', 'red' (a down without an edit, or closed by an
+ *               edit when hashOut is set), 'silent', 'launch-failed', or null while the run is pending.
+ *               `hashOut` is the body hash the attempt produced (spec and edit); null otherwise.
+ *               `launchFailures` lists ring failures in the round: `[{ type, at }]`.
  *   now         epoch ms
  *   lastUsed    { [type]: epoch ms } of the last doorbell per type (board-wide), for round robin
  *   config      loadConfig() result
  *
  * Output: one action, `{ type: 'request-round' | 'set-stage' | 'set-blocked' | 'none', ... }`.
  */
+
+const { launchBackoffMs } = require('./issue_pipeline_v2_holds');
 
 const MIN = 60 * 1000;
 
@@ -44,21 +48,21 @@ function brandOf(config, id) {
 }
 
 /**
- * Effective state of one attempt at `now`. A pending run or a red without an edit becomes `silent`
- * once `timeoutMs` has passed since it started. A red with an edit is `red-edit` only when its
- * `hashOut` differs from the round's `hashIn`.
+ * Effective state of one attempt at `now`. A pending run becomes `silent` once `timeoutMs` has passed.
+ * A red without an edit is `red` (closes the round). A red with an edit is `red-edit` when its
+ * `hashOut` differs from the round's `hashIn`. `launch-failed` is a ring that never started.
  */
 function attemptState(round, attempt, now, timeoutMs) {
   if (attempt.result === 'spec') return 'spec';
   if (attempt.result === 'green') return 'green';
   if (attempt.result === 'silent') return 'silent';
-  const expired = now - attempt.startedAt >= timeoutMs;
+  if (attempt.result === 'launch-failed') return 'launch-failed';
   if (attempt.result === 'red') {
     if (attempt.hashOut && attempt.hashOut !== round.hashIn) return 'red-edit';
-    return expired ? 'silent' : 'red-hold';
+    return 'red';
   }
   // result null: the run has not answered
-  return expired ? 'silent' : 'pending';
+  return now - attempt.startedAt >= timeoutMs ? 'silent' : 'pending';
 }
 
 /** Startable ids in a tier: the pool a round can draw from. */
@@ -87,14 +91,15 @@ function authorOf(rounds, bodyHash, external = null) {
 
 /**
  * Consecutive failed attempts by one identity in one tier, newest last. Two in a row make it down.
- * A failure is a `silent` attempt at `now`.
+ * A failure is a `silent` attempt at `now`. `launch-failed` does not count toward down.
  */
 function isDown(rounds, tier, id, now, timeoutMs) {
   const history = [];
   for (const round of rounds) {
     if (round.tier !== tier) continue;
     for (const attempt of round.attempts) {
-      if (attempt.type === id) history.push(attemptState(round, attempt, now, timeoutMs));
+      const state = attemptState(round, attempt, now, timeoutMs);
+      if (attempt.type === id && state !== 'launch-failed') history.push(state);
     }
   }
   let trailing = 0;
@@ -140,11 +145,18 @@ function decideRound({ bodyHash, rounds, now, lastUsed = {}, config, silenceMs, 
   const lastAttempt = last.attempts[last.attempts.length - 1];
   const state = attemptState(last, lastAttempt, now, timeoutMs);
   const author = authorOf(rounds, bodyHash, bodyAuthor);
-  const prevBrand = author.unattributed ? author.brand : author.human ? null : brandOf(config, author.type);
+  const authorBrand = author.unattributed ? author.brand : author.human ? null : brandOf(config, author.type);
+  // After a red without an edit the next run answers that reviewer, so alternation starts from the reviewer.
+  const brandAfter = (round) => {
+    const attempt = round?.attempts.at(-1);
+    const red = round?.kind === 'review' && round.hashIn === bodyHash && attempt && attemptState(round, attempt, now, timeoutMs) === 'red';
+    return red && !author.unattributed ? brandOf(config, attempt.type) : authorBrand;
+  };
 
   // A holder outside the round's tier pool (a tier-b id on a tier-a round, or one that cannot be
   // started) is not waited for and its verdict does not count: it is reassigned at once (REV3-004).
-  const holderOut = holderFailed || (Boolean(lastAttempt.type) && !tierPool(config, last.tier).includes(lastAttempt.type));
+  const outOfPool = Boolean(lastAttempt.type) && !tierPool(config, last.tier).includes(lastAttempt.type);
+  const holderOut = holderFailed || outOfPool;
 
   // 1. Convergence: one green on the current hash, from a run other than the one that wrote it,
   //    and from a pool identity.
@@ -164,18 +176,34 @@ function decideRound({ bodyHash, rounds, now, lastUsed = {}, config, silenceMs, 
     };
   }
 
-  // 2. The last round is still open on the current hash.
-  const effective = holderOut && ['pending', 'red-hold', 'green'].includes(state) ? 'silent' : state;
-  const open = last.hashIn === bodyHash && ['pending', 'red-hold', 'silent'].includes(effective);
+  // 2. The last round is still open on the current hash (pending, silent, or launch-failed).
+  const lost = (holderOut && ['pending', 'green'].includes(state)) || (outOfPool && state === 'red');
+  const effective = lost ? 'silent' : state;
+  const open = last.hashIn === bodyHash && ['pending', 'silent', 'launch-failed'].includes(effective);
   if (open) {
-    if (effective === 'pending' || effective === 'red-hold') {
+    if (effective === 'pending') {
       return { type: 'none', reason: 'analysis.round-waiting' };
     }
-    // silent: retry the same round once, with a type that has not tried it yet.
-    if (last.attempts.length < 2) {
-      const tried = last.attempts.map((attempt) => attempt.type);
-      const next = selectType({ config, tier: last.tier, prevBrand, excluded: tried, rounds, lastUsed, now, timeoutMs });
-      if (!next) return { type: 'set-blocked', reason: 'stalled', row: 'analysis.round-stalled' };
+    // Only attempts whose run started use the budget of two; a launch that failed does not (REV6-002).
+    const used = last.attempts.filter((attempt) => attemptState(last, attempt, now, timeoutMs) !== 'launch-failed');
+    if (used.length < 2) {
+      const tried = used.map((attempt) => attempt.type);
+      const failures = last.launchFailures || [];
+      const pick = (excluded) =>
+        selectType({ config, tier: last.tier, prevBrand: brandAfter(rounds.at(-2)), excluded, rounds, lastUsed, now, timeoutMs });
+      // Someone who neither ran nor failed to launch in this round is rung at once.
+      let next = pick([...tried, ...failures.map((failure) => failure.type)]);
+      if (!next) {
+        const latest = failures.at(-1);
+        next = (latest && pick([...tried, latest.type])) || pick(tried);
+        if (!next) return { type: 'set-blocked', reason: 'stalled', row: 'analysis.round-stalled' };
+        if (failures.length > config.limits.launchBackoffMin.length) {
+          return { type: 'set-blocked', reason: 'launch-failed', row: 'analysis.launch-failed' };
+        }
+        if (latest && now - latest.at < launchBackoffMs(failures.length, config)) {
+          return { type: 'none', reason: 'analysis.launch-backoff' };
+        }
+      }
       return {
         type: 'request-round',
         tier: last.tier,
@@ -184,13 +212,13 @@ function decideRound({ bodyHash, rounds, now, lastUsed = {}, config, silenceMs, 
         attempt: last.attempts.length + 1,
         ...next,
         row: 'analysis.round-retry',
-        failureClass: holderFailed ? 'ring-failed' : holderOut ? 'not-startable' : 'timeout',
+        failureClass: effective === 'launch-failed' || holderFailed ? 'ring-failed' : holderOut ? 'not-startable' : 'timeout',
       };
     }
     return { type: 'set-blocked', reason: 'stalled', row: 'analysis.round-failed' };
   }
 
-  // 3. The last round is closed (red with edit, spec, or a stale hash): start the next one.
+  // 3. The last round is closed (red without edit, red with edit, spec, or a stale hash): start the next one.
   const reviewsA = rounds.filter((round) => round.tier === 'a' && round.kind === 'review').length;
   const reviewsB = rounds.filter((round) => round.tier === 'b' && round.kind === 'review').length;
   let tier;
@@ -201,7 +229,7 @@ function decideRound({ bodyHash, rounds, now, lastUsed = {}, config, silenceMs, 
   } else {
     return { type: 'set-blocked', reason: 'no-convergence', row: 'analysis.no-convergence' };
   }
-  const next = selectType({ config, tier, prevBrand, excluded: [], rounds, lastUsed, now, timeoutMs });
+  const next = selectType({ config, tier, prevBrand: brandAfter(last), excluded: [], rounds, lastUsed, now, timeoutMs });
   if (!next) return { type: 'set-blocked', reason: 'stalled', row: 'analysis.no-candidate' };
   return {
     type: 'request-round',

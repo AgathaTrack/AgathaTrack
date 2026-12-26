@@ -46,7 +46,7 @@ test('an edit closes the round: the next request is the produced hash, authored 
   assert.equal(out.fallback, true);
 });
 
-test('a red with the body still on the same hash holds the round rather than handing it on', () => {
+test('a red with the body still on the same hash closes the round and hands on to the next round', () => {
   const rounds = deriveRoundRecords({
     spec,
     requests: [{ hash: 'h0', assigned: 'claude-a', history: [], at: NOW - 1000 }],
@@ -56,7 +56,7 @@ test('a red with the body still on the same hash holds the round rather than han
   });
   assert.equal(rounds[1].attempts[0].hashOut, null, 'no edit, so nothing was produced');
   const out = decideRound({ bodyHash: 'h0', rounds, now: NOW, config });
-  assert.equal(out.reason, 'analysis.round-waiting');
+  assert.deepEqual([out.type, out.round, out.hash], ['request-round', 'R3', 'h0']);
 });
 
 test('attempts that went silent appear as silent before the current one', () => {
