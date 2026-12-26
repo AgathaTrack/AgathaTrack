@@ -71,7 +71,11 @@ async function loadCloseout({ facts, entry, owner, repo, token, comments, config
     labels: (entry.issue.labels || []).map((label) => label.name || label),
     ownerAssignee: config.limits.ownerAssignee,
   }) === 'confirmed-eligible';
-  if (!authorized) return facts.delivery.engineLaunched ? { authorized } : null;
+  if (!authorized) {
+    return facts.delivery.engineLaunched
+      ? { authorized, pr: merge.number, mergeSha: merge.mergeSha }
+      : null;
+  }
   const launches = listLaunchRecords({ comments, engineLogins });
   const exits = verifiedExits({ comments, config, launches });
   const retrySince = deriveHoldFacts(comments, engineLogins).releasedAt ?? 0;

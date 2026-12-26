@@ -141,6 +141,13 @@ test('edited, stale, coauthored and unverifiable evidence never finishes deliver
   assert.equal(decide(await scenario(), config).reason, 'progress.closeout-wait');
 });
 
+test('unauthorized closeout facts include merged PR number for alerts', async () => {
+  const loaded = await scenario({ authorized: false, at: 10 });
+  assert.equal(loaded.closeout.authorized, false);
+  assert.equal(loaded.closeout.pr, pull.number);
+  assert.equal(loaded.closeout.mergeSha, sha);
+});
+
 test('verification retries are bounded, and incomplete or empty DoD routes to an explicit hold', async () => {
   const comments = [];
   for (const [i, nonce] of ['c0', 'c1', 'c2'].entries()) {
