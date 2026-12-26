@@ -197,7 +197,7 @@ test('missing plus inconclusive launches repair instead of burning verification 
   assert.equal(action.type, 'closeout-launch');
 });
 
-test('missing plus inconclusive still repairs after three inconclusive-only verification cycles (#3024)', async () => {
+test('missing plus inconclusive still repairs after three verification attempts on the same merge (#3024)', async () => {
   const comments = [];
   for (const [i, nonce] of ['d2', 'd3', 'd4'].entries()) {
     comments.push(verifier(nonce, i + 2), note(done(nonce, evidenceMixed()), bot, i + 2));
