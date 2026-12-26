@@ -67,14 +67,16 @@ async function runLockedPetWriter(client, petId, fn, opts = {}) {
   const key = petIntelligenceAdvisoryKey(petId);
   const timeoutMs = opts.lockTimeoutMs;
   if (timeoutMs != null && Number.isFinite(timeoutMs) && timeoutMs > 0) {
-    await client.query(`SET LOCAL lock_timeout = '${Math.floor(timeoutMs)}ms'`);
-    const acquired = await client.query(
-      'SELECT pg_try_advisory_xact_lock(hashtext($1)) AS acquired',
-      [key],
-    );
-    if (!acquired.rows[0]?.acquired) {
-      const err = new Error('pet_intelligence_lock_timeout');
-      err.code = 'INTELLIGENCE_LOCK_TIMEOUT';
+    const boundedMs = Math.floor(timeoutMs);
+    await client.query(`SET LOCAL lock_timeout = '${boundedMs}ms'`);
+    try {
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [key]);
+    } catch (err) {
+      if (err?.code === '55P03' || err?.code === 'INTELLIGENCE_LOCK_TIMEOUT') {
+        const timeoutErr = new Error('pet_intelligence_lock_timeout');
+        timeoutErr.code = 'INTELLIGENCE_LOCK_TIMEOUT';
+        throw timeoutErr;
+      }
       throw err;
     }
   } else {
