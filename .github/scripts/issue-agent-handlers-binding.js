@@ -11,7 +11,7 @@
  * the PR's references. Every other reference is contextual and gets no lifecycle write. A PR with
  * references and no such `(#n)` writes nothing: the handlers fail closed on a null primary.
  */
-const { parseLinkedIssues } = require('./issue-agent-handlers-shared');
+const { parseLinkedIssues, subjectDeliveryNumber } = require('../../scripts/lib/issue_delivery_binding');
 
 /**
  * Reads the merge commit's message: { subject, refs } where refs are the Refs/Fixes/Closes/Resolves
@@ -37,15 +37,6 @@ async function readMergeEvidence({ api, owner, repo, mergeSha, prNumber, token }
     subject: text.split('\n')[0],
     refs: parseLinkedIssues(text).filter((n) => n !== Number(prNumber)),
   };
-}
-
-/** The `(#n)` the merge-time subject writes (the PR's own number excluded), or null when absent or several. */
-function subjectDeliveryNumber(subject, prNumber) {
-  const named = [...String(subject || '').matchAll(/\(#(\d+)\)/g)]
-    .map((m) => Number(m[1]))
-    .filter((n) => n !== Number(prNumber));
-  const unique = [...new Set(named)];
-  return unique.length === 1 ? unique[0] : null;
 }
 
 /**

@@ -36,6 +36,7 @@ const { missionGuard } = require('./issue_pipeline_mission');
 const { launchableAgents, resolveAgent, nextInLine, startableIds, reviewPoolIds } = require('./issue_pipeline_v2_config');
 const { progressStallMissing } = require('./issue_pipeline_v2_release');
 const { aatGateOn, acceptanceInMain, acceptanceInProgress, pathsWaiveBinds } = require('./issue_pipeline_v2_acceptance');
+const { launchAllowedByGoLabel, actionRequiresLaunchScope } = require('./lib/pipeline_v2_scope');
 const { decideRound, cursorLastUsed } = require('./issue_pipeline_v2_rounds');
 const {
   decideEngineHold,
@@ -639,23 +640,25 @@ function decideInMain(facts, config) {
     && sha
     && acceptance === 'skipped'
     && pathsWaiveBinds(facts.aat || { waives: [] }, sha);
-  if (aatGateOn(facts, config) && !pathsSkipped) return acceptanceInMain(facts, config);
+  if (aatGateOn(facts, config) && !pathsSkipped) {
+    const acceptanceAction = acceptanceInMain(facts, config);
+    if (launchAllowedByGoLabel({ labels: facts.labels || [], mode: facts.mode })) {
+      return acceptanceAction;
+    }
+    // Without `go` a launch-only acceptance action is dry-run and never recorded, and the issue must not
+    // finish before acceptance. Verdict-driven and write-only actions (fail, reset, waive, pass) still apply.
+    if (actionRequiresLaunchScope(acceptanceAction)) {
+      return none('main.acceptance-waits-go');
+    }
+    return acceptanceAction;
+  }
   // An issue moved to In Main by hand may have no linked PR merged into `main`. There is then no
   // merge to review or to find in a deploy, and a request could never be satisfied: it would repeat
   // on every tick. Wait until a merge exists.
   if (!facts.delivery?.lastMergeSha) {
     return none('main.no-merge');
   }
-  if (!facts.intentReview?.requested) {
-    const startable = startableIds(config);
-    const deliverer = facts.deliveryLaunchAgentId || null;
-    const independent = deliverer ? startable.filter((id) => id !== deliverer) : startable;
-    const pool = independent.length > 0 ? independent : startable;
-    if (pool.length > 0) {
-      return { type: 'request-intent-review', agent: pickAgent(pool, facts), row: 'main.intent-request' };
-    }
-    // Intent review is non-gating; still evaluate UAT when nobody is startable for a ring.
-  } else {
+  if (facts.intentReview?.requested) {
     const intentRetry = runnerQueuedRetry({
       facts,
       config,
@@ -668,7 +671,18 @@ function decideInMain(facts, config) {
     if (intentRetry) {
       return intentRetry;
     }
+  } else if (launchAllowedByGoLabel({ labels: facts.labels || [], mode: facts.mode })) {
+    const startable = startableIds(config);
+    const deliverer = facts.deliveryLaunchAgentId || null;
+    const independent = deliverer ? startable.filter((id) => id !== deliverer) : startable;
+    const pool = independent.length > 0 ? independent : startable;
+    if (pool.length > 0) {
+      return { type: 'request-intent-review', agent: pickAgent(pool, facts), row: 'main.intent-request' };
+    }
+    // Intent review is non-gating; still evaluate UAT when nobody is startable for a ring.
   }
+  // Without `go` the request is a launch and is dry-run, so no marker is ever written and the same request
+  // would repeat on every tick. Skip it here and evaluate the finishing transition below.
   if (facts.uatContainsLatestMerge) {
     return setStage('In UAT', 'main.uat');
   }

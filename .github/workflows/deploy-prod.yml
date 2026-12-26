@@ -109,6 +109,10 @@ jobs:
             .github/scripts/github-project-lib.js
             .github/scripts/launch-cursor-agent.js
             .github/scripts/triage-lib.js
+            .github/scripts/pipeline-v2-owner.js
+            scripts/lib/pipeline_v2_scope.js
+            scripts/lib/pipeline_authoritative_v2_config.js
+            scripts/lib/ensure_pipeline_v2_scope.js
           sparse-checkout-cone-mode: false
 
       - name: Begin job timing

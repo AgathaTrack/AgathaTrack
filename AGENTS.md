@@ -145,6 +145,8 @@ engine-only. On **AgathaTrackPrivate** support issues (Support Bug / Support Que
 (not `Stage`). Agents cannot write the Project `Status` field (no Projects write on agent tokens). Agents never write org **`Stage`** on v2-owned issues (including `/runasme`). Say **Stage observed = X** unless a matching engine `pipeline_v2_applied` transition is recorded. Delivery mutations on v2-owned issues go through `scripts/pipeline_delivery_guard.js` at supported CLI gates; orchestrators supervise only (PIPE-V2-D-CLOSE-003). In every PR for an
 issue, write `Refs #n`, never `Closes`. Exception: non-blocking acceptance nit PRs name the parent in prose only (PIPE-AAT-D-021).
 
+**PRs into `main` with `Refs #n`:** put exactly one delivered issue in the PR **title** as `(#n)` (the squash subject on `main`). Other references in the title or body are contextual only. If the PR does not complete that issue, add a body line exactly `Delivery: partial`. Dependabot and PRs into integration branches are exempt. Enforced by `scripts/check_pr_delivery_title.js` and the babysit merge gate; see GITHUB-ISSUE-WORKFLOW-R-008.
+
 ```bash
 node scripts/github_issue_workflow.js start-work --issue <n> --body "Work started …"
 node scripts/github_issue_workflow.js comment --issue <n> --body "…"

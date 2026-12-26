@@ -118,7 +118,7 @@ function prView(number, jsonFields) {
     statusCheckRollup: pr.statusCheckRollup || [],
     updatedAt: pr.updatedAt || '2026-12-01T00:00:00Z',
     title: pr.title || `fixture PR #${pr.number}`,
-    body: pr.body ?? 'Refs #42',
+    body: pr.body ?? '',
     comments: (state.comments || []).map((body) => ({ body })),
   };
 }
@@ -138,7 +138,7 @@ function restPull(pr) {
     mergeable,
     updated_at: pr.updatedAt || '2026-12-01T00:00:00Z',
     title: pr.title || `fixture PR #${pr.number}`,
-    body: pr.body ?? 'Refs #42',
+    body: pr.body ?? '',
     requested_reviewers: [],
     created_at: '2020-01-01T00:00:00Z',
   };

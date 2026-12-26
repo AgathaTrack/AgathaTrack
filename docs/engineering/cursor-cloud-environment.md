@@ -80,6 +80,8 @@ The list lives in `scripts/lib/env_proxy_agent_clis.js` (also referenced by that
 | `scripts/issue_pipeline_wake.js` | none (`gh` subprocess only) | agents (analyse/delivery wake) | **pass** (no `fetch`; proxy not required) |
 | `scripts/babysit_pr_reviews.js` | `gh` subprocess only (imports `execute_plan_project` for `resolveRepository`; no `fetch` at runtime) | agents (babysit-plus / babysit-uat / light-plan review gate) | **pass** (no `fetch`; proxy not required) |
 | `scripts/issue_busy_watchdog.js` | direct `fetch` | Actions / manual ops (not agent skills) | **actions-only** (no sandbox re-exec) |
+| `scripts/issue_done_sweep.js` | `github-project-lib` / `fetch` | Actions (`issue-done-sweep.yml`; `ISSUE_DONE_SWEEP_MODE`) | **actions-only** (no sandbox re-exec) |
+| `scripts/check_pr_delivery_title.js` | none (title/body rule only; no GitHub I/O at runtime) | Actions (`pr-delivery-title.yml`) / babysit merge preflight | **pass** (no `fetch`; proxy not required) |
 | `scripts/cursor_archive_idle_agents.js` | direct `fetch` (GitHub issues and comments, read-only ownership check; Cursor API) | manual Actions workflow (`cursor-archive-idle-agents.yml`; not an agent skill) | **actions-only** (no sandbox re-exec) |
 | `scripts/issue_pipeline_v2.js` | `github-project-lib` | GitHub Actions (`issue-pipeline-v2.yml`) | **actions-only** |
 | `scripts/issue_pipeline_v2_migrate.js` | `github-project-lib` | GitHub Actions / manual migrate | **actions-only** |

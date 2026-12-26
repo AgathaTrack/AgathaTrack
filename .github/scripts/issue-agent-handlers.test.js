@@ -519,16 +519,17 @@ test('v2 dry-run or off: the merge handler works as before', async (t) => {
   }
 });
 
-test('with a soak label only labelled issues are skipped by the merge handler', async (t) => {
+test('with v2 on the merge handler skips every issue regardless of scope label', async (t) => {
   withV2Env(t, { ISSUE_PIPELINE_V2: 'on', ISSUE_PIPELINE_V2_LABEL: 'pipeline-beta' });
-  const unlabelled = recordingIo({ title: 'Remove orphaned helpers', state: 'CLOSED', labels: { nodes: [{ name: 'task' }] } }, 'Refs #2335');
-  const a = await handleMergedPr({ ...mergedArgs, io: unlabelled.io });
-  assert.deepEqual(unlabelled.calls, ['labels', 'reopen', 'stage', 'comment']);
-  assert.equal(a.results[0].status, 'In Main');
-  const labelled = recordingIo({ title: 'Remove orphaned helpers', state: 'OPEN', labels: { nodes: [{ name: 'pipeline-beta' }] } }, 'Refs #2335');
-  const b = await handleMergedPr({ ...mergedArgs, io: labelled.io });
-  assert.deepEqual(labelled.calls, []);
-  assert.equal(b.results[0].status, 'skipped-v2-owned');
+  for (const label of ['task', 'pipeline-beta']) {
+    const { calls, io } = recordingIo(
+      { title: 'Remove orphaned helpers', state: 'OPEN', labels: { nodes: [{ name: label }] } },
+      'Refs #2335',
+    );
+    const result = await handleMergedPr({ ...mergedArgs, io });
+    assert.deepEqual(calls, [], label);
+    assert.equal(result.results[0].status, 'skipped-v2-owned', label);
+  }
 });
 
 test('v2 engine owns the issue: the UAT handler leaves it alone', async (t) => {

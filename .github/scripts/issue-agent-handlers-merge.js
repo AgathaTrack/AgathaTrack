@@ -18,6 +18,41 @@ const {
   logReferenceOutcome,
 } = require('./issue-agent-handlers-shared');
 const { mergeBinding } = require('./issue-agent-handlers-binding');
+const {
+  postAmbiguousDeliveryBindingComment,
+  workflowWarningLines,
+} = require('./issue-agent-handlers-merge-ambiguous');
+const fs = require('fs');
+
+async function recordAmbiguousBindingAlert({ owner, repo, prNumber, issueNumbers, prBody, token, reason, api }) {
+  const alert = await postAmbiguousDeliveryBindingComment({
+    owner,
+    repo,
+    prNumber,
+    issueNumbers,
+    prBody,
+    token,
+    reason,
+    api,
+  });
+  // Skipped alerts (for example a valid `Delivery: partial` PR) are not ambiguous: no warning or summary line.
+  if (alert?.skipped) {
+    return alert;
+  }
+  const lines = workflowWarningLines({ prNumber, issueNumbers, reason });
+  for (const line of lines) {
+    console.log(line);
+  }
+  const summaryPath = process.env.GITHUB_STEP_SUMMARY;
+  if (summaryPath) {
+    try {
+      fs.appendFileSync(summaryPath, `${lines.filter((l) => !l.startsWith('::')).join('\n')}\n\n`);
+    } catch (error) {
+      console.error(`PR #${prNumber}: could not write step summary (${error.message})`);
+    }
+  }
+  return alert;
+}
 
 async function handleMergedPr({
   owner,
@@ -39,7 +74,28 @@ async function handleMergedPr({
   const binding = await mergeBinding({ api, owner, repo, mergeSha, prNumber, token, bodyText: prBody });
   if (binding.reason) {
     console.error(`PR #${prNumber}: no delivery binding (${binding.reason}); no issue was changed`);
-    return { skipped: true, outcome: 'ambiguous_delivery_binding', reason: binding.reason, references: [], results: [] };
+    const issueOnly = (binding.refs || []).filter((n) => Number.isInteger(n));
+    let alert = null;
+    if (issueOnly.length) {
+      alert = await recordAmbiguousBindingAlert({
+        owner,
+        repo,
+        prNumber,
+        issueNumbers: issueOnly,
+        prBody,
+        token,
+        reason: binding.reason,
+        api,
+      });
+    }
+    return {
+      skipped: true,
+      outcome: 'ambiguous_delivery_binding',
+      reason: binding.reason,
+      references: [],
+      results: [],
+      ambiguousAlert: alert,
+    };
   }
 
   // Phase 1 (read-only): resolve every linked number to a typed kind. An unexpected failure is
@@ -94,12 +150,23 @@ async function handleMergedPr({
   }
   if (ambiguous) {
     console.log(`PR #${prNumber} has no delivery binding among ${issueNumbers.length} issues: no lifecycle writes`);
+    const alert = await recordAmbiguousBindingAlert({
+      owner,
+      repo,
+      prNumber,
+      issueNumbers,
+      prBody,
+      token,
+      reason: 'no delivery binding among the PR references',
+      api,
+    });
     return {
       skipped: true,
       outcome: 'ambiguous_delivery_binding',
       reason: 'no delivery binding among the PR references',
       references: referenceReport(references, outcomeByNumber),
       results,
+      ambiguousAlert: alert,
     };
   }
   const primaryNumbers = primaryIssue != null ? [primaryIssue] : issueNumbers;

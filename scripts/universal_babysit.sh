@@ -993,7 +993,15 @@ merge_coordinated() {
   fi
 
   # 5. Synchronous squash merge pinned to the validated SHA (GitHub refuses if the head moved).
-  merge_out=$(gh api --method PUT "repos/$GH_REPO/pulls/$PR_NUMBER/merge" -f merge_method=squash -f sha="$expect_sha" 2>&1) || merge_rc=$?
+  #    Pin commit_title to the PR title on main so squash subjects keep `(#issue)` for merge binding.
+  local pr_title base_ref merge_api_args=()
+  pr_title=$(echo "$PR_DATA" | jq -r '.title // ""' 2>/dev/null || true)
+  base_ref=$(echo "$PR_DATA" | jq -r '.baseRefName // ""' 2>/dev/null || true)
+  merge_api_args=(-f merge_method=squash -f sha="$expect_sha")
+  if [[ "$base_ref" == "main" && -n "$pr_title" ]]; then
+    merge_api_args+=(-f commit_title="$pr_title")
+  fi
+  merge_out=$(gh api --method PUT "repos/$GH_REPO/pulls/$PR_NUMBER/merge" "${merge_api_args[@]}" 2>&1) || merge_rc=$?
   if [[ $merge_rc -ne 0 ]] && ! merged_observed; then
     echo -e "${RED}  merge request failed: $merge_out${NC}"
     release_lease_if_owned

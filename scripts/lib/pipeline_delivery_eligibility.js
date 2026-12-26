@@ -13,6 +13,7 @@ const {
 } = require('./pipeline_delivery_worker_evidence');
 const { classifyMergeCloseoutEligibility } = require('./pipeline_delivery_closeout_evidence');
 const { linksIssue } = require('./list_linked_prs');
+const { isIntegrationBase } = require('./pr_delivery_title_rule');
 
 const OPERATIONS = Object.freeze([
   'analyse',
@@ -106,6 +107,26 @@ function requiresWorkerEvidence(operation, role) {
     return ['implement', 'maintain-pr', 'merge'].includes(operation);
   }
   return ['implement', 'maintain-pr', 'merge'].includes(operation);
+}
+
+/** Hand-driven programme (light-plan / execute-plan): babysit opens PRs without engine launch markers. */
+function handDrivenProgrammeDelivery(input) {
+  const labels = input.labels || [];
+  return labels.includes('light-plan') || labels.includes('execute-plan');
+}
+
+/** Light-plan / execute-plan phase PRs into integration: babysit+ merge without engine launch markers. */
+function programmePhaseIntegrationMerge(input) {
+  const operation = String(input.operation || '');
+  if (operation !== 'merge' && operation !== 'maintain-pr') {
+    return false;
+  }
+  const baseRef = input.pull?.base?.ref || input.pull?.baseRefName || '';
+  if (!isIntegrationBase(baseRef)) {
+    return false;
+  }
+  const labels = input.labels || [];
+  return labels.includes('light-plan') || labels.includes('execute-plan');
 }
 
 function deliveryLinkageFromPr(pr, issueNumber) {
@@ -268,7 +289,10 @@ function evaluateDeliveryEligibility(input) {
 
   const pendingPurposes =
     role === 'babysit-worker' ? ['babysit', 'closeout'] : [DEFAULT_LAUNCH_PURPOSE, 'closeout'].filter(Boolean);
-  const needsWorkerEvidence = requiresWorkerEvidence(operation, role);
+  const needsWorkerEvidence =
+    requiresWorkerEvidence(operation, role) &&
+    !programmePhaseIntegrationMerge(input) &&
+    !(handDrivenProgrammeDelivery(input) && ['implement', 'maintain-pr', 'merge'].includes(operation));
   if (needsWorkerEvidence && ['implement', 'maintain-pr', 'merge'].includes(operation)) {
     const pending = findPendingWorkerLaunch({
       comments: input.comments,

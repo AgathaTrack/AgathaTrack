@@ -19,6 +19,7 @@ const {
 } = require('./issue_pipeline_v2_config');
 const { validatePipelineDispatch, resolveRunMode } = require('./issue_pipeline_v2_dispatch');
 const { decide, canonicalStage, PIPELINE_AUTHORS } = require('./issue_pipeline_v2_decide');
+const { launchAllowedByGoLabel, buildTickScopeEnv, prepareTickAction } = require('./lib/pipeline_v2_scope');
 const { loadOrgFields, parseIssueFields } = require('./issue_pipeline_v2_fields');
 const {
   deliveryMethod,
@@ -477,7 +478,7 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
   // first startable agent. Each in-scope assignment this tick advances the ring.
   let roundRobinAfter = await lastAssignedAgent({ entries, commentsOf, config });
   const roundRobinOrder = startableIds(config);
-  const scopeLabel = io.scopeLabel !== undefined ? io.scopeLabel : process.env.ISSUE_PIPELINE_V2_LABEL || '';
+  const { scopeEnv } = buildTickScopeEnv(io);
   const now = Date.now();
   const actions = [];
   const errors = [];
@@ -492,7 +493,9 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
     if (only && entry.number !== only) {
       continue;
     }
-    const inScope = !scopeLabel || (entry.labels || []).includes(scopeLabel);
+    const issueLabels = entry.labels || [];
+    let dryRun = false;
+    let writesLive = false;
     try {
       const facts = {
         ...buildBaseFacts({
@@ -533,6 +536,7 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
         facts.followUp = { depth: await followUpDepth({ body: entry.issue.body, getIssue }), parent: parseFollowUp(entry.issue.body) };
       }
       const action = decide(facts, config);
+      ({ dryRun, writesLive } = prepareTickAction({ action, labels: issueLabels, env: scopeEnv, live }));
       summary.decisions += 1;
       if (action.row === 'blocked-by' || action.row === 'blocked-by.read-failed') {
         console.log(
@@ -545,7 +549,7 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
           }),
         );
       }
-      if (inScope && action.agent) {
+      if (launchAllowedByGoLabel({ labels: issueLabels, env: scopeEnv }) && action.agent) {
         roundRobinAfter = action.agent;
       }
       actions.push({ issue: entry.number, stage: entry.parsed.stage || 'Backlog', action });
@@ -567,7 +571,13 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
         boardErrors.set(action.reason, [...known, entry.number]);
       }
       console.log(
-        JSON.stringify({ event: 'pipeline_v2_action', mode: runMode, writes: live && inScope, issue: entry.number, action: action.closeout ? { ...action, closeout: { pr: action.closeout.pr, mergeSha: action.closeout.mergeSha } } : action }),
+        JSON.stringify({
+          event: 'pipeline_v2_action',
+          mode: runMode,
+          writes: writesLive,
+          issue: entry.number,
+          action: action.closeout ? { ...action, closeout: { pr: action.closeout.pr, mergeSha: action.closeout.mergeSha } } : action,
+        }),
       );
       const result = await (io.applyAction || applyAction)({
         action,
@@ -581,8 +591,7 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
           parsed: entry.parsed,
           assignees: (entry.issue.assignees || []).map((a) => a.login),
           facts,
-          // With a scope label, only labelled issues are written to; the rest are still decided and logged.
-          dryRun: !live || !inScope,
+          dryRun,
           restFn: io.restFn,
           readCard: () => (io.fetchProjectV2Item || fetchProjectV2Item)({ itemId: entry.projectItemId, statusFieldId, projectsPat }),
           launchFn:
@@ -616,26 +625,26 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
         },
       });
       actions[actions.length - 1].applied = result.applied;
-      // The action line above is logged before it is applied, so say what actually happened. A
-      // dry-run (mode, identity or scope) wrote nothing: say `planned`, never `applied`.
       if (result.applied.length > 0) {
-        const event = live && inScope ? 'pipeline_v2_applied' : 'pipeline_v2_planned';
+        const event = writesLive ? 'pipeline_v2_applied' : 'pipeline_v2_planned';
         console.log(JSON.stringify({ event, issue: entry.number, [event === 'pipeline_v2_applied' ? 'applied' : 'planned']: result.applied }));
-        if (live && inScope) {
+        if (writesLive) {
           summary.confirmedEffects += result.applied.length;
         }
         if (result.applied.some((line) => line.startsWith('runner-queued:'))) {
           summary.deferrals += 1;
         }
       }
-      if (inScope && result.applied.some((entry) => entry.startsWith('launch:'))) {
-        wip += 1; // a started run takes a slot; a failed launch or an out-of-scope simulation does not
+      if (
+        launchAllowedByGoLabel({ labels: issueLabels, env: scopeEnv }) &&
+        result.applied.some((entry) => entry.startsWith('launch:'))
+      ) {
+        wip += 1;
       }
     } catch (error) {
-      if (logGraphqlSkip(error, entry.number, readFailures)) continue; // session: no decision, no write (#3109)
-      // One issue's failure must not stop the rest of the board; the run still ends red.
+      if (logGraphqlSkip(error, entry.number, readFailures)) continue;
       if (Array.isArray(error?.applied) && error.applied.length > 0) {
-        const event = live && inScope ? 'pipeline_v2_applied' : 'pipeline_v2_planned';
+        const event = writesLive ? 'pipeline_v2_applied' : 'pipeline_v2_planned';
         console.log(JSON.stringify({
           event,
           issue: entry.number,
