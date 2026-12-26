@@ -13,4 +13,14 @@ describe('01C golden harness manifest', () => {
     expect(manifest.baseline_commit).toMatch(/^[0-9a-f]{40}$/);
     expect(manifest.delta_prs).toEqual([3107, 3124, 3141, 3150]);
   });
+
+  it('links registry golden rules test and welfare companion artifacts', () => {
+    expect(manifest.baseline_commit).toBe('21997c56a23eced9bbcc241e904dd8bd8b185740');
+    expect(manifest.companion_artifacts).toEqual(
+      expect.arrayContaining([
+        'server/test/careIntelligence/fixtures/welfareSafeguardGoldenExpected.json',
+        'server/test/careIntelligence/intelligenceContextWelfareSafeguard.test.js',
+      ]),
+    );
+  });
 });
