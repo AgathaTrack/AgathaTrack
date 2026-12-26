@@ -3,7 +3,7 @@ title: UAT promotion contract
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-26
+last_updated: 2026-12-26
 tags: [uat, promotion, pipeline]
 ---
 # Promotion contract
@@ -73,10 +73,11 @@ step summary for alerting (`PROMOTION_WEBHOOK_URL` optional).
 
 After merge, **`pre-uat-e2e.yml`** runs full Playwright localhost shards on `origin/main`
 HEAD (async, non-blocking). **`promote-uat.yml`** chains via `workflow_run` when Pre-UAT
-is green at current HEAD (throttle skips stale runs).
+is green and tags the commit that run tested, even when `main` has moved on (AEC-D-019,
+[uat-deploy-tiers.md](../e2e/uat-deploy-tiers.md)).
 
 **Promote → deploy chain:** `promote-uat.yml` creates `uat-*` tags after Pre-UAT E2E green
-(auto `workflow_run` or manual `workflow_dispatch` with `commit_sha` + `pr_number`). GitHub does **not** fire `on: push: tags` workflows for tags created with the default `GITHUB_TOKEN`. **`deploy-uat.yml`** listens for `workflow_run` after **Promote UAT** completes and resolves the tag for the merge commit. Manual UAT deploy uses **Run workflow** on `main` with a `uat-*` tag whose commit is on `main` (tag-push trigger removed; see issue #1941).
+(auto `workflow_run` or manual `workflow_dispatch` with `commit_sha` + `pr_number`). GitHub does **not** fire `on: push: tags` workflows for tags created with the default `GITHUB_TOKEN`. **`deploy-uat.yml`** listens for `workflow_run` after **Promote UAT** completes and reads the tag from the promote run's `promotion-manifest-<tag>` artifact. Manual UAT deploy uses **Run workflow** on `main` with a `uat-*` tag whose commit is on `main` (tag-push trigger removed; see issue #1941).
 
 We rely on:
 
