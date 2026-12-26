@@ -42,6 +42,7 @@ const {
   respectMergedUnfinishedOwnerClear,
 } = require('./issue_pipeline_v2_holds');
 const { applyMergedUnfinishedSetBlocked } = require('./issue_pipeline_v2_merged_unfinished_apply');
+const { applyCloseoutUnauthorizedSetBlocked } = require('./issue_pipeline_v2_closeout_unauthorized_apply');
 const { STAGES } = require('./issue_pipeline_v2_decide');
 const { closedInDelivery, onDoneColumn } = require('./issue_pipeline_v2_closed_entries');
 
@@ -624,6 +625,17 @@ async function applyAction({ action: decided, ctx }) {
         }
         if (
           await applyMergedUnfinishedSetBlocked(ctx, action, {
+            request,
+            base,
+            buildWrites,
+            buildIssueFieldPatch,
+            comment,
+            applied,
+          })
+        ) {
+          mergedUnfinishedBlockedPatched = true;
+        } else if (
+          await applyCloseoutUnauthorizedSetBlocked(ctx, action, {
             request,
             base,
             buildWrites,
