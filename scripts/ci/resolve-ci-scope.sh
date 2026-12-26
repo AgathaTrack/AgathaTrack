@@ -82,19 +82,34 @@ else
   fi
 fi
 
-if [[ "$FORCE_FULL_INPUT" == "true" ]]; then
+ESCAPE_SOURCE=""
+escape_full() {
   CI_SCOPE_ESCAPE_FULL=true
+  ESCAPE_SOURCE="${ESCAPE_SOURCE:+$ESCAPE_SOURCE, }$1"
+}
+
+if [[ "$FORCE_FULL_INPUT" == "true" ]]; then
+  escape_full "force_full input"
 fi
 
-if [[ -n "${GITHUB_EVENT_PULL_REQUEST_NUMBER:-}" ]] && command -v gh >/dev/null 2>&1; then
-  if gh pr view "${GITHUB_EVENT_PULL_REQUEST_NUMBER}" --json labels --jq '.labels[].name' 2>/dev/null | grep -Fxq 'ci-full'; then
-    CI_SCOPE_ESCAPE_FULL=true
+# The label is read live, so re-running a PR's CI after adding it takes effect. An unreadable label
+# list runs the full stack: a silent reduced run would pass for the full-suite evidence the label asks for.
+if [[ -n "${GITHUB_EVENT_PULL_REQUEST_NUMBER:-}" ]]; then
+  if pr_labels="$(gh api "repos/${GITHUB_REPOSITORY:-}/pulls/${GITHUB_EVENT_PULL_REQUEST_NUMBER}" --jq '.labels[].name' 2>/dev/null)"; then
+    if grep -Fxq 'ci-full' <<<"$pr_labels"; then
+      escape_full "ci-full label"
+    fi
+  else
+    label_unknown="cannot read the labels of PR #${GITHUB_EVENT_PULL_REQUEST_NUMBER}"
+    ci_scope_mark_unknown "$label_unknown"
+    echo "::warning::CI scope fail-closed, running full stack: $(ci_scope_escape_text "$label_unknown")" >&2
   fi
 fi
 
-head_msg="$(git -C "$ROOT" log -1 --format=%s "$HEAD_SHA" 2>/dev/null || true)"
+# On pull_request events HEAD_SHA is GitHub's merge commit, so the token is read from the PR head commit.
+head_msg="$(git -C "$ROOT" log -1 --format=%s "${CI_SCOPE_PR_HEAD_SHA:-$HEAD_SHA}" 2>/dev/null || true)"
 if [[ "$head_msg" == *"[ci-full]"* ]]; then
-  CI_SCOPE_ESCAPE_FULL=true
+  escape_full "[ci-full] commit token"
 fi
 
 # Affected Playwright specs for PR E2E (bounded budget; server-only paths excluded so
@@ -176,7 +191,7 @@ if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
     echo "- **Affected E2E legs:** \`$e2e_matrix\`"
     echo "- **E2E deferred to Pre-UAT (budget/broad):** $e2e_deferred"
     if [[ "$CI_SCOPE_ESCAPE_FULL" == true ]]; then
-      echo "- **Escape:** ci-full (label or commit token)"
+      echo "- **Escape:** ${ESCAPE_SOURCE:-more than 400 changed paths}"
     fi
     if [[ "$CI_SCOPE_UNKNOWN" == true ]]; then
       echo "- **Fail-closed:** full stack forced — $(ci_scope_escape_text "$CI_SCOPE_UNKNOWN_REASON")"
