@@ -236,6 +236,7 @@ jobs:
           scripts/test/dispatch_pr_handler_relay.test.js
           scripts/check_secondary_review_config.test.js
           scripts/codex_review_adapter.test.js
+          scripts/codex_review_watchdog.test.js
           scripts/secondary_review_eval.test.js
           scripts/secondary_review_config.test.js
           scripts/lib/secondary_review_request_lib.test.js

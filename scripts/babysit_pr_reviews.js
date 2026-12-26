@@ -334,7 +334,7 @@ async function waitForReviews(flags, { recoveryDispatched = new Set(), recoverSe
 
 /**
  * Gate only, after the primary review is ready. Waits while the secondary (Codex) review is in progress, or while a
- * request this run dispatched has not started yet. Any other state returns at once (SECONDARY-CODE-REVIEW-R-009).
+ * request this run dispatched has not started yet. Any other state returns at once (SECONDARY-CODE-REVIEW-R-011).
  */
 async function waitForSecondaryGate(flags, pr, report, { dispatched }) {
   const intervalMs = parsePositiveInt(flags['interval-sec'] || 30, '--interval-sec') * 1000;

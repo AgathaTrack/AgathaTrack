@@ -36,7 +36,7 @@ Check PR status, comments, and latest CI and resolve any issues until the PR is 
 
 ## Second review
 
-The secondary reviewer (currently Codex) runs after the primary review. Policy: `docs/agent-efficiency/autonomous-pr-policy.md` §Automatic reviews and `docs/agent-efficiency/features/secondary-code-review.md` (R-009). `/babysit-plus` §7 and `/babysit-uat` use this same section.
+The secondary reviewer (currently Codex) runs after the primary review. Policy: `docs/agent-efficiency/autonomous-pr-policy.md` §Automatic reviews and `docs/agent-efficiency/features/secondary-code-review.md` (R-011). `/babysit-plus` §7 and `/babysit-uat` use this same section.
 
 1. **Primary review first.** Triage Copilot, make fixes, update docs, sync the base if needed, and get CI green on the head. Codex is never requested earlier: each later commit spends one of the three rounds per PR.
 2. **Run `gate`.** `node scripts/babysit_pr_reviews.js gate --pr <url>` requests the second review when it is due, then waits while it is in progress (up to 15 min; if this run requested it, the request must start within 3 min). It can take longer than a foreground command allows: run it in the background and wait for it to finish. Never `sleep` to wait for it.

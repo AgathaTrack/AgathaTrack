@@ -5,7 +5,7 @@
  *
  * `nextSecondaryWaitStep` is the pure keep-waiting decision. `waitForSecondaryReview` drives it with an
  * injected fetch, sleep and clock, so tests run without real waiting. `wait` and `collect` never use this.
- * SSOT: docs/agent-efficiency/features/secondary-code-review.md (SECONDARY-CODE-REVIEW-R-009).
+ * SSOT: docs/agent-efficiency/features/secondary-code-review.md (SECONDARY-CODE-REVIEW-R-011).
  */
 
 const { SECONDARY_PHASE } = require('./secondary_review_request_lib');

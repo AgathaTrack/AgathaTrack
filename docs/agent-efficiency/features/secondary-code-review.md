@@ -12,7 +12,7 @@ tags: [babysit, reviews]
 
 ## Summary / scope
 
-- **Owns:** Optional second automated review (Codex only) evaluated at `babysit_pr_reviews.js gate` before merge on Babysit+ family paths.
+- **Owns:** Optional second automated review (Codex only) evaluated at `babysit_pr_reviews.js gate` before merge on Babysit+ family paths, and the watchdog that requests a missing review and alerts the owner.
 - **Does not own:** Primary Copilot review policy, CI, issue stages, execute-plan v2 tick gate.
 - **Depends on:** `autonomous-pr-policy.md` §Automatic reviews, `pr-review-cost-efficiency.md` §Agent-authored PRs.
 
@@ -28,7 +28,9 @@ tags: [babysit, reviews]
 | SECONDARY-CODE-REVIEW-R-006 | Codex is the only secondary reviewer. No other review stands in for it. When Codex reports itself unavailable the gate stays closed (exit `4`; exit `5` during the cooldown), and Codex is asked again on the same head after `cooldownMinDefault` minutes without using a review round | Live |
 | SECONDARY-CODE-REVIEW-R-007 | On every route (merge gate, label, manual dispatch) Codex is requested only when CI is green on the head and the primary review is finished: no pending Copilot review, publication window elapsed, every review thread resolved. A Copilot request unanswered for 15 minutes counts as unavailable. A held request spends no round | Live |
 | SECONDARY-CODE-REVIEW-R-008 | At most three automated Codex requests per PR (`maxReviewRounds`), one per head | Live |
-| SECONDARY-CODE-REVIEW-R-009 | `gate` alone waits for the secondary review once the primary review is ready. While the phase is `in_progress` it polls, up to `reviewTimeoutMin` (15 min). A request this run dispatched must show `in_progress` within `startTimeoutMin` (3 min), or the wait ends with exit `4`. It stops at once on unresolved threads, a blocked phase, a moved head, a primary review pending again, or a read error. After completion it takes one settle poll so late inline threads are seen before exit `0`. A timeout exits `4`, never `0` or `3`. CI not green means nothing is dispatched, so `gate` returns `4` without waiting. `wait` and `collect` are unchanged | In delivery |
+| SECONDARY-CODE-REVIEW-R-009 | `codex-review-watchdog.yml` runs hourly on open, non-draft PRs to `main` opened by `pawpet-bot` or `pawpet-claude`. When R-007 holds, the last check finished at least 15 minutes ago and Codex was not asked for the head, it dispatches the request workflow. R-008 still limits the rounds | Live |
+| SECONDARY-CODE-REVIEW-R-010 | The watchdog posts one PR comment per head that mentions the owner, and fails its own run, when Codex has not answered 15 minutes after a request, its result is unusable, it is unavailable, the request is blocked or misconfigured, the rounds are spent on a ready head, or a dispatched request leaves no trace. A head already reported is not reported again | Live |
+| SECONDARY-CODE-REVIEW-R-011 | `gate` alone waits for the secondary review once the primary review is ready. While the phase is `in_progress` it polls, up to `reviewTimeoutMin` (15 min). A request this run dispatched must show `in_progress` within `startTimeoutMin` (3 min), or the wait ends with exit `4`. It stops at once on unresolved threads, a blocked phase, a moved head, a primary review pending again, or a read error. After completion it takes one settle poll so late inline threads are seen before exit `0`. A timeout exits `4`, never `0` or `3`. CI not green means nothing is dispatched, so `gate` returns `4` without waiting. `wait` and `collect` are unchanged | In delivery |
 
 ## Acceptance criteria
 
@@ -44,10 +46,14 @@ tags: [babysit, reviews]
 | Given green CI and a Copilot review pending, still publishing or with unresolved threads When the request actuator runs Then no Codex request is posted and no round is spent | SECONDARY-CODE-REVIEW-R-007 | test: scripts/lib/secondary_review_request_lib.test.js |
 | Given Copilot has not answered 15 minutes after its request When the request actuator runs Then Codex is requested | SECONDARY-CODE-REVIEW-R-007 | test: scripts/lib/secondary_review_request_lib.test.js |
 | Given two Codex rounds are spent When the head moves Then a third is requested, and a fourth is blocked | SECONDARY-CODE-REVIEW-R-008 | test: scripts/lib/secondary_review_request_lib.test.js |
-| Given the secondary phase is `in_progress` after the primary review is ready When `gate` runs Then it polls until the review completes (then one settle poll) or the timeout, and exits from the final snapshot | SECONDARY-CODE-REVIEW-R-009 | test: scripts/lib/babysit_secondary_wait.test.js |
-| Given `gate` dispatched the request and it has not started within `startTimeoutMin` When the wait ends Then exit `4` | SECONDARY-CODE-REVIEW-R-009 | test: scripts/lib/babysit_secondary_wait.test.js |
-| Given CI is not green so nothing is dispatched When `gate` runs Then it returns `4` at once, without waiting | SECONDARY-CODE-REVIEW-R-009 | test: scripts/lib/babysit_secondary_wait.test.js |
-| Given the head moves or threads appear during the wait When the wait ends Then a moved head never exits `0`, and new threads exit `2` | SECONDARY-CODE-REVIEW-R-009 | test: scripts/lib/babysit_secondary_wait.test.js |
+| Given a ready PR with no Codex request When the watchdog runs Then Codex is requested | SECONDARY-CODE-REVIEW-R-009 | test: scripts/codex_review_watchdog.test.js |
+| Given red CI, checks finished under 15 minutes ago, an unfinished primary review or a recent request When the watchdog runs Then nothing is requested or posted | SECONDARY-CODE-REVIEW-R-009 | test: scripts/codex_review_watchdog.test.js |
+| Given a request unanswered for 15 minutes, or blocked When the watchdog runs twice on the same head Then the owner is alerted once | SECONDARY-CODE-REVIEW-R-010 | test: scripts/codex_review_watchdog.test.js |
+| Given the watchdog dispatched a request When no state is recorded within 8 minutes and the PR is still ready Then the owner is alerted | SECONDARY-CODE-REVIEW-R-010 | test: scripts/codex_review_watchdog.test.js |
+| Given the secondary phase is `in_progress` after the primary review is ready When `gate` runs Then it polls until the review completes (then one settle poll) or the timeout, and exits from the final snapshot | SECONDARY-CODE-REVIEW-R-011 | test: scripts/lib/babysit_secondary_wait.test.js |
+| Given `gate` dispatched the request and it has not started within `startTimeoutMin` When the wait ends Then exit `4` | SECONDARY-CODE-REVIEW-R-011 | test: scripts/lib/babysit_secondary_wait.test.js |
+| Given CI is not green so nothing is dispatched When `gate` runs Then it returns `4` at once, without waiting | SECONDARY-CODE-REVIEW-R-011 | test: scripts/lib/babysit_secondary_wait.test.js |
+| Given the head moves or threads appear during the wait When the wait ends Then a moved head never exits `0`, and new threads exit `2` | SECONDARY-CODE-REVIEW-R-011 | test: scripts/lib/babysit_secondary_wait.test.js |
 
 ## Decision log
 
@@ -83,7 +89,8 @@ D-012–D-014 record the disabled release. D-018 records rollout safeguards (#31
 | SECONDARY-CODE-REVIEW-D-024 | Owner decision 2026-12-26: `maxReviewRounds` goes from 2 to 3 (first review, review of the fixes, one spare). #3176 and #3189 each needed a waiver for one small commit after round 2. Replaces the two-request cap approved in #3142 | Live |
 | SECONDARY-CODE-REVIEW-D-025 | Agents finish docs, fixes and the base sync before the first `gate` run or label, because any later commit makes the Codex review stale | Live |
 | SECONDARY-CODE-REVIEW-D-026 | Claude fallback removed (owner request, 2026-12-26): no PR needs a reviewer other than Copilot and Codex. Supersedes D-009, D-015, D-016 and D-017. Codex unavailability is retried after the cooldown; the waiver workflow (R-005) stays as the optional escape | Live |
-| SECONDARY-CODE-REVIEW-D-027 | `gate` waits for the in-progress second review instead of returning `4` as soon as it dispatches the request. Codex usually answers in 1–3 minutes, so the delay was in the babysit flow, not in Codex. The existing `startTimeoutMin` and `reviewTimeoutMin` in `secondary_review_config.js` (which no code read before) now bound the wait. Codex stays the only second reviewer; the wait is not a required GitHub check | In delivery |
+| SECONDARY-CODE-REVIEW-D-027 | Owner decision 2026-12-26: a scheduled watchdog requests and alerts, because the two existing triggers (`gate` run, label added by an agent) both need an agent to act and #3212 waited unnoticed. Integration-branch PRs stay out, as in `main-only`. It runs with the workflow token only; the owner token stays in the request workflow. Scheduled runs can start late, so an alert can take more than an hour | Live |
+| SECONDARY-CODE-REVIEW-D-028 | `gate` waits for the in-progress second review instead of returning `4` as soon as it dispatches the request. Codex usually answers in 1–3 minutes, so the delay was in the babysit flow, not in Codex. The existing `startTimeoutMin` and `reviewTimeoutMin` in `secondary_review_config.js` (which no code read before) now bound the wait. Codex stays the only second reviewer; the wait is not a required GitHub check | In delivery |
 
 ## Evidence
 
