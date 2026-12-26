@@ -25,7 +25,8 @@ import {
   validateManagementContext,
   validateReferenceAuthority,
 } from '../careIntelligence/provenance.js';
-import { reconcilePetIntelligenceEligibility } from '../careIntelligence/reconcileEligibility.js';
+import { reconcilePetIntelligenceEligibilityLocked } from '../careIntelligence/reconcileEligibility.js';
+import { acquirePetIntelligenceAdvisoryLock } from '../careIntelligence/petIntelligenceLock.js';
 import { petRowToMap, userInOrg } from './petPresentation.js';
 import { applyPetWeightFromPayload, rejectInvalidPetWeight } from './petWeightWriteHelpers.js';
 import {
@@ -128,6 +129,7 @@ export async function createPet(pool, userId, body, req) {
   // existing pet must keep its stored vet link when vetId is omitted, as update does.
   const vetProvided = bodyHas(body, 'vetId') || bodyHas(body, 'vet_id');
   const syncedPet = await withTransaction(pool, async (db) => {
+    await acquirePetIntelligenceAdvisoryLock(db, id);
     const result = await db.query(
       `INSERT INTO pets (id, user_id, name, species, breed, age, date_of_birth, weight, gender,
         bio, insurance, neutered_date, neuter_dismissed, chip_id, chip_dismissed,
@@ -170,9 +172,9 @@ export async function createPet(pool, userId, body, req) {
       body,
       req,
     });
-    const refreshed = await db.query('SELECT * FROM pets WHERE id = $1', [pet.id]);
+    const refreshed = await db.query('SELECT * FROM pets WHERE id = $1 FOR UPDATE', [pet.id]);
     const savedPet = refreshed.rows[0] || pet;
-    await reconcilePetIntelligenceEligibility(db, savedPet);
+    await reconcilePetIntelligenceEligibilityLocked(db, savedPet);
     return { pet: savedPet };
   });
   if (syncedPet.conflict) {
@@ -290,6 +292,7 @@ export async function updatePet(pool, userId, petId, body, req) {
     neuter_status_updated_at,
   } = normalised.patch;
   const syncedPet = await withTransaction(pool, async (db) => {
+    await acquirePetIntelligenceAdvisoryLock(db, petId);
     const result = await db.query(
       `UPDATE pets SET name=$1, species=$2, breed=$3, age=$4, date_of_birth=$5, gender=$6,
         bio=$7, insurance=$8, neutered_date=$9, neuter_dismissed=$10, chip_id=$11, chip_dismissed=$12,
@@ -321,9 +324,9 @@ export async function updatePet(pool, userId, petId, body, req) {
       body,
       req,
     });
-    const refreshed = await db.query('SELECT * FROM pets WHERE id = $1', [petId]);
+    const refreshed = await db.query('SELECT * FROM pets WHERE id = $1 FOR UPDATE', [petId]);
     const savedPet = refreshed.rows[0] || pet;
-    await reconcilePetIntelligenceEligibility(db, savedPet);
+    await reconcilePetIntelligenceEligibilityLocked(db, savedPet);
     return savedPet;
   });
   if (!syncedPet) {

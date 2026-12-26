@@ -21,6 +21,17 @@ import {
   generalInboxIncludesSuggestionSql,
 } from '../lib/notifications/suggestionInboxAccess.js';
 import { reconcileIneligibleIntelligenceForUserInbox } from '../lib/careIntelligence/reconcileEligibility.js';
+
+function intelligenceInboxErrorResponse(err, res) {
+  if (err?.code === 'INTELLIGENCE_LOCK_TIMEOUT') {
+    res.status(503).json({
+      error: 'Care intelligence temporarily unavailable',
+      code: 'intelligence_unavailable',
+    });
+    return true;
+  }
+  return false;
+}
 import {
   getNotificationPreferences,
   patchNotificationPreferences,
@@ -93,6 +104,7 @@ export default function notificationsRoutes(pool) {
       const enriched = await enrichNotificationsWithOccurrenceId(pool, result.rows);
       res.json(enriched.map(notificationToMap));
     } catch (err) {
+      if (intelligenceInboxErrorResponse(err, res)) return;
       res.status(500).json({ error: publicError(err) });
     }
   });
@@ -120,6 +132,7 @@ export default function notificationsRoutes(pool) {
       const enriched = await enrichNotificationsWithOccurrenceId(pool, result.rows);
       res.json(enriched.map(notificationToMap));
     } catch (err) {
+      if (intelligenceInboxErrorResponse(err, res)) return;
       res.status(500).json({ error: publicError(err) });
     }
   });
@@ -151,6 +164,7 @@ export default function notificationsRoutes(pool) {
       );
       res.json({ unread_count: parseInt(result.rows[0].count, 10) });
     } catch (err) {
+      if (intelligenceInboxErrorResponse(err, res)) return;
       res.status(500).json({ error: publicError(err) });
     }
   });

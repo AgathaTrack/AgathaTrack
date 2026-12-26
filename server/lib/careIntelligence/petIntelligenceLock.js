@@ -56,18 +56,45 @@ export function petIntelligenceAdvisoryKey(petId) {
  * @param {(client: import('pg').PoolClient, pet: Record<string, unknown>) => Promise<T>} fn
  * @returns {Promise<{ pet: Record<string, unknown> | null, result: T | null }>}
  */
-export async function withPetIntelligenceWriter(db, petId, fn) {
-  return withTransaction(db, (client) => runLockedPetWriter(client, petId, fn));
+/**
+ * @param {{ lockTimeoutMs?: number }} [opts] when set, uses pg_try_advisory_xact_lock; failure throws
+ */
+export async function withPetIntelligenceWriter(db, petId, fn, opts = {}) {
+  return withTransaction(db, (client) => runLockedPetWriter(client, petId, fn, opts));
 }
 
-async function runLockedPetWriter(client, petId, fn) {
-  await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [petIntelligenceAdvisoryKey(petId)]);
+async function runLockedPetWriter(client, petId, fn, opts = {}) {
+  const key = petIntelligenceAdvisoryKey(petId);
+  const timeoutMs = opts.lockTimeoutMs;
+  if (timeoutMs != null && Number.isFinite(timeoutMs) && timeoutMs > 0) {
+    await client.query(`SET LOCAL lock_timeout = '${Math.floor(timeoutMs)}ms'`);
+    const acquired = await client.query(
+      'SELECT pg_try_advisory_xact_lock(hashtext($1)) AS acquired',
+      [key],
+    );
+    if (!acquired.rows[0]?.acquired) {
+      const err = new Error('pet_intelligence_lock_timeout');
+      err.code = 'INTELLIGENCE_LOCK_TIMEOUT';
+      throw err;
+    }
+  } else {
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [key]);
+  }
   const pet = await lockPetRowForIntelligence(client, petId);
   if (!pet) {
     return { pet: null, result: null };
   }
   const result = await fn(client, pet);
   return { pet, result };
+}
+
+/**
+ * Advisory lock only — for pet create before the row exists (FR-01 order).
+ * @param {import('pg').PoolClient} db
+ * @param {string} petId
+ */
+export async function acquirePetIntelligenceAdvisoryLock(db, petId) {
+  await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', [petIntelligenceAdvisoryKey(petId)]);
 }
 
 /** Enforced allow-list of failure codes. Never free text, never payloads. */

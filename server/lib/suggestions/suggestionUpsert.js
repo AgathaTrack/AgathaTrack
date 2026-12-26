@@ -1,5 +1,6 @@
 import { v4 as uuidv4 } from 'uuid';
 
+import { withPetIntelligenceWriter } from '../careIntelligence/petIntelligenceLock.js';
 import {
   NOTIFICATION_KIND_SUGGESTION,
   NOTIFICATION_PRIORITY_NORMAL,
@@ -108,21 +109,81 @@ export async function completeSuggestionsForDedupeKeys(pool, dedupeKeys) {
   );
 }
 
-export async function expireStaleSuggestions(pool, now = new Date()) {
+function expirySuppressUntil(now) {
   const suppressUntil = new Date(now);
   suppressUntil.setUTCDate(
     suppressUntil.getUTCDate() + SUGGESTION_EXPIRY_QUIET_WINDOW_DAYS,
   );
+  return suppressUntil;
+}
+
+/**
+ * Expire stale suggestion rows for one pet inside an active writer transaction.
+ * @param {import('pg').PoolClient} db
+ */
+export async function expireStaleSuggestionsForPet(db, petId, now = new Date()) {
+  const suppressUntil = expirySuppressUntil(now);
+  await db.query(
+    `UPDATE notifications
+     SET suggestion_state = 'expired',
+         archived_at = NOW(),
+         suggestion_expires_at = $4
+     WHERE kind = $1
+       AND pet_id = $2
+       AND archived_at IS NULL
+       AND suggestion_state IN ('new', 'seen')
+       AND suggestion_expires_at IS NOT NULL
+       AND suggestion_expires_at < $3`,
+    [NOTIFICATION_KIND_SUGGESTION, petId, now, suppressUntil],
+  );
+}
+
+/**
+ * Legacy or account-level rows with no pet scope (explicit null pet_id only).
+ * @param {import('pg').Pool | import('pg').PoolClient} pool
+ */
+export async function expireStaleSuggestionsWithoutPet(pool, now = new Date()) {
+  const suppressUntil = expirySuppressUntil(now);
   await pool.query(
     `UPDATE notifications
      SET suggestion_state = 'expired',
          archived_at = NOW(),
          suggestion_expires_at = $3
      WHERE kind = $1
+       AND pet_id IS NULL
        AND archived_at IS NULL
        AND suggestion_state IN ('new', 'seen')
        AND suggestion_expires_at IS NOT NULL
        AND suggestion_expires_at < $2`,
     [NOTIFICATION_KIND_SUGGESTION, now, suppressUntil],
   );
+}
+
+/**
+ * Global expiry: each pet with stale rows under `ci:<pet>`, then explicit null-pet rows.
+ * @param {import('pg').Pool} pool
+ */
+export async function runSuggestionExpirySweep(pool, now = new Date()) {
+  const petRows = await pool.query(
+    `SELECT DISTINCT pet_id
+     FROM notifications
+     WHERE kind = $1
+       AND pet_id IS NOT NULL
+       AND archived_at IS NULL
+       AND suggestion_state IN ('new', 'seen')
+       AND suggestion_expires_at IS NOT NULL
+       AND suggestion_expires_at < $2`,
+    [NOTIFICATION_KIND_SUGGESTION, now],
+  );
+  for (const { pet_id: petId } of petRows.rows) {
+    await withPetIntelligenceWriter(pool, petId, async (db) => {
+      await expireStaleSuggestionsForPet(db, petId, now);
+    });
+  }
+  await expireStaleSuggestionsWithoutPet(pool, now);
+}
+
+/** @deprecated Prefer {@link runSuggestionExpirySweep}. */
+export async function expireStaleSuggestions(pool, now = new Date()) {
+  await runSuggestionExpirySweep(pool, now);
 }

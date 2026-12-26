@@ -56,6 +56,20 @@ describe('withPetIntelligenceWriter', () => {
     expect(log.some((e) => e.sql?.includes('pg_advisory_xact_lock'))).toBe(true);
   });
 
+  it('throws INTELLIGENCE_LOCK_TIMEOUT when try-advisory lock cannot be acquired in time', async () => {
+    const client = {
+      query: async (sql) => {
+        if (sql.includes('pg_try_advisory_xact_lock')) return { rows: [{ acquired: false }] };
+        return { rows: [], command: sql.trim().split(' ')[0] };
+      },
+      release: () => {},
+    };
+    const pool = { connect: async () => client, totalCount: 1 };
+    await expect(
+      withPetIntelligenceWriter(pool, uuidv4(), async () => 'ok', { lockTimeoutMs: 5 }),
+    ).rejects.toMatchObject({ code: 'INTELLIGENCE_LOCK_TIMEOUT' });
+  });
+
   it('returns null pet and skips fn when the pet is missing', async () => {
     const log = [];
     const client = fakeClient(log, { petRow: null });

@@ -6,6 +6,10 @@ import { v4 as uuidv4 } from 'uuid';
 
 import { createDbPool } from './helpers/careHarness.js';
 import {
+  applyIntelligenceEvaluationsDown,
+  applyIntelligenceEvaluationsMigration,
+} from './helpers/intelligenceEvaluationsSql.js';
+import {
   recordEvaluationFailure,
   recordEvaluationSuccess,
   withPetIntelligenceWriter,
@@ -28,9 +32,32 @@ describe('intelligence_evaluations (real PG, 01C)', () => {
   });
 
   afterAll(async () => {
+    await applyIntelligenceEvaluationsMigration(pool).catch(() => {});
     await pool.query('DELETE FROM pets WHERE id = $1', [petId]);
     await pool.query('DELETE FROM users WHERE id = $1', [userId]);
     await pool.end();
+  });
+
+  it('migration 109 applies up, down, and up again', async () => {
+    await applyIntelligenceEvaluationsDown(pool).catch(() => {});
+    await applyIntelligenceEvaluationsMigration(pool);
+    const up = await pool.query(
+      `SELECT 1 FROM information_schema.tables
+       WHERE table_schema = 'public' AND table_name = 'intelligence_evaluations'`,
+    );
+    expect(up.rows).toHaveLength(1);
+    await applyIntelligenceEvaluationsDown(pool);
+    const down = await pool.query(
+      `SELECT 1 FROM information_schema.tables
+       WHERE table_schema = 'public' AND table_name = 'intelligence_evaluations'`,
+    );
+    expect(down.rows).toHaveLength(0);
+    await applyIntelligenceEvaluationsMigration(pool);
+    const again = await pool.query(
+      `SELECT 1 FROM information_schema.tables
+       WHERE table_schema = 'public' AND table_name = 'intelligence_evaluations'`,
+    );
+    expect(again.rows).toHaveLength(1);
   });
 
   it('concurrent writers on one pet keep exactly one row per (pet, family) and never deadlock', async () => {
