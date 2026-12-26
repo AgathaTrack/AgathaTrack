@@ -94,7 +94,6 @@ function matrixDbWithCareItems(entry) {
 
 function rhythmCandidatesForEntry(entry, careItems = entry.careItems || []) {
   const clock = new Date(entry.clock);
-  const withCare = { ...entry, careItems };
   return evaluateCareRecommendationCandidates({
     pet: entry.pet,
     healthEntries: careItems,
