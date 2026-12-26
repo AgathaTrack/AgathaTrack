@@ -58,7 +58,8 @@ rule (PIPE-V2-D-TICK-001). The planned tick changes are in
 | Stage | Condition | Result |
 |-------|-----------|--------|
 | To do | spec requested from the next tier-a agent in the round robin (`cursor-a`, `claude-a`; tier b waits for the challenge tier); the agent drafts the sections and the Definition of Ready passes (a signed `spec up` verdict on the body; reactions are not votes) | → In analysis |
-| To do | no spec result after every agent timed out once (30 min each) | stays, `Blocked=stalled` |
+| To do | no spec result after every eligible agent had a run that started and gave no spec result (30 min each when the run started) | stays, `Blocked=stalled` |
+| To do | repeated spec doorbell launch failures after backoff is exhausted | stays, `Blocked=launch-failed` (PIPE-V2-D-REV6-003) |
 | In analysis | one verified green on the current body hash from a pool identity, from a run other than the one that wrote the hash (PIPE-V2-D-REV3-003, live with REV3-012). Reviewers use **Blocking** / **Nits** comment buckets; **`review up` when Blocking is empty** even if Nits remain (PIPE-V2-D-REV5-001) | → Ready |
 | In analysis | `review down` without a body edit on the current hash | the next review round starts on the same hash (PIPE-V2-D-REV6-001) |
 | In analysis | seven review rounds (R2 to R4, then C1 to C4) without convergence | stays, `Blocked=no-convergence` |
@@ -118,7 +119,7 @@ rule (PIPE-V2-D-TICK-001). The planned tick changes are in
 - **Infrastructure faults do not use a budget.** An acceptance launch, a scope relaunch or a resume that fails to start
   is retried on `limits.launchBackoffMin` (5, 30, 120 min), then becomes `Blocked=launch-failed`. Only a run that
   started and produced nothing usable counts toward `aat.maxInconclusive` or the one resume. A doorbell that fails to
-  ring in **To do** still counts as that agent's attempt. In analysis uses PIPE-V2-D-REV6-002 instead.
+  ring before a run starts uses no attempt in **To do** or **In analysis** (PIPE-V2-D-REV6-002, REV6-003).
 - **No launchable agent is a board-level error.** Ready, In progress resume, acceptance and scope relaunch report
   `no launchable agent (<row>) for issues #…` once per run and end the run red; nothing is written on the issues.
 
@@ -190,7 +191,9 @@ Grammar and helpers: `scripts/issue_pipeline_v2_ship_lease.js`. The orchestrator
 
 **Provider agent id (#2905).** Successful Cursor launches record the provider agent id as optional `cursor_agent=<id>` on `v2:launch` (including doorbell, babysit, close-out), `v2:resume` and `v2:aat-launch` records. The `v2:aat-relaunch` marker is written before the handoff and its original comment is edited afterwards to add `run=` and `cursor_agent=`, so attempts are counted as before. `run=` and `agent=` keep their meaning; old records still parse. The engine pool id, run id and lease id are not the Cursor agent id.
 
-**Delivery handoff.** `issue_pipeline_v2_ship_status.js` reads the org fields, repo mode and scope, and engine-authored launch evidence. For an open, unheld live-v2 ship issue in **In progress** with a confirmed PR or light-plan delivery worker, the coordinator retires its own lease with the engine run ID and cancels its own watches. GitHub events and scheduled reconciliation provide the engine's next signal.
+**Agent pipeline field reads (bot token).** Cloud agent sessions on the default `GH_TOKEN` (`pawpet-bot`) do not call `GET /orgs/{org}/issue-fields` (404 without Projects scopes). `loadIssueWorkflowFacts` (`scripts/lib/github_issue_workflow_issue_facts.js`) and `parseIssueFieldsByName` (`scripts/issue_pipeline_v2_fields.js`) read `Stage`, `Blocked`, `Attempts`, and optional acceptance fields from each issue REST payload's `issue_field_values`, matched by `issue_field_name`. That path backs `issue_pipeline_v2_ship_status.js`, workflow close-out, and the delivery guard (`scripts/pipeline_delivery_guard.js`). Engine writes in GitHub Actions still load org field definitions with `loadOrgFields` and **`GH_PROJECTS_PAT`**. <!-- pragma: allowlist secret -->
+
+**Delivery handoff.** `issue_pipeline_v2_ship_status.js` uses those name-based reads plus repo mode, scope, and engine-authored launch evidence. For an open, unheld live-v2 ship issue in **In progress** with a confirmed PR or light-plan delivery worker, the coordinator retires its own lease with the engine run ID and cancels its own watches. GitHub events and scheduled reconciliation provide the engine's next signal. <!-- pragma: allowlist secret -->
 
 ### Launch and intent review
 
@@ -229,7 +232,7 @@ Grammar and helpers: `scripts/issue_pipeline_v2_ship_lease.js`. The orchestrator
 | `question` | human | To do | human reply (the agent re-checks and clears) |
 | `no-convergence` | human | In analysis | owner decision (comment or body edit) |
 | `decision` | human | any | owner answer |
-| `launch-failed` | engine | Ready, In progress (resume), In Main (acceptance launch, scope relaunch), In analysis (review doorbell) | the engine, when the stage rule no longer ends in a hold; or a human clear, which is a retry |
+| `launch-failed` | engine | Ready, In progress (resume), In Main (acceptance launch, scope relaunch), To do (spec doorbell), In analysis (review doorbell) | the engine, when the stage rule no longer ends in a hold; or a human clear, which is a retry |
 | `stalled` | engine | To do, In analysis, In progress, In Main | the engine, when the stage rule no longer ends in a hold; or a human clear, which is a retry |
 | `paused` | human (owner) | any | the owner sets and clears it |
 | `sensitive` | human (owner) | Ready (legacy risky preflight) | owner clears `Blocked`, fixes the body or adds `owner-approved-delivery` and retries; or runs delivery manually |

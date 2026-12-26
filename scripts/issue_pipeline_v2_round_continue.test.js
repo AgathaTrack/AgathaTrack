@@ -126,3 +126,13 @@ test('launches that keep failing: next agent at once, then the launch backoff, t
   assert.deepEqual([held.type, held.reason, held.row], ['set-blocked', 'launch-failed', 'analysis.launch-failed']);
   assert.equal(plan(four, T0 + 175 * MIN, { releasedAt: T0 + 174 * MIN }).plan.type, 'request-round');
 });
+
+test('In analysis: a retry whose launch is still pending is not read as failed again', () => {
+  const comments = [
+    request('h0', 'cursor-a', T0, ['claude-a'], T0 + 40 * MIN),
+    ...failedLaunch('cursor-a', T0 + 1000, 'ff01'),
+    ...startedLaunch('claude-a', T0 + 2 * MIN, 'ff02'),
+    comment(ENGINE[0], T0 + 40 * MIN, buildLaunchPendingV2({ agent: 'cursor-a', stage: STAGE, nonce: 'ff03' })),
+  ];
+  assert.equal(plan(comments, T0 + 41 * MIN).plan.reason, 'analysis.round-waiting');
+});

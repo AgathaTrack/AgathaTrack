@@ -450,3 +450,40 @@ test('finish-work --force without --reason is refused before any read', async ()
   assert.match(result.reason || result.message || JSON.stringify(result), /--force requires --reason/);
   assert.deepEqual(posted, []);
 });
+
+test('finish-work uses loadIssueWorkflowFacts (issue_field_values) without org issue-fields (name-based field reads)', async (t) => {
+  const issueNumber = 3000 + 137;
+  const R = '/repos/AgathaTrack/AgathaTrack';
+  const ORG_FIELDS = 'GET /orgs/AgathaTrack/issue-fields';
+  const fake = createFakeFetch({
+    [ORG_FIELDS]: { status: 404, body: { message: 'Not Found' } },
+    'GET /user': { body: { login: 'KanopeeKa' } },
+    [`GET ${R}/issues/${issueNumber}`]: {
+      body: {
+        state: 'open',
+        body: 'Method: PR',
+        labels: [{ name: 'busy' }],
+        assignees: [],
+        issue_field_values: [
+          { issue_field_name: 'Stage', single_select_option: { name: 'In progress' } },
+          { issue_field_name: 'Blocked', single_select_option: { name: 'paused' } },
+          { issue_field_name: 'Attempts', value: 0 },
+        ],
+      },
+    },
+  });
+  // `loadOrgFields` does its own requests, so the global fetch must be replaced too, not only the client's.
+  t.mock.method(globalThis, 'fetch', fake);
+  const client = createGitHubClient({ repo: 'AgathaTrack/AgathaTrack', token: 't', fetchImpl: fake });
+  const result = await finishWork({
+    issueNumber,
+    prNumber: 9,
+    client,
+    listComments: async () => [],
+  });
+  assert.equal(result.refused, true);
+  assert.match(result.message || '', /human hold Blocked=paused/);
+  assert.equal(fake.calls.some((call) => call.key === ORG_FIELDS), false);
+  assert.equal(fake.calls.some((call) => call.key === `GET ${R}/issues/${issueNumber}`), true);
+});
+

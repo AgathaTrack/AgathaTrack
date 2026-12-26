@@ -98,9 +98,11 @@ function planRounds({
 
   const launches = [];
   const launchFailures = [];
+  const openLaunches = [];
   for (const life of resolveDoorbellLifecycles({ comments, engineLogins }).values()) {
     if (life.stage !== 'In analysis') continue;
     if (life.state === 'failed') launchFailures.push({ agentId: idOf(life.agent), at: life.failed.at });
+    if (life.state === 'pending' || life.state === 'deferred') openLaunches.push({ agentId: idOf(life.agent), at: life.pending.at });
     if (life.state !== 'confirmed') continue;
     launches.push({ agentId: idOf(life.agent), nonce: null, at: life.startedAt });
   }
@@ -113,7 +115,7 @@ function planRounds({
   // The same recency the live action uses: the board's round-robin cursor (PIPE-V2-D-SOAK-006).
   const lastUsed = cursorLastUsed(roundRobinOrder || startableIds(config), roundRobinAfter);
 
-  const rounds = deriveRoundRecords({ spec, requests: requestsIn, verdicts, launches, launchFailures, releasedAt });
+  const rounds = deriveRoundRecords({ spec, requests: requestsIn, verdicts, launches, launchFailures, openLaunches, releasedAt });
   const enteredAt =
     requests.length > 0 ? Date.parse(requests[0].comment.created_at) : 0;
   const bodyProvenance = deriveBodyProvenance({
