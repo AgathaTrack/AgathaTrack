@@ -6,7 +6,7 @@
  * `decide()` and logs the action. Writes happen only in `on` mode with a token that is the configured engine identity.
  */
 
-const { listProjectIssues, rest, parseRepo } = require('../.github/scripts/github-project-lib');
+const { fetchProjectV2Item, listProjectIssues, rest, parseRepo } = require('../.github/scripts/github-project-lib');
 const { resolvePipelineMode } = require('./issue_pipeline_v2_mode');
 const { bodySha } = require('./issue_pipeline_v2_hash');
 const { randomNonceHex } = require('./issue_pipeline_v2_secrets');
@@ -584,6 +584,7 @@ async function tick({ owner, repo, token, projectsPat, projectId, statusFieldId,
           // With a scope label, only labelled issues are written to; the rest are still decided and logged.
           dryRun: !live || !inScope,
           restFn: io.restFn,
+          readCard: () => (io.fetchProjectV2Item || fetchProjectV2Item)({ itemId: entry.projectItemId, statusFieldId, projectsPat }),
           launchFn:
             io.launchFn ||
             (({ agent, method, stage, purpose = 'delivery', nonce, mergeSha, mergedPrNumbers, scopeRelaunchSha, relaunchReason, issueBody }) => {

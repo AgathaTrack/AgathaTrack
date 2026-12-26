@@ -1017,7 +1017,7 @@ test('every apply action case has a fixture, and each leaves the assignee equal 
   for (const [type, fixture] of Object.entries(FIXTURES)) {
     const { restFn } = recorder({ stage: fixture.stage, blocked: '', attempts: 0, issue: fixture.issue });
     const facts = { now: NOW_MS, stage: fixture.stage, ...fixture.facts };
-    const context = ctx({ restFn, launchFn, facts, fields: allStageFields, assignees: ['human', 'pawpet-bot'] });
+    const context = ctx({ restFn, launchFn, facts, fields: allStageFields, assignees: ['human', 'pawpet-bot'], readCard: async () => ({ status: 'In Main' }) });
     const result = await applyAction({ action: fixture.action, ctx: context });
     const expected = expectedHolder(projectFacts(facts, fixture.action, result.applied, NOW_MS), config);
     if (expected === undefined) continue;

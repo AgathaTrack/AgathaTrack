@@ -36,13 +36,14 @@ test('closing is left alone when it can be deliberate or is final', () => {
   assert.equal(decide({ ...base, stage: 'In Main', labels: ['manual-only'] }, config).reason, 'manual-only');
 });
 
-/** Apply a reopen against `current`, the issue as GitHub has it at write time. */
-async function applyReopen(current) {
+/** Apply a reopen against `current` and `card`, the issue and board card as GitHub has them at write time. */
+async function applyReopen(current, card = { status: 'Backlog' }) {
   const sent = [];
   const result = await applyAction({
     action: { type: 'reopen', stage: 'In Main' },
     ctx: {
       owner: 'o', repo: 'r', issueNumber: 2335, token: 'p', config, fields, parsed: {}, assignees: [], counters: {}, facts: {}, dryRun: false,
+      readCard: async () => card,
       restFn: async (method, path, token, body) => { sent.push({ method, path, body }); return method === 'GET' ? current : {}; },
     },
   });
@@ -61,6 +62,13 @@ test('reopen: PATCH state open, then the marker comment (so it happens once)', a
 test('reopen: nothing is written when the issue changed after the board read', async () => {
   for (const current of [closedIn('Done'), closedIn('In Main', { state: 'open' }), closedIn('In Main', { state_reason: 'not_planned' }), closedIn('In Main', { labels: [{ name: 'manual-only' }] })]) {
     const { result, writes } = await applyReopen(current);
+    assert.deepEqual([result.applied, writes], [[], []]);
+  }
+});
+
+test('reopen: nothing is written when the card moved to Done, or left the board, after the board read', async () => {
+  for (const card of [{ status: 'Done' }, null]) {
+    const { result, writes } = await applyReopen(closedIn('In Main'), card);
     assert.deepEqual([result.applied, writes], [[], []]);
   }
 });
@@ -147,25 +155,28 @@ test('runner: `on` without a valid engine identity ends red instead of stalling 
 /** Closed rows as `{ number: Status }`, their issues, and what the Stage search answers. */
 async function runClosed({ rows, issues, search }) {
   const searches = [];
+  const cards = [];
   const result = await run({
-    listProjectIssues: async () => Object.entries(rows).map(([n, status]) => ({ status, issue: ref(Number(n), 'CLOSED') })),
+    listProjectIssues: async () => Object.entries(rows).map(([n, status]) => ({ projectItemId: `item-${n}`, status, issue: ref(Number(n), 'CLOSED') })),
     getIssue: async (n) => ({ number: n, body: '', ...issues[n] }),
     listIssueComments: async () => [],
-    applyAction: async () => ({ applied: [], calls: [] }),
-    restFn: async (method, path) => { searches.push(new URL(path, 'https://api.github.com').searchParams); return search(); },
+    fetchProjectV2Item: async (args) => { cards.push(args); return null; },
+    applyAction: async ({ ctx }) => { await ctx.readCard(); return { applied: [], calls: [] }; },
+    restFn: async (method, path) => { searches.push(new URL(path, 'https://api.github.com').searchParams); return search(searches.length); },
   });
-  return { result, searches, byIssue: Object.fromEntries(result.actions.map((entry) => [entry.issue, entry.action.type])) };
+  return { result, searches, cards, byIssue: Object.fromEntries(result.actions.map((entry) => [entry.issue, entry.action.type])) };
 }
 const found = (...numbers) => () => ({ total_count: numbers.length, items: numbers.map((number) => ({ number })) });
 
 test('runner: an issue closed in a delivery Stage is reopened whatever its board Status', async () => {
-  const { searches, byIssue } = await runClosed({
+  const { searches, cards, byIssue } = await runClosed({
     rows: { 1: 'Backlog', 2: null, 3: 'Backlog', 4: 'Done' },
     issues: { 1: closedIn('In progress'), 2: closedIn('In UAT'), 3: closedIn('Done'), 4: closedIn('In progress') },
     search: found(1, 2, 3, 4, 99),
   });
   // 3: stale search index, its Stage is Done by now. 4: the card is on Done. 99: not on the board.
   assert.deepEqual(byIssue, { 1: 'reopen', 2: 'reopen' });
+  assert.deepEqual(cards.map((card) => [card.itemId, card.statusFieldId]), [['item-1', 'S'], ['item-2', 'S']], 'the write guard reads the right card');
   assert.equal(searches.length, 1);
   assert.equal(searches[0].get('q'), 'repo:AgathaTrack/AgathaTrack is:issue is:closed reason:completed field.stage:"In progress","In Main","In UAT"');
   assert.equal(searches[0].get('advanced_search'), 'true', 'without it the Stage qualifier matches nothing');
@@ -182,6 +193,22 @@ test('runner: a failed Stage search is reported and the Status columns still wor
     assert.equal(result.readFailures.length, 1);
     assert.match(result.readFailures[0].message, /closed-issue Stage search/);
   }
+});
+
+test('runner: the Stage search reads every page, and a partial answer is used and reported', async () => {
+  const others = Array.from({ length: 100 }, (_, i) => ({ number: 1000 + i }));
+  const issues = { 1: closedIn('In progress') };
+  const paged = await runClosed({ rows: { 1: 'Backlog' }, issues, search: (page) => ({ items: page === 1 ? others : [{ number: 1 }] }) });
+  assert.deepEqual(paged.searches.map((params) => params.get('page')), ['1', '2']);
+  assert.deepEqual([paged.byIssue, paged.result.readFailures], [{ 1: 'reopen' }, []]);
+
+  const incomplete = await runClosed({ rows: { 1: 'Backlog' }, issues, search: () => ({ incomplete_results: true, items: [{ number: 1 }] }) });
+  assert.deepEqual(incomplete.byIssue, { 1: 'reopen' });
+  assert.match(incomplete.result.readFailures[0].message, /incomplete/);
+
+  const capped = await runClosed({ rows: { 1: 'Backlog' }, issues, search: () => ({ items: others }) });
+  assert.equal(capped.searches.length, 10);
+  assert.match(capped.result.readFailures[0].message, /more than 999 matches/);
 });
 
 test('runner: no search when every closed card is on Done or a delivery column', async () => {
