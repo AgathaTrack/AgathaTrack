@@ -135,7 +135,7 @@ cd e2e && npm run test:ci-shard -- 3   # run one shard locally (stack must be ru
 ### UAT deploy flow
 
 1. Merge PR to `main` → **Pre-UAT E2E** (`pre-uat-e2e.yml`) runs full localhost Playwright on `origin/main` HEAD.
-2. On green E2E at HEAD → **`promote-uat.yml`** (`workflow_run`) creates `uat-YYMMDD-PR#` tag.
+2. On green E2E → **`promote-uat.yml`** (`workflow_run`) creates `uat-YYMMDD-PR#` tag on the tested commit, even if `main` has moved on.
 3. Tag triggers **`deploy-uat.yml`**; deploy job FTP-publishes frontend + backend (~5–15 min).
 4. HTTP post-deploy smoke only (`scripts/uat-post-deploy-smoke.sh`) — no live WAF smoke on deploy path.
 5. When `prod-ready` is green, **`deploy-prod.yml`** runs automatically (stub or live per `PROD_DEPLOY_ENABLED`).

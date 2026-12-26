@@ -7,6 +7,7 @@ import 'package:pet_profile_app/core/experience/app_experience.dart';
 import 'package:pet_profile_app/core/router/shell_return_navigation.dart';
 import 'package:pet_profile_app/core/utils/calendar_date_picker.dart';
 import 'package:pet_profile_app/core/widgets/app_logo_title.dart';
+import 'package:pet_profile_app/core/widgets/shell_plain_back_button.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 import 'package:pet_profile_app/core/widgets/form/app_form_discard_dialog.dart';
 import 'package:pet_profile_app/features/people/people.dart';
@@ -137,11 +138,7 @@ class _PetFormScreenState extends ConsumerState<PetFormScreen> {
               context,
             ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
           ),
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
-            tooltip: l.goBack,
-            onPressed: _handleBack,
-          ),
+          leading: ShellPlainBackButton(onPressed: _handleBack),
         ),
         body: PetFormScreenBody(
           formKey: _formKey,

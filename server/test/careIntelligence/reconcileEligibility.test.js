@@ -4,13 +4,16 @@ import {
   WITHDRAWN_INELIGIBLE_OUTCOME,
   WITHDRAWN_INELIGIBLE_STATUS,
 } from '../../lib/careIntelligence/eligibility.js';
-import { reconcilePetIntelligenceEligibility } from '../../lib/careIntelligence/reconcileEligibility.js';
+import {
+  petRequiresEligibilityReconciliation,
+  reconcilePetIntelligenceEligibilityLocked,
+} from '../../lib/careIntelligence/reconcileEligibility.js';
 
-describe('reconcilePetIntelligenceEligibility', () => {
+describe('reconcilePetIntelligenceEligibilityLocked', () => {
   it('withdraws pending rhythm, welfare, safeguards and archives inbox when memorialised', async () => {
     const petId = uuidv4();
     const updates = [];
-    const pool = {
+    const db = {
       query: async (sql, params) => {
         updates.push({ sql, params });
         if (sql.includes('DELETE FROM care_safeguards')) return { rows: [] };
@@ -18,7 +21,7 @@ describe('reconcilePetIntelligenceEligibility', () => {
         return { rows: [] };
       },
     };
-    await reconcilePetIntelligenceEligibility(pool, {
+    await reconcilePetIntelligenceEligibilityLocked(db, {
       id: petId,
       species: 'dog',
       passed_away: true,
@@ -32,13 +35,13 @@ describe('reconcilePetIntelligenceEligibility', () => {
   it('withdraws only cat/dog rules for rabbit species', async () => {
     const petId = uuidv4();
     const updates = [];
-    const pool = {
+    const db = {
       query: async (sql, params) => {
         updates.push({ sql });
         return { rows: [] };
       },
     };
-    await reconcilePetIntelligenceEligibility(pool, {
+    await reconcilePetIntelligenceEligibilityLocked(db, {
       id: petId,
       species: 'rabbit',
       passed_away: false,
@@ -51,5 +54,9 @@ describe('reconcilePetIntelligenceEligibility', () => {
         && u.params?.[2]?.includes('microchip'),
     );
     expect(microchipWithdraw).toBe(false);
+  });
+
+  it('petRequiresEligibilityReconciliation is true for memorialised pets', () => {
+    expect(petRequiresEligibilityReconciliation({ id: uuidv4(), passed_away: true })).toBe(true);
   });
 });

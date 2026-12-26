@@ -52,6 +52,8 @@ git checkout "$COMMIT"
 
 Or via GitHub UI: **Actions → Promote UAT → Run workflow** with `commit_sha` and `pr_number`.
 
+A manual run applies the same guard as the automatic chain (`scripts/ci/check-uat-promotable.sh`). It refuses, and creates no tag, when the commit is not on `origin/main` or sits behind an existing `uat-*` tag. The run then fails with `Manual promote refused`, so UAT never moves backwards (AEC-D-019).
+
 ### 4. Deploy
 
 `deploy-uat.yml` runs automatically via `workflow_run` after promote succeeds.

@@ -11,9 +11,10 @@ import {
 import { evaluateS1MissingRecurringCare, buildS1DedupeKey } from './s1MissingRecurringCare.js';
 import { evaluateS2WeightTrend } from './s2WeightTrend.js';
 import { canCreateNewSuggestion } from './suggestionRateLimits.js';
+import { mayWriteInboxProjections } from '../careIntelligence/projectionRolloutFlag.js';
 import {
   completeSuggestionsForDedupeKeys,
-  expireStaleSuggestions,
+  runSuggestionExpirySweep,
   upsertWave1Suggestion,
 } from './suggestionUpsert.js';
 import { MIN_SUGGESTION_CONFIDENCE, S1_CARE_FAMILY } from './suggestionConstants.js';
@@ -21,7 +22,7 @@ import { hasCurrentRecurringCare } from '../careIntelligence/careFamilyFacts.js'
 import { buildIntelligenceContext } from '../careIntelligence/intelligenceContext.js';
 import {
   reconcileMemorialisedIntelligenceBacklog,
-  reconcilePetIntelligenceEligibility,
+  reconcilePetIntelligenceEligibilityLocked,
 } from '../careIntelligence/reconcileEligibility.js';
 import { runWithLockedPet } from '../careIntelligence/petIntelligenceLock.js';
 import { ELIGIBILITY_RULE } from '../careIntelligence/eligibility.js';
@@ -58,7 +59,7 @@ async function loadEligiblePets(pool, {
  */
 export async function runSuggestionGeneration(pool, options = {}) {
   const now = options.now || new Date();
-  await expireStaleSuggestions(pool, now);
+  await runSuggestionExpirySweep(pool, now);
   await reconcileMemorialisedIntelligenceBacklog(pool);
 
   const batchSize = options.limit ?? 200;
@@ -84,7 +85,7 @@ export async function runSuggestionGeneration(pool, options = {}) {
         pool,
         pet.id,
         async (db, lockedPet) => {
-          await reconcilePetIntelligenceEligibility(db, lockedPet);
+          await reconcilePetIntelligenceEligibilityLocked(db, lockedPet);
           // Source reads run after ci:<pet> and the pet row lock, so a concurrent
           // care or weight write cannot be missed by this S1/S2 evaluation. One context
           // carries the facts for S1, S2 and completion, all judged at the job clock (R-035).
@@ -156,19 +157,20 @@ export async function runSuggestionGeneration(pool, options = {}) {
                   }
                 }
 
-                const { created } = await upsertWave1Suggestion(db, {
-                  userId,
-                  petId: lockedPet.id,
-                  petName: lockedPet.name,
-                  wireType: candidate.wireType,
-                  dedupeKey: candidate.dedupeKey,
-                  title: candidate.title,
-                  message: candidate.message,
-                  confidence: candidate.confidence,
-                  payload: candidate.payload,
-                });
-
-                if (created || isUpdate) upserted += 1;
+                if (mayWriteInboxProjections()) {
+                  const { created } = await upsertWave1Suggestion(db, {
+                    userId,
+                    petId: lockedPet.id,
+                    petName: lockedPet.name,
+                    wireType: candidate.wireType,
+                    dedupeKey: candidate.dedupeKey,
+                    title: candidate.title,
+                    message: candidate.message,
+                    confidence: candidate.confidence,
+                    payload: candidate.payload,
+                  });
+                  if (created || isUpdate) upserted += 1;
+                }
               }
             }
           }

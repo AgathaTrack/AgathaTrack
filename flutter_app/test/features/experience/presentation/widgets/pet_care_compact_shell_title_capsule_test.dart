@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:pet_profile_app/core/theme/app_color_tokens.dart';
+import 'package:pet_profile_app/core/widgets/shell_plain_back_button.dart';
 import 'package:pet_profile_app/features/experience/presentation/widgets/pet_care_compact_shell_title_capsule.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 
@@ -56,6 +58,67 @@ void main() {
     expect(find.byKey(const Key('experience_back_button')), findsOneWidget);
     await tester.tap(find.byKey(const Key('experience_back_button')));
     expect(backTaps, 1);
+  });
+
+  testWidgets('detail back is plain arrow with Back semantics', (tester) async {
+    await tester.pumpWidget(
+      _wrap(
+        const PetCareCompactShellTitleCapsule(
+          title: 'Care details',
+          isRoot: false,
+          onBackPressed: _noop,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final icon = tester.widget<Icon>(
+      find.descendant(
+        of: find.byKey(const Key('experience_back_button')),
+        matching: find.byType(Icon),
+      ),
+    );
+    expect(icon.size, ShellPlainBackButton.iconSize);
+    final iconButton = tester.widget<IconButton>(
+      find.byKey(const Key('experience_back_button')),
+    );
+    expect(
+      iconButton.style?.foregroundColor?.resolve({}),
+      AppColorTokens.heading,
+    );
+    expect(find.byTooltip('Back'), findsOneWidget);
+  });
+
+  testWidgets('detail title aligns horizontally with root title', (
+    tester,
+  ) async {
+    final rootKey = GlobalKey();
+    final detailKey = GlobalKey();
+    await tester.pumpWidget(
+      _wrap(
+        Column(
+          children: [
+            PetCareCompactShellTitleCapsule(
+              key: rootKey,
+              title: 'Care',
+              isRoot: true,
+              onBackPressed: _noop,
+            ),
+            PetCareCompactShellTitleCapsule(
+              key: detailKey,
+              title: 'Care details',
+              isRoot: false,
+              onBackPressed: _noop,
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final rootTitleDx = tester.getTopLeft(find.text('Care')).dx;
+    final detailTitleDx = tester.getTopLeft(find.text('Care details')).dx;
+    expect(detailTitleDx, rootTitleDx);
   });
 }
 

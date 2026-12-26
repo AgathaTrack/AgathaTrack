@@ -3,7 +3,7 @@ title: UAT deploy tiers
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-10-28
+last_updated: 2026-12-26
 tags: [e2e, uat, deploy]
 ---
 # UAT deploy tiers
@@ -20,7 +20,7 @@ Single source of truth for the UAT release pipeline (CI-driven, Jul 2026).
 flowchart TD
   PR["PR CI (@smoke-ci + unit tests)"] --> MERGE[merge to main]
   MERGE --> PRE["pre-uat-e2e.yml — 9-shard localhost E2E"]
-  PRE -->|green + HEAD match| PROMOTE[promote-uat.yml — uat-* tag]
+  PRE -->|green| PROMOTE[promote-uat.yml — uat-* tag on the tested commit]
   PROMOTE --> DEPLOY["deploy-uat.yml — deploy + HTTP smoke"]
   DEPLOY --> READY[prod-ready]
   READY --> AAT["AAT prod gate (#2424, AAT_GATE)"]
@@ -37,9 +37,9 @@ flowchart TD
 | **2 — UAT deploy** | `deploy-uat.yml` (HTTP smoke) | — | Yes (`prod-ready`) |
 | **3 — Live UAT** | `uat-live-e2e.yml` (in-host SSH loopback smoke) | **No** (advisory) | No |
 
-**Throttle:** only the **latest green E2E at `origin/main` HEAD** promotes. If `main` advances during a run, that run skips promote; the queued run for the newer HEAD is authoritative.
+**Promotion rule (AEC-D-019):** every green Pre-UAT run promotes the exact commit it tested, even when `main` has moved on since. Two guards in `scripts/ci/check-uat-promotable.sh`: the commit must be on `main`, and no `uat-*` tag may sit on a later commit. So UAT only moves forward.
 
-**Ops replay:** `workflow_dispatch` on `pre-uat-e2e.yml` or `promote-uat.yml` — see [uat-promote-manual.md](./uat-promote-manual.md).
+**Ops replay:** `workflow_dispatch` on `pre-uat-e2e.yml` or `promote-uat.yml` — see [uat-promote-manual.md](./uat-promote-manual.md). A manual promote runs the same two guards as the automatic chain, so a replay of an older commit is refused.
 
 ---
 
@@ -49,15 +49,17 @@ flowchart TD
 
 **Decision (2026-12-15, AEC-D-017):** Queue and coalesce instead of cancel, so a merge burst still ends with a completed green run on the latest head. This supersedes the cancel part of AEC-D-002. Runner minutes stay about the same: runs were already back to back, and a cancelled run only ends early. The cost is at most one completed run for a head that went stale during its run.
 
-**Superseded run:** if `main` moves while a run is in progress, its gate step writes a `superseded` row and fails. It is not promoted. Promote UAT blocks any green run whose head is no longer `origin/main` (`stale_pre_uat_head`). The gate stays red on purpose: a green run would trigger Promote UAT, and CI full audit counts every promote success.
+**`main` moves during a run:** the run still ends green and its commit is promoted; the pending run then covers the newer merges. UAT can trail `main` by the merges that landed during a run.
+
+**Decision (2026-12-26, AEC-D-019):** the earlier rule promoted only a commit still at `origin/main` HEAD, so one merge per run (15–30 min) was enough to hold UAT back: 12 of the 64 completed runs since 2026-12-15 passed every test and were discarded. Test coverage is unchanged, because the tested commit is the one deployed. The cost is more UAT deploys, and so more production promotions, since each green `Prod ready` dispatches `deploy-prod.yml` (still behind the AAT gate).
 
 **Covered PRs:** the tag names only the PR on the tested commit. `promotion-manifest.json` also lists `covered_pr_numbers` for the PRs merged since the previous green Pre-UAT head (`window_base_sha`). It is approximate: it counts from the last green Pre-UAT run, not the last promoted tag.
 
-**Cancel vs promote:** A superseded run does not promote UAT. Promotion still requires a **completed green** run whose `test_sha` equals `origin/main` at gate time (see **Throttle** above).
+**Hand-off of the tested commit:** the gate uploads an artifact named `pre-uat-tested-<sha>`, and Promote UAT reads the commit from it. Deploy UAT reads the tag from the promote run's `promotion-manifest-<tag>` artifact. Neither uses a run's `head_sha`, which can be a different commit. A missing artifact fails the job.
 
 **Steps:** resolve `origin/main` HEAD → build web → 9-shard Playwright → gate-summary.
 
-**On green + HEAD match:** `promote-uat.yml` runs via `workflow_run` → `uat-*` tag → `deploy-uat.yml`.
+**On green:** `promote-uat.yml` runs via `workflow_run` → `uat-*` tag → `deploy-uat.yml`.
 
 **On failure:** no tag until a remedial merge fixes E2E. Agents (babysit+) open remedial PRs; CI re-runs automatically on the fix merge.
 
@@ -115,10 +117,12 @@ flowchart TD
 
 | Event | Outcome |
 |-------|---------|
-| Pre-UAT E2E green + HEAD match | `uat-*` tag created |
+| Pre-UAT E2E green | `uat-*` tag created on the tested commit |
 | Deploy + HTTP smoke pass | `prod-ready` green → PROD |
 | Pre-UAT E2E red on `main` | No tag until remedial merge |
-| `main` advanced during E2E | Stale run skips promote; newer run decides |
+| `main` advanced during E2E | Tested commit still promotes; the next run covers the newer merges |
+| Green commit older than the newest `uat-*` tag (late re-run) | Not promoted (`older_than_uat_tag`) |
+| Green commit not on `main` | Not promoted (`commit_not_on_main`) |
 | Live UAT E2E fail (nightly) | Advisory only |
 
 **Removed:** UAT coordinator dispatch, queue ledger promote hold, per-merge agent UAT subagent as default path.
