@@ -50,10 +50,54 @@ async function sampleEndpoint(base, token, petId, path) {
   };
 }
 
+async function sampleNotificationsList(base, token) {
+  const url = `${base}/api/notifications`;
+  const durations = [];
+  for (let i = 0; i < REQUESTS_PER_ENDPOINT; i += 1) {
+    const start = performance.now();
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) {
+      throw new Error(`notifications returned ${res.status} on iteration ${i}`);
+    }
+    await res.json();
+    durations.push(performance.now() - start);
+  }
+  const sum = durations.reduce((a, b) => a + b, 0);
+  return {
+    path: 'notifications',
+    count: durations.length,
+    mean_ms: Math.round((sum / durations.length) * 100) / 100,
+    p95_ms: Math.round(p95(durations) * 100) / 100,
+  };
+}
+
+async function sampleUnreadCount(base, token) {
+  const url = `${base}/api/notifications/unread-count`;
+  const durations = [];
+  for (let i = 0; i < REQUESTS_PER_ENDPOINT; i += 1) {
+    const start = performance.now();
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) {
+      throw new Error(`unread-count returned ${res.status} on iteration ${i}`);
+    }
+    await res.json();
+    durations.push(performance.now() - start);
+  }
+  const sum = durations.reduce((a, b) => a + b, 0);
+  return {
+    path: 'notifications/unread-count',
+    count: durations.length,
+    mean_ms: Math.round((sum / durations.length) * 100) / 100,
+    p95_ms: Math.round(p95(durations) * 100) / 100,
+  };
+}
+
 const opts = parseArgs(process.argv);
-const endpoints = ['care-recommendations', 'care-safeguards', 'welfare-suggestions'];
+const petPaths = ['care-recommendations', 'care-safeguards', 'welfare-suggestions'];
 const results = [];
-for (const path of endpoints) {
+for (const path of petPaths) {
   results.push(await sampleEndpoint(opts.base, opts.token, opts.petId, path));
 }
+results.push(await sampleNotificationsList(opts.base, opts.token));
+results.push(await sampleUnreadCount(opts.base, opts.token));
 console.log(JSON.stringify({ requests_per_endpoint: REQUESTS_PER_ENDPOINT, results }, null, 2));
