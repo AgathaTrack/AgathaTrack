@@ -3,6 +3,7 @@
  */
 
 import { NOTIFICATION_KIND_SUGGESTION } from '../notificationKind.js';
+import { userCanAccessPet } from '../petAccess.js';
 import { buildS1DedupeKey } from '../suggestions/s1MissingRecurringCare.js';
 import { buildS2DedupeKey } from '../suggestions/s2WeightTrend.js';
 import {
@@ -213,6 +214,9 @@ export async function reconcileIneligibleIntelligenceForUserInbox(pool, userId) 
     [userId, NOTIFICATION_KIND_SUGGESTION],
   );
   for (const { id } of result.rows) {
+    if (!(await userCanAccessPet(pool, id, userId))) {
+      continue;
+    }
     await reconcilePetById(pool, id);
   }
 }
