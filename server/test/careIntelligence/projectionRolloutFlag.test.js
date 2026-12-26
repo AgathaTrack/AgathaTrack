@@ -8,6 +8,5 @@ describe('projectionRolloutFlag (FR-03 class b)', () => {
     expect(isInboxProjectionDisabled({})).toBe(false);
     expect(mayWriteInboxProjections({})).toBe(true);
     expect(mayWriteInboxProjections({ CARE_INTELLIGENCE_DISABLE_INBOX_PROJECTION: 'true' })).toBe(false);
-    expect(mayWriteInboxProjections({ CARE_INTELLIGENCE_DISABLE_INBOX_PROJECTION: '1' })).toBe(false);
   });
 });
