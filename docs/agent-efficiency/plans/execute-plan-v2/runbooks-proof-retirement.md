@@ -55,10 +55,9 @@ requests RW, Issues RW, Metadata R, Workflows **none**; install on `AgathaTrack`
 
 ### 7.2 Rulesets
 
-**Guard-rail review (`.github/**`):** create ruleset **Guard-rail review** on `main` with
-`require_code_owner_review` (`.github/CODEOWNERS` → `@KanopeeKa`), **no bypass actors**, enforcement
-**Disabled** while actively editing workflows; switch **Active** when not touching `.github/**` and leave
-Active from WP10 onward. Probe once while Active (0 required approvals still blocks without owner review).
+**Guard-rail review:** retired (CI-GATE-D-023). `CODEOWNERS` is removed and no ruleset may require approvals, code
+owners or an extra approval for unattributed changes. Disable the **Guard-rail review** ruleset, and set
+`require_extra_approval_for_unattributed_changes: false` on **Execute-plan integration**.
 
 **Execute-plan integration:** after WP8, drop the `deletion` rule from this ruleset and delete branch
 `cursor/scope-probe-0000-integration-0000`. Until then, `delete_branch_on_merge` may remove

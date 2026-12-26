@@ -578,7 +578,7 @@ destinations share the same information architecture at every breakpoint:
 | Property | Rule |
 |---|---|
 | Primary roots | Flag off: `/pc/home`, `/pc/pets`, `/pc/events`, `/pc/people`, `/account`. Care-first compact: `/pc/events`, `/pc/away`, `/pc/people`, `/account`. Capsule shows mark + tab label (not route-specific flow titles). **No Back** on roots. |
-| Sub-screens | Back inside capsule leading well (48×48) + title; contextual actions then 48px notification bell |
+| Sub-screens | Plain 20px back arrow (heading colour) in a 48×48 ghost leading well (title-aligned with root Care mark); subtle plum-soft tint on hover/press; focus ring on keyboard focus; accessible name "Back" with screen-reader tap action; contextual actions then 48px notification bell |
 | Plum | Selection/accent on nav indicators — not full-height chrome fill |
 | Trailing | 48px notification bell on every shell surface |
 
@@ -587,7 +587,7 @@ Implementation: `experience_shell_scaffold.dart`, `pet_care_primary_destinations
 #### Task / full-screen form app bars
 
 Creation and edit flows use a **plain left-aligned title** (no `AppLogoTitle`):
-Back, contextual overflow when needed, minimum 48px targets.
+[`ShellPlainBackButton`](../../../flutter_app/lib/core/widgets/shell_plain_back_button.dart), contextual overflow when needed, minimum 48px targets.
 
 #### Root app bar (non–Pet Care / legacy)
 

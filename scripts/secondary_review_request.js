@@ -8,7 +8,8 @@
  * Runs from secondary-review-request.yml (workflow_dispatch on main only).
  */
 
-const { execSync, execFileSync } = require('child_process');
+const { execFileSync } = require('child_process');
+const path = require('path');
 const { rest } = require('../.github/scripts/github-project-lib');
 const { parseFlags } = require('./lib/github_issue_workflow_lib');
 const { getSecondaryReviewConfig } = require('./lib/secondary_review_config');
@@ -17,6 +18,7 @@ const {
   isSecondaryReviewHeadReady,
   mergeCommitStatusesIntoRollup,
 } = require('./lib/babysit_merge_ruleset_ci_lib');
+const { isCopilotWaitExpired, primaryReviewHold } = require('./lib/babysit_pr_reviews_lib');
 const {
   STATES,
   buildStateCommentBody,
@@ -81,6 +83,22 @@ function readReviewHead(ctx) {
   const statuses = JSON.parse(statusRaw).statuses || [];
   pr.statusCheckRollup = mergeCommitStatusesIntoRollup(pr.statusCheckRollup, statuses);
   return pr;
+}
+
+/**
+ * Reason to hold the Codex request until the primary review is finished, or null.
+ * Uses the `collect` report the babysit gate reads; an unreadable report throws, so no round is spent.
+ */
+async function readPrimaryReviewHold(ctx) {
+  const report = JSON.parse(execFileSync(
+    process.execPath,
+    [path.join(__dirname, 'babysit_pr_reviews.js'), 'collect', '--pr', `${ctx.repoSlug}#${ctx.prNumber}`],
+    { encoding: 'utf8', maxBuffer: 50 * 1024 * 1024 },
+  ));
+  const hold = primaryReviewHold(report);
+  if (hold !== 'primary_review_pending') return hold;
+  const timeline = await listAll(`${ctx.base}/issues/${ctx.prNumber}/timeline`, ctx.token);
+  return primaryReviewHold(report, { copilotWaitExpired: isCopilotWaitExpired({ timeline }) });
 }
 
 async function snapshot(ctx) {
@@ -164,22 +182,17 @@ async function run(ctx) {
         requested_at: markerState?.requested_at || now,
         round: markerState?.round,
       });
-      if (!ctx.dryRun) {
-        try {
-          execSync(
-            `gh workflow run secondary-review-claude.yml --repo ${ctx.repoSlug} --ref main -f pr_number=${ctx.prNumber}`,
-            { stdio: 'pipe', encoding: 'utf8' },
-          );
-          console.log('dispatched secondary-review-claude.yml fallback');
-        } catch (error) {
-          console.error(`Claude fallback dispatch failed: ${error.stderr || error.message}`);
-          process.exitCode = 1;
-        }
-      }
+      console.log('Codex unavailable; it is asked again after the cooldown');
       return;
     }
     case 'request': {
       const headSha = snap.pull.head.sha;
+      const hold = await readPrimaryReviewHold(ctx);
+      if (hold) {
+        console.log(`wait: primary review not finished (${hold})`);
+        return;
+      }
+      // Last read before spending a round: it also rejects a head that moved during the checks above.
       if (!isSecondaryReviewHeadReady(readReviewHead(ctx), headSha)) {
         console.log('wait: CI is not green for the current PR head');
         return;

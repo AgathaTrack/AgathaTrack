@@ -1,6 +1,7 @@
 'use strict';
 
 const { listLaunchRecords } = require('../issue_pipeline_v2_launch');
+const { listDeliveryWorkerLaunchRecords } = require('./pipeline_delivery_worker_launch_evidence');
 const { DEFAULT_LAUNCH_PURPOSE } = require('./pipeline_launch_default_purpose');
 
 const RESUME_OK = /<!--\s*v2:resume\s+agent=([\w-]+)\s+ok=1\b/i;
@@ -37,6 +38,44 @@ function scanAatRelaunchAuthority({ comments, engineLogins, pipelineAgentId }) {
     }
   }
   return null;
+}
+
+function aatRelaunchFailedAfter({ comments, engineLogins, pipelineAgentId, sinceAt }) {
+  const engine = new Set(engineLogins || []);
+  for (const comment of comments || []) {
+    if (!engine.has(comment.user?.login)) {
+      continue;
+    }
+    const at = Date.parse(comment.created_at);
+    if (!Number.isFinite(at) || at < sinceAt) {
+      continue;
+    }
+    const relaunch = AAT_RELAUNCH.exec(comment.body || '');
+    if (!relaunch) {
+      continue;
+    }
+    const attrs = relaunch[1];
+    const agentMatch = /\bagent=([\w-]+)\b/i.exec(attrs);
+    if (!agentMatch || agentMatch[1] !== pipelineAgentId) {
+      continue;
+    }
+    if (/\bfailed=1\b/i.test(attrs)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function newerDeliveryLaunchForOtherAgent({ comments, engineLogins, pipelineAgentId, sinceAt }) {
+  const records = listDeliveryWorkerLaunchRecords({ comments, engineLogins });
+  return records.some(
+    (record) =>
+      record.kind === 'launch' &&
+      record.agent &&
+      record.agent !== pipelineAgentId &&
+      Number.isFinite(record.at) &&
+      record.at > sinceAt,
+  );
 }
 
 function authorityEndedAfter({ comments, engineLogins, agent, sinceAt }) {
@@ -81,14 +120,25 @@ function findWorkerAuthority(ctx) {
   if (DEFAULT_LAUNCH_PURPOSE && purposes.has(DEFAULT_LAUNCH_PURPOSE)) {
     const aat = scanAatRelaunchAuthority({ comments, engineLogins: ctx.engineLogins, pipelineAgentId });
     if (aat) {
-      if (
-        !authorityEndedAfter({
-          comments,
-          engineLogins: ctx.engineLogins,
-          agent: pipelineAgentId,
-          sinceAt: aat.at,
-        })
-      ) {
+      const ended = authorityEndedAfter({
+        comments,
+        engineLogins: ctx.engineLogins,
+        agent: pipelineAgentId,
+        sinceAt: aat.at,
+      });
+      const superseded = newerDeliveryLaunchForOtherAgent({
+        comments,
+        engineLogins: ctx.engineLogins,
+        pipelineAgentId,
+        sinceAt: aat.at,
+      });
+      const failedAfter = aatRelaunchFailedAfter({
+        comments,
+        engineLogins: ctx.engineLogins,
+        pipelineAgentId,
+        sinceAt: aat.at,
+      });
+      if (!ended && !superseded && !failedAfter) {
         return aat;
       }
     }

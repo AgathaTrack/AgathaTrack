@@ -3,6 +3,7 @@
 const { rest } = require('../.github/scripts/github-project-lib');
 const { agentLogins, resolveAgent } = require('./issue_pipeline_v2_config');
 const { findVerifiedVerdicts } = require('./issue_pipeline_v2_verdict');
+const { resolveDoorbellLifecycles } = require('./issue_pipeline_v2_doorbell_launch');
 
 const SPEC_REQUEST = 'v2:spec-request';
 const WRITE_ASSOCIATIONS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
@@ -65,6 +66,24 @@ function findSpecRequest(comments, engineLogins, editors = {}) {
 }
 
 /**
+ * To do doorbell launches since the spec request was created (PIPE-V2-D-REV6-003). `launchFailures` lists the
+ * launches that failed, oldest first. `neverStarted` lists the agents whose newest launch failed and that have no
+ * started run since the request: they were asked, but they did not use their attempt.
+ */
+function deriveSpecLaunches({ comments, config, engineLogins, since }) {
+  const launches = [...resolveDoorbellLifecycles({ comments, engineLogins }).values()]
+    .filter((life) => life.stage === 'To do' && life.pending && life.pending.at >= since)
+    .map((life) => ({ id: resolveAgent(config, life.agent)?.id || life.agent, state: life.state, at: life.pending.at, failedAt: life.failed?.at }))
+    .sort((a, b) => a.at - b.at);
+  const failed = launches.filter((launch) => launch.state === 'failed');
+  const neverStarted = [...new Set(failed.map((launch) => launch.id))].filter((id) => {
+    const own = launches.filter((launch) => launch.id === id);
+    return own.at(-1).state === 'failed' && !own.some((launch) => launch.state === 'confirmed');
+  });
+  return { launchFailures: failed.map((launch) => ({ type: launch.id, at: launch.failedAt })), neverStarted };
+}
+
+/**
  * Spec facts for `decide()`. The DoR pass is a signed `spec up` verdict on this body hash, created after
  * the request (PIPE-V2-D-REV4-001). `reactions` is accepted for the caller's shape and is not read.
  */
@@ -106,6 +125,7 @@ function deriveSpecFacts({
     timedOut,
     passedBy,
     commentId: request.comment.id,
+    ...deriveSpecLaunches({ comments, config, engineLogins, since }),
   };
 }
 

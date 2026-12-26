@@ -1,7 +1,7 @@
 name: PR review request (agent PRs)
 
 # Agent-authored PRs to main get no Copilot review from the ruleset (GitHub requests it as the bot author,
-# which has no Copilot licence). Request Copilot with the owner's token; fall back to a Cursor review agent.
+# which has no Copilot licence). Request Copilot with the owner's token. No other reviewer is launched.
 # Policy: docs/agent-efficiency/pr-review-cost-efficiency.md §Agent-authored PRs
 on:
   workflow_dispatch:
@@ -31,12 +31,10 @@ jobs:
         with: { ref: main }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with: { node-version: 22 }
-      - name: Request Copilot as owner, fall back to Cursor review
+      - name: Request Copilot as owner
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OWNER_COPILOT_REQUEST_TOKEN: ${{ secrets.OWNER_COPILOT_REQUEST_TOKEN }}
-          EXECUTE_PLAN_BOT_TOKEN: ${{ secrets.EXECUTE_PLAN_BOT_TOKEN }}
-          CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
           PR_REVIEW_FALLBACK: ${{ vars.PR_REVIEW_FALLBACK || 'on' }}
           PR_NUMBER: ${{ inputs.pr_number }}
         run: |

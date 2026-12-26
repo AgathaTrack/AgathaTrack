@@ -172,14 +172,6 @@ function pickAgent(candidates, facts) {
   return nextInLine(candidates, facts.roundRobinAfter, facts.roundRobinOrder || candidates);
 }
 
-function timedOutSet(state, now, timeoutMs) {
-  const set = new Set(state.timedOut || []);
-  if (state.assignedTo && state.requestedAt && now - state.requestedAt >= timeoutMs) {
-    set.add(state.assignedTo);
-  }
-  return set;
-}
-
 /** Retry a doorbell deferred at Claude runner cap; never over an active `busy` hold. */
 function runnerQueuedRetry({ facts, config, stage, rowPrefix, assignedTo, requestedAt, allowed }) {
   const timeoutMs = config.limits.reviewTimeoutMin * MIN;
@@ -204,7 +196,34 @@ function runnerQueuedRetry({ facts, config, stage, rowPrefix, assignedTo, reques
   return null;
 }
 
-/** Shared timeout step for spec and review pickup. `eligible` is the startable pool for this request. */
+/**
+ * Next step once the spec holder is out. `usedUp` are the agents whose attempt is spent. A launch that failed spends
+ * nothing (PIPE-V2-D-REV6-003): an agent not yet asked is rung at once; otherwise one whose launch failed is rung
+ * again after `limits.launchBackoffMin`, and past that list the issue is `launch-failed`.
+ */
+function nextSpecPickup({ state, eligible, usedUp, facts, config, stage, rowPrefix, extra, row }) {
+  const failures = state.launchFailures || [];
+  const pool = eligible.filter((id) => !usedUp.has(id));
+  if (pool.length === 0) {
+    return setBlocked('stalled', `${rowPrefix}.stalled`);
+  }
+  const failedIds = new Set(failures.map((failure) => failure.type));
+  let candidates = pool.filter((id) => !failedIds.has(id));
+  if (candidates.length === 0) {
+    const latest = failures.at(-1);
+    if (failures.length > config.limits.launchBackoffMin.length) {
+      return setBlocked('launch-failed', `${rowPrefix}.launch-failed`);
+    }
+    if (facts.now - latest.at < launchBackoffMs(failures.length, config)) {
+      return none(`${rowPrefix}.launch-backoff`);
+    }
+    const others = pool.filter((id) => id !== latest.type);
+    candidates = others.length > 0 ? others : pool;
+  }
+  return { type: 'reassign', stage, agent: pickAgent(candidates, facts), ...extra, row };
+}
+
+/** Timeout step for spec pickup. `eligible` is the startable pool for this request. */
 function pickupTimeout({ state, eligible, facts, config, stage, rowPrefix }) {
   const timeoutMs = config.limits.reviewTimeoutMin * MIN;
   const startable = new Set(reviewPoolIds(config));
@@ -220,42 +239,28 @@ function pickupTimeout({ state, eligible, facts, config, stage, rowPrefix }) {
   if (queuedRetry) {
     return queuedRetry;
   }
-  if (state.ringFailed && state.assignedTo) {
-    const timedOut = new Set([...(state.timedOut || []), state.assignedTo]);
-    const remaining = eligible.filter((login) => !timedOut.has(login));
-    const next = pickAgent(remaining, facts);
-    if (!next) {
-      return setBlocked('stalled', `${rowPrefix}.stalled`);
-    }
-    return {
-      type: 'reassign',
-      stage,
-      agent: next,
-      attempts: timedOut.size,
-      failureClass: 'ring-failed',
-      row: `${rowPrefix}.reassign`,
-    };
-  }
   const held = state.assignedTo;
+  const asked = new Set([...(state.timedOut || []), ...(held ? [held] : [])]);
+  const neverStarted = new Set(state.neverStarted || []);
+  const next = (failureClass) =>
+    nextSpecPickup({
+      state,
+      eligible,
+      usedUp: new Set([...asked].filter((id) => !neverStarted.has(id))),
+      facts,
+      config,
+      stage,
+      rowPrefix,
+      extra: held ? { attempts: asked.size, failureClass } : {},
+      row: held ? `${rowPrefix}.reassign` : `${rowPrefix}.assign`,
+    });
+  if (held && (state.ringFailed || neverStarted.has(held))) {
+    return next('ring-failed');
+  }
   // No assignee yet, or the assignee is not one the engine can start: pick now. Waiting out
   // reviewTimeoutMin for pawpet-claude is the churn this interim fix exists to stop.
-  // `eligible` is who may be asked next, which is narrower than startable (it drops the editor
-  // and anyone who has already voted), so a startable assignee still waits out the timeout.
   if (!held || !startable.has(held)) {
-    const skipped = new Set(state.timedOut || []);
-    if (held) skipped.add(held);
-    const remaining = eligible.filter((login) => !skipped.has(login));
-    const next = pickAgent(remaining, facts);
-    if (!next) {
-      return setBlocked('stalled', `${rowPrefix}.stalled`);
-    }
-    return {
-      type: 'reassign',
-      stage,
-      agent: next,
-      ...(held ? { attempts: skipped.size, failureClass: 'not-startable' } : {}),
-      row: held ? `${rowPrefix}.reassign` : `${rowPrefix}.assign`,
-    };
+    return next('not-startable');
   }
   if (facts.now - state.requestedAt < timeoutMs) {
     return none(`${rowPrefix}.waiting`);
@@ -266,19 +271,7 @@ function pickupTimeout({ state, eligible, facts, config, stage, rowPrefix }) {
   if ((facts.labels || []).includes('busy') && facts.now - state.requestedAt < BUSY_HOLD_TIMEOUTS * timeoutMs) {
     return none(`${rowPrefix}.waiting-busy`);
   }
-  const timedOut = timedOutSet(state, facts.now, timeoutMs);
-  const remaining = eligible.filter((login) => !timedOut.has(login));
-  if (remaining.length === 0) {
-    return setBlocked('stalled', `${rowPrefix}.stalled`);
-  }
-  return {
-    type: 'reassign',
-    stage,
-    agent: pickAgent(remaining, facts),
-    attempts: timedOut.size,
-    failureClass: 'timeout',
-    row: `${rowPrefix}.reassign`,
-  };
+  return next('timeout');
 }
 
 function decideToDo(facts, config) {

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/config/care_first_compact_flag.dart';
 import '../../../../core/router/shell_return_navigation.dart';
 import '../../../../core/widgets/app_logo_title.dart';
+import '../../../../core/widgets/shell_plain_back_button.dart';
 import '../../../../core/widgets/shell_notification_bell.dart';
 import '../../../../core/theme/app_color_tokens.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -192,10 +193,8 @@ class ExperienceShellScaffold extends ConsumerWidget {
     );
     final leadingWidget = usesPetCareLeadingNav
         ? (!isRoot
-              ? IconButton(
-                  key: backButtonKey ?? const Key('experience_back_button'),
-                  icon: const Icon(Icons.arrow_back),
-                  tooltip: l.goBack,
+              ? ShellPlainBackButton(
+                  buttonKey: backButtonKey,
                   onPressed: () => _onBack(
                     context,
                     careFirstCompactShell: careFirstCompactShell,
@@ -204,7 +203,7 @@ class ExperienceShellScaffold extends ConsumerWidget {
               : null)
         : showCompactPetCareTitleCapsule
         ? null
-        : _buildCompactShellLeading(context: context, l: l, isRoot: isRoot);
+        : _buildCompactShellLeading(context: context, isRoot: isRoot);
 
     return Theme(
       data: shellTheme,
@@ -322,17 +321,14 @@ class ExperienceShellScaffold extends ConsumerWidget {
 
   Widget? _buildCompactShellLeading({
     required BuildContext context,
-    required AppLocalizations l,
     required bool isRoot,
   }) {
     if (isRoot) {
       return null;
     }
 
-    return IconButton(
-      key: backButtonKey ?? const Key('experience_back_button'),
-      icon: const Icon(Icons.arrow_back),
-      tooltip: l.goBack,
+    return ShellPlainBackButton(
+      buttonKey: backButtonKey,
       onPressed: () {
         final width = MediaQuery.sizeOf(context).width;
         final shell = PetCarePrimaryDestinations.usesCareFirstCompactShell(

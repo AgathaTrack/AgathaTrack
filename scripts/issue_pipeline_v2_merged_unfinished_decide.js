@@ -107,7 +107,31 @@ function decideMergedCloseout(facts, config, { none, setBlocked, stalledDetail, 
 function decideCloseout(facts, config, { none, setBlocked, setStage, noAgent, launchableAgents, pickAgent, umbrellaBlocked, umbrellaWait }) {
   const closeout = facts.closeout;
   if (!closeout) return null;
-  if (!closeout.authorized) return none('progress.closeout-unauthorized');
+  if (!closeout.authorized) {
+    const closeoutHours = config.limits.closeoutHours ?? 2;
+    const quietMs = closeoutHours * 60 * MIN;
+    const activity = facts.now - (facts.delivery.lastActivityAt ?? facts.now);
+    if (activity < quietMs) {
+      return none('progress.closeout-wait');
+    }
+    const pr = closeout.pr;
+    const alertPrs = facts.closeoutUnauthorizedAlertPrs;
+    if (
+      pr != null &&
+      alertPrs?.has(Number(pr)) &&
+      facts.blocked === 'stalled' &&
+      facts.holds?.hold?.row === 'progress.closeout-unauthorized'
+    ) {
+      return none('progress.closeout-unauthorized');
+    }
+    return setBlocked('stalled', 'progress.closeout-unauthorized', {
+      pr,
+      reason:
+        'The merged PR is not authorized for engine close-out (for example a hand merge, or a fix PR merged without auto-babysit+ and without matching the relaunched delivery worker author).',
+      remedy:
+        'Let the engine tick after a successful acceptance relaunch and an authorized worker merge, or apply the owner ship-closeout-adoption path on the issue, then clear the hold when authority is restored.',
+    });
+  }
   if (facts.unlinkedBabysitOpenPrs || closeout.running) return none('progress.closeout-working');
 
   const { rows, results, mergeSha, hash, pr } = closeout;
@@ -116,7 +140,9 @@ function decideCloseout(facts, config, { none, setBlocked, setStage, noAgent, la
   const activity = facts.now - (facts.delivery.lastActivityAt ?? facts.now);
   // `busy` extends the wait to the stalled window only while a run may still be working: a handed-off
   // run has ended, so its leftover `busy` waits `closeoutHours` like any quiet merge (PIPE-V2-D-HANDOFF-002, #3136).
-  const liveBusy = facts.delivery.busy && !closeout.workerHandedOff;
+  const authorizedStaleBusy =
+    closeout.authorized && facts.delivery.dodComplete && activity >= quietMs;
+  const liveBusy = facts.delivery.busy && !closeout.workerHandedOff && !authorizedStaleBusy;
   if (!closeout.last && !closeout.workerExited
     && activity < (liveBusy ? Math.max(quietMs, inactiveMs) : quietMs)) {
     return none('progress.closeout-wait');

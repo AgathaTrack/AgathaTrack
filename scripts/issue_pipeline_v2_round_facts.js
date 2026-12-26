@@ -39,11 +39,13 @@ const { agentLogins } = require('./issue_pipeline_v2_config');
  *        doorbell launches for the In analysis stage
  * @param {Array<{agentId: string, at: number}>} [input.launchFailures]
  *        doorbell ring failures (`v2:launch-failed`) for the In analysis stage
+ * @param {Array<{agentId: string, at: number}>} [input.openLaunches]
+ *        doorbell launches still pending or deferred in the In analysis stage
  * @param {number|null} [input.releasedAt] newest `v2:release`: when it is newer than the last request,
  *        that round's earlier silent attempts no longer count, so it gets one more attempt (a retry)
  * @returns {Array<object>} rounds for `decideRound`, oldest first
  */
-function deriveRoundRecords({ spec, requests = [], verdicts = [], launches = [], launchFailures = [], releasedAt = null }) {
+function deriveRoundRecords({ spec, requests = [], verdicts = [], launches = [], launchFailures = [], openLaunches = [], releasedAt = null }) {
   const rounds = [];
   if (spec && spec.hash) {
     rounds.push({
@@ -101,9 +103,12 @@ function deriveRoundRecords({ spec, requests = [], verdicts = [], launches = [],
         if (verdict?.value === 'up') attempt.result = 'green';
         else if (verdict?.value === 'down') attempt.result = 'red';
         else {
-          const lastFailed = failed.filter((f) => f.agentId === request.assigned).at(-1);
-          const lastStarted = Math.max(-Infinity, ...started.filter((l) => l.agentId === request.assigned).map((l) => l.at));
-          if (lastFailed && lastFailed.at >= lastStarted) attempt.result = 'launch-failed';
+          const lastFailed = failed
+            .filter((f) => f.agentId === request.assigned && (releasedAt == null || f.at > releasedAt))
+            .at(-1);
+          // A newer launch that started, or is still pending or deferred, replaces an earlier failure.
+          const newer = [...started, ...openLaunches.filter(inRound)].some((l) => l.agentId === request.assigned && l.at >= lastFailed?.at);
+          if (lastFailed && !newer) attempt.result = 'launch-failed';
         }
       }
       attempts.push(attempt);

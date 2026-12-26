@@ -128,7 +128,7 @@ Applies to `/babysit`, `/babysit-plus` and `/babysit-uat`. **Copilot** is the pr
    ```bash
    node scripts/babysit_pr_reviews.js wait --pr <url>
    ```
-   Returns once no Copilot or Cursor-fallback review is in progress (a PR younger than 3 min counts as awaiting Copilot; agent-authored PRs: pr-review-cost-efficiency §Agent-authored PRs). The JSON `threads` array lists **every unresolved thread** from Copilot, the Cursor fallback and humans. Never declare “no automated review” while `reviewers.copilot.state` or `reviewers.cursor.state` is `pending` or `threads` is non-empty. A script error is never “no threads” — fix it and re-run.
+   Returns once no Copilot review or request is in progress (a PR younger than 3 min counts as awaiting Copilot; agent-authored PRs: pr-review-cost-efficiency §Agent-authored PRs). The JSON `threads` array lists **every unresolved thread** whoever wrote it. Never declare “no automated review” while `reviewers.copilot.state` or `reviewers.cursor.state` is `pending` or `threads` is non-empty. A script error is never “no threads” — fix it and re-run.
 4. **Copilot unavailable:** `wait` exits `3` (Copilot still pending after 15 min) → comment `Copilot review did not finish within 15 min; proceeding on triage + CI + pre-push.` once and continue — do **not** halt. Copilot absent (never requested) → proceed.
 5. **Autofix:** Off — babysit+ owns fixes; do not re-run adversarial review in agent turns (slim babysit).
 
@@ -248,7 +248,7 @@ gh pr view <url> --json state,mergedAt,mergeCommit
 | `0` | No Copilot review in progress; every thread resolved — merge |
 | `2` | Unresolved threads → `--release`, back to §2 (triage, fix, reply + resolve, push, CI) |
 | `3` | Copilot still pending after the timeout, nothing unresolved → §0b step 4 comment, then merge |
-| `4` | Secondary review does not cover head → request/wait (`secondary-review-requested` label when enabled), never merge |
+| `4` | Secondary review does not cover head → request/wait (`secondary-review-requested` label when enabled), never merge. Any later commit spends another of the three Codex rounds: finish docs, fixes and base sync **before** `gate` or the label |
 | `5` | Secondary blocked (budget, providers, invalid waiver) → escalate; never merge |
 | `6` | Copilot quiescence — merge blocked until publication window elapses; triage threads; poll or retry `gate` (not exit `3`) |
 | `1` | Script error → fix and re-run; never merge on an error |

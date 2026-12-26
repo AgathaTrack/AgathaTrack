@@ -473,23 +473,7 @@ function buildAatStateMarker({ acceptance, acceptanceFailReason }) {
   return `<!-- v2:aat-state acceptance=${String(acceptance).toLowerCase()}${reason} -->\nAcceptance field set to **${acceptance}**.`;
 }
 
-/** Blocking fail reasons that relaunch delivery once per merge (PIPE-AAT-D-021). */
-const REMEDIATION_REASONS = new Set(['scope', 'implementation', 'quality']);
-
-function buildAatRelaunch({ mergeSha, failed, reason = 'scope', agent = null, runId = null, cursorAgentId = null }) {
-  const why = REMEDIATION_REASONS.has(reason) ? reason : 'scope';
-  // The agent is recorded so the derived holder (#2727) can name the run in flight.
-  const who = `${agent ? ` agent=${agent}` : ''}${runId ? ` run=${runId}` : ''}${cursorAgentId ? ` cursor_agent=${cursorAgentId}` : ''}`;
-  const marker = failed
-    ? `<!-- v2:aat-relaunch merge=${mergeSha} reason=${why}${who} failed=1 -->`
-    : `<!-- v2:aat-relaunch merge=${mergeSha} reason=${why}${who} -->`;
-  const text = failed
-    ? `Relaunching delivery after the acceptance ${why} fail failed. It is retried on the launch backoff.`
-    : why === 'scope'
-      ? 'Delivery was relaunched once after an acceptance scope fail. It continues the existing programme.'
-      : `Delivery was relaunched once after an acceptance ${why} fail. It lands the blocking fix as one PR that says Refs, and babysits it to merge.`;
-  return `${marker}\n${text}`;
-}
+const { buildAatRelaunch } = require('./lib/pipeline_aat_relaunch_marker');
 
 module.exports = {
   aatGateOn,

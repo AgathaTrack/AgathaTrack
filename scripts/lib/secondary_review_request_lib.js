@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Secondary review actuator state (Codex preferred, Claude fallback in later phases).
+ * Secondary review actuator state (Codex only; no fallback reviewer).
  * SSOT: docs/agent-efficiency/features/secondary-code-review.md
  */
 
@@ -81,6 +81,16 @@ function parseStateMarker(issueComments) {
     }
   }
   return found;
+}
+
+/** Time left (ms) before Codex may be asked again on the same head after it reported itself unavailable. */
+function requestCooldownRemainingMs(markerState, env = process.env) {
+  const config = getSecondaryReviewConfig(env);
+  const cooldownMin = config.cooldownMinDefault || 60;
+  const requestedAt = Date.parse(markerState?.requested_at || markerState?.intent_at || '');
+  if (!Number.isFinite(requestedAt)) return 0;
+  const until = requestedAt + cooldownMin * 60 * 1000;
+  return Math.max(0, until - Date.now());
 }
 
 function describeActuatorState(state) {
@@ -180,6 +190,10 @@ function reconcileCodexActuator({
   }
   const providerSignal = findProviderSignal(issueComments, headSha);
   if (providerSignal && isProviderUnavailableClassification(providerSignal.classification)) {
+    const recorded = markerState?.state === STATES.UNAVAILABLE && markerState.head_sha === headSha;
+    if (recorded && requestCooldownRemainingMs(markerState, env) === 0) {
+      return { action: 'request', reason: 'provider_retry', round: Number(markerState.round || 1) };
+    }
     return {
       action: 'unavailable',
       reason: providerSignal.classification,
@@ -194,7 +208,7 @@ function reconcileCodexActuator({
   }
   if (markerState.head_sha && markerState.head_sha !== headSha) {
     const nextRound = Number(markerState.round || 0) + 1;
-    if (nextRound > (config.maxReviewRounds || 2)) {
+    if (nextRound > config.maxReviewRounds) {
       return { action: 'blocked', reason: 'review_round_budget_exhausted' };
     }
     return { action: 'request', reason: 'head_moved', round: nextRound };
@@ -272,7 +286,7 @@ function assessSecondaryActuatorLifecycle({ pull, issueComments = [], reviews = 
       phase: SECONDARY_PHASE.PROVIDER_UNAVAILABLE,
       reason: signal.classification,
       mergeAllowed: false,
-      recoveryRecommended: false,
+      recoveryRecommended: marker?.state !== STATES.UNAVAILABLE || requestCooldownRemainingMs(marker, env) === 0,
     };
   }
   if (!marker) {
@@ -364,6 +378,7 @@ module.exports = {
   loginOf,
   isConfigurationFailureReason,
   isProviderUnavailableClassification,
+  requestCooldownRemainingMs,
   buildStateMarker,
   parseStateMarker,
   buildStateCommentBody,

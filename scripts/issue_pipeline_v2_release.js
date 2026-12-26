@@ -160,15 +160,14 @@ function markerNote(comment, engine, marker) {
  * `purpose=delivery` (or a legacy record with no purpose, treated as delivery). Doorbells and
  * `v2:launch-failed` do not count.
  */
+const { commentCountsAsDeliveryActivity, engineCommentStartsDeliveryRun } = require('./lib/pipeline_delivery_worker_launch_evidence');
+const {
+  latestCloseoutUnauthorizedAlertPr,
+  closeoutUnauthorizedAlertPrs,
+} = require('./lib/pipeline_closeout_unauthorized_hold');
+
 function engineStartedRun(comment, engine) {
-  if (!engine.has(comment.user?.login)) {
-    return false;
-  }
-  const record = parseLaunchComment(comment);
-  if (!record || record.purpose !== 'delivery') {
-    return false;
-  }
-  return ['launch', 'launch-pending', 'launch-acked'].includes(record.kind);
+  return engineCommentStartsDeliveryRun(comment, [...engine]);
 }
 
 /**
@@ -183,7 +182,9 @@ function deriveDeliveryFacts({ issue, prs, comments, engineLogins, config }) {
     .sort((a, b) => String(a.mergedAt).localeCompare(String(b.mergedAt)));
   const times = [
     ...prs.map((pr) => Date.parse(pr.updatedAt)),
-    ...(comments || []).filter((c) => !engine.has(c.user?.login)).map((c) => Date.parse(c.created_at)),
+    ...(comments || [])
+      .filter((c) => commentCountsAsDeliveryActivity(c, engineLogins))
+      .map((c) => Date.parse(c.created_at)),
   ].filter(Number.isFinite);
   const labels = (issue.labels || []).map((label) => (typeof label === 'string' ? label : label.name));
   const resumes = resumeRecords(comments, engine);
@@ -220,6 +221,8 @@ function deriveDeliveryFacts({ issue, prs, comments, engineLogins, config }) {
     prAuthors: [...new Set(prs.filter((pr) => pr.merged).map((pr) => pr.author).filter(Boolean))],
     mergedUnfinishedAlertPr: latestMergedUnfinishedAlertPr(comments, engineLogins),
     mergedUnfinishedAlertPrs: mergedUnfinishedAlertPrs(comments),
+    closeoutUnauthorizedAlertPr: latestCloseoutUnauthorizedAlertPr(comments, engineLogins),
+    closeoutUnauthorizedAlertPrs: closeoutUnauthorizedAlertPrs(comments),
   };
 }
 

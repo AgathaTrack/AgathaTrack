@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   evaluateNonPlanForbidden,
+  forbiddenGateMode,
   nonPlanInfrastructureOutcome,
 } = require('../lib/execute_plan_scope_nonplan');
 
@@ -27,4 +28,21 @@ test('evaluateNonPlanForbidden owner ack clears violations', () => {
   });
   assert.deepEqual([ev.conclusion, ev.title], ['success', 'ok']);
   assert.match(ev.summary, /owner-approved/);
+});
+
+test('forbiddenGateMode: unset or empty is report-only, anything unrecognised enforces', () => {
+  const prev = process.env.FORBIDDEN_GATE_MODE;
+  try {
+    delete process.env.FORBIDDEN_GATE_MODE;
+    assert.equal(forbiddenGateMode(), 'report-only');
+    for (const [raw, want] of [
+      ['', 'report-only'], ['report-only', 'report-only'], ['enforce', 'enforce'], ['enforced', 'enforce'], ['Report', 'enforce'],
+    ]) {
+      process.env.FORBIDDEN_GATE_MODE = raw;
+      assert.equal(forbiddenGateMode(), want, `value ${JSON.stringify(raw)}`);
+    }
+  } finally {
+    if (prev === undefined) delete process.env.FORBIDDEN_GATE_MODE;
+    else process.env.FORBIDDEN_GATE_MODE = prev;
+  }
 });

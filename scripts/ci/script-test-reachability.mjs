@@ -26,8 +26,6 @@ const PREPUSH_MOVED_TO_CI = Object.freeze([
   'scripts/secondary_review_eval.test.js',
   'scripts/secondary_review_config.test.js',
   'scripts/lib/secondary_review_request_lib.test.js',
-  'scripts/lib/secondary_review_claude_lib.test.js',
-  'scripts/secondary_review_claude.test.js',
   'scripts/lib/secondary_review_controls.test.js',
   'scripts/ccr_gh_shim.test.js',
   'scripts/ci/detect-deploy-package-changed.test.js',

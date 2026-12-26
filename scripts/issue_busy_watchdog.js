@@ -29,6 +29,8 @@ const {
   loadWatchdogLimits,
 } = require('./lib/pipeline_busy_activity');
 const { listLaunchRecords, launchRecordPurpose } = require('./issue_pipeline_v2_launch');
+const { issueMergedAwaitingCloseout } = require('./lib/pipeline_closeout_unauthorized_hold');
+const { listLinkedPrs, normalizeListLinkedPrsResult } = require('./lib/list_linked_prs');
 const { loadConfig } = require('./issue_pipeline_v2_config');
 
 const MAX_PAGES = 50;
@@ -73,9 +75,15 @@ function findWallClockIdleBusyIssues(issues, { now = Date.now(), thresholdHours 
 function buildWatchdogComment(stale, thresholdHours) {
   const idle = stale.idle_hours;
   const isLightPlan = (stale.labels || []).includes('light-plan');
-  const next = isLightPlan
-    ? `Next step: resume the light-plan run (\`continue light-plan #${stale.number}\`).`
-    : 'Next step: resume the owning PR with `/babysit-plus`, or clear `busy` and record the state here.';
+  let next;
+  if (isLightPlan) {
+    next = `Next step: resume the light-plan run (\`continue light-plan #${stale.number}\`).`;
+  } else if (stale.mergedAwaitingCloseout) {
+    next =
+      'Next step: the delivery PR is already merged and Definition of Done is complete; do not run `/babysit-plus` on a merged PR. Let the engine tick advance close-out, or follow the owner close-out adoption path if the engine reports unauthorized close-out.';
+  } else {
+    next = 'Next step: resume the owning PR with `/babysit-plus`, or clear `busy` and record the state here.';
+  }
   return [
     WATCHDOG_MARKER,
     `Watchdog: this issue has been \`busy\` with no activity for about ${idle} h (threshold ${thresholdHours} h).`,
@@ -133,6 +141,9 @@ async function selectStaleBusyIssues({
   config,
   engineLogins,
   fetchComments,
+  token = null,
+  repository = null,
+  listLinkedPrsFn = listLinkedPrs,
   maxMarkerChecks = MAX_MARKER_CHECKS_PER_RUN,
   commentFetchDelayMs = COMMENT_FETCH_DELAY_MS,
 }) {
@@ -174,7 +185,25 @@ async function selectStaleBusyIssues({
     ) {
       continue;
     }
-    stale.push(candidate);
+    let linkedPrs = [];
+    if (token && repository && listLinkedPrsFn) {
+      const [owner, repo] = repository.split('/');
+      try {
+        const linked = await listLinkedPrsFn({ owner, repo, issueNumber: candidate.number, token });
+        linkedPrs = normalizeListLinkedPrsResult(linked).prs;
+      } catch {
+        linkedPrs = [];
+      }
+    }
+    stale.push({
+      ...candidate,
+      mergedAwaitingCloseout: issueMergedAwaitingCloseout({
+        issueBody: candidate.body,
+        comments,
+        engineLogins,
+        linkedPrs,
+      }),
+    });
   }
   return { stale, markerCheckSkipped };
 }
@@ -261,6 +290,8 @@ async function main(argv = process.argv.slice(2), env = process.env) {
     overrideHours,
     config,
     engineLogins,
+    token,
+    repository,
     fetchComments: (issueNumber) => listIssueComments({ token, repository, issueNumber }),
     maxMarkerChecks: MAX_MARKER_CHECKS_PER_RUN,
     commentFetchDelayMs: COMMENT_FETCH_DELAY_MS,

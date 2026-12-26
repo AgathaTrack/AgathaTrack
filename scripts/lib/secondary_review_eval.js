@@ -2,7 +2,6 @@
 
 const { getSecondaryReviewConfig, POLICY_REV } = require('./secondary_review_config');
 const { assessCodexCoverage, isCodexBotLogin } = require('./codex_review_adapter');
-const { assessClaudeCoverage } = require('./secondary_review_claude_lib');
 const { assessSecondaryControls } = require('./secondary_review_controls');
 const {
   findProviderSignal,
@@ -10,8 +9,6 @@ const {
 } = require('./secondary_review_request_lib');
 const { evaluateSecondaryRequirement } = require('./secondary_review_requirement');
 const { isExecutePlanV2ProgrammePull } = require('./execute_plan_programme_pull');
-
-const { CLAUDE_SECONDARY_MARKER } = require('./secondary_review_claude_lib');
 
 /**
  * Gate decision after primary mergeReady.
@@ -23,7 +20,6 @@ function evaluateSecondaryGate({
   issueComments = [],
   env = process.env,
   effectiveMode = undefined,
-  verifyClaudeRun = undefined,
 }) {
   const requirement = evaluateSecondaryRequirement(pull, { env, effectiveMode });
   const headSha = pull?.head?.sha || '';
@@ -74,33 +70,11 @@ function evaluateSecondaryGate({
   }
 
   const providerSignal = findProviderSignal(issueComments, headSha);
-  const allowClaudeFallback =
-    providerSignal && isProviderUnavailableClassification(providerSignal.classification);
-  if (allowClaudeFallback) {
-    const claude = assessClaudeCoverage({
-      headSha,
-      prNumber: pull?.number,
-      reviews,
-      issueComments,
-      prAuthorLogin: pull?.user?.login || '',
-      env,
-      ...(verifyClaudeRun ? { verifyClaudeRun } : {}),
-    });
-    secondary.claude = claude;
-    if (claude.blocked) {
-      return { pass: false, exitCode: 5, secondary: { ...secondary, state: 'blocked', reason: claude.reason } };
-    }
-    if (claude.covered) {
-      return {
-        pass: true,
-        exitCode: null,
-        secondary: { ...secondary, state: 'completed', provider: 'claude', reviewedSha: claude.reviewSha },
-      };
-    }
+  if (providerSignal && isProviderUnavailableClassification(providerSignal.classification)) {
     return {
       pass: false,
       exitCode: 4,
-      secondary: { ...secondary, state: 'claude_pending', reason: claude.reason },
+      secondary: { ...secondary, state: 'provider_unavailable', reason: providerSignal.classification },
     };
   }
 
@@ -126,17 +100,9 @@ function evaluateSecondaryGate({
   };
 }
 
-function isClaudeSecondaryReview(review) {
-  const login = review?.user?.login || '';
-  if (login !== 'pawpet-claude') return false;
-  return String(review?.body || '').includes(CLAUDE_SECONDARY_MARKER);
-}
-
 module.exports = {
   evaluateSecondaryRequirement,
   evaluateSecondaryGate,
   isExecutePlanV2ProgrammePull,
-  isClaudeSecondaryReview,
   isCodexBotLogin,
-  CLAUDE_SECONDARY_MARKER,
 };

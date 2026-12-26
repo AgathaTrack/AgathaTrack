@@ -9,13 +9,10 @@ const {
   PRIMARY_PHASE,
 } = require('./pr_review_request_lib');
 const { isCodexBotLogin } = require('./codex_review_adapter');
-/** `cursorLogin` — identity the Cursor fallback agent posts as (`reviewers.cursor.reviewerLogin`). */
+/** `cursorLogin` — identity the retired Cursor fallback agent posted as (`reviewers.cursor.reviewerLogin`). */
 function classifyReviewer(login, body = '', cursorLogin = null) {
   if (isCopilotLogin(login)) return 'copilot';
   if (isCodexBotLogin(login)) return 'codex';
-  if (login === 'pawpet-claude' && String(body || '').includes('<!-- claude-secondary-review:v1 -->')) {
-    return 'claude';
-  }
   return isTrustedCursorReview(login, body, cursorLogin) ? 'cursor' : 'human';
 }
 
@@ -23,6 +20,8 @@ function classifyReviewer(login, body = '', cursorLogin = null) {
 const COPILOT_REQUEST_GRACE_MS = 3 * 60 * 1000;
 /** After a Copilot review is submitted, inline threads may lag; merging is blocked until this elapses. */
 const COPILOT_REVIEW_QUIESCENCE_MS = 3 * 60 * 1000;
+/** Same as the `wait` / `gate` default timeout: after this a pending Copilot review counts as unavailable. */
+const COPILOT_WAIT_TIMEOUT_MS = 15 * 60 * 1000;
 
 /**
  * A pending request wins over an earlier review: GitHub keeps Copilot in `requested_reviewers`
@@ -129,8 +128,8 @@ const CURSOR_NOT_EVALUATED = Object.freeze({
 });
 
 /**
- * `readyForTriage` — `threads` is the full set to triage: no automated review (Copilot, or the Cursor
- *   fallback on agent-authored PRs) in progress, or the wait timed out and it counts as unavailable.
+ * `readyForTriage` — `threads` is the full set to triage: no automated review (Copilot, or the owner's
+ *   Copilot request on agent-authored PRs) in progress, or the wait timed out and it counts as unavailable.
  * `mergeReady` — no automated review in progress and nothing unresolved.
  */
 function buildCollectReport({
@@ -145,9 +144,9 @@ function buildCollectReport({
   const unresolvedThreads = threads.filter((thread) => !thread.isResolved);
   const countBy = (reviewer) => unresolvedThreads.filter((thread) => thread.reviewer === reviewer).length;
 
-  // The runner withdrew Copilot for the fallback; a request it could not delete must not stall babysit.
+  // The runner gave up on Copilot; a request it could not delete must not stall babysit.
   const copilot = cursor.supersedesCopilot && copilotRaw.state === 'pending'
-    ? { ...copilotRaw, state: 'skipped', reason: 'superseded_by_cursor_fallback' }
+    ? { ...copilotRaw, state: 'skipped', reason: 'superseded_by_runner' }
     : copilotRaw;
   const copilotPending = copilot.state === 'pending';
   const cursorPending = cursor.state === 'pending';
@@ -188,7 +187,7 @@ function buildCollectReport({
   }
   if (cursor.state === 'blocked') {
     warnings.push(
-      `Automated review configuration blocked (${cursor.reason}) — fix credentials or reconcile launch before merge.`
+      `Automated review configuration blocked (${cursor.reason}) — fix the Copilot request before merge.`
     );
   } else if (cursor.state === 'unavailable') {
     warnings.push(
@@ -196,10 +195,10 @@ function buildCollectReport({
     );
   } else if (cursorUnavailable) {
     warnings.push(
-      'Cursor fallback review still pending after the wait timeout — treat it as unavailable (pr-review-cost-efficiency.md §Copilot unavailable) and triage the threads present.'
+      'Copilot request still open after the wait timeout — treat it as unavailable (pr-review-cost-efficiency.md §Copilot unavailable) and triage the threads present.'
     );
   } else if (cursorPending) {
-    warnings.push('Cursor fallback review in progress (agent-authored PR) — more threads may arrive. Run `wait` before triage or merge.');
+    warnings.push('Copilot request in progress (agent-authored PR) — more threads may arrive. Run `wait` before triage or merge.');
   }
 
   return {
@@ -223,6 +222,31 @@ function buildCollectReport({
     timedOut,
     warnings,
   };
+}
+
+/**
+ * Why a secondary (Codex) review must not be requested yet, or null when the primary review is finished.
+ * Shared by the babysit gate and the secondary request actuator, so every route applies the same order.
+ * `copilotWaitExpired` — Copilot was asked and never answered; it counts as unavailable, as in `gate`.
+ */
+function primaryReviewHold(report, { copilotWaitExpired = false } = {}) {
+  if (report.summary.unresolvedCount > 0) return 'unresolved_review_threads';
+  if (report.primaryLifecycleBlocksMerge) return `primary_lifecycle_${report.primaryLifecycle?.phase || 'unknown'}`;
+  if (report.copilotQuiescence?.active) return 'copilot_quiescence';
+  if (report.readyForTriage) return null;
+  const onlyCopilotPending = report.reviewers.cursor.state !== 'pending';
+  return copilotWaitExpired && onlyCopilotPending ? null : 'primary_review_pending';
+}
+
+/** Copilot has been requested for at least `timeoutMs` (latest request in the issue timeline). */
+function isCopilotWaitExpired({ timeline, timeoutMs = COPILOT_WAIT_TIMEOUT_MS, now = Date.now() }) {
+  let latest = null;
+  for (const event of timeline || []) {
+    if (event?.event !== 'review_requested' || !isCopilotLogin(event.requested_reviewer?.login)) continue;
+    const ts = Date.parse(event.created_at || '');
+    if (Number.isFinite(ts) && (latest === null || ts > latest)) latest = ts;
+  }
+  return latest !== null && now - latest >= timeoutMs;
 }
 
 function parsePrRef(prRef, defaultOwner, defaultRepo) {
@@ -302,6 +326,9 @@ module.exports = {
   normalizeReviewThreads,
   buildCollectReport,
   buildReviewCollectReport,
+  primaryReviewHold,
+  isCopilotWaitExpired,
+  COPILOT_WAIT_TIMEOUT_MS,
   parsePrRef,
   readReviewThreadPage,
 };
