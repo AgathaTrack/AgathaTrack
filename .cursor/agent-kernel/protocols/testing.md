@@ -52,6 +52,7 @@
 ./scripts/pre-push.sh
 ```
 
-Both are advisory. The merge gate is CI on the PR head (`docs/agent-efficiency/autonomous-pr-policy.md` §Merge gates).
+Both are advisory. The merge gate is CI green on the PR head with `ci-gate / CI passed`; integration or release PRs and merge-gate or
+verification tooling changes also need `ci-full` (`docs/agent-efficiency/autonomous-pr-policy.md` §Merge gates).
 
 E2E remedial: `./scripts/pre-push-changed.sh --e2e-shards <n>`.

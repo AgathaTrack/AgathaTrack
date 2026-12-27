@@ -119,7 +119,8 @@ one agent action. *Lease* — the record of the live worker. *Owner* — a login
 
 **Repo conventions**
 - `./scripts/pre-push-changed.sh` before every push; `./scripts/pre-push.sh` before marking a release or tooling PR ready
-  **when the environment can run it**. Both are advisory for merge (`autonomous-pr-policy.md` §Merge gates). In agent cloud containers its database-backed server suites
+  **when the environment can run it**. Both are advisory for merge: the gate is CI green on the PR head with
+  `ci-gate / CI passed`, plus `ci-full` for release and tooling PRs (`autonomous-pr-policy.md` §Merge gates). In agent cloud containers its database-backed server suites
   (`server/test/db`, which need the full local schema) and Flutter stages usually cannot run. Then:
   run `./scripts/pre-push-changed.sh`, the WP acceptance commands, and `cd server && npm run test:unit`
   when `server/` is touched; list in the PR body what could not run and why; **CI on the PR is the

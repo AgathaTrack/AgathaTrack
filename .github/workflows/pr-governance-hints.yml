@@ -55,7 +55,7 @@ jobs:
           fi
 
           if echo "$CHANGED" | grep -qE '^(scripts/|\.cursor/|docs/agent-efficiency)'; then
-            NOTES="${NOTES}"$'\n'"- 🤖 Agent infra changed — run \`./scripts/pre-push-changed.sh\` before each push (advisory). The merge gate is CI green on the PR head; merge-gate tooling also needs \`ci-full\` (autonomous-pr-policy §Merge gates)."
+            NOTES="${NOTES}"$'\n'"- 🤖 Agent infra changed — run \`./scripts/pre-push-changed.sh\` before each push (advisory). The merge gate is CI green on the PR head with \`ci-gate / CI passed\`; merge-gate or verification tooling also needs \`ci-full\` (autonomous-pr-policy §Merge gates)."
           fi
 
           # Multi-area advisory (outcome-based policy — not a block). See docs/agent-efficiency/atomic-pr-policy.md
