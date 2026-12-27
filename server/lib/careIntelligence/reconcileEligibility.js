@@ -13,6 +13,7 @@ import {
   isPetEligibleForIntelligenceRule,
   isPetMemorialised,
 } from './eligibility.js';
+import { ALL_EVALUATION_FAMILIES } from './evaluationFamily.js';
 import { withPetIntelligenceWriter } from './petIntelligenceLock.js';
 import { recordWithdrawal } from './reconciliationMetrics.js';
 
@@ -160,11 +161,14 @@ export async function reconcilePetIntelligenceEligibility(pool, pet) {
   if (!pet?.id) return;
   await withPetIntelligenceWriter(pool, pet.id, async (db, locked) => {
     await reconcilePetIntelligenceEligibilityLocked(db, locked);
-  });
+  }, { families: ALL_EVALUATION_FAMILIES });
 }
 
 async function withWriterOrTimeout(pool, petId, fn) {
-  return withPetIntelligenceWriter(pool, petId, fn, { lockTimeoutMs: INBOX_RECONCILE_LOCK_WAIT_MS });
+  return withPetIntelligenceWriter(pool, petId, fn, {
+    lockTimeoutMs: INBOX_RECONCILE_LOCK_WAIT_MS,
+    families: ALL_EVALUATION_FAMILIES,
+  });
 }
 
 async function reconcilePetById(pool, petId) {

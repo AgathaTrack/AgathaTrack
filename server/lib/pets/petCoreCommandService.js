@@ -26,7 +26,11 @@ import {
   validateReferenceAuthority,
 } from '../careIntelligence/provenance.js';
 import { reconcilePetIntelligenceEligibilityLocked } from '../careIntelligence/reconcileEligibility.js';
-import { acquirePetIntelligenceAdvisoryLock } from '../careIntelligence/petIntelligenceLock.js';
+import { ALL_EVALUATION_FAMILIES } from '../careIntelligence/evaluationFamily.js';
+import {
+  acquireCareFamilyAdvisoryLocks,
+  acquirePetIntelligenceAdvisoryLock,
+} from '../careIntelligence/petIntelligenceLock.js';
 import { petRowToMap, userInOrg } from './petPresentation.js';
 import { applyPetWeightFromPayload, rejectInvalidPetWeight } from './petWeightWriteHelpers.js';
 import {
@@ -130,6 +134,7 @@ export async function createPet(pool, userId, body, req) {
   const vetProvided = bodyHas(body, 'vetId') || bodyHas(body, 'vet_id');
   const syncedPet = await withTransaction(pool, async (db) => {
     await acquirePetIntelligenceAdvisoryLock(db, id);
+    await acquireCareFamilyAdvisoryLocks(db, id, ALL_EVALUATION_FAMILIES);
     const result = await db.query(
       `INSERT INTO pets (id, user_id, name, species, breed, age, date_of_birth, weight, gender,
         bio, insurance, neutered_date, neuter_dismissed, chip_id, chip_dismissed,
@@ -293,6 +298,7 @@ export async function updatePet(pool, userId, petId, body, req) {
   } = normalised.patch;
   const syncedPet = await withTransaction(pool, async (db) => {
     await acquirePetIntelligenceAdvisoryLock(db, petId);
+    await acquireCareFamilyAdvisoryLocks(db, petId, ALL_EVALUATION_FAMILIES);
     const result = await db.query(
       `UPDATE pets SET name=$1, species=$2, breed=$3, age=$4, date_of_birth=$5, gender=$6,
         bio=$7, insurance=$8, neutered_date=$9, neuter_dismissed=$10, chip_id=$11, chip_dismissed=$12,

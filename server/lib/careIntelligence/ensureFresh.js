@@ -165,10 +165,6 @@ export async function ensureFresh(pool, petId, family, {
   };
 
   const cancelWriterBackend = async () => {
-    const stream = writerClient?.connection?.stream;
-    if (stream && !stream.destroyed) {
-      stream.destroy();
-    }
     const pid = writerClient?.processID;
     if (!pid) return;
     const client = await acquireCancelClient();
@@ -196,6 +192,9 @@ export async function ensureFresh(pool, petId, family, {
     statementTimeoutMs: budgetMs,
     onClient: (client) => {
       writerClient = client;
+      if (typeof client.on === 'function') {
+        client.on('error', () => {});
+      }
     },
     onBeforeRelease: async () => {
       if (budgetExpiredFlag) {
