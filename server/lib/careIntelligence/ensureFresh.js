@@ -131,6 +131,15 @@ export async function ensureFresh(pool, petId, family, {
     }
   };
 
+  /** @type {import('pg').PoolClient | null} */
+  let writerClient = null;
+  const cancelWriterBackend = () => {
+    const pid = writerClient?.processID;
+    if (pid && pool && typeof pool.query === 'function' && typeof pool.connect === 'function') {
+      void pool.query('SELECT pg_cancel_backend($1)', [pid]).catch(() => {});
+    }
+  };
+
   const run = withPetIntelligenceWriter(pool, petId, async (db, pet) => {
     if (!pet) return null;
     assertBudgetOpen(budgetExpired);
@@ -141,12 +150,20 @@ export async function ensureFresh(pool, petId, family, {
       budgetExpired,
     });
     return result;
-  }, { families: [family], commitGuard, statementTimeoutMs: budgetMs });
+  }, {
+    families: [family],
+    commitGuard,
+    statementTimeoutMs: budgetMs,
+    onClient: (client) => {
+      writerClient = client;
+    },
+  });
 
   let timeoutHandle;
   const timeout = new Promise((_, reject) => {
     timeoutHandle = setTimeout(() => {
       budgetExpiredFlag = true;
+      cancelWriterBackend();
       reject(new IntelligenceUnavailableError('Reconciliation time budget exceeded'));
     }, budgetMs);
   });

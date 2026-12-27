@@ -43,7 +43,7 @@ export async function withPetRowLock(client, petId) {
  * @template T
  * @param {import('pg').Pool | import('pg').PoolClient} pool
  * @param {(client: import('pg').PoolClient) => Promise<T>} fn
- * @param {{ commitGuard?: () => void }} [options]
+ * @param {{ commitGuard?: () => void, onClient?: (client: import('pg').PoolClient) => void }} [options]
  */
 export async function withTransaction(pool, fn, options = {}) {
   if (!pool) {
@@ -60,6 +60,9 @@ export async function withTransaction(pool, fn, options = {}) {
   }
 
   const client = await pool.connect();
+  if (options.onClient) {
+    options.onClient(client);
+  }
   try {
     await client.query('BEGIN');
     const result = await fn(client);

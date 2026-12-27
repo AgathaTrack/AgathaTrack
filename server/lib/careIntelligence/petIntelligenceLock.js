@@ -81,7 +81,7 @@ export async function withPetIntelligenceWriter(db, petId, fn, opts = {}) {
   return withTransaction(
     db,
     (client) => runLockedPetWriter(client, petId, fn, opts),
-    { commitGuard: opts.commitGuard },
+    { commitGuard: opts.commitGuard, onClient: opts.onClient },
   );
 }
 
