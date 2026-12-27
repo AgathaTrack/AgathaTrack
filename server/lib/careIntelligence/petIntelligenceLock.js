@@ -103,7 +103,12 @@ async function runLockedPetWriter(client, petId, fn, opts = {}) {
   const families = Array.isArray(opts.families) ? opts.families : [];
   const timeoutMs = opts.lockTimeoutMs;
   const bounded = timeoutMs != null && Number.isFinite(timeoutMs) && timeoutMs > 0;
+  const statementTimeoutMs = opts.statementTimeoutMs;
+  const statementBounded = statementTimeoutMs != null && Number.isFinite(statementTimeoutMs) && statementTimeoutMs > 0;
   try {
+    if (statementBounded) {
+      await client.query(`SET LOCAL statement_timeout = '${Math.floor(statementTimeoutMs)}ms'`);
+    }
     if (bounded) {
       const boundedMs = Math.floor(timeoutMs);
       await client.query(`SET LOCAL lock_timeout = '${boundedMs}ms'`);

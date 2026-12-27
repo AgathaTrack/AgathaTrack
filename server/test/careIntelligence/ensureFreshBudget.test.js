@@ -21,7 +21,7 @@ function fakePool({ petId, log }) {
       }
       if (text.includes('FROM pets')) return { rows: [pet] };
       if (text.includes('intelligence_evaluations')) return { rows: [] };
-      if (text.includes('SET LOCAL lock_timeout')) return { rows: [] };
+      if (text.includes('SET LOCAL lock_timeout') || text.includes('SET LOCAL statement_timeout')) return { rows: [] };
       if (text.includes('pg_advisory')) return { rows: [{}] };
       return { rows: [] };
     },

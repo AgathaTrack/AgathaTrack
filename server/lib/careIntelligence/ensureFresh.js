@@ -141,7 +141,7 @@ export async function ensureFresh(pool, petId, family, {
       budgetExpired,
     });
     return result;
-  }, { families: [family], commitGuard });
+  }, { families: [family], commitGuard, statementTimeoutMs: budgetMs });
 
   let timeoutHandle;
   const timeout = new Promise((_, reject) => {
@@ -160,8 +160,12 @@ export async function ensureFresh(pool, petId, family, {
     }
     if (['unavailable', 'evaluator_error', 'timeout', 'source_error'].includes(code)) {
       const safe = code === 'timeout' ? 'timeout' : code === 'evaluator_error' ? 'evaluator_error' : 'unavailable';
-      const record = code === 'timeout' ? recordEvaluationFailureBestEffort : recordEvaluationFailure;
-      await record(pool, petId, family, safe, { attemptStartedAt });
+      if (code === 'timeout') {
+        void recordEvaluationFailureBestEffort(pool, petId, family, safe, { attemptStartedAt })
+          .catch(() => {});
+      } else {
+        await recordEvaluationFailure(pool, petId, family, safe, { attemptStartedAt });
+      }
     }
     if (err instanceof IntelligenceUnavailableError || code === 'unavailable') {
       throw new IntelligenceUnavailableError();
