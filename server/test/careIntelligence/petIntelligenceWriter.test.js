@@ -1,6 +1,7 @@
 import { v4 as uuidv4 } from 'uuid';
 
 import {
+  careFamilyAdvisoryKey,
   petIntelligenceAdvisoryKey,
   recordEvaluationFailure,
   recordEvaluationSuccess,
@@ -35,6 +36,29 @@ describe('withPetIntelligenceWriter', () => {
     expect(sqls[2]).toMatch(/FROM pets .* FOR UPDATE/);
     expect(sqls[sqls.length - 1]).toBe('COMMIT');
     expect(log[log.length - 1]).toEqual({ release: true });
+  });
+
+  it('acquires sorted family advisory locks after ci:<pet> and before the pet row (FR-01)', async () => {
+    const log = [];
+    const client = fakeClient(log);
+    const petId = uuidv4();
+    await withPetIntelligenceWriter(
+      fakePool(log, client),
+      petId,
+      async () => 'ok',
+      { families: ['welfare', 'rhythm'] },
+    );
+    const locks = log
+      .filter((e) => e.sql?.includes('pg_advisory_xact_lock'))
+      .map((e) => e.params[0]);
+    expect(locks).toEqual([
+      petIntelligenceAdvisoryKey(petId),
+      careFamilyAdvisoryKey(petId, 'rhythm'),
+      careFamilyAdvisoryKey(petId, 'welfare'),
+    ]);
+    const rowIdx = log.findIndex((e) => e.sql?.includes('FROM pets') && e.sql.includes('FOR UPDATE'));
+    const lastFamilyIdx = log.findIndex((e) => e.params?.[0] === careFamilyAdvisoryKey(petId, 'welfare'));
+    expect(rowIdx).toBeGreaterThan(lastFamilyIdx);
   });
 
   it('rolls back and rethrows when fn fails, and releases the client', async () => {
