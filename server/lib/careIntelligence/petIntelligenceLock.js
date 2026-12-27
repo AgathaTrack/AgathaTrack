@@ -3,6 +3,7 @@
  */
 
 import { withTransaction } from '../db/withTransaction.js';
+import { ALL_EVALUATION_FAMILIES } from './evaluationFamily.js';
 import { recordContention, recordFailure } from './reconciliationMetrics.js';
 
 /**
@@ -26,9 +27,7 @@ export async function lockPetRowForIntelligence(db, petId) {
  * @returns {Promise<{ pet: Record<string, unknown> | null, result: T | null }>}
  */
 export async function runWithLockedPet(pool, petId, fn) {
-  // 01C: every caller of this helper (GET paths, S1/S2 job) now uses the shared
-  // advisory-first writer, so ci:<pet> is always taken before the pet row lock.
-  return withPetIntelligenceWriter(pool, petId, fn);
+  return withPetIntelligenceWriter(pool, petId, fn, { families: ALL_EVALUATION_FAMILIES });
 }
 /**
  * Lock key for the per-pet intelligence writer. Acquired BEFORE any family or

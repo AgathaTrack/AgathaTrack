@@ -1,5 +1,6 @@
 import { v4 as uuidv4 } from 'uuid';
 
+import { ALL_EVALUATION_FAMILIES } from '../careIntelligence/evaluationFamily.js';
 import { withPetIntelligenceWriter } from '../careIntelligence/petIntelligenceLock.js';
 import {
   NOTIFICATION_KIND_SUGGESTION,
@@ -178,7 +179,7 @@ export async function runSuggestionExpirySweep(pool, now = new Date()) {
   for (const { pet_id: petId } of petRows.rows) {
     await withPetIntelligenceWriter(pool, petId, async (db) => {
       await expireStaleSuggestionsForPet(db, petId, now);
-    });
+    }, { families: ALL_EVALUATION_FAMILIES });
   }
   await expireStaleSuggestionsWithoutPet(pool, now);
 }

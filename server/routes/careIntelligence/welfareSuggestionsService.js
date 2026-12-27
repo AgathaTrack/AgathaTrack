@@ -6,6 +6,7 @@ import {
   isWelfareRowEligibleWithdrawal,
 } from '../../lib/careIntelligence/eligibility.js';
 import { reconcilePetIntelligenceEligibilityLocked } from '../../lib/careIntelligence/reconcileEligibility.js';
+import { ALL_EVALUATION_FAMILIES } from '../../lib/careIntelligence/evaluationFamily.js';
 import { withPetIntelligenceWriter } from '../../lib/careIntelligence/petIntelligenceLock.js';
 import { ensureFresh, IntelligenceUnavailableError } from '../../lib/careIntelligence/ensureFresh.js';
 import { EVALUATION_FAMILIES } from '../../lib/careIntelligence/evaluationFamily.js';
@@ -219,7 +220,7 @@ export async function respondToWelfareSuggestion(
     }
 
     return { error: 'invalid_action' };
-  });
+  }, { families: ALL_EVALUATION_FAMILIES });
   if (!lockedPet) return null;
   return result;
 }
