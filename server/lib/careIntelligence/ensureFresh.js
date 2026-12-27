@@ -136,6 +136,8 @@ export async function ensureFresh(pool, petId, family, {
 
   /** @type {import('pg').PoolClient | null} */
   let writerClient = null;
+  /** @type {(() => void) | null} */
+  let writerErrorHandler = null;
   /** Checked out only after budget expiry so GETs do not hold two pool slots. */
   /** @type {import('pg').PoolClient | null} */
   let cancelClient = null;
@@ -193,12 +195,17 @@ export async function ensureFresh(pool, petId, family, {
     onClient: (client) => {
       writerClient = client;
       if (typeof client.on === 'function') {
-        client.on('error', () => {});
+        writerErrorHandler = () => {};
+        client.on('error', writerErrorHandler);
       }
     },
     onBeforeRelease: async () => {
       if (budgetExpiredFlag) {
         await cancelWriterBackend();
+      }
+      if (writerClient && writerErrorHandler) {
+        writerClient.removeListener('error', writerErrorHandler);
+        writerErrorHandler = null;
       }
     },
   });
