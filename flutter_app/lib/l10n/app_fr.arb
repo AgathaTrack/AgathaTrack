@@ -2223,6 +2223,32 @@
   "careItemMenuResume": "Reprendre",
   "careItemMenuArchive": "Archiver",
   "careItemMenuRestore": "Restaurer",
+  "careClosesNowTitle": "Le soin sera clos maintenant",
+  "careClosesNowBody": "Il ne restera aucune date à venir : le soin sera clos dès l'enregistrement. Il ne pourra pas être rouvert.",
+  "careClosesNowConfirm": "Enregistrer et clore le soin",
+  "careKeepEditing": "Continuer la modification",
+  "careClosesOwnerOnly": "Cela clorait le soin maintenant, et seul le propriétaire peut le faire. Choisissez une autre date ou demandez au propriétaire.",
+  "careClosesFormError": "Cela clorait le soin maintenant : rien n'a été enregistré. Choisissez une autre date, ou utilisez Clore le soin dans les détails du soin.",
+  "careClosedAnnouncement": "Soin clos",
+  "careChangedElsewhereTitle": "Ce soin a changé",
+  "careChangedElsewhereBody": "Il a été mis à jour pendant votre modification : rien n'a été enregistré. Rechargez pour voir la dernière version. Cela remplace ce que vous avez saisi ici.",
+  "careReload": "Recharger",
+  "carePostponeAfterEnd": "C'est après la date de fin du soin, le {date}.",
+  "@carePostponeAfterEnd": {
+    "placeholders": {"date": {"type": "String"}}
+  },
+  "carePostponeAfterEndPaused": "C'est après la date de fin du soin, le {date}. Le soin restera en pause jusqu'à ce que le propriétaire change la date de fin ou le close.",
+  "@carePostponeAfterEndPaused": {
+    "placeholders": {"date": {"type": "String"}}
+  },
+  "careResumeHeldTitle": "Décidez de la suite",
+  "careResumeHeldBody": "Ce soin devait reprendre le {date}, mais sa date de fin est le {endDate}. Changez la date de fin pour le poursuivre, ou mettez-y fin.",
+  "@careResumeHeldBody": {
+    "placeholders": {"date": {"type": "String"},
+      "endDate": {"type": "String"}}
+  },
+  "careResumeHeldChangeEnd": "Changer la date de fin",
+  "careItemPausedDecision": "En pause, en attente de votre décision",
   "careCloseCareButton": "Clore le soin",
   "careCloseConfirmTitle": "Clore le soin ?",
   "careCloseConfirmNoReopen": "Ce soin ne pourra pas être rouvert.",

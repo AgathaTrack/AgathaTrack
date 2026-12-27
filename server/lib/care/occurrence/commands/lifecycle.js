@@ -35,7 +35,7 @@ export async function createInitialOccurrences(ctx, { firstDate: requested, plan
   const { db, entry, trace, asOf } = ctx;
   const firstDate = requested || asOf.todayIso;
   if ((entry.care_planning || 'planned') === 'unplanned' || isItemClosed(entry)) {
-    return { event: null };
+    return { event: null, closesCare: true };
   }
   const times = scheduleTimesFromEntry(entry);
   if (!seriesStep(entry)) {
@@ -57,7 +57,8 @@ export async function createInitialOccurrences(ctx, { firstDate: requested, plan
       entryId: entry.id, date, time: times.length === 1 ? times[0] : null, origin: 'planned',
     }), 'planned');
   }
-  return { event: null };
+  // New care dated entirely after its end is born finished; nothing is lost.
+  return { event: null, closesCare: true };
 }
 
 function sameTimes(a, b) {
@@ -181,7 +182,7 @@ export async function closeSeriesCommand(ctx) {
      WHERE id = $3`,
     [once, asOf.todayIso, entry.id, CARE_ITEM_STATUS_CLOSED, CARE_CLOSED_REASON_STOPPED],
   );
-  return { event: null };
+  return { event: null, closesCare: true };
 }
 
 /** @deprecated Reopen removed (CARE-STATUS-R-011); route deleted — stub for barrel export. */

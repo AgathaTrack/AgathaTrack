@@ -150,6 +150,7 @@ class CareItemDetailScreen extends ConsumerWidget {
                 entryId: entryId,
                 isFixedSchedule: fixed,
                 asOf: asOf,
+                endDate: entry.repeatEndDate,
               );
               if (ok == true) {
                 PetEventOccurrenceActions.invalidateOccurrenceData(
@@ -170,13 +171,10 @@ class CareItemDetailScreen extends ConsumerWidget {
                       .firstOrNull ??
                   entry;
               if (!context.mounted) return;
-              final suggested =
-                  freshEntry.schedule?.resumeDefaultDate ??
-                  freshEntry.schedule?.asOf.date ??
-                  calendarDateOnly(DateTime.now());
               final asOf =
                   freshEntry.schedule?.asOf.date ??
                   calendarDateOnly(DateTime.now());
+              final suggested = _resumeSuggestion(freshEntry, asOf);
               final ok = await showResumeDateSheet(
                 context,
                 ref,
@@ -252,6 +250,7 @@ class CareItemDetailScreen extends ConsumerWidget {
                 onSeeHistory: onSeeHistory,
                 careClosedReason: careClosedReason,
                 onCloseCare: canCloseCare ? onCloseCare : null,
+                onChangeEndDate: canManage && !isClosed ? onEdit : null,
               ),
             );
           },
@@ -259,4 +258,15 @@ class CareItemDetailScreen extends ConsumerWidget {
       },
     );
   }
+}
+
+/// The server's usual next date, or the last day of the care when that date
+/// falls after it: resuming there keeps the care open.
+DateTime _resumeSuggestion(HealthEntry entry, DateTime today) {
+  final suggested = entry.schedule?.resumeDefaultDate ?? today;
+  final end = entry.repeatEndDate;
+  if (end == null || !suggested.isAfter(end) || end.isBefore(today)) {
+    return suggested;
+  }
+  return end;
 }

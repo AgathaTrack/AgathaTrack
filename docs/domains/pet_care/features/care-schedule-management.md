@@ -61,8 +61,8 @@ User-facing words: `docs/design/terminology.md` and care-item spec — **occurre
 | CARE-SCHEDULE-MANAGEMENT-R-011 | Server supplies `as_of` and per-occurrence status; Flutter uses `HealthEntry.schedule` / `CareItemSchedule` for agenda grouping in production (not device `nextDueDate` alone) | Live |
 | CARE-SCHEDULE-MANAGEMENT-R-012 | Agenda placement: Today (Overdue first), Due soon (7d), Upcoming — server-backed grouping (D-CIE-025; timing rules here) | Live |
 | CARE-SCHEDULE-MANAGEMENT-R-013 | List and detail reads include `completions_today[]`: every completed occurrence whose `completed_on` equals `as_of.date` in the pet's home timezone (earliest slot first); additive wire field for multi-line Today cards on All care | In delivery |
-| CARE-SCHEDULE-MANAGEMENT-R-014 | **Immediate closure:** no edit, date move, postpone or resume closes care without the record owner's explicit confirmation, and an automatic resume never closes care ([spec](../changes/care-detail-editing-spec.md) D7) | Planned |
-| CARE-SCHEDULE-MANAGEMENT-R-015 | **Versioned saves:** partial saves for Name, Notes and reminders check only the fields they change; full saves need a current version (spec D8) | Planned |
+| CARE-SCHEDULE-MANAGEMENT-R-014 | **Immediate closure:** no edit, date move, postpone or resume closes care without the record owner's explicit confirmation, and an automatic resume never closes care (D-CSM-037, [spec](../changes/care-detail-editing-spec.md) D7) | In delivery |
+| CARE-SCHEDULE-MANAGEMENT-R-015 | **Versioned saves:** partial saves for Name, Notes and reminders check only the fields they change; full saves need a current version (D-CSM-038, spec D8) | In delivery |
 | CARE-SCHEDULE-MANAGEMENT-R-016 | **Preview and Undo:** a read-only server preview gives the dates, warnings and closure effect of a change before it is saved, and undoing a series move restores the original series (spec D3, FR-05) | Planned |
 | CARE-SCHEDULE-MANAGEMENT-R-017 | **Correcting a completion date re-applies the late rule** as if the care were recorded now: a choice made at completion stands, otherwise the item's saved rule, otherwise keep. The next date is left alone (`next_unchanged: true`) when a later action or date has overtaken it | Live |
 
@@ -171,6 +171,24 @@ All routes mount under `/api/health-entries` and `/backend/api/health-entries`. 
 **Compatibility routes (removed D-CSM-033; do not document as live endpoints):** formerly `POST /:id/mark-taken`, `POST /:id/occurrences/ensure-open`, `POST /:id/pause`, `POST /:id/occurrences/skip-missed`, `POST /:id/undo-complete`, and legacy `POST /:id/occurrences/:occId/undo` — use occurrence commands and `POST /:id/schedule/undo` instead. Pause: `POST /:id/postpone` with `until: null`.
 
 `PUT /:id` does **not** write `next_due_date`; schedule edits are applied as commands (D-CSM-032).
+
+**Item saves (D-CSM-038).** `GET /:id` and command responses carry `version` and `field_versions { name, notes, remind_days_before }` for people who manage the item; list reads and people who can only log do not get them.
+
+- `PATCH /:id` takes `{ fields, field_versions }`. A field left out stays as it is; `notes: ""` or `null` clears the notes. Only the fields sent are checked: 409 `fields_changed` with `fields` naming the conflicts, or `version_required` when a field comes without its version. Completing care or moving a date in the meantime does not block it, and repeating a save that already went through succeeds. 400: `fields_required`, `unsupported_field`, `name_required`, `invalid_field`, `invalid_reminder`.
+- `PUT /:id` needs `version`: 409 `version_required` without one, 409 `care_item_changed` when the item or its open dates changed since. The stored start date is always kept, whatever the request says.
+- Management commands accept an optional `version` with the same check.
+
+**Changes that close care (D-CSM-037).** An edit, date move, postpone or resume that would leave no date to come is checked inside the same transaction, before anything is saved:
+
+| Code | When |
+|------|------|
+| 403 `closure_owner_only` | The person may not close this care |
+| 409 `closure_confirmation_required` | The owner has not agreed yet. The body carries `closure_confirmation`, valid for this proposal against this state; send the same request again with it |
+| 409 `closure_no_longer_applies` | The change was confirmed, but no longer closes the care; review it again |
+
+Care closed this way has no `undo_token` and `can_undo_last_action` is false. Completing or skipping the last date still finishes care as before, with Undo after a completion.
+
+**Held resume.** When `paused_until` is reached but resuming would close the care, the tick and the catch-up leave it paused, write no event, and reads carry `resume_held: true`. It clears when the owner changes the end date, resumes on another date or closes the care.
 
 **Test clock:** in `development`, `test` and `ci` only, the header `X-Care-As-Of: <ISO local date-time>` replaces “now” for care reads and commands (ignored and logged on `uat` and `production`). See [care-item-evolution.md](./care-item-evolution.md) D-CIE-028.
 
@@ -383,6 +401,10 @@ Case matrix (AID = After it's done, FX = Fixed schedule). Agenda UX words: [care
 | OR-3 — When AID vaccine: first dose overdue, booster planned; booster done first then Asks about the earlier date (PL-5); no co… | CARE-SCHEDULE-MANAGEMENT-R-001 | test: server/test/db/careOccurrences.afterDone.integration.test.js#PL-5 / OR-3 marking the later date first keeps the earlier one open unless a choice is sent |
 | OR-4 — When Any command sequence above then Property test: never zero open occurrences for an active planned item; never two co… | CARE-SCHEDULE-MANAGEMENT-R-001 | test: server/test/db/careOccurrences.property.integration.test.js#care occurrence invariants under random commands (OR-4) |
 | COR-1 — When a dose is recorded on time and then corrected to a late date then The saved late rule moves the next date as if it had been recorded late | CARE-SCHEDULE-MANAGEMENT-R-017 | test: server/test/db/careOccurrences.lateRuleCorrection.integration.test.js#Skip next: a later date now skips the waiting date, and undo brings it back |
+| CLOSE-1 — When an edit, date move or resume would close the care then Only the owner can save it, after confirming that exact change; nothing is saved otherwise | CARE-SCHEDULE-MANAGEMENT-R-014 | test: server/test/db/careClosureGuard.integration.test.js; test: flutter_app/test/features/care_item/presentation/sheets/closure_and_pause_sheets_test.dart |
+| CLOSE-2 — When a pause ends after the end date then The care stays paused and the owner gets one prompt to change the end date or close it | CARE-SCHEDULE-MANAGEMENT-R-014 | test: server/test/db/careClosureGuard.integration.test.js; test: flutter_app/test/features/care_item/presentation/detail/care_item_resume_held_test.dart |
+| SAVE-1 — When a name or notes save meets a newer change then Only a conflict on the same field blocks it | CARE-SCHEDULE-MANAGEMENT-R-015 | test: server/test/db/careItemSaves.integration.test.js |
+| SAVE-2 — When an old form is saved then Nothing changes and the person is offered a reload, keeping their draft until they choose it | CARE-SCHEDULE-MANAGEMENT-R-015 | test: server/test/db/careItemSaves.integration.test.js; test: flutter_app/test/features/health_tracking/presentation/screens/health_entry_form_screen_test.dart |
 
 ## Decision log
 
@@ -415,6 +437,8 @@ Case matrix (AID = After it's done, FX = Fixed schedule). Agenda UX words: [care
 | D-CSM-034 | PATCH `completed_on` on completed occurrence | Moves computed next when applicable | Live | 2026-10-01 | — |
 | D-CSM-035 | History reads occurrences only; table drop pending GDPR export | Replaces `health_history` reads | Live | 2026-10-01 | — |
 | D-CSM-036 | Changing `completed_on` re-applies the item's saved late rule to the next date | Recording late and correcting the date afterwards must give the same schedule, whoever logged it. Extends D-CSM-034 | Live | 2026-12-27 | #3243 |
+| D-CSM-037 | Only the owner can close care through an edit or a date, after confirming; an automatic resume waits instead | Closing is permanent, so it must never be a side effect. Completing with **Move this and following**, or correcting a completion date, may still finish the care: that is logging, as today | Live | 2026-12-27 | #3243 |
+| D-CSM-038 | Saves are checked against content versions, and full saves without one are refused | A stale form must not undo newer changes. Versions are digests of the current values, so there is no column to maintain. The server and web app ship together, so the check starts with the app version that sends it; a tab left open from before can still read and record care, and its full save asks the person to reload. There is no transition period | Live | 2026-12-27 | #3243 |
 
 ## Related
 

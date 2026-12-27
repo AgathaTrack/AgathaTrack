@@ -100,17 +100,17 @@ async function reverse(ctx, event, { restoreEntry }) {
  * @param {{ undoToken?: string|null, occurrenceId?: string|null }} params
  */
 function assertUndoAllowedOnClosedItem(entry, event, isLatest) {
+  if (isLatest && undoReopensCare(entry, event)) return;
+  throw new CareCommandError(409, 'care_item_closed', 'This care is closed');
+}
+
+/** Only a completion that finished the care can be undone once it is closed. */
+export function undoReopensCare(entry, event) {
   const reason = entry.care_closed_reason || CARE_CLOSED_REASON_ENDED;
-  if (reason === CARE_CLOSED_REASON_STOPPED) {
-    throw new CareCommandError(409, 'care_item_closed', 'This care is closed');
-  }
-  const undoReopensFromCompletion = isLatest
+  return reason !== CARE_CLOSED_REASON_STOPPED
     && event.event_type === 'completed'
-    && event.payload?.entry_before
+    && Boolean(event.payload?.entry_before)
     && (event.payload.entry_before.status || 'active') === 'active';
-  if (!undoReopensFromCompletion) {
-    throw new CareCommandError(409, 'care_item_closed', 'This care is closed');
-  }
 }
 
 export async function undoCommand(ctx, { undoToken = null, occurrenceId = null } = {}) {

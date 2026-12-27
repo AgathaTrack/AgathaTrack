@@ -128,6 +128,7 @@ mixin HealthEntryFormSubmitMixin
       if (state.isEdit) {
         final entry = HealthEntry(
           id: entryId ?? '',
+          version: state.version,
           petId: state.selectedPetIds.first,
           name: state.name.trim(),
           type: state.type,
@@ -137,7 +138,8 @@ mixin HealthEntryFormSubmitMixin
               ? 1
               : state.frequencyInterval,
           repeatEndDate: effectiveRepeatEndDate,
-          startDate: effectiveStart,
+          // An edit keeps the stored start date; the form has no field for it.
+          startDate: state.startDate,
           nextDueDate: effectiveDue,
           completedOn: effectiveCompleted,
           recurrenceAnchor: state.recurrenceAnchor,

@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 
 import 'package:pet_profile_app/features/health_tracking/data/datasources/health_remote_datasource.dart';
 import 'package:pet_profile_app/features/health_tracking/data/models/health_entry_model.dart';
+import 'package:pet_profile_app/features/health_tracking/domain/health_remote_exception.dart';
 
 void main() {
   const baseUrl = 'http://localhost:5000';
@@ -63,6 +64,32 @@ void main() {
       });
       final entry = HealthEntryModel.fromJson(testEntryJson);
       await makeDatasource(client).updateEntry(entry);
+    });
+
+    test('updateEntry sends the loaded version and keeps the code', () async {
+      late Map<String, dynamic> sent;
+      final client = MockClient((request) async {
+        sent = json.decode(request.body) as Map<String, dynamic>;
+        return http.Response(
+          json.encode({'error': 'changed', 'code': 'care_item_changed'}),
+          409,
+        );
+      });
+      final entry = HealthEntryModel.fromJson({
+        ...testEntryJson,
+        'version': 'v1',
+      });
+      await expectLater(
+        makeDatasource(client).updateEntry(entry),
+        throwsA(
+          isA<HealthRemoteException>().having(
+            (e) => e.code,
+            'code',
+            'care_item_changed',
+          ),
+        ),
+      );
+      expect(sent['version'], 'v1');
     });
 
     test('unmarkDone posts schedule undo without Authorization', () async {

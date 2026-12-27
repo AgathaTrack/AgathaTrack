@@ -21,6 +21,7 @@ class CareItemDetailBodyHost extends ConsumerStatefulWidget {
     required this.onSeeHistory,
     this.careClosedReason,
     this.onCloseCare,
+    this.onChangeEndDate,
   });
 
   final String petId;
@@ -33,6 +34,7 @@ class CareItemDetailBodyHost extends ConsumerStatefulWidget {
   final VoidCallback onSeeHistory;
   final String? careClosedReason;
   final VoidCallback? onCloseCare;
+  final VoidCallback? onChangeEndDate;
 
   @override
   ConsumerState<CareItemDetailBodyHost> createState() =>
@@ -95,6 +97,7 @@ class _CareItemDetailBodyHostState
                   onSeeHistory: widget.onSeeHistory,
                   careClosedReason: widget.careClosedReason,
                   onCloseCare: widget.onCloseCare,
+                  onChangeEndDate: widget.onChangeEndDate,
                   reserveBottomInset: _bulkSelection.showStickyBar,
                 ),
               ),

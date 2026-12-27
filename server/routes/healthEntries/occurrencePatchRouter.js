@@ -11,9 +11,11 @@ import {
   openOccurrenceToWire,
   resolveCareAsOfForRead,
   syncCareItemForRead,
+  undoReopensCare,
   updateCompletedDetails,
 } from '../../lib/care/occurrence/index.js';
 import { assertCanChooseLateRule, occurrencePermissions } from '../../lib/care/occurrence/commandAccess.js';
+import { isItemClosed } from '../../lib/care/item/itemStatus.js';
 import { UNDOABLE_EVENT_TYPES } from '../../lib/care/schedule/scheduleEventLedger.js';
 import { resolveProviderUsedPatch } from '../../lib/care/providerUsed.js';
 import { occurrenceNeighborsForRead } from '../../lib/health/occurrenceNeighbors.js';
@@ -135,7 +137,8 @@ export function registerOccurrencePatchRoutes(router, pool) {
         openRows: synced?.openRows,
         asOf,
       });
-      const event = await lastUndoableEvent(pool, entry.id);
+      const last = await lastUndoableEvent(pool, entry.id);
+      const event = last && isItemClosed(freshEntry) && !undoReopensCare(freshEntry, last) ? null : last;
       const body = {
         occurrence: { ...occurrenceToMap(occ), occurrence_status: occurrenceStatusFor(occ, freshEntry, asOf) },
         entry: entryWire,

@@ -455,6 +455,50 @@
             }
           }
         }
+      },
+      "patch": {
+        "operationId": "patchCareItemFields",
+        "parameters": [{ "$ref": "#/components/parameters/HealthEntryId" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["fields", "field_versions"],
+                "properties": {
+                  "fields": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": { "type": "string" },
+                      "notes": { "type": ["string", "null"] },
+                      "remind_days_before": { "type": "integer" }
+                    }
+                  },
+                  "field_versions": {
+                    "type": "object",
+                    "additionalProperties": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved care item",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/CareCommandResponse" } }
+            }
+          },
+          "409": {
+            "description": "`fields_changed`: a field in the request changed since it was read, or `version_required`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/CareCommandError" } }
+            }
+          }
+        }
       }
     },
     "/health-entries/{id}/occurrences/{occId}/complete": {
@@ -2022,6 +2066,19 @@
                 }
               }
             ]
+          },
+          "resume_held": {
+            "type": "boolean",
+            "description": "Paused items: the pause is over, but resuming would close the care, so it waits for the owner (D-CSM-037)."
+          },
+          "version": {
+            "type": "string",
+            "description": "Single reads, for people who manage the item: repeat it on PUT (D-CSM-038)."
+          },
+          "field_versions": {
+            "type": "object",
+            "description": "Single reads, for people who manage the item: repeat the entries you change on PATCH.",
+            "additionalProperties": { "type": "string" }
           },
           "schedule_anchor_date": {
             "oneOf": [

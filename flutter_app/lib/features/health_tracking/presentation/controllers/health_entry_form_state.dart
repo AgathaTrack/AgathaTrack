@@ -85,6 +85,7 @@ class HealthEntryFormState {
     this.editLoadFailed = false,
     this.editNotFound = false,
     this.canDelete = false,
+    this.version,
     this.isUploadingPhoto = false,
     this.photos = const [],
     this.pendingPhotos = const [],
@@ -130,6 +131,9 @@ class HealthEntryFormState {
 
   /// Server permission of the loaded entry (record owner, never closed care).
   final bool canDelete;
+
+  /// Version of the item this edit started from.
+  final String? version;
   final bool isUploadingPhoto;
   final List<EventPhoto> photos;
   final List<XFile> pendingPhotos;
@@ -253,6 +257,7 @@ class HealthEntryFormState {
     bool? editLoadFailed,
     bool? editNotFound,
     bool? canDelete,
+    String? version,
     bool? isUploadingPhoto,
     List<EventPhoto>? photos,
     List<XFile>? pendingPhotos,
@@ -305,6 +310,7 @@ class HealthEntryFormState {
       editLoadFailed: editLoadFailed ?? this.editLoadFailed,
       editNotFound: editNotFound ?? this.editNotFound,
       canDelete: canDelete ?? this.canDelete,
+      version: version ?? this.version,
       isUploadingPhoto: isUploadingPhoto ?? this.isUploadingPhoto,
       photos: photos ?? this.photos,
       pendingPhotos: pendingPhotos ?? this.pendingPhotos,

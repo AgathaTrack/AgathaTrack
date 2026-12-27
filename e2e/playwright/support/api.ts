@@ -1539,6 +1539,7 @@ export async function getHealthEntry(
   next_due_date?: string | null;
   provider_contact_id?: string | null;
   provider_typed_name?: string | null;
+  version?: string;
 }> {
   const res = await apiFetch(apiUrl(`/health-entries/${entryId}`, baseURL), {
     headers: { Authorization: `Bearer ${token}` },
@@ -1555,6 +1556,7 @@ export async function getHealthEntry(
     next_due_date?: string | null;
     provider_contact_id?: string | null;
     provider_typed_name?: string | null;
+    version?: string;
   }>();
 }
 
@@ -1632,7 +1634,10 @@ export async function updateHealthEntry(
   const frequency = options.frequency ?? 'monthly';
   const careFamily = options.careFamily
     ?? (options.type ? defaultCareFamilyForLegacyType(options.type) : 'medication');
+  // A full save must repeat the version it was read at (CARE-SCHEDULE-MANAGEMENT-R-015).
+  const { version } = await getHealthEntry(baseURL, token, entryId);
   const payload: Record<string, unknown> = {
+    version,
     name: options.name,
     dosage: options.dosage ?? '1 tablet',
     frequency,

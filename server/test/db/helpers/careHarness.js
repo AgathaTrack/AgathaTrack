@@ -157,8 +157,17 @@ export function careApi(app, owner) {
     get(id) {
       return send('get', `/${id}`);
     },
-    put(id, body) {
+    /** A full save from a screen that loaded the item just now. */
+    async put(id, body) {
+      const { body: current } = await send('get', `/${id}`);
+      return send('put', `/${id}`, { version: current.version ?? 'unknown', ...body });
+    },
+    /** A full save exactly as given (stale or missing versions). */
+    rawPut(id, body) {
       return send('put', `/${id}`, body);
+    },
+    patch(id, fields, fieldVersions) {
+      return send('patch', `/${id}`, { fields, field_versions: fieldVersions });
     },
     complete(id, occId, body = {}) {
       return send('post', `/${id}/occurrences/${occId}/complete`, body);

@@ -64,6 +64,7 @@ CareItemSchedule careItemScheduleFromJson(Map<String, dynamic> json) {
     lateCompletionChoice: json['late_completion_choice'] as String?,
     pausedUntil: parseCalendarDate(json['paused_until']),
     resumeDefaultDate: parseCalendarDate(json['resume_default_date']),
+    resumeHeld: json['resume_held'] == true,
     repeatsDailyOrMore: _repeatsDailyOrMore(json),
     intervalDays: _intervalDays(json),
     lastDone: _lastDone(json['last_done']),

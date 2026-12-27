@@ -13,7 +13,9 @@ import { careItemWire } from './wire.js';
  */
 export async function careItemReadResponse(db, entryRow, entryId, req) {
   const synced = await syncCareItemForRead(db, entryId, req);
-  return careItemWire(db, entryRow, req, {
+  // The catch-up may have resumed or closed the item since `entryRow` was read.
+  const entry = synced?.entry ? { ...synced.entry, pet_name: entryRow.pet_name } : entryRow;
+  return careItemWire(db, entry, req, {
     openRows: synced?.openRows,
     asOf: synced?.asOf,
   });

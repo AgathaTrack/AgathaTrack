@@ -4,7 +4,7 @@
  * Runs at the start (catch-up) and end of every command and from the care
  * tick, always inside `withCareItemLock`:
  *
- * 1. `paused_until` reached → resume (Fixed schedule).
+ * 1. `paused_until` reached → resume (Fixed schedule), unless that would end it.
  * 2. Fixed schedule: slots older than today − 3 close as Not recorded.
  * 3. Fixed schedule, active: create the missing D-CSM-023 slots.
  * 4. After it's done, active: nothing open → create the computed next date.
@@ -53,9 +53,32 @@ export function isRecurring(entry) {
   return Boolean(seriesStep(entry));
 }
 
-async function resumeIfPausedUntilReached(db, entry, asOf) {
+/** The item as an automatic resume would leave it, or null when none is due. */
+export function resumedCandidate(entry, asOf) {
   const until = dateToIsoDate(entry.paused_until);
-  if (entry.status !== 'paused' || !until || until > asOf.todayIso) return entry;
+  if (entry.status !== 'paused' || !until || until > asOf.todayIso) return null;
+  return {
+    ...entry, status: 'active', paused_since: null, paused_until: null, series_resumed_on: until,
+  };
+}
+
+/**
+ * An automatic resume never closes care (D-CSM-037): with no date left before
+ * the end date the item stays paused until the owner decides.
+ */
+async function resumeLeavesNothing(db, candidate, asOf) {
+  const open = (await listOpenRows(db, candidate.id))
+    .filter((row) => !wouldAutoCloseAsNotRecorded(candidate, row, asOf));
+  if (open.length > 0) return false;
+  if (isFixedSchedule(candidate)) return (await missingFixedSlots(db, candidate, asOf)).length === 0;
+  if (isRecurring(candidate)) return !(await computedDateToCreate(db, candidate, asOf));
+  return true;
+}
+
+async function resumeIfPausedUntilReached(db, entry, asOf) {
+  const candidate = resumedCandidate(entry, asOf);
+  if (!candidate || await resumeLeavesNothing(db, candidate, asOf)) return entry;
+  const until = candidate.series_resumed_on;
   const resumed = await updateEntryFields(db, entry.id, {
     status: 'active',
     paused_since: null,
@@ -127,14 +150,17 @@ function withOpenFutureDate(entry, slots, existing, todayIso) {
   return slots;
 }
 
-async function createMissingFixedSlots(db, entry, asOf) {
+async function missingFixedSlots(db, entry, asOf) {
   let slots = expectedFixedSlots({ entry, todayIso: asOf.todayIso });
   if (slots.length === 0) return [];
   const existing = await existingSeriesSlotKeys(db, entry.id, slots[0].date);
   slots = withOpenFutureDate(entry, slots, existing, asOf.todayIso);
+  return slots.filter((slot) => !existing.has(`${slot.date}|${slot.time ?? ''}`));
+}
+
+async function createMissingFixedSlots(db, entry, asOf) {
   const created = [];
-  for (const slot of slots) {
-    if (existing.has(`${slot.date}|${slot.time ?? ''}`)) continue;
+  for (const slot of await missingFixedSlots(db, entry, asOf)) {
     const id = await insertOpenOccurrence(db, {
       entryId: entry.id,
       date: slot.date,
@@ -147,8 +173,7 @@ async function createMissingFixedSlots(db, entry, asOf) {
   return created;
 }
 
-async function createComputedIfNothingOpen(db, entry, asOf, open) {
-  if (open.length > 0) return [];
+async function computedDateToCreate(db, entry, asOf) {
   const lastClosed = await lastRuleClosedRow(db, entry.id);
   const date = nextComputedDate({
     entry,
@@ -156,9 +181,14 @@ async function createComputedIfNothingOpen(db, entry, asOf, open) {
     todayIso: asOf.todayIso,
     firstDate: dateToIsoDate(entry.next_due_date) || dateToIsoDate(entry.start_date),
   });
-  if (!date) return [];
   const endIso = dateToIsoDate(entry.repeat_end_date);
-  if (endIso && date > endIso) return [];
+  return !date || (endIso && date > endIso) ? null : date;
+}
+
+async function createComputedIfNothingOpen(db, entry, asOf, open) {
+  if (open.length > 0) return [];
+  const date = await computedDateToCreate(db, entry, asOf);
+  if (!date) return [];
   const times = scheduleTimesFromEntry(entry);
   const time = times.length === 1 ? times[0] : null;
   const id = await insertOpenOccurrence(db, {

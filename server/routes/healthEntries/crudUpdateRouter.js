@@ -1,13 +1,28 @@
 import { asyncHandler } from '../../lib/http/asyncHandler.js';
-import { careItemWire, isItemClosed } from '../../lib/care/item/index.js';
+import { careItemWire, commandResponse, isItemClosed } from '../../lib/care/item/index.js';
 import { getHealthEntryForUser } from '../../lib/health/healthEntryReadService.js';
-import { sendCareCommandError } from '../../lib/care/occurrence/index.js';
+import {
+  parseFieldPatch,
+  patchFieldsCommand,
+  sendCareCommandError,
+} from '../../lib/care/occurrence/index.js';
 import { updateHealthEntry } from '../../lib/health/healthEntryWriteService.js';
 import { extractUserId } from './shared.js';
-import { sendManagementRequired } from './occurrenceHttpBridge.js';
+import { handleCommand, sendManagementRequired } from './occurrenceHttpBridge.js';
 import { userCanManageCareItems } from '../../lib/petAccess.js';
 
 export function registerCrudUpdateRoutes(router, pool) {
+  router.patch('/:id', asyncHandler((req, res) => handleCommand(pool, req, res, {
+    manage: true,
+    command: (ctx) => patchFieldsCommand(ctx, parseFieldPatch(req.body)),
+    audit: (out) => ({
+      action: 'health_entry.fields_updated',
+      metadata: { fields: out.changedFields },
+      activity: out.changedFields.length ? 'update' : null,
+    }),
+    respond: async (out) => ({ body: await commandResponse(pool, out, req) }),
+  })));
+
   router.put('/:id', asyncHandler(async (req, res) => {
     const userId = extractUserId(req);
     if (!userId) return res.status(401).json({ error: 'Unauthorized' });

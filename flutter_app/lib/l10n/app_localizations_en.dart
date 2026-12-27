@@ -6174,6 +6174,64 @@ class AppLocalizationsEn extends AppLocalizations {
   String get careItemMenuRestore => 'Restore';
 
   @override
+  String get careClosesNowTitle => 'This closes the care now';
+
+  @override
+  String get careClosesNowBody =>
+      'No upcoming dates will be left, so the care closes as soon as you save. It cannot be reopened.';
+
+  @override
+  String get careClosesNowConfirm => 'Save and close care';
+
+  @override
+  String get careKeepEditing => 'Keep editing';
+
+  @override
+  String get careClosesOwnerOnly =>
+      'This would close the care now, and only the owner can do that. Choose another date, or ask the owner.';
+
+  @override
+  String get careClosesFormError =>
+      'This would close the care now, so nothing was saved. Choose another date, or use Close care in the care details.';
+
+  @override
+  String get careClosedAnnouncement => 'Care closed';
+
+  @override
+  String get careChangedElsewhereTitle => 'This care has changed';
+
+  @override
+  String get careChangedElsewhereBody =>
+      'It was updated while you were editing, so nothing was saved. Reload to see the latest version. This replaces what you typed here.';
+
+  @override
+  String get careReload => 'Reload';
+
+  @override
+  String carePostponeAfterEnd(String date) {
+    return 'This is after the care\'s end date, $date.';
+  }
+
+  @override
+  String carePostponeAfterEndPaused(String date) {
+    return 'This is after the care\'s end date, $date. The care will stay paused until the owner changes the end date or closes it.';
+  }
+
+  @override
+  String get careResumeHeldTitle => 'Decide what happens next';
+
+  @override
+  String careResumeHeldBody(String date, String endDate) {
+    return 'This care was due to start again on $date, but its end date is $endDate. Change the end date to keep it going, or close it.';
+  }
+
+  @override
+  String get careResumeHeldChangeEnd => 'Change end date';
+
+  @override
+  String get careItemPausedDecision => 'Paused, waiting for your decision';
+
+  @override
   String get careCloseCareButton => 'Close care';
 
   @override

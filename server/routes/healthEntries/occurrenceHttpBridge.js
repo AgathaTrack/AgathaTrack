@@ -100,6 +100,8 @@ export async function handleCommand(pool, req, res, {
       entryId: entry.id,
       userId,
       req,
+      // Optional here: a schedule change can say which version it was made against.
+      expectedVersion: manage && typeof req.body?.version === 'string' ? req.body.version : null,
       afterCommand: afterCommand
         ? async (db, lockedEntry, cmdOut) => afterCommand(db, lockedEntry, cmdOut, { userId, req })
         : null,

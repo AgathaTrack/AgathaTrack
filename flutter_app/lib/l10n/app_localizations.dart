@@ -10789,6 +10789,102 @@ abstract class AppLocalizations {
   /// **'Restore'**
   String get careItemMenuRestore;
 
+  /// No description provided for @careClosesNowTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This closes the care now'**
+  String get careClosesNowTitle;
+
+  /// No description provided for @careClosesNowBody.
+  ///
+  /// In en, this message translates to:
+  /// **'No upcoming dates will be left, so the care closes as soon as you save. It cannot be reopened.'**
+  String get careClosesNowBody;
+
+  /// No description provided for @careClosesNowConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Save and close care'**
+  String get careClosesNowConfirm;
+
+  /// No description provided for @careKeepEditing.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get careKeepEditing;
+
+  /// No description provided for @careClosesOwnerOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This would close the care now, and only the owner can do that. Choose another date, or ask the owner.'**
+  String get careClosesOwnerOnly;
+
+  /// No description provided for @careClosesFormError.
+  ///
+  /// In en, this message translates to:
+  /// **'This would close the care now, so nothing was saved. Choose another date, or use Close care in the care details.'**
+  String get careClosesFormError;
+
+  /// No description provided for @careClosedAnnouncement.
+  ///
+  /// In en, this message translates to:
+  /// **'Care closed'**
+  String get careClosedAnnouncement;
+
+  /// No description provided for @careChangedElsewhereTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This care has changed'**
+  String get careChangedElsewhereTitle;
+
+  /// No description provided for @careChangedElsewhereBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It was updated while you were editing, so nothing was saved. Reload to see the latest version. This replaces what you typed here.'**
+  String get careChangedElsewhereBody;
+
+  /// No description provided for @careReload.
+  ///
+  /// In en, this message translates to:
+  /// **'Reload'**
+  String get careReload;
+
+  /// No description provided for @carePostponeAfterEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'This is after the care\'s end date, {date}.'**
+  String carePostponeAfterEnd(String date);
+
+  /// No description provided for @carePostponeAfterEndPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'This is after the care\'s end date, {date}. The care will stay paused until the owner changes the end date or closes it.'**
+  String carePostponeAfterEndPaused(String date);
+
+  /// No description provided for @careResumeHeldTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Decide what happens next'**
+  String get careResumeHeldTitle;
+
+  /// No description provided for @careResumeHeldBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This care was due to start again on {date}, but its end date is {endDate}. Change the end date to keep it going, or close it.'**
+  String careResumeHeldBody(String date, String endDate);
+
+  /// No description provided for @careResumeHeldChangeEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Change end date'**
+  String get careResumeHeldChangeEnd;
+
+  /// No description provided for @careItemPausedDecision.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused, waiting for your decision'**
+  String get careItemPausedDecision;
+
   /// No description provided for @careCloseCareButton.
   ///
   /// In en, this message translates to:

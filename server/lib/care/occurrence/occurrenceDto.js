@@ -4,7 +4,7 @@
  */
 
 import { dateToIsoDate } from '../../calendarDate.js';
-import { isFixedSchedule } from '../schedule/fixedSlots.js';
+import { expectedFixedSlots, isFixedSchedule } from '../schedule/fixedSlots.js';
 import { estimatedNextWhileOverdue } from '../schedule/nextComputed.js';
 import {
   OCCURRENCE_STATUS_OVERDUE,
@@ -13,6 +13,7 @@ import {
 import { seriesStep } from '../schedule/seriesDates.js';
 import { asOfToWire } from './careAsOf.js';
 import { defaultResumeDate } from './commands/postpone.js';
+import { resumedCandidate } from './syncOpenOccurrences.js';
 
 /**
  * @param {object} row normalized open row
@@ -30,13 +31,29 @@ export function openOccurrenceToWire(row, entry, asOf) {
 }
 
 /**
+ * An automatic resume fell due but would have ended the care, so it is waiting
+ * for the owner (D-CSM-037). A single read has already run the catch-up, and by
+ * the next day the tick has, so a pause that is still there is held. On the day
+ * itself a list read may be ahead of the tick and checks the dates.
+ */
+function isResumeHeld(entry, openRows, asOf, caughtUp) {
+  const candidate = resumedCandidate(entry, asOf);
+  if (!candidate) return false;
+  if (caughtUp || candidate.series_resumed_on < asOf.todayIso) return true;
+  return openRows.length === 0
+    && isFixedSchedule(candidate)
+    && expectedFixedSlots({ entry: candidate, todayIso: asOf.todayIso }).length === 0;
+}
+
+/**
  * Read additions for one care item.
  *
  * @param {object} entry health_entries row
  * @param {object[]} openRows normalized open rows (ascending)
  * @param {{ todayIso: string, nowTimeIso: string, timeZone: string }} asOf
+ * @param {{ caughtUp?: boolean }} [options] true when the item was synced for this read
  */
-export function careItemReadAdditions(entry, openRows, asOf) {
+export function careItemReadAdditions(entry, openRows, asOf, { caughtUp = false } = {}) {
   const visible = (entry.status || 'active') === 'active' || entry.status === 'paused';
   const open = visible ? openRows.map((row) => openOccurrenceToWire(row, entry, asOf)) : [];
   let estimatedNext = null;
@@ -60,6 +77,7 @@ export function careItemReadAdditions(entry, openRows, asOf) {
     late_completion_choice: entry.late_completion_choice ?? null,
     paused_until: dateToIsoDate(entry.paused_until),
     paused_since: dateToIsoDate(entry.paused_since),
+    resume_held: isResumeHeld(entry, openRows, asOf, caughtUp),
     resume_default_date: entry.status === 'paused' ? defaultResumeDate(entry, openRows, asOf) : null,
   };
 }

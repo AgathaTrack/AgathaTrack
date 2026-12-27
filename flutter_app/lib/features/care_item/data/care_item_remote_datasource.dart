@@ -4,11 +4,19 @@ import 'package:http/http.dart' as http;
 
 /// A 4xx/5xx answer from a care route, with the server's stable `code`.
 class CareHttpException implements Exception {
-  const CareHttpException(this.statusCode, {this.code, this.message});
+  const CareHttpException(
+    this.statusCode, {
+    this.code,
+    this.message,
+    this.closureConfirmation,
+  });
 
   final int statusCode;
   final String? code;
   final String? message;
+
+  /// Present on `closure_confirmation_required`.
+  final String? closureConfirmation;
 
   @override
   String toString() =>
@@ -41,6 +49,7 @@ class CareItemRemoteDataSource {
         response.statusCode,
         code: body?['code'] as String?,
         message: body?['error'] as String?,
+        closureConfirmation: body?['closure_confirmation'] as String?,
       );
     }
     return body ?? const {};

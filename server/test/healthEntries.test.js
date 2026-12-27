@@ -98,6 +98,8 @@ describe('Health Entries API', () => {
 
         const occurrenceStub = stubCareOccurrenceEngineQueries(sql);
         if (occurrenceStub) return occurrenceStub;
+        // Which of these pets the caller manages (careItemManagementByPet).
+        if (sql.includes('AS is_owner')) return { rows: [{ id: 'pet-1', is_owner: true }] };
         if (sql.includes('UPDATE care_items SET') && sql.includes('RETURNING *') && !sql.includes('SET name')) {
           const id = params[params.length - 1];
           if (lastInsertedEntry && lastInsertedEntry.id === id) return { rows: [lastInsertedEntry] };
@@ -1131,6 +1133,10 @@ describe('Health Entries API', () => {
   });
 
   describe('PUT /api/health-entries/:id (update)', () => {
+    const versionOf = async (id) => (await request(app)
+      .get(`/api/health-entries/${id}`)
+      .set('Authorization', `Bearer ${token}`)).body.version;
+
     it('updates a health entry', async () => {
       const entry = {
         name: 'Updated',
@@ -1138,6 +1144,7 @@ describe('Health Entries API', () => {
         frequency: 'daily',
         next_due_date: '2026-01-01',
         care_family: 'medication',
+        version: await versionOf('he-1'),
       };
       const res = await request(app)
         .put('/api/health-entries/he-1')
@@ -1157,10 +1164,11 @@ describe('Health Entries API', () => {
     });
 
     it('checks pet access before update', async () => {
+      const version = await versionOf('he-1');
       await request(app)
         .put('/api/health-entries/he-1')
         .set('Authorization', `Bearer ${token}`)
-        .send({ name: 'Test', next_due_date: '2026-01-01' });
+        .send({ name: 'Test', next_due_date: '2026-01-01', version });
       const accessQuery = queryLog.find(
         (q) => q.sql.includes('SELECT pet_id FROM care_items') || (q.sql.includes('SELECT 1 FROM care_items he') && q.sql.includes('JOIN pets p')),
       );
@@ -1173,7 +1181,7 @@ describe('Health Entries API', () => {
       const res = await request(app)
         .put('/api/health-entries/he-1')
         .set('Authorization', `Bearer ${token}`)
-        .send({ name: 'Legacy', type: 'medication', next_due_date: '2026-01-01', care_family: 'medication' });
+        .send({ version: 'any', name: 'Legacy', type: 'medication', next_due_date: '2026-01-01', care_family: 'medication' });
       expect(res.statusCode).toBe(400);
       expect(res.body.error).toMatch(/server-derived/i);
     });
@@ -1183,6 +1191,7 @@ describe('Health Entries API', () => {
         .put('/api/health-entries/he-uncat')
         .set('Authorization', `Bearer ${token}`)
         .send({
+          version: await versionOf('he-uncat'),
           name: 'Still uncategorised',
           frequency: 'once',
           next_due_date: '2026-02-01',

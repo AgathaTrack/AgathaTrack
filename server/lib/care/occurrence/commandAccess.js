@@ -17,7 +17,7 @@ import {
 import { CareCommandError } from './careCommandError.js';
 
 /** Logging actions: the person who logged may undo them. Everything else is management. */
-const LOGGING_EVENT_TYPES = new Set([
+export const LOGGING_EVENT_TYPES = new Set([
   SCHEDULE_EVENT_COMPLETED,
   SCHEDULE_EVENT_SKIPPED,
   SCHEDULE_EVENT_STACK_RESOLVED,
