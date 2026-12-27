@@ -3,7 +3,7 @@ title: Pr Review Cost Efficiency
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-26
+last_updated: 2026-12-27
 tags: [agent-efficiency, policy, actions-cost]
 ---
 # PR review & cost efficiency
@@ -62,7 +62,7 @@ Copilot PR review (when enabled) → triage when threads exist
 Babysit+ (composer-2.5 for babysit steps — see below)
   → babysit_pr_reviews.js wait --pr <url>   (Copilot done → triage every thread)
   → fix + pre-push-changed.sh → reply + resolve threads → push → wait again → CI
-  → babysit_pr_reviews.js gate --pr <url>   (exit 0) → pre-push-changed.sh on head + applicable CI → merge
+  → babysit_pr_reviews.js gate --pr <url>   (exit 0) + CI green on the PR head → merge
 ```
 
 When Copilot is unavailable or posts no threads: proceed after self-review + CI green + review gate (§Copilot unavailable). Full procedure: autonomous-pr-policy §Automatic reviews.
@@ -276,9 +276,9 @@ Copilot credits and Actions minutes are separate meters. Levers: batch pushes, i
 No other reviewer stands in for Copilot. Where the Codex review is required it stays required.
 
 1. Do not request Copilot reviewer without credits.
-2. Self-review + applicable CI + `./scripts/pre-push-changed.sh` on the head SHA before merge to `main`; release or tooling PRs also `ci-full` and `./scripts/pre-push.sh`.
+2. Self-review + CI green on the PR head before merge to `main`; release or merge-gate tooling PRs also `ci-full`. Local pre-push is advisory ([autonomous-pr-policy.md](./autonomous-pr-policy.md) §Merge gates).
 3. `wait --pr` exits `3` (Copilot still pending at the timeout) or Copilot absent — triage any existing threads; `gate --pr` must exit `0`, or `3` with nothing unresolved, before merge.
-4. Optional PR comment: Copilot unavailable; CI + pre-push only.
+4. Optional PR comment: Copilot unavailable; self-review + CI only.
 
 ---
 

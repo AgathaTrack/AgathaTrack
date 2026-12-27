@@ -3,7 +3,7 @@ title: Prompt Templates
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-08-22
+last_updated: 2026-12-27
 tags: [agent-efficiency, policy]
 ---
 # Copy-paste prompt templates for cloud agents
@@ -31,7 +31,7 @@ Exit criteria:
 - ./scripts/pre-push-changed.sh green
 
 Before push: git fetch origin main && git rebase origin/main
-Before merge PR: ./scripts/pre-push-changed.sh on the head SHA + applicable CI green (release or tooling PRs: ci-full + ./scripts/pre-push.sh)
+Before merge PR: CI green on the PR head with ci-gate / CI passed (release or merge-gate tooling PRs: also ci-full); local pre-push is advisory
 Use skill: /SKILL_NAME if applicable
 ```
 
@@ -119,7 +119,7 @@ Merge integration cursor/sprint-N-TOPIC-integration-13e3 → main
 
 Checklist:
 - [ ] All sprint items in docs/debt/refactoring-log.md marked Done
-- [ ] ./scripts/pre-push.sh green on integration tip
+- [ ] CI green with ci-full on the PR head (./scripts/pre-push.sh before push is advisory)
 - [ ] BDD gate still passes
 - [ ] No merge conflicts with origin/main
 - [ ] /babysit until CI green and comments resolved

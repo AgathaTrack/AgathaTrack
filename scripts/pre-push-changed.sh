@@ -110,7 +110,7 @@ fi
 
 # Full scope (workflows, scripts/ci, migrations, lockfiles, core Flutter …) means every check runs.
 # pre-push.sh is that full suite and a superset of this script's checks, so hand off to it: one
-# local run satisfies both merge-gate items, and pre-push.sh records the pass for babysit+.
+# local run covers the whole suite, and pre-push.sh records the pass so babysit+ skips a duplicate run.
 if [[ "$CI_SCOPE_FORCE_FULL" == true && ${#E2E_SPECS[@]} -eq 0 && -z "$E2E_SHARDS" && "$PREPUSH_LOCAL_TOOLING_ONLY" != true ]]; then
   echo "==> Full scope${CI_SCOPE_UNKNOWN_REASON:+ ($CI_SCOPE_UNKNOWN_REASON)}: handing off to ./scripts/pre-push.sh"
   if echo "$CHANGED" | grep -qE '^(db/migrations/|db/schema/|scripts/db/|e2e/scripts/bootstrap-db\.sh$)'; then
@@ -285,7 +285,7 @@ run_flutter() {
     dart run build_runner build --delete-conflicting-outputs
     flutter analyze --no-fatal-warnings --no-fatal-infos
     if changed_paths_manifest_only_deps; then
-      echo "    manifest-only dependency bump — skip flutter test (PR CI + ./scripts/pre-push.sh before merge)"
+      echo "    manifest-only dependency bump — skip flutter test (PR CI runs the shards)"
       return 0
     fi
     # Target feature test dirs when possible

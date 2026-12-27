@@ -3,7 +3,7 @@ title: Execute-plan v2 — build spec (merged + deployed to UAT)
 owner: Kanopee
 audience: agent
 status: active
-last_updated: 2026-11-30
+last_updated: 2026-12-27
 tags: [agent, execute-plan, autonomy, uat]
 ---
 # Execute-plan v2 — build spec
@@ -118,8 +118,8 @@ one agent action. *Lease* — the record of the live worker. *Owner* — a login
 - Never merge. The owner merges every WP PR (and reads every `.github/**` diff).
 
 **Repo conventions**
-- `./scripts/pre-push-changed.sh` before every push and on the head SHA before merge; `./scripts/pre-push.sh` before marking a release or tooling PR ready
-  **when the environment can run it**. In agent cloud containers its database-backed server suites
+- `./scripts/pre-push-changed.sh` before every push; `./scripts/pre-push.sh` before marking a release or tooling PR ready
+  **when the environment can run it**. Both are advisory for merge (`autonomous-pr-policy.md` §Merge gates). In agent cloud containers its database-backed server suites
   (`server/test/db`, which need the full local schema) and Flutter stages usually cannot run. Then:
   run `./scripts/pre-push-changed.sh`, the WP acceptance commands, and `cd server && npm run test:unit`
   when `server/` is touched; list in the PR body what could not run and why; **CI on the PR is the

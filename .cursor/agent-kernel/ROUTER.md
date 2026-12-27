@@ -131,7 +131,7 @@ Map `verification[]` to existing commands — do not invent parallel checklists.
 | Verification | Command / artifact |
 |--------------|-------------------|
 | Changed-file gate | `./scripts/pre-push-changed.sh` |
-| Release or tooling merge gate | `./scripts/pre-push.sh` + `ci-full` on the head SHA (autonomous-pr-policy §Merge gates) |
+| Merge gate | CI green on the PR head with `ci-gate / CI passed`; release or merge-gate tooling PRs also `ci-full` (autonomous-pr-policy §Merge gates) |
 | Route unit tests | `cd server && npx jest --env=node --forceExit test/<domain>/` |
 | Flutter analyze | `cd flutter_app && flutter analyze --no-fatal-warnings --no-fatal-infos` |
 | Flutter tests | `cd flutter_app && flutter test --concurrency=4 …` |

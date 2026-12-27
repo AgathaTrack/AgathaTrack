@@ -89,7 +89,7 @@ Required checks still pending or running, including Playwright legs and `ci-gate
 
 **Resolve all review conversations** on every merge this skill performs (feature PR, remedial PR, round 2+): triage every thread, reply, resolve, re-check after each push, then `gate --pr` exit `0` before `gh pr merge` (autonomous-pr-policy §Babysit skill family).
 
-1. Sync, wait for automatic reviews (§0b), triage, debt, CI loop with review re-check after every push (§5), then `pre-push-changed.sh` on the head SHA (`pre-push.sh` + `ci-full` for release or tooling PRs)
+1. Sync, wait for automatic reviews (§0b), triage, debt, CI loop with review re-check after every push (§5) until CI is green on the PR head, `ci-gate / CI passed` included (plus `ci-full` for release or merge-gate tooling PRs; local pre-push is advisory — autonomous-pr-policy §Merge gates)
 2. **Always squash-merge** when gates pass, including the review gate (`node scripts/babysit_pr_reviews.js gate --pr <url>` exits `0`, babysit+ §7) — CI green alone is not enough (no `manual` / `labeled` modes)
 3. Record `merge_sha` from merged PR
 

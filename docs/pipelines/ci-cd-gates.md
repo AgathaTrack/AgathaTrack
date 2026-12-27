@@ -3,7 +3,7 @@ title: CI/CD gates
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-26
+last_updated: 2026-12-27
 tags: [ci, gates, pipeline]
 ---
 # CI/CD gate contract
@@ -219,7 +219,7 @@ Nineteen `scripts/**/*.test.js` files were reached by no CI step before. They no
 These files are listed in the reachability registry (`scripts/ci/script-test-reachability.mjs`, #2750): as CI-reached, not as pipeline-owned manifest files.
 #### One pre-push governance list
 
-`scripts/lib/prepush-governance.sh` holds the one governance list. `pre-push-changed.sh` runs it when governance is in scope; `pre-push.sh` runs it in its `governance` stage (plus `docs-validation`) and runs the issue-pipeline manifest in its `pipeline` stage. The full suite is therefore a superset of the changed-files gate. A diff whose scope is full (`ci_scope` `FORCE_FULL`: workflows, `scripts/ci`, migrations, lockfiles, core Flutter) makes `pre-push-changed.sh` hand off to `pre-push.sh`, so one local run covers both merge-gate items. A full-suite pass writes the same per-SHA pass record (`scripts/lib/prepush-pass-stamp.sh`) that babysit+ reads.
+`scripts/lib/prepush-governance.sh` holds the one governance list. `pre-push-changed.sh` runs it when governance is in scope; `pre-push.sh` runs it in its `governance` stage (plus `docs-validation`) and runs the issue-pipeline manifest in its `pipeline` stage. The full suite is therefore a superset of the changed-files gate. A diff whose scope is full (`ci_scope` `FORCE_FULL`: workflows, `scripts/ci`, migrations, lockfiles, core Flutter) makes `pre-push-changed.sh` hand off to `pre-push.sh`, so one local run covers the whole suite. Neither script is a merge gate: CI on the PR head is ([autonomous-pr-policy.md](../agent-efficiency/autonomous-pr-policy.md) §Merge gates). A full-suite pass writes the same per-SHA pass record (`scripts/lib/prepush-pass-stamp.sh`); `universal_babysit.sh` reads it only to skip a duplicate local run.
 
 The scorecard metrics block is checked, never rewritten, by pre-push and CI (`--check --allow-stale-block`): a stale block is a warning, so a run never dirties the tree or conflicts with `main`. Refresh it with `--write-scorecard` in a docs change.
 
