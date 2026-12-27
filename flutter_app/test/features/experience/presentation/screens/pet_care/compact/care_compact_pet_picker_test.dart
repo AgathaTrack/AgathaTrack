@@ -77,6 +77,39 @@ void main() {
     );
   });
 
+  testWidgets('picker is its own labelled button for assistive technology', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    setViewport(tester, 375);
+    await tester.pumpWidget(
+      buildCompactCare(
+        entries: allFixture(),
+        initialLocation: '/pc/events?pet=${rex.id}',
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final node = tester.getSemantics(find.byKey(_pickerKey));
+    expect(
+      node,
+      isSemantics(
+        identifier: 'care_compact_pet_picker',
+        label: rex.name,
+        isButton: true,
+        hasExpandedState: true,
+        isExpanded: false,
+        hasTapAction: true,
+      ),
+    );
+    expect(node.rect.size, tester.getSize(find.byKey(_pickerKey)));
+    expect(
+      tester.getSemantics(find.byKey(const Key('care_compact_selector'))),
+      isSemantics(identifier: 'care_compact_selector', hasTapAction: false),
+    );
+    semantics.dispose();
+  });
+
   testWidgets('Care portraits preserve photos and handle unavailable images', (
     tester,
   ) async {
