@@ -40,35 +40,6 @@ export async function withPetRowLock(client, petId) {
 }
 
 /**
- * Commit while a budget guard may abort if the deadline passes mid-commit.
- * @param {import('pg').PoolClient} client
- * @param {() => void} commitGuard
- */
-async function commitWithGuard(client, commitGuard) {
-  commitGuard();
-  let commitFinished = false;
-  const commitPromise = client.query('COMMIT').then((commitResult) => {
-    commitFinished = true;
-    if (commitResult?.command !== 'COMMIT') {
-      throw new TransactionAbortedError();
-    }
-    return commitResult;
-  });
-
-  const guardPromise = (async () => {
-    while (!commitFinished) {
-      await new Promise((resolve) => setTimeout(resolve, 2));
-      if (commitFinished) return;
-      commitGuard();
-    }
-    return null;
-  })();
-
-  await Promise.race([commitPromise, guardPromise]);
-  commitGuard();
-}
-
-/**
  * @template T
  * @param {import('pg').Pool | import('pg').PoolClient} pool
  * @param {(client: import('pg').PoolClient) => Promise<T>} fn
@@ -93,12 +64,11 @@ export async function withTransaction(pool, fn, options = {}) {
     await client.query('BEGIN');
     const result = await fn(client);
     if (options.commitGuard) {
-      await commitWithGuard(client, options.commitGuard);
-    } else {
-      const commitResult = await client.query('COMMIT');
-      if (commitResult?.command !== 'COMMIT') {
-        throw new TransactionAbortedError();
-      }
+      options.commitGuard();
+    }
+    const commitResult = await client.query('COMMIT');
+    if (commitResult?.command !== 'COMMIT') {
+      throw new TransactionAbortedError();
     }
     return result;
   } catch (err) {
