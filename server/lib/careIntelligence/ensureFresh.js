@@ -10,6 +10,12 @@ import {
   recordEvaluationSuccess,
   withPetIntelligenceWriter,
 } from './petIntelligenceLock.js';
+import {
+  recordFreshnessLagMs,
+  recordReconcile,
+  recordTimeout,
+} from './reconciliationMetrics.js';
+import { TransactionAbortedError } from '../db/withTransaction.js';
 
 const REGISTRY_ENGINE_VERSION = '1.0.0';
 
@@ -50,6 +56,12 @@ function classifyFailure(err) {
   return 'evaluator_error';
 }
 
+function assertBudgetOpen(budgetExpired) {
+  if (budgetExpired()) {
+    throw new IntelligenceUnavailableError('Reconciliation time budget exceeded');
+  }
+}
+
 /**
  * Freshness gate + reconcile when stale. Caller must already hold ci:<pet> and pet row lock.
  * @template T
@@ -58,6 +70,7 @@ export async function ensureFreshOnLockedClient(db, pet, family, {
   clock,
   reconcile,
   readStored,
+  budgetExpired = () => false,
 }) {
   const attemptStartedAt = clock instanceof Date && !Number.isNaN(clock.getTime()) ? clock : new Date();
   const ttl = evaluationFamilyTtl(family);
@@ -76,15 +89,21 @@ export async function ensureFreshOnLockedClient(db, pet, family, {
   });
 
   if (mayReuseStoredEvaluation(decision)) {
+    if (evaluatedAt) {
+      recordFreshnessLagMs(attemptStartedAt.getTime() - evaluatedAt.getTime());
+    }
     const result = await readStored(db, pet);
     return { result, reused: true };
   }
 
+  assertBudgetOpen(budgetExpired);
   const result = await reconcile(db, pet);
+  assertBudgetOpen(budgetExpired);
   await recordEvaluationSuccess(db, petId, family, {
     engineVersion: REGISTRY_ENGINE_VERSION,
     outcomeDigest: outcomeDigest(result),
   });
+  recordReconcile({ family });
   return { result, reused: false };
 }
 
@@ -104,29 +123,41 @@ export async function ensureFresh(pool, petId, family, {
   clock, reconcile, readStored, budgetMs = ENSURE_FRESH_BUDGET_MS,
 }) {
   const attemptStartedAt = clock instanceof Date && !Number.isNaN(clock.getTime()) ? clock : new Date();
+  let budgetExpiredFlag = false;
+  const budgetExpired = () => budgetExpiredFlag;
+  const commitGuard = () => {
+    if (budgetExpiredFlag) {
+      throw new TransactionAbortedError('ensure_fresh_budget_expired');
+    }
+  };
 
   const run = withPetIntelligenceWriter(pool, petId, async (db, pet) => {
     if (!pet) return null;
+    assertBudgetOpen(budgetExpired);
     const { result } = await ensureFreshOnLockedClient(db, pet, family, {
       clock: attemptStartedAt,
       reconcile,
       readStored,
+      budgetExpired,
     });
     return result;
-  });
+  }, { families: [family], commitGuard });
 
   let timeoutHandle;
   const timeout = new Promise((_, reject) => {
-    timeoutHandle = setTimeout(
-      () => reject(new IntelligenceUnavailableError('Reconciliation time budget exceeded')),
-      budgetMs,
-    );
+    timeoutHandle = setTimeout(() => {
+      budgetExpiredFlag = true;
+      reject(new IntelligenceUnavailableError('Reconciliation time budget exceeded'));
+    }, budgetMs);
   });
 
   try {
     return await Promise.race([run, timeout]);
   } catch (err) {
     const code = classifyFailure(err);
+    if (code === 'timeout') {
+      recordTimeout();
+    }
     if (['unavailable', 'evaluator_error', 'timeout', 'source_error'].includes(code)) {
       const safe = code === 'timeout' ? 'timeout' : code === 'evaluator_error' ? 'evaluator_error' : 'unavailable';
       const record = code === 'timeout' ? recordEvaluationFailureBestEffort : recordEvaluationFailure;
@@ -141,5 +172,6 @@ export async function ensureFresh(pool, petId, family, {
     throw err;
   } finally {
     clearTimeout(timeoutHandle);
+    run.catch(() => {});
   }
 }

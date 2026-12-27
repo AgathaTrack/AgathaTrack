@@ -39,11 +39,20 @@ export async function withPetRowLock(client, petId) {
   return lockPetRowForIntelligence(client, petId);
 }
 
-export async function withTransaction(pool, fn) {
+/**
+ * @template T
+ * @param {import('pg').Pool | import('pg').PoolClient} pool
+ * @param {(client: import('pg').PoolClient) => Promise<T>} fn
+ * @param {{ commitGuard?: () => void }} [options]
+ */
+export async function withTransaction(pool, fn, options = {}) {
   if (!pool) {
     throw new Error('withTransaction requires a pool');
   }
   if (isCheckedOutPoolClient(pool)) {
+    if (options.commitGuard) {
+      options.commitGuard();
+    }
     return fn(pool);
   }
   if (typeof pool.connect !== 'function') {
@@ -54,6 +63,9 @@ export async function withTransaction(pool, fn) {
   try {
     await client.query('BEGIN');
     const result = await fn(client);
+    if (options.commitGuard) {
+      options.commitGuard();
+    }
     const commitResult = await client.query('COMMIT');
     if (commitResult?.command !== 'COMMIT') {
       throw new TransactionAbortedError();

@@ -3,6 +3,7 @@
  */
 
 import { withTransaction } from '../db/withTransaction.js';
+import { recordContention, recordFailure } from './reconciliationMetrics.js';
 
 /**
  * @param {import('pg').PoolClient | import('pg').Pool} db
@@ -38,6 +39,23 @@ export function petIntelligenceAdvisoryKey(petId) {
   return `ci:${petId}`;
 }
 
+/** FR-01 per-family key (evaluation / GET family id, sorted before row locks). */
+export function careFamilyAdvisoryKey(petId, family) {
+  return `care-family:${petId}:${family}`;
+}
+
+/**
+ * @param {import('pg').PoolClient} client
+ * @param {string} petId
+ * @param {readonly string[]} families unique families, any order
+ */
+export async function acquireCareFamilyAdvisoryLocks(client, petId, families) {
+  const sorted = [...new Set(families)].filter(Boolean).sort();
+  for (const family of sorted) {
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [careFamilyAdvisoryKey(petId, family)]);
+  }
+}
+
 /**
  * Shared transactional writer for system-derived intelligence state (01C).
  *
@@ -60,7 +78,11 @@ export function petIntelligenceAdvisoryKey(petId) {
  * @param {{ lockTimeoutMs?: number }} [opts] bounded wait; maps lock timeouts to INTELLIGENCE_LOCK_TIMEOUT
  */
 export async function withPetIntelligenceWriter(db, petId, fn, opts = {}) {
-  return withTransaction(db, (client) => runLockedPetWriter(client, petId, fn, opts));
+  return withTransaction(
+    db,
+    (client) => runLockedPetWriter(client, petId, fn, opts),
+    { commitGuard: opts.commitGuard },
+  );
 }
 
 function rethrowIntelligenceLockTimeout(err, bounded) {
@@ -68,6 +90,7 @@ function rethrowIntelligenceLockTimeout(err, bounded) {
     bounded
     && (err?.code === '55P03' || err?.code === 'INTELLIGENCE_LOCK_TIMEOUT')
   ) {
+    recordContention();
     const timeoutErr = new Error('pet_intelligence_lock_timeout');
     timeoutErr.code = 'INTELLIGENCE_LOCK_TIMEOUT';
     throw timeoutErr;
@@ -77,6 +100,7 @@ function rethrowIntelligenceLockTimeout(err, bounded) {
 
 async function runLockedPetWriter(client, petId, fn, opts = {}) {
   const key = petIntelligenceAdvisoryKey(petId);
+  const families = Array.isArray(opts.families) ? opts.families : [];
   const timeoutMs = opts.lockTimeoutMs;
   const bounded = timeoutMs != null && Number.isFinite(timeoutMs) && timeoutMs > 0;
   try {
@@ -85,6 +109,7 @@ async function runLockedPetWriter(client, petId, fn, opts = {}) {
       await client.query(`SET LOCAL lock_timeout = '${boundedMs}ms'`);
     }
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [key]);
+    await acquireCareFamilyAdvisoryLocks(client, petId, families);
     const pet = await lockPetRowForIntelligence(client, petId);
     if (!pet) {
       return { pet: null, result: null };
@@ -150,6 +175,7 @@ export async function recordEvaluationSuccess(db, petId, family, { engineVersion
  * @param {{ attemptStartedAt: Date }} opts time the failed attempt began
  */
 export async function recordEvaluationFailure(pool, petId, family, code, { attemptStartedAt }) {
+  recordFailure();
   await writeEvaluationFailure(pool, petId, family, code, { attemptStartedAt, blocking: true });
 }
 
