@@ -6273,6 +6273,64 @@ class AppLocalizationsFr extends AppLocalizations {
   String get careItemMenuRestore => 'Restaurer';
 
   @override
+  String get careClosesNowTitle => 'Le soin sera clos maintenant';
+
+  @override
+  String get careClosesNowBody =>
+      'Il ne restera aucune date à venir : le soin sera clos dès l\'enregistrement. Il ne pourra pas être rouvert.';
+
+  @override
+  String get careClosesNowConfirm => 'Enregistrer et clore le soin';
+
+  @override
+  String get careKeepEditing => 'Continuer la modification';
+
+  @override
+  String get careClosesOwnerOnly =>
+      'Cela clorait le soin maintenant, et seul le propriétaire peut le faire. Choisissez une autre date ou demandez au propriétaire.';
+
+  @override
+  String get careClosesFormError =>
+      'Cela clorait le soin maintenant : rien n\'a été enregistré. Choisissez une autre date, ou utilisez Clore le soin dans les détails du soin.';
+
+  @override
+  String get careClosedAnnouncement => 'Soin clos';
+
+  @override
+  String get careChangedElsewhereTitle => 'Ce soin a changé';
+
+  @override
+  String get careChangedElsewhereBody =>
+      'Il a été mis à jour pendant votre modification : rien n\'a été enregistré. Rechargez pour voir la dernière version. Cela remplace ce que vous avez saisi ici.';
+
+  @override
+  String get careReload => 'Recharger';
+
+  @override
+  String carePostponeAfterEnd(String date) {
+    return 'C\'est après la date de fin du soin, le $date.';
+  }
+
+  @override
+  String carePostponeAfterEndPaused(String date) {
+    return 'C\'est après la date de fin du soin, le $date. Le soin restera en pause jusqu\'à ce que le propriétaire change la date de fin ou le close.';
+  }
+
+  @override
+  String get careResumeHeldTitle => 'Décidez de la suite';
+
+  @override
+  String careResumeHeldBody(String date, String endDate) {
+    return 'Ce soin devait reprendre le $date, mais sa date de fin est le $endDate. Changez la date de fin pour le poursuivre, ou mettez-y fin.';
+  }
+
+  @override
+  String get careResumeHeldChangeEnd => 'Changer la date de fin';
+
+  @override
+  String get careItemPausedDecision => 'En pause, en attente de votre décision';
+
+  @override
   String get careCloseCareButton => 'Clore le soin';
 
   @override

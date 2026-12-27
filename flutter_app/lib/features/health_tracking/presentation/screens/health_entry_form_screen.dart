@@ -16,6 +16,7 @@ import '../../../../core/router/care_origin_add.dart';
 import '../../../../core/router/care_origin_exit.dart';
 import '../../../pet_profile/pet_profile.dart';
 import '../../domain/entities/health_entry.dart';
+import '../../domain/health_remote_exception.dart';
 import '../controllers/health_entry_form_controller.dart';
 import '../controllers/health_entry_form_outcomes.dart';
 import '../providers/health_providers.dart';
@@ -299,9 +300,7 @@ class _HealthEntryFormScreenState extends ConsumerState<HealthEntryFormScreen> {
           context,
         ).showSnackBar(SnackBar(content: Text(l.documentAddFailed)));
       case HealthEntrySubmitError(:final error):
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(l.errorWithMessage('$error'))));
+        await _showSubmitError(error);
       case HealthEntrySubmitSuccess(
         :final isEdit,
         :final petIds,
@@ -356,6 +355,45 @@ class _HealthEntryFormScreenState extends ConsumerState<HealthEntryFormScreen> {
       case HealthEntrySubmitNeedsMarkCompleted():
         break;
     }
+  }
+
+  /// Refusals keep the draft and say why; a stale draft offers a reload.
+  Future<void> _showSubmitError(Object error) async {
+    final l = AppLocalizations.of(context)!;
+    final code = error is HealthRemoteException ? error.code : null;
+    if (code == 'care_item_changed' || code == 'version_required') {
+      final reload = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          key: const Key('health_entry_changed_dialog'),
+          title: Text(l.careChangedElsewhereTitle),
+          content: Text(l.careChangedElsewhereBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(l.careKeepEditing),
+            ),
+            FilledButton(
+              key: const Key('health_entry_changed_reload'),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(l.careReload),
+            ),
+          ],
+        ),
+      );
+      if (reload == true && mounted) {
+        await _controller.loadEntry(widget.entryId!);
+      }
+      return;
+    }
+    final message = switch (code) {
+      'closure_owner_only' => l.careClosesOwnerOnly,
+      'closure_confirmation_required' => l.careClosesFormError,
+      _ => l.errorWithMessage('$error'),
+    };
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   bool _tryCareOriginExit(BuildContext context) {

@@ -34,6 +34,7 @@ class CareItemDetailBody extends ConsumerWidget {
     required this.onSeeHistory,
     this.careClosedReason,
     this.onCloseCare,
+    this.onChangeEndDate,
     this.reserveBottomInset = false,
   });
 
@@ -47,6 +48,7 @@ class CareItemDetailBody extends ConsumerWidget {
   final VoidCallback onSeeHistory;
   final String? careClosedReason;
   final VoidCallback? onCloseCare;
+  final VoidCallback? onChangeEndDate;
   final bool reserveBottomInset;
 
   static const _sectionGap = SizedBox(height: 16);
@@ -91,7 +93,12 @@ class CareItemDetailBody extends ConsumerWidget {
                   schedule: schedule,
                   muted: muted,
                 )
-              : CareItemDatesSection(entry: entry, muted: muted))
+              : CareItemDatesSection(
+                  entry: entry,
+                  muted: muted,
+                  onCloseCare: onCloseCare,
+                  onChangeEndDate: onChangeEndDate,
+                ))
         : _ClosedNeedsAttentionModule(
             historyAsync: historyAsync,
             entryId: entryId,

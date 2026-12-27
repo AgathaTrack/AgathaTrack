@@ -713,6 +713,7 @@ Categories choose from five shared blocks. Every block field is optional, and co
 
 - Paused items leave Actions. The away plan shows them as "Paused" (R-A9).
 - **Resume asks the date (Amends (timing), D-CSM-028):** pre-filled with the date the item would have had without the pause ("This is when it would have been"). After it's done: step from the open date by the interval until on or after today. Fixed schedule: the first series dose on or after now. Resuming never adds the dates that fell during the pause (D-CSM-005).
+- **Resuming never closes care by itself (D-CSM-037):** if the pause ends after the end date, the item stays paused. The owner sees "Decide what happens next" with **Change end date** and **Close care**; everyone else sees it is paused. Postponing past the end date warns first. Resuming on a date past the end date asks the owner to confirm, and tells anyone else to choose another date or ask the owner.
 - A paused Fixed-schedule item keeps its stack: doses older than three days still close as Not recorded and stay recordable from History.
 
 ## Edit
@@ -735,6 +736,7 @@ Create and Edit use the same form (D-CIE-027). The category sets defaults for wh
 
 - Category blocks appear after the category is chosen. Empty optional blocks stay collapsed, e.g. "Add dose details".
 - "Record what happened" keeps its shorter form (taxonomy §7.2).
+- Saving an edit keeps the start date. If the item changed elsewhere, nothing is saved: the draft stays and the form offers a reload. A save that would close the care is refused with the reason (D-CSM-037, D-CSM-038).
 - Lifecycle actions live in the View's care item menu, not in Edit.
 
 ## Reminders (D-CIE-021)

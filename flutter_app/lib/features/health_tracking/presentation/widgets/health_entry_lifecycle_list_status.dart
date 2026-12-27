@@ -22,7 +22,12 @@ String formatHealthEntryLifecycleStatusLabel(
   HealthEntry entry,
   AppLocalizations l,
 ) {
-  if (entry.isPaused) return l.careItemPausedStatus;
+  if (entry.isPaused) {
+    final held = entry.schedule?.resumeHeld ?? false;
+    return held && entry.permissions.canClose
+        ? l.careItemPausedDecision
+        : l.careItemPausedStatus;
+  }
   return formatHealthEntryClosedStatusLabel(
     l,
     careClosedReasonForDisplay(entry),

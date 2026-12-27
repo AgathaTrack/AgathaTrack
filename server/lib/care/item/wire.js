@@ -19,6 +19,7 @@ import { careItemManagementByPet } from '../../petAccess.js';
 import { extractUserId } from '../../requireAuth.js';
 import { healthEntryToMap } from './entryMap.js';
 import { isItemClosed } from './itemStatus.js';
+import { careFieldVersions, careItemVersion } from './version.js';
 
 /**
  * `last_done { occurrence_id, completed_on, time }` — time is when it was
@@ -93,7 +94,11 @@ export async function careItemWire(db, entry, req, { openRows = null, asOf = nul
   return {
     ...healthEntryToMap(entry),
     ...viewerFields(entry, access),
-    ...careItemReadAdditions(entry, rows, clock),
+    ...careItemReadAdditions(entry, rows, clock, { caughtUp: true }),
+    ...(access.manageable.has(entry.pet_id) ? {
+      version: careItemVersion(entry, rows),
+      field_versions: careFieldVersions(entry),
+    } : {}),
     last_done: lastDoneToWire(lastDone, clock.timeZone),
     completions_today: completionsTodayToWire(completionsToday, clock.timeZone),
   };

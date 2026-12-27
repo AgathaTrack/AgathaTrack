@@ -7,6 +7,8 @@ import '../../../../core/utils/calendar_date_picker.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../application/care_command_outcome.dart';
 import '../../application/care_item_providers.dart';
+import 'care_sheet_notice.dart';
+import 'closes_care_dialog.dart';
 
 /// Resume on a chosen date, defaulting to the server suggestion (D-CSM-028).
 Future<bool?> showResumeDateSheet(
@@ -46,6 +48,7 @@ class ResumeDateSheet extends ConsumerStatefulWidget {
 class _ResumeDateSheetState extends ConsumerState<ResumeDateSheet> {
   late DateTime _date;
   bool _busy = false;
+  String? _error;
 
   @override
   void initState() {
@@ -55,20 +58,36 @@ class _ResumeDateSheetState extends ConsumerState<ResumeDateSheet> {
 
   Future<void> _submit() async {
     if (_busy) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     final l = AppLocalizations.of(context)!;
-    final outcome = await ref
-        .read(careCompletionServiceProvider)
-        .resumeSeries(entryId: widget.entryId, resumeOn: _date);
+    final service = ref.read(careCompletionServiceProvider);
+    final outcome = await sendWithClosureReview(
+      context,
+      (confirmation) => service.resumeSeries(
+        entryId: widget.entryId,
+        resumeOn: _date,
+        closureConfirmation: confirmation,
+      ),
+    );
     if (!mounted) return;
     setState(() => _busy = false);
     switch (outcome) {
-      case CareSucceeded():
+      case null:
+        return;
+      case CareSucceeded(:final value):
+        if (value.schedule?.isClosed ?? false) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(l.careClosedAnnouncement)));
+        }
         Navigator.of(context).pop(true);
+      case CareFailed(failure: CareClosesNowFailure()):
+        setState(() => _error = l.careClosesOwnerOnly);
       case CareFailed():
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(l.careCommandFailed)));
+        setState(() => _error = l.careCommandFailed);
     }
   }
 
@@ -111,9 +130,22 @@ class _ResumeDateSheetState extends ConsumerState<ResumeDateSheet> {
                         lastDate: DateTime(today.year + 5),
                         helpText: l.careResumeSheetTitle,
                       );
-                      if (picked != null) setState(() => _date = picked);
+                      if (picked != null) {
+                        setState(() {
+                          _date = picked;
+                          _error = null;
+                        });
+                      }
                     },
             ),
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              CareSheetNotice(
+                key: const Key('resume_date_error'),
+                text: _error!,
+                isError: true,
+              ),
+            ],
             const SizedBox(height: 16),
             FilledButton(
               key: const Key('resume_confirm'),

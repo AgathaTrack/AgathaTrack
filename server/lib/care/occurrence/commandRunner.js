@@ -4,6 +4,8 @@
  * reverse the whole command (D-CSM-029).
  */
 
+import { assertCurrentVersion, careItemVersion } from '../item/version.js';
+import { assertMayCloseCare, closureRequest } from './closureGuard.js';
 import { insertCareScheduleEvent } from '../schedule/scheduleEventLedger.js';
 import { entrySnapshot, reloadEntry } from './entryRepository.js';
 import { listOpenRows } from './occurrenceRepository.js';
@@ -97,10 +99,14 @@ export class CommandTrace {
  * @param {object} params.entry locked health_entries row
  * @param {{ todayIso: string, nowTimeIso: string, timeZone?: string }} params.asOf
  * @param {string|null} params.userId
+ * @param {{ proposal: unknown, confirmation: string|null }} [params.closure] what the request proposes (closureGuard.js)
+ * @param {string|null} [params.expectedVersion] refuse when the item is newer than this
  * @param {(ctx: { db: any, entry: object, initialDates: { next_due_date: unknown, start_date: unknown }, asOf: object, userId: string|null, trace: CommandTrace, openRows: object[] }) => Promise<{ event: CommandEvent|null, result?: T }>} fn
  * @returns {Promise<T & { entry: object, openOccurrences: object[], undoToken: string|null }>}
  */
-export async function executeCareCommand({ db, entry, asOf, userId }, fn) {
+export async function executeCareCommand({
+  db, entry, asOf, userId, closure = closureRequest(null), expectedVersion = null,
+}, fn) {
   const initialDates = rowSnapshot({
     next_due_date: entry.next_due_date,
     start_date: entry.start_date,
@@ -109,7 +115,9 @@ export async function executeCareCommand({ db, entry, asOf, userId }, fn) {
   const fresh = caughtUp.entry || await reloadEntry(db, entry.id);
   const trace = new CommandTrace(fresh);
   const openRows = await listOpenRows(db, fresh.id);
-  const { event, result = {} } = await fn({
+  const version = careItemVersion(fresh, openRows);
+  if (expectedVersion != null) assertCurrentVersion(expectedVersion, version);
+  const { event, result = {}, closesCare = false } = await fn({
     db, entry: fresh, initialDates, asOf, userId, trace, openRows,
   });
 
@@ -119,6 +127,10 @@ export async function executeCareCommand({ db, entry, asOf, userId }, fn) {
   for (const id of synced.created) trace.createdRow(id, computed.has(id) ? 'computed' : 'schedule');
   // The sync may finish the item (one-off done, end date reached); undo restores it.
   if ((synced.entry?.status || 'active') !== (fresh.status || 'active')) trace.markEntryChanged();
+
+  const closedByChange = await assertMayCloseCare({
+    db, before: fresh, after: synced.entry, event, closesCare, userId, version, request: closure,
+  });
 
   let undoToken = null;
   if (event) {
@@ -139,6 +151,7 @@ export async function executeCareCommand({ db, entry, asOf, userId }, fn) {
     ...result,
     entry: synced.entry,
     openOccurrences: await listOpenRows(db, fresh.id),
-    undoToken,
+    // Closing by an edit or a move is permanent (D-CSM-037).
+    undoToken: closedByChange ? null : undoToken,
   };
 }

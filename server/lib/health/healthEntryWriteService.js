@@ -43,6 +43,13 @@ const MANAGEMENT_REQUIRED = {
   code: 'item_management_required',
 };
 
+/** D8: a full save must say which version it edited, or it could undo newer work. */
+const VERSION_REQUIRED = {
+  status: 409,
+  error: 'This page is out of date. Reload it before saving. Nothing has been changed.',
+  code: 'version_required',
+};
+
 export async function createHealthEntry(pool, userId, body, req) {
           const data = body;
       const id = data.id || uuidv4();
@@ -189,7 +196,7 @@ export async function updateHealthEntry(pool, userId, entryId, body, req) {
         return { status: 404, error: 'Entry not found' };
       }
       const data = body;
-      const startDate = normalizeCalendarDateInput(data.start_date || data.startDate);
+      if (!data.version) return VERSION_REQUIRED;
       const nextDueDate = normalizeCalendarDateInput(data.next_due_date || data.nextDueDate);
       const completedOn = normalizeCalendarDateInput(data.completed_on || data.completedOn);
       const repeatEndDate = normalizeCalendarDateInput(data.repeat_end_date || data.repeatEndDate);
@@ -308,25 +315,12 @@ export async function updateHealthEntry(pool, userId, entryId, body, req) {
       if (!scheduleShape.ok) {
         return { status: 400, error: scheduleShape.error, code: scheduleShape.code };
       }
-      const existingStart = dateToIsoDate(existing.start_date);
-      if (startDate && existingStart && startDate !== existingStart) {
-        const closed = await pool.query(
-          `SELECT 1 FROM care_occurrences
-           WHERE health_entry_id = $1 AND status IN ('completed', 'skipped') LIMIT 1`,
-          [entryId],
-        );
-        if (closed.rows.length > 0) {
-          return {
-            status: 400,
-            error: 'The start date cannot change once care has been recorded',
-            code: 'start_date_locked',
-          };
-        }
-      }
       const status = carePlanning === 'unplanned'
         ? 'completed'
         : (existing.status || 'active');
-      const out = await runCareCommand(pool, { entryId: entryId, userId, req }, async (ctx) => {
+      const out = await runCareCommand(pool, {
+        entryId, userId, req, expectedVersion: data.version,
+      }, async (ctx) => {
         await assertCanManageItem(ctx);
         const updated = await ctx.db.query(
           `UPDATE care_items SET name = $1, type = $2, dosage = $3, frequency = $4, frequency_days = $5,
@@ -345,7 +339,8 @@ export async function updateHealthEntry(pool, userId, entryId, body, req) {
             frequency,
             data.frequency_days || data.frequencyDays || null,
             data.frequency_interval || data.frequencyInterval || 1,
-            startDate || existingStart, completedOn,
+            // The start date is history: an edit never moves it.
+            dateToIsoDate(existing.start_date), completedOn,
             recurrenceAnchor, repeatEndDate,
             data.notes || '',
             healthIssueId,

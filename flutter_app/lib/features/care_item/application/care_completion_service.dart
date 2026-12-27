@@ -207,14 +207,18 @@ class CareCompletionService {
   }
 
   /// Resume on [resumeOn], or the server default when null (D-CSM-028).
+  /// [closureConfirmation] repeats a [CareClosesNowFailure] the owner agreed to.
   Future<CareOutcome<CareCommandResult>> resumeSeries({
     required String entryId,
     DateTime? resumeOn,
+    String? closureConfirmation,
   }) {
     return _run('resume', () async {
-      final body = resumeOn == null
-          ? <String, dynamic>{}
-          : {'date': toCalendarDateString(resumeOn)};
+      final body = <String, dynamic>{
+        if (resumeOn != null) 'date': toCalendarDateString(resumeOn),
+        if (closureConfirmation != null)
+          'closure_confirmation': closureConfirmation,
+      };
       final decoded = await _remote.postResume(entryId, body);
       return _commandResult(entryId, decoded);
     });
@@ -377,6 +381,10 @@ class CareCompletionService {
 /// HTTP answer → failure (§18.10, DN-9).
 CareCommandFailure mapCareHttpFailure(CareHttpException e) {
   if (_isAlreadyUpdated(e)) return const CareNotOpenFailure();
+  if (e.code == 'closure_owner_only') return const CareClosesNowFailure();
+  if (e.closureConfirmation != null) {
+    return CareClosesNowFailure(confirmation: e.closureConfirmation);
+  }
   if (e.statusCode == 400) return CareValidationFailure(e.code ?? 'invalid');
   if (e.statusCode == 404) return const CareNotOpenFailure(gone: true);
   if (e.statusCode == 409) {

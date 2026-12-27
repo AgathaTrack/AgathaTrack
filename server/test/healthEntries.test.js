@@ -98,6 +98,8 @@ describe('Health Entries API', () => {
 
         const occurrenceStub = stubCareOccurrenceEngineQueries(sql);
         if (occurrenceStub) return occurrenceStub;
+        // Which of these pets the caller manages (careItemManagementByPet).
+        if (sql.includes('AS is_owner')) return { rows: [{ id: 'pet-1', is_owner: true }] };
         if (sql.includes('UPDATE care_items SET') && sql.includes('RETURNING *') && !sql.includes('SET name')) {
           const id = params[params.length - 1];
           if (lastInsertedEntry && lastInsertedEntry.id === id) return { rows: [lastInsertedEntry] };
@@ -1131,6 +1133,10 @@ describe('Health Entries API', () => {
   });
 
   describe('PUT /api/health-entries/:id (update)', () => {
+    const versionOf = async (id) => (await request(app)
+      .get(`/api/health-entries/${id}`)
+      .set('Authorization', `Bearer ${token}`)).body.version;
+
     it('updates a health entry', async () => {
       const entry = {
         name: 'Updated',
@@ -1138,6 +1144,7 @@ describe('Health Entries API', () => {
         frequency: 'daily',
         next_due_date: '2026-01-01',
         care_family: 'medication',
+        version: await versionOf('he-1'),
       };
       const res = await request(app)
         .put('/api/health-entries/he-1')
@@ -1157,10 +1164,11 @@ describe('Health Entries API', () => {
     });
 
     it('checks pet access before update', async () => {
+      const version = await versionOf('he-1');
       await request(app)
         .put('/api/health-entries/he-1')
         .set('Authorization', `Bearer ${token}`)
-        .send({ name: 'Test', next_due_date: '2026-01-01' });
+        .send({ name: 'Test', next_due_date: '2026-01-01', version });
       const accessQuery = queryLog.find(
         (q) => q.sql.includes('SELECT pet_id FROM care_items') || (q.sql.includes('SELECT 1 FROM care_items he') && q.sql.includes('JOIN pets p')),
       );
@@ -1173,7 +1181,7 @@ describe('Health Entries API', () => {
       const res = await request(app)
         .put('/api/health-entries/he-1')
         .set('Authorization', `Bearer ${token}`)
-        .send({ name: 'Legacy', type: 'medication', next_due_date: '2026-01-01', care_family: 'medication' });
+        .send({ version: 'any', name: 'Legacy', type: 'medication', next_due_date: '2026-01-01', care_family: 'medication' });
       expect(res.statusCode).toBe(400);
       expect(res.body.error).toMatch(/server-derived/i);
     });
@@ -1183,12 +1191,76 @@ describe('Health Entries API', () => {
         .put('/api/health-entries/he-uncat')
         .set('Authorization', `Bearer ${token}`)
         .send({
+          version: await versionOf('he-uncat'),
           name: 'Still uncategorised',
           frequency: 'once',
           next_due_date: '2026-02-01',
         });
       expect(res.statusCode).toBe(200);
       expect(res.body.care_family).toBeNull();
+    });
+  });
+
+  describe('PATCH /api/health-entries/:id (partial save)', () => {
+    const patch = (id, body) => request(app)
+      .patch(`/api/health-entries/${id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send(body);
+    const versionsOf = async (id) => (await request(app)
+      .get(`/api/health-entries/${id}`)
+      .set('Authorization', `Bearer ${token}`)).body.field_versions;
+
+    it('writes only the fields that were sent', async () => {
+      const field_versions = await versionsOf('he-1');
+      queryLog = [];
+      const res = await patch('he-1', { fields: { notes: '' }, field_versions });
+      expect(res.statusCode).toBe(200);
+      const writes = queryLog.filter((q) => q.sql.includes('SET notes'));
+      expect(writes).toHaveLength(1);
+      expect(writes[0].sql).toMatch(/SET notes = \$1, updated_at = NOW\(\) WHERE id = \$2/);
+      expect(writes[0].params).toEqual(['', 'he-1']);
+    });
+
+    it('refuses a field that changed since it was read, and writes nothing', async () => {
+      const field_versions = { ...await versionsOf('he-1'), name: 'older' };
+      queryLog = [];
+      const res = await patch('he-1', { fields: { name: 'Mine', notes: 'Mine' }, field_versions });
+      expect(res.statusCode).toBe(409);
+      expect(res.body).toMatchObject({ code: 'fields_changed', fields: ['name'] });
+      expect(queryLog.filter((q) => /SET (name|notes)/.test(q.sql))).toEqual([]);
+    });
+
+    it.each([
+      ['no fields', {}, 400, 'fields_required'],
+      ['a schedule field', { fields: { frequency: 'daily' } }, 400, 'unsupported_field'],
+      ['no version for the field', { fields: { name: 'Mine' } }, 409, 'version_required'],
+      ['an empty name', { fields: { name: ' ' }, field_versions: { name: 'v' } }, 400, 'name_required'],
+      ['a reminder that is not a number of days', {
+        fields: { remind_days_before: -1 }, field_versions: { remind_days_before: 'v' },
+      }, 400, 'invalid_reminder'],
+    ])('refuses %s', async (_name, body, status, code) => {
+      const res = await patch('he-1', body);
+      expect([res.statusCode, res.body.code]).toEqual([status, code]);
+    });
+
+    it('returns 404 for an item the person cannot reach, and 401 when signed out', async () => {
+      expect((await patch('nonexistent', { fields: { name: 'x' } })).statusCode).toBe(404);
+      expect((await request(app).patch('/api/health-entries/he-1').send({})).statusCode).toBe(401);
+    });
+  });
+
+  describe('PUT /api/health-entries/:id without a current version', () => {
+    it.each([
+      [{}, 'version_required'],
+      [{ version: 'older' }, 'care_item_changed'],
+    ])('refuses %j and writes nothing', async (extra, code) => {
+      queryLog = [];
+      const res = await request(app)
+        .put('/api/health-entries/he-1')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ name: 'Mine', next_due_date: '2026-01-01', ...extra });
+      expect([res.statusCode, res.body.code]).toEqual([409, code]);
+      expect(queryLog.filter((q) => q.sql.includes('SET name'))).toEqual([]);
     });
   });
 

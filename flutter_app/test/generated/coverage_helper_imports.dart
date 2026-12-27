@@ -57,6 +57,7 @@ import 'package:pet_profile_app/features/health_tracking/domain/entities/recurre
 import 'package:pet_profile_app/features/health_tracking/domain/entities/reschedule_occurrence_result.dart';
 import 'package:pet_profile_app/features/health_tracking/domain/failures/health_document_failure.dart';
 import 'package:pet_profile_app/features/health_tracking/domain/health_entry_series_closed.dart';
+import 'package:pet_profile_app/features/health_tracking/domain/health_remote_exception.dart';
 import 'package:pet_profile_app/features/health_tracking/domain/models/care_temporal_buckets.dart';
 import 'package:pet_profile_app/features/health_tracking/domain/occurrence_missed.dart';
 import 'package:pet_profile_app/features/health_tracking/domain/occurrence_scheduling.dart';
@@ -156,4 +157,4 @@ import 'package:pet_profile_app/features/weight_tracking/domain/entities/weight_
 import 'package:pet_profile_app/features/weight_tracking/domain/repositories/weight_repository.dart';
 import 'package:pet_profile_app/features/weight_tracking/domain/weight_entry_sort.dart';
 
-const int coverageHelperDomainFileCount = 154;
+const int coverageHelperDomainFileCount = 155;

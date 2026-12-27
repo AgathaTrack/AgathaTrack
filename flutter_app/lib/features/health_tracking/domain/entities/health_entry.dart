@@ -60,6 +60,7 @@ class HealthEntry {
     this.schedule,
     this.lateCompletionChoice,
     this.permissions = const CareItemPermissions(),
+    this.version,
     this.createdAt,
     this.updatedAt,
   });
@@ -170,6 +171,11 @@ class HealthEntry {
 
   /// What the signed-in person may do with this item.
   final CareItemPermissions permissions;
+
+  /// What a full save must repeat, so it cannot undo newer changes
+  /// (CARE-SCHEDULE-MANAGEMENT-R-015). Single reads only, for people who manage
+  /// the care.
+  final String? version;
 
   /// When this entry was created.
   final DateTime? createdAt;
@@ -295,6 +301,7 @@ class HealthEntry {
     String? lateCompletionChoice,
     bool clearLateCompletionChoice = false,
     CareItemPermissions? permissions,
+    String? version,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -354,6 +361,7 @@ class HealthEntry {
           ? null
           : (lateCompletionChoice ?? this.lateCompletionChoice),
       permissions: permissions ?? this.permissions,
+      version: version ?? this.version,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

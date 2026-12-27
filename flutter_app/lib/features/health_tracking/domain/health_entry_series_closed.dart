@@ -11,7 +11,9 @@ bool isHealthEntrySeriesClosedAt(HealthEntry entry, DateTime now) {
   if (entry.frequency == HealthFrequency.once) {
     return entry.isCompleted;
   }
-  if (entry.repeatEndDate == null) return false;
+  // Paused care stays open past its end date until its owner decides
+  // (CARE-SCHEDULE-MANAGEMENT-R-014).
+  if (entry.isPaused || entry.repeatEndDate == null) return false;
   final today = calendarDateOnly(now);
   final end = calendarDateOnly(entry.repeatEndDate!);
   return end.isBefore(today);

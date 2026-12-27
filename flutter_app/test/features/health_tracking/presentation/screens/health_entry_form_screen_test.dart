@@ -23,6 +23,7 @@ import 'package:pet_profile_app/features/auth/application/auth_providers.dart';
 import 'package:pet_profile_app/features/health_tracking/application/health_documents_providers.dart';
 import 'package:pet_profile_app/features/health_tracking/domain/entities/health_document.dart';
 import 'package:pet_profile_app/features/health_tracking/domain/entities/health_issue.dart';
+import 'package:pet_profile_app/features/health_tracking/domain/health_remote_exception.dart';
 import 'package:pet_profile_app/features/health_tracking/domain/repositories/health_documents_repository.dart';
 import 'package:pet_profile_app/features/health_tracking/presentation/providers/health_issue_providers.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
@@ -81,6 +82,7 @@ class _EmptyHealthEntriesNotifier extends HealthEntriesNotifier {
 
 class _TestHealthEntriesNotifier extends HealthEntriesNotifier {
   static HealthEntry? lastUpdated;
+  static Object? updateError;
 
   @override
   Future<List<HealthEntry>> build() async => [];
@@ -88,6 +90,7 @@ class _TestHealthEntriesNotifier extends HealthEntriesNotifier {
   @override
   Future<CommandOutcome> updateEntry(HealthEntry entry) async {
     lastUpdated = entry;
+    if (updateError != null) throw updateError!;
     return const CommandOutcome(committed: true);
   }
 }
@@ -642,5 +645,72 @@ void main() {
 
     expect(find.text('Edit Entry'), findsOneWidget);
     expect(find.byType(HealthEntryFormScreen), findsOneWidget);
+  });
+
+  group('saving an edit', () {
+    setUp(() {
+      _TestHealthEntriesNotifier.lastUpdated = null;
+      _TestHealthEntriesNotifier.updateError = null;
+    });
+    tearDown(() => _TestHealthEntriesNotifier.updateError = null);
+
+    final entry = _sampleEntry().copyWith(
+      startDate: DateTime(2025, 3, 1),
+      nextDueDate: DateTime(2027, 6, 1),
+      version: 'v1',
+    );
+
+    Future<void> save(WidgetTester tester) async {
+      await tester.pumpWidget(_wrapEditFlow(entry: entry));
+      await tester.pumpAndSettle();
+      final name = find.byKey(const Key('health_name_field'));
+      await _scrollTo(tester, name);
+      await tester.enterText(name, 'Renamed');
+      await tester.pumpAndSettle();
+      final button = find.byKey(const Key('save_health_entry_button'));
+      await _scrollTo(tester, button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('sends the version and keeps the stored start date', (
+      tester,
+    ) async {
+      await save(tester);
+      final sent = _TestHealthEntriesNotifier.lastUpdated!;
+      expect(sent.version, 'v1');
+      expect(sent.startDate, DateTime(2025, 3, 1));
+      expect(sent.nextDueDate, DateTime(2027, 6, 1));
+    });
+
+    testWidgets('a stale draft offers a reload and stays open', (tester) async {
+      _TestHealthEntriesNotifier.updateError = const HealthRemoteException(
+        409,
+        'changed',
+        code: 'care_item_changed',
+      );
+      await save(tester);
+      expect(
+        find.byKey(const Key('health_entry_changed_dialog')),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(find.byType(HealthEntryFormScreen), findsOneWidget);
+    });
+
+    testWidgets('a save that would close care is refused in plain words', (
+      tester,
+    ) async {
+      _TestHealthEntriesNotifier.updateError = const HealthRemoteException(
+        409,
+        'raw server text',
+        code: 'closure_confirmation_required',
+      );
+      await save(tester);
+      expect(find.textContaining('so nothing was saved'), findsOneWidget);
+      expect(find.textContaining('raw server text'), findsNothing);
+      expect(find.byType(HealthEntryFormScreen), findsOneWidget);
+    });
   });
 }

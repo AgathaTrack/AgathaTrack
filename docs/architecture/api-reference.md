@@ -173,9 +173,11 @@ Shipped in server phases s1–s6: writer, access, usages, relationships + vet pr
 
 ### Health entries (`/api/health-entries`)
 
-CRUD: `GET /` (optional `?pet_id=`), `GET /export` (CSV), `GET /:id`, `POST /` (verifies pet ownership), `PUT /:id`, `DELETE /:id`, `GET|POST /:id/photos`, `DELETE /:entryId/photos/:photoId`. `POST /:id/photos` accepts one multipart `photo` document: JPG/JPEG, PNG, or PDF, up to 2 MB.
+CRUD: `GET /` (optional `?pet_id=`), `GET /export` (CSV), `GET /:id`, `POST /` (verifies pet ownership), `PUT /:id` (needs `version`), `PATCH /:id` (name, notes, reminder), `DELETE /:id`, `GET|POST /:id/photos`, `DELETE /:entryId/photos/:photoId`. `POST /:id/photos` accepts one multipart `photo` document: JPG/JPEG, PNG, or PDF, up to 2 MB.
 
 **Access:** logging care needs manage-care access on the pet. Creating, editing, moving, planning, pausing, resuming and reading `notes` also need care-item management, and closing or deleting care needs the record owner ([PEOPLE-CARE-TEAM-R-053](../domains/people/features/people-care-team.md#managing-care-items)). Entries carry `permissions { can_manage, can_close, can_delete }`; `GET /:id/occurrences/:occId` adds `permissions { can_undo_last_action, can_change_completed_on }`; pets carry `can_manage_care_items`.
+
+**Saves and closure:** `version` / `field_versions` on single reads, `resume_held`, and the refusals `version_required`, `care_item_changed`, `fields_changed`, `closure_owner_only`, `closure_confirmation_required`, `closure_no_longer_applies` are described in [care-schedule-management.md](../domains/pet_care/features/care-schedule-management.md#routes) (D-CSM-037, D-CSM-038).
 
 **Absence context (`GET /:id/absence-context`)** — Care Item evolution phase E
 
