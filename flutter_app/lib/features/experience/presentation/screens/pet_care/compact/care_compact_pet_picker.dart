@@ -4,7 +4,6 @@ import '../../../../../../core/theme/app_color_tokens.dart';
 import '../../../../../../core/utils/constants.dart';
 import '../../../../../../l10n/app_localizations.dart';
 import '../../../../../pet_profile/pet_profile.dart';
-import '../../../../../pet_profile/presentation/widgets/pet_photo_placeholder.dart';
 
 /// A shortcut to the same selection as the compact Care pet rail.
 class CareCompactPetPicker extends StatelessWidget {

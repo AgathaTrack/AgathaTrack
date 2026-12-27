@@ -6,7 +6,7 @@ domain: pet_care
 feature_id: care_item
 status: active
 last_updated: 2026-12-27
-related_prs: [1797, 1805, 1812, 1817, 2129, 2145, 2420, 2056, 1541, 2689]
+related_prs: [1797, 1805, 1812, 1817, 2129, 2145, 2420, 2056, 1541, 2689, 3245]
 ---
 
 # Care Item — functional spec
