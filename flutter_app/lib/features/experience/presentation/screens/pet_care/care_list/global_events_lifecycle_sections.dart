@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../../../l10n/app_localizations.dart';
 import '../../../../../health_tracking/health_tracking.dart';
+import '../../../../../pet_care/pet_care.dart';
 import '../../../../../pet_profile/pet_profile.dart';
 import '../../../pet_profile/widgets/pet_care_section/pet_care_action_row_builder.dart';
 import '../../../pet_profile/widgets/pet_list/home_event_actions.dart';
@@ -61,20 +62,25 @@ class _GlobalEventsLifecycleSectionsState
 
   List<Widget> _rows(AppLocalizations l, List<HealthEntry> entries) {
     return [
-      for (var i = 0; i < entries.length; i++) ...[
-        if (i > 0) const SizedBox(height: 8),
-        KeyedSubtree(
-          key: Key('global_events_row_${entries[i].id}'),
-          child: PetCareActionRowBuilder(
-            entry: entries[i],
-            l10n: l,
-            colorScheme: Theme.of(context).colorScheme,
-            isEstablished: false,
-            subtitlePetNamePrefix: widget.petsById[entries[i].petId]?.name,
-            onTap: () => HomeEventActions.viewEntry(context, entries[i]),
-          ).build(),
-        ),
-      ],
+      CareCollectionInsetList(
+        children: [
+          for (final (index, entry) in entries.indexed)
+            CareCollectionInsetItem(
+              showDividerBefore: index > 0,
+              child: KeyedSubtree(
+                key: Key('global_events_row_${entry.id}'),
+                child: PetCareActionRowBuilder(
+                  entry: entry,
+                  l10n: l,
+                  colorScheme: Theme.of(context).colorScheme,
+                  isEstablished: false,
+                  subtitlePetNamePrefix: widget.petsById[entry.petId]?.name,
+                  onTap: () => HomeEventActions.viewEntry(context, entry),
+                ).build(inset: true),
+              ),
+            ),
+        ],
+      ),
     ];
   }
 }

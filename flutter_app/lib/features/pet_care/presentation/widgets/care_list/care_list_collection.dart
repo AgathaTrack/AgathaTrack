@@ -4,13 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../../core/router/shell_return_navigation.dart';
+import '../../../../../l10n/app_localizations.dart';
 import '../../../../care_item/care_item.dart';
 import 'package:pet_profile_app/features/health_tracking/health_tracking.dart';
 import '../care_surface/care_collection_inset_list.dart';
+import '../care_surface/care_section_header.dart';
 import 'care_list_card.dart';
 import 'care_list_inset_items.dart';
 
-/// Global All care planned section: multi-line cards in Today and Upcoming.
+/// Global All care planned section: multi-line cards in Today and Upcoming,
+/// each a canvas heading above its own inset group (D-CIE-068).
 class CareListCollection extends ConsumerStatefulWidget {
   const CareListCollection({
     super.key,
@@ -28,8 +31,7 @@ class CareListCollection extends ConsumerStatefulWidget {
 
   /// Content mounted at the Today/Upcoming boundary, outside the Upcoming
   /// disclosure, so it stays visible when Today has no rows or Upcoming is
-  /// collapsed or absent (compact Care contextual slot, #2976). Null keeps the
-  /// single inset list.
+  /// collapsed or absent (compact Care contextual slot, #2976).
   final Widget? afterToday;
 
   @override
@@ -122,8 +124,6 @@ class _CareListCollectionState extends ConsumerState<CareListCollection> {
       context: context,
       partition: partition,
       upcomingExpanded: _upcomingExpanded,
-      onToggleUpcoming: () =>
-          setState(() => _upcomingExpanded = !_upcomingExpanded),
       petNames: widget.petNames,
       onOpenPet: widget.petNames != null
           ? (petId) => goToPetDetail(context, petId)
@@ -158,30 +158,34 @@ class _CareListCollectionState extends ConsumerState<CareListCollection> {
       },
     );
 
+    final l = AppLocalizations.of(context)!;
     final afterToday = widget.afterToday;
     return Column(
       key: const Key('care_list'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: afterToday == null
-          ? [
-              CareCollectionInsetList(
-                children: [...sections.today, ...sections.upcoming],
-              ),
-            ]
-          : [
-              CareCollectionInsetList(children: sections.today),
-              afterToday,
-              if (sections.upcoming.isNotEmpty)
-                CareCollectionInsetList(
-                  children: [
-                    // A new inset list starts without a leading divider.
-                    CareCollectionInsetItem(
-                      child: sections.upcoming.first.child,
-                    ),
-                    ...sections.upcoming.skip(1),
-                  ],
-                ),
-            ],
+      children: [
+        CareSectionHeader(
+          key: const Key('care_list_today'),
+          title: l.careAgendaToday,
+          semanticsIdentifier: 'care_list_today',
+        ),
+        CareCollectionInsetList(children: sections.today),
+        if (afterToday != null) afterToday,
+        if (partition.upcoming.isNotEmpty) ...[
+          CareSectionHeader(
+            title: l.careAgendaUpcoming(partition.upcoming.length),
+            semanticsIdentifier: 'care_list_upcoming',
+            toggleKey: const Key('care_list_upcoming'),
+            toggleHint: _upcomingExpanded
+                ? l.careAgendaHideUpcoming
+                : l.careAgendaShowUpcoming,
+            expanded: _upcomingExpanded,
+            onToggle: () =>
+                setState(() => _upcomingExpanded = !_upcomingExpanded),
+          ),
+          CareCollectionInsetList(children: sections.upcoming),
+        ],
+      ],
     );
   }
 }

@@ -30,6 +30,18 @@ abstract final class CareSurfaceTokens {
     4,
   );
 
+  /// Section heading on the canvas above a group; the page owns the side inset.
+  static const EdgeInsets sectionHeaderPadding = EdgeInsets.only(
+    top: 16,
+    bottom: 8,
+  );
+
+  /// Static heading: no tap target, so it stays compact and keeps the first
+  /// Today row above the Add care button.
+  static const EdgeInsets staticSectionHeaderPadding = EdgeInsets.symmetric(
+    vertical: 8,
+  );
+
   /// Horizontal inset for rows inside a collection (matches legacy desk card padding).
   static const EdgeInsets collectionRowPadding = EdgeInsets.symmetric(
     horizontal: 16,

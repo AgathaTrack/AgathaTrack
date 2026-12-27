@@ -11,10 +11,9 @@ import '../care_surface/care_surface_tokens.dart';
 typedef CareListCardBuilder =
     Widget Function(HealthEntry entry, {required bool todaySection});
 
-/// Today and Upcoming inset items, split at the section boundary so a caller
-/// can mount content between them, outside the Upcoming disclosure (#2976).
-/// Concatenated, they are the single inset list's items; a caller that renders
-/// Upcoming as its own list drops the first item's leading divider.
+/// Content rows for Today and Upcoming, without their section headings: the
+/// headings sit on the canvas above each group (D-CIE-068). [upcoming] is empty
+/// while collapsed.
 typedef CareListInsetSections = ({
   List<CareCollectionInsetItem> today,
   List<CareCollectionInsetItem> upcoming,
@@ -26,159 +25,108 @@ CareListInsetSections buildCareListInsetSections({
   required CareListPartition<HealthEntry> partition,
   required CareListCardBuilder cardBuilder,
   required bool upcomingExpanded,
-  required VoidCallback onToggleUpcoming,
   Map<String, String>? petNames,
   void Function(String petId)? onOpenPet,
   Duration elapsed = Duration.zero,
-}) {
-  final built = _buildCareListInsetItems(
-    context: context,
-    partition: partition,
-    cardBuilder: cardBuilder,
-    upcomingExpanded: upcomingExpanded,
-    onToggleUpcoming: onToggleUpcoming,
-    petNames: petNames,
-    onOpenPet: onOpenPet,
-    elapsed: elapsed,
-  );
-  return (
-    today: built.items.sublist(0, built.todayEnd),
-    upcoming: built.items.sublist(built.todayEnd),
-  );
-}
+}) => (
+  today: _todayItems(context, partition.today, cardBuilder),
+  upcoming: upcomingExpanded
+      ? _upcomingItems(
+          entries: partition.upcoming,
+          cardBuilder: cardBuilder,
+          petNames: petNames,
+          onOpenPet: onOpenPet,
+          elapsed: elapsed,
+        )
+      : const [],
+);
 
-({List<CareCollectionInsetItem> items, int todayEnd}) _buildCareListInsetItems({
-  required BuildContext context,
-  required CareListPartition<HealthEntry> partition,
-  required CareListCardBuilder cardBuilder,
-  required bool upcomingExpanded,
-  required VoidCallback onToggleUpcoming,
-  Map<String, String>? petNames,
-  void Function(String petId)? onOpenPet,
-  Duration elapsed = Duration.zero,
-}) {
-  final l = AppLocalizations.of(context)!;
-  final items = <CareCollectionInsetItem>[];
-
-  void header(
-    String key,
-    String text, {
-    bool level2 = false,
-    String? semanticsIdentifier,
-  }) {
-    items.add(
+List<CareCollectionInsetItem> _todayItems(
+  BuildContext context,
+  List<HealthEntry> entries,
+  CareListCardBuilder cardBuilder,
+) {
+  if (entries.isEmpty) {
+    return [
       CareCollectionInsetItem(
-        showDividerBefore: items.isNotEmpty,
-        child: _CareListHeader(
-          key: Key(key),
-          text: text,
-          level2: level2,
-          semanticsIdentifier: semanticsIdentifier ?? key,
-        ),
-      ),
-    );
-  }
-
-  void card(HealthEntry entry, {required bool todaySection}) {
-    items.add(
-      CareCollectionInsetItem(
-        showDividerBefore: true,
-        child: cardBuilder(entry, todaySection: todaySection),
-      ),
-    );
-  }
-
-  void upcomingWithDateHeaders(List<HealthEntry> entries) {
-    final multiPet =
-        petNames != null && petNames.length > 1 && onOpenPet != null;
-    final rows = <CareAgendaRow<HealthEntry>>[];
-    for (final entry in entries) {
-      final row = careListUpcomingRow(entry, entry.schedule!, elapsed: elapsed);
-      if (row != null) rows.add(row);
-    }
-    for (final group in groupAgendaRowsByDueDate(rows)) {
-      if (showSameDayDateHeader(group)) {
-        header(
-          'care_list_date_${group.dateKey}',
-          formatCalendarDateDisplay(group.date),
-          level2: true,
-        );
-      }
-      if (multiPet && showCoordinationBanner(group, (entry) => entry.petId)) {
-        final ids = coordinationPetIds(group, (entry) => entry.petId);
-        final names = {
-          for (final id in ids)
-            if (petNames.containsKey(id)) id: petNames[id]!,
-        };
-        if (names.length >= 2) {
-          items.add(
-            CareCollectionInsetItem(
-              showDividerBefore: true,
-              child: CareCoordinationBanner(
-                date: group.date,
-                dateKey: group.dateKey,
-                petNames: names,
-                onOpenPet: onOpenPet,
-              ),
-            ),
-          );
-        }
-      }
-      for (final row in group.rows) {
-        card(row.item, todaySection: false);
-      }
-    }
-  }
-
-  header('care_list_today', l.careAgendaToday);
-  if (partition.today.isEmpty) {
-    items.add(
-      CareCollectionInsetItem(
-        showDividerBefore: true,
         child: _CareListLine(
           key: const Key('care_list_nothing_today'),
-          text: l.careAgendaNothingDueToday,
+          text: AppLocalizations.of(context)!.careAgendaNothingDueToday,
         ),
       ),
-    );
-  } else {
-    for (final entry in partition.today) {
-      card(entry, todaySection: true);
-    }
+    ];
   }
-
-  final todayEnd = items.length;
-
-  if (partition.upcoming.isNotEmpty) {
-    items.add(
+  return [
+    for (final (index, entry) in entries.indexed)
       CareCollectionInsetItem(
-        showDividerBefore: true,
-        child: _UpcomingToggle(
-          count: partition.upcoming.length,
-          expanded: upcomingExpanded,
-          onToggle: onToggleUpcoming,
-        ),
+        showDividerBefore: index > 0,
+        child: cardBuilder(entry, todaySection: true),
       ),
-    );
-    if (upcomingExpanded) {
-      upcomingWithDateHeaders(partition.upcoming);
-    }
-  }
-
-  return (items: items, todayEnd: todayEnd);
+  ];
 }
 
-class _CareListHeader extends StatelessWidget {
-  const _CareListHeader({
+List<CareCollectionInsetItem> _upcomingItems({
+  required List<HealthEntry> entries,
+  required CareListCardBuilder cardBuilder,
+  required Map<String, String>? petNames,
+  required void Function(String petId)? onOpenPet,
+  required Duration elapsed,
+}) {
+  final items = <CareCollectionInsetItem>[];
+
+  void add(Widget child) => items.add(
+    CareCollectionInsetItem(showDividerBefore: items.isNotEmpty, child: child),
+  );
+
+  final multiPet = petNames != null && petNames.length > 1 && onOpenPet != null;
+  final rows = <CareAgendaRow<HealthEntry>>[];
+  for (final entry in entries) {
+    final row = careListUpcomingRow(entry, entry.schedule!, elapsed: elapsed);
+    if (row != null) rows.add(row);
+  }
+  for (final group in groupAgendaRowsByDueDate(rows)) {
+    if (showSameDayDateHeader(group)) {
+      add(
+        _CareListDateHeader(
+          key: Key('care_list_date_${group.dateKey}'),
+          text: formatCalendarDateDisplay(group.date),
+          semanticsIdentifier: 'care_list_date_${group.dateKey}',
+        ),
+      );
+    }
+    if (multiPet && showCoordinationBanner(group, (entry) => entry.petId)) {
+      final ids = coordinationPetIds(group, (entry) => entry.petId);
+      final names = {
+        for (final id in ids)
+          if (petNames.containsKey(id)) id: petNames[id]!,
+      };
+      if (names.length >= 2) {
+        add(
+          CareCoordinationBanner(
+            date: group.date,
+            dateKey: group.dateKey,
+            petNames: names,
+            onOpenPet: onOpenPet,
+          ),
+        );
+      }
+    }
+    for (final row in group.rows) {
+      add(cardBuilder(row.item, todaySection: false));
+    }
+  }
+  return items;
+}
+
+class _CareListDateHeader extends StatelessWidget {
+  const _CareListDateHeader({
     super.key,
     required this.text,
-    this.level2 = false,
-    this.semanticsIdentifier,
+    required this.semanticsIdentifier,
   });
 
   final String text;
-  final bool level2;
-  final String? semanticsIdentifier;
+  final String semanticsIdentifier;
 
   @override
   Widget build(BuildContext context) {
@@ -190,12 +138,10 @@ class _CareListHeader extends StatelessWidget {
         padding: CareSurfaceTokens.collectionHeaderPadding,
         child: Text(
           text,
-          style:
-              (level2 ? theme.textTheme.labelLarge : theme.textTheme.titleSmall)
-                  ?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: level2 ? theme.colorScheme.onSurfaceVariant : null,
-                  ),
+          style: theme.textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w600,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
       ),
     );
@@ -216,56 +162,6 @@ class _CareListLine extends StatelessWidget {
         text,
         style: theme.textTheme.bodyMedium?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
-    );
-  }
-}
-
-class _UpcomingToggle extends StatelessWidget {
-  const _UpcomingToggle({
-    required this.count,
-    required this.expanded,
-    required this.onToggle,
-  });
-
-  final int count;
-  final bool expanded;
-  final VoidCallback onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    return Semantics(
-      header: true,
-      button: true,
-      expanded: expanded,
-      identifier: 'care_list_upcoming',
-      hint: expanded ? l.careAgendaHideUpcoming : l.careAgendaShowUpcoming,
-      child: InkWell(
-        key: const Key('care_list_upcoming'),
-        onTap: onToggle,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Padding(
-            padding: CareSurfaceTokens.collectionHeaderPadding,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    l.careAgendaUpcoming(count),
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                ExcludeSemantics(
-                  child: Icon(expanded ? Icons.expand_less : Icons.expand_more),
-                ),
-              ],
-            ),
-          ),
         ),
       ),
     );
