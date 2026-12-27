@@ -115,3 +115,55 @@ for (const [workflow, jobId] of [
     assert.match(red.stdout, /CI gate failed/);
   });
 }
+
+test('a failed full audit reaches the alert job', () => {
+  const workflow = readWorkflow('.github/workflows/ci-full-audit.yml');
+  // continue-on-error makes needs.audit-gate.result report success, which skips the alert.
+  assert.doesNotMatch(jobSectionById(workflow, 'audit-gate'), /^ +continue-on-error:/m);
+  const alert = jobSectionById(workflow, 'spawn-agent-on-failure');
+  assert.match(alert, /needs: \[decide, audit-gate\]/);
+  assert.match(alert, /needs\.audit-gate\.result == 'failure'/);
+  assert.match(alert, /run: bash scripts\/ci\/spawn-ci-audit-agent-issue\.sh/);
+});
+
+/** Runs the alert script with a stub gh; returns its exit status and the gh calls it made. */
+function runAuditAlert(t, listBehaviour) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-audit-alert-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const log = path.join(dir, 'calls');
+  fs.writeFileSync(
+    path.join(dir, 'gh'),
+    `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >>"${log}"\nif [[ "$1 $2" == "issue list" ]]; then ${listBehaviour}; fi\n`,
+    { mode: 0o755 },
+  );
+  const result = spawnSync('bash', [path.join(REPO_ROOT, 'scripts/ci/spawn-ci-audit-agent-issue.sh')], {
+    encoding: 'utf8',
+    env: {
+      PATH: `${dir}:${process.env.PATH}`,
+      AUDIT_SHA: 'abc1234def',
+      AUDIT_RUN_URL: 'https://example.invalid/run/1',
+    },
+  });
+  return { status: result.status, output: result.stdout + result.stderr, calls: fs.readFileSync(log, 'utf8') };
+}
+
+test('audit alert opens an issue when none is open', (t) => {
+  const { status, output, calls } = runAuditAlert(t, 'true');
+  assert.equal(status, 0, output);
+  assert.match(calls, /^label create ci-audit --force /m);
+  assert.match(calls, /^issue create --title ci-audit: full suite failed on main@abc1234 /m);
+  assert.doesNotMatch(calls, /^issue comment/m);
+});
+
+test('audit alert comments on the open issue instead of opening another', (t) => {
+  const { status, output, calls } = runAuditAlert(t, 'echo 42');
+  assert.equal(status, 0, output);
+  assert.match(calls, /^issue comment 42 .*abc1234def.*https:\/\/example\.invalid\/run\/1/m);
+  assert.doesNotMatch(calls, /^issue create/m);
+});
+
+test('audit alert still opens an issue when the lookup fails', (t) => {
+  const { status, output, calls } = runAuditAlert(t, 'exit 1');
+  assert.equal(status, 0, output);
+  assert.match(calls, /^issue create /m);
+});

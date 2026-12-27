@@ -137,7 +137,8 @@ jobs:
       needs.decide.outputs.should_run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    continue-on-error: true
+    # No continue-on-error: it reports needs.audit-gate.result as success and silences the alert job
+    # below. This workflow runs after the merge, so a red gate blocks nothing.
     steps:
       - uses: actions/checkout@v5
         with:
@@ -179,7 +180,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           AUDIT_SHA: ${{ needs.decide.outputs.main_sha }}
           AUDIT_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          AUDIT_SUMMARY: "Full audit failed (merge #${{ needs.decide.outputs.merge_count }}, reason: ${{ needs.decide.outputs.reason }})."
+          AUDIT_SUMMARY: "Full audit failed (merge count ${{ needs.decide.outputs.merge_count }}, reason: ${{ needs.decide.outputs.reason }})."
         run: bash scripts/ci/spawn-ci-audit-agent-issue.sh
 
   skip-notice:
