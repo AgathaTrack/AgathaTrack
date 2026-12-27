@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -71,3 +73,45 @@ test('ci-gate aggregates test-suite and flutter-coverage (coverage gates block m
     );
   }
 });
+
+/** Checkout paths and env that a workflow job really hands to assert-ci-gate.sh. */
+function gateInvocation(section) {
+  const sparse = section.match(/sparse-checkout: \|\n((?: {12}\S.*\n)+)/);
+  assert.ok(sparse, 'gate job must declare a sparse-checkout list');
+  const step = section.slice(section.lastIndexOf('- name:', section.indexOf('run: bash scripts/ci/assert-ci-gate.sh')));
+  const env = {};
+  for (const [, key, raw] of step.matchAll(/^ {10}([A-Z0-9_]+): (.+)$/gm)) {
+    const value = raw.trim().replace(/^'(.*)'$/, '$1');
+    if (!value.startsWith('${{')) env[key] = value;
+    // Job results resolve to success; lifecycle and scope inputs stay empty, as on a push to main.
+    else env[key] = key.startsWith('CI_') && !key.startsWith('CI_E2E_') ? '' : 'success';
+  }
+  return { paths: sparse[1].trim().split(/\s+/), env };
+}
+
+for (const [workflow, jobId] of [
+  ['.github/workflows/_reusable-ci-gate.yml', 'gate'],
+  ['.github/workflows/ci-full-audit.yml', 'audit-gate'],
+]) {
+  test(`${workflow} gives assert-ci-gate.sh every file and result it needs`, (t) => {
+    const { paths, env } = gateInvocation(jobSectionById(readWorkflow(workflow), jobId));
+    const tree = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-gate-sparse-'));
+    t.after(() => fs.rmSync(tree, { recursive: true, force: true }));
+    for (const rel of paths) {
+      fs.mkdirSync(path.dirname(path.join(tree, rel)), { recursive: true });
+      fs.copyFileSync(path.join(REPO_ROOT, rel), path.join(tree, rel));
+    }
+    const runGate = (overrides = {}) =>
+      spawnSync('bash', ['scripts/ci/assert-ci-gate.sh'], {
+        cwd: tree,
+        encoding: 'utf8',
+        env: { PATH: process.env.PATH, ...env, ...overrides },
+      });
+
+    const green = runGate();
+    assert.equal(green.status, 0, `all jobs green must pass: ${green.stdout}${green.stderr}`);
+    const red = runGate({ FLUTTER_TEST: 'failure' });
+    assert.equal(red.status, 1, 'a failed job must fail the gate');
+    assert.match(red.stdout, /CI gate failed/);
+  });
+}

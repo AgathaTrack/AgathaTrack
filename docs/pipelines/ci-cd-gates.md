@@ -82,6 +82,11 @@ rename a blocking CI job**, update **all three** in the same PR:
 
 Missing an entry lets a failing job slip through while `ci-gate` stays green.
 
+`ci-full-audit.yml` (`audit-gate`) calls the same script, with its own sparse checkout and env. When the script gains a
+`require` or a job, update that caller too: list the file under `sparse-checkout`, and either pass the job result or
+declare the job skipped in `CI_SCOPE_JSON` (the audit has no `ci-e2e-affected` job). `governance-blocking-steps.test.mjs`
+runs the gate with exactly the files and env each caller provides, so a missed caller fails Governance.
+
 Reusable workflow jobs appear as **`{caller_job_id} / {reusable_job_name}`** on PRs.
 The umbrella gate uses caller id `ci-gate` and reusable job name **`CI passed`**
 → required check **`ci-gate / CI passed`**. Granular flutter/test jobs remain visible
