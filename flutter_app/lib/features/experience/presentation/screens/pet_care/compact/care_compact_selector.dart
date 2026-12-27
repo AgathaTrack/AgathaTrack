@@ -12,6 +12,7 @@ import '../contracts/care_attention_providers.dart';
 import '../contracts/care_scope_contract.dart';
 import '../contracts/care_scope_state.dart';
 import 'care_compact_attention_summary.dart';
+import 'care_compact_pet_picker.dart';
 import 'care_compact_pet_query_sync.dart';
 import 'care_compact_pet_rail.dart';
 import 'care_compact_seam.dart';
@@ -61,6 +62,8 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
   }
 
   void _togglePet(String petId) {
+    final index = widget.seam.eligiblePets.indexWhere((p) => p.id == petId);
+    if (index < 0) return;
     final selected = careCompactRailSelectedPetIds(widget.seam.scope);
     final next = Set<String>.from(selected);
     if (next.contains(petId)) {
@@ -68,8 +71,7 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
     } else {
       next.add(petId);
     }
-    final index = widget.seam.eligiblePets.indexWhere((p) => p.id == petId);
-    if (index >= 0 && index != _keyboardFocusIndex) {
+    if (index != _keyboardFocusIndex) {
       setState(() => _keyboardFocusIndex = index);
     }
     _applyRailSelection(next);
@@ -156,6 +158,18 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (seam.eligiblePets.isNotEmpty) ...[
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: CareCompactPetPicker(
+                    pets: seam.eligiblePets,
+                    selectedIds: railSelected,
+                    onTogglePet: _togglePet,
+                    onClear: () => _applyRailSelection(const {}),
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
               CareCompactPinnedPetRail(
                 height: railHeight,
                 tileWidth: tileWidth,
@@ -279,6 +293,7 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
           height: railHeight,
           selected: isSelected,
           statusLine: statusLine,
+          photoPlaceholder: CareCompactPetPortrait(pet: pet),
           semanticsLabel: semanticsLabel,
           onTap: () => _togglePet(pet.id),
         ),

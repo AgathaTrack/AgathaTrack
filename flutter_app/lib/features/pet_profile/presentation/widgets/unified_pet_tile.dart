@@ -35,6 +35,7 @@ class UnifiedPetTile extends StatelessWidget {
     this.apiBaseUrl,
     this.selected = false,
     this.photoOverlay,
+    this.photoPlaceholder,
   });
 
   final Pet pet;
@@ -51,6 +52,9 @@ class UnifiedPetTile extends StatelessWidget {
 
   /// Optional control stacked bottom-right on the photo (e.g. view profile).
   final Widget? photoOverlay;
+
+  /// Optional surface-specific fallback when a photo is missing or fails.
+  final Widget? photoPlaceholder;
 
   @override
   Widget build(BuildContext context) {
@@ -116,7 +120,11 @@ class UnifiedPetTile extends StatelessWidget {
           children: [
             Expanded(
               flex: flex.photo,
-              child: _PhotoArea(pet: pet, apiBaseUrl: resolvedApiBaseUrl),
+              child: _PhotoArea(
+                pet: pet,
+                apiBaseUrl: resolvedApiBaseUrl,
+                placeholder: photoPlaceholder,
+              ),
             ),
             Expanded(flex: flex.text, child: nameAndStatus),
           ],
@@ -269,10 +277,15 @@ class _StatusRow extends StatelessWidget {
 }
 
 class _PhotoArea extends StatelessWidget {
-  const _PhotoArea({required this.pet, required this.apiBaseUrl});
+  const _PhotoArea({
+    required this.pet,
+    required this.apiBaseUrl,
+    required this.placeholder,
+  });
 
   final Pet pet;
   final String apiBaseUrl;
+  final Widget? placeholder;
 
   @override
   Widget build(BuildContext context) {
@@ -282,6 +295,7 @@ class _PhotoArea extends StatelessWidget {
       fit: BoxFit.cover,
       species: pet.species,
       petName: pet.name,
+      placeholder: placeholder,
     );
 
     if (pet.passedAway) {

@@ -140,6 +140,10 @@ abstract final class AppColorTokens {
   static const Color careNavAttentionBadgeFill = inverse;
   static const Color careNavAttentionBadgeLabel = petCareActive;
 
+  /// Compact Care pet identity surfaces.
+  static const Color compactCarePetPortrait = Color(0xFFCFDDE8);
+  static const Color compactCarePetSelector = Color(0xFF304B60);
+
   /// Memorial overlay on passed-away pet photos (lighten blend).
   static const Color passedAwayPhotoOverlay = Color(0xDDFFFFFF);
 
