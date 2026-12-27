@@ -124,4 +124,35 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Filter shares the picker row and stacks when space is short', (
+    tester,
+  ) async {
+    final picker = find.byKey(_pickerKey);
+    final filter = find.byKey(const Key('care_compact_filter_trigger'));
+
+    setViewport(tester, 375, height: 667);
+    await tester.pumpWidget(
+      buildCompactCare(entries: allFixture(), locale: const Locale('fr')),
+    );
+    await tester.pumpAndSettle();
+    expect(filter, findsOneWidget);
+    expect(tester.getCenter(filter).dy, tester.getCenter(picker).dy);
+    expect(tester.getRect(filter).right, 375 - 16);
+    expect(
+      tester.getRect(picker).right,
+      lessThanOrEqualTo(tester.getRect(filter).left - 8),
+    );
+
+    await tester.pumpWidget(const SizedBox());
+    setViewport(tester, 320, height: 667);
+    await tester.pumpWidget(buildCompactCare(entries: allFixture()));
+    await tester.pumpAndSettle();
+    expect(filter, findsOneWidget);
+    expect(
+      tester.getRect(filter).top,
+      greaterThan(tester.getRect(picker).bottom),
+    );
+    expect(tester.takeException(), isNull);
+  });
 }

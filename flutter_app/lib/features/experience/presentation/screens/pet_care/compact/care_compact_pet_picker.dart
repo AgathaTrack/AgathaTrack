@@ -69,7 +69,7 @@ class CareCompactPetPicker extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
           child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 10, 4),
+            padding: const EdgeInsetsDirectional.fromSTEB(10, 4, 8, 4),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -85,7 +85,7 @@ class CareCompactPetPicker extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 4),
                 const Icon(
                   Icons.keyboard_arrow_down,
                   size: 20,

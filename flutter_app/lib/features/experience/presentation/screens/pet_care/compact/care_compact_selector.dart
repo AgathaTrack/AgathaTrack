@@ -12,6 +12,7 @@ import '../contracts/care_attention_providers.dart';
 import '../contracts/care_scope_contract.dart';
 import '../contracts/care_scope_state.dart';
 import 'care_compact_attention_summary.dart';
+import 'care_compact_filter_controls.dart';
 import 'care_compact_pet_picker.dart';
 import 'care_compact_pet_query_sync.dart';
 import 'care_compact_pet_rail.dart';
@@ -146,6 +147,10 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
     final railSelected = careCompactRailSelectedPetIds(scope);
     final profilePetId = scope.kind == CareScopeKind.pet ? scope.petId : null;
     final summary = _summaryLine(l, attention, scope);
+    final showPicker = seam.eligiblePets.isNotEmpty;
+    // Sharing the picker's row keeps the first overdue row above Add care.
+    final filterBesidePicker =
+        showPicker && !CareCompactSummaryFilterRow.stacksFilter(context);
 
     return Semantics(
       identifier: 'care_compact_selector',
@@ -154,19 +159,32 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
         color: AppColorTokens.operationsDeskCanvas,
         child: Padding(
           key: const Key('care_compact_selector'),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (seam.eligiblePets.isNotEmpty) ...[
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: CareCompactPetPicker(
-                    pets: seam.eligiblePets,
-                    selectedIds: railSelected,
-                    onTogglePet: _togglePet,
-                    onClear: () => _applyRailSelection(const {}),
-                  ),
+              if (showPicker) ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: CareCompactPetPicker(
+                          pets: seam.eligiblePets,
+                          selectedIds: railSelected,
+                          onTogglePet: _togglePet,
+                          onClear: () => _applyRailSelection(const {}),
+                        ),
+                      ),
+                    ),
+                    if (filterBesidePicker) ...[
+                      const SizedBox(width: 8),
+                      CareCompactFilterTrigger(
+                        activeCount: seam.filter.activeCount,
+                        onOpen: seam.filter.open,
+                      ),
+                    ],
+                  ],
                 ),
                 const SizedBox(height: 8),
               ],
@@ -189,11 +207,12 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
                   railSelected: railSelected,
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               CareCompactSummaryFilterRow(
                 summary: summary,
                 filterActiveCount: seam.filter.activeCount,
                 onOpenFilter: seam.filter.open,
+                showFilter: !filterBesidePicker,
               ),
               if (profilePetId != null) ...[
                 const SizedBox(height: 8),
