@@ -211,7 +211,7 @@ When execute-plan phase declares `exit_checklist`, run every applicable item in 
 
 **Docs gate:** `## Docs` section present; canonical doc(s) updated or `N/A — reason`; any change doc this PR fully delivers deleted (deletion guard); `related_prs` includes this PR when docs changed; `bash scripts/validate_docs.sh` passes.
 
-Before merge attempt: `./scripts/pre-push-changed.sh` green on the head SHA and applicable CI green (autonomous-pr-policy §Merge gates). A recorded pass for the same clean head SHA counts — do not re-run it when nothing changed since that pass (`universal_babysit.sh` skips it). Integration or release PRs and merge-gate tooling changes also need `ci-full` and `./scripts/pre-push.sh` on the same SHA; on such full-scope diffs `pre-push-changed.sh` hands off to it, so run it once.
+Before merge attempt (autonomous-pr-policy §Merge gates): **applicable CI green on the PR head SHA** with `ci-gate / CI passed` present; integration or release PRs and merge-gate tooling changes also need **CI `ci-full`** on that SHA. Local `./scripts/pre-push-changed.sh` / `./scripts/pre-push.sh` are **advisory** (recommended before push; not blocking merge when CI is green unless `PREPUSH_MERGE_REQUIRED=1`). A pass stamp in `scripts/lib/prepush-pass-stamp.sh` only skips duplicate local runs during remediation (`universal_babysit.sh`); it does not substitute for CI.
 
 ### 7. Merge (always)
 
