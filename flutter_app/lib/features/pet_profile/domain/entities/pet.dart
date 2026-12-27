@@ -35,6 +35,7 @@ class Pet {
     this.fosterEndDate,
     this.petParentName,
     this.accessRole,
+    this.canManageCareItems = true,
     this.createdAt,
     this.weightReferenceValue,
     this.weightReferenceAuthority,
@@ -72,6 +73,10 @@ class Pet {
   final DateTime? fosterEndDate;
   final String? petParentName;
   final PetProfileAccessRole? accessRole;
+
+  /// May create and change Care Items for this pet (server policy,
+  /// PEOPLE-CARE-TEAM-R-053). People who only log care may not.
+  final bool canManageCareItems;
   final DateTime? createdAt;
   final double? weightReferenceValue;
   final String? weightReferenceAuthority;
@@ -146,6 +151,7 @@ class Pet {
     DateTime? fosterEndDate,
     String? petParentName,
     PetProfileAccessRole? accessRole,
+    bool? canManageCareItems,
     DateTime? createdAt,
     double? weightReferenceValue,
     String? weightReferenceAuthority,
@@ -194,6 +200,7 @@ class Pet {
       fosterEndDate: fosterEndDate ?? this.fosterEndDate,
       petParentName: petParentName ?? this.petParentName,
       accessRole: accessRole ?? this.accessRole,
+      canManageCareItems: canManageCareItems ?? this.canManageCareItems,
       createdAt: createdAt ?? this.createdAt,
       weightReferenceValue: clearWeightReferenceValue
           ? null

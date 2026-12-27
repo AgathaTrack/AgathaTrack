@@ -168,8 +168,17 @@ class _HealthEntryFormScreenState extends ConsumerState<HealthEntryFormScreen> {
         AppFormBreakpoints.layoutForWidth(MediaQuery.sizeOf(context).width) ==
         AppFormLayoutSize.phone;
     final saveBlocked = !form.canSubmitEdit;
+    final managedPetId = form.isEdit
+        ? form.selectedPetIds.firstOrNull
+        : widget.petId;
+    final notAllowed =
+        managedPetId != null &&
+        !ref.watch(canManageCareItemsProvider(managedPetId));
     final showForm =
-        !form.isLoading && !form.editLoadFailed && !form.editNotFound;
+        !form.isLoading &&
+        !form.editLoadFailed &&
+        !form.editNotFound &&
+        !notAllowed;
 
     Widget body;
     if (form.isLoading) {
@@ -181,6 +190,11 @@ class _HealthEntryFormScreenState extends ConsumerState<HealthEntryFormScreen> {
         title: l.loadErrorCareItem,
         onRetry: () => _controller.loadEntry(widget.entryId!),
         retryKey: const Key('health_entry_edit_load_retry'),
+      );
+    } else if (notAllowed) {
+      body = AsyncErrorState(
+        key: const Key('health_entry_not_allowed'),
+        title: l.careItemManageNotAllowed,
       );
     } else {
       body = HealthEntryFormScreenBody(
@@ -194,7 +208,7 @@ class _HealthEntryFormScreenState extends ConsumerState<HealthEntryFormScreen> {
           onSave: _submit,
           onCancel: _handleBack,
         ),
-        onDelete: form.isEdit ? _confirmDelete : null,
+        onDelete: form.canDelete ? _confirmDelete : null,
       );
     }
 

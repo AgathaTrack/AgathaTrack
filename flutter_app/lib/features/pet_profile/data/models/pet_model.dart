@@ -33,6 +33,7 @@ class PetModel {
     this.fosterName,
     this.petParentName,
     this.accessRole,
+    this.canManageCareItems = true,
     this.createdAt,
     this.weightReferenceValue,
     this.weightReferenceAuthority,
@@ -84,6 +85,7 @@ class PetModel {
       accessRole: json['access_role'] != null
           ? PetProfileAccessRoleWire.fromWire(json['access_role']?.toString())
           : null,
+      canManageCareItems: json['can_manage_care_items'] != false,
       createdAt: _parseTimestamp(json['createdAt'] ?? json['created_at']),
       weightReferenceValue: (json['weight_reference_value'] as num?)
           ?.toDouble(),
@@ -134,6 +136,7 @@ class PetModel {
       fosterName: pet.fosterName,
       petParentName: pet.petParentName,
       accessRole: pet.accessRole,
+      canManageCareItems: pet.canManageCareItems,
       createdAt: pet.createdAt,
       weightReferenceValue: pet.weightReferenceValue,
       weightReferenceAuthority: pet.weightReferenceAuthority,
@@ -175,6 +178,7 @@ class PetModel {
   final String? fosterName;
   final String? petParentName;
   final PetProfileAccessRole? accessRole;
+  final bool canManageCareItems;
   final DateTime? createdAt;
   final double? weightReferenceValue;
   final String? weightReferenceAuthority;
@@ -251,6 +255,7 @@ class PetModel {
       fosterName: fosterName,
       petParentName: petParentName,
       accessRole: accessRole,
+      canManageCareItems: canManageCareItems,
       createdAt: createdAt,
       weightReferenceValue: weightReferenceValue,
       weightReferenceAuthority: weightReferenceAuthority,

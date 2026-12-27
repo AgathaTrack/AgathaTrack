@@ -223,6 +223,51 @@ export async function userCanManageProfile(pool, petId, userId) {
   return householdGrant === 'full_access';
 }
 
+/**
+ * Care Item management: create, edit, move, plan, pause, resume, read item Notes.
+ * Owner, co-parent and household Full access. Every other grant (care-only share,
+ * household Can log care, absence guest, foster) can only log care
+ * (PEOPLE-CARE-TEAM-R-053).
+ */
+export async function userCanManageCareItems(pool, petId, userId) {
+  return userCanManageProfile(pool, petId, userId);
+}
+
+/**
+ * Batch form of `userCanManageCareItems` for list reads.
+ *
+ * @param {import('pg').Pool|import('pg').PoolClient} pool
+ * @param {string[]} petIds
+ * @param {string|null} userId
+ * @returns {Promise<{ manageable: Set<string>, owned: Set<string> }>}
+ */
+export async function careItemManagementByPet(pool, petIds, userId) {
+  const ids = [...new Set((petIds || []).filter(Boolean))];
+  if (!userId || ids.length === 0) return { manageable: new Set(), owned: new Set() };
+  const result = await pool.query(
+    `SELECT p.id, (p.user_id = $2) AS is_owner
+     FROM pets p
+     WHERE p.id = ANY($1::uuid[]) AND (
+       p.user_id = $2
+       OR EXISTS (
+         SELECT 1 FROM pet_access pa
+         WHERE pa.pet_id = p.id AND pa.user_id = $2 AND pa.role = '${CO_PARENT_ROLE}'
+           AND COALESCE(pa.hidden, false) = false
+       )
+       OR EXISTS (
+         SELECT 1 FROM household_pets hp
+         INNER JOIN household_members hm ON hm.household_id = hp.household_id
+         WHERE hp.pet_id = p.id AND hm.user_id = $2 AND hm.access_tier = 'full_access'
+       )
+     )`,
+    [ids, userId],
+  );
+  return {
+    manageable: new Set(result.rows.map((r) => r.id)),
+    owned: new Set(result.rows.filter((r) => r.is_owner).map((r) => r.id)),
+  };
+}
+
 /** @deprecated Use userCanManageCare */
 export const userCanManagePet = userCanManageCare;
 

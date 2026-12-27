@@ -322,9 +322,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         name: 'petWeightTracking',
         builder: (context, state) {
           final petId = state.pathParameters['petId']!;
-          return WeightHubScreen(
-            petId: petId,
-            settingsCard: WeightHubSettingsCard(petId: petId),
+          return Consumer(
+            builder: (context, ref, _) => WeightHubScreen(
+              petId: petId,
+              canSetUpRoutine: ref.watch(canManageCareItemsProvider(petId)),
+              settingsCard: WeightHubSettingsCard(petId: petId),
+            ),
           );
         },
       ),

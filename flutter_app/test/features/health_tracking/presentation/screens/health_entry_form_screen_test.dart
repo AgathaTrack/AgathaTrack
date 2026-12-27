@@ -62,6 +62,13 @@ class _TwoPetsNotifier extends PetListNotifier {
   ];
 }
 
+class _LogOnlyPetNotifier extends PetListNotifier {
+  @override
+  Future<List<Pet>> build() async => const [
+    Pet(id: 'p1', name: 'Rex', species: 'Dog', canManageCareItems: false),
+  ];
+}
+
 class _NoPetsNotifier extends PetListNotifier {
   @override
   Future<List<Pet>> build() async => const [];
@@ -384,6 +391,28 @@ void main() {
     expect(find.byKey(const Key('care_planning_toggle')), findsOneWidget);
     expect(find.text('Plan this care'), findsOneWidget);
     expect(find.text('Already happened'), findsOneWidget);
+  });
+
+  testWidgets('add link is refused for a pet the person only logs care for', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          petListProvider.overrideWith(_LogOnlyPetNotifier.new),
+          apiBaseUrlProvider.overrideWithValue('http://test.local'),
+        ],
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: HealthEntryFormScreen(petId: 'p1'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('health_entry_not_allowed')), findsOneWidget);
+    expect(find.byType(TextFormField), findsNothing);
   });
 
   testWidgets('record mode hides schedule and reminders', (

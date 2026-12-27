@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:pet_profile_app/core/care/care_suggestion_display_copy.dart';
 import 'package:pet_profile_app/core/widgets/agatha_message_card.dart';
 
+import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
+
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/app_notification.dart';
 import '../providers/notification_providers.dart';
@@ -199,6 +201,13 @@ class _CareFamilySuggestionCardState
   }
 
   void _onAccept(BuildContext context, AppLocalizations l) {
+    if (_canAccept &&
+        !ref.read(canManageCareItemsProvider(notification.petId!))) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l.careSuggestionEditForbidden)));
+      return;
+    }
     if (!_canAccept) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(l.notificationSuggestionAcceptUnavailable)),

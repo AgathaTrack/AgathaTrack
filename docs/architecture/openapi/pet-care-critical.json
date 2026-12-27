@@ -1606,6 +1606,10 @@
           "organization_id": { "type": ["string", "null"], "format": "uuid" },
           "organization_name": { "type": ["string", "null"] },
           "is_shared": { "type": "boolean" },
+          "can_manage_care_items": {
+            "type": "boolean",
+            "description": "May add and change Care Items for this pet (PEOPLE-CARE-TEAM-R-053)."
+          },
           "is_foster": { "type": "boolean" },
           "foster_placement_status": { "type": ["string", "null"] },
           "foster_name": { "type": ["string", "null"] },
@@ -2028,6 +2032,21 @@
                 "type": "null"
               }
             ]
+          },
+          "notes": {
+            "type": "string",
+            "description": "Item Notes; always empty for people who do not manage the item (PEOPLE-CARE-TEAM-R-053)."
+          },
+          "permissions": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "What the caller may do with this item (PEOPLE-CARE-TEAM-R-053).",
+            "required": ["can_manage", "can_close", "can_delete"],
+            "properties": {
+              "can_manage": { "type": "boolean" },
+              "can_close": { "type": "boolean" },
+              "can_delete": { "type": "boolean" }
+            }
           },
           "late_completion_choice": {
             "oneOf": [
@@ -2543,6 +2562,16 @@
           },
           "entry": {
             "$ref": "#/components/schemas/CareItem"
+          },
+          "permissions": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "What the caller may do on this date (PEOPLE-CARE-TEAM-R-053).",
+            "required": ["can_undo_last_action", "can_change_completed_on"],
+            "properties": {
+              "can_undo_last_action": { "type": "boolean" },
+              "can_change_completed_on": { "type": "boolean" }
+            }
           },
           "last_action": {
             "oneOf": [

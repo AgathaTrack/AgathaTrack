@@ -10,6 +10,16 @@ import 'care_compact_slots.dart';
 import 'care_origin_navigation.dart';
 import 'care_weight_entry_launch.dart';
 
+/// Whether Add care applies to the pets [scope] covers.
+bool canAddCareInScope(CareScope scope, List<Pet> allPets) {
+  final pets = PetListController().guardianShellPets(allPets);
+  return canAddCareForAny(
+    scope.kind == CareScopeKind.pet && scope.petId != null
+        ? pets.where((pet) => pet.id == scope.petId)
+        : pets,
+  );
+}
+
 /// Extended FAB for **Add care** on compact All care (replaces the dock bar).
 class CareCompactAddCareFab extends ConsumerWidget {
   const CareCompactAddCareFab({super.key, required this.dock});
@@ -20,6 +30,10 @@ class CareCompactAddCareFab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context)!;
     final petsAsync = ref.watch(petListProvider);
+
+    if (!canAddCareInScope(dock.scope, petsAsync.valueOrNull ?? const [])) {
+      return const SizedBox.shrink();
+    }
 
     return FloatingActionButton.extended(
       key: const Key('care_compact_add_care_fab'),
@@ -167,11 +181,12 @@ class _CareCompactMoreActionsSheet extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
           child: Text(title, style: Theme.of(context).textTheme.titleMedium),
         ),
-        ListTile(
-          leading: const Icon(Icons.medical_services_outlined),
-          title: Text(newCareLabel),
-          onTap: onNewCare,
-        ),
+        if (canAddCareInScope(scope, shellPets))
+          ListTile(
+            leading: const Icon(Icons.medical_services_outlined),
+            title: Text(newCareLabel),
+            onTap: onNewCare,
+          ),
         ListTile(
           key: const Key('care_dock_record_weight'),
           leading: const Icon(Icons.monitor_weight_outlined),

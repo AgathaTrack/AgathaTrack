@@ -1,7 +1,9 @@
 /**
  * Change when a completed occurrence was done (D-CSM-034).
  *
- * Fixed schedule: only that occurrence changes. After it's done: when this is
+ * The item's "done after the due date" rule runs again for the corrected date
+ * (`lateRuleCorrection.js`); otherwise, for a Fixed schedule, only that
+ * occurrence changes. After it's done: when this is
  * the item's latest completion and the computed next date its completion
  * created is still open and still `computed`, that date moves to the new done
  * date + interval in the same transaction. A moved (planned) next date stays;
@@ -19,12 +21,14 @@ import {
 import { runObservationCompletionDateHooks } from '../../observations/observationCompletionHooks.js';
 import { refreshPetWeightCache } from '../../../petWeightSync.js';
 import { CareCommandError, badRequest } from '../careCommandError.js';
+import { assertCanCorrectRecord } from '../commandAccess.js';
 import {
   findOccurrence,
   moveOpenOccurrence,
   updateCompletedOn,
 } from '../occurrenceRepository.js';
 import { assertItemOpen } from './assertItemOpen.js';
+import { reapplyLateRule } from './lateRuleCorrection.js';
 
 /**
  * The open computed date created by this occurrence's completion, when that
@@ -73,6 +77,7 @@ export async function changeCompletionDateCommand(ctx, { occurrenceId, completed
   if (!row || row.status !== 'completed') {
     throw new CareCommandError(409, 'occurrence_not_completed', 'Only a completed date can change when it was done');
   }
+  await assertCanCorrectRecord(ctx, row);
   const fromIso = dateToIsoDate(row.completed_on);
   if (fromIso === completedOn) {
     return { event: null, result: { occurrence: row, movedNextId: null, nextUnchanged: false } };
@@ -91,8 +96,10 @@ export async function changeCompletionDateCommand(ctx, { occurrenceId, completed
     await refreshPetWeightCache(db, entry.pet_id);
   }
 
+  const { appliedChoice, unchanged, lateRule } = await reapplyLateRule(ctx, { row, completedOn });
+
   let movedNextId = null;
-  let nextUnchanged = false;
+  let nextUnchanged = unchanged;
   if (!isFixedSchedule(entry)) {
     const { next, createdNextId } = await nextCreatedByLatestCompletion(db, entry.id, occurrenceId);
     if (next && next.status === 'pending' && next.origin === 'computed') {
@@ -126,6 +133,8 @@ export async function changeCompletionDateCommand(ctx, { occurrenceId, completed
       extra: {
         moved_computed_id: movedNextId,
         next_unchanged: nextUnchanged,
+        next_choice: appliedChoice,
+        ...(lateRule ? { late_rule: lateRule } : {}),
         ...observationExtra,
       },
     },

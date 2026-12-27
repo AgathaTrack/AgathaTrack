@@ -35,6 +35,7 @@ class _HealthEventsSectionState extends ConsumerState<HealthEventsSection> {
     final l = AppLocalizations.of(context)!;
     final entriesAsync = ref.watch(petHealthEventsByIdProvider(widget.petId));
 
+    final canAdd = ref.watch(canManageCareItemsProvider(widget.petId));
     final addButton = Tooltip(
       message: l.addEntry,
       child: FilledButton.tonalIcon(
@@ -79,7 +80,7 @@ class _HealthEventsSectionState extends ConsumerState<HealthEventsSection> {
                     ),
                   ),
                 ),
-                addButton,
+                if (canAdd) addButton,
               ],
             ),
             const SizedBox(height: 8),
@@ -102,13 +103,14 @@ class _HealthEventsSectionState extends ConsumerState<HealthEventsSection> {
             ),
           ),
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [addButton],
+            if (canAdd)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [addButton],
+                ),
               ),
-            ),
             entriesList,
           ],
         ),

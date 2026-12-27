@@ -13,6 +13,7 @@ import {
   syncCareItemForRead,
   updateCompletedDetails,
 } from '../../lib/care/occurrence/index.js';
+import { assertCanChooseLateRule, occurrencePermissions } from '../../lib/care/occurrence/commandAccess.js';
 import { UNDOABLE_EVENT_TYPES } from '../../lib/care/schedule/scheduleEventLedger.js';
 import { resolveProviderUsedPatch } from '../../lib/care/providerUsed.js';
 import { occurrenceNeighborsForRead } from '../../lib/health/occurrenceNeighbors.js';
@@ -34,17 +35,16 @@ function occurrenceStatusFor(row, entry, asOf) {
   return openOccurrenceToWire(normalizeOccurrenceRow(row), entry, asOf).status;
 }
 
-async function lastAction(pool, entryId) {
+async function lastUndoableEvent(pool, entryId) {
   const result = await pool.query(
-    `SELECT event_type, health_occurrence_id FROM care_schedule_events
+    `SELECT event_type, health_occurrence_id, actor_user_id FROM care_schedule_events
      WHERE health_entry_id = $1 AND event_type = ANY($2::text[])
        AND undone_at IS NULL AND payload IS NOT NULL
      ORDER BY occurred_at DESC, created_at DESC
      LIMIT 1`,
     [entryId, UNDOABLE_EVENT_TYPES],
   );
-  const row = result.rows[0];
-  return row ? { type: row.event_type, occurrence_id: row.health_occurrence_id || null } : null;
+  return result.rows[0] || null;
 }
 
 async function linkedWeight(pool, occurrenceId) {
@@ -78,10 +78,20 @@ async function skipReasonForOccurrence(pool, entryId, occurrenceId) {
   return { code: row.reason_code, note: row.reason_note || null };
 }
 
+/** The date correction applies the item's saved rule; a request cannot pick another. */
+const LATE_RULE_FIELDS = [
+  'next_choice', 'nextChoice', 'remember_choice', 'rememberChoice',
+  'late_completion_choice', 'lateCompletionChoice',
+];
+
 function updateCompletedOn(pool, req, res, completedOn) {
   const occurrenceId = req.params.occId;
+  const choosesLateRule = LATE_RULE_FIELDS.some((key) => Boolean(req.body?.[key]));
   return handleCommand(pool, req, res, {
-    command: (ctx) => changeCompletionDateCommand(ctx, { occurrenceId, completedOn }),
+    command: async (ctx) => {
+      if (choosesLateRule) await assertCanChooseLateRule(ctx);
+      return changeCompletionDateCommand(ctx, { occurrenceId, completedOn });
+    },
     audit: (out) => ({
       action: 'health_occurrence.completed_on_changed',
       metadata: {
@@ -125,10 +135,16 @@ export function registerOccurrencePatchRoutes(router, pool) {
         openRows: synced?.openRows,
         asOf,
       });
+      const event = await lastUndoableEvent(pool, entry.id);
       const body = {
         occurrence: { ...occurrenceToMap(occ), occurrence_status: occurrenceStatusFor(occ, freshEntry, asOf) },
         entry: entryWire,
-        last_action: await lastAction(pool, entry.id),
+        last_action: event
+          ? { type: event.event_type, occurrence_id: event.health_occurrence_id || null }
+          : null,
+        permissions: occurrencePermissions({
+          userId, canManage: entryWire.permissions.can_manage, event, row: occ,
+        }),
       };
       const weight = await linkedWeight(pool, occ.id);
       if (weight) body.linked_weight = weight;

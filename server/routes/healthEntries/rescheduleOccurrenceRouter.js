@@ -15,6 +15,7 @@ export function registerRescheduleOccurrenceRoutes(router, pool) {
     }
     const absenceId = body.absence_id || body.absenceId || null;
     return handleCommand(pool, req, res, {
+      manage: true,
       command: (ctx) => changeDateCommand(ctx, {
         occurrenceId,
         newDate: scheduledDate,

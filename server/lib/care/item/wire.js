@@ -15,7 +15,10 @@ import {
   resolveCareAsOf,
 } from '../occurrence/index.js';
 import { careClockFromRequest } from '../occurrence/careAsOf.js';
+import { careItemManagementByPet } from '../../petAccess.js';
+import { extractUserId } from '../../requireAuth.js';
 import { healthEntryToMap } from './entryMap.js';
+import { isItemClosed } from './itemStatus.js';
 
 /**
  * `last_done { occurrence_id, completed_on, time }` — time is when it was
@@ -51,6 +54,27 @@ function completionsTodayToWire(rows, timeZone) {
 }
 
 /**
+ * What the caller may do with this item, and item Notes only for people who
+ * manage it (PEOPLE-CARE-TEAM-R-053). No caller means no management access.
+ */
+function viewerFields(entry, { manageable, owned }) {
+  const canManage = manageable.has(entry.pet_id);
+  const ownsOpenItem = owned.has(entry.pet_id) && !isItemClosed(entry);
+  return {
+    ...(canManage ? {} : { notes: '' }),
+    permissions: {
+      can_manage: canManage,
+      can_close: ownsOpenItem,
+      can_delete: ownsOpenItem,
+    },
+  };
+}
+
+function callerId(req) {
+  return req?.headers ? extractUserId(req) : null;
+}
+
+/**
  * @param {import('pg').Pool|import('pg').PoolClient} db
  * @param {object} entry health_entries row
  * @param {import('express').Request|null} req
@@ -65,8 +89,10 @@ export async function careItemWire(db, entry, req, { openRows = null, asOf = nul
   const completionsToday = (
     await listCompletionsTodayByEntry(db, [{ id: entry.id, todayIso: clock.todayIso }])
   ).get(entry.id);
+  const access = await careItemManagementByPet(db, [entry.pet_id], callerId(req));
   return {
     ...healthEntryToMap(entry),
+    ...viewerFields(entry, access),
     ...careItemReadAdditions(entry, rows, clock),
     last_done: lastDoneToWire(lastDone, clock.timeZone),
     completions_today: completionsTodayToWire(completionsToday, clock.timeZone),
@@ -92,6 +118,7 @@ export async function careItemsWire(db, entries, req) {
     return { id: entry.id, todayIso: zoneClock.todayIso };
   });
   const completionsTodayByEntry = await listCompletionsTodayByEntry(db, entryToday);
+  const access = await careItemManagementByPet(db, entries.map((e) => e.pet_id), callerId(req));
   return entries.map((entry) => {
     const zone = normalizePetHomeTimezone(entry.pet_home_timezone);
     const zoneClock = byZone.get(zone);
@@ -102,6 +129,7 @@ export async function careItemsWire(db, entries, req) {
     );
     return {
       ...healthEntryToMap(entry),
+      ...viewerFields(entry, access),
       ...careItemReadAdditions(entry, openRows, zoneClock),
       last_done: lastDoneToWire(lastDoneByEntry.get(entry.id), zone),
       completions_today: completionsTodayToWire(completionsTodayByEntry.get(entry.id), zone),

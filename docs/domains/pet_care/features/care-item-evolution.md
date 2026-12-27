@@ -5,7 +5,7 @@ audience: both
 domain: pet_care
 feature_id: care_item
 status: active
-last_updated: 2026-12-22
+last_updated: 2026-12-27
 related_prs: [1797, 1805, 1812, 1817, 2129, 2145, 2420, 2056, 1541, 2689]
 ---
 
@@ -54,6 +54,9 @@ Historical profile refactor and 2026-09-13 delivery plan text: [archive/care-ite
 | CARE-ITEM-R-027 | Today card layout (D-CIE-051): line 1 shows the lead slot's date and time, in red when that slot is missed; line 2 shows the overdue and not-recorded counts as text ("1 overdue", "2 not recorded", "1 overdue · 3 not recorded") in red whenever a slot is missed; icon centred. Applies to All care, the guardian dashboard and the pet profile. Coverage: `test: flutter_app/test/features/pet_care/presentation/widgets/care_list/care_list_today_card_test.dart`, `test: flutter_app/test/features/care_item/domain/care_list_lead_line_test.dart` | Live |
 | CARE-ITEM-R-029 | Compact Care actions dock (D-CIE-063, 02D #2979): with the Care-first flag on and viewport below 600 px, `careCompactDockSlotProvider` mounts `CareActionsDock` in the bottom safe area, replacing the compact Add footer. Collapsed: scope label, one-tap **New care**, expand. Expanded: **New care**, **Record weight**, and per-pet report share/print when `downloadReport` is allowed. **New care** alone sets `careOrigin=1` on the add route and binds `careOriginPendingProvider` to that path; save, cancel, system Back, and add-route dispose restore or clear without affecting other forms. Weight and report flows do not capture Care-origin return. Coverage: `test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_actions_dock_test.dart`, `test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_origin_navigation_test.dart`, `test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_weight_picker_test.dart`, `test: flutter_app/test/features/experience/presentation/pet_profile/controllers/pet_report_*_test.dart` | Live |
 | CARE-ITEM-R-028 | Compact Care list (D-CIE-056, D-CIE-058, D-CIE-059): below 600 px with the Care-first flag on, All care renders as the compact Care list with selector, contextual, dock and no-pets seams; one Filter trigger with removable active selections and reset; distinct load, retry, no-pets, no-active-plan, paused-only, all-clear and filtered-empty states. Flag off, or 600 px and above, keeps the existing list. Coverage: `test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_compact_seams_test.dart`, `test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_compact_flag_width_test.dart`, `test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_compact_filter_scope_test.dart`, `test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_compact_states_test.dart`, `test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_compact_all_parity_test.dart`, `test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_compact_logic_test.dart` | Live |
+| CARE-ITEM-R-030 | **Inline Details:** Edit details changes Name and Notes in the Details card with one partial save that rejects a conflicting field and ignores other changes ([spec](../changes/care-detail-editing-spec.md) FR-01, FR-02, FR-06) | Planned |
+| CARE-ITEM-R-031 | **Focused editors:** Edit schedule, More details and Manage documents replace the shared Edit form on Care details (spec FR-03, FR-04) | Planned |
+| CARE-ITEM-R-032 | **Delete care** is offered to the record owner on care that isn't closed; the server refuses everyone else, and any delete of closed care (PEOPLE-CARE-TEAM-R-053). Moves from the Edit form to the Care details menu (spec FR-03) | In delivery |
 
 ## Verdict
 
@@ -358,7 +361,7 @@ Read view order (label : value rows unless noted):
 4. **Provider** — contact or typed name when set.
 5. **Where** — `At home`, `At the vet`, or `Somewhere else` when set (`careSetting`).
 6. **Priority** — when the user overrode the family default in Advanced settings.
-7. **Notes** — when non-empty (Full access only).
+7. **Notes** — when non-empty (people who manage care items).
 8. **Health issue** — "Related to …", linked to the issue when set.
 
 Instructions are not yet on the wire; defer until the field exists.
@@ -385,12 +388,13 @@ Instructions are not yet on the wire; defer until the field exists.
 
 ### Access levels
 
-People tiers decide what each person sees.
+People tiers decide what each person sees. Who can log, manage, close and delete care: [Managing care items](../../people/features/people-care-team.md#managing-care-items) (PEOPLE-CARE-TEAM-R-053).
 
-| | Owner or Full access | Can log care |
+| | Manages care items | Only logs care |
 |---|---|---|
-| Mark as done, Skip, Add note | Yes | Yes |
-| Change date, Edit, Pause, Archive, Delete | Yes | No |
+| Edit, care item menu, Change date | Shown | Hidden |
+| Close care, Delete | Record owner only | Hidden |
+| Undo, change the completion date | Shown on any record | Shown on their own record |
 | Instructions, provider | Yes | Yes |
 | Notes | Yes | No |
 | Documents | Yes | Only those attached to the absence (People D7) |
@@ -661,7 +665,7 @@ Rules:
 | Scope | Holds | Example | Who sees it |
 |---|---|---|---|
 | **Instructions** (care item) | What's needed to do the care | "Give with food. The blue tablets are in the kitchen cupboard." | Everyone who can do it, including carers |
-| **Notes** (care item) | Background for the household | "Ask the vet about changing product next time." | Full access only |
+| **Notes** (care item) | Background for the household | "Ask the vet about changing product next time." | People who manage care items |
 | **Occurrence note** | What happened this time | "Ate it in cheese. Slightly sleepy after." | As the occurrence |
 | **Absence note** (per item, per absence) | Only for this trip | "For this trip, the tablets are already in labelled bags." | Everyone involved in the absence |
 

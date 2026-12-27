@@ -31,15 +31,16 @@ Future<void> showAddEventTypePickerSheet(
                 ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
             ),
-            ListTile(
-              leading: const Icon(Icons.medical_services_outlined),
-              title: Text(l.addEventEventsOption),
-              subtitle: Text(l.addHealthEntry),
-              onTap: () {
-                Navigator.pop(ctx);
-                context.go('/care/add');
-              },
-            ),
+            if (canAddCareForAny(pets))
+              ListTile(
+                leading: const Icon(Icons.medical_services_outlined),
+                title: Text(l.addEventEventsOption),
+                subtitle: Text(l.addHealthEntry),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  context.go('/care/add');
+                },
+              ),
             ListTile(
               leading: const Icon(Icons.monitor_weight_outlined),
               title: Text(l.addEventWeightEntryOption),

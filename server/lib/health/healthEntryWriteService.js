@@ -5,7 +5,10 @@
 import { v4 as uuidv4 } from 'uuid';
 import { assertAtLeastOneDate } from '../recurrenceHelper.js';
 import { dateToIsoDate, normalizeCalendarDateInput } from '../calendarDate.js';
-import { userCanManageHealthEntry } from '../petAccess.js';
+import { userCanManageCareItems, userCanManageHealthEntry, userOwnsPet } from '../petAccess.js';
+import { assertCanManageItem } from '../care/occurrence/commandAccess.js';
+import { assertItemOpen } from '../care/occurrence/commands/assertItemOpen.js';
+import { withCareItemLock } from '../care/occurrence/careItemLock.js';
 import { hasPetCapability, PET_CAPABILITIES } from '../petCapabilityPolicy.js';
 import {
   rejectClientTypeField,
@@ -34,12 +37,18 @@ import {
   resolveEntryProviderForWrite,
 } from './healthEntryWriteSupport.js';
 
+const MANAGEMENT_REQUIRED = {
+  status: 403,
+  error: 'You can log this care but not change it',
+  code: 'item_management_required',
+};
+
 export async function createHealthEntry(pool, userId, body, req) {
           const data = body;
       const id = data.id || uuidv4();
       const petId = data.pet_id || data.petId;
-      if (!(await hasPetCapability(pool, userId, petId, PET_CAPABILITIES.HEALTH_EDIT))) {
-        return { status: 403, error: 'Forbidden' };
+      if (!(await hasPetCapability(pool, userId, petId, PET_CAPABILITIES.CARE_ITEM_MANAGE))) {
+        return { status: 403, error: 'Forbidden', code: 'item_management_required' };
       }
       const startDate = normalizeCalendarDateInput(data.start_date || data.startDate);
       const nextDueDate = normalizeCalendarDateInput(data.next_due_date || data.nextDueDate);
@@ -204,6 +213,9 @@ export async function updateHealthEntry(pool, userId, entryId, body, req) {
         return { status: 404, error: 'Entry not found' };
       }
       const existing = existingResult.rows[0];
+      if (!(await userCanManageCareItems(pool, existing.pet_id, userId))) {
+        return MANAGEMENT_REQUIRED;
+      }
       const frequency = data.frequency || 'once';
       const isRecurring = frequency && frequency !== 'once';
       const careFamilyInput =
@@ -315,6 +327,7 @@ export async function updateHealthEntry(pool, userId, entryId, body, req) {
         ? 'completed'
         : (existing.status || 'active');
       const out = await runCareCommand(pool, { entryId: entryId, userId, req }, async (ctx) => {
+        await assertCanManageItem(ctx);
         const updated = await ctx.db.query(
           `UPDATE care_items SET name = $1, type = $2, dosage = $3, frequency = $4, frequency_days = $5,
             frequency_interval = $6, start_date = $7, completed_on = $8,
@@ -370,10 +383,18 @@ export async function updateHealthEntry(pool, userId, entryId, body, req) {
       return { entry, openRows: out.openOccurrences, asOf: out.asOf };
 }
 
+/** Record owner only, and never on closed care (PEOPLE-CARE-TEAM-R-053). */
 export async function deleteHealthEntry(pool, userId, entryId) {
   if (!(await userCanManageHealthEntry(pool, entryId, userId))) {
     return { status: 404, error: 'Entry not found' };
   }
-  await pool.query('DELETE FROM care_items WHERE id = $1', [entryId]);
-  return { deleted: true };
+  const out = await withCareItemLock(pool, entryId, async (db, entry) => {
+    if (!(await userOwnsPet(db, entry.pet_id, userId))) {
+      return { status: 403, error: 'Only the pet owner can delete care', code: 'owner_only' };
+    }
+    assertItemOpen(entry);
+    await db.query('DELETE FROM care_items WHERE id = $1', [entryId]);
+    return { deleted: true };
+  });
+  return out ?? { status: 404, error: 'Entry not found' };
 }

@@ -52,8 +52,10 @@ class OccurrenceClosedActions extends ConsumerWidget {
       contentPadding: EdgeInsets.zero,
       title: Text(l.careCompletedOnLabel),
       subtitle: Text(DateFormat.yMMMd().format(date)),
-      trailing: const Icon(Icons.edit_calendar_outlined),
-      onTap: busy ? null : onTap,
+      trailing: detail.canChangeCompletedOn
+          ? const Icon(Icons.edit_calendar_outlined)
+          : null,
+      onTap: busy || !detail.canChangeCompletedOn ? null : onTap,
     );
   }
 
@@ -105,7 +107,7 @@ class OccurrenceClosedActions extends ConsumerWidget {
             onPressed: busy ? null : () => onUndo(),
             child: Text(occurrenceUndoLabel(l, detail.lastAction)),
           )
-        else if (!showUndoButton && detail.canUndoHere)
+        else if (detail.lastActionIsHere)
           const SizedBox.shrink()
         else if (seriesFinished)
           Text(
@@ -189,7 +191,7 @@ class OccurrenceClosedActions extends ConsumerWidget {
             onPressed: busy ? null : () => onUndo(),
             child: Text(occurrenceUndoLabel(l, detail.lastAction)),
           ),
-        ] else if (seriesFinished) ...[
+        ] else if (seriesFinished && !detail.lastActionIsHere) ...[
           const SizedBox(height: 8),
           Text(
             l.occurrenceCareFinishedNoReopen,

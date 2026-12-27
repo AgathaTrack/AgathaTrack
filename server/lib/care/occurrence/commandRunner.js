@@ -23,6 +23,7 @@ export class CommandTrace {
     this.created = [];
     this.moved = [];
     this.recorded = [];
+    this.reopened = [];
   }
 
   /** @param {object} openRowBefore row before it was closed */
@@ -33,6 +34,11 @@ export class CommandTrace {
   /** @param {object} closedRowBefore Not recorded row before it was recorded */
   recordedRow(closedRowBefore) {
     this.recorded.push(rowSnapshot(closedRowBefore));
+  }
+
+  /** @param {object} closedRowBefore closed row the command opened again */
+  reopenedRow(closedRowBefore) {
+    this.reopened.push(rowSnapshot(closedRowBefore));
   }
 
   /**
@@ -46,6 +52,8 @@ export class CommandTrace {
 
   /** @param {object} openRowBefore */
   movedRow(openRowBefore) {
+    // Undo returns to the slot held before the command, not to a step inside it.
+    if (this.moved.some((m) => m.id === openRowBefore.id)) return;
     this.moved.push({
       id: openRowBefore.id,
       scheduled_date: openRowBefore.scheduled_date,
@@ -64,6 +72,7 @@ export class CommandTrace {
       created: this.created,
       moved: this.moved,
       recorded: this.recorded,
+      reopened: this.reopened,
       entry_before: this.entryChanged ? this.entryBefore : null,
       ...extra,
     };

@@ -90,8 +90,11 @@ class CareItemDetailScreen extends ConsumerWidget {
               pet: pet,
               experience: experience,
             );
+            final canManage = entry.permissions.canManage;
             final canCloseCare =
-                !isClosed && viewerRole == PetViewerRole.guardian;
+                !isClosed &&
+                entry.permissions.canClose &&
+                viewerRole == PetViewerRole.guardian;
             final startedOpenCount = entry.schedule != null
                 ? partitionOpenOccurrences(entry.schedule!).started.length
                 : 0;
@@ -218,21 +221,22 @@ class CareItemDetailScreen extends ConsumerWidget {
 
             return routeShell(
               actions: [
-                if (!isClosed)
+                if (canManage && !isClosed)
                   IconButton(
                     key: const Key('care_item_edit_app_bar'),
                     tooltip: l.edit,
                     icon: const Icon(Icons.edit_outlined),
                     onPressed: onEdit,
                   ),
-                CareItemMenu(
-                  entry: entry,
-                  isClosed: isClosed,
-                  onEdit: onEdit,
-                  onPause: onPause,
-                  onResume: onResume,
-                  onPlanAnotherDate: onPlanAnotherDate,
-                ),
+                if (canManage)
+                  CareItemMenu(
+                    entry: entry,
+                    isClosed: isClosed,
+                    onEdit: onEdit,
+                    onPause: onPause,
+                    onResume: onResume,
+                    onPlanAnotherDate: onPlanAnotherDate,
+                  ),
               ],
               child: CareItemDetailBodyHost(
                 key: ValueKey(

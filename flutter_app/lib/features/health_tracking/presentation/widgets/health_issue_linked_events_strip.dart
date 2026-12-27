@@ -64,7 +64,7 @@ class HealthIssueLinkedEventsStrip extends ConsumerWidget {
                     return _LinkedEventChip(
                       entry: linked[index],
                       onTap: () => context.push(
-                        '/pet/$petId/health/edit/${linked[index].id}',
+                        '/pet/$petId/events/${linked[index].id}',
                       ),
                       onRemove: () => ref
                           .read(healthIssueNotifierProvider(petId).notifier)

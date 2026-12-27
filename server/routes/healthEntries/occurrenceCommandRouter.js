@@ -84,6 +84,7 @@ router.post('/:id/occurrences/:occId/complete', asyncHandler(async (req, res) =>
   router.post('/:id/occurrences', asyncHandler(async (req, res) => {
     const body = req.body || {};
     return handleCommand(pool, req, res, {
+      manage: true,
       command: (ctx) => planAnotherDateCommand(ctx, {
         date: normalizeCalendarDateInput(body.scheduled_date || body.scheduledDate),
         time: body.scheduled_time || body.scheduledTime || null,

@@ -3996,6 +3996,7 @@
   "@careNextDate": {"placeholders": {"date": {"type": "String"}}},
   "careNextStays": "Next stays {dateOrTime}",
   "@careNextStays": {"placeholders": {"dateOrTime": {"type": "String"}}},
+  "careItemManageNotAllowed": "You can log care here, but not add or change it.",
   "careAlreadyUpdated": "Already updated",
   "careMarkAllDone": "Mark all as done",
   "careSkipAll": "Skip all",

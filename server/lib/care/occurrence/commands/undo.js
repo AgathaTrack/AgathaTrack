@@ -12,6 +12,7 @@ import {
   UNDOABLE_EVENT_TYPES,
 } from '../../schedule/scheduleEventLedger.js';
 import { CareCommandError, badRequest } from '../careCommandError.js';
+import { assertCanCorrectRecord, assertCanUndoEvent } from '../commandAccess.js';
 import { updateEntryFields } from '../entryRepository.js';
 import { runObservationUndoHooks } from '../../observations/observationCompletionHooks.js';
 import {
@@ -26,7 +27,9 @@ import {
   CARE_CLOSED_REASON_STOPPED,
   isItemClosed,
 } from '../../item/itemStatus.js';
+import { instantMinutes } from '../../schedule/lateCompletion.js';
 import { assertItemOpen } from './assertItemOpen.js';
+import { dropGeneratedAfter, samePlacement } from './seriesPlacement.js';
 
 async function loadUndoableEvents(db, entryId) {
   const result = await db.query(
@@ -40,7 +43,7 @@ async function loadUndoableEvents(db, entryId) {
 }
 
 async function reverse(ctx, event, { restoreEntry }) {
-  const { db, entry } = ctx;
+  const { db, entry, asOf } = ctx;
   const payload = event.payload || {};
   const created = payload.created || [];
   const primary = created.filter((c) => c.primary).map((c) => c.id);
@@ -68,8 +71,18 @@ async function reverse(ctx, event, { restoreEntry }) {
     const row = await restoreOccurrence(db, entry.id, before);
     if (row) restored.push(row);
   }
+  for (const before of payload.reopened || []) {
+    const current = await findOccurrence(db, entry.id, before.id);
+    if (current?.status === 'pending') await restoreOccurrence(db, entry.id, before);
+  }
 
   if (payload.entry_before && restoreEntry) {
+    // A slot this command both rebuilt and closed was reopened just above.
+    await deleteOpenOccurrences(db, entry.id, rebuilt, 'schedule');
+    // Upcoming dates generated since belong to the series being undone.
+    if (!samePlacement(entry, payload.entry_before)) {
+      await dropGeneratedAfter(db, entry.id, instantMinutes(asOf.todayIso, asOf.nowTimeIso ?? '00:00'));
+    }
     await updateEntryFields(db, entry.id, payload.entry_before);
     if ((payload.entry_before.status || 'active') === 'active') {
       await db.query(
@@ -118,6 +131,8 @@ export async function undoCommand(ctx, { undoToken = null, occurrenceId = null }
     throw badRequest('nothing_to_undo', 'No schedule action to undo');
   }
 
+  await assertCanUndoEvent(ctx, event);
+
   const isLatest = events[0]?.id === event.id;
   if (isItemClosed(ctx.entry)) {
     assertUndoAllowedOnClosedItem(ctx.entry, event, isLatest);
@@ -153,6 +168,8 @@ export async function undoCompletionOfOccurrence(ctx, { occurrenceId }) {
   const event = events.find((e) => e.health_occurrence_id === occurrenceId
     && e.event_type === 'completed');
   if (event) return undoCommand(ctx, { undoToken: event.id });
+  const row = await findOccurrence(ctx.db, ctx.entry.id, occurrenceId);
+  if (row) await assertCanCorrectRecord(ctx, row);
   const reopened = await reopenClosedOccurrence(ctx.db, occurrenceId);
   return { event: null, result: { undoneType: null, occurrence: reopened } };
 }
