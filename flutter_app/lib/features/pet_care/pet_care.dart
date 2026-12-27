@@ -29,6 +29,7 @@ export 'presentation/widgets/care_surface/care_item_module.dart';
 export 'presentation/widgets/care_surface/care_item_section_header.dart';
 export 'presentation/widgets/care_surface/care_item_stat_row.dart';
 export 'presentation/widgets/care_surface/care_item_status_pill.dart';
+export 'presentation/widgets/care_surface/care_section_header.dart';
 export 'presentation/widgets/care_surface/care_surface_tokens.dart';
 export 'context/presentation/widgets/planned_absence_entry_tile.dart';
 export 'context/presentation/widgets/pet_page_away_plans_section.dart';

@@ -3,7 +3,7 @@ title: AgathaTrack design system
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-01
+last_updated: 2026-12-27
 tags: [design, tokens, system]
 ---
 
@@ -891,12 +891,13 @@ looping animation beyond a loading affordance.
 
 ## 8.1 Pet Care surface roles (Child B)
 
-Four semantic roles live in
+Semantic roles live in
 `flutter_app/lib/features/pet_care/presentation/widgets/care_surface/`. Screens
 consume these primitives; they must not hand-roll equivalents.
 
 | Role | Widget | Visual intent |
 |---|---|---|
+| Section heading | `CareSectionHeader` | On the page canvas above its group (All care, compact Care); title and chevron on the page inset; whole row ≥48px toggles when collapsible |
 | Collection | `CareCollectionInsetList` | Soft plum-neutral `#F5F1F2` group; inset rows with white hairline dividers |
 | Module | `CareInsightTile` | White `#FFFDFC` card hosting `CareTrendSparkline`; whole tile tappable |
 | Attention | `CareAttentionCallout` | Subtle semantic background, icon + text, compact height |

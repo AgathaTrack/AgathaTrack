@@ -65,19 +65,31 @@ void main() {
     ];
     final insetLists = find.byKey(const Key('pet_care_collection_inset_list'));
 
-    testWidgets('without it, one list keeps the Today/Upcoming divider', (
+    testWidgets('headings sit above their own groups, no leading divider', (
       tester,
     ) async {
       await _pumpCollection(tester, entries);
+      // Collapsed Upcoming is a heading only, with no empty box.
       expect(insetLists, findsOneWidget);
-      // Before the Today card and before the Upcoming toggle.
+      final today = find.byKey(const Key('care_list_today'));
+      final upcoming = find.byKey(const Key('care_list_upcoming'));
+      expect(find.descendant(of: insetLists, matching: today), findsNothing);
+
+      await tester.tap(upcoming);
+      await tester.pumpAndSettle();
+      expect(insetLists, findsNWidgets(2));
+      expect(find.descendant(of: insetLists, matching: upcoming), findsNothing);
       expect(
         find.descendant(of: insetLists, matching: find.byType(Divider)),
-        findsNWidgets(2),
+        findsNothing,
+      );
+      expect(
+        tester.getBottomLeft(upcoming).dy,
+        lessThanOrEqualTo(tester.getTopLeft(insetLists.last).dy),
       );
     });
 
-    testWidgets('with it, Upcoming is its own list with no leading divider', (
+    testWidgets('with it, the seam sits between Today and Upcoming', (
       tester,
     ) async {
       await _pumpCollection(
@@ -85,10 +97,9 @@ void main() {
         entries,
         afterToday: const SizedBox(key: Key('seam'), height: 10),
       );
-      expect(insetLists, findsNWidgets(2));
       expect(
-        find.descendant(of: insetLists.last, matching: find.byType(Divider)),
-        findsNothing,
+        tester.getTopLeft(find.byKey(const Key('seam'))).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(insetLists).dy),
       );
       expect(
         tester.getTopLeft(find.byKey(const Key('seam'))).dy,
