@@ -136,6 +136,8 @@ export async function ensureFresh(pool, petId, family, {
 
   /** @type {import('pg').PoolClient | null} */
   let writerClient = null;
+  /** @type {(() => void) | null} */
+  let writerErrorHandler = null;
   /** Checked out only after budget expiry so GETs do not hold two pool slots. */
   /** @type {import('pg').PoolClient | null} */
   let cancelClient = null;
@@ -165,10 +167,6 @@ export async function ensureFresh(pool, petId, family, {
   };
 
   const cancelWriterBackend = async () => {
-    const stream = writerClient?.connection?.stream;
-    if (stream && !stream.destroyed) {
-      stream.destroy();
-    }
     const pid = writerClient?.processID;
     if (!pid) return;
     const client = await acquireCancelClient();
@@ -196,10 +194,18 @@ export async function ensureFresh(pool, petId, family, {
     statementTimeoutMs: budgetMs,
     onClient: (client) => {
       writerClient = client;
+      if (typeof client.on === 'function') {
+        writerErrorHandler = () => {};
+        client.on('error', writerErrorHandler);
+      }
     },
     onBeforeRelease: async () => {
       if (budgetExpiredFlag) {
         await cancelWriterBackend();
+      }
+      if (writerClient && writerErrorHandler) {
+        writerClient.removeListener('error', writerErrorHandler);
+        writerErrorHandler = null;
       }
     },
   });
