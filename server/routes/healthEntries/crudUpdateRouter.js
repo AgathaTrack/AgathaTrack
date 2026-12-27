@@ -6,7 +6,9 @@ import {
   patchFieldsCommand,
   sendCareCommandError,
 } from '../../lib/care/occurrence/index.js';
-import { updateHealthEntry } from '../../lib/health/healthEntryWriteService.js';
+import { parseSettingsPatch } from '../../lib/health/entrySettingsPatch.js';
+import { previewToWire } from '../../lib/care/occurrence/previewCommand.js';
+import { updateEntrySettings, updateHealthEntry } from '../../lib/health/healthEntryWriteService.js';
 import { extractUserId } from './shared.js';
 import { handleCommand, sendManagementRequired } from './occurrenceHttpBridge.js';
 import { userCanManageCareItems } from '../../lib/petAccess.js';
@@ -23,7 +25,8 @@ export function registerCrudUpdateRoutes(router, pool) {
     respond: async (out) => ({ body: await commandResponse(pool, out, req) }),
   })));
 
-  router.put('/:id', asyncHandler(async (req, res) => {
+  /** Runs `save` for someone who manages this open item, and answers with the item or the refusal. */
+  const saveItem = (save) => asyncHandler(async (req, res) => {
     const userId = extractUserId(req);
     if (!userId) return res.status(401).json({ error: 'Unauthorized' });
     try {
@@ -40,20 +43,38 @@ export function registerCrudUpdateRoutes(router, pool) {
           code: 'care_item_closed',
         });
       }
-      const out = await updateHealthEntry(pool, userId, req.params.id, req.body, req);
+      const out = await save(userId, req);
       if (out.error) {
         return res.status(out.status).json({
           error: out.error,
           ...(out.code ? { code: out.code } : {}),
         });
       }
-      res.json(await careItemWire(pool, out.entry, req, {
+      if (out.preview) return res.json(previewToWire(out.preview));
+      return res.json(await careItemWire(pool, out.entry, req, {
         openRows: out.openRows,
         asOf: out.asOf,
       }));
     } catch (err) {
-      if (sendCareCommandError(res, err)) return;
+      if (sendCareCommandError(res, err)) return undefined;
       throw err;
     }
-  }));
+  });
+
+  router.patch('/:id/settings', saveItem((userId, req) => updateEntrySettings(
+    pool,
+    userId,
+    req.params.id,
+    parseSettingsPatch(req.body),
+    req,
+    { preview: req.query?.preview === 'true' },
+  )));
+
+  router.put('/:id', saveItem((userId, req) => updateHealthEntry(
+    pool,
+    userId,
+    req.params.id,
+    req.body,
+    req,
+  )));
 }

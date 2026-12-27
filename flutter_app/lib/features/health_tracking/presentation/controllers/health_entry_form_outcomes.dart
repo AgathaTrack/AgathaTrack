@@ -37,7 +37,6 @@ class HealthEntrySubmitNeedsMarkCompleted extends HealthEntrySubmitOutcome {
 
 class HealthEntrySubmitSuccess extends HealthEntrySubmitOutcome {
   HealthEntrySubmitSuccess({
-    required this.isEdit,
     required this.petIds,
     required this.entryIds,
     required this.careSetting,
@@ -46,7 +45,6 @@ class HealthEntrySubmitSuccess extends HealthEntrySubmitOutcome {
     this.careSuggestionRoutineName,
   });
 
-  final bool isEdit;
   final Set<String> petIds;
   final List<String> entryIds;
   final CareSetting careSetting;

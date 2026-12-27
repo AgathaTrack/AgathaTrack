@@ -492,7 +492,9 @@
   },
   "care_detail_editing.feature": {
     "Editing the name and notes in the Details card": "P1",
-    "Moving this and following dates after checking the preview": "P1"
+    "Moving this and following dates after checking the preview": "P1",
+    "Changing how often care repeats after checking its dates": "P1",
+    "Deleting care from the Care details menu": "P1"
   },
   "care_date_screen.feature": {
     "CD-1 Care date shows four-block layout": "P1",

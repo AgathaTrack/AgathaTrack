@@ -28,7 +28,6 @@ void main() {
             body: HealthEntryPetSelector(
               pets: pets,
               selectedPetIds: selected,
-              isEdit: false,
               onChanged: (next) => selected = next,
             ),
           ),
@@ -68,7 +67,6 @@ void main() {
             body: HealthEntryPetSelector(
               pets: sharedPets,
               selectedPetIds: const {},
-              isEdit: false,
               onChanged: (_) {},
             ),
           ),
@@ -101,7 +99,6 @@ void main() {
             body: HealthEntryPetSelector(
               pets: coParentPets,
               selectedPetIds: const {},
-              isEdit: false,
               onChanged: (_) {},
             ),
           ),
@@ -110,32 +107,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Co-parent'), findsOneWidget);
-    });
-
-    testWidgets('edit mode shows read-only pet name', (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: HealthEntryPetSelector(
-              pets: pets,
-              selectedPetIds: const {'p1'},
-              isEdit: true,
-              onChanged: (_) {},
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Buddy'), findsOneWidget);
-      expect(find.byType(FilterChip), findsNothing);
     });
   });
 }

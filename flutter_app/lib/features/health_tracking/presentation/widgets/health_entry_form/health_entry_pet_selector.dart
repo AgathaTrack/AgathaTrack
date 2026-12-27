@@ -8,44 +8,17 @@ class HealthEntryPetSelector extends StatelessWidget {
   const HealthEntryPetSelector({
     required this.pets,
     required this.selectedPetIds,
-    required this.isEdit,
     required this.onChanged,
   });
 
   final List<Pet> pets;
   final Set<String> selectedPetIds;
-  final bool isEdit;
   final ValueChanged<Set<String>> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l = AppLocalizations.of(context)!;
-
-    if (isEdit) {
-      final pet = pets.where((p) => selectedPetIds.contains(p.id)).firstOrNull;
-      final relationship = pet != null
-          ? healthEntryPetRelationshipLabel(l, pet)
-          : null;
-      return InputDecorator(
-        decoration: InputDecoration(labelText: l.petLabel),
-        child: relationship == null
-            ? Text(pet?.name ?? l.unknownPet)
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(pet?.name ?? l.unknownPet),
-                  Text(
-                    relationship,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-      );
-    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

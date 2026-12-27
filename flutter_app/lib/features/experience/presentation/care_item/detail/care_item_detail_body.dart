@@ -107,7 +107,6 @@ class CareItemDetailBody extends ConsumerWidget {
     final absenceSection = CareItemAbsenceSection(entry: entry, muted: muted);
     final scheduleSection = CareItemScheduleSection(
       entry: entry,
-      petId: petId,
       petName: pet.name,
       muted: muted,
     );
@@ -129,10 +128,11 @@ class CareItemDetailBody extends ConsumerWidget {
             orElse: () => false,
           );
           final observationModule = _buildObservationModule(context, ref);
+          final canEditDocuments = entry.permissions.canManage && !muted;
           final showDocumentsSection = ref
               .watch(healthEntryPhotosProvider(entry.id))
               .maybeWhen(
-                data: (photos) => photos.isNotEmpty,
+                data: (photos) => photos.isNotEmpty || canEditDocuments,
                 orElse: () => true,
               );
           final scheduleSideSections = <Widget>[
@@ -142,8 +142,10 @@ class CareItemDetailBody extends ConsumerWidget {
             if (!absenceBeforeSchedule && showAbsenceSection) absenceSection,
           ];
           final documentsSection = CareItemDocumentsSection(
-            entryId: entry.id,
+            entry: entry,
+            petName: pet.name,
             muted: muted,
+            canEdit: canEditDocuments,
           );
           final historyModule = CareItemHistorySection(
             entry: entry,

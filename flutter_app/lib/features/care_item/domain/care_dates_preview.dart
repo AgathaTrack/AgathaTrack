@@ -33,10 +33,11 @@ class PreviewedDate {
   int get hashCode => Object.hash(date, estimated, times.join());
 }
 
-/// What the server says a date move would do; nothing is saved yet
+/// What the server says a date move or a schedule edit would do; nothing is
+/// saved yet
 /// (CARE-SCHEDULE-MANAGEMENT-R-016).
-class DateMovePreview {
-  const DateMovePreview({
+class CareDatesPreview {
+  const CareDatesPreview({
     required this.version,
     required this.token,
     required this.previousDates,
@@ -46,8 +47,8 @@ class DateMovePreview {
     this.closureConfirmation,
   });
 
-  factory DateMovePreview.fromJson(Map<String, dynamic> json) {
-    return DateMovePreview(
+  factory CareDatesPreview.fromJson(Map<String, dynamic> json) {
+    return CareDatesPreview(
       version: json['version'] as String,
       token: json['preview_token'] as String,
       previousDates: _dates(json['previous_dates']),

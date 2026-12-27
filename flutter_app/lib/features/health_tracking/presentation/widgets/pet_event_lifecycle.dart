@@ -27,10 +27,6 @@ bool closeEventWillCloseOccurrences(
   return entry.frequency != HealthFrequency.once;
 }
 
-String healthEntryEditRoute(HealthEntry entry, String petId) {
-  return '/pet/$petId/events/${entry.id}/edit';
-}
-
 String formatRecurrenceSummary(AppLocalizations l, HealthEntry entry) {
   return formatRecurrenceSummaryFor(
     l,

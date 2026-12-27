@@ -13,6 +13,8 @@ import 'package:pet_profile_app/features/health_tracking/health_tracking.dart';
 import 'package:pet_profile_app/features/pet_care/pet_care.dart';
 import 'package:pet_profile_app/features/care_item/care_item.dart';
 import '../care_item_history.dart';
+import '../edit/delete_care.dart';
+import '../edit/edit_schedule_editor.dart';
 import 'care_item_detail_body_host.dart';
 import 'care_item_menu.dart';
 
@@ -112,9 +114,6 @@ class CareItemDetailScreen extends ConsumerWidget {
               ).contains(entry.id),
               orElse: () => false,
             );
-
-            Future<void> onEdit() =>
-                context.push(healthEntryEditRoute(entry, petId));
 
             // One editor or draft at a time: an open one is closed first.
             Future<void> afterDraft(Future<void> Function() action) async {
@@ -227,14 +226,17 @@ class CareItemDetailScreen extends ConsumerWidget {
 
             return routeShell(
               actions: [
-                if (canManage)
+                if (canManage && !isClosed)
                   CareItemMenu(
                     entry: entry,
                     isClosed: isClosed,
-                    onEdit: () => afterDraft(onEdit),
                     onPause: () => afterDraft(onPause),
                     onResume: () => afterDraft(onResume),
                     onPlanAnotherDate: () => afterDraft(onPlanAnotherDate),
+                    onDelete: entry.permissions.canDelete
+                        ? () =>
+                              afterDraft(() => deleteCare(context, ref, entry))
+                        : null,
                   ),
               ],
               child: CareItemDetailBodyHost(
@@ -254,7 +256,13 @@ class CareItemDetailScreen extends ConsumerWidget {
                     ? () => afterDraft(onCloseCare)
                     : null,
                 onChangeEndDate: canManage && !isClosed
-                    ? () => afterDraft(onEdit)
+                    ? () => editCareSchedule(
+                        context,
+                        ref,
+                        entry: entry,
+                        petName: pet.name,
+                        showMore: true,
+                      )
                     : null,
               ),
             );

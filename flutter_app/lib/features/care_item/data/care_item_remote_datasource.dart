@@ -82,6 +82,20 @@ class CareItemRemoteDataSource {
     );
   }
 
+  Future<Map<String, dynamic>> patchCareSettings(
+    String entryId,
+    Map<String, dynamic> body, {
+    bool preview = false,
+  }) async {
+    return _decode(
+      await client.patch(
+        _entries('/$entryId/settings${preview ? '?preview=true' : ''}'),
+        headers: _json,
+        body: json.encode(body),
+      ),
+    );
+  }
+
   Future<Map<String, dynamic>> getOccurrence(
     String entryId,
     String occurrenceId,

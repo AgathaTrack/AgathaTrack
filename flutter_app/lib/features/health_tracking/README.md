@@ -23,7 +23,8 @@ Health entries, issues, and documents for a pet. **Non-goals:** Care Item occurr
 | `HealthRepository` | domain port | Tests and overrides |
 | Create/update/delete/get use cases | domain commands | Orchestration |
 | `healthProviders` | providers | Riverpod wiring |
-| `HealthEntryFormScreen`, `HealthEntryCard` | UI | Cross-feature health UI |
+| `HealthEntryFormScreen` (adding care), `HealthEntryCard` | UI | Cross-feature health UI |
+| `HealthEntryFormController`, form field widgets | UI | Drafts and fields shared with the focused editors on Care details |
 | `HealthEntryAbsenceContext` and related types | domain entities | Care Item absence sections |
 | Care schedule controllers, occurrence review flow, event widgets | UI / providers | Pet Profile and Care Item surfaces |
 

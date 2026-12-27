@@ -13,7 +13,7 @@ import 'package:pet_profile_app/l10n/app_localizations.dart';
 
 import 'field_conflict.dart';
 
-/// Name and Notes, edited inside the Details card (CARE-ITEM-R-030).
+/// Name and Notes, edited inside the Details card (CARE-ITEM-R-034).
 ///
 /// Only the fields the person changed are saved, both or neither.
 class CareDetailsEditor extends ConsumerStatefulWidget {

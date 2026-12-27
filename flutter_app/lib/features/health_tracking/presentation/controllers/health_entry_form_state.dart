@@ -84,7 +84,6 @@ class HealthEntryFormState {
     this.isEdit = false,
     this.editLoadFailed = false,
     this.editNotFound = false,
-    this.canDelete = false,
     this.version,
     this.isUploadingPhoto = false,
     this.photos = const [],
@@ -128,9 +127,6 @@ class HealthEntryFormState {
   final bool isEdit;
   final bool editLoadFailed;
   final bool editNotFound;
-
-  /// Server permission of the loaded entry (record owner, never closed care).
-  final bool canDelete;
 
   /// Version of the item this edit started from.
   final String? version;
@@ -185,9 +181,6 @@ class HealthEntryFormState {
       !isEdit || careFamily != null || careFamilyPickerRevealed;
 
   bool get isRecordMode => carePlanning == CarePlanningMode.unplanned;
-
-  /// Edit saves are blocked until the entry has loaded (review B-10.2).
-  bool get canSubmitEdit => !isEdit || (!editLoadFailed && !editNotFound);
 
   bool get isPlannedMode => carePlanning == CarePlanningMode.planned;
 
@@ -256,7 +249,6 @@ class HealthEntryFormState {
     bool? isEdit,
     bool? editLoadFailed,
     bool? editNotFound,
-    bool? canDelete,
     String? version,
     bool? isUploadingPhoto,
     List<EventPhoto>? photos,
@@ -309,7 +301,6 @@ class HealthEntryFormState {
       isEdit: isEdit ?? this.isEdit,
       editLoadFailed: editLoadFailed ?? this.editLoadFailed,
       editNotFound: editNotFound ?? this.editNotFound,
-      canDelete: canDelete ?? this.canDelete,
       version: version ?? this.version,
       isUploadingPhoto: isUploadingPhoto ?? this.isUploadingPhoto,
       photos: photos ?? this.photos,

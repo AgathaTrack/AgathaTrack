@@ -9,10 +9,14 @@ class ScheduleTypeField extends StatelessWidget {
     super.key,
     required this.value,
     required this.onChanged,
+    this.afterDoneBlockedReason,
   });
 
   final RecurrenceAnchor value;
   final ValueChanged<RecurrenceAnchor> onChanged;
+
+  /// Why **After it's done** cannot be chosen; null when it can.
+  final String? afterDoneBlockedReason;
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +38,7 @@ class ScheduleTypeField extends StatelessWidget {
               segments: [
                 ButtonSegment(
                   value: RecurrenceAnchor.fromCompletion,
+                  enabled: afterDoneBlockedReason == null,
                   label: Text(
                     l.recurrenceFromCompletion,
                     textAlign: TextAlign.center,
@@ -52,6 +57,10 @@ class ScheduleTypeField extends StatelessWidget {
             ),
           ),
         ),
+        if (afterDoneBlockedReason != null) ...[
+          const SizedBox(height: 4),
+          Text(afterDoneBlockedReason!, style: theme.textTheme.bodySmall),
+        ],
         const SizedBox(height: 8),
         ExpansionTile(
           key: const Key('care_schedule_type_info'),

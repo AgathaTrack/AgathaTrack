@@ -286,15 +286,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/pet/:petId/events/:entryId/edit',
         name: 'editPetEvent',
-        builder: (context, state) {
-          final petId = state.pathParameters['petId']!;
-          final entryId = state.pathParameters['entryId']!;
-          return HealthEntryFormScreen(
-            entryId: entryId,
-            petId: petId,
-            allowedTypes: kAllPetEventTypes,
-          );
-        },
+        redirect: (context, state) => redirectLegacyPetEventEditPath(state),
       ),
       GoRoute(
         path: '/pet/:petId/events/:entryId/occurrences/:occurrenceId',
@@ -399,10 +391,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/health/edit/:id',
         name: 'editHealthEntry',
-        builder: (context, state) {
-          final entryId = state.pathParameters['id']!;
-          return HealthEntryFormScreen(entryId: entryId);
-        },
+        builder: (context, state) =>
+            LegacyCareEditRedirectScreen(entryId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/pending-actions',

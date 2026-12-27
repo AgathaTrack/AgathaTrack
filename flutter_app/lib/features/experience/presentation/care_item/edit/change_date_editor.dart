@@ -8,7 +8,7 @@ import 'package:pet_profile_app/features/care_item/care_item.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 
 import 'care_editor_frame.dart';
-import 'date_move_preview_view.dart';
+import 'care_dates_preview_view.dart';
 
 /// The open date being moved, from Care details or Care date.
 class DateMoveTarget {
@@ -138,7 +138,7 @@ class _ChangeDateEditorState extends ConsumerState<_ChangeDateEditor> {
   late DateTime _current = widget.target.date;
   DateTime? _picked;
   DateMoveScope _scope = DateMoveScope.thisDate;
-  DateMovePreview? _preview;
+  CareDatesPreview? _preview;
   String? _error;
   String? _notice;
   bool _canRetry = false;
@@ -366,7 +366,7 @@ class _ChangeDateEditorState extends ConsumerState<_ChangeDateEditor> {
               semanticsLabel: l.careMovePreviewLoading,
             ),
           ),
-        if (preview != null) DateMovePreviewView(preview: preview),
+        if (preview != null) CareDatesPreviewView(preview: preview),
         if (_error != null)
           CareSheetNotice(
             key: const Key('change_date_error'),

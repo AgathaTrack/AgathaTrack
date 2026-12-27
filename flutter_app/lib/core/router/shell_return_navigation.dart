@@ -326,20 +326,6 @@ void goToPetEventView(
   context.go(petEventViewLocation(petId, entryId, returnTo: returnTo));
 }
 
-/// Returns to care item detail after edit: pop when pushed; otherwise go with
-/// forwarded `returnTo`.
-void returnToPetEventView(
-  BuildContext context, {
-  required String petId,
-  required String entryId,
-}) {
-  if (context.canPop()) {
-    context.pop();
-    return;
-  }
-  goToPetEventView(context, petId: petId, entryId: entryId);
-}
-
 /// Builds `/pet/:petId/events/:entryId/occurrences/:occurrenceId` (occurrence
 /// screen, D-CIE-029) with optional `focus` and encoded `returnTo`.
 String occurrenceScreenLocation(

@@ -2,16 +2,12 @@ import { expect, type Page } from '@playwright/test';
 import { fillLabelledField, refreshFlutterAccessibility } from '../support/flutter';
 
 /**
- * Care entry form (`/care/add`, `/pet/:petId/care/add`, or `/health/edit/:id`).
+ * Care entry form (`/care/add` or `/pet/:petId/care/add`).
  */
 export class HealthEntryFormPage {
   constructor(private readonly page: Page) {}
 
   async expectLoaded(): Promise<void> {
-    await this.page.locator('input[aria-label*="Entry Name"]').first().waitFor();
-  }
-
-  async expectEditLoaded(): Promise<void> {
     await this.page.locator('input[aria-label*="Entry Name"]').first().waitFor();
   }
 
@@ -38,23 +34,12 @@ export class HealthEntryFormPage {
     await fillLabelledField(this.page, 'Dosage', dosage);
   }
 
-  /** Set completed-on to today via the date picker (edit form). */
-  async setCompletedToday(): Promise<void> {
-    await this.page.getByRole('button', { name: /Completed on: Not set/i }).click();
-    await this.page.getByRole('button', { name: 'OK' }).click();
-  }
-
   async save(): Promise<void> {
     await this.page
       .getByRole('button', { name: /add health event/i })
       .or(this.page.getByRole('button', { name: /Save changes|Save/i }))
       .first()
       .click();
-    await this.page.getByRole('button', { name: 'Add Health Event' }).waitFor({ timeout: 30_000 });
-  }
-
-  async saveEdit(): Promise<void> {
-    await this.page.getByRole('button', { name: /Save changes|Save/i }).click();
     await this.page.getByRole('button', { name: 'Add Health Event' }).waitFor({ timeout: 30_000 });
   }
 

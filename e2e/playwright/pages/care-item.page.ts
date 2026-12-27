@@ -167,7 +167,7 @@ export class CareItemPage {
     await refreshFlutterAccessibility(this.page);
   }
 
-  /** Edits Name and Notes inside the Details card (CARE-ITEM-R-030). */
+  /** Edits Name and Notes inside the Details card (CARE-ITEM-R-034). */
   async editDetails(values: { name: string; notes: string }): Promise<void> {
     await refreshFlutterAccessibility(this.page);
     await semanticsKey(this.page, 'care_edit_details').click();
@@ -179,6 +179,33 @@ export class CareItemPage {
     await semanticsKey(this.page, 'care_details_save').click();
     await expect(this.page.getByText('Details saved').first()).toBeVisible({ timeout: 15_000 });
     await refreshFlutterAccessibility(this.page);
+  }
+
+  /** Picks a new cadence in Edit schedule and waits for its dates (CARE-SCHEDULE-MANAGEMENT-R-018). */
+  async changeRepeat(label: string): Promise<void> {
+    await refreshFlutterAccessibility(this.page);
+    await semanticsKey(this.page, 'care_edit_schedule').click();
+    const editor = semanticsKey(this.page, 'edit_schedule_editor');
+    await expect(editor).toBeVisible({ timeout: 15_000 });
+    await editor.getByRole('button', { name: /^Repeat/ }).first().click();
+    await this.page.getByRole('menuitem', { name: label, exact: true }).click();
+    await this.expectAnnounced(/Next dates|Prochaines dates/i);
+  }
+
+  async saveSchedule(): Promise<void> {
+    await semanticsKey(this.page, 'edit_schedule_editor_save').click();
+    await this.expectAnnounced(/^Schedule updated$|^Calendrier mis à jour$/i);
+  }
+
+  async deleteFromItemMenu(): Promise<void> {
+    await this.openItemMenu();
+    await this.page.getByRole('menuitem', { name: /^Delete care$|^Supprimer le soin$/i }).click();
+    await this.page
+      .getByRole('alertdialog')
+      .or(this.page.getByRole('dialog'))
+      .getByRole('button', { name: /^Delete$|^Supprimer$/i })
+      .click();
+    await this.expectAnnounced(/^Care deleted$|^Soin supprimé$/i);
   }
 
   async openChangeDateShortcut(): Promise<void> {

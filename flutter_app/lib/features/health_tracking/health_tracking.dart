@@ -1,6 +1,7 @@
 /// Public API for health tracking (entries, issues, documents).
 library;
 
+export 'domain/health_remote_exception.dart';
 export 'domain/health_entry_series_closed.dart'
     show
         careItemClosedSubtitleLabel,
@@ -21,6 +22,7 @@ export 'domain/usecases/get_health_entries.dart';
 export 'domain/usecases/update_health_entry.dart';
 export 'presentation/providers/health_providers.dart';
 export 'presentation/screens/health_entry_form_screen.dart';
+export 'presentation/screens/legacy_care_edit_redirect_screen.dart';
 export 'presentation/widgets/health_entry_card.dart';
 export 'presentation/controllers/care_schedule_controller.dart';
 export 'presentation/controllers/health_entry_form_constants.dart';
@@ -51,7 +53,19 @@ export 'presentation/widgets/pet_event_documents_strip.dart';
 export 'presentation/widgets/pet_event_lifecycle.dart';
 export 'presentation/widgets/pet_event_occurrence_actions.dart';
 export 'presentation/widgets/reschedule_warning_copy.dart';
+export 'presentation/controllers/care_settings_draft.dart';
+export 'presentation/controllers/health_entry_form_controller.dart';
+export 'presentation/widgets/care_category_blocks/care_category_blocks_edit_section.dart';
+export 'presentation/widgets/health_entry_form/care_setting_importance_fields.dart';
+export 'presentation/widgets/health_entry_form/health_entry_care_family_section.dart';
+export 'presentation/widgets/health_entry_form/health_entry_document_handler.dart';
+export 'presentation/widgets/health_entry_form/health_entry_frequency_section.dart';
+export 'presentation/widgets/health_entry_form/health_entry_health_issue_dropdown.dart';
+export 'presentation/widgets/health_entry_form/health_entry_photos_section.dart';
 export 'presentation/widgets/health_entry_form/health_entry_remind_field.dart';
+export 'presentation/widgets/health_entry_form/health_entry_schedule_times_section.dart';
+export 'presentation/widgets/health_entry_form/schedule_type_field.dart';
+export 'presentation/widgets/late_completion_choice_field.dart';
 export 'presentation/widgets/past_occurrence_history_utils.dart';
 export 'presentation/widgets/pet_event_past_occurrences_section.dart';
 export 'presentation/widgets/pet_event_pet_card.dart';

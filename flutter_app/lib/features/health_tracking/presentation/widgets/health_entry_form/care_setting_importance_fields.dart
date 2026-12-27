@@ -27,6 +27,7 @@ class CareSettingImportanceFields extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         DropdownButtonFormField<CareSetting>(
+          isExpanded: true,
           key: const Key('care_setting_picker'),
           initialValue: careSetting,
           decoration: InputDecoration(

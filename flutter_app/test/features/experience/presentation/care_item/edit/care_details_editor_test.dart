@@ -269,10 +269,10 @@ void main() {
     expect(find.byKey(_name), findsOneWidget);
   });
 
-  testWidgets('More details opens the full form', (tester) async {
+  testWidgets('More details opens its own editor', (tester) async {
     await pump(tester);
     await tapKey(tester, 'care_more_details');
-    expect(find.text('full form'), findsOneWidget);
+    expect(find.byKey(const Key('more_details_editor_save')), findsOneWidget);
   });
 
   testWidgets('people who only log care see no edit action', (tester) async {

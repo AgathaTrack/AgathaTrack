@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../../../../../core/utils/calendar_date.dart';
 import '../../../../../core/utils/calendar_date_picker.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../controllers/health_entry_form_controller.dart';
 import '../../../domain/entities/health_entry.dart';
 import 'health_entry_frequency_labels.dart';
 
-/// Frequency, interval, repeat-end, and recurrence-anchor fields for the health entry form.
+/// How often care repeats: cadence, interval and, unless shown elsewhere, the
+/// last date.
 class HealthEntryFrequencySection extends StatelessWidget {
   const HealthEntryFrequencySection({
     super.key,
@@ -14,12 +16,18 @@ class HealthEntryFrequencySection extends StatelessWidget {
     required this.frequencyInterval,
     required this.repeatEndDate,
     required this.controller,
+    this.label,
+    this.showRepeatEnd = true,
   });
 
   final HealthFrequency frequency;
   final int frequencyInterval;
   final DateTime? repeatEndDate;
   final HealthEntryFormController controller;
+
+  /// Label of the cadence field; **Frequency** when omitted.
+  final String? label;
+  final bool showRepeatEnd;
 
   @override
   Widget build(BuildContext context) {
@@ -29,8 +37,9 @@ class HealthEntryFrequencySection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         DropdownButtonFormField<HealthFrequency>(
+          isExpanded: true,
           initialValue: frequency,
-          decoration: InputDecoration(labelText: l.frequency),
+          decoration: InputDecoration(labelText: label ?? l.frequency),
           items: HealthFrequency.values
               .where((f) => f != HealthFrequency.custom)
               .map(
@@ -51,9 +60,11 @@ class HealthEntryFrequencySection extends StatelessWidget {
             children: [
               Expanded(
                 child: DropdownButtonFormField<int>(
-                  initialValue: frequencyInterval.clamp(1, 12),
+                  isExpanded: true,
+                  initialValue: frequencyInterval,
                   decoration: InputDecoration(labelText: l.every),
-                  items: List.generate(12, (i) => i + 1)
+                  // Older care can repeat at a longer interval than offered.
+                  items: {for (var n = 1; n <= 12; n++) n, frequencyInterval}
                       .map((n) => DropdownMenuItem(value: n, child: Text('$n')))
                       .toList(),
                   onChanged: (val) {
@@ -63,7 +74,6 @@ class HealthEntryFrequencySection extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Expanded(
-                flex: 2,
                 child: InputDecorator(
                   decoration: InputDecoration(labelText: l.period),
                   child: Text(
@@ -75,44 +85,68 @@ class HealthEntryFrequencySection extends StatelessWidget {
             ],
           ),
         ],
-        if (frequency != HealthFrequency.once) ...[
+        if (showRepeatEnd && frequency != HealthFrequency.once) ...[
           const SizedBox(height: 16),
-          InputDecorator(
-            decoration: InputDecoration(labelText: l.repeatEndsBy),
-            child: Row(
-              children: [
-                ChoiceChip(
-                  label: Text(l.never),
-                  selected: repeatEndDate == null,
-                  onSelected: (_) => controller.setRepeatEndDate(null),
-                ),
-                const SizedBox(width: 8),
-                ChoiceChip(
-                  label: Text(
-                    repeatEndDate != null
-                        ? formatHealthEntryCalendarDate(repeatEndDate!)
-                        : l.pickADate,
-                  ),
-                  selected: repeatEndDate != null,
-                  onSelected: (_) async {
-                    final picked = await showCalendarDatePicker(
-                      context: context,
-                      initialDate:
-                          repeatEndDate ??
-                          DateTime.now().add(const Duration(days: 30)),
-                      firstDate: DateTime.now(),
-                      lastDate: DateTime(2100),
-                    );
-                    if (picked != null) {
-                      controller.setRepeatEndDate(picked);
-                    }
-                  },
-                ),
-              ],
-            ),
+          HealthEntryRepeatEndField(
+            repeatEndDate: repeatEndDate,
+            onChanged: controller.setRepeatEndDate,
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Last date of repeating care, or **Never**.
+class HealthEntryRepeatEndField extends StatelessWidget {
+  const HealthEntryRepeatEndField({
+    super.key,
+    required this.repeatEndDate,
+    required this.onChanged,
+  });
+
+  final DateTime? repeatEndDate;
+  final ValueChanged<DateTime?> onChanged;
+
+  Future<void> _pick(BuildContext context) async {
+    final today = calendarDateOnly(DateTime.now());
+    final current = repeatEndDate;
+    final picked = await showCalendarDatePicker(
+      context: context,
+      initialDate: current ?? today.add(const Duration(days: 30)),
+      firstDate: current != null && current.isBefore(today) ? current : today,
+      lastDate: DateTime(2100),
+      awaitClosed: true,
+    );
+    if (picked != null) onChanged(picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final end = repeatEndDate;
+    return InputDecorator(
+      decoration: InputDecoration(labelText: l.repeatEndsBy),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          ChoiceChip(
+            key: const Key('repeat_end_never'),
+            label: Text(l.never),
+            selected: end == null,
+            onSelected: (_) => onChanged(null),
+          ),
+          ChoiceChip(
+            key: const Key('repeat_end_date'),
+            label: Text(
+              end == null ? l.pickADate : formatHealthEntryCalendarDate(end),
+            ),
+            selected: end != null,
+            onSelected: (_) => _pick(context),
+          ),
+        ],
+      ),
     );
   }
 }

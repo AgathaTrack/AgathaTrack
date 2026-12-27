@@ -2,6 +2,8 @@
  * @bdd care_detail_editing.feature
  * Scenario: Editing the name and notes in the Details card
  * Scenario: Moving this and following dates after checking the preview
+ * Scenario: Changing how often care repeats after checking its dates
+ * Scenario: Deleting care from the Care details menu
  */
 import { test, expect, loginAs } from '../fixtures/auth.fixture';
 import { CareItemPage } from '../pages/care-item.page';
@@ -77,5 +79,38 @@ test.describe('Editing care on Care details', () => {
     } finally {
       await withCareClock(null, page);
     }
+  });
+
+  test('Changing how often care repeats after checking its dates', async ({ page }) => {
+    await withCareClock('2027-01-04T09:00', page);
+    try {
+      const { pet, entry } = await weeklyCare('Ear check');
+      await loginAs(page, user, { experience: 'guardian' });
+      const careItem = new CareItemPage(page);
+      await careItem.open(pet.id, entry.id);
+      await careItem.changeRepeat('Day');
+      await careItem.expectAnnounced(/Jan 6, 2027/);
+      await careItem.expectAnnounced(/Jan 7, 2027/);
+      await careItem.saveSchedule();
+      await expect(page.getByRole('button', { name: /^Undo$/ })).toHaveCount(0);
+      const saved = await getCareItem(baseURL, user.accessToken, entry.id);
+      expect(saved.open_occurrences[0].scheduled_date).toBe('2027-01-06');
+      expect(saved).toMatchObject({ frequency: 'daily', name: 'Ear check' });
+    } finally {
+      await withCareClock(null, page);
+    }
+  });
+
+  test('Deleting care from the Care details menu', async ({ page }) => {
+    const { pet, entry } = await weeklyCare('Added twice');
+    await loginAs(page, user, { experience: 'guardian' });
+    const careItem = new CareItemPage(page);
+    await careItem.open(pet.id, entry.id);
+    await careItem.deleteFromItemMenu();
+    await expect(page).not.toHaveURL(new RegExp(entry.id));
+    const gone = await page.request.get(`${baseURL}/backend/api/health-entries/${entry.id}`, {
+      headers: { Authorization: `Bearer ${user.accessToken}` },
+    });
+    expect(gone.status()).toBe(404);
   });
 });

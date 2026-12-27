@@ -1249,6 +1249,44 @@ describe('Health Entries API', () => {
     });
   });
 
+  describe('PATCH /api/health-entries/:id/settings', () => {
+    const settings = (id, body, query = '') => request(app)
+      .patch(`/api/health-entries/${id}/settings${query}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send(body);
+    const versionOf = async (id) => (await request(app)
+      .get(`/api/health-entries/${id}`)
+      .set('Authorization', `Bearer ${token}`)).body.version;
+
+    it('saves the item with the changed settings', async () => {
+      const version = await versionOf('he-1');
+      const res = await settings('he-1', { fields: { care_importance: 'essential' }, version });
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toHaveProperty('id', 'he-1');
+    });
+
+    it('answers a preview with the effect and its version', async () => {
+      const version = await versionOf('he-1');
+      const res = await settings('he-1', { fields: { frequency: 'daily' }, version }, '?preview=true');
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toMatchObject({ version, preview_token: expect.any(String), closes_care: false });
+    });
+
+    it.each([
+      ['a stale version', { fields: { frequency: 'daily' }, version: 'older' }, 409, 'care_item_changed'],
+      ['no version', { fields: { frequency: 'daily' } }, 409, 'version_required'],
+      ['a field with its own save', { fields: { name: 'x' }, version: 'v' }, 400, 'unsupported_field'],
+    ])('refuses %s', async (_name, body, status, code) => {
+      const res = await settings('he-1', body);
+      expect([res.statusCode, res.body.code]).toEqual([status, code]);
+    });
+
+    it('returns 404 for an item the person cannot reach, and 401 when signed out', async () => {
+      expect((await settings('nonexistent', { fields: { frequency: 'daily' }, version: 'v' })).statusCode).toBe(404);
+      expect((await request(app).patch('/api/health-entries/he-1/settings').send({})).statusCode).toBe(401);
+    });
+  });
+
   describe('PUT /api/health-entries/:id without a current version', () => {
     it.each([
       [{}, 'version_required'],

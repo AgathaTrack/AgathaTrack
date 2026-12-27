@@ -88,20 +88,27 @@ void main() {
     test('maps legacy health edit path', () {
       expect(
         legacyPetEventEditRedirectForPath('/pet/pet-1/health/edit/entry-9'),
-        '/pet/pet-1/events/entry-9/edit',
+        '/pet/pet-1/events/entry-9',
       );
     });
 
     test('maps legacy other edit path', () {
       expect(
         legacyPetEventEditRedirectForPath('/pet/pet-2/other/edit/entry-3'),
-        '/pet/pet-2/events/entry-3/edit',
+        '/pet/pet-2/events/entry-3',
+      );
+    });
+
+    test('maps the retired edit page to the care itself', () {
+      expect(
+        legacyPetEventEditRedirectForPath('/pet/pet-1/events/entry-9/edit'),
+        '/pet/pet-1/events/entry-9',
       );
     });
 
     test('returns null for unrelated paths', () {
       expect(
-        legacyPetEventEditRedirectForPath('/pet/pet-1/events/entry-9/edit'),
+        legacyPetEventEditRedirectForPath('/pet/pet-1/events/entry-9'),
         isNull,
       );
       expect(legacyPetEventEditRedirectForPath('/pet/pet-1/care/add'), isNull);

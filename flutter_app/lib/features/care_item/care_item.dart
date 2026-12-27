@@ -24,7 +24,7 @@ export 'domain/care_item_permissions.dart';
 export 'domain/care_item_schedule.dart';
 export 'domain/care_occurrence.dart';
 export 'domain/completion_requirements.dart';
-export 'domain/date_move_preview.dart';
+export 'domain/care_dates_preview.dart';
 export 'domain/done_decision.dart';
 export 'domain/leading_occurrence.dart';
 export 'domain/next_open_occurrence.dart';
