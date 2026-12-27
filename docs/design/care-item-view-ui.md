@@ -40,10 +40,10 @@ Document hex values only in [`tokens.md`](./tokens.md) when promoted globally; C
 ## Module map (mobile order)
 
 1. **Pet context** — context strip on canvas (not a module): **`CareItemPetContextTile`** (dashboard `UnifiedPetTile` unchanged) + care name (typography per spec D-CIH-014, 600 px shell breakpoint) + decorative `CareFamilyIcon` + optional chip (**Finished** or **Paused**; no Archived chip until API). Stacked layout per spec §5.2.1. `openPetDetail`. Canonical: [care-item-evolution.md](../domains/pet_care/features/care-item-evolution.md).
-2. **Needs attention (hero)** — lists every **open occurrence** as a line (date · status · trailing Done). **Stack** (≥2 started open dates on Fixed schedule): all lines + **Mark all as done** / **Skip all** (one `resolve-stack`, one Undo). **Single** leading open slot: outlined **Change date** (reschedule sheet). Occurrence line tap opens the **Care date** screen; Done follows `decideDone` (one tap unless weight/date/early dialog). Paused: "Paused since …" / "Paused until …" + Resume.
-3. **Absence** — module or callout; resolution actions inside module body.
-4. **Schedule** — header row (no section edit link; **Edit** in the care item top menu); body = stat grid (Frequency · Type · Reminder) + prose lines (next date, flexibility).
-5. **Details** — definition-list rows; **no duplicate recurrence** (schedule owns rhythm).
+2. **Details** — definition-list rows; **no duplicate recurrence** (schedule owns rhythm). Header action **Edit details**; text button **More details** at the end of the card. Editing: Name and Notes fields at the top of the card, then Cancel and Save.
+3. **Needs attention (hero)** — lists every **open occurrence** as a line (date · status · trailing Done). **Stack** (≥2 started open dates on Fixed schedule): all lines + **Mark all as done** / **Skip all** (one `resolve-stack`, one Undo). The **leading** date has a **Change date** text button under it, end-aligned. Occurrence line tap opens the **Care date** screen; Done follows `decideDone` (one tap unless weight/date/early dialog). Paused: "Paused since …" / "Paused until …" + Resume.
+4. **Absence** — module or callout; resolution actions inside module body. Above Schedule when it needs a decision, otherwise below.
+5. **Schedule** — header action **Edit schedule**; body = stat grid (Frequency · Schedule type · Reminder) + next date. One-time care has no Schedule type cell.
 6. **Documents** — module when attachments exist (D-CIE-041); horizontal read-only strip; hidden when empty; loading shows strip progress in module.
 7. **History** — inset one-line pills for past occurrences when any qualify; **No history yet** otherwise; **See history** only when more rows exist than the inline cap (opens pop-up with full list).
 
@@ -53,7 +53,7 @@ Document hex values only in [`tokens.md`](./tokens.md) when promoted globally; C
 |-------------|-------------|
 | Needs attention, Agatha (when present), Documents (when present), History | Schedule, Absence, Observation |
 
-Pet context: full-width context strip above the two-column row (not in side column). Canonical: [care-item-evolution.md](../domains/pet_care/features/care-item-evolution.md).
+Pet context and Details: full width above the two-column row, in that order (not in the side column). Canonical: [care-item-evolution.md](../domains/pet_care/features/care-item-evolution.md).
 
 ## Care date screen (leaf)
 
@@ -62,10 +62,14 @@ Route `/pet/:petId/events/:entryId/occurrences/:occurrenceId` — one occurrence
 | Surface | Role |
 |---------|------|
 | Care date | v4 leaf: **Context** → **Schedule** (Due, icon reschedule/skip, carer, absence) → **Complete** → **Neighbours** (chronological previous/next) |
-| Care Item Needs attention | Shortcut rows + optional single-slot **Change date**; line tap opens Care date |
+| Care Item Needs attention | Shortcut rows + **Change date** under the leading date; line tap opens Care date |
 | Agenda list rows | Open **Care details** only (D-CIE-035) |
 
 Visual tokens match Care Item modules (`CareItemModule`, warm canvas). Semantics keys include `occurrence_care_context_card`, `occurrence_schedule_section`, `occurrence_neighbors_section`, `occurrence_neighbor_previous`, `occurrence_neighbor_next`, `occurrence_reschedule`, `occurrence_skip`, `occurrence_done` — see [care-item-evolution.md § Care date screen](../domains/pet_care/features/care-item-evolution.md#care-date-screen).
+
+## Focused editors
+
+`CareEditorFrame` holds every focused care editor (Change date, Edit schedule): a bottom sheet below 600 px, a dialog of at most 520 px from there. Title, then the care and pet names, the fields, and Cancel / Save fixed at the bottom so they stay reachable with the keyboard open or large text. A changed draft asks before Cancel, Escape, Back, an outside tap or a swipe on the handle closes it. Focus moves into the editor and returns to the button that opened it. Previews and errors are announced.
 
 ## Components (Flutter)
 

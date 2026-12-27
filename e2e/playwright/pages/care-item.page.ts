@@ -167,6 +167,66 @@ export class CareItemPage {
     await refreshFlutterAccessibility(this.page);
   }
 
+  /** Edits Name and Notes inside the Details card (CARE-ITEM-R-030). */
+  async editDetails(values: { name: string; notes: string }): Promise<void> {
+    await refreshFlutterAccessibility(this.page);
+    await semanticsKey(this.page, 'care_edit_details').click();
+    const editor = semanticsKey(this.page, 'care_details_editor');
+    const fields = editor.locator('input, textarea');
+    await expect(fields).toHaveCount(2, { timeout: 15_000 });
+    await fields.nth(0).fill(values.name);
+    await fields.nth(1).fill(values.notes);
+    await semanticsKey(this.page, 'care_details_save').click();
+    await expect(this.page.getByText('Details saved').first()).toBeVisible({ timeout: 15_000 });
+    await refreshFlutterAccessibility(this.page);
+  }
+
+  async openChangeDateShortcut(): Promise<void> {
+    await refreshFlutterAccessibility(this.page);
+    await semanticsKey(this.page, 'care_item_change_date').click();
+  }
+
+  /** Change date editor on Care date and Care details (D-CIE-070). */
+  async pickNewDate(target: Date): Promise<void> {
+    const picker = semanticsKey(this.page, 'change_date_picker');
+    await expect(picker).toBeVisible({ timeout: 15_000 });
+    await picker.click();
+    const dialog = this.page.getByRole('dialog').last();
+    const label = `${target.getUTCDate()}, `;
+    const month = target.toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' });
+    const day = dialog.getByText(new RegExp(`^${label}.*${month}`)).first();
+    const nextMonth = dialog.getByRole('button', { name: /^Next month|^Mois suivant/i });
+    await expect(nextMonth).toBeVisible({ timeout: 15_000 });
+    if (!(await day.isVisible())) await nextMonth.click();
+    await day.click({ force: true });
+    await dialog.getByRole('button', { name: /^OK$/i }).first().click();
+    await refreshFlutterAccessibility(this.page);
+    await this.expectAnnounced(/Next dates|Prochaines dates/i);
+  }
+
+  async chooseThisAndFollowing(): Promise<void> {
+    await this.page.getByRole('radio', { name: /^This and following/i }).click();
+  }
+
+  async expectAnnounced(text: RegExp): Promise<void> {
+    // Flutter merges the preview into one labelled group.
+    await expect(
+      this.page.getByRole('group', { name: text }).or(this.page.getByText(text)).first(),
+    ).toBeVisible({ timeout: 15_000 });
+  }
+
+  async saveNewDate(): Promise<void> {
+    await semanticsKey(this.page, 'change_date_editor_save').click();
+    await this.expectAnnounced(/^Date changed$|^Date modifiée$/i);
+  }
+
+  async moveOpenDateTo(dayOffsetFromToday: number): Promise<void> {
+    const target = new Date();
+    target.setUTCDate(target.getUTCDate() + dayOffsetFromToday);
+    await this.pickNewDate(target);
+    await this.saveNewDate();
+  }
+
   async expectOpenOccurrenceDateVisible(isoDate: string): Promise<void> {
     const statusDate = formatHealthEntryStatusDate(isoDate);
     await expect(async () => {

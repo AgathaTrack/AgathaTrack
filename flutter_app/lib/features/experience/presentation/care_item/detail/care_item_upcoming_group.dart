@@ -15,12 +15,16 @@ class CareItemUpcomingGroup extends StatefulWidget {
     required this.schedule,
     required this.occurrences,
     required this.muted,
+    this.rowBuilder,
   });
 
   final HealthEntry entry;
   final CareItemSchedule schedule;
   final List<OpenOccurrence> occurrences;
   final bool muted;
+
+  /// Adds controls to a row, e.g. **Change date** under the leading date.
+  final Widget Function(OpenOccurrence occurrence, Widget row)? rowBuilder;
 
   static const visibleCap = 3;
 
@@ -30,6 +34,16 @@ class CareItemUpcomingGroup extends StatefulWidget {
 
 class _CareItemUpcomingGroupState extends State<CareItemUpcomingGroup> {
   var _expanded = false;
+
+  Widget _row(OpenOccurrence occurrence) {
+    final row = CareItemUpcomingOccurrenceRow(
+      entry: widget.entry,
+      schedule: widget.schedule,
+      occurrence: occurrence,
+      muted: widget.muted,
+    );
+    return widget.rowBuilder?.call(occurrence, row) ?? row;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,13 +63,7 @@ class _CareItemUpcomingGroupState extends State<CareItemUpcomingGroup> {
         const Divider(height: 24),
         CareItemSectionHeader(title: l.occurrenceZoneComingUp),
         const SizedBox(height: 8),
-        for (final occ in visible)
-          CareItemUpcomingOccurrenceRow(
-            entry: widget.entry,
-            schedule: widget.schedule,
-            occurrence: occ,
-            muted: widget.muted,
-          ),
+        for (final occ in visible) _row(occ),
         if (!_expanded && hidden > 0)
           Align(
             alignment: Alignment.centerLeft,

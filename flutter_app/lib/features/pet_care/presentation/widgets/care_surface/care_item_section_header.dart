@@ -21,12 +21,13 @@ class CareItemSectionHeader extends StatelessWidget {
     final titleWidget = Semantics(
       header: true,
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
             Icon(icon, size: 20, color: iconColor ?? theme.colorScheme.primary),
             const SizedBox(width: 8),
           ],
-          Expanded(
+          Flexible(
             child: Text(
               title,
               style: theme.textTheme.titleSmall?.copyWith(
@@ -40,12 +41,14 @@ class CareItemSectionHeader extends StatelessWidget {
 
     if (trailing == null) return titleWidget;
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(child: titleWidget),
-        trailing!,
-      ],
+    // The action drops below the title when both don't fit on one line.
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [titleWidget, trailing!],
+      ),
     );
   }
 }

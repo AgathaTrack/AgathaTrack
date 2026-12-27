@@ -501,6 +501,74 @@
         }
       }
     },
+    "/health-entries/{id}/occurrences/{occId}/reschedule": {
+      "post": {
+        "operationId": "rescheduleOccurrence",
+        "parameters": [
+          { "$ref": "#/components/parameters/HealthEntryId" },
+          { "$ref": "#/components/parameters/OccurrenceId" },
+          {
+            "name": "preview",
+            "in": "query",
+            "description": "`true` saves nothing and answers with a DateMovePreview (D-CSM-039)",
+            "schema": { "type": "string", "enum": ["true"] }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["scheduled_date"],
+                "properties": {
+                  "scheduled_date": { "type": "string", "format": "date" },
+                  "scope": { "type": "string", "enum": ["this", "following"], "default": "this" },
+                  "reason_code": { "type": "string" },
+                  "reason_note": { "type": "string" },
+                  "version": { "type": "string" },
+                  "preview_token": { "type": "string" },
+                  "closure_confirmation": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Date moved, or the preview when `preview=true`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    { "$ref": "#/components/schemas/CareCommandResponse" },
+                    { "$ref": "#/components/schemas/DateMovePreview" }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_date` or `invalid_scope`; nothing saved",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/CareCommandError" } }
+            }
+          },
+          "403": {
+            "description": "`item_management_required` or `closure_owner_only`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/CareCommandError" } }
+            }
+          },
+          "409": {
+            "description": "`occurrence_not_open`, `date_already_planned`, `care_item_changed`, `preview_changed`, `closure_confirmation_required` or `closure_no_longer_applies`; nothing saved",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/CareCommandError" } }
+            }
+          }
+        }
+      }
+    },
     "/health-entries/{id}/occurrences/{occId}/complete": {
       "post": {
         "operationId": "completeOccurrence",
@@ -2225,6 +2293,29 @@
               null
             ]
           }
+        }
+      },
+      "PreviewedDate": {
+        "type": "object",
+        "required": ["date", "times", "estimated"],
+        "properties": {
+          "date": { "type": "string", "format": "date" },
+          "times": { "type": "array", "items": { "type": "string" } },
+          "estimated": { "type": "boolean" }
+        }
+      },
+      "DateMovePreview": {
+        "type": "object",
+        "required": ["version", "preview_token", "previous_dates", "dates", "warnings", "closes_care", "can_close"],
+        "properties": {
+          "version": { "type": "string" },
+          "preview_token": { "type": "string" },
+          "previous_dates": { "type": "array", "items": { "$ref": "#/components/schemas/PreviewedDate" } },
+          "dates": { "type": "array", "items": { "$ref": "#/components/schemas/PreviewedDate" } },
+          "warnings": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+          "closes_care": { "type": "boolean" },
+          "can_close": { "type": "boolean" },
+          "closure_confirmation": { "type": ["string", "null"] }
         }
       },
       "CareCommandError": {

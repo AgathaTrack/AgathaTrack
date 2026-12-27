@@ -181,6 +181,9 @@ export function careApi(app, owner) {
     reschedule(id, occId, body) {
       return send('post', `/${id}/occurrences/${occId}/reschedule`, body);
     },
+    previewReschedule(id, occId, body) {
+      return send('post', `/${id}/occurrences/${occId}/reschedule?preview=true`, body);
+    },
     record(id, occId, body = {}) {
       return send('post', `/${id}/occurrences/${occId}/record`, body);
     },

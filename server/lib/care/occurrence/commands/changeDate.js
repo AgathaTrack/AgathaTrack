@@ -12,6 +12,7 @@ import {
 import { daysBetween, nominalIntervalDays } from '../../schedule/seriesDates.js';
 import {
   loadLastClosedOccurrenceDateIso,
+  rescheduleWarnings,
   validateReschedule,
 } from '../../schedule/validateReschedule.js';
 import { CareCommandError, badRequest, notOpen } from '../careCommandError.js';
@@ -69,6 +70,11 @@ export async function changeDateCommand(ctx, {
   } else {
     if (newDate < asOf.todayIso) throw badRequest('invalid_date', 'scheduled_date cannot be in the past');
     if (newDate === row.scheduled_date) throw badRequest('invalid_date', 'scheduled_date unchanged');
+    if (following) {
+      warnings = rescheduleWarnings({
+        entry, occurrenceScheduledDate: row.scheduled_date, newDate, todayIso: asOf.todayIso,
+      });
+    }
   }
 
   if (following) {

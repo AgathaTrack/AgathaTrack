@@ -109,6 +109,7 @@ class CareItemSummary {
     required this.isFixedSchedule,
     required this.status,
     required this.asOf,
+    this.isRecurring = true,
     this.careFamily,
     this.lateCompletionChoice,
     this.doseLine,
@@ -121,6 +122,9 @@ class CareItemSummary {
   final String name;
   final String? careFamily;
   final bool isFixedSchedule;
+
+  /// False for one-time care.
+  final bool isRecurring;
   final String status;
   final String? lateCompletionChoice;
   final CareAsOf asOf;

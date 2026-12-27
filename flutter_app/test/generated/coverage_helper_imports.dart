@@ -15,11 +15,13 @@ import 'package:pet_profile_app/features/care_intelligence/domain/repositories/c
 import 'package:pet_profile_app/features/care_intelligence/domain/weight_provenance.dart';
 import 'package:pet_profile_app/features/care_item/domain/care_agenda.dart';
 import 'package:pet_profile_app/features/care_item/domain/care_attention_units.dart';
+import 'package:pet_profile_app/features/care_item/domain/care_item_fields.dart';
 import 'package:pet_profile_app/features/care_item/domain/care_item_permissions.dart';
 import 'package:pet_profile_app/features/care_item/domain/care_item_schedule.dart';
 import 'package:pet_profile_app/features/care_item/domain/care_list_ordering.dart';
 import 'package:pet_profile_app/features/care_item/domain/care_occurrence.dart';
 import 'package:pet_profile_app/features/care_item/domain/completion_requirements.dart';
+import 'package:pet_profile_app/features/care_item/domain/date_move_preview.dart';
 import 'package:pet_profile_app/features/care_item/domain/done_decision.dart';
 import 'package:pet_profile_app/features/care_item/domain/leading_occurrence.dart';
 import 'package:pet_profile_app/features/care_item/domain/next_open_occurrence.dart';
@@ -157,4 +159,4 @@ import 'package:pet_profile_app/features/weight_tracking/domain/entities/weight_
 import 'package:pet_profile_app/features/weight_tracking/domain/repositories/weight_repository.dart';
 import 'package:pet_profile_app/features/weight_tracking/domain/weight_entry_sort.dart';
 
-const int coverageHelperDomainFileCount = 155;
+const int coverageHelperDomainFileCount = 157;

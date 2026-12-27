@@ -220,6 +220,7 @@ OccurrenceDetail occurrenceDetailFromJson(Map<String, dynamic> json) {
       name: entry['name'] as String? ?? '',
       careFamily: entry['care_family'] as String?,
       isFixedSchedule: entry['recurrence_anchor'] == 'from_due_date',
+      isRecurring: entry['frequency'] != 'once',
       status: entry['status'] as String? ?? 'active',
       lateCompletionChoice: entry['late_completion_choice'] as String?,
       asOf: careAsOfFromJson(entry['as_of'] as Map<String, dynamic>),

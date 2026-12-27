@@ -223,6 +223,22 @@ void main() {
     expect(closeButtonTop, greaterThan(historyBottom));
   });
 
+  testWidgets('details and schedule are edited in their own cards', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildApp(
+        initialLocation: '/pet/pet-1/events/entry-1',
+        overrides: baseOverrides(petsFuture: (ref) async => [pet]),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('care_edit_details')), findsOneWidget);
+    expect(find.byKey(const Key('care_edit_schedule')), findsOneWidget);
+    expect(find.byKey(const Key('care_item_edit_app_bar')), findsNothing);
+  });
+
   testWidgets('people who only log care see no management actions', (
     tester,
   ) async {
@@ -247,7 +263,9 @@ void main() {
 
     expect(find.byKey(const Key('care_item_history_module')), findsOneWidget);
     for (final key in [
-      'care_item_edit_app_bar',
+      'care_edit_details',
+      'care_edit_schedule',
+      'care_more_details',
       'care_item_menu',
       'care_item_close_care_button',
     ]) {

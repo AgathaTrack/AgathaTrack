@@ -7,6 +7,10 @@ String? _semanticsIdFromSaveKey(Key? key) {
   return null;
 }
 
+/// Below this width (at normal text size) the labels break mid-word side by
+/// side, so the buttons stack.
+const double _sideBySideMinWidth = 280;
+
 /// Cancel + Save action row for harmonised create/edit forms.
 class AppFormActionsBar extends StatelessWidget {
   const AppFormActionsBar({
@@ -47,6 +51,36 @@ class AppFormActionsBar extends StatelessWidget {
     final blockedReason = saveBlockedReason;
     final showBlockedHint = !canSave && blockedReason != null;
 
+    const padding = EdgeInsets.symmetric(horizontal: 12, vertical: 14);
+    final cancel = OutlinedButton(
+      key: cancelKey,
+      onPressed: isLoading ? null : onCancel,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size.fromHeight(48),
+        padding: padding,
+      ),
+      child: Text(l.cancel),
+    );
+    final save = Semantics(
+      identifier: _semanticsIdFromSaveKey(saveKey),
+      child: FilledButton.icon(
+        key: saveKey,
+        onPressed: canSave ? onSave : null,
+        style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(48),
+          padding: padding,
+        ),
+        icon: isLoading
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.save),
+        label: Text(saveLabel),
+      ),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -61,40 +95,26 @@ class AppFormActionsBar extends StatelessWidget {
           ),
           const SizedBox(height: 8),
         ],
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton(
-                key: cancelKey,
-                onPressed: isLoading ? null : onCancel,
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(48),
-                ),
-                child: Text(l.cancel),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Semantics(
-                identifier: _semanticsIdFromSaveKey(saveKey),
-                child: FilledButton.icon(
-                  key: saveKey,
-                  onPressed: canSave ? onSave : null,
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                  ),
-                  icon: isLoading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.save),
-                  label: Text(saveLabel),
-                ),
-              ),
-            ),
-          ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final stacked =
+                constraints.maxWidth <
+                MediaQuery.textScalerOf(context).scale(_sideBySideMinWidth);
+            if (stacked) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [save, const SizedBox(height: 8), cancel],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: cancel),
+                const SizedBox(width: 12),
+                Expanded(child: save),
+              ],
+            );
+          },
         ),
       ],
     );

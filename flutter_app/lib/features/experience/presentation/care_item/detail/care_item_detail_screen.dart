@@ -7,6 +7,7 @@ import 'package:pet_profile_app/core/widgets/async_state/async_state.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 import 'package:pet_profile_app/core/experience/app_experience.dart';
 import 'package:pet_profile_app/core/router/experience_shell_scaffold.dart';
+import 'package:pet_profile_app/core/router/unsaved_draft.dart';
 import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
 import 'package:pet_profile_app/features/health_tracking/health_tracking.dart';
 import 'package:pet_profile_app/features/pet_care/pet_care.dart';
@@ -112,7 +113,14 @@ class CareItemDetailScreen extends ConsumerWidget {
               orElse: () => false,
             );
 
-            void onEdit() => context.push(healthEntryEditRoute(entry, petId));
+            Future<void> onEdit() =>
+                context.push(healthEntryEditRoute(entry, petId));
+
+            // One editor or draft at a time: an open one is closed first.
+            Future<void> afterDraft(Future<void> Function() action) async {
+              final free = await ref.read(unsavedDraftProvider).leave(context);
+              if (free && context.mounted) await action();
+            }
 
             void onSeeHistory() => showPetEventHistory(
               context,
@@ -219,21 +227,14 @@ class CareItemDetailScreen extends ConsumerWidget {
 
             return routeShell(
               actions: [
-                if (canManage && !isClosed)
-                  IconButton(
-                    key: const Key('care_item_edit_app_bar'),
-                    tooltip: l.edit,
-                    icon: const Icon(Icons.edit_outlined),
-                    onPressed: onEdit,
-                  ),
                 if (canManage)
                   CareItemMenu(
                     entry: entry,
                     isClosed: isClosed,
-                    onEdit: onEdit,
-                    onPause: onPause,
-                    onResume: onResume,
-                    onPlanAnotherDate: onPlanAnotherDate,
+                    onEdit: () => afterDraft(onEdit),
+                    onPause: () => afterDraft(onPause),
+                    onResume: () => afterDraft(onResume),
+                    onPlanAnotherDate: () => afterDraft(onPlanAnotherDate),
                   ),
               ],
               child: CareItemDetailBodyHost(
@@ -249,8 +250,12 @@ class CareItemDetailScreen extends ConsumerWidget {
                 isEstablished: isEstablished,
                 onSeeHistory: onSeeHistory,
                 careClosedReason: careClosedReason,
-                onCloseCare: canCloseCare ? onCloseCare : null,
-                onChangeEndDate: canManage && !isClosed ? onEdit : null,
+                onCloseCare: canCloseCare
+                    ? () => afterDraft(onCloseCare)
+                    : null,
+                onChangeEndDate: canManage && !isClosed
+                    ? () => afterDraft(onEdit)
+                    : null,
               ),
             );
           },

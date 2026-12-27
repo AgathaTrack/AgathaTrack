@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import '../../../core/providers/api_base_url_provider.dart';
 import '../data/care_item_remote_datasource.dart';
 import 'care_completion_service.dart';
+import 'care_item_edit_service.dart';
 import 'care_items_controller.dart';
 
 /// The authenticated HTTP client for care routes. Overridden at composition
@@ -26,6 +27,10 @@ final careItemRemoteDataSourceProvider = Provider<CareItemRemoteDataSource>((
 
 final careCompletionServiceProvider = Provider<CareCompletionService>((ref) {
   return CareCompletionService(ref.watch(careItemRemoteDataSourceProvider));
+});
+
+final careItemEditServiceProvider = Provider<CareItemEditService>((ref) {
+  return CareItemEditService(ref.watch(careItemRemoteDataSourceProvider));
 });
 
 /// Care items of one pet, or of every pet the person cares for (`null`).

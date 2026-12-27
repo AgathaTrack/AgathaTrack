@@ -7,7 +7,6 @@ import '../../domain/entities/health_occurrence.dart';
 import '../controllers/care_schedule_controller.dart';
 import '../providers/care_item_detail_refresh.dart';
 import 'care_schedule_command_feedback.dart';
-import 'reschedule_occurrence_flow.dart';
 
 /// Occurrence mutations from the event-view workbench.
 class PetEventOccurrenceActions {
@@ -19,24 +18,6 @@ class PetEventOccurrenceActions {
     String? absenceId,
   }) {
     invalidateCareItemDetailData(ref, entryId);
-  }
-
-  static Future<void> changeDate(
-    BuildContext context,
-    WidgetRef ref,
-    HealthEntry entry,
-    HealthOccurrence occurrence, {
-    DateTime? initialDate,
-    String? reasonCode,
-  }) {
-    return RescheduleOccurrenceFlow.openSheetAndReschedule(
-      context: context,
-      ref: ref,
-      entry: entry,
-      occurrence: occurrence,
-      initialDate: initialDate,
-      reasonCode: reasonCode,
-    );
   }
 
   static Future<void> skip(

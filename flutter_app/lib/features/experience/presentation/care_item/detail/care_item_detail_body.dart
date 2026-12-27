@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import 'package:pet_profile_app/core/care/care_item_observation_section.dart';
@@ -14,7 +13,7 @@ import 'care_item_absence_section.dart';
 import 'care_item_dates_section.dart';
 import 'care_item_needs_attention_section.dart';
 import 'care_item_established_section.dart';
-import 'care_item_info_section.dart';
+import 'care_item_details_module.dart';
 import 'care_item_documents_section.dart';
 import 'care_item_history_section.dart';
 import 'care_item_schedule_section.dart';
@@ -90,6 +89,7 @@ class CareItemDetailBody extends ConsumerWidget {
         ? (schedule != null && !entry.isPaused
               ? CareItemNeedsAttentionSection(
                   entry: entry,
+                  petName: pet.name,
                   schedule: schedule,
                   muted: muted,
                 )
@@ -108,6 +108,7 @@ class CareItemDetailBody extends ConsumerWidget {
     final scheduleSection = CareItemScheduleSection(
       entry: entry,
       petId: petId,
+      petName: pet.name,
       muted: muted,
     );
     final establishedSection = CareItemEstablishedSection(
@@ -155,7 +156,7 @@ class CareItemDetailBody extends ConsumerWidget {
               : CareItemCloseCareButton(onPressed: onCloseCare!);
 
           Widget detailsModule({required bool includeEstablished}) {
-            return _DetailsModule(
+            return CareItemDetailsModule(
               entry: entry,
               pet: pet,
               petId: petId,
@@ -251,71 +252,6 @@ class CareItemDetailBody extends ConsumerWidget {
   }
 }
 
-class _DetailsModule extends StatelessWidget {
-  const _DetailsModule({
-    required this.entry,
-    required this.pet,
-    required this.petId,
-    required this.muted,
-    required this.isEstablished,
-    required this.includeEstablished,
-  });
-
-  final HealthEntry entry;
-  final Pet pet;
-  final String petId;
-  final bool muted;
-  final bool isEstablished;
-  final bool includeEstablished;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context)!;
-
-    return CareItemModule(
-      key: const Key('care_item_details_module'),
-      semanticLabel: l.careItemDetailsTitle,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          CareItemSectionHeader(
-            title: l.careItemDetailsTitle,
-            icon: Icons.article_outlined,
-          ),
-          const SizedBox(height: 12),
-          CareItemInfoSection(
-            entry: entry,
-            muted: muted,
-            section: CareItemInfoSectionPart.lead,
-          ),
-          CareCategoryBlocksDetailSection(
-            entry: entry,
-            pet: pet,
-            muted: muted,
-            skipDosageLine: entry.primaryDosageLine != null,
-          ),
-          CareItemInfoSection(
-            entry: entry,
-            muted: muted,
-            section: CareItemInfoSectionPart.trail,
-          ),
-          if (includeEstablished)
-            CareItemEstablishedSection(pet: pet, isEstablished: isEstablished),
-          if (entry.healthIssueId != null &&
-              (entry.healthIssueName?.isNotEmpty ?? false)) ...[
-            const SizedBox(height: 8),
-            _HealthIssueLink(
-              petId: petId,
-              issueName: entry.healthIssueName!,
-              muted: muted,
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 class _ClosedNeedsAttentionModule extends ConsumerWidget {
   const _ClosedNeedsAttentionModule({
     required this.historyAsync,
@@ -378,64 +314,6 @@ class _ClosedNeedsAttentionModule extends ConsumerWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _HealthIssueLink extends StatelessWidget {
-  const _HealthIssueLink({
-    required this.petId,
-    required this.issueName,
-    required this.muted,
-  });
-
-  final String petId;
-  final String issueName;
-  final bool muted;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          l.relatesToHealthIssue,
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w600,
-            color: muted ? colorScheme.onSurfaceVariant : null,
-          ),
-        ),
-        const SizedBox(height: 4),
-        InkWell(
-          key: const Key('care_item_health_issue_link'),
-          onTap: muted ? null : () => context.push('/pet/$petId/health-issues'),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  issueName,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: muted
-                        ? colorScheme.onSurfaceVariant
-                        : colorScheme.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              Icon(
-                Icons.chevron_right,
-                color: muted
-                    ? colorScheme.onSurfaceVariant
-                    : colorScheme.primary,
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

@@ -28,6 +28,7 @@ import 'auth_change_notifier.dart';
 import 'post_login_resolve.dart';
 import 'router_initial_location.dart';
 import 'shell_return_navigation.dart';
+import 'unsaved_draft.dart';
 import 'vet_routes.dart';
 
 bool get _designReviewEnabled {
@@ -303,6 +304,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/pet/:petId/events/:entryId',
         name: 'petEventView',
+        onExit: confirmLeaveDraftOnExit,
         builder: (context, state) {
           final petId = state.pathParameters['petId']!;
           final entryId = state.pathParameters['entryId']!;

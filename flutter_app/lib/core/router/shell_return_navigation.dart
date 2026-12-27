@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../widgets/shell_plain_back_button.dart';
+import 'unsaved_draft.dart';
 import '../../l10n/app_localizations.dart';
 
 /// Optional hook before opening pet detail (compact Care profile return, 02C).
@@ -115,6 +118,22 @@ String shellFallbackReturnPath({
   return returnTo ?? explicitBackPath ?? defaultPath;
 }
 
+/// Back closes an open inline editor first; the next Back leaves the screen.
+bool _dismissesDraft(BuildContext context) {
+  try {
+    final draft = ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(unsavedDraftProvider);
+    if (!draft.isInFront) return false;
+    unawaited(draft.leave(context));
+    return true;
+  } on StateError {
+    // Routes built without a ProviderScope have no draft.
+    return false;
+  }
+}
+
 /// Shell back: pop when history exists; otherwise navigate to fallback.
 void handleShellBack(
   BuildContext context, {
@@ -123,6 +142,7 @@ void handleShellBack(
   required String defaultPath,
   bool forceBackPath = false,
 }) {
+  if (_dismissesDraft(context)) return;
   final fallback = shellFallbackReturnPath(
     explicitBackPath: backPath,
     returnTo: returnTo,
