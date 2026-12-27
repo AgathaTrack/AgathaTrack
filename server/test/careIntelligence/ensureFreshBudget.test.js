@@ -33,7 +33,7 @@ function fakePool({ petId, log }) {
   return {
     connect: async () => {
       connectCount += 1;
-      return makeClient(connectCount === 1 ? 'cancel' : 'writer');
+      return makeClient(connectCount === 1 ? 'writer' : 'cancel');
     },
     totalCount: 2,
     query: async (sql, params) => {

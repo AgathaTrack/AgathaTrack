@@ -22,6 +22,9 @@ const REGISTRY_ENGINE_VERSION = '1.0.0';
 /** Default synchronous reconcile budget on GET paths (ms). */
 export const ENSURE_FRESH_BUDGET_MS = 15_000;
 
+/** Max wait for a cancel connection after budget expiry (not charged to reconcile budget). */
+const CANCEL_BACKEND_CONNECT_MS = 500;
+
 export class IntelligenceUnavailableError extends Error {
   constructor(message = 'Care intelligence temporarily unavailable') {
     super(message);
@@ -133,25 +136,47 @@ export async function ensureFresh(pool, petId, family, {
 
   /** @type {import('pg').PoolClient | null} */
   let writerClient = null;
-  /** Dedicated client so pg_cancel_backend does not wait on a saturated pool after release. */
+  /** Checked out only after budget expiry so GETs do not hold two pool slots. */
   /** @type {import('pg').PoolClient | null} */
   let cancelClient = null;
-  if (pool && typeof pool.connect === 'function') {
-    cancelClient = await pool.connect();
-  }
+  /** @type {Promise<import('pg').PoolClient | null> | null} */
+  let cancelClientConnect = null;
+
+  const acquireCancelClient = async () => {
+    if (cancelClient) return cancelClient;
+    if (!pool || typeof pool.connect !== 'function') return null;
+    if (!cancelClientConnect) {
+      cancelClientConnect = Promise.race([
+        pool.connect(),
+        new Promise((_, reject) => {
+          setTimeout(() => reject(new Error('cancel_connect_timeout')), CANCEL_BACKEND_CONNECT_MS);
+        }),
+      ])
+        .then((client) => {
+          cancelClient = client;
+          return client;
+        })
+        .catch(() => null)
+        .finally(() => {
+          cancelClientConnect = null;
+        });
+    }
+    return cancelClientConnect;
+  };
 
   const cancelWriterBackend = async () => {
-    const pid = writerClient?.processID;
-    if (pid && cancelClient) {
-      try {
-        await cancelClient.query('SELECT pg_cancel_backend($1)', [pid]);
-      } catch {
-        // cancellation is best-effort
-      }
-    }
     const stream = writerClient?.connection?.stream;
     if (stream && !stream.destroyed) {
       stream.destroy();
+    }
+    const pid = writerClient?.processID;
+    if (!pid) return;
+    const client = await acquireCancelClient();
+    if (!client) return;
+    try {
+      await client.query('SELECT pg_cancel_backend($1)', [pid]);
+    } catch {
+      // cancellation is best-effort
     }
   };
 
