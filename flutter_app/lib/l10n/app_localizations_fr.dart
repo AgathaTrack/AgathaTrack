@@ -9919,6 +9919,10 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get careItemManageNotAllowed =>
+      'Vous pouvez enregistrer des soins ici, mais pas en ajouter ni les modifier.';
+
+  @override
   String get careAlreadyUpdated => 'Déjà mis à jour';
 
   @override

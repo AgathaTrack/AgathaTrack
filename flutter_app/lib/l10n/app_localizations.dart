@@ -16832,6 +16832,12 @@ abstract class AppLocalizations {
   /// **'Next stays {dateOrTime}'**
   String careNextStays(String dateOrTime);
 
+  /// No description provided for @careItemManageNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'You can log care here, but not add or change it.'**
+  String get careItemManageNotAllowed;
+
   /// No description provided for @careAlreadyUpdated.
   ///
   /// In en, this message translates to:

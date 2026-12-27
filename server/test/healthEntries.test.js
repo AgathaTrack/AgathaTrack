@@ -689,6 +689,7 @@ describe('Health Entries API', () => {
         query: async (sql) => {
           const existence = stubAccountExistenceQuery(sql);
           if (existence) return existence;
+          if (sql.includes('AS is_owner')) return { rows: [{ id: makeHealthRow().pet_id, is_owner: true }] };
           return {
             rows: [makeHealthRow({
               name: 'Med, "special"',

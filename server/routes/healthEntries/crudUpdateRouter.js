@@ -4,6 +4,8 @@ import { getHealthEntryForUser } from '../../lib/health/healthEntryReadService.j
 import { sendCareCommandError } from '../../lib/care/occurrence/index.js';
 import { updateHealthEntry } from '../../lib/health/healthEntryWriteService.js';
 import { extractUserId } from './shared.js';
+import { sendManagementRequired } from './occurrenceHttpBridge.js';
+import { userCanManageCareItems } from '../../lib/petAccess.js';
 
 export function registerCrudUpdateRoutes(router, pool) {
   router.put('/:id', asyncHandler(async (req, res) => {
@@ -13,6 +15,9 @@ export function registerCrudUpdateRoutes(router, pool) {
       const existing = await getHealthEntryForUser(pool, userId, req.params.id);
       if (existing.error) {
         return res.status(existing.status).json({ error: existing.error });
+      }
+      if (!(await userCanManageCareItems(pool, existing.row.pet_id, userId))) {
+        return sendManagementRequired(res);
       }
       if (isItemClosed(existing.row)) {
         return res.status(409).json({

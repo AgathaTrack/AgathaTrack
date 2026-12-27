@@ -19,6 +19,7 @@ import {
   recordWeightWithFulfilment,
 } from '../../lib/care/observations/weightFulfilmentService.js';
 import { validateMeasurementSource } from '../../lib/careIntelligence/provenance.js';
+import { sendCareCommandError } from '../../lib/care/occurrence/index.js';
 import { fulfilmentToMap, weightEntryToMap } from './wire.js';
 
 export function createWeightEntriesWriteRouter(pool) {
@@ -229,6 +230,7 @@ export function createWeightEntriesWriteRouter(pool) {
         reopened_occurrence: outcome.reopenedOccurrence || null,
       });
     } catch (err) {
+      if (sendCareCommandError(res, err)) return;
       throw err;
     }
   }));

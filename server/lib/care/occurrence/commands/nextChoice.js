@@ -13,6 +13,7 @@ import {
   markSkipped,
   moveOpenOccurrence,
 } from '../occurrenceRepository.js';
+import { placementFields } from './seriesPlacement.js';
 
 function addMinutesToTime(time, minutes) {
   const [h, m] = time.split(':').map(Number);
@@ -31,6 +32,7 @@ function addMinutesToTime(time, minutes) {
 async function shiftFixedSchedule(ctx, { waiting, shift, completedOn }) {
   const { db, entry, trace } = ctx;
   const anchor = dateToIsoDate(entry.schedule_anchor_date) || waiting.scheduled_date;
+  const anchorBefore = placementFields(entry);
   const fields = { series_resumed_on: addDaysIso(completedOn, 1) };
   if (shift.minutes != null) {
     const times = scheduleTimesFromEntry(entry);
@@ -45,8 +47,9 @@ async function shiftFixedSchedule(ctx, { waiting, shift, completedOn }) {
     && instantMinutes(o.scheduled_date, o.scheduled_time) >= waitingAt);
   // Undo restores the anchor; the sync then rebuilds these slots.
   await deleteOpenOccurrences(db, entry.id, futureSlots.map((o) => o.id), 'schedule');
-  await updateEntryFields(db, entry.id, fields);
+  const updated = await updateEntryFields(db, entry.id, fields);
   trace.markEntryChanged();
+  return { anchor_before: anchorBefore, anchor_after: placementFields(updated) };
 }
 
 /**
@@ -55,7 +58,8 @@ async function shiftFixedSchedule(ctx, { waiting, shift, completedOn }) {
 async function shiftPlannedDates(ctx, { closed, shift, remainingOpen }) {
   const { db, entry, trace } = ctx;
   const days = shift.days ?? Math.round((shift.minutes ?? 0) / 1440);
-  if (!days) return;
+  const moved = [];
+  if (!days) return moved;
   const closedAt = instantMinutes(closed.scheduled_date, closed.scheduled_time);
   const later = remainingOpen.filter((o) => o.origin === 'planned'
     && instantMinutes(o.scheduled_date, o.scheduled_time) > closedAt)
@@ -63,22 +67,39 @@ async function shiftPlannedDates(ctx, { closed, shift, remainingOpen }) {
       - instantMinutes(a.scheduled_date, a.scheduled_time));
   for (const row of later) {
     trace.movedRow(row);
+    moved.push(openSlot(row));
     await moveOpenOccurrence(db, {
       entryId: entry.id,
       occurrenceId: row.id,
       date: addDaysIso(row.scheduled_date, days),
     });
   }
+  return moved;
 }
+
+function openSlot(row) {
+  return {
+    id: row.id,
+    scheduled_date: row.scheduled_date,
+    scheduled_time: row.scheduled_time ?? null,
+    origin: row.origin,
+    series_date: row.series_date ?? null,
+    status: 'pending',
+  };
+}
+
+/** What a rule changed, kept on the ledger so a date correction can re-apply it. */
+const NO_EFFECTS = Object.freeze({ skipped: [], moved: [], anchor_before: null, anchor_after: null });
 
 /**
  * @param {object} ctx
  * @param {object} params
+ * @returns {Promise<{ skipped: object[], moved: object[], anchor_before: object|null, anchor_after: object|null }>}
  */
 export async function applyNextChoice(ctx, {
   choice, closed, waiting, shift, completedOn, remainingOpen,
 }) {
-  if (choice === 'keep') return;
+  if (choice === 'keep') return NO_EFFECTS;
   if (choice === 'skip_next') {
     await markSkipped(ctx.db, {
       entryId: ctx.entry.id,
@@ -86,11 +107,26 @@ export async function applyNextChoice(ctx, {
       userId: ctx.userId,
     });
     ctx.trace.closedRow(waiting);
-    return;
+    return { ...NO_EFFECTS, skipped: [openSlot(waiting)] };
   }
   if (isFixedSchedule(ctx.entry)) {
-    await shiftFixedSchedule(ctx, { waiting, shift, completedOn });
-  } else {
-    await shiftPlannedDates(ctx, { closed, shift, remainingOpen });
+    return { ...NO_EFFECTS, ...await shiftFixedSchedule(ctx, { waiting, shift, completedOn }) };
   }
+  const moved = await shiftPlannedDates(ctx, { closed, shift, remainingOpen });
+  return { ...NO_EFFECTS, moved };
+}
+
+/**
+ * Ledger record of how the rule ran, read back by a completion date correction.
+ *
+ * @param {{ explicit?: string|null, waiting?: object|null, effects?: object|null }} params
+ */
+export function lateRuleRecord({ explicit = null, waiting = null, effects = null }) {
+  return {
+    explicit: explicit || null,
+    waiting: waiting
+      ? { scheduled_date: waiting.scheduled_date, scheduled_time: waiting.scheduled_time ?? null }
+      : null,
+    effects: effects || NO_EFFECTS,
+  };
 }

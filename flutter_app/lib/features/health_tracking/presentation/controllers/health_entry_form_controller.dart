@@ -145,6 +145,7 @@ class HealthEntryFormController extends HealthEntryFormControllerBase
 
       final planning = entry.carePlanning ?? CarePlanningMode.planned;
       state = state.copyWith(
+        canDelete: entry.permissions.canDelete,
         name: entry.name,
         dosage: dosage,
         notes: entry.notes,

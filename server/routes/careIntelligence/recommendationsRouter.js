@@ -146,6 +146,11 @@ export function registerCareIntelligenceRoutes(router, pool) {
       if (!(await hasPetCapability(pool, userId, petId, PET_CAPABILITIES.HEALTH_EDIT))) {
         return res.status(403).json({ error: 'Forbidden' });
       }
+      // Accepting creates a Care Item (PEOPLE-CARE-TEAM-R-053).
+      if (action === 'accept'
+        && !(await hasPetCapability(pool, userId, petId, PET_CAPABILITIES.CARE_ITEM_MANAGE))) {
+        return res.status(403).json({ error: 'Forbidden', code: 'item_management_required' });
+      }
 
       // 01C: advisory-first shared writer (ci:<pet> before the pet row lock).
       const { pet: lockedPetRow, result: outcome } = await withPetIntelligenceWriter(pool, petId, async (db, pet) => {

@@ -175,6 +175,8 @@ Shipped in server phases s1–s6: writer, access, usages, relationships + vet pr
 
 CRUD: `GET /` (optional `?pet_id=`), `GET /export` (CSV), `GET /:id`, `POST /` (verifies pet ownership), `PUT /:id`, `DELETE /:id`, `GET|POST /:id/photos`, `DELETE /:entryId/photos/:photoId`. `POST /:id/photos` accepts one multipart `photo` document: JPG/JPEG, PNG, or PDF, up to 2 MB.
 
+**Access:** logging care needs manage-care access on the pet. Creating, editing, moving, planning, pausing, resuming and reading `notes` also need care-item management, and closing or deleting care needs the record owner ([PEOPLE-CARE-TEAM-R-053](../domains/people/features/people-care-team.md#managing-care-items)). Entries carry `permissions { can_manage, can_close, can_delete }`; `GET /:id/occurrences/:occId` adds `permissions { can_undo_last_action, can_change_completed_on }`; pets carry `can_manage_care_items`.
+
 **Absence context (`GET /:id/absence-context`)** — Care Item evolution phase E
 
 Returns upcoming active absences for the entry's pet with per-absence `affected`, derived `ui_state` (`nothing_due` \| `not_reviewed` \| `resolved` \| `needs_review`), optional `resolution`, `suggested_looked_after_by` (from `planned_absence_pets` carer), and enriched `planned_care` row when present. Requires manage-care access on the pet.

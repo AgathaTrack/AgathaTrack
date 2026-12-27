@@ -78,7 +78,9 @@ class HealthEntryFormContent extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        l.noPetsFoundAddFirst,
+                        canAddCareForAny(pets)
+                            ? l.noPetsFoundAddFirst
+                            : l.careItemManageNotAllowed,
                         style: TextStyle(color: theme.colorScheme.error),
                       ),
                     );

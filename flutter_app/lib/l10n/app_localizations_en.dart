@@ -9757,6 +9757,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get careItemManageNotAllowed =>
+      'You can log care here, but not add or change it.';
+
+  @override
   String get careAlreadyUpdated => 'Already updated';
 
   @override

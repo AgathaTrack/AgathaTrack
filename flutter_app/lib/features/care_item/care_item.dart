@@ -18,6 +18,7 @@ export 'data/care_item_wire.dart' show careItemScheduleFromJson;
 export 'domain/care_agenda.dart';
 export 'domain/care_attention_units.dart';
 export 'domain/care_list_ordering.dart';
+export 'domain/care_item_permissions.dart';
 export 'domain/care_item_schedule.dart';
 export 'domain/care_occurrence.dart';
 export 'domain/completion_requirements.dart';

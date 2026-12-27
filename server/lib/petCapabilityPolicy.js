@@ -2,6 +2,7 @@
 import {
   userCanAccessPet,
   userCanManageCare,
+  userCanManageCareItems,
   userCanManageProfile,
   userCanSharePet,
   userOwnsPet,
@@ -15,6 +16,8 @@ export const PET_CAPABILITIES = Object.freeze({
   LIFECYCLE_MANAGE: 'pet.lifecycle.manage',
   HEALTH_VIEW: 'pet.health.view',
   HEALTH_EDIT: 'pet.health.edit',
+  CARE_ITEM_MANAGE: 'pet.care_item.manage',
+  CARE_ITEM_DELETE: 'pet.care_item.delete',
   HEALTH_DOCUMENTS_MANAGE: 'pet.health.documents.manage',
   WEIGHT_VIEW: 'pet.weight.view',
   WEIGHT_EDIT: 'pet.weight.edit',
@@ -51,7 +54,10 @@ export async function hasPetCapability(pool, userId, petId, capability) {
       return userCanSharePet(pool, petId, userId);
     case PET_CAPABILITIES.DELETE:
     case PET_CAPABILITIES.LIFECYCLE_MANAGE:
+    case PET_CAPABILITIES.CARE_ITEM_DELETE:
       return userOwnsPet(pool, petId, userId);
+    case PET_CAPABILITIES.CARE_ITEM_MANAGE:
+      return userCanManageCareItems(pool, petId, userId);
     case PET_CAPABILITIES.PROFILE_EDIT:
     case PET_CAPABILITIES.VET_EDIT:
       return userCanManageProfile(pool, petId, userId);

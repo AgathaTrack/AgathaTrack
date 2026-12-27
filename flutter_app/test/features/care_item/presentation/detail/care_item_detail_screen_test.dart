@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:pet_profile_app/core/providers/api_base_url_provider.dart';
 import 'package:pet_profile_app/core/theme/app_theme.dart';
 import 'package:pet_profile_app/features/auth/presentation/providers/auth_providers.dart';
+import 'package:pet_profile_app/features/care_item/domain/care_item_permissions.dart';
 import 'package:pet_profile_app/features/experience/domain/services/experience_eligibility.dart';
 import 'package:pet_profile_app/features/experience/presentation/care_item/detail/care_item_detail_screen.dart';
 import 'package:pet_profile_app/features/experience/presentation/providers/experience_providers.dart';
@@ -220,6 +221,38 @@ void main() {
         .getRect(find.byKey(const Key('care_item_close_care_button')))
         .top;
     expect(closeButtonTop, greaterThan(historyBottom));
+  });
+
+  testWidgets('people who only log care see no management actions', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildApp(
+        initialLocation: '/pet/pet-1/events/entry-1',
+        overrides: baseOverrides(
+          petsFuture: (ref) async => [pet],
+          healthEntries: () => _TestHealthEntriesNotifier([
+            entry.copyWith(
+              permissions: const CareItemPermissions(
+                canManage: false,
+                canClose: false,
+                canDelete: false,
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('care_item_history_module')), findsOneWidget);
+    for (final key in [
+      'care_item_edit_app_bar',
+      'care_item_menu',
+      'care_item_close_care_button',
+    ]) {
+      expect(find.byKey(Key(key)), findsNothing, reason: key);
+    }
   });
 
   testWidgets('hides Close care on closed care', (tester) async {

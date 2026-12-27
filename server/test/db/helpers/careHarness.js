@@ -211,6 +211,18 @@ export function careApi(app, owner) {
     history(id) {
       return send('get', `/${id}/history`);
     },
+    list() {
+      return send('get', `?pet_id=${owner.petId}`);
+    },
+    exportCsv() {
+      return send('get', '/export');
+    },
+    remove(id) {
+      return send('delete', `/${id}`);
+    },
+    adjustCadence(id, body) {
+      return send('post', `/${id}/adjust-cadence`, body);
+    },
   };
 }
 

@@ -59,6 +59,7 @@ class HealthEntry {
     this.plannedDates,
     this.schedule,
     this.lateCompletionChoice,
+    this.permissions = const CareItemPermissions(),
     this.createdAt,
     this.updatedAt,
   });
@@ -166,6 +167,9 @@ class HealthEntry {
   /// "If done after the due date": `keep`, `skip_next`, `shift_following`,
   /// or null (keep). Set only in Advanced settings (D-CSM-026 v4).
   final String? lateCompletionChoice;
+
+  /// What the signed-in person may do with this item.
+  final CareItemPermissions permissions;
 
   /// When this entry was created.
   final DateTime? createdAt;
@@ -290,6 +294,7 @@ class HealthEntry {
     CareItemSchedule? schedule,
     String? lateCompletionChoice,
     bool clearLateCompletionChoice = false,
+    CareItemPermissions? permissions,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -348,6 +353,7 @@ class HealthEntry {
       lateCompletionChoice: clearLateCompletionChoice
           ? null
           : (lateCompletionChoice ?? this.lateCompletionChoice),
+      permissions: permissions ?? this.permissions,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

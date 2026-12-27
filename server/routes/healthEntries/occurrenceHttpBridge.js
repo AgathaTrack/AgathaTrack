@@ -1,7 +1,8 @@
 import { logAuditEventSafe } from '../../lib/audit.js';
 import { logger } from '../../lib/logger.js';
 import { recordPetActivityForPet } from '../../lib/petActivity.js';
-import { userCanManageHealthEntry } from '../../lib/petAccess.js';
+import { userCanManageCareItems, userCanManageHealthEntry } from '../../lib/petAccess.js';
+import { assertCanManageItem } from '../../lib/care/occurrence/commandAccess.js';
 import {
   runCareCommand,
   sendCareCommandError,
@@ -68,15 +69,29 @@ export function logOccurrenceAction(pool, req, { userId, entry, action, metadata
   }
 }
 
+export function sendManagementRequired(res) {
+  return res.status(403).json({
+    error: 'You can log this care but not change it',
+    code: 'item_management_required',
+  });
+}
+
 /**
  * Parse, authorise, run one command, answer. Shared by every occurrence route.
+ * `manage: true` limits the command to people who manage the item; the check
+ * runs again inside the command transaction.
  */
-export async function handleCommand(pool, req, res, { command, respond, audit, guard, afterCommand }) {
+export async function handleCommand(pool, req, res, {
+  command, respond, audit, guard, afterCommand, manage = false,
+}) {
   const userId = extractUserId(req);
   if (!userId) return res.status(401).json({ error: 'Unauthorized' });
   try {
     const entry = await loadEntry(pool, req.params.id, userId);
     if (!entry) return res.status(404).json({ error: 'Entry not found' });
+    if (manage && !(await userCanManageCareItems(pool, entry.pet_id, userId))) {
+      return sendManagementRequired(res);
+    }
     if (guard) {
       const blocked = guard(entry);
       if (blocked) return res.status(400).json({ error: blocked });
@@ -88,7 +103,10 @@ export async function handleCommand(pool, req, res, { command, respond, audit, g
       afterCommand: afterCommand
         ? async (db, lockedEntry, cmdOut) => afterCommand(db, lockedEntry, cmdOut, { userId, req })
         : null,
-    }, command);
+    }, manage ? async (ctx) => {
+      await assertCanManageItem(ctx);
+      return command(ctx);
+    } : command);
     if (!out) return res.status(404).json({ error: 'Entry not found' });
     if (audit) logOccurrenceAction(pool, req, { userId, entry, ...audit(out) });
     const { status = 200, body } = await respond(out);

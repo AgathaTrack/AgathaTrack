@@ -43,6 +43,7 @@ class HealthEntryModel extends HealthEntry {
     super.plannedDates,
     super.schedule,
     super.lateCompletionChoice,
+    super.permissions,
     super.createdAt,
     super.updatedAt,
   });
@@ -96,6 +97,7 @@ class HealthEntryModel extends HealthEntry {
         json['care_blocks'] as Map<String, dynamic>?,
       ),
       lateCompletionChoice: json['late_completion_choice'] as String?,
+      permissions: CareItemPermissions.fromJson(json['permissions']),
       schedule: json['as_of'] is Map<String, dynamic>
           ? careItemScheduleFromJson(json)
           : null,
@@ -144,6 +146,7 @@ class HealthEntryModel extends HealthEntry {
       plannedDates: entry.plannedDates,
       schedule: entry.schedule,
       lateCompletionChoice: entry.lateCompletionChoice,
+      permissions: entry.permissions,
       createdAt: entry.createdAt,
       updatedAt: entry.updatedAt,
     );

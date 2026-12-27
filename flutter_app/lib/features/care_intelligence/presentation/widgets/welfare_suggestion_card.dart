@@ -30,6 +30,13 @@ class WelfareSuggestionCard extends ConsumerStatefulWidget {
 class _WelfareSuggestionCardState extends ConsumerState<WelfareSuggestionCard> {
   bool _loading = false;
 
+  /// Recording a vaccination creates a Care Item; the other subjects are
+  /// profile facts.
+  bool get _canRecord =>
+      widget.canRecord &&
+      (widget.suggestion.subjectKey != 'vaccination_welfare' ||
+          widget.pet.canManageCareItems);
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
@@ -57,7 +64,7 @@ class _WelfareSuggestionCardState extends ConsumerState<WelfareSuggestionCard> {
             const SizedBox(height: 12),
             OutlinedButton(
               key: Key(copy.recordButtonKey),
-              onPressed: _loading || !widget.canRecord
+              onPressed: _loading || !_canRecord
                   ? null
                   : () => _onRecord(context),
               child: Text(copy.recordLabel),

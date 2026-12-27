@@ -87,6 +87,9 @@ class _CareSuggestionCardState extends ConsumerState<CareSuggestionCard> {
       ref,
       widget.petId,
     );
+    // Accepting creates a Care Item; dismissing does not.
+    final canAccept =
+        canEditHealth && ref.watch(canManageCareItemsProvider(widget.petId));
     final recommendation = widget.recommendation;
     final cadenceLabel = careSuggestionCadenceLabel(l, recommendation);
     final displayTitle = careSuggestionDisplayTitle(l, recommendation);
@@ -188,12 +191,12 @@ class _CareSuggestionCardState extends ConsumerState<CareSuggestionCard> {
               children: [
                 Expanded(
                   child: Tooltip(
-                    message: canEditHealth
+                    message: canAccept
                         ? l.careSuggestionAccept
                         : l.careSuggestionEditForbidden,
                     child: OutlinedButton(
                       key: Key('care_suggestion_accept_${recommendation.id}'),
-                      onPressed: _responding || !canEditHealth
+                      onPressed: _responding || !canAccept
                           ? null
                           : _openReviewForm,
                       child: Text(l.careSuggestionAccept),

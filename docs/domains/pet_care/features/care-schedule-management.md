@@ -5,7 +5,7 @@ audience: both
 domain: pet_care
 feature_id: care_schedule_management
 status: active
-last_updated: 2026-11-10
+last_updated: 2026-12-27
 related_prs: []
 ---
 
@@ -61,6 +61,10 @@ User-facing words: `docs/design/terminology.md` and care-item spec — **occurre
 | CARE-SCHEDULE-MANAGEMENT-R-011 | Server supplies `as_of` and per-occurrence status; Flutter uses `HealthEntry.schedule` / `CareItemSchedule` for agenda grouping in production (not device `nextDueDate` alone) | Live |
 | CARE-SCHEDULE-MANAGEMENT-R-012 | Agenda placement: Today (Overdue first), Due soon (7d), Upcoming — server-backed grouping (D-CIE-025; timing rules here) | Live |
 | CARE-SCHEDULE-MANAGEMENT-R-013 | List and detail reads include `completions_today[]`: every completed occurrence whose `completed_on` equals `as_of.date` in the pet's home timezone (earliest slot first); additive wire field for multi-line Today cards on All care | In delivery |
+| CARE-SCHEDULE-MANAGEMENT-R-014 | **Immediate closure:** no edit, date move, postpone or resume closes care without the record owner's explicit confirmation, and an automatic resume never closes care ([spec](../changes/care-detail-editing-spec.md) D7) | Planned |
+| CARE-SCHEDULE-MANAGEMENT-R-015 | **Versioned saves:** partial saves for Name, Notes and reminders check only the fields they change; full saves need a current version (spec D8) | Planned |
+| CARE-SCHEDULE-MANAGEMENT-R-016 | **Preview and Undo:** a read-only server preview gives the dates, warnings and closure effect of a change before it is saved, and undoing a series move restores the original series (spec D3, FR-05) | Planned |
+| CARE-SCHEDULE-MANAGEMENT-R-017 | **Correcting a completion date re-applies the late rule** as if the care were recorded now: a choice made at completion stands, otherwise the item's saved rule, otherwise keep. The next date is left alone (`next_unchanged: true`) when a later action or date has overtaken it | Live |
 
 ## Occurrence existence and status
 
@@ -116,8 +120,8 @@ One entry point per real-world action. Every primitive runs inside `withCareItem
 | `postpone` | Postpone until a date, or pause without one (D-CSM-028) | `POST …/:id/postpone` |
 | `resume` | Resume on a chosen date (default: the date it would have had) | `POST …/:id/resume` |
 | `adjustCadence` | Change the series rule forward from `effective_from` only | `POST …/:id/adjust-cadence` |
-| `changeCompletionDate` | Change when a completed occurrence was done; After it's done also moves the computed next date its completion created (D-CSM-034) | `PATCH …/occurrences/:occId` with `completed_on` |
-| `undo` | Reverse the last command as a whole (D-CSM-029) | `POST …/:id/schedule/undo` |
+| `changeCompletionDate` | Change when a completed occurrence was done; After it's done also moves the computed next date its completion created (D-CSM-034); a Fixed schedule re-applies the late rule (D-CSM-036) | `PATCH …/occurrences/:occId` with `completed_on` |
+| `undo` | Reverse the last command as a whole (D-CSM-029), for the person who logged it or someone who manages the item (PEOPLE-CARE-TEAM-R-053) | `POST …/:id/schedule/undo` |
 | `projectSchedule` | Read-only projection with per-item certainty | Care-period projection |
 | `explainGap` | Read-only schedule facts for CIM | `GET …/:id/schedule-explain` |
 | `careTick` | Fixed-schedule slots, 3-day window, `paused_until` resume (D-CSM-031) | `server/scripts/care/care_tick.js` (host cron, every 15 min) |
@@ -378,6 +382,7 @@ Case matrix (AID = After it's done, FX = Fixed schedule). Agenda UX words: [care
 | OR-2 — When FX with a planned extra; “This and following” rebuilds the series then Only `schedule` slots rebuilt; the planned e… | CARE-SCHEDULE-MANAGEMENT-R-001 | test: server/test/db/careOccurrences.fixed.integration.test.js#OR-2 following reschedule rebuilds schedule slots but keeps a planned extra dose
 | OR-3 — When AID vaccine: first dose overdue, booster planned; booster done first then Asks about the earlier date (PL-5); no co… | CARE-SCHEDULE-MANAGEMENT-R-001 | test: server/test/db/careOccurrences.afterDone.integration.test.js#PL-5 / OR-3 marking the later date first keeps the earlier one open unless a choice is sent |
 | OR-4 — When Any command sequence above then Property test: never zero open occurrences for an active planned item; never two co… | CARE-SCHEDULE-MANAGEMENT-R-001 | test: server/test/db/careOccurrences.property.integration.test.js#care occurrence invariants under random commands (OR-4) |
+| COR-1 — When a dose is recorded on time and then corrected to a late date then The saved late rule moves the next date as if it had been recorded late | CARE-SCHEDULE-MANAGEMENT-R-017 | test: server/test/db/careOccurrences.lateRuleCorrection.integration.test.js#Skip next: a later date now skips the waiting date, and undo brings it back |
 
 ## Decision log
 
@@ -409,6 +414,7 @@ Case matrix (AID = After it's done, FX = Fixed schedule). Agenda UX words: [care
 | D-CSM-033 | One lock per command; write-path guard; compatibility routes temporary | 409 when not open | Live | 2026-09-29 | — |
 | D-CSM-034 | PATCH `completed_on` on completed occurrence | Moves computed next when applicable | Live | 2026-10-01 | — |
 | D-CSM-035 | History reads occurrences only; table drop pending GDPR export | Replaces `health_history` reads | Live | 2026-10-01 | — |
+| D-CSM-036 | Changing `completed_on` re-applies the item's saved late rule to the next date | Recording late and correcting the date afterwards must give the same schedule, whoever logged it. Extends D-CSM-034 | Live | 2026-12-27 | #3243 |
 
 ## Related
 

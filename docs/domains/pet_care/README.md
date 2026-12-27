@@ -3,7 +3,7 @@ title: Pet Care domain
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-04
+last_updated: 2026-12-27
 tags: [domain, pet_care, experience]
 ---
 
@@ -38,6 +38,7 @@ Part of the AgathaTrack domain-first documentation tree. Cross-cutting architect
 | Away planning (AW) | [away-planning-delivery-plan.md](changes/away-planning-delivery-plan.md) | AW-EMERGENCY–AW-10 |
 | Away planning — People amendments | [people-care-team.md](/docs/domains/people/features/people-care-team.md) § Away Planning integration | Per-pet away plans shipped — co-parent visibility in [care-context.md](features/care-context.md) |
 | Care Intelligence Phase D | [phase-d-review-relevance-plan.md](changes/phase-d-review-relevance-plan.md) | Research and delivery |
+| Care Detail editing | [care-detail-editing-spec.md](changes/care-detail-editing-spec.md) | Inline Details, Edit schedule, Change date, access and closure rules (#3243) |
 | Classification taxonomy | [care-classification-taxonomy-spec.md](changes/care-classification-taxonomy-spec.md) | Spec → fold when delivered |
 | All care by care item | [all-care-by-item-delivery-plan.md](changes/all-care-by-item-delivery-plan.md) | Execute-plan `all-care-by-item-c455` |
 

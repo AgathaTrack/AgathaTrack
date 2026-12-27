@@ -1,4 +1,5 @@
 import '../../../core/utils/calendar_date.dart';
+import '../domain/care_item_permissions.dart';
 import '../domain/care_item_schedule.dart';
 import '../domain/care_occurrence.dart';
 import '../domain/occurrence_detail.dart';
@@ -193,6 +194,7 @@ OccurrenceDetail occurrenceDetailFromJson(Map<String, dynamic> json) {
   final last = json['last_action'] as Map<String, dynamic>?;
   final weight = json['linked_weight'] as Map<String, dynamic>?;
   final skipRaw = json['skip_reason'] as Map<String, dynamic>?;
+  final may = json['permissions'] as Map<String, dynamic>?;
   final CareItemSchedule? schedule = entry['as_of'] is Map<String, dynamic>
       ? careItemScheduleFromJson(entry)
       : null;
@@ -222,6 +224,7 @@ OccurrenceDetail occurrenceDetailFromJson(Map<String, dynamic> json) {
       asOf: careAsOfFromJson(entry['as_of'] as Map<String, dynamic>),
       doseLine: _entryDoseLine(entry),
       strengthFormLine: _entryStrengthFormLine(entry),
+      permissions: CareItemPermissions.fromJson(entry['permissions']),
     ),
     schedule: schedule,
     lastAction: last == null
@@ -245,5 +248,7 @@ OccurrenceDetail occurrenceDetailFromJson(Map<String, dynamic> json) {
           ),
     previousOccurrence: _neighborSummary(json['previous_occurrence']),
     nextOccurrence: _neighborSummary(json['next_occurrence']),
+    canUndoLastAction: may?['can_undo_last_action'] != false,
+    canChangeCompletedOn: may?['can_change_completed_on'] != false,
   );
 }

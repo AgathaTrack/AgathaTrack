@@ -59,12 +59,14 @@ class PetManageEventsScreen extends ConsumerWidget {
         return routeShell(
           screenTitle: l.allCareTitle(pet.name),
           contextualActions: [
-            IconButton(
-              key: const Key('manage_events_add_app_bar'),
-              tooltip: l.addAnEvent,
-              icon: const Icon(Icons.add),
-              onPressed: () => navigateToAddHealthEntry(context, petId: petId),
-            ),
+            if (pet.canManageCareItems)
+              IconButton(
+                key: const Key('manage_events_add_app_bar'),
+                tooltip: l.addAnEvent,
+                icon: const Icon(Icons.add),
+                onPressed: () =>
+                    navigateToAddHealthEntry(context, petId: petId),
+              ),
           ],
           child: AllCareList(petId: petId),
         );

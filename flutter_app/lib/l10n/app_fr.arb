@@ -3711,6 +3711,7 @@
   "careDoneSnackbar": "{name} · fait",
   "careNextDate": "Prochaine : {date}",
   "careNextStays": "Prochaine inchangée : {dateOrTime}",
+  "careItemManageNotAllowed": "Vous pouvez enregistrer des soins ici, mais pas en ajouter ni les modifier.",
   "careAlreadyUpdated": "Déjà mis à jour",
   "careMarkAllDone": "Tout marquer comme fait",
   "careSkipAll": "Tout ignorer",
