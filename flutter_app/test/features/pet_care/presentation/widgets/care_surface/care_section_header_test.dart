@@ -25,6 +25,8 @@ void main() {
       const CareSectionHeader(title: 'Today', semanticsIdentifier: 'today'),
     );
     expect(find.byType(Icon), findsNothing);
+    // Compact: a taller Today heading pushes the first row under Add care.
+    expect(tester.getSize(find.byType(CareSectionHeader)).height, 36);
     expect(
       tester.getSemantics(find.bySemanticsIdentifier('today')),
       isSemantics(label: 'Today', isHeader: true, isButton: false),

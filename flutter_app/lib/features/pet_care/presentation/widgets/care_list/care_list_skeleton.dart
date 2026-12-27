@@ -20,10 +20,12 @@ class CareListSkeleton extends StatelessWidget {
         key: const Key('care_list_skeleton'),
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: CareSurfaceTokens.sectionHeaderPadding,
+            Container(
+              height: 36,
+              padding: CareSurfaceTokens.staticSectionHeaderPadding,
+              alignment: Alignment.centerLeft,
               child: _Bone(width: 96, height: 16, color: base),
             ),
             CareCollectionInsetList(

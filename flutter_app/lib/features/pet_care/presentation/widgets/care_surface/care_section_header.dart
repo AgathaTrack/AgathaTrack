@@ -31,11 +31,13 @@ class CareSectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final onToggle = this.onToggle;
     final content = ConstrainedBox(
-      constraints: const BoxConstraints(
-        minHeight: CareSurfaceTokens.rowMinHeight,
+      constraints: BoxConstraints(
+        minHeight: onToggle == null ? 0 : CareSurfaceTokens.rowMinHeight,
       ),
       child: Padding(
-        padding: CareSurfaceTokens.sectionHeaderPadding,
+        padding: onToggle == null
+            ? CareSurfaceTokens.staticSectionHeaderPadding
+            : CareSurfaceTokens.sectionHeaderPadding,
         child: Row(
           children: [
             Expanded(
