@@ -35,8 +35,8 @@ Profiles are **additive**: `exit_checklist: single-backend-route` means `default
 - [ ] Changes only in phase `allowed_paths` or mapped `allowed_exceptions`
 - [ ] `node scripts/check_file_size.js` passes
 - [ ] Hand-written files ≤ 500 lines (or allowlist ratchet only with `governance-allowlist` exception)
-- [ ] `./scripts/pre-push-changed.sh` green
-- [ ] `./scripts/pre-push-changed.sh` green on the head SHA and applicable CI green before merge attempt (release or tooling PRs: `ci-full` + `./scripts/pre-push.sh`)
+- [ ] `./scripts/pre-push-changed.sh` green before push during the phase (iteration)
+- [ ] Before merge attempt: applicable **CI green on the PR head SHA** with `ci-gate / CI passed` ([autonomous-pr-policy.md](./autonomous-pr-policy.md) §Merge gates). Integration or release PRs and merge-gate tooling changes also need **CI `ci-full`** on that SHA. Local `./scripts/pre-push-changed.sh` / `./scripts/pre-push.sh` is advisory (recommended before push; not a merge substitute unless `PREPUSH_MERGE_REQUIRED=1`).
 - [ ] Babysit+ triage posted on PR
 - [ ] All must-fix review items addressed in PR
 - [ ] Deferred / ignored items tracked in GitHub issues (dedupe per autonomous-pr-policy)
