@@ -39,11 +39,24 @@ export async function withPetRowLock(client, petId) {
   return lockPetRowForIntelligence(client, petId);
 }
 
-export async function withTransaction(pool, fn) {
+/**
+ * @template T
+ * @param {import('pg').Pool | import('pg').PoolClient} pool
+ * @param {(client: import('pg').PoolClient) => Promise<T>} fn
+ * @param {{
+ *   commitGuard?: () => void,
+ *   onClient?: (client: import('pg').PoolClient) => void,
+ *   onBeforeRelease?: (client: import('pg').PoolClient) => Promise<void> | void,
+ * }} [options]
+ */
+export async function withTransaction(pool, fn, options = {}) {
   if (!pool) {
     throw new Error('withTransaction requires a pool');
   }
   if (isCheckedOutPoolClient(pool)) {
+    if (options.commitGuard) {
+      options.commitGuard();
+    }
     return fn(pool);
   }
   if (typeof pool.connect !== 'function') {
@@ -51,9 +64,15 @@ export async function withTransaction(pool, fn) {
   }
 
   const client = await pool.connect();
+  if (options.onClient) {
+    options.onClient(client);
+  }
   try {
     await client.query('BEGIN');
     const result = await fn(client);
+    if (options.commitGuard) {
+      options.commitGuard();
+    }
     const commitResult = await client.query('COMMIT');
     if (commitResult?.command !== 'COMMIT') {
       throw new TransactionAbortedError();
@@ -69,6 +88,13 @@ export async function withTransaction(pool, fn) {
     }
     throw err;
   } finally {
+    if (options.onBeforeRelease) {
+      try {
+        await options.onBeforeRelease(client);
+      } catch {
+        // release must still run
+      }
+    }
     client.release();
   }
 }

@@ -103,8 +103,8 @@ Use `bin/start.js` (not `npm start`). Serves Flutter web build at `http://localh
 | When | Command |
 |------|---------|
 | During iteration | `./scripts/pre-push-changed.sh` |
-| Before merge (any PR) | `./scripts/pre-push-changed.sh` on the head SHA + applicable CI green |
-| Before merge of an integration/release PR or a merge-gate tooling change | also `ci-full` on the head SHA and `./scripts/pre-push.sh` (`docs/agent-efficiency/autonomous-pr-policy.md` §Merge gates) |
+| Before merge (any PR) | **CI green on the PR head SHA** with `ci-gate / CI passed` present (`docs/agent-efficiency/autonomous-pr-policy.md` §Merge gates). Run `./scripts/pre-push-changed.sh` before push when practical — advisory, not a merge substitute. |
+| Before merge of an integration/release PR or a merge-gate tooling change | CI `ci-full` on the head SHA plus applicable checks green; run `./scripts/pre-push.sh` locally when touching full-scope paths (recommended; merge still requires CI). |
 
 Full human checklist: `CONTRIBUTING.md`.
 

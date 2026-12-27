@@ -56,7 +56,7 @@ export async function reconcilePet(pool, petId, { families, clock, reason, actor
       results[family] = result;
     }
     return { pet, results };
-  });
+  }, { families: sorted });
 }
 
 export { ensureFresh, EVALUATION_FAMILIES };
