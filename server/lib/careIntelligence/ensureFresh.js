@@ -133,7 +133,22 @@ export async function ensureFresh(pool, petId, family, {
 
   /** @type {import('pg').PoolClient | null} */
   let writerClient = null;
-  const cancelWriterBackend = () => {
+  /** Dedicated client so pg_cancel_backend does not wait on a saturated pool after release. */
+  /** @type {import('pg').PoolClient | null} */
+  let cancelClient = null;
+  if (pool && typeof pool.connect === 'function') {
+    cancelClient = await pool.connect();
+  }
+
+  const cancelWriterBackend = async () => {
+    const pid = writerClient?.processID;
+    if (pid && cancelClient) {
+      try {
+        await cancelClient.query('SELECT pg_cancel_backend($1)', [pid]);
+      } catch {
+        // cancellation is best-effort
+      }
+    }
     const stream = writerClient?.connection?.stream;
     if (stream && !stream.destroyed) {
       stream.destroy();
@@ -157,14 +172,21 @@ export async function ensureFresh(pool, petId, family, {
     onClient: (client) => {
       writerClient = client;
     },
+    onBeforeRelease: async () => {
+      if (budgetExpiredFlag) {
+        await cancelWriterBackend();
+      }
+    },
   });
 
   let timeoutHandle;
   const timeout = new Promise((_, reject) => {
     timeoutHandle = setTimeout(() => {
-      budgetExpiredFlag = true;
-      cancelWriterBackend();
-      reject(new IntelligenceUnavailableError('Reconciliation time budget exceeded'));
+      void (async () => {
+        budgetExpiredFlag = true;
+        await cancelWriterBackend();
+        reject(new IntelligenceUnavailableError('Reconciliation time budget exceeded'));
+      })();
     }, budgetMs);
   });
 
@@ -194,5 +216,8 @@ export async function ensureFresh(pool, petId, family, {
   } finally {
     clearTimeout(timeoutHandle);
     run.catch(() => {});
+    if (cancelClient) {
+      cancelClient.release();
+    }
   }
 }

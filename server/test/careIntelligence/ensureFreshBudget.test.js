@@ -12,13 +12,15 @@ import {
 
 function fakePool({ petId, log }) {
   const pet = { id: petId, species: 'dog', date_of_birth: new Date('2020-01-01') };
-  const client = {
+  const makeClient = (role) => ({
+    processID: role === 'writer' ? 4242 : undefined,
     query: async (sql, params) => {
       const text = String(sql).trim();
-      log.push({ text, params });
+      log.push({ role, text, params });
       if (text === 'BEGIN' || text === 'COMMIT' || text === 'ROLLBACK') {
         return { rows: [], command: text };
       }
+      if (text.includes('pg_cancel_backend')) return { rows: [{ pg_cancel_backend: true }] };
       if (text.includes('FROM pets')) return { rows: [pet] };
       if (text.includes('intelligence_evaluations')) return { rows: [] };
       if (text.includes('SET LOCAL lock_timeout') || text.includes('SET LOCAL statement_timeout')) return { rows: [] };
@@ -26,10 +28,14 @@ function fakePool({ petId, log }) {
       return { rows: [] };
     },
     release: () => {},
-  };
+  });
+  let connectCount = 0;
   return {
-    connect: async () => client,
-    totalCount: 1,
+    connect: async () => {
+      connectCount += 1;
+      return makeClient(connectCount === 1 ? 'cancel' : 'writer');
+    },
+    totalCount: 2,
     query: async (sql, params) => {
       log.push({ channel: 'pool', text: String(sql), params });
       return { rows: [] };
@@ -67,5 +73,10 @@ describe('ensureFresh GET budget (01C)', () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(log.some((e) => e.text === 'ROLLBACK')).toBe(true);
     expect(log.some((e) => e.text?.includes('evaluated_at = NOW()'))).toBe(false);
+    const cancelEntry = log.find((e) => String(e.text).includes('pg_cancel_backend'));
+    expect(cancelEntry).toBeDefined();
+    expect(cancelEntry.role).toBe('cancel');
+    expect(cancelEntry.params).toEqual([4242]);
+    expect(log.some((e) => e.channel === 'pool' && String(e.text).includes('pg_cancel_backend'))).toBe(false);
   });
 });
