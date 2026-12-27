@@ -134,9 +134,9 @@ export async function ensureFresh(pool, petId, family, {
   /** @type {import('pg').PoolClient | null} */
   let writerClient = null;
   const cancelWriterBackend = () => {
-    const pid = writerClient?.processID;
-    if (pid && pool && typeof pool.query === 'function' && typeof pool.connect === 'function') {
-      void pool.query('SELECT pg_cancel_backend($1)', [pid]).catch(() => {});
+    const stream = writerClient?.connection?.stream;
+    if (stream && !stream.destroyed) {
+      stream.destroy();
     }
   };
 
