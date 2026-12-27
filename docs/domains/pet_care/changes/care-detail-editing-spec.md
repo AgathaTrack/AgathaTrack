@@ -11,7 +11,7 @@ last_updated: 2026-12-27
 
 # Care Detail editing · Functional specification
 
-Requirement and decision IDs live in the canonical docs: [Care Item](../features/care-item-evolution.md) (CARE-ITEM-R-030 to R-032), [Care Schedule Management](../features/care-schedule-management.md) (CARE-SCHEDULE-MANAGEMENT-R-014 to R-016) and [People & Care Team](../../people/features/people-care-team.md) (PEOPLE-CARE-TEAM-R-053). This file holds the full behavior, slices and acceptance checklist until they are delivered and folded.
+Requirement and decision IDs live in the canonical docs: [Care Item](../features/care-item-evolution.md) (CARE-ITEM-R-030, R-032 and R-033), [Care Schedule Management](../features/care-schedule-management.md) (CARE-SCHEDULE-MANAGEMENT-R-014 to R-016) and [People & Care Team](../../people/features/people-care-team.md) (PEOPLE-CARE-TEAM-R-053). This file holds the full behavior, slices and acceptance checklist until they are delivered and folded.
 
 **Status** · D3, D6, D7 and D8 approved on 2026-12-27. In delivery under [#3243](https://github.com/AgathaTrack/AgathaTrack/issues/3243); each requirement's status is in its canonical doc  
 **Scope** · Existing Care Items in authenticated Pet Care, across compact and wide layouts  

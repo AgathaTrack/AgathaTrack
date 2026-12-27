@@ -50,6 +50,8 @@ export 'presentation/widgets/pet_event_close_confirm_dialog.dart';
 export 'presentation/widgets/pet_event_documents_strip.dart';
 export 'presentation/widgets/pet_event_lifecycle.dart';
 export 'presentation/widgets/pet_event_occurrence_actions.dart';
+export 'presentation/widgets/reschedule_warning_copy.dart';
+export 'presentation/widgets/health_entry_form/health_entry_remind_field.dart';
 export 'presentation/widgets/past_occurrence_history_utils.dart';
 export 'presentation/widgets/pet_event_past_occurrences_section.dart';
 export 'presentation/widgets/pet_event_pet_card.dart';

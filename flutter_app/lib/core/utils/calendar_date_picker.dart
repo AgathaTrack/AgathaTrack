@@ -55,18 +55,25 @@ Future<CalendarDateRange?> showCalendarDateRangePicker({
 ///
 /// Returns a normalized calendar date via [calendarDateOnly], or null when
 /// cancelled.
+///
+/// With [awaitClosed] the date is returned once the dialog has left the screen.
+/// Use it when the answer resizes the screen below: Flutter drops accessibility
+/// updates for content a closing dialog still covers, which can leave controls
+/// unreachable.
 Future<DateTime?> showCalendarDatePicker({
   required BuildContext context,
   DateTime? initialDate,
   required DateTime firstDate,
   required DateTime lastDate,
   String? helpText,
-}) {
+  bool awaitClosed = false,
+}) async {
   final appLocale = Localizations.localeOf(context);
   final normalizedFirst = calendarDateOnly(firstDate);
   final normalizedLast = calendarDateOnly(lastDate);
   final normalizedInitial = calendarDateOnly(initialDate ?? DateTime.now());
-  return showDatePicker(
+  ModalRoute<Object?>? route;
+  final picked = await showDatePicker(
     context: context,
     locale: calendarDatePickerLocale(appLocale),
     initialDate: normalizedInitial,
@@ -74,5 +81,11 @@ Future<DateTime?> showCalendarDatePicker({
     lastDate: normalizedLast,
     helpText: helpText,
     fieldHintText: 'dd/mm/yyyy',
-  ).then((picked) => picked != null ? calendarDateOnly(picked) : null);
+    builder: (dialogContext, child) {
+      route = ModalRoute.of(dialogContext);
+      return child!;
+    },
+  );
+  if (awaitClosed) await route?.completed;
+  return picked != null ? calendarDateOnly(picked) : null;
 }

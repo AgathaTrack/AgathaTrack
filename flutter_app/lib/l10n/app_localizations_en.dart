@@ -10133,4 +10133,154 @@ class AppLocalizationsEn extends AppLocalizations {
   String careDockReportSectionsTitle(String petName) {
     return 'Pet report for $petName';
   }
+
+  @override
+  String get careDraftUnsavedBody => 'You have changes that aren\'t saved.';
+
+  @override
+  String get careDiscardChanges => 'Discard changes';
+
+  @override
+  String get careEditDetails => 'Edit details';
+
+  @override
+  String get careMoreDetails => 'More details';
+
+  @override
+  String get careDetailsSaved => 'Details saved';
+
+  @override
+  String get careEditSchedule => 'Edit schedule';
+
+  @override
+  String get careEditScheduleMore => 'Change repeat, times or end date';
+
+  @override
+  String get careScheduleUpdated => 'Schedule updated';
+
+  @override
+  String get careScheduleType => 'Schedule type';
+
+  @override
+  String get careEditLoadFailed =>
+      'Couldn\'t load the latest details. Try again.';
+
+  @override
+  String get careEditNoAccess => 'You can no longer change this care.';
+
+  @override
+  String get careEditClosed =>
+      'This care is closed, so it can\'t be changed. Nothing was saved.';
+
+  @override
+  String get careEditGone => 'This care no longer exists. Nothing was saved.';
+
+  @override
+  String get careEditConflict =>
+      'Someone else changed this while you were editing. Nothing was saved. Check your changes, then save again to replace theirs.';
+
+  @override
+  String careEditLatestName(String value) {
+    return 'Name is now: $value';
+  }
+
+  @override
+  String careEditLatestNotes(String value) {
+    return 'Notes are now: $value';
+  }
+
+  @override
+  String get careEditLatestNotesEmpty => 'Notes are now empty.';
+
+  @override
+  String careEditReminderConflict(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other:
+          'Someone else set this reminder to $days days before. Nothing was saved. Choose again if you still want to change it.',
+      one:
+          'Someone else set this reminder to 1 day before. Nothing was saved. Choose again if you still want to change it.',
+      zero:
+          'Someone else turned this reminder off. Nothing was saved. Choose again if you still want to change it.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String careChangeDateFor(String when) {
+    return 'Change date, $when';
+  }
+
+  @override
+  String careMoveCurrentDate(String date) {
+    return 'Current date: $date';
+  }
+
+  @override
+  String get careMoveChooseDate => 'Choose a date';
+
+  @override
+  String get careMoveThisOnly => 'This date only';
+
+  @override
+  String get careMoveThisAndFollowing => 'This and following';
+
+  @override
+  String get careMoveAfterDoneHint =>
+      'Later dates depend on when this care is done.';
+
+  @override
+  String get careMoveNextDates => 'Next dates';
+
+  @override
+  String get careMoveNoDates => 'No upcoming dates';
+
+  @override
+  String careMoveBefore(String dates) {
+    return 'Before: $dates';
+  }
+
+  @override
+  String careMoveEstimated(String date, String doneDate) {
+    return '$date (Estimated, if done on $doneDate)';
+  }
+
+  @override
+  String get careMoveClosesNow =>
+      'This closes the care now. There will be no upcoming dates, and it cannot be reopened.';
+
+  @override
+  String get careMovePreviewLoading => 'Loading the next dates';
+
+  @override
+  String get careMovePreviewFailed =>
+      'Couldn\'t load the next dates. Nothing was saved.';
+
+  @override
+  String get careMoveInvalidThisDate =>
+      'This date can\'t move there. Choose a closer date.';
+
+  @override
+  String get careMoveInvalidDate =>
+      'This date can\'t move there. Choose another date.';
+
+  @override
+  String get careMoveDateTaken =>
+      'This care already has that date. Choose another date.';
+
+  @override
+  String get careMoveChangedReview =>
+      'This care changed while you were editing. Nothing was saved. Check the dates, then save again.';
+
+  @override
+  String get careMoveNoLongerOpen =>
+      'This date was already updated, so it wasn\'t moved.';
+
+  @override
+  String get careMoveUndone => 'Date change undone';
+
+  @override
+  String get careMoveUndoUnavailable =>
+      'This care has changed since, so the date change can\'t be undone.';
 }

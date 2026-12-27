@@ -30,11 +30,15 @@ class CareItemInfoSection extends ConsumerWidget {
     required this.entry,
     required this.muted,
     this.section = CareItemInfoSectionPart.all,
+    this.showNotes = true,
   });
 
   final HealthEntry entry;
   final bool muted;
   final CareItemInfoSectionPart section;
+
+  /// False while Notes are being edited just above.
+  final bool showNotes;
 
   String? _providerLabel(Roster? roster) {
     if (entry.providerTypedName != null &&
@@ -120,7 +124,7 @@ class CareItemInfoSection extends ConsumerWidget {
           ),
         );
       }
-      if (entry.notes.trim().isNotEmpty) {
+      if (showNotes && entry.notes.trim().isNotEmpty) {
         children.add(
           CareItemDetailRow(
             label: l.notes,

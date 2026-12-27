@@ -21,12 +21,14 @@ class HealthEntryRemindField extends StatelessWidget {
         labelText: l.remindBefore,
         prefixIcon: const Icon(Icons.notifications_active, size: 20),
         border: InputBorder.none,
+        enabledBorder: InputBorder.none,
         contentPadding: EdgeInsets.zero,
       ),
       child: Padding(
         padding: const EdgeInsets.only(top: 8),
         child: Wrap(
           spacing: 8,
+          runSpacing: 8,
           children: [
             _buildChip(context, value: 0, label: l.remindChipNone),
             _buildChip(context, value: 1, label: l.remindChipOneDay),

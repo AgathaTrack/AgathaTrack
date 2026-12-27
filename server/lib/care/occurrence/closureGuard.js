@@ -16,15 +16,38 @@ import { CareCommandError } from './careCommandError.js';
 import { LOGGING_EVENT_TYPES } from './commandAccess.js';
 
 /**
- * What a request proposes, without the confirmation itself.
+ * What a request proposes, without the confirmation or the preconditions, so a
+ * preview and the save it leads to propose the same thing.
  *
  * @param {import('express').Request|null} req
  * @returns {{ proposal: unknown, confirmation: string|null }}
  */
 export function closureRequest(req) {
   const { closure_confirmation: confirmation = null, ...body } = req?.body || {};
+  for (const precondition of ['version', 'preview_token']) delete body[precondition];
   const route = [req?.method ?? null, String(req?.originalUrl ?? '').split('?')[0]];
   return { proposal: [route, body], confirmation };
+}
+
+/**
+ * What a preview says about closing: nothing is refused, because nothing is saved.
+ *
+ * @returns {Promise<{ closesCare: boolean, canClose: boolean, confirmation: string|null }>}
+ */
+export async function closureImpact({ db, before, after, userId, version, request }) {
+  if (isItemClosed(before) || !isItemClosed(after)) {
+    return { closesCare: false, canClose: false, confirmation: null };
+  }
+  const canClose = Boolean(userId) && await userOwnsPet(db, before.pet_id, userId);
+  return {
+    closesCare: true,
+    canClose,
+    confirmation: canClose ? closureConfirmation(version, request) : null,
+  };
+}
+
+function closureConfirmation(version, request) {
+  return digest(['closes_care', version, request.proposal]);
 }
 
 /**
@@ -62,7 +85,7 @@ export async function assertMayCloseCare({
       { closes_care: true },
     );
   }
-  const expected = digest(['closes_care', version, request.proposal]);
+  const expected = closureConfirmation(version, request);
   if (request.confirmation !== expected) {
     throw new CareCommandError(
       409,

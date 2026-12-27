@@ -4,11 +4,13 @@
  * reverse the whole command (D-CSM-029).
  */
 
-import { assertCurrentVersion, careItemVersion } from '../item/version.js';
-import { assertMayCloseCare, closureRequest } from './closureGuard.js';
+import { assertCurrentVersion, careItemVersion, digest } from '../item/version.js';
+import { CareCommandError } from './careCommandError.js';
+import { assertMayCloseCare, closureImpact, closureRequest } from './closureGuard.js';
 import { insertCareScheduleEvent } from '../schedule/scheduleEventLedger.js';
 import { entrySnapshot, reloadEntry } from './entryRepository.js';
 import { listOpenRows } from './occurrenceRepository.js';
+import { projectNextDates } from './projectDates.js';
 import { syncOpenOccurrences } from './syncOpenOccurrences.js';
 
 function rowSnapshot(row) {
@@ -81,6 +83,11 @@ export class CommandTrace {
   }
 }
 
+/** What the person saw in a preview, so the save can check it still holds. */
+function previewToken({ dates, warnings, closesCare }) {
+  return digest(['preview', dates, warnings ?? [], closesCare]);
+}
+
 /**
  * @typedef {object} CommandEvent
  * @property {string} type ledger event type
@@ -101,11 +108,15 @@ export class CommandTrace {
  * @param {string|null} params.userId
  * @param {{ proposal: unknown, confirmation: string|null }} [params.closure] what the request proposes (closureGuard.js)
  * @param {string|null} [params.expectedVersion] refuse when the item is newer than this
+ * @param {string|null} [params.expectedPreview] refuse when the effect differs from this preview
+ * @param {{ occurrenceId?: string|null }|null} [params.preview] describe the effect instead of
+ *   saving it. The caller must roll back (previewCommand.js).
  * @param {(ctx: { db: any, entry: object, initialDates: { next_due_date: unknown, start_date: unknown }, asOf: object, userId: string|null, trace: CommandTrace, openRows: object[] }) => Promise<{ event: CommandEvent|null, result?: T }>} fn
  * @returns {Promise<T & { entry: object, openOccurrences: object[], undoToken: string|null }>}
  */
 export async function executeCareCommand({
   db, entry, asOf, userId, closure = closureRequest(null), expectedVersion = null,
+  expectedPreview = null, preview = null,
 }, fn) {
   const initialDates = rowSnapshot({
     next_due_date: entry.next_due_date,
@@ -117,6 +128,7 @@ export async function executeCareCommand({
   const openRows = await listOpenRows(db, fresh.id);
   const version = careItemVersion(fresh, openRows);
   if (expectedVersion != null) assertCurrentVersion(expectedVersion, version);
+  const previousDates = preview ? await projectNextDates(db, fresh, asOf, preview) : null;
   const { event, result = {}, closesCare = false } = await fn({
     db, entry: fresh, initialDates, asOf, userId, trace, openRows,
   });
@@ -128,9 +140,33 @@ export async function executeCareCommand({
   // The sync may finish the item (one-off done, end date reached); undo restores it.
   if ((synced.entry?.status || 'active') !== (fresh.status || 'active')) trace.markEntryChanged();
 
+  if (preview) {
+    const impact = await closureImpact({
+      db, before: fresh, after: synced.entry, userId, version, request: closure,
+    });
+    const dates = await projectNextDates(db, synced.entry, asOf);
+    return {
+      version,
+      previousDates,
+      dates,
+      warnings: result.warnings ?? [],
+      ...impact,
+      token: previewToken({ dates, warnings: result.warnings, closesCare: impact.closesCare }),
+    };
+  }
+
   const closedByChange = await assertMayCloseCare({
     db, before: fresh, after: synced.entry, event, closesCare, userId, version, request: closure,
   });
+  if (expectedPreview !== null && expectedPreview !== previewToken({
+    dates: await projectNextDates(db, synced.entry, asOf), warnings: result.warnings, closesCare: closedByChange,
+  })) {
+    throw new CareCommandError(
+      409,
+      'preview_changed',
+      'The dates changed while you were editing. Review the change again. Nothing has been saved.',
+    );
+  }
 
   let undoToken = null;
   if (event) {

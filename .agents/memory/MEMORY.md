@@ -65,6 +65,7 @@ Institutional knowledge for cloud agents. Domain workflows live in **Skills** (`
 - [Localization & enum .label](localization-enum-labels.md) — "fully localize" must also map enum `.label` getters (dropdowns/displays) to ARB keys, not just inline literals.
 - Replit operating rules now live in `replit.md` (Replit mechanics) + `AGENTS.md` (shared rules).
 - [Flutter pub cache Matrix4 quirk](flutter-pubcache-matrix4.md) — `flutter test` failing inside the SDK's painting lib (Matrix4/Vector4 undefined) = stale cache; run `flutter pub get` first.
+- [Accessibility nodes stale under a closing dialog](flutter-semantics-under-closing-dialog.md) — buttons on screen but missing from semantics after a picker closes; await the route's `completed` before resizing.
 - [Replit Flutter preview compatibility](replit-flutter-preview-compatibility.md) — preview toolchain can lag the app’s Dart requirement; never treat an older CI bundle as current-source visual verification.
 - [Cloud container bootstrap](cloud-container-bootstrap.md) — one-pass prerequisite check; `bootstrap-db.sh` for an empty DB; no destructive step inside a long run; report checks the container cannot run.
 - [Replit test runtime](replit-test-runtime.md) — keep disposable PostgreSQL alive across shell calls; supply Nix libraries to the matching Playwright browser.

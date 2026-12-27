@@ -10,6 +10,7 @@ export 'application/care_completion_service.dart'
         CareCommandSource,
         CareCompletionRequest,
         CareCompletionService;
+export 'application/care_item_edit_service.dart';
 export 'application/care_item_providers.dart';
 export 'application/care_items_controller.dart';
 export 'application/care_stack_feedback.dart';
@@ -18,10 +19,12 @@ export 'data/care_item_wire.dart' show careItemScheduleFromJson;
 export 'domain/care_agenda.dart';
 export 'domain/care_attention_units.dart';
 export 'domain/care_list_ordering.dart';
+export 'domain/care_item_fields.dart';
 export 'domain/care_item_permissions.dart';
 export 'domain/care_item_schedule.dart';
 export 'domain/care_occurrence.dart';
 export 'domain/completion_requirements.dart';
+export 'domain/date_move_preview.dart';
 export 'domain/done_decision.dart';
 export 'domain/leading_occurrence.dart';
 export 'domain/next_open_occurrence.dart';
@@ -33,6 +36,7 @@ export 'domain/weigh_in_skip_reason.dart';
 export 'domain/stack_rule.dart';
 export 'presentation/care_completion_flow.dart';
 export 'presentation/care_planned_vet_prompt_hook.dart';
+export 'presentation/sheets/care_sheet_notice.dart';
 export 'presentation/sheets/closes_care_dialog.dart';
 export 'presentation/sheets/completion_date_sheet.dart';
 export 'presentation/sheets/early_completion_dialog.dart';

@@ -19,7 +19,7 @@ String _occurrenceWhenForSemantics(
   return parts.join(', ');
 }
 
-/// Mark done + Skip (+ optional Change date) shared by Needs attention modules.
+/// Mark done + Skip shared by Needs attention modules.
 class CareItemOccurrenceTrailingControls extends ConsumerWidget {
   const CareItemOccurrenceTrailingControls({
     super.key,
@@ -29,8 +29,6 @@ class CareItemOccurrenceTrailingControls extends ConsumerWidget {
     required this.muted,
     required this.onChanged,
     required this.onSkip,
-    this.healthOccurrence,
-    this.showChangeDate = false,
   });
 
   final HealthEntry entry;
@@ -39,8 +37,6 @@ class CareItemOccurrenceTrailingControls extends ConsumerWidget {
   final bool muted;
   final Future<void> Function() onChanged;
   final Future<void> Function() onSkip;
-  final HealthOccurrence? healthOccurrence;
-  final bool showChangeDate;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -74,19 +70,6 @@ class CareItemOccurrenceTrailingControls extends ConsumerWidget {
           semanticsIdentifier: 'care_item_occurrence_skip_${occurrence.id}',
           onPressed: muted ? null : () => onSkip(),
         ),
-        if (showChangeDate && healthOccurrence != null)
-          OutlinedButton(
-            key: Key('care_item_occurrence_reschedule_${occurrence.id}'),
-            onPressed: muted
-                ? null
-                : () => PetEventOccurrenceActions.changeDate(
-                    context,
-                    ref,
-                    entry,
-                    healthOccurrence!,
-                  ),
-            child: Text(l.rescheduleActionLabel),
-          ),
       ],
     );
   }

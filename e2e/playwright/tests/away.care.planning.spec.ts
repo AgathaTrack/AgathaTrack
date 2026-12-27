@@ -159,8 +159,7 @@ test.describe('Away care planning display', () => {
     const careItem = new CareItemPage(page);
     await careItem.open(pet.id, entry.id);
     await careItem.openRescheduleSheet();
-    await careItem.pickRescheduleDateInSheet(5);
-    await careItem.confirmReschedule();
+    await careItem.moveOpenDateTo(5);
     await careItem.goBack();
     await away.openPlan(absence.id, pet.id);
     await away.expectPreAbsenceOverdueActionHidden(pet.id);
