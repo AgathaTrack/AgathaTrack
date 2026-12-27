@@ -35,63 +35,70 @@ class CareCompactPetPicker extends StatelessWidget {
         (selectedIds.isEmpty ? l.allPets : l.petCount(selectedIds.length));
     const shape = StadiumBorder();
 
-    return Material(
-      color: AppColorTokens.compactCarePetSelector,
-      shape: shape,
-      clipBehavior: Clip.antiAlias,
-      child: PopupMenuButton<String>(
-        key: const Key('care_compact_pet_picker'),
-        tooltip: l.careCompactPetsShownInList,
-        position: PopupMenuPosition.under,
-        borderRadius: const BorderRadius.all(Radius.circular(24)),
-        onSelected: (id) {
-          if (id == _allPets) {
-            onClear();
-          } else {
-            onTogglePet(id);
-          }
-        },
-        itemBuilder: (context) => [
-          CheckedPopupMenuItem(
-            key: const Key('care_compact_pet_picker_all'),
-            value: _allPets,
-            checked: selectedIds.isEmpty,
-            child: Text(l.allPets),
-          ),
-          for (final option in pets)
+    // Own node: without the boundary the menu's tap and label merge into the
+    // surrounding selector container.
+    return Semantics(
+      container: true,
+      button: true,
+      identifier: 'care_compact_pet_picker',
+      child: Material(
+        color: AppColorTokens.compactCarePetSelector,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: PopupMenuButton<String>(
+          key: const Key('care_compact_pet_picker'),
+          tooltip: l.careCompactPetsShownInList,
+          position: PopupMenuPosition.under,
+          borderRadius: const BorderRadius.all(Radius.circular(24)),
+          onSelected: (id) {
+            if (id == _allPets) {
+              onClear();
+            } else {
+              onTogglePet(id);
+            }
+          },
+          itemBuilder: (context) => [
             CheckedPopupMenuItem(
-              key: Key('care_compact_pet_picker_${option.id}'),
-              value: option.id,
-              checked: selectedIds.contains(option.id),
-              child: Text(option.name),
+              key: const Key('care_compact_pet_picker_all'),
+              value: _allPets,
+              checked: selectedIds.isEmpty,
+              child: Text(l.allPets),
             ),
-        ],
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-          child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 10, 4),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ExcludeSemantics(child: _PickerAvatar(pet: pet)),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: AppColorTokens.inverse,
+            for (final option in pets)
+              CheckedPopupMenuItem(
+                key: Key('care_compact_pet_picker_${option.id}'),
+                value: option.id,
+                checked: selectedIds.contains(option.id),
+                child: Text(option.name),
+              ),
+          ],
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 10, 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ExcludeSemantics(child: _PickerAvatar(pet: pet)),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: AppColorTokens.inverse,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                const Icon(
-                  Icons.keyboard_arrow_down,
-                  size: 20,
-                  color: AppColorTokens.inverse,
-                ),
-              ],
+                  const SizedBox(width: 8),
+                  const Icon(
+                    Icons.keyboard_arrow_down,
+                    size: 20,
+                    color: AppColorTokens.inverse,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

@@ -63,9 +63,10 @@ export class CareFirstCompactPage {
     const selector = this.page
       .locator('[flt-semantics-identifier="care_compact_selector"]')
       .or(this.page.locator('[key="care_compact_selector"]'));
-    const inSelector = selector.getByRole('button', {
-      name: new RegExp(name, 'i'),
-    });
+    // Pet cards only: the picker pill is also a button named after the selected pet.
+    const inSelector = selector
+      .locator('[flt-semantics-identifier="unified_pet_tile"]')
+      .and(this.page.getByRole('button', { name: new RegExp(name, 'i') }));
     const target =
       (await inSelector.count()) > 0
         ? inSelector.first()
