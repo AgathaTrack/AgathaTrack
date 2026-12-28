@@ -222,8 +222,10 @@ Before the claim, run the [second review procedure](../babysit/SKILL.md#second-r
 **Merge coordination** (mandatory — see autonomous-pr-policy §Merge coordination):
 
 ```bash
-./scripts/babysit_merge_preflight.sh --pr <url> --claim
+./scripts/babysit_merge_preflight.sh --pr <url> --claim --driver babysit-plus
 ```
+
+`--driver` says this skill runs the merge, so the pipeline delivery guard is skipped (GITHUB-ISSUE-WORKFLOW-D-013). `/babysit-uat` passes `--driver babysit-uat`. Pass it on every preflight call that evaluates a merge (`--claim`, `--recheck`) and on `universal_babysit.sh --merge`. Engine-launched runs still go through the guard. `/ship-issue` and `/delivery-issue` orchestrators, and plain `/babysit`, never pass it.
 
 | Exit | Action |
 |------|--------|

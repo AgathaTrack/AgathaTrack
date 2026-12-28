@@ -55,6 +55,8 @@ import {
 } from './lib/babysit_rest_snapshot_lib.js';
 import {
   mapGuardExitToMergeBlock,
+  MERGE_DRIVERS,
+  driverSkipsDeliveryGuard,
   primaryRefsIssue,
   runPipelineDeliveryGuardSync,
 } from './lib/babysit_pipeline_delivery_guard_lib.js';
@@ -95,6 +97,7 @@ Options:
   --recheck         Merge-time recheck (Actions): PR state, revision, lease ownership, mergeability
   --expect-sha <s>  With --recheck: the head revision the validation ran on
   --ci-state        Required-CI state of the PR head (Actions)
+  --driver <skill>  babysit-plus or babysit-uat runs this merge: skip the pipeline delivery guard
   --json            Emit machine-readable JSON
   -h, --help        Show this help
 
@@ -210,6 +213,7 @@ function parseArgs() {
     recheck: false,
     ciState: false,
     expectSha: null,
+    driver: null,
   };
   const argv = process.argv.slice(2);
   for (let i = 0; i < argv.length; i++) {
@@ -222,6 +226,10 @@ function parseArgs() {
       case '--expect-sha':
         opts.expectSha = argv[++i];
         if (!opts.expectSha) usageError('--expect-sha requires a value');
+        break;
+      case '--driver':
+        opts.driver = argv[++i];
+        if (!MERGE_DRIVERS.includes(opts.driver)) usageError(`--driver must be one of: ${MERGE_DRIVERS.join(', ')}`);
         break;
       case '--json':
         opts.json = true;
@@ -364,10 +372,13 @@ function prDeliveryTitleMergeBlock(pr) {
   };
 }
 
-function pipelineDeliveryMergeBlock(pr, { waitLaunch = true } = {}) {
+function pipelineDeliveryMergeBlock(pr, { waitLaunch = true, driver = null } = {}) {
   const titleBlock = prDeliveryTitleMergeBlock(pr);
   if (titleBlock) {
     return titleBlock;
+  }
+  if (driverSkipsDeliveryGuard(driver)) {
+    return null;
   }
   const issueNumber = primaryRefsIssue(pr);
   if (issueNumber == null) {
@@ -385,7 +396,7 @@ function pipelineDeliveryMergeBlock(pr, { waitLaunch = true } = {}) {
   return mapGuardExitToMergeBlock(run.status, run.stdout);
 }
 
-function evaluateFor(state, force) {
+function evaluateFor(state, force, driver) {
   const input = {
     prNumber: state.pr.number,
     headRefName: state.pr.headRefName,
@@ -405,7 +416,7 @@ function evaluateFor(state, force) {
   const behind = evaluateBehindBase({ ...input, behindBase });
   const evaluation = behind || { allowed: true, exitCode: 0, reason: 'clear', action: 'merge' };
   if (evaluation.allowed) {
-    const deliveryBlock = pipelineDeliveryMergeBlock(state.pr);
+    const deliveryBlock = pipelineDeliveryMergeBlock(state.pr, { driver });
     if (deliveryBlock) {
       return { evaluation: deliveryBlock, behindBase };
     }
@@ -416,7 +427,7 @@ function evaluateFor(state, force) {
   };
 }
 
-function loadContext(prRef) {
+function loadContext(prRef, driver) {
   const pr = fetchPullSnapshot({
     api: restApi,
     repoPath: REPO_PATH,
@@ -458,7 +469,7 @@ function loadContext(prRef) {
     leaseStale,
     leaseOnPr: (pr.labels || []).some((label) => label.name === MERGE_LEASE_LABEL),
   };
-  const { evaluation, behindBase } = evaluateFor(state, false);
+  const { evaluation, behindBase } = evaluateFor(state, false, driver);
   return { ...state, evaluation, behindBase };
 }
 
@@ -545,10 +556,10 @@ function bestEffortRemoveLease(prNumber) {
 }
 
 function runClaim(opts) {
-  const ctx = loadContext(opts.pr);
+  const ctx = loadContext(opts.pr, opts.driver);
   let { evaluation } = ctx;
   if (opts.force && !evaluation.allowed) {
-    const forced = evaluateFor(ctx, true);
+    const forced = evaluateFor(ctx, true, opts.driver);
     evaluation = forced.evaluation;
   }
 
@@ -661,7 +672,7 @@ function runRecheck(opts) {
     number: prNumber,
     fields: RECHECK_FIELDS,
   });
-  const deliveryBlock = pipelineDeliveryMergeBlock(pr, { waitLaunch: false });
+  const deliveryBlock = pipelineDeliveryMergeBlock(pr, { waitLaunch: false, driver: opts.driver });
   if (deliveryBlock) {
     const payload = {
       command: 'recheck',
@@ -734,7 +745,7 @@ function runCiState(opts) {
 }
 
 function runCheck(opts) {
-  const ctx = loadContext(opts.pr);
+  const ctx = loadContext(opts.pr, opts.driver);
   const { evaluation } = ctx;
   const payload = {
     command: 'check',
