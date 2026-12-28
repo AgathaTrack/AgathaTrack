@@ -84,6 +84,6 @@ Institutional knowledge for cloud agents. Domain workflows live in **Skills** (`
 - **Execute-plan integration PR branch names** — PRs **into** `cursor/<plan>-integration-*` must be `cursor/<plan>-p<n>`, `main` (sync), or `cursor/<plan>-sync-<n>` (sync-resolve). Any other head (e.g. `cursor/unblock-pr-*`) is scope `unsupported` (#2029). To merge `main` plus an in-plan file fix while release is open, use **sync-resolve** (`#2084` skips files identical to `main`); do not open ad-hoc integration PRs.
 - Domain map: `docs/architecture/index.md`
 - Efficiency plan: `docs/agent-efficiency/plans/agent-efficiency-plan.md`
-- Pre-push: `./scripts/pre-push-changed.sh` (iteration) · `./scripts/pre-push.sh` (merge)
+- Pre-push: `./scripts/pre-push-changed.sh` (iteration) · `./scripts/pre-push.sh` (optional full run) · merge gate is CI on the PR head
 - PR hygiene: pre-PR self-review + Copilot review (Bugbot retired) — `docs/agent-efficiency/pr-review-cost-efficiency.md`
 - PR reviews: fix valid Copilot/human feedback **in the same PR** before merge — no follow-up debt for locator/assertion hardening.

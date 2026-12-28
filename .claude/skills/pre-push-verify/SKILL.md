@@ -1,6 +1,6 @@
 ---
 name: pre-push-verify
-description: Run the correct pre-push verification before git push — changed-files subset during iteration, full suite before merge to main. Use when ready to push, before creating PR, or when CI failed locally.
+description: Run the correct pre-push verification before git push — changed-files subset during iteration, full-suite evidence from CI before merge to main for release or tooling PRs. Use when ready to push, before creating PR, or when CI failed locally.
 ---
 
 # Pre-push verify (Claude Code wrapper)

@@ -11,7 +11,7 @@ plan: documentation-migration-514a
 
 **Status:** Planning snapshot (2026-07-27). One brief = one atomic PR = one sprint outcome.  
 **Parent context:** Post–guardian UI rework (`main` after #407/#408).  
-**Merge policy:** Single-agent PRs → `main` when CI green. Run `./scripts/pre-push-changed.sh` during work; `./scripts/pre-push.sh` before merge.
+**Merge policy:** Single-agent PRs → `main` when CI green. Run `./scripts/pre-push-changed.sh` during work; the merge gate is CI on the PR head.
 
 ## Sprint dependency overview
 
@@ -830,7 +830,7 @@ Full-stack
 Before merge to `main`:
 
 1. `git fetch origin main && git rebase origin main`
-2. `./scripts/pre-push-changed.sh` (full `./scripts/pre-push.sh` before final merge PR if batching)
+2. `./scripts/pre-push-changed.sh` (advisory; the merge gate is CI on the PR head)
 3. `flutter analyze` (changed Dart)
 4. `cd server && npx jest --env=node --forceExit` (if `server/` touched)
 5. Update **EN + FR** arb files for user-visible strings

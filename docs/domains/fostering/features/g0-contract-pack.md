@@ -3,7 +3,7 @@ title: Fostering G0 contract pack
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-08-22
+last_updated: 2026-12-27
 tags: [domain, fostering, specs]
 domain: fostering
 feature_id: g0-contract-pack
@@ -530,7 +530,7 @@ Cross-journey read models (§5) should have **Jest contract tests** owned by the
 
 ### 14.4 Pre-push
 
-Journey agents run `./scripts/pre-push-changed.sh` during iteration; full `./scripts/pre-push.sh` before merge PRs to `main`.
+Journey agents run `./scripts/pre-push-changed.sh` during iteration; the merge gate is CI on the PR head (`docs/agent-efficiency/autonomous-pr-policy.md` §Merge gates).
 
 ---
 

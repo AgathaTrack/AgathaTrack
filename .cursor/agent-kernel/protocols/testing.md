@@ -48,9 +48,11 @@
 
 ```bash
 ./scripts/pre-push-changed.sh
-# before merge (any PR): changed-files gate on the head SHA, plus applicable CI green
-# release or tooling PRs only (with ci-full on the head SHA):
+# optional, before pushing a release or tooling PR:
 ./scripts/pre-push.sh
 ```
+
+Both are advisory. The merge gate is CI green on the PR head with `ci-gate / CI passed`; integration or release PRs and merge-gate or
+verification tooling changes also need `ci-full` (`docs/agent-efficiency/autonomous-pr-policy.md` §Merge gates).
 
 E2E remedial: `./scripts/pre-push-changed.sh --e2e-shards <n>`.

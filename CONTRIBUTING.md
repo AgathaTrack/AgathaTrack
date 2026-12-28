@@ -43,7 +43,7 @@ If you are unsure whether `main` moved while you worked, run the fetch + rebase 
 ./scripts/pre-push-changed.sh
 ```
 
-Run `./scripts/pre-push-changed.sh` before every push (it runs a subset based on changed files). Before merging an integration or release PR, or a change to merge-gate tooling, also apply `ci-full` and run the full `./scripts/pre-push.sh` in the foreground (`docs/agent-efficiency/autonomous-pr-policy.md` §Merge gates). See `/pre-push-verify` skill and `docs/agent-efficiency/plans/agent-efficiency-plan.md`.
+Run `./scripts/pre-push-changed.sh` before every push (it runs a subset based on changed files). The merge gate is CI green on the PR head; an integration or release PR, or a change to merge-gate tooling, also needs `ci-full` (`docs/agent-efficiency/autonomous-pr-policy.md` §Merge gates). Running the full `./scripts/pre-push.sh` in the foreground before pushing such a PR is recommended, not required. See `/pre-push-verify` skill and `docs/agent-efficiency/plans/agent-efficiency-plan.md`.
 
 Governance gates in `pre-push.sh` include `scripts/check_care_item_boundary.sh`, which keeps the `care_item` leaf module (application/domain/data and shared completion UI) from importing other Flutter features — see care-next-occurrence plan EX-10.
 
