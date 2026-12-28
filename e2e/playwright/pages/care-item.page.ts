@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 
 import {
@@ -169,16 +169,25 @@ export class CareItemPage {
 
   /** Edits Name and Notes inside the Details card (CARE-ITEM-R-034). */
   async editDetails(values: { name: string; notes: string }): Promise<void> {
-    await refreshFlutterAccessibility(this.page);
-    await semanticsKey(this.page, 'care_edit_details').click();
-    const editor = semanticsKey(this.page, 'care_details_editor');
-    const fields = editor.locator('input, textarea');
-    await expect(fields).toHaveCount(2, { timeout: 15_000 });
-    await fields.nth(0).fill(values.name);
+    const fields = await this.startRenaming(values.name);
     await fields.nth(1).fill(values.notes);
-    await semanticsKey(this.page, 'care_details_save').click();
+    await this.submitDetails();
     await expect(this.page.getByText('Details saved').first()).toBeVisible({ timeout: 15_000 });
     await refreshFlutterAccessibility(this.page);
+  }
+
+  /** Opens the Details editor and types a new name, without saving. */
+  async startRenaming(name: string): Promise<Locator> {
+    await refreshFlutterAccessibility(this.page);
+    await semanticsKey(this.page, 'care_edit_details').click();
+    const fields = semanticsKey(this.page, 'care_details_editor').locator('input, textarea');
+    await expect(fields).toHaveCount(2, { timeout: 15_000 });
+    await fields.nth(0).fill(name);
+    return fields;
+  }
+
+  async submitDetails(): Promise<void> {
+    await semanticsKey(this.page, 'care_details_save').click();
   }
 
   /** Picks a new cadence in Edit schedule and waits for its dates (CARE-SCHEDULE-MANAGEMENT-R-018). */

@@ -152,6 +152,25 @@ void main() {
     expect(reloads.count, 1);
   });
 
+  testWidgets('screen readers reach Save when the dates arrive as the menu '
+      'closes and the dialog grows', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pump(tester);
+    useWindow(tester, const Size(1280, 900));
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'care_edit_schedule');
+    await tester.tap(find.text('Week').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Day').last);
+    for (var frame = 0; frame < 60; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(find.byKey(const Key('care_dates_preview')), findsOneWidget);
+    expect(find.semantics.byLabel('Save'), findsOne);
+    expect(find.semantics.byLabel('Cancel'), findsOne);
+    semantics.dispose();
+  });
+
   testWidgets('an answer about an earlier draft is ignored', (tester) async {
     final slow = Completer<http.Response>();
     preview = (request) {

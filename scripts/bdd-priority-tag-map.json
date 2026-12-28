@@ -492,6 +492,7 @@
   },
   "care_detail_editing.feature": {
     "Editing the name and notes in the Details card": "P1",
+    "Signing in again after the session ends during an edit": "P1",
     "Moving this and following dates after checking the preview": "P1",
     "Changing how often care repeats after checking its dates": "P1",
     "Deleting care from the Care details menu": "P1"
