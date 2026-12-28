@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 
 import { GuardianDashboardPage } from './guardian-dashboard.page';
@@ -21,6 +21,31 @@ export class CareFirstCompactPage {
   constructor(private readonly page: Page) {
     this.shell = new GuardianDashboardPage(page);
     this.health = new HealthDashboardPage(page);
+  }
+
+  private compactSelector(): Locator {
+    return this.page
+      .locator('[flt-semantics-identifier="care_compact_selector"]')
+      .or(this.page.locator('[key="care_compact_selector"]'));
+  }
+
+  private railHost(): Locator {
+    return this.page
+      .locator('[key="care_compact_selector_slot"]')
+      .or(this.compactSelector());
+  }
+
+  private railPetScopeTiles(): Locator {
+    return this.railHost().getByRole('button', { name: /,.+/ });
+  }
+
+  private petRailNamePrefix(name: string): RegExp {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`^${escaped},`, 'i');
+  }
+
+  private async railPetTileSelected(tile: Locator): Promise<boolean> {
+    return (await tile.getAttribute('aria-selected')) === 'true';
   }
 
   async expectCareRootLoaded(): Promise<void> {
@@ -61,41 +86,29 @@ export class CareFirstCompactPage {
   /** Leaves only the named pet in scope (D-CIE-072 all-selected default). */
   async selectPetByName(name: string): Promise<void> {
     await refreshFlutterAccessibility(this.page);
-    const selector = this.page
-      .locator('[flt-semantics-identifier="care_compact_selector"]')
-      .or(this.page.locator('[key="care_compact_selector"]'));
-    const tiles = selector.locator('[flt-semantics-identifier="unified_pet_tile"]');
-    const pattern = new RegExp(name, 'i');
+    await expect(this.page.getByRole('button', { name: this.petRailNamePrefix(name) }).first())
+      .toBeVisible();
+    const tiles = this.railPetScopeTiles();
     const total = await tiles.count();
     expect(total).toBeGreaterThan(0);
-    for (let pass = 0; pass < total + 2; pass += 1) {
-      await refreshFlutterAccessibility(this.page);
-      let targetSelected = false;
-      let otherSelected = false;
-      let targetFound = false;
-      for (let i = 0; i < total; i += 1) {
-        const tile = tiles.nth(i);
-        const label = (await tile.getAttribute('aria-label')) ?? '';
-        const selected = (await tile.getAttribute('aria-selected')) === 'true';
-        const isTarget = pattern.test(label);
-        if (isTarget) {
-          targetFound = true;
-          if (selected) targetSelected = true;
-          else await tile.click();
-        } else if (selected) {
-          otherSelected = true;
-          await tile.click();
-        }
-      }
-      if (!targetFound) {
-        throw new Error(`No compact Care rail tile matches pet ${name}`);
-      }
-      if (targetSelected && !otherSelected) {
+    const targetLower = name.toLowerCase();
+    for (let i = 0; i < total; i += 1) {
+      const tile = tiles.nth(i);
+      const petName = await tile.evaluate((el) => {
+        const label = el.getAttribute('aria-label');
+        if (label) return label.split(',')[0]?.trim() ?? '';
+        const text = (el.textContent ?? '').trim();
+        return text.split('\n')[0]?.split(',')[0]?.trim() ?? text.split(',')[0]?.trim() ?? '';
+      });
+      if (petName.toLowerCase() !== targetLower) {
+        await tile.click();
         await refreshFlutterAccessibility(this.page);
-        return;
       }
     }
-    throw new Error(`Could not scope compact Care to pet ${name}`);
+    await expect(
+      this.page.locator('[flt-semantics-identifier="care_compact_view_profile"]'),
+    ).toBeVisible({ timeout: 15_000 });
+    await refreshFlutterAccessibility(this.page);
   }
 
   /** `?pet=` on `/pc/events` — sorted ID list; empty means implicit household. */
@@ -119,13 +132,13 @@ export class CareFirstCompactPage {
   async expectRailSelectedPetCount(count: number): Promise<void> {
     await expect(async () => {
       await refreshFlutterAccessibility(this.page);
-      const selector = this.page
-        .locator('[flt-semantics-identifier="care_compact_selector"]')
-        .or(this.page.locator('[key="care_compact_selector"]'));
-      const selected = selector.locator(
-        '[flt-semantics-identifier="unified_pet_tile"][aria-selected="true"]',
-      );
-      await expect(selected).toHaveCount(count);
+      const tiles = this.railPetScopeTiles();
+      const total = await tiles.count();
+      let selectedCount = 0;
+      for (let i = 0; i < total; i += 1) {
+        if (await this.railPetTileSelected(tiles.nth(i))) selectedCount += 1;
+      }
+      expect(selectedCount).toBe(count);
     }).toPass({ timeout: 15_000 });
   }
 
@@ -154,24 +167,19 @@ export class CareFirstCompactPage {
       await refreshFlutterAccessibility(this.page);
       return;
     }
-    const selector = this.page
-      .locator('[flt-semantics-identifier="care_compact_selector"]')
-      .or(this.page.locator('[key="care_compact_selector"]'));
-    const tiles = selector.locator('[flt-semantics-identifier="unified_pet_tile"]');
+    const tiles = this.railPetScopeTiles();
     const total = await tiles.count();
     if (total === 0) return;
     for (let guard = 0; guard < total * 2 + 2; guard += 1) {
       await refreshFlutterAccessibility(this.page);
       let selectedCount = 0;
       for (let i = 0; i < total; i += 1) {
-        if ((await tiles.nth(i).getAttribute('aria-selected')) === 'true') {
-          selectedCount += 1;
-        }
+        if (await this.railPetTileSelected(tiles.nth(i))) selectedCount += 1;
       }
       if (selectedCount >= total) return;
       for (let i = 0; i < total; i += 1) {
         const tile = tiles.nth(i);
-        if ((await tile.getAttribute('aria-selected')) !== 'true') {
+        if (!(await this.railPetTileSelected(tile))) {
           await tile.click();
           break;
         }
