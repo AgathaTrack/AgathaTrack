@@ -58,21 +58,44 @@ export class CareFirstCompactPage {
     ).toHaveCount(0);
   }
 
+  /** Leaves only the named pet in scope (D-CIE-072 all-selected default). */
   async selectPetByName(name: string): Promise<void> {
     await refreshFlutterAccessibility(this.page);
     const selector = this.page
       .locator('[flt-semantics-identifier="care_compact_selector"]')
       .or(this.page.locator('[key="care_compact_selector"]'));
-    // Pet cards only: the picker pill is also a button named after the selected pet.
-    const inSelector = selector
-      .locator('[flt-semantics-identifier="unified_pet_tile"]')
-      .and(this.page.getByRole('button', { name: new RegExp(name, 'i') }));
-    const target =
-      (await inSelector.count()) > 0
-        ? inSelector.first()
-        : this.page.getByRole('button', { name: new RegExp(name, 'i') }).first();
-    await target.click({ timeout: 15_000 });
-    await refreshFlutterAccessibility(this.page);
+    const tiles = selector.locator('[flt-semantics-identifier="unified_pet_tile"]');
+    const pattern = new RegExp(name, 'i');
+    const total = await tiles.count();
+    expect(total).toBeGreaterThan(0);
+    for (let pass = 0; pass < total + 2; pass += 1) {
+      await refreshFlutterAccessibility(this.page);
+      let targetSelected = false;
+      let otherSelected = false;
+      let targetFound = false;
+      for (let i = 0; i < total; i += 1) {
+        const tile = tiles.nth(i);
+        const label = (await tile.getAttribute('aria-label')) ?? '';
+        const selected = (await tile.getAttribute('aria-selected')) === 'true';
+        const isTarget = pattern.test(label);
+        if (isTarget) {
+          targetFound = true;
+          if (selected) targetSelected = true;
+          else await tile.click();
+        } else if (selected) {
+          otherSelected = true;
+          await tile.click();
+        }
+      }
+      if (!targetFound) {
+        throw new Error(`No compact Care rail tile matches pet ${name}`);
+      }
+      if (targetSelected && !otherSelected) {
+        await refreshFlutterAccessibility(this.page);
+        return;
+      }
+    }
+    throw new Error(`Could not scope compact Care to pet ${name}`);
   }
 
   /** `?pet=` on `/pc/events` — sorted ID list; empty means implicit household. */
@@ -120,7 +143,7 @@ export class CareFirstCompactPage {
     await refreshFlutterAccessibility(this.page);
   }
 
-  /** Returns to implicit household scope (legacy All chip removed in #3140). */
+  /** Returns to implicit household scope (every rail card selected, D-CIE-072). */
   async tapScopeAll(): Promise<void> {
     await refreshFlutterAccessibility(this.page);
     const legacyAll = this.page
@@ -131,12 +154,28 @@ export class CareFirstCompactPage {
       await refreshFlutterAccessibility(this.page);
       return;
     }
-    const selectedPet = this.page
-      .locator('[flt-semantics-identifier="unified_pet_tile"][aria-current="true"]')
-      .or(this.page.locator('[flt-semantics-identifier="unified_pet_tile"][aria-selected="true"]'));
-    for (let guard = 0; guard < 8 && (await selectedPet.count()) > 0; guard += 1) {
-      await selectedPet.first().click();
+    const selector = this.page
+      .locator('[flt-semantics-identifier="care_compact_selector"]')
+      .or(this.page.locator('[key="care_compact_selector"]'));
+    const tiles = selector.locator('[flt-semantics-identifier="unified_pet_tile"]');
+    const total = await tiles.count();
+    if (total === 0) return;
+    for (let guard = 0; guard < total * 2 + 2; guard += 1) {
       await refreshFlutterAccessibility(this.page);
+      let selectedCount = 0;
+      for (let i = 0; i < total; i += 1) {
+        if ((await tiles.nth(i).getAttribute('aria-selected')) === 'true') {
+          selectedCount += 1;
+        }
+      }
+      if (selectedCount >= total) return;
+      for (let i = 0; i < total; i += 1) {
+        const tile = tiles.nth(i);
+        if ((await tile.getAttribute('aria-selected')) !== 'true') {
+          await tile.click();
+          break;
+        }
+      }
     }
   }
 
