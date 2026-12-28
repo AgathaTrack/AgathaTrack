@@ -7,7 +7,6 @@ import '../../../../../../core/theme/app_color_tokens.dart';
 import '../../../../../../core/widgets/pet_care_dashboard_section_header.dart';
 import '../../../../../../l10n/app_localizations.dart';
 import '../../../../../pet_profile/pet_profile.dart';
-import '../../../../../pet_profile/presentation/widgets/pet_tile_view_profile_button.dart';
 import '../contracts/care_attention_contract.dart';
 import '../contracts/care_attention_providers.dart';
 import '../contracts/care_scope_contract.dart';
