@@ -168,13 +168,44 @@ test('audit alert still opens an issue when the lookup fails', (t) => {
   assert.match(calls, /^issue create /m);
 });
 
-const AUDIT_HEAD = 'headsha';
 /** One history line as the counter reads it: created_at, run id, commit. */
 const auditRun = (id, daysAgo, sha) =>
   `${new Date(Date.now() - daysAgo * 86400e3).toISOString().slice(0, 19)}Z ${id} ${sha}`;
 
-/** Runs the merge counter with a stub gh that answers from the given run history. */
-function runMergeCounter(t, { success = [], failure = [], gates = {}, aheadBy = {}, failOn = '' }) {
+/** A repo whose main has `landings` commits after the tag `audited`; "merge" lands a two-commit PR. */
+function mainHistory(t, landings) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-audit-main-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  // Inside a git hook GIT_DIR points at the real repo; drop it so these commits stay in `dir`.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
+  const git = (...args) => {
+    const identity = ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false'];
+    const result = spawnSync('git', [...identity, ...args], { cwd: dir, env, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  const commit = () => git('commit', '-q', '--allow-empty', '-m', 'c');
+  git('init', '-q', '-b', 'main');
+  commit();
+  const shas = [git('rev-parse', 'HEAD')];
+  for (const landing of landings) {
+    if (landing === 'merge') {
+      git('checkout', '-q', '-b', 'pr');
+      commit();
+      commit();
+      git('checkout', '-q', 'main');
+      git('merge', '-q', '--no-ff', '-m', 'm', 'pr');
+      git('branch', '-q', '-D', 'pr');
+    } else commit();
+    shas.push(git('rev-parse', 'HEAD'));
+  }
+  return { dir, shas, head: shas.at(-1) };
+}
+
+const squashes = (count) => Array(count).fill('squash');
+
+/** Runs the merge counter on `main` with a stub gh that answers from the given run history. */
+function runMergeCounter(t, main, { success = [], failure = [], gates = {}, failOn = '' }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-audit-counter-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const log = path.join(dir, 'calls');
@@ -184,7 +215,6 @@ function runMergeCounter(t, { success = [], failure = [], gates = {}, aheadBy = 
   write('runs-success', success.join('\n'));
   write('runs-failure', failure.join('\n'));
   for (const [id, conclusion] of Object.entries(gates)) write(`gate-${id}`, conclusion);
-  for (const [sha, count] of Object.entries(aheadBy)) write(`ahead-${sha}`, String(count));
   fs.writeFileSync(
     path.join(dir, 'gh'),
     `#!/usr/bin/env bash
@@ -194,18 +224,18 @@ case "$*" in
   *status=success*) cat "${dir}/runs-success" ;;
   *status=failure*) cat "${dir}/runs-failure" ;;
   */jobs*) id="\${2%/jobs*}"; cat "${dir}/gate-\${id##*/}" 2>/dev/null || true ;;
-  */compare/*...${AUDIT_HEAD}*) base="\${2##*/compare/}"; cat "${dir}/ahead-\${base%%...*}" ;;
   *) echo "unexpected gh call: $*" >&2; exit 1 ;;
 esac
 `,
     { mode: 0o755 },
   );
   const result = spawnSync('bash', [path.join(REPO_ROOT, 'scripts/ci/merge-audit-counter.sh')], {
+    cwd: main.dir,
     encoding: 'utf8',
     env: {
       PATH: `${dir}:${process.env.PATH}`,
       GITHUB_REPOSITORY: 'o/r',
-      GITHUB_SHA: AUDIT_HEAD,
+      GITHUB_SHA: main.head,
       GITHUB_OUTPUT: path.join(dir, 'out'),
     },
   });
@@ -220,28 +250,30 @@ esac
 }
 
 test('full audit waits for 12 merges since the last audited commit', (t) => {
-  for (const [ahead, shouldRun, reason] of [
-    [0, 'false', ''],
-    [11, 'false', ''],
-    [12, 'true', 'merge_threshold_12'],
-    [13, 'true', 'merge_threshold_12'],
+  for (const [landings, count, shouldRun, reason] of [
+    [[], '0', 'false', ''],
+    [squashes(11), '11', 'false', ''],
+    [squashes(12), '12', 'true', 'merge_threshold_12'],
+    [squashes(13), '13', 'true', 'merge_threshold_12'],
+    // A PR landed as a merge commit is one merge, however many commits it brings.
+    [[...squashes(8), 'merge', 'merge', 'merge'], '11', 'false', ''],
   ]) {
-    const { status, output, outputs } = runMergeCounter(t, {
-      success: [auditRun(1, 1, 'aaa')],
+    const main = mainHistory(t, landings);
+    const { status, output, outputs } = runMergeCounter(t, main, {
+      success: [auditRun(1, 1, main.shas[0])],
       gates: { 1: 'success' },
-      aheadBy: { aaa: ahead },
     });
     assert.equal(status, 0, output);
-    assert.deepEqual(outputs, { merge_count: String(ahead), should_run: shouldRun, reason });
+    assert.deepEqual(outputs, { merge_count: count, should_run: shouldRun, reason });
     assert.equal(output.includes('::notice::CI full audit skipped'), shouldRun === 'false');
   }
 });
 
 test('runs that skipped the audit do not reset the merge count', (t) => {
-  const { status, output, outputs } = runMergeCounter(t, {
-    success: [auditRun(3, 0.1, 'ccc'), auditRun(2, 0.2, 'bbb'), auditRun(1, 1, 'aaa')],
+  const main = mainHistory(t, squashes(12));
+  const { status, output, outputs } = runMergeCounter(t, main, {
+    success: [auditRun(3, 0.1, main.shas[11]), auditRun(2, 0.2, main.shas[10]), auditRun(1, 1, main.shas[0])],
     gates: { 1: 'success', 2: 'skipped' },
-    aheadBy: { aaa: 12, bbb: 2, ccc: 1 },
   });
   assert.equal(status, 0, output);
   assert.equal(outputs.should_run, 'true');
@@ -249,18 +281,19 @@ test('runs that skipped the audit do not reset the merge count', (t) => {
 });
 
 test('a failed audit counts as the last audit when it is the newest', (t) => {
-  const { status, output, outputs } = runMergeCounter(t, {
-    success: [auditRun(1, 3, 'aaa')],
-    failure: [auditRun(2, 1, 'bbb')],
+  const main = mainHistory(t, squashes(14));
+  const { status, output, outputs } = runMergeCounter(t, main, {
+    success: [auditRun(1, 3, main.shas[0])],
+    failure: [auditRun(2, 1, main.shas[10])],
     gates: { 1: 'success', 2: 'failure' },
-    aheadBy: { aaa: 20, bbb: 4 },
   });
   assert.equal(status, 0, output);
   assert.deepEqual(outputs, { merge_count: '4', should_run: 'false', reason: '' });
 });
 
 test('full audit runs when none ran in the last 7 days', (t) => {
-  const { status, output, outputs, calls } = runMergeCounter(t, { success: [auditRun(3, 1, 'ccc')] });
+  const main = mainHistory(t, squashes(1));
+  const { status, output, outputs, calls } = runMergeCounter(t, main, { success: [auditRun(3, 1, main.shas[0])] });
   assert.equal(status, 0, output);
   assert.deepEqual(outputs, { merge_count: 'unknown', should_run: 'true', reason: 'stale_7d' });
   const since = Date.parse(calls.match(/created=>=(\S+)/)[1]);
@@ -268,14 +301,15 @@ test('full audit runs when none ran in the last 7 days', (t) => {
 });
 
 test('a failed lookup fails the counter instead of deciding', (t) => {
-  for (const failOn of ['status=success', 'status=failure', '/jobs', '/compare/']) {
-    const { status, outputs } = runMergeCounter(t, {
-      success: [auditRun(1, 1, 'aaa')],
-      gates: { 1: 'success' },
-      aheadBy: { aaa: 1 },
-      failOn,
-    });
-    assert.notEqual(status, 0, `${failOn} failure must fail the step`);
+  const main = mainHistory(t, squashes(1));
+  const history = { success: [auditRun(1, 1, main.shas[0])], gates: { 1: 'success' } };
+  const notInHistory = { ...history, success: [auditRun(1, 1, 'f'.repeat(40))] };
+  for (const [label, scenario] of [
+    ...['status=success', 'status=failure', '/jobs'].map((failOn) => [failOn, { ...history, failOn }]),
+    ['audited commit missing from the checkout', notInHistory],
+  ]) {
+    const { status, outputs } = runMergeCounter(t, main, scenario);
+    assert.notEqual(status, 0, `${label} must fail the step`);
     assert.equal(outputs.should_run, undefined);
   }
 });
@@ -286,6 +320,7 @@ test('full audit workflow matches what the merge counter reads', () => {
   const [, gateJob] = script.match(/^GATE_JOB="(.+)"$/m);
   assert.ok(jobSectionById(workflow, 'audit-gate').includes(`name: ${gateJob}\n`));
   assert.match(workflow, /^ {2}actions: (read|write)$/m);
+  assert.match(jobSectionById(workflow, 'decide'), /^ +fetch-depth: 0\b/m);
   // workflow_run jobs cannot save a cache, so state kept there is lost on every run.
   assert.doesNotMatch(workflow, /actions\/cache/);
 });

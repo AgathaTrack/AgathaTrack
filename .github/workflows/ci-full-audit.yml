@@ -30,6 +30,8 @@ jobs:
       flutter_shards: ${{ steps.shards.outputs.list }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # the counter walks main back to the last audited commit
 
       - name: Count merges since the last audit and decide
         id: counter
