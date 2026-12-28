@@ -39,7 +39,7 @@ function occurrenceStatusFor(row, entry, asOf) {
 
 async function lastUndoableEvent(pool, entryId) {
   const result = await pool.query(
-    `SELECT event_type, health_occurrence_id, actor_user_id FROM care_schedule_events
+    `SELECT event_type, health_occurrence_id, actor_user_id, payload FROM care_schedule_events
      WHERE health_entry_id = $1 AND event_type = ANY($2::text[])
        AND undone_at IS NULL AND payload IS NOT NULL
      ORDER BY occurred_at DESC, created_at DESC

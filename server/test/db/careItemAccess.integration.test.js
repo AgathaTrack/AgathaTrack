@@ -320,6 +320,16 @@ describe('what a client is told it may do', () => {
     expect(await seenBy('coParent')).toEqual(yes);
     expect(await seenBy('foster')).toEqual(no);
   });
+
+  it('still offers Undo when the last completion finished the care', async () => {
+    const item = await weekly({ repeat_end_date: '2027-01-06' });
+    expect((await as('careShare').at(DAY1).complete(item.id, item.first)).statusCode).toBe(200);
+    const { body } = await as('careShare').at(DAY1).occurrence(item.id, item.first);
+    expect(body.entry.status).toBe('closed');
+    expect(body.last_action).toEqual({ type: 'completed', occurrence_id: item.first });
+    expect(body.permissions.can_undo_last_action).toBe(true);
+    expect((await as('careShare').at(DAY1).undo(item.id)).statusCode).toBe(200);
+  });
 });
 
 describe('Delete care', () => {
