@@ -43,3 +43,17 @@ test('--driver carries through the runner to the claim and recheck; every other 
   assert.equal(run({ labels: ['do-not-merge'] }, driver).merged, false, 'do-not-merge');
   assert.equal(run({ title: 'Fix' }, driver).merged, false, 'delivery title rule');
 });
+
+test('the runner refuses --driver without --merge, before it touches the PR', () => {
+  const f = makeFixture({ behind: 1 });
+  try {
+    const before = f.head();
+    const r = f.runUniversal(['--driver', 'babysit-plus']);
+    assert.notEqual(r.status, 0);
+    assert.match(r.stdout + r.stderr, /--driver requires --merge/);
+    assert.equal(f.head(), before);
+    assert.deepEqual(f.calls(), []);
+  } finally {
+    f.cleanup();
+  }
+});

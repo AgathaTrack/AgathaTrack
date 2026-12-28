@@ -103,6 +103,11 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 
+if [[ ${#DRIVER_ARGS[@]} -gt 0 && "$MERGE_AFTER_FIX" != true ]]; then
+  echo "--driver requires --merge: it only authorises a merge" >&2
+  exit 1
+fi
+
 # Validate PR number
 if [[ -z "$PR_NUMBER" ]]; then
   echo "${RED}Error: --pr argument is required${NC}"
