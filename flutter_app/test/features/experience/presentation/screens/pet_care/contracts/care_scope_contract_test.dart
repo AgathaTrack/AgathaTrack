@@ -164,6 +164,44 @@ void main() {
         const CareScope.all(listFilter: {'a', 'b'}),
       );
     });
+
+    test('display selection shows all eligible pets on household All', () {
+      const eligible = {'a', 'b', 'c'};
+      expect(
+        careCompactRailDisplaySelectedPetIds(const CareScope.all(), eligible),
+        eligible,
+      );
+      expect(
+        careCompactRailDisplaySelectedPetIds(
+          const CareScope.all(listFilter: {'a'}),
+          eligible,
+        ),
+        {'a'},
+      );
+      expect(
+        careCompactRailDisplaySelectedPetIds(
+          const CareScope.pet('b'),
+          eligible,
+        ),
+        {'b'},
+      );
+      expect(
+        careScopeForRailDisplaySelection(eligible, eligible),
+        const CareScope.all(),
+      );
+      expect(
+        careScopeForRailDisplaySelection({}, eligible),
+        const CareScope.all(),
+      );
+      expect(
+        careScopeForRailDisplaySelection({'b'}, eligible),
+        const CareScope.pet('b'),
+      );
+      expect(
+        careScopeForRailDisplaySelection({'a', 'c'}, eligible),
+        const CareScope.all(listFilter: {'a', 'c'}),
+      );
+    });
   });
 
   group('orderedCareEligiblePets', () {

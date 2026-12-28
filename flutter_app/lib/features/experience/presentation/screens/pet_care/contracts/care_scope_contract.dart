@@ -175,3 +175,33 @@ CareScope careScopeForRailSelection(Set<String> selectedPetIds) {
   }
   return CareScope.all(listFilter: selectedPetIds);
 }
+
+/// Rail chrome: household All with no [CareScope.listFilter] shows every
+/// eligible pet as selected (D-CIE-072). Scope encoding is unchanged.
+Set<String> careCompactRailDisplaySelectedPetIds(
+  CareScope scope,
+  Set<String> eligiblePetIds,
+) {
+  if (scope.kind == CareScopeKind.pet) {
+    final id = scope.petId;
+    return id == null ? Set<String>.from(eligiblePetIds) : {id};
+  }
+  final filter = scope.listFilter;
+  if (filter.isEmpty) return Set<String>.from(eligiblePetIds);
+  return filter.intersection(eligiblePetIds);
+}
+
+/// Maps displayed rail selection back to [CareScope] after a toggle.
+CareScope careScopeForRailDisplaySelection(
+  Set<String> displaySelected,
+  Set<String> eligiblePetIds,
+) {
+  final selected = displaySelected.intersection(eligiblePetIds);
+  if (selected.isEmpty || selected.length == eligiblePetIds.length) {
+    return const CareScope.all();
+  }
+  if (selected.length == 1) {
+    return CareScope.pet(selected.single);
+  }
+  return CareScope.all(listFilter: selected);
+}

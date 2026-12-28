@@ -16,7 +16,7 @@ class CareCompactSummaryFilterRow extends StatelessWidget {
   final int filterActiveCount;
   final VoidCallback onOpenFilter;
 
-  /// False when Filter sits on the pet picker's row instead.
+  /// False when only the summary is shown (list layout without a selector Filter).
   final bool showFilter;
 
   static const _stackViewportWidth = 360.0;

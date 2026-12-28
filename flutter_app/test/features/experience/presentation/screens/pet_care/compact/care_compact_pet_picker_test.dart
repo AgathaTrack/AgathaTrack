@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pet_profile_app/core/theme/app_color_tokens.dart';
-import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/compact/care_compact_pet_picker.dart';
+import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/contracts/care_attention_contract.dart';
+import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/contracts/care_attention_providers.dart';
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/contracts/care_scope_contract.dart';
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/contracts/care_scope_state.dart';
+import 'package:pet_profile_app/l10n/app_localizations.dart';
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/pet_care_events_screen.dart';
 
+import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/compact/care_compact_attention_summary.dart';
+
 import 'care_compact_test_helpers.dart';
-
-const _pickerKey = Key('care_compact_pet_picker');
-
-Finder _inside(Finder parent, Finder child) =>
-    find.descendant(of: parent, matching: child);
 
 Finder _assetImage(String asset) => find.byWidgetPredicate(
   (widget) =>
@@ -20,94 +21,80 @@ Finder _assetImage(String asset) => find.byWidgetPredicate(
       (widget.image as AssetImage).assetName == asset,
 );
 
+Finder _inside(Finder parent, Finder child) =>
+    find.descendant(of: parent, matching: child);
+
+int _selectedRailTileCount(WidgetTester tester) {
+  final finder = find.byElementPredicate((element) {
+    if (element.widget is! Semantics) return false;
+    final properties = (element.widget as Semantics).properties;
+    return properties.identifier == 'unified_pet_tile' &&
+        properties.selected == true;
+  });
+  return finder.evaluate().length;
+}
+
 void main() {
-  testWidgets('picker and rail share selection, URL and household reset', (
+  testWidgets('household All shows every rail card selected with no pet query', (
     tester,
   ) async {
-    setViewport(tester, 375);
+    setViewport(tester, 599);
     await tester.pumpWidget(buildCompactCare(entries: allFixture()));
     await tester.pumpAndSettle();
 
-    final picker = find.byKey(_pickerKey);
-    final pickerWidget = find.byType(CareCompactPetPicker);
+    expect(find.byKey(const Key('care_compact_pet_picker')), findsNothing);
+
+    final router = GoRouter.of(
+      tester.element(find.byType(PetCareEventsScreen)),
+    );
+    final petQuery =
+        router.routerDelegate.currentConfiguration.uri.queryParameters['pet'];
+    expect(petQuery, isNull);
+    expect(
+      readProvider(tester, careScopeControllerProvider).scope,
+      const CareScope.all(),
+    );
+    expect(_selectedRailTileCount(tester), 3);
+  });
+
+  testWidgets('rail toggle updates scope, URL and household reset', (
+    tester,
+  ) async {
+    setViewport(tester, 599);
+    await tester.pumpWidget(buildCompactCare(entries: allFixture()));
+    await tester.pumpAndSettle();
+
     final router = GoRouter.of(
       tester.element(find.byType(PetCareEventsScreen)),
     );
     String? petQuery() =>
         router.routerDelegate.currentConfiguration.uri.queryParameters['pet'];
-    Future<void> select(String item) async {
-      await tester.tap(picker);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(Key('care_compact_pet_picker_$item')));
-      await tester.pumpAndSettle();
-    }
 
-    expect(tester.getSize(picker).height, greaterThanOrEqualTo(48));
-    expect(_inside(picker, find.text('All pets')), findsOneWidget);
+    await tester.tap(find.byKey(Key('care_compact_selector_pet_${rex.id}')));
+    await tester.pumpAndSettle();
+    expect(petQuery()!.split(','), containsAll([luna.id, milo.id]));
     expect(
-      tester
-          .widget<Material>(_inside(pickerWidget, find.byType(Material)).first)
-          .color,
-      AppColorTokens.compactCarePetSelector,
+      readProvider(tester, careScopeControllerProvider).scope,
+      CareScope.all(listFilter: {luna.id, milo.id}),
     );
-
-    await select(rex.id);
-    expect(_inside(picker, find.text(rex.name)), findsOneWidget);
-    expect(
-      _inside(picker, _assetImage('assets/care_pet_portraits/dog.webp')),
-      findsOneWidget,
-    );
-    expect(petQuery(), rex.id);
+    expect(_selectedRailTileCount(tester), 2);
 
     await tester.tap(find.byKey(Key('care_compact_selector_pet_${luna.id}')));
     await tester.pumpAndSettle();
-    expect(_inside(picker, find.text('2 pets')), findsOneWidget);
-    expect(petQuery()!.split(','), [luna.id, rex.id]);
+    expect(petQuery(), milo.id);
+    expect(
+      readProvider(tester, careScopeControllerProvider).scope,
+      CareScope.pet(milo.id),
+    );
 
-    await select(rex.id);
-    expect(_inside(picker, find.text(luna.name)), findsOneWidget);
-    expect(petQuery(), luna.id);
-
-    await select('all');
-    expect(_inside(picker, find.text('All pets')), findsOneWidget);
+    await tester.tap(find.byKey(Key('care_compact_selector_pet_${milo.id}')));
+    await tester.pumpAndSettle();
     expect(petQuery(), isNull);
     expect(
       readProvider(tester, careScopeControllerProvider).scope,
       const CareScope.all(),
     );
-  });
-
-  testWidgets('picker is its own labelled button for assistive technology', (
-    tester,
-  ) async {
-    final semantics = tester.ensureSemantics();
-    setViewport(tester, 375);
-    await tester.pumpWidget(
-      buildCompactCare(
-        entries: allFixture(),
-        initialLocation: '/pc/events?pet=${rex.id}',
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    final node = tester.getSemantics(find.byKey(_pickerKey));
-    expect(
-      node,
-      isSemantics(
-        identifier: 'care_compact_pet_picker',
-        label: rex.name,
-        isButton: true,
-        hasExpandedState: true,
-        isExpanded: false,
-        hasTapAction: true,
-      ),
-    );
-    expect(node.rect.size, tester.getSize(find.byKey(_pickerKey)));
-    expect(
-      tester.getSemantics(find.byKey(const Key('care_compact_selector'))),
-      isSemantics(identifier: 'care_compact_selector', hasTapAction: false),
-    );
-    semantics.dispose();
+    expect(_selectedRailTileCount(tester), 3);
   });
 
   testWidgets('Care portraits preserve photos and handle unavailable images', (
@@ -129,18 +116,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.runAsync(() async {
-      await precacheImage(
-        const AssetImage(photo),
-        tester.element(find.byKey(_pickerKey)),
-      );
-    });
-    await tester.pumpAndSettle();
 
     Finder tile(Pet pet) =>
         find.byKey(Key('care_compact_selector_pet_${pet.id}'));
     expect(_inside(tile(rex), _assetImage(photo)), findsOneWidget);
-    expect(_inside(find.byKey(_pickerKey), _assetImage(photo)), findsOneWidget);
     expect(_inside(tile(rex), _assetImage(dogPortrait)), findsNothing);
     expect(_inside(tile(luna), _assetImage(catPortrait)), findsOneWidget);
     expect(_inside(tile(milo), _assetImage(dogPortrait)), findsOneWidget);
@@ -158,33 +137,57 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Filter shares the picker row and stacks when space is short', (
+  testWidgets('Filter sits on the summary row beside overdue copy', (
     tester,
   ) async {
-    final picker = find.byKey(_pickerKey);
+    final l = lookupAppLocalizations(const Locale('en'));
+    const snapshot = CareAttentionResolved(
+      eligiblePets: [],
+      household: CareHouseholdAttention(
+        units: CareAttentionUnits(overdue: 13, dueToday: 0),
+        mutedOmittedPetCount: 0,
+      ),
+      petStatus: {},
+      petAttention: {},
+    );
+    final summaryLine = careCompactHouseholdSummaryLine(
+      l,
+      snapshot.household,
+    );
+    final selector = find.byKey(const Key('care_compact_selector'));
     final filter = find.byKey(const Key('care_compact_filter_trigger'));
 
     setViewport(tester, 375, height: 667);
     await tester.pumpWidget(
-      buildCompactCare(entries: allFixture(), locale: const Locale('fr')),
+      buildCompactCare(entries: allFixture(), attentionSnapshot: snapshot),
     );
     await tester.pumpAndSettle();
-    expect(filter, findsOneWidget);
-    expect(tester.getCenter(filter).dy, tester.getCenter(picker).dy);
-    expect(tester.getRect(filter).right, 375 - 16);
-    expect(
-      tester.getRect(picker).right,
-      lessThanOrEqualTo(tester.getRect(filter).left - 8),
+    final summaryWide = find.descendant(
+      of: selector,
+      matching: find.text(summaryLine),
     );
+    expect(filter, findsOneWidget);
+    expect(summaryWide, findsOneWidget);
+    expect(
+      tester.getRect(filter).top,
+      closeTo(tester.getRect(summaryWide).top, 4),
+    );
+    expect(tester.getRect(filter).right, 375 - 16);
 
     await tester.pumpWidget(const SizedBox());
     setViewport(tester, 320, height: 667);
-    await tester.pumpWidget(buildCompactCare(entries: allFixture()));
+    await tester.pumpWidget(
+      buildCompactCare(entries: allFixture(), attentionSnapshot: snapshot),
+    );
     await tester.pumpAndSettle();
+    final summaryNarrow = find.descendant(
+      of: selector,
+      matching: find.text(summaryLine),
+    );
     expect(filter, findsOneWidget);
     expect(
       tester.getRect(filter).top,
-      greaterThan(tester.getRect(picker).bottom),
+      greaterThan(tester.getRect(summaryNarrow).bottom),
     );
     expect(tester.takeException(), isNull);
   });
