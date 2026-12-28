@@ -382,7 +382,7 @@ function pipelineDeliveryMergeBlock(pr, { waitLaunch = true } = {}) {
     waitLaunch,
     repoRoot,
   });
-  return mapGuardExitToMergeBlock(run.status);
+  return mapGuardExitToMergeBlock(run.status, run.stdout);
 }
 
 function evaluateFor(state, force) {
@@ -673,7 +673,7 @@ function runRecheck(opts) {
       console.log(JSON.stringify(payload, null, 2));
     } else {
       console.log(
-        `babysit_merge_preflight: recheck blocked ${deliveryBlock.reason} (PR #${pr.number})`,
+        `babysit_merge_preflight: recheck blocked ${deliveryBlock.reason}${deliveryBlock.detail ? `: ${deliveryBlock.detail}` : ''} (PR #${pr.number})`,
       );
     }
     process.exit(deliveryBlock.exitCode);
