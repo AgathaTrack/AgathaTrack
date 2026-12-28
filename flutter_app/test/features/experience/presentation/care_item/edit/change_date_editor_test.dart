@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:pet_profile_app/core/network/auth_http_client.dart';
 import 'package:pet_profile_app/features/experience/presentation/care_item/edit/change_date_editor.dart';
 
 import 'care_editor_test_support.dart';
@@ -400,5 +401,28 @@ void main() {
       find.byKey(const Key('change_date_editor_save')).hitTestable(),
       findsOneWidget,
     );
+  });
+
+  for (final size in const [Size(390, 844), Size(1000, 900)]) {
+    testWidgets('meets the accessibility guidelines at ${size.width}', (
+      tester,
+    ) async {
+      useWindow(tester, size);
+      await open(tester);
+      await expectAccessible(tester);
+      await pick(tester, 8);
+      await expectAccessible(tester);
+      await expectKeyboardStaysIn(tester, 'change_date_editor_save');
+    });
+  }
+
+  testWidgets('an expired session keeps the editor open', (tester) async {
+    await open(tester);
+    await pick(tester, 8);
+    server.answer = (_) => throw SessionExpiredException();
+    await tapKey(tester, 'change_date_editor_save');
+    expect(saves(), hasLength(1));
+    expect(find.byKey(const Key('change_date_picker')), findsOneWidget);
+    expect(find.text('Date changed'), findsNothing);
   });
 }

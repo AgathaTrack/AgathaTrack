@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:pet_profile_app/core/network/auth_http_client.dart';
 import 'package:pet_profile_app/features/care_item/care_item.dart';
 import 'package:pet_profile_app/features/experience/presentation/care_item/detail/care_item_schedule_section.dart';
 import 'package:pet_profile_app/features/health_tracking/data/models/health_entry_absence_context_model.dart';
@@ -357,5 +358,33 @@ void main() {
       ).copyWith(permissions: const CareItemPermissions(canManage: false)),
     );
     expect(find.byKey(const Key('care_edit_schedule')), findsNothing);
+  });
+
+  for (final size in const [Size(390, 844), Size(1000, 900)]) {
+    testWidgets('meets the accessibility guidelines at ${size.width}', (
+      tester,
+    ) async {
+      await pump(tester);
+      useWindow(tester, size);
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'care_edit_schedule');
+      await expectAccessible(tester);
+      await tester.ensureVisible(find.text("After it's done"));
+      await afterItsDone(tester);
+      await expectAccessible(tester);
+      await expectKeyboardStaysIn(tester, 'edit_schedule_editor_save');
+      await tapKey(tester, 'edit_schedule_editor_save');
+      await expectAccessible(tester);
+    });
+  }
+
+  testWidgets('an expired session keeps the draft', (tester) async {
+    await open(tester);
+    await everyTwoWeeks(tester);
+    server.answer = (_) => throw SessionExpiredException();
+    await tapKey(tester, 'edit_schedule_editor_save');
+    expect(find.byKey(const Key('edit_schedule_editor_save')), findsOneWidget);
+    expect(find.text('Schedule updated'), findsNothing);
+    expect(saves(), hasLength(1));
   });
 }

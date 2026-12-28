@@ -190,6 +190,39 @@ test.describe('Care accessibility', () => {
     }
   });
 
+  test('@smoke-a11y care editors pass axe', async ({ page, testUser }) => {
+    const baseURL = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
+    await withCareClock('2027-01-04T09:00', page);
+    try {
+      const pet = await createPet(baseURL, testUser.accessToken, 'Bella');
+      const entry = await createCareItem(baseURL, testUser.accessToken, pet.id, {
+        name: 'Heart tablet',
+        careFamily: 'medication',
+        frequency: 'weekly',
+        scheduleType: 'from_due_date',
+        dueDate: '2027-01-06',
+        notes: 'With food',
+      });
+      await loginAs(page, testUser, { experience: 'guardian' });
+      await new CareItemPage(page).open(pet.id, entry.id);
+      const byId = (id: string) => page.locator(`[flt-semantics-identifier="${id}"]`).first();
+      const scan = async (action: string, editor: string) => {
+        await refreshFlutterAccessibility(page);
+        await byId(action).click();
+        await byId(editor).waitFor({ timeout: 15_000 });
+        await checkA11y(page, editor);
+        await page.keyboard.press('Escape');
+        await expect(byId(editor)).toHaveCount(0);
+      };
+      await scan('care_edit_details', 'care_details_editor');
+      await scan('care_more_details', 'more_details_editor');
+      await scan('care_edit_schedule', 'edit_schedule_editor');
+      await scan('care_manage_documents', 'care_documents_editor');
+    } finally {
+      await withCareClock(null, page);
+    }
+  });
+
   test('owner closes care with stopped_by_user', async ({ page, testUser }) => {
     const baseURL = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
     await withCareClock('2026-06-01T09:00', page);

@@ -119,6 +119,18 @@ describe('partial save', () => {
     expect((await read(item.id)).version).toBe(item.version);
   });
 
+  it('care that was only recorded is finished, and stays as recorded (AC-02)', async () => {
+    const res = await api.create({
+      name: 'Rabies', care_family: 'vaccination', frequency: 'once', care_planning: 'unplanned', completed_on: '2027-01-05',
+    });
+    expect(res.statusCode).toBe(201);
+    const item = await read(res.body.id);
+    expect(item.status).toBe('closed');
+    const refused = await api.patch(item.id, { name: 'Other' }, item.field_versions);
+    expect([refused.statusCode, refused.body.code]).toEqual([409, 'care_item_closed']);
+    expect(await read(item.id)).toEqual(item);
+  });
+
   it('needs the version of each field', async () => {
     const item = await created();
     const res = await api.patch(item.id, { name: 'X' }, { notes: item.field_versions.notes });

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/auth/auth.dart';
 import '../../l10n/app_localizations.dart';
 import '../web/leave_warning.dart';
 import '../widgets/form/app_form_discard_dialog.dart';
@@ -63,10 +64,15 @@ class UnsavedDraft {
     if (!isOpen) return true;
     if (_saving) return false;
     if (_dirty && !await confirmDiscardDraft(context)) return false;
+    drop();
+    return true;
+  }
+
+  /// Closes the editor without asking.
+  void drop() {
     final close = _close;
     _clear();
     close?.call();
-    return true;
   }
 }
 
@@ -87,13 +93,17 @@ Future<bool> confirmDiscardDraft(BuildContext context) {
   );
 }
 
-/// `GoRoute.onExit`: asks before any navigation drops an open draft.
+/// `GoRoute.onExit`: asks before any navigation drops an open draft. A person
+/// who is signed out can no longer save it and goes to sign-in at once.
 Future<bool> confirmLeaveDraftOnExit(
   BuildContext context,
   GoRouterState state,
 ) async {
-  return ProviderScope.containerOf(
-    context,
-    listen: false,
-  ).read(unsavedDraftProvider).leave(context);
+  final container = ProviderScope.containerOf(context, listen: false);
+  final draft = container.read(unsavedDraftProvider);
+  if (!container.read(authProvider).isLoggedIn) {
+    draft.drop();
+    return true;
+  }
+  return draft.leave(context);
 }

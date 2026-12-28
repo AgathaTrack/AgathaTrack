@@ -62,7 +62,9 @@ class HealthEntryPhotosSection extends StatelessWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodySmall,
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: colorScheme.onSurface),
           ),
         ],
       ),
@@ -105,6 +107,7 @@ class HealthEntryPhotosSection extends StatelessWidget {
           ),
         ],
         child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: BoxDecoration(
             border: Border.all(color: colorScheme.outline),
@@ -115,10 +118,12 @@ class HealthEntryPhotosSection extends StatelessWidget {
             children: [
               Icon(Icons.add_a_photo, size: 18, color: colorScheme.primary),
               const SizedBox(width: 8),
-              Text(
-                l.addPhoto,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: colorScheme.primary,
+              Flexible(
+                child: Text(
+                  l.addPhoto,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: colorScheme.primary,
+                  ),
                 ),
               ),
             ],
@@ -192,7 +197,7 @@ class HealthEntryPhotosSection extends StatelessWidget {
                     ? '${l.photoCountLabel(_totalCount)}${pendingPhotos.isNotEmpty ? l.pendingUploadSuffix(pendingPhotos.length) : ''}'
                     : l.upTo4Photos,
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: colorScheme.outline,
+                  color: colorScheme.onSurfaceVariant,
                 ),
                 textAlign: TextAlign.center,
               ),

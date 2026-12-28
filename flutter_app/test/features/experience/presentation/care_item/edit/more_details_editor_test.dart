@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:pet_profile_app/core/network/auth_http_client.dart';
 import 'package:pet_profile_app/features/experience/presentation/care_item/edit/care_edit_button.dart';
 import 'package:pet_profile_app/features/experience/presentation/care_item/edit/more_details_editor.dart';
 import 'package:pet_profile_app/features/health_tracking/data/models/health_entry_model.dart';
@@ -182,5 +184,52 @@ void main() {
   testWidgets('fits a 320 px screen', (tester) async {
     await open(tester, size: const Size(320, 640));
     expect(tester.takeException(), isNull);
+  });
+
+  for (final size in const [Size(390, 844), Size(1000, 900)]) {
+    testWidgets('meets the accessibility guidelines at ${size.width}', (
+      tester,
+    ) async {
+      await open(tester, size: size);
+      await expectAccessible(tester);
+      await typeDose(tester, 'two swabs');
+      await expectKeyboardStaysIn(tester, 'more_details_editor_save');
+      await tapKey(tester, 'more_details_editor_cancel');
+      await expectAccessible(tester);
+    });
+  }
+
+  testWidgets('an expired session keeps the draft', (tester) async {
+    await open(tester);
+    await typeDose(tester, 'two swabs');
+    server.answer = (_) => throw SessionExpiredException();
+    await tapKey(tester, 'more_details_editor_save');
+    expect(find.text('two swabs'), findsOneWidget);
+    expect(saves(), hasLength(1));
+  });
+
+  testWidgets('focus moves in on opening and back on closing', (tester) async {
+    await open(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(
+      ModalRoute.of(FocusManager.instance.primaryFocus!.context!),
+      same(
+        ModalRoute.of(
+          tester.element(find.byKey(const Key('more_details_dosage'))),
+        ),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('more_details_dosage')), findsNothing);
+    expect(hasFocus(tester, 'open'), isTrue);
+  });
+
+  testWidgets('fits the smallest phone with large French text', (tester) async {
+    useSmallestPhone(tester);
+    await open(tester, size: const Size(320, 640));
+    expect(tester.takeException(), isNull);
+    await tapKey(tester, 'more_details_editor_cancel');
   });
 }
