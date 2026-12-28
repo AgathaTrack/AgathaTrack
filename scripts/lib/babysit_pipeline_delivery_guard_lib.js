@@ -81,9 +81,11 @@ function runPipelineDeliveryGuardSync(input) {
 /**
  * Map guard exit codes to merge-preflight evaluation shape.
  * @param {number|null|undefined} status
+ * @param {string} [stdout] guard output; its reason is reported as `detail`
  * @returns {object|null}
  */
-function mapGuardExitToMergeBlock(status) {
+function mapGuardExitToMergeBlock(status, stdout = '') {
+  const detail = /^refused: (\S+)/m.exec(stdout)?.[1];
   if (status === 0) {
     return null;
   }
@@ -100,6 +102,7 @@ function mapGuardExitToMergeBlock(status) {
       allowed: false,
       exitCode: 3,
       reason: 'delivery_guard_park',
+      detail,
       action: 'halt',
     };
   }
@@ -108,6 +111,7 @@ function mapGuardExitToMergeBlock(status) {
       allowed: false,
       exitCode: 3,
       reason: 'delivery_guard_refused',
+      detail,
       action: 'halt',
     };
   }

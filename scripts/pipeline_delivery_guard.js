@@ -43,7 +43,10 @@ async function loadContext(flags) {
   }
   const { owner, repo } = resolveRepository();
   const client = createGitHubClient({ repo: `${owner}/${repo}`, token });
-  const config = applyOwnerAssigneeOverride(loadConfig(), process.env.AGENT_ASSIGNEE);
+  const committedConfig = loadConfig();
+  // Merge approval trusts the committed owner only: local env must never grant authority (D-006).
+  const approvalOwner = committedConfig.limits?.ownerAssignee;
+  const config = applyOwnerAssigneeOverride(committedConfig, process.env.AGENT_ASSIGNEE);
   const auth = await readAuthoritativePipelineConfig({
     fetchVariable: (name) => client.getActionsVariable(name).then((d) => d?.value ?? ''),
   });
@@ -57,9 +60,18 @@ async function loadContext(flags) {
   const caller = callerContextFromEnv();
   let pull = null;
   let mergedAt = null;
+  let pullComments = [];
   if (flags.pr) {
     pull = await client.getPull(Number(flags.pr));
     mergedAt = pull.merged_at;
+    if (flags.operation === 'merge') {
+      try {
+        pullComments = await listIssueComments({ owner, repo, issueNumber: Number(flags.pr), token });
+      } catch (err) {
+        // No readable comments means no approval; engine-launched merges do not depend on them.
+        console.error(`pipeline_delivery_guard: PR comments unreadable, owner approval not checked: ${err.message}`);
+      }
+    }
   }
   return {
     issueNumber,
@@ -70,6 +82,8 @@ async function loadContext(flags) {
     caller,
     pull,
     mergedAt,
+    pullComments,
+    approvalOwner,
   };
 }
 
@@ -79,6 +93,8 @@ function buildEvalInput(ctx, flags) {
     operation: flags.operation,
     role: flags.role,
     stage: facts.stage,
+    // Only when the payload carried its field values: a missing list is unreadable, not unset.
+    stageUnset: Array.isArray(facts.issue?.issue_field_values) && !facts.stage,
     labels: facts.labels,
     blocked: facts.blocked,
     manualOnly: facts.manualOnly,
@@ -89,6 +105,8 @@ function buildEvalInput(ctx, flags) {
     issueNumber,
     pull,
     mergedAt,
+    pullComments: ctx.pullComments,
+    approvalOwner: ctx.approvalOwner,
     callerIssueNumber: flags['caller-issue'] ? Number(flags['caller-issue']) : issueNumber,
     missionDeliverPremature: Boolean(flags['mission-deliver-premature']),
     authoritativeMode: auth.authoritativeMode,

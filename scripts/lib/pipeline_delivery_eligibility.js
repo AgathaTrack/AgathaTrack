@@ -12,6 +12,7 @@ const {
   findIssuePendingLaunch,
 } = require('./pipeline_delivery_worker_evidence');
 const { classifyMergeCloseoutEligibility } = require('./pipeline_delivery_closeout_evidence');
+const { hasOwnerMergeApproval } = require('./pipeline_owner_merge_approval');
 const { linksIssue } = require('./list_linked_prs');
 const { isIntegrationBase } = require('./pr_delivery_title_rule');
 
@@ -64,7 +65,10 @@ function stageAllows(operation, stage) {
   return false;
 }
 
-function hasBlockingHold({ labels, blocked, manualOnly, factsUnreadable }) {
+function hasBlockingHold({ labels, blocked, manualOnly, factsUnreadable, configUnreadable }) {
+  if (configUnreadable) {
+    return { blocked: true, reason: 'config-unreadable', row: 'delivery.guard.config-unreadable' };
+  }
   if (factsUnreadable) {
     return { blocked: true, reason: 'issue-unreadable', row: 'delivery.guard.issue-unreadable' };
   }
@@ -172,7 +176,16 @@ function evaluateDeliveryEligibility(input) {
   });
 
   const stageRaw = input.stage;
-  const factsUnreadable = input.issueReadable === false || ownership.ownership === 'unknown';
+  const ownerApprovedMerge =
+    operation === 'merge' &&
+    hasOwnerMergeApproval({
+      pullComments: input.pullComments,
+      owner: input.approvalOwner,
+      pullNumber: input.pull?.number,
+    });
+  // An approved merge does not need the pipeline mode: the checks below then run as if v2 were live.
+  const configUnreadable = ownership.ownership === 'unknown' && !ownerApprovedMerge;
+  const factsUnreadable = input.issueReadable === false || configUnreadable;
   const stage = factsUnreadable ? null : canonicalStage(stageRaw);
   if (!factsUnreadable && !stage) {
     return {
@@ -217,6 +230,7 @@ function evaluateDeliveryEligibility(input) {
     blocked: input.blocked,
     manualOnly: input.manualOnly,
     factsUnreadable,
+    configUnreadable: configUnreadable && input.issueReadable !== false,
   });
   if (hold.blocked && operation !== 'handoff') {
     return {
@@ -266,7 +280,8 @@ function evaluateDeliveryEligibility(input) {
     };
   }
 
-  const stageGate = stageAllows(operation, stageName);
+  // A blank Stage reads as Backlog, but hand-started issues never get one: the owner may approve those.
+  const stageGate = ownerApprovedMerge && input.stageUnset === true ? true : stageAllows(operation, stageName);
   if (stageGate === false) {
     return {
       allowed: false,
@@ -305,7 +320,7 @@ function evaluateDeliveryEligibility(input) {
       engineLogins: input.engineLogins,
       purposes: pendingPurposes,
     });
-    if (pending || (!WORKER_ROLES.has(role) && issuePending)) {
+    if (pending || ((ownerApprovedMerge || !WORKER_ROLES.has(role)) && issuePending)) {
       return {
         allowed: false,
         exitCode: EXIT.launch_pending,
@@ -338,7 +353,7 @@ function evaluateDeliveryEligibility(input) {
     }
   }
 
-  if (needsWorkerEvidence) {
+  if (needsWorkerEvidence && !ownerApprovedMerge) {
     if (!WORKER_ROLES.has(role) || !input.pipelineAgentId) {
       return {
         allowed: false,
