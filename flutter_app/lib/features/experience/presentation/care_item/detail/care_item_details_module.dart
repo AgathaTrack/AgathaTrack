@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:pet_profile_app/core/router/unsaved_draft.dart';
 import 'package:pet_profile_app/features/care_item/care_item.dart';
 import 'package:pet_profile_app/features/health_tracking/health_tracking.dart';
 import 'package:pet_profile_app/features/pet_care/pet_care.dart';
@@ -13,11 +12,12 @@ import 'package:pet_profile_app/l10n/app_localizations.dart';
 
 import '../edit/care_details_editor.dart';
 import '../edit/care_edit_button.dart';
+import '../edit/more_details_editor.dart';
 import 'care_item_established_section.dart';
 import 'care_item_info_section.dart';
 
 /// Details card. **Edit details** turns Name and Notes into fields in place;
-/// **More details** opens the full form (CARE-ITEM-R-030).
+/// **More details** opens the other fields (CARE-ITEM-R-034, R-034).
 class CareItemDetailsModule extends ConsumerStatefulWidget {
   const CareItemDetailsModule({
     super.key,
@@ -63,12 +63,6 @@ class _CareItemDetailsModuleState extends ConsumerState<CareItemDetailsModule> {
     if (!mounted) return;
     _editing?.complete();
     setState(() => _editing = null);
-  }
-
-  Future<void> _openMoreDetails() async {
-    if (!await ref.read(unsavedDraftProvider).leave(context)) return;
-    if (!mounted) return;
-    await context.push(healthEntryEditRoute(widget.entry, widget.petId));
   }
 
   @override
@@ -136,11 +130,16 @@ class _CareItemDetailsModuleState extends ConsumerState<CareItemDetailsModule> {
           if (_canEdit)
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: TextButton(
-                key: const Key('care_more_details'),
-                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                onPressed: _openMoreDetails,
-                child: Text(l.careMoreDetails),
+              child: CareEditButton(
+                identifier: 'care_more_details',
+                label: l.careMoreDetails,
+                icon: Icons.tune,
+                onPressed: () => editMoreDetails(
+                  context,
+                  ref,
+                  entry: entry,
+                  petName: widget.pet.name,
+                ),
               ),
             ),
         ],

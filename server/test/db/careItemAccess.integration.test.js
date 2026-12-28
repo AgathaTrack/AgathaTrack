@@ -111,9 +111,16 @@ const snapshot = async (id) => ({
   rows: await occurrenceRows(pool, id),
 });
 
+const settingsEdit = async (item) => ({
+  fields: { care_importance: 'essential' },
+  version: (await as('owner').at(DAY1).get(item.id)).body.version,
+});
+
 /** Every management request, on an item the owner created. */
 const MANAGEMENT = {
   edit: (api, item) => api.put(item.id, { ...WEEKLY, name: 'Renamed' }),
+  'preview settings': async (api, item) => api.previewSettings(item.id, await settingsEdit(item)),
+  'save settings': async (api, item) => api.settings(item.id, await settingsEdit(item)),
   move: (api, item) => api.reschedule(item.id, item.first, { scheduled_date: '2027-01-08' }),
   'move the series': (api, item) => api.reschedule(item.id, item.first, {
     scheduled_date: '2027-01-08', scope: 'following',

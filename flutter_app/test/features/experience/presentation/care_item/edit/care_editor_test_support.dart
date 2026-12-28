@@ -7,10 +7,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:pet_profile_app/core/providers/api_base_url_provider.dart';
 import 'package:pet_profile_app/core/router/shell_return_navigation.dart';
 import 'package:pet_profile_app/core/router/unsaved_draft.dart';
 import 'package:pet_profile_app/core/theme/app_theme.dart';
 import 'package:pet_profile_app/features/care_item/care_item.dart';
+import 'package:pet_profile_app/features/health_tracking/data/datasources/health_remote_datasource.dart';
+import 'package:pet_profile_app/features/health_tracking/health_tracking.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 
 /// A care server that keeps every request and answers from [answer].
@@ -40,6 +43,43 @@ http.Response refusal(
 
 Map<String, dynamic> bodyOf(http.Request request) =>
     json.decode(request.body) as Map<String, dynamic>;
+
+/// A weekly fixed item as the server returns it; [more] replaces values.
+Map<String, dynamic> careItemJson([Map<String, dynamic> more = const {}]) => {
+  'id': 'e1',
+  'pet_id': 'pet-1',
+  'name': 'Pill',
+  'type': 'medication',
+  'dosage': '',
+  'notes': '',
+  'frequency': 'weekly',
+  'frequency_interval': 1,
+  'recurrence_anchor': 'from_due_date',
+  'start_date': '2026-06-01',
+  'next_due_date': '2026-06-08',
+  'remind_days_before': 1,
+  'care_family': 'medication',
+  'version': 'v1',
+  'field_versions': {'remind_days_before': 'r1'},
+  ...more,
+};
+
+/// A preview that moves the next date to 9 June 2026.
+Map<String, dynamic> datesPreviewJson([Map<String, dynamic> more = const {}]) =>
+    {
+      'version': 'v1',
+      'preview_token': 't1',
+      'previous_dates': [
+        {'date': '2026-06-08', 'times': <String>[], 'estimated': false},
+      ],
+      'dates': [
+        {'date': '2026-06-09', 'times': <String>[], 'estimated': false},
+      ],
+      'warnings': <Map<String, dynamic>>[],
+      'closes_care': false,
+      'closure_confirmation': null,
+      ...more,
+    };
 
 /// Counts reloads after a change.
 class Reloads {
@@ -78,15 +118,18 @@ Widget careEditorApp({
         path: '/other',
         builder: (_, __) => const Scaffold(body: Text('other page')),
       ),
-      GoRoute(
-        path: '/pet/:petId/events/:entryId/edit',
-        builder: (_, __) => const Scaffold(body: Text('full form')),
-      ),
     ],
   );
   return ProviderScope(
     overrides: [
       careItemHttpClientProvider.overrideWithValue(server.client),
+      healthDataSourceProvider.overrideWithValue(
+        HealthRemoteDataSourceImpl(
+          baseUrl: 'http://test.local',
+          client: server.client,
+        ),
+      ),
+      apiBaseUrlProvider.overrideWithValue('http://test.local'),
       careDataChangedProvider.overrideWithValue(() async => reloads.count++),
       ...overrides,
     ],

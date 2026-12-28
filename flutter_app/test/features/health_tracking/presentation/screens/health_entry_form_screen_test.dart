@@ -3,12 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pet_profile_app/core/providers/api_base_url_provider.dart';
-import 'package:pet_profile_app/features/health_tracking/domain/entities/command_outcome.dart';
 import 'package:pet_profile_app/features/health_tracking/domain/entities/health_entry.dart';
 import 'package:pet_profile_app/features/health_tracking/domain/repositories/health_repository.dart';
 import 'package:pet_profile_app/features/health_tracking/domain/usecases/create_health_entry.dart';
 import 'package:pet_profile_app/features/health_tracking/domain/usecases/get_health_entries.dart';
-import 'package:pet_profile_app/features/health_tracking/domain/usecases/update_health_entry.dart';
 import 'package:pet_profile_app/features/care_taxonomy/domain/care_importance.dart';
 import 'package:pet_profile_app/features/care_taxonomy/domain/care_planning_mode.dart';
 import 'package:pet_profile_app/features/care_taxonomy/domain/care_setting.dart';
@@ -19,41 +17,7 @@ import 'package:pet_profile_app/features/health_tracking/presentation/screens/he
 import 'package:pet_profile_app/features/pet_profile/domain/entities/pet.dart';
 import 'package:pet_profile_app/features/pet_profile/presentation/providers/pet_providers.dart';
 import 'package:pet_profile_app/features/experience/presentation/pet_profile/screens/widgets/health_events_section.dart';
-import 'package:pet_profile_app/features/auth/application/auth_providers.dart';
-import 'package:pet_profile_app/features/health_tracking/application/health_documents_providers.dart';
-import 'package:pet_profile_app/features/health_tracking/domain/entities/health_document.dart';
-import 'package:pet_profile_app/features/health_tracking/domain/entities/health_issue.dart';
-import 'package:pet_profile_app/features/health_tracking/domain/health_remote_exception.dart';
-import 'package:pet_profile_app/features/health_tracking/domain/repositories/health_documents_repository.dart';
-import 'package:pet_profile_app/features/health_tracking/presentation/providers/health_issue_providers.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
-
-import '../../../../helpers/fakes.dart';
-
-class _FakeHealthRepository implements HealthRepository {
-  _FakeHealthRepository(this.entry, {this.onUpdate});
-
-  final HealthEntry entry;
-  final void Function(HealthEntry entry)? onUpdate;
-
-  @override
-  Future<HealthEntry?> getEntry(String id) async => entry;
-
-  @override
-  Future<List<HealthEntry>> getEntries({
-    String? petId,
-    HealthEntryType? type,
-  }) async => [entry];
-
-  @override
-  Future<HealthEntry> updateEntry(HealthEntry entry) async {
-    onUpdate?.call(entry);
-    return entry;
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
 
 class _TwoPetsNotifier extends PetListNotifier {
   @override
@@ -80,43 +44,11 @@ class _EmptyHealthEntriesNotifier extends HealthEntriesNotifier {
   Future<List<HealthEntry>> build() async => [];
 }
 
-class _TestHealthEntriesNotifier extends HealthEntriesNotifier {
-  static HealthEntry? lastUpdated;
-  static Object? updateError;
-
-  @override
-  Future<List<HealthEntry>> build() async => [];
-
-  @override
-  Future<CommandOutcome> updateEntry(HealthEntry entry) async {
-    lastUpdated = entry;
-    if (updateError != null) throw updateError!;
-    return const CommandOutcome(committed: true);
-  }
-}
-
-class _EmptyHealthIssueNotifier extends HealthIssueNotifier {
-  @override
-  Future<List<HealthIssue>> build(String arg) async => const [];
-}
-
-class _FakeHealthDocumentsRepository implements HealthDocumentsRepository {
-  @override
-  Future<List<HealthDocument>> listEntryDocuments(
-    String entryId, {
-    String? occurrenceId,
-  }) async => const [];
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
 class _RecordingHealthRepository implements HealthRepository {
   _RecordingHealthRepository(this.seed);
 
   final HealthEntry seed;
   HealthEntry? lastCreated;
-  HealthEntry? lastUpdated;
 
   @override
   Future<HealthEntry> createEntry(HealthEntry entry) async {
@@ -132,12 +64,6 @@ class _RecordingHealthRepository implements HealthRepository {
     String? petId,
     HealthEntryType? type,
   }) async => [seed];
-
-  @override
-  Future<HealthEntry> updateEntry(HealthEntry entry) async {
-    lastUpdated = entry;
-    return entry;
-  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -197,25 +123,6 @@ Widget _wrapPetProfileHealthEventFlow() {
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
     ),
-  );
-}
-
-HealthEntry _sampleEntry({
-  HealthEntryType type = HealthEntryType.preventive,
-  HealthFrequency frequency = HealthFrequency.monthly,
-  CareFamily? careFamily = CareFamily.parasitePrevention,
-}) {
-  return HealthEntry(
-    id: 'entry-1',
-    petId: 'p1',
-    name: 'Heartworm',
-    type: type,
-    dosage: '1 tablet',
-    frequency: frequency,
-    frequencyInterval: 1,
-    startDate: DateTime(2025, 1, 1),
-    nextDueDate: DateTime(2025, 8, 1),
-    careFamily: careFamily,
   );
 }
 
@@ -300,63 +207,6 @@ Future<void> _expandAdvancedSettings(WidgetTester tester) async {
   );
   await tester.tap(find.byKey(const Key('health_entry_advanced_settings')));
   await tester.pumpAndSettle();
-}
-
-Widget _wrapEditFlow({
-  required HealthEntry entry,
-  String initialLocation = '/pet/p1/events/entry-1/edit',
-  void Function(HealthEntry entry)? onUpdate,
-}) {
-  final repository = onUpdate == null
-      ? _FakeHealthRepository(entry)
-      : _FakeHealthRepository(entry, onUpdate: onUpdate);
-  final router = GoRouter(
-    initialLocation: initialLocation,
-    routes: [
-      GoRoute(
-        path: '/pet/:petId/events/:entryId/edit',
-        builder: (context, state) => HealthEntryFormScreen(
-          entryId: state.pathParameters['entryId'],
-          petId: state.pathParameters['petId'],
-          allowedTypes: kAllPetEventTypes,
-        ),
-      ),
-      GoRoute(
-        path: '/pet/:petId/events/:entryId',
-        builder: (context, state) =>
-            const Scaffold(body: Center(child: Text('View entry'))),
-      ),
-      GoRoute(
-        path: '/pet/:petId/health/edit/:id',
-        redirect: (context, state) => redirectLegacyPetEventEditPath(state),
-      ),
-    ],
-  );
-
-  return ProviderScope(
-    overrides: [
-      authProvider.overrideWith((ref) => FakeAuthNotifier()),
-      petListProvider.overrideWith(_TwoPetsNotifier.new),
-      healthRepositoryProvider.overrideWithValue(repository),
-      healthDocumentsRepositoryProvider.overrideWithValue(
-        _FakeHealthDocumentsRepository(),
-      ),
-      healthIssueNotifierProvider.overrideWith(_EmptyHealthIssueNotifier.new),
-      healthEntriesNotifierProvider.overrideWith(
-        _TestHealthEntriesNotifier.new,
-      ),
-      getHealthEntriesProvider.overrideWithValue(GetHealthEntries(repository)),
-      updateHealthEntryProvider.overrideWithValue(
-        UpdateHealthEntry(repository),
-      ),
-      apiBaseUrlProvider.overrideWithValue('http://test.local'),
-    ],
-    child: MaterialApp.router(
-      routerConfig: router,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-    ),
-  );
 }
 
 void main() {
@@ -511,24 +361,6 @@ void main() {
     },
   );
 
-  testWidgets('edit form omits administration history and legacy type picker', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(
-      _wrapEditFlow(entry: _sampleEntry(type: HealthEntryType.other)),
-    );
-    await tester.pump();
-    await tester.pumpAndSettle();
-
-    expect(find.text('Edit Entry'), findsOneWidget);
-    expect(find.text('Administration History'), findsNothing);
-    expect(find.byKey(const Key('delete_health_entry_button')), findsOneWidget);
-    expect(find.byType(DropdownButtonFormField<HealthEntryType>), findsNothing);
-    await _expandAdvancedSettings(tester);
-    expect(find.byKey(const Key('care_setting_picker')), findsOneWidget);
-    expect(find.byKey(const Key('care_importance_optional')), findsOneWidget);
-  });
-
   test('recurring delete copy warns all iterations are removed', () {
     final l = lookupAppLocalizations(const Locale('en'));
     expect(
@@ -584,133 +416,5 @@ void main() {
     expect(repository.lastCreated!.careFamily, CareFamily.medication);
     expect(repository.lastCreated!.careSetting, CareSetting.home);
     expect(repository.lastCreated!.careImportance, CareImportance.essential);
-  });
-
-  testWidgets(
-    'editing uncategorised entry shows dismissible suggestion banner',
-    (WidgetTester tester) async {
-      await tester.pumpWidget(
-        _wrapEditFlow(entry: _sampleEntry(careFamily: null)),
-      );
-      await tester.pumpAndSettle();
-
-      expect(
-        find.byKey(const Key('care_family_suggestion_banner')),
-        findsOneWidget,
-      );
-      expect(find.byKey(const Key('care_family_picker')), findsNothing);
-
-      await _scrollTo(
-        tester,
-        find.byKey(const Key('care_family_suggestion_dismiss')),
-      );
-      await tester.tap(find.byKey(const Key('care_family_suggestion_dismiss')));
-      await tester.pumpAndSettle();
-
-      expect(
-        find.byKey(const Key('care_family_suggestion_banner')),
-        findsNothing,
-      );
-    },
-  );
-
-  testWidgets('editing categorised entry shows picker without suggestion', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(
-      _wrapEditFlow(
-        entry: _sampleEntry(careFamily: CareFamily.parasitePrevention),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(
-      find.byKey(const Key('care_family_suggestion_banner')),
-      findsNothing,
-    );
-    expect(find.byKey(const Key('care_family_picker')), findsOneWidget);
-  });
-
-  testWidgets('legacy health edit path redirects to unified edit route', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(
-      _wrapEditFlow(
-        entry: _sampleEntry(),
-        initialLocation: '/pet/p1/health/edit/entry-1',
-      ),
-    );
-    await tester.pump();
-    await tester.pumpAndSettle();
-
-    expect(find.text('Edit Entry'), findsOneWidget);
-    expect(find.byType(HealthEntryFormScreen), findsOneWidget);
-  });
-
-  group('saving an edit', () {
-    setUp(() {
-      _TestHealthEntriesNotifier.lastUpdated = null;
-      _TestHealthEntriesNotifier.updateError = null;
-    });
-    tearDown(() => _TestHealthEntriesNotifier.updateError = null);
-
-    final entry = _sampleEntry().copyWith(
-      startDate: DateTime(2025, 3, 1),
-      nextDueDate: DateTime(2027, 6, 1),
-      version: 'v1',
-    );
-
-    Future<void> save(WidgetTester tester) async {
-      await tester.pumpWidget(_wrapEditFlow(entry: entry));
-      await tester.pumpAndSettle();
-      final name = find.byKey(const Key('health_name_field'));
-      await _scrollTo(tester, name);
-      await tester.enterText(name, 'Renamed');
-      await tester.pumpAndSettle();
-      final button = find.byKey(const Key('save_health_entry_button'));
-      await _scrollTo(tester, button);
-      await tester.tap(button);
-      await tester.pumpAndSettle();
-    }
-
-    testWidgets('sends the version and keeps the stored start date', (
-      tester,
-    ) async {
-      await save(tester);
-      final sent = _TestHealthEntriesNotifier.lastUpdated!;
-      expect(sent.version, 'v1');
-      expect(sent.startDate, DateTime(2025, 3, 1));
-      expect(sent.nextDueDate, DateTime(2027, 6, 1));
-    });
-
-    testWidgets('a stale draft offers a reload and stays open', (tester) async {
-      _TestHealthEntriesNotifier.updateError = const HealthRemoteException(
-        409,
-        'changed',
-        code: 'care_item_changed',
-      );
-      await save(tester);
-      expect(
-        find.byKey(const Key('health_entry_changed_dialog')),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Keep editing'));
-      await tester.pumpAndSettle();
-      expect(find.byType(HealthEntryFormScreen), findsOneWidget);
-    });
-
-    testWidgets('a save that would close care is refused in plain words', (
-      tester,
-    ) async {
-      _TestHealthEntriesNotifier.updateError = const HealthRemoteException(
-        409,
-        'raw server text',
-        code: 'closure_confirmation_required',
-      );
-      await save(tester);
-      expect(find.textContaining('so nothing was saved'), findsOneWidget);
-      expect(find.textContaining('raw server text'), findsNothing);
-      expect(find.byType(HealthEntryFormScreen), findsOneWidget);
-    });
   });
 }

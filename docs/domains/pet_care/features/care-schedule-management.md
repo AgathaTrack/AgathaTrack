@@ -61,10 +61,11 @@ User-facing words: `docs/design/terminology.md` and care-item spec — **occurre
 | CARE-SCHEDULE-MANAGEMENT-R-011 | Server supplies `as_of` and per-occurrence status; Flutter uses `HealthEntry.schedule` / `CareItemSchedule` for agenda grouping in production (not device `nextDueDate` alone) | Live |
 | CARE-SCHEDULE-MANAGEMENT-R-012 | Agenda placement: Today (Overdue first), Due soon (7d), Upcoming — server-backed grouping (D-CIE-025; timing rules here) | Live |
 | CARE-SCHEDULE-MANAGEMENT-R-013 | List and detail reads include `completions_today[]`: every completed occurrence whose `completed_on` equals `as_of.date` in the pet's home timezone (earliest slot first); additive wire field for multi-line Today cards on All care | In delivery |
-| CARE-SCHEDULE-MANAGEMENT-R-014 | **Immediate closure:** no edit, date move, postpone or resume closes care without the record owner's explicit confirmation, and an automatic resume never closes care (D-CSM-037, [spec](../changes/care-detail-editing-spec.md) D7) | In delivery |
-| CARE-SCHEDULE-MANAGEMENT-R-015 | **Versioned saves:** partial saves for Name, Notes and reminders check only the fields they change; full saves need a current version (D-CSM-038, spec D8) | In delivery |
-| CARE-SCHEDULE-MANAGEMENT-R-016 | **Preview and Undo:** a read-only server preview gives the dates, warnings and closure effect of a change before it is saved, and undoing a series move restores the original series (D-CSM-039, D-CSM-040, [spec](../changes/care-detail-editing-spec.md) D3, FR-05). Date moves are covered; schedule settings follow | In delivery |
+| CARE-SCHEDULE-MANAGEMENT-R-014 | **Immediate closure:** no edit, date move, postpone or resume closes care without the record owner's explicit confirmation, and an automatic resume never closes care (D-CSM-037, [spec](../changes/care-detail-editing-spec.md) D7) | Live |
+| CARE-SCHEDULE-MANAGEMENT-R-015 | **Versioned saves:** partial saves for Name, Notes and reminders check only the fields they change; full saves need a current version (D-CSM-038, spec D8) | Live |
+| CARE-SCHEDULE-MANAGEMENT-R-016 | **Preview and Undo:** a read-only server preview gives the dates, warnings and closure effect of a change before it is saved, and undoing a series move restores the original series (D-CSM-039, D-CSM-040, [spec](../changes/care-detail-editing-spec.md) D3, FR-05). | Live |
 | CARE-SCHEDULE-MANAGEMENT-R-017 | **Correcting a completion date re-applies the late rule** as if the care were recorded now: a choice made at completion stands, otherwise the item's saved rule, otherwise keep. The next date is left alone (`next_unchanged: true`) when a later action or date has overtaken it | Live |
+| CARE-SCHEDULE-MANAGEMENT-R-018 | **Settings edits:** one save applies all the settings a person changed, or none, and keeps every other value. A change to repeat, schedule type, times or end date is previewed first; several times of day need a Fixed schedule (D-CSM-041, [spec](../changes/care-detail-editing-spec.md) FR-04) | Live |
 
 ## Occurrence existence and status
 
@@ -176,6 +177,7 @@ All routes mount under `/api/health-entries` and `/backend/api/health-entries`. 
 
 - `PATCH /:id` takes `{ fields, field_versions }`. A field left out stays as it is; `notes: ""` or `null` clears the notes. Only the fields sent are checked: 409 `fields_changed` with `fields` naming the conflicts, or `version_required` when a field comes without its version. Completing care or moving a date in the meantime does not block it, and repeating a save that already went through succeeds. 400: `fields_required`, `unsupported_field`, `name_required`, `invalid_field`, `invalid_reminder`.
 - `PUT /:id` needs `version`: 409 `version_required` without one, 409 `care_item_changed` when the item or its open dates changed since. The stored start date is always kept, whatever the request says.
+- `PATCH /:id/settings` takes `{ fields, version, preview_token?, closure_confirmation? }` (D-CSM-041). `fields` holds any of `frequency`, `frequency_interval`, `recurrence_anchor`, `schedule_times`, `repeat_end_date`, `late_completion_choice`, `remind_days_before`, `care_family`, `care_setting`, `care_importance`, `dosage`, `care_blocks`, `provider_contact_id`, `provider_typed_name`, `health_issue_id`. `null` clears times, end date, late rule, provider and health issue. `version` is required and checked as for `PUT`. `?preview=true` saves nothing and answers as below. 400: `fields_required`, `unsupported_field`, `invalid_field`.
 - Management commands accept an optional `version` with the same check.
 
 **Changes that close care (D-CSM-037).** An edit, date move, postpone or resume that would leave no date to come is checked inside the same transaction, before anything is saved:
@@ -188,14 +190,14 @@ All routes mount under `/api/health-entries` and `/backend/api/health-entries`. 
 
 Care closed this way has no `undo_token` and `can_undo_last_action` is false. Completing or skipping the last date still finishes care as before, with Undo after a completion.
 
-**Preview of a date move (D-CSM-039).** `POST …/reschedule?preview=true` with the same body and access as the move. It runs the move inside the transaction, reads the result and rolls back:
+**Preview (D-CSM-039).** `POST …/reschedule?preview=true` and `PATCH /:id/settings?preview=true`, with the same body and access as the save. It runs the change inside the transaction, reads the result and rolls back. Paused care has no dates to show until it resumes.
 
 | Field | Meaning |
 |-------|---------|
-| `previous_dates`, `dates` | Up to two dates from the moved one on, before and after: `{ date, times[], estimated }`. `estimated` marks an After it's done date that depends on when care is done; it is never stored |
+| `previous_dates`, `dates` | Up to two dates, before and after; for a move, from the moved date on: `{ date, times[], estimated }`. `estimated` marks an After it's done date that depends on when care is done; it is never stored |
 | `warnings` | The same codes as the move, for both scopes |
-| `closes_care`, `can_close`, `closure_confirmation` | Whether the move would close the care at once, and what the owner sends back to agree (D-CSM-037) |
-| `version`, `preview_token` | Send both with the move: 409 `care_item_changed` when the item changed since, 409 `preview_changed` when the effect would differ. Nothing is saved |
+| `closes_care`, `can_close`, `closure_confirmation` | Whether the change would close the care at once, and what the owner sends back to agree (D-CSM-037) |
+| `version`, `preview_token` | Send both with the save: 409 `care_item_changed` when the item changed since, 409 `preview_changed` when the effect would differ. Nothing is saved |
 
 **Undo of a date move (D-CSM-040).** 409 `undo_unavailable`, with nothing changed, when newer care stands on the move.
 
@@ -380,11 +382,11 @@ Case matrix (AID = After it's done, FX = Fixed schedule). Agenda UX words: [care
 | UN-3 — When FX dose done → Undo then Reopen only | CARE-SCHEDULE-MANAGEMENT-R-001 | test: server/test/db/careOccurrences.fixed.integration.test.js#UN-3 FX dose done then undo reopens the slot only |
 | UN-4 — When Done with “skip next” applied → Undo then Whole command reversed | CARE-SCHEDULE-MANAGEMENT-R-001 | test: server/test/db/careOccurrences.fixed.integration.test.js#LC-4 skip next is undone as a whole |
 | UN-5 — When Delete a weigh-in's weight entry then Same as UN-1 | CARE-SCHEDULE-MANAGEMENT-R-001 | test: server/test/db/weightIntegrity.integration.test.js#L-12 DELETE linked weight returns reopened_occurrence |
-| TS-1 — When FX → AID with 3 Not recorded + next scheduled then Confirm; all open `schedule` slots close as `not_recorded`; plan… | CARE-SCHEDULE-MANAGEMENT-R-001 | test: server/test/db/careOccurrences.fixed.integration.test.js#TS-1 switching to after it's done closes the stack and computes from the last dose; manual — client Confirm step before type switch |
+| TS-1 — When FX → AID with 3 Not recorded + next scheduled then Confirm; all open `schedule` slots close as `not_recorded`; plan… | CARE-SCHEDULE-MANAGEMENT-R-001 | test: server/test/db/careOccurrences.fixed.integration.test.js#TS-1 switching to after it's done closes the stack and computes from the last dose |
 | TS-1b — When Same, with a `planned` date then The planned date is the only open occurrence; no computed date | CARE-SCHEDULE-MANAGEMENT-R-001 | test: server/test/db/careOccurrences.fixed.integration.test.js#TS-1b switching to after it's done keeps a planned date as the only open occurrence
 | TS-2 — When AID → FX with a planned future date then Planned kept; anchor = open date; slots generated without duplicates | CARE-SCHEDULE-MANAGEMENT-R-001 | test: server/test/db/careOccurrences.fixed.integration.test.js#TS-2 switching to fixed schedule keeps a planned future date as anchor
 | TS-3 — When FX weekly → every 2 weeks then Cadence “this and following” from today | CARE-SCHEDULE-MANAGEMENT-R-001 | test: server/test/db/careOccurrences.fixed.integration.test.js#TS-3 weekly fixed schedule cadence change with following scope rebuilds from today
-| TS-4 — When Edit form changes the next date then Change date on the open occurrence | CARE-SCHEDULE-MANAGEMENT-R-001 | test: server/test/db/careOccurrences.afterDone.integration.test.js#TS-4 editing the next date moves the open occurrence |
+| TS-4 — When a full save (`PUT`) changes the next date then Change date on the open occurrence | CARE-SCHEDULE-MANAGEMENT-R-001 | test: server/test/db/careOccurrences.afterDone.integration.test.js#TS-4 editing the next date moves the open occurrence |
 | AG-1 — When Only Anytime items today then Heading “Today's list”, no sub-groups | CARE-SCHEDULE-MANAGEMENT-R-012 | test: flutter_app/test/features/care_item/domain/care_agenda_test.dart#AG-1 only anytime items → one group, no sub-headings |
 | AG-2 — When Morning + Anytime then Two headings | CARE-SCHEDULE-MANAGEMENT-R-012 | test: flutter_app/test/features/care_item/domain/care_agenda_test.dart#AG-2 morning and anytime → two headings |
 | AG-3 — When Overdue items then First in Today | CARE-SCHEDULE-MANAGEMENT-R-012 | test: flutter_app/test/features/care_item/domain/care_agenda_test.dart#AG overdue first, then today by time group, due soon, upcoming |
@@ -418,10 +420,14 @@ Case matrix (AID = After it's done, FX = Fixed schedule). Agenda UX words: [care
 | CLOSE-2b — When a pause ends after the end date then In the app: The care stays paused and the owner gets one prompt to change the end date or close it | CARE-SCHEDULE-MANAGEMENT-R-014 | test: flutter_app/test/features/care_item/presentation/detail/care_item_resume_held_test.dart |
 | SAVE-1 — When a name or notes save meets a newer change then Only a conflict on the same field blocks it | CARE-SCHEDULE-MANAGEMENT-R-015 | test: server/test/db/careItemSaves.integration.test.js |
 | SAVE-2a — When an old form is saved then Nothing changes and the person is offered a reload, keeping their draft until they choose it | CARE-SCHEDULE-MANAGEMENT-R-015 | test: server/test/db/careItemSaves.integration.test.js |
-| SAVE-2b — When an old form is saved then In the app: Nothing changes and the person is offered a reload, keeping their draft until they choose it | CARE-SCHEDULE-MANAGEMENT-R-015 | test: flutter_app/test/features/health_tracking/presentation/screens/health_entry_form_screen_test.dart |
+| SAVE-2b — When care changed elsewhere while an editor is open then In the app: Nothing is saved, the draft stays on top of the newest values, and the person decides again | CARE-SCHEDULE-MANAGEMENT-R-015 | test: flutter_app/test/features/experience/presentation/care_item/edit/more_details_editor_test.dart |
 | MOVE-1a — When 6 Jan of a weekly fixed schedule moves to 8 Jan then **This date only** previews and saves 8 and 13 Jan; **This and following** 8 and 15 Jan | CARE-SCHEDULE-MANAGEMENT-R-016 | test: server/test/db/careDateMovePreview.integration.test.js |
 | MOVE-1b — When a date is moved in the app then The dates and warnings of the chosen scope show before Save, and a failed or outdated preview cannot be saved | CARE-SCHEDULE-MANAGEMENT-R-016 | test: flutter_app/test/features/experience/presentation/care_item/edit/change_date_editor_test.dart |
 | MOVE-2 — When a series move is undone after a later date was generated then The original series is back with no extra date; once care was recorded since, Undo is refused | CARE-SCHEDULE-MANAGEMENT-R-016 | test: server/test/db/careDateMovePreview.integration.test.js |
+| SET-1a — When repeat, type, times or end date change then The preview gives the dates the save produces, and settings that were not sent keep their value | CARE-SCHEDULE-MANAGEMENT-R-018 | test: server/test/db/careSettingsEdit.integration.test.js |
+| SET-1b — When a schedule setting changes in the app then Save waits for the newest preview, and an earlier answer is ignored | CARE-SCHEDULE-MANAGEMENT-R-018 | test: flutter_app/test/features/experience/presentation/care_item/edit/edit_schedule_editor_test.dart#a new cadence shows its dates before it can be saved |
+| SET-2 — When the schedule type changes in the app then A step before saving states what happens to open dates; Back keeps the draft | CARE-SCHEDULE-MANAGEMENT-R-018 | test: flutter_app/test/features/experience/presentation/care_item/edit/edit_schedule_editor_test.dart#a type change is confirmed on its own step |
+| SET-3 — When a settings change would close the care then The owner confirms on that same step; anyone else cannot save it | CARE-SCHEDULE-MANAGEMENT-R-014 | test: flutter_app/test/features/experience/presentation/care_item/edit/edit_schedule_editor_test.dart#the owner agrees before a change closes the care |
 
 ## Decision log
 
@@ -458,6 +464,7 @@ Case matrix (AID = After it's done, FX = Fixed schedule). Agenda UX words: [care
 | D-CSM-038 | Saves are checked against content versions, and full saves without one are refused | A stale form must not undo newer changes. Versions are digests of the current values, so there is no column to maintain. The server and web app ship together, so the check starts with the app version that sends it; a tab left open from before can still read and record care, and its full save asks the person to reload. There is no transition period | Live | 2026-12-27 | #3243 |
 | D-CSM-039 | A preview runs the real command and rolls it back | The preview and the save cannot disagree, because they are the same code against the same state. The save repeats the preview's `version` and `preview_token`, so a changed effect is reviewed again instead of saved | Live | 2026-12-27 | #3243 |
 | D-CSM-040 | Undo of a date move is refused once anything has been built on it | Putting a date back must not erase newer care. After a series move, any later action blocks Undo; after a single move, the date must still be open where it was moved to, and its old day still free. Dates the schedule generated by itself do not block: they are removed with the move. Narrows D-CSM-029 | Live | 2026-12-27 | #3243 |
+| D-CSM-041 | Settings are saved as changes, on the same path as the full save | A request with only the changed settings cannot overwrite anything else, and clearing a value is explicit. Sharing one write path keeps the older full save and the editors in agreement. Care that stops repeating keeps its next date as a planned date, or its latest open date when nothing is coming up, instead of losing it | Live | 2026-12-27 | #3243 |
 
 ## Related
 

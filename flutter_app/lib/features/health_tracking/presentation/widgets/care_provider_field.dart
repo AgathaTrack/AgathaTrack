@@ -37,6 +37,10 @@ class _CareProviderFieldState extends State<CareProviderField> {
   late final TextEditingController _typedController;
   bool _useTyped = false;
 
+  bool get _isUnlisted =>
+      widget.contactId != null &&
+      widget.contacts.every((c) => c.id != widget.contactId);
+
   @override
   void initState() {
     super.initState();
@@ -104,12 +108,19 @@ class _CareProviderFieldState extends State<CareProviderField> {
           Semantics(
             identifier: 'care_provider_dropdown',
             child: DropdownButtonFormField<String?>(
+              isExpanded: true,
               initialValue: widget.contactId,
               decoration: InputDecoration(
                 labelText: l.careProviderChooseContact,
               ),
               items: [
                 DropdownMenuItem<String?>(value: null, child: Text(l.none)),
+                // Chosen by someone else, from contacts this person can't see.
+                if (_isUnlisted)
+                  DropdownMenuItem<String?>(
+                    value: widget.contactId,
+                    child: Text(l.careProviderNotInContacts),
+                  ),
                 ...widget.contacts.map(
                   (c) => DropdownMenuItem<String?>(
                     value: c.id,

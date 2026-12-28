@@ -1867,9 +1867,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get entryCreated => 'Entrée créée';
 
   @override
-  String get entryUpdated => 'Entrée mise à jour';
-
-  @override
   String get entryDeleted => 'Entrée supprimée';
 
   @override
@@ -2336,9 +2333,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get healthEntryFormNotesDocuments => 'Notes et documents';
-
-  @override
-  String get healthEntryFormSaveChanges => 'Enregistrer les modifications';
 
   @override
   String get vetFormContactDetails => 'Coordonnées';
@@ -6290,21 +6284,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Cela clorait le soin maintenant, et seul le propriétaire peut le faire. Choisissez une autre date ou demandez au propriétaire.';
 
   @override
-  String get careClosesFormError =>
-      'Cela clorait le soin maintenant : rien n\'a été enregistré. Choisissez une autre date, ou utilisez Clore le soin dans les détails du soin.';
-
-  @override
   String get careClosedAnnouncement => 'Soin clos';
-
-  @override
-  String get careChangedElsewhereTitle => 'Ce soin a changé';
-
-  @override
-  String get careChangedElsewhereBody =>
-      'Il a été mis à jour pendant votre modification : rien n\'a été enregistré. Rechargez pour voir la dernière version. Cela remplace ce que vous avez saisi ici.';
-
-  @override
-  String get careReload => 'Recharger';
 
   @override
   String carePostponeAfterEnd(String date) {
@@ -10451,4 +10431,61 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get careMoveUndoUnavailable =>
       'Ce soin a changé depuis : le changement de date ne peut plus être annulé.';
+
+  @override
+  String get careRepeat => 'Répétition';
+
+  @override
+  String get careMoreSchedule => 'Heures, date de fin et retards';
+
+  @override
+  String get careTimesNeedFixed =>
+      'Plusieurs heures par jour nécessitent un calendrier fixe.';
+
+  @override
+  String get careScheduleInvalid =>
+      'Ces réglages ne vont pas ensemble. Modifiez l\'un d\'eux.';
+
+  @override
+  String get careScheduleReview => 'Vérifier le changement';
+
+  @override
+  String get careTypeToAfterDone =>
+      'Le calendrier passe à « Après l\'avoir fait ». Chaque prochaine date est calculée à partir du jour où le soin est fait. Les dates passées encore ouvertes sont marquées comme non enregistrées.';
+
+  @override
+  String get careTypeToFixed =>
+      'Le calendrier passe à « Calendrier fixe ». Les dates suivent le calendrier à partir de la prochaine date ouverte, même si le soin est fait en retard.';
+
+  @override
+  String get careConfirmSave => 'Confirmer et enregistrer';
+
+  @override
+  String get carePausedNoDates =>
+      'Ce soin est en pause. Ses prochaines dates apparaîtront à la reprise.';
+
+  @override
+  String get careEditChangedReview =>
+      'Ce soin a changé pendant votre saisie. Rien n\'a été enregistré. Vérifiez vos modifications, puis enregistrez à nouveau.';
+
+  @override
+  String get careManageDocuments => 'Gérer les documents';
+
+  @override
+  String get careDeleteCare => 'Supprimer le soin';
+
+  @override
+  String get careDeleted => 'Soin supprimé';
+
+  @override
+  String get careDeleteFailed =>
+      'Impossible de supprimer ce soin. Vérifiez votre connexion, puis réessayez.';
+
+  @override
+  String get careDeleteNotAllowed =>
+      'Ce soin ne peut plus être supprimé. Rien n\'a été modifié.';
+
+  @override
+  String get careProviderNotInContacts =>
+      'Prestataire actuel (absent de vos contacts)';
 }

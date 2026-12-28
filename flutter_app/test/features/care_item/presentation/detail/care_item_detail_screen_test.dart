@@ -273,6 +273,36 @@ void main() {
     }
   });
 
+  for (final (who, permissions, offered) in [
+    ('the owner', const CareItemPermissions(), findsOneWidget),
+    (
+      'a co-parent',
+      const CareItemPermissions(canClose: false, canDelete: false),
+      findsNothing,
+    ),
+  ]) {
+    testWidgets('$who finds the right actions in the menu', (tester) async {
+      await tester.pumpWidget(
+        buildApp(
+          initialLocation: '/pet/pet-1/events/entry-1',
+          overrides: baseOverrides(
+            petsFuture: (ref) async => [pet],
+            healthEntries: () => _TestHealthEntriesNotifier([
+              entry.copyWith(permissions: permissions),
+            ]),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('care_item_menu')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pause'), findsOneWidget);
+      expect(find.text('Edit'), findsNothing);
+      expect(find.byKey(const Key('care_item_menu_delete')), offered);
+    });
+  }
+
   testWidgets('hides Close care on closed care', (tester) async {
     final closedEntry = entry.copyWith(status: 'closed');
     await tester.pumpWidget(

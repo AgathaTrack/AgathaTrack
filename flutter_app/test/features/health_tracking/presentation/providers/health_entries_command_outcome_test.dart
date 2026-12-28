@@ -43,10 +43,6 @@ void main() {
       expect(container.read(healthEntriesNotifierProvider).hasValue, isTrue);
 
       repository.failNextGetEntries = true;
-      final updated = await notifier.updateEntry(testHealthEntry('e1'));
-      expect(updated.refreshFailed, isTrue);
-
-      repository.failNextGetEntries = true;
       final deleted = await notifier.delete('e1');
       expect(deleted.refreshFailed, isTrue);
     },

@@ -27,6 +27,7 @@ class CareFamilyPickerField extends StatelessWidget {
     return Semantics(
       label: l10n.careFamilyFieldLabel,
       child: DropdownButtonFormField<CareFamily?>(
+        isExpanded: true,
         key: const Key('care_family_picker'),
         initialValue: value,
         decoration: InputDecoration(

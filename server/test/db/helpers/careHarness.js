@@ -169,6 +169,12 @@ export function careApi(app, owner) {
     patch(id, fields, fieldVersions) {
       return send('patch', `/${id}`, { fields, field_versions: fieldVersions });
     },
+    settings(id, body) {
+      return send('patch', `/${id}/settings`, body);
+    },
+    previewSettings(id, body) {
+      return send('patch', `/${id}/settings?preview=true`, body);
+    },
     complete(id, occId, body = {}) {
       return send('post', `/${id}/occurrences/${occId}/complete`, body);
     },

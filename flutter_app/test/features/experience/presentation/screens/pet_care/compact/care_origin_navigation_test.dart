@@ -53,12 +53,8 @@ void main() {
     );
   });
 
-  test('isCareOriginAddUri requires query flag and excludes edit', () {
+  test('isCareOriginAddUri requires the query flag', () {
     expect(isCareOriginAddUri(Uri.parse('/care/add?careOrigin=1')), isTrue);
-    expect(
-      isCareOriginAddUri(Uri.parse('/care/add?careOrigin=1'), entryId: 'e1'),
-      isFalse,
-    );
     expect(isCareOriginAddUri(Uri.parse('/care/add')), isFalse);
     expect(
       isCareOriginAddUri(Uri.parse('/pet/p1/care/add?careOrigin=1')),

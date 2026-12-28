@@ -4,6 +4,7 @@ import 'package:pet_profile_app/core/layout/pet_care_viewport.dart';
 import 'package:pet_profile_app/core/router/unsaved_draft.dart';
 import 'package:pet_profile_app/core/web/leave_warning.dart';
 import 'package:pet_profile_app/core/widgets/form/app_form_actions_bar.dart';
+import 'package:pet_profile_app/l10n/app_localizations.dart';
 
 const double _dialogMaxWidth = 520;
 
@@ -37,7 +38,8 @@ Future<T?> showCareEditor<T>(
 }
 
 /// Title, item context, content and Cancel / Save, with one rule for leaving:
-/// a clean draft closes, a dirty one asks, a save in progress stays.
+/// a clean draft closes, a dirty one asks, a save in progress stays. A step
+/// inside the editor ([onBack]) goes back to the draft first.
 class CareEditorFrame extends StatefulWidget {
   const CareEditorFrame({
     super.key,
@@ -50,19 +52,42 @@ class CareEditorFrame extends StatefulWidget {
     required this.canSave,
     required this.onSave,
     required this.children,
+    this.onBack,
+    this.saveIcon = Icons.save,
   });
+
+  /// For content that saves itself: one **Close** button, unavailable while
+  /// [busy].
+  const CareEditorFrame.viewer({
+    super.key,
+    required this.identifier,
+    required this.title,
+    required this.itemContext,
+    required bool busy,
+    required this.children,
+  }) : saveLabel = null,
+       dirty = false,
+       saving = busy,
+       canSave = false,
+       onSave = null,
+       onBack = null,
+       saveIcon = Icons.save;
 
   final String identifier;
   final String title;
 
   /// Care name and pet, so the person sees what they are changing.
   final String itemContext;
-  final String saveLabel;
+  final String? saveLabel;
   final bool dirty;
   final bool saving;
   final bool canSave;
-  final VoidCallback onSave;
+  final VoidCallback? onSave;
   final List<Widget> children;
+
+  /// Set on a review step: leaves the step and keeps the draft.
+  final VoidCallback? onBack;
+  final IconData saveIcon;
 
   @override
   State<CareEditorFrame> createState() => _CareEditorFrameState();
@@ -85,6 +110,7 @@ class _CareEditorFrameState extends State<CareEditorFrame> {
 
   Future<void> _onPopInvoked(bool didPop, Object? _) async {
     if (didPop || widget.saving) return;
+    if (widget.onBack != null) return widget.onBack!();
     final discard = await confirmDiscardDraft(context);
     if (discard && mounted) Navigator.of(context).pop();
   }
@@ -96,7 +122,7 @@ class _CareEditorFrameState extends State<CareEditorFrame> {
     final bottom = compact ? MediaQuery.viewInsetsOf(context).bottom : 0.0;
 
     return PopScope(
-      canPop: !widget.dirty && !widget.saving,
+      canPop: !widget.dirty && !widget.saving && widget.onBack == null,
       onPopInvokedWithResult: _onPopInvoked,
       child: Semantics(
         identifier: widget.identifier,
@@ -136,16 +162,32 @@ class _CareEditorFrameState extends State<CareEditorFrame> {
                 ),
               ),
               const SizedBox(height: 16),
-              AppFormActionsBar(
-                isLoading: widget.saving,
-                isDirty: widget.dirty,
-                canSave: widget.canSave && !widget.saving,
-                onSave: widget.onSave,
-                onCancel: () => Navigator.of(context).maybePop(),
-                saveLabel: widget.saveLabel,
-                cancelKey: Key('${widget.identifier}_cancel'),
-                saveKey: Key('${widget.identifier}_save'),
-              ),
+              if (widget.onSave == null)
+                FilledButton(
+                  key: Key('${widget.identifier}_close'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: widget.saving
+                      ? null
+                      : () => Navigator.of(context).maybePop(),
+                  child: Text(AppLocalizations.of(context)!.close),
+                )
+              else
+                AppFormActionsBar(
+                  isLoading: widget.saving,
+                  isDirty: widget.dirty,
+                  canSave: widget.canSave && !widget.saving,
+                  onSave: widget.onSave!,
+                  onCancel: () => Navigator.of(context).maybePop(),
+                  cancelLabel: widget.onBack == null
+                      ? null
+                      : AppLocalizations.of(context)!.careKeepEditing,
+                  saveLabel: widget.saveLabel!,
+                  saveIcon: widget.saveIcon,
+                  cancelKey: Key('${widget.identifier}_cancel'),
+                  saveKey: Key('${widget.identifier}_save'),
+                ),
             ],
           ),
         ),

@@ -173,7 +173,7 @@ Shipped in server phases s1–s6: writer, access, usages, relationships + vet pr
 
 ### Health entries (`/api/health-entries`)
 
-CRUD: `GET /` (optional `?pet_id=`), `GET /export` (CSV), `GET /:id`, `POST /` (verifies pet ownership), `PUT /:id` (needs `version`), `PATCH /:id` (name, notes, reminder), `DELETE /:id`, `GET|POST /:id/photos`, `DELETE /:entryId/photos/:photoId`. `POST /:id/photos` accepts one multipart `photo` document: JPG/JPEG, PNG, or PDF, up to 2 MB.
+CRUD: `GET /` (optional `?pet_id=`), `GET /export` (CSV), `GET /:id`, `POST /` (verifies pet ownership), `PUT /:id` (needs `version`), `PATCH /:id` (name, notes, reminder), `PATCH /:id/settings` (schedule and other settings, with `?preview=true`), `DELETE /:id`, `GET|POST /:id/photos`, `DELETE /:entryId/photos/:photoId`. `POST /:id/photos` accepts one multipart `photo` document: JPG/JPEG, PNG, or PDF, up to 2 MB.
 
 **Access:** logging care needs manage-care access on the pet. Creating, editing, moving, planning, pausing, resuming and reading `notes` also need care-item management, and closing or deleting care needs the record owner ([PEOPLE-CARE-TEAM-R-053](../domains/people/features/people-care-team.md#managing-care-items)). Entries carry `permissions { can_manage, can_close, can_delete }`; `GET /:id/occurrences/:occId` adds `permissions { can_undo_last_action, can_change_completed_on }`; pets carry `can_manage_care_items`.
 

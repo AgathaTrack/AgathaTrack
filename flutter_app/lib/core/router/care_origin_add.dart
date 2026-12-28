@@ -7,13 +7,11 @@ const careOriginAddQueryParam = 'careOrigin';
 String careAddPathOnly({String? petId}) =>
     petId == null ? '/care/add' : '/pet/$petId/care/add';
 
-bool isCareOriginAddUri(Uri uri, {String? entryId}) {
-  if (entryId != null && entryId.isNotEmpty) return false;
+bool isCareOriginAddUri(Uri uri) {
   if (uri.queryParameters[careOriginAddQueryParam] != '1') return false;
   final path = uri.path;
   if (path == '/care/add') return true;
   return RegExp(r'^/pet/[^/]+/care/add$').hasMatch(path);
 }
 
-bool isCareOriginAddRoute(GoRouterState state, {String? entryId}) =>
-    isCareOriginAddUri(state.uri, entryId: entryId);
+bool isCareOriginAddRoute(GoRouterState state) => isCareOriginAddUri(state.uri);

@@ -29,6 +29,7 @@ class LateCompletionChoiceField extends StatelessWidget {
     };
     final current = options.containsKey(value) ? value! : 'keep';
     return DropdownButtonFormField<String>(
+      isExpanded: true,
       key: const Key('care_item_if_done_late'),
       initialValue: current,
       decoration: InputDecoration(labelText: l.careIfDoneLateTitle),

@@ -25,6 +25,8 @@ class AppFormActionsBar extends StatelessWidget {
     this.requireDirtyToSave = true,
     this.canSave,
     this.saveBlockedReason,
+    this.cancelLabel,
+    this.saveIcon = Icons.save,
   });
 
   final bool isLoading;
@@ -43,6 +45,10 @@ class AppFormActionsBar extends StatelessWidget {
   /// premature field-level errors.
   final String? saveBlockedReason;
 
+  /// **Cancel** when omitted.
+  final String? cancelLabel;
+  final IconData saveIcon;
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
@@ -59,7 +65,7 @@ class AppFormActionsBar extends StatelessWidget {
         minimumSize: const Size.fromHeight(48),
         padding: padding,
       ),
-      child: Text(l.cancel),
+      child: Text(cancelLabel ?? l.cancel),
     );
     final save = Semantics(
       identifier: _semanticsIdFromSaveKey(saveKey),
@@ -76,7 +82,7 @@ class AppFormActionsBar extends StatelessWidget {
                 height: 20,
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
-            : const Icon(Icons.save),
+            : Icon(saveIcon),
         label: Text(saveLabel),
       ),
     );

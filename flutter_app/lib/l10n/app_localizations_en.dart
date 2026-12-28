@@ -1844,9 +1844,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get entryCreated => 'Entry created';
 
   @override
-  String get entryUpdated => 'Entry updated';
-
-  @override
   String get entryDeleted => 'Entry deleted';
 
   @override
@@ -2306,9 +2303,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get healthEntryFormNotesDocuments => 'Notes & documents';
-
-  @override
-  String get healthEntryFormSaveChanges => 'Save changes';
 
   @override
   String get vetFormContactDetails => 'Contact details';
@@ -6191,21 +6185,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'This would close the care now, and only the owner can do that. Choose another date, or ask the owner.';
 
   @override
-  String get careClosesFormError =>
-      'This would close the care now, so nothing was saved. Choose another date, or use Close care in the care details.';
-
-  @override
   String get careClosedAnnouncement => 'Care closed';
-
-  @override
-  String get careChangedElsewhereTitle => 'This care has changed';
-
-  @override
-  String get careChangedElsewhereBody =>
-      'It was updated while you were editing, so nothing was saved. Reload to see the latest version. This replaces what you typed here.';
-
-  @override
-  String get careReload => 'Reload';
 
   @override
   String carePostponeAfterEnd(String date) {
@@ -10283,4 +10263,61 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get careMoveUndoUnavailable =>
       'This care has changed since, so the date change can\'t be undone.';
+
+  @override
+  String get careRepeat => 'Repeat';
+
+  @override
+  String get careMoreSchedule => 'Times, end date and late care';
+
+  @override
+  String get careTimesNeedFixed =>
+      'Several times of day need a Fixed schedule.';
+
+  @override
+  String get careScheduleInvalid =>
+      'These settings don\'t work together. Change one of them.';
+
+  @override
+  String get careScheduleReview => 'Review the change';
+
+  @override
+  String get careTypeToAfterDone =>
+      'The schedule changes to After it\'s done. Each next date is counted from the day the care is done. Open dates that have passed are marked Not recorded.';
+
+  @override
+  String get careTypeToFixed =>
+      'The schedule changes to Fixed schedule. Dates follow the calendar from the next open date, even when care is done late.';
+
+  @override
+  String get careConfirmSave => 'Confirm and save';
+
+  @override
+  String get carePausedNoDates =>
+      'This care is paused. Its next dates appear when it resumes.';
+
+  @override
+  String get careEditChangedReview =>
+      'This care changed while you were editing. Nothing was saved. Check your changes, then save again.';
+
+  @override
+  String get careManageDocuments => 'Manage documents';
+
+  @override
+  String get careDeleteCare => 'Delete care';
+
+  @override
+  String get careDeleted => 'Care deleted';
+
+  @override
+  String get careDeleteFailed =>
+      'Couldn\'t delete this care. Check your connection, then try again.';
+
+  @override
+  String get careDeleteNotAllowed =>
+      'This care can no longer be deleted. Nothing was changed.';
+
+  @override
+  String get careProviderNotInContacts =>
+      'Current provider (not in your contacts)';
 }

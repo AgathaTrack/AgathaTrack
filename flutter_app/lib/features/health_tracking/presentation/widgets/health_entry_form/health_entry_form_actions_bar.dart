@@ -23,24 +23,16 @@ class HealthEntryFormActionsBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context)!;
     final form = ref.watch(healthEntryFormControllerProvider(params));
-    final controller = ref.read(
-      healthEntryFormControllerProvider(params).notifier,
-    );
 
-    final saveLabel = form.isEdit
-        ? l.healthEntryFormSaveChanges
-        : form.selectedPetIds.length > 1
+    final saveLabel = form.selectedPetIds.length > 1
         ? l.addEntryForPets(form.selectedPetIds.length)
         : l.addEntry;
 
-    final editDirty = form.isEdit ? controller.isDirty : true;
     final hasPets = form.selectedPetIds.isNotEmpty;
     final hasName = form.name.trim().isNotEmpty;
-    final allowedToSave = !isLoading && editDirty && hasPets && hasName;
+    final allowedToSave = !isLoading && hasPets && hasName;
     final String? blockedReason = isLoading
         ? null
-        : (form.isEdit && !controller.isDirty)
-        ? l.formSaveBlockedNoChanges
         : !hasPets
         ? l.formSaveBlockedSelectPet
         : !hasName
@@ -49,7 +41,7 @@ class HealthEntryFormActionsBar extends ConsumerWidget {
 
     return AppFormActionsBar(
       isLoading: isLoading,
-      isDirty: form.isEdit ? controller.isDirty : true,
+      isDirty: true,
       canSave: allowedToSave,
       saveBlockedReason: blockedReason,
       onSave: onSave,
@@ -57,7 +49,7 @@ class HealthEntryFormActionsBar extends ConsumerWidget {
       saveLabel: saveLabel,
       cancelKey: const Key('cancel_health_entry_button'),
       saveKey: const ValueKey<String>('save_health_entry_button'),
-      requireDirtyToSave: form.isEdit,
+      requireDirtyToSave: false,
     );
   }
 }
@@ -80,24 +72,16 @@ class HealthEntryFormStickyActionsBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context)!;
     final form = ref.watch(healthEntryFormControllerProvider(params));
-    final controller = ref.read(
-      healthEntryFormControllerProvider(params).notifier,
-    );
 
-    final saveLabel = form.isEdit
-        ? l.healthEntryFormSaveChanges
-        : form.selectedPetIds.length > 1
+    final saveLabel = form.selectedPetIds.length > 1
         ? l.addEntryForPets(form.selectedPetIds.length)
         : l.addEntry;
 
-    final editDirty = form.isEdit ? controller.isDirty : true;
     final hasPets = form.selectedPetIds.isNotEmpty;
     final hasName = form.name.trim().isNotEmpty;
-    final allowedToSave = !isLoading && editDirty && hasPets && hasName;
+    final allowedToSave = !isLoading && hasPets && hasName;
     final String? blockedReason = isLoading
         ? null
-        : (form.isEdit && !controller.isDirty)
-        ? l.formSaveBlockedNoChanges
         : !hasPets
         ? l.formSaveBlockedSelectPet
         : !hasName
@@ -107,7 +91,7 @@ class HealthEntryFormStickyActionsBar extends ConsumerWidget {
     return AppFormStickyActionsBar(
       stickyKey: const Key('health_entry_form_sticky_actions'),
       isLoading: isLoading,
-      isDirty: form.isEdit ? controller.isDirty : true,
+      isDirty: true,
       canSave: allowedToSave,
       saveBlockedReason: blockedReason,
       onSave: onSave,
@@ -115,7 +99,7 @@ class HealthEntryFormStickyActionsBar extends ConsumerWidget {
       saveLabel: saveLabel,
       cancelKey: const Key('cancel_health_entry_button'),
       saveKey: const ValueKey<String>('save_health_entry_button'),
-      requireDirtyToSave: form.isEdit,
+      requireDirtyToSave: false,
     );
   }
 }

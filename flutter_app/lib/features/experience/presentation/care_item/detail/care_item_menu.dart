@@ -3,24 +3,26 @@ import 'package:flutter/material.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 import 'package:pet_profile_app/features/health_tracking/health_tracking.dart';
 
-/// Care item overflow menu (D-CIE-017): Edit, Pause/Resume, Plan another date.
+/// Care item overflow menu (D-CIE-017): Plan another date, Pause/Resume, Delete care.
 class CareItemMenu extends StatelessWidget {
   const CareItemMenu({
     super.key,
     required this.entry,
     required this.isClosed,
-    required this.onEdit,
     required this.onPause,
     required this.onResume,
     this.onPlanAnotherDate,
+    this.onDelete,
   });
 
   final HealthEntry entry;
   final bool isClosed;
-  final VoidCallback onEdit;
   final VoidCallback onPause;
   final VoidCallback onResume;
   final VoidCallback? onPlanAnotherDate;
+
+  /// Null for everyone but the record owner.
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -33,26 +35,18 @@ class CareItemMenu extends StatelessWidget {
         tooltip: l.careItemMenuTooltip,
         onSelected: (action) {
           switch (action) {
-            case CareItemMenuAction.edit:
-              onEdit();
             case CareItemMenuAction.pause:
               onPause();
             case CareItemMenuAction.resume:
               onResume();
             case CareItemMenuAction.planAnotherDate:
               onPlanAnotherDate?.call();
+            case CareItemMenuAction.delete:
+              onDelete?.call();
           }
         },
         itemBuilder: (context) {
           final items = <PopupMenuEntry<CareItemMenuAction>>[];
-          if (!isClosed) {
-            items.add(
-              PopupMenuItem(
-                value: CareItemMenuAction.edit,
-                child: Text(l.edit),
-              ),
-            );
-          }
           if (onPlanAnotherDate != null && !isClosed && !entry.isPaused) {
             items.add(
               PopupMenuItem(
@@ -77,6 +71,18 @@ class CareItemMenu extends StatelessWidget {
               ),
             );
           }
+          if (onDelete != null && !isClosed) {
+            items.add(
+              PopupMenuItem(
+                key: const Key('care_item_menu_delete'),
+                value: CareItemMenuAction.delete,
+                child: Text(
+                  l.careDeleteCare,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            );
+          }
           return items;
         },
       ),
@@ -84,4 +90,4 @@ class CareItemMenu extends StatelessWidget {
   }
 }
 
-enum CareItemMenuAction { edit, pause, resume, planAnotherDate }
+enum CareItemMenuAction { pause, resume, planAnotherDate, delete }

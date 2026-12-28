@@ -501,6 +501,79 @@
         }
       }
     },
+    "/health-entries/{id}/settings": {
+      "patch": {
+        "operationId": "patchCareItemSettings",
+        "parameters": [
+          { "$ref": "#/components/parameters/HealthEntryId" },
+          {
+            "name": "preview",
+            "in": "query",
+            "description": "`true` saves nothing and answers with a CareDatesPreview (D-CSM-039)",
+            "schema": { "type": "string", "enum": ["true"] }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["fields", "version"],
+                "properties": {
+                  "fields": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "additionalProperties": false,
+                    "properties": {
+                      "frequency": { "type": "string", "enum": ["once", "daily", "weekly", "monthly", "yearly"] },
+                      "frequency_interval": { "type": "integer", "minimum": 1 },
+                      "recurrence_anchor": { "type": "string", "enum": ["from_due_date", "from_completion"] },
+                      "schedule_times": { "type": ["array", "null"], "items": { "type": "string" } },
+                      "repeat_end_date": { "type": ["string", "null"], "format": "date" },
+                      "late_completion_choice": { "type": ["string", "null"] },
+                      "remind_days_before": { "type": "integer", "minimum": 0 },
+                      "care_family": { "type": "string" },
+                      "care_setting": { "type": "string" },
+                      "care_importance": { "type": "string" },
+                      "dosage": { "type": "string" },
+                      "care_blocks": { "type": "object", "additionalProperties": true },
+                      "provider_contact_id": { "type": ["string", "null"] },
+                      "provider_typed_name": { "type": ["string", "null"] },
+                      "health_issue_id": { "type": ["string", "null"] }
+                    }
+                  },
+                  "version": { "type": "string" },
+                  "preview_token": { "type": "string" },
+                  "closure_confirmation": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved care item, or the preview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    { "$ref": "#/components/schemas/CareItem" },
+                    { "$ref": "#/components/schemas/CareDatesPreview" }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`version_required`, `care_item_changed`, `preview_changed`, or a closure code (D-CSM-037)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/CareCommandError" } }
+            }
+          }
+        }
+      }
+    },
     "/health-entries/{id}/occurrences/{occId}/reschedule": {
       "post": {
         "operationId": "rescheduleOccurrence",
@@ -510,7 +583,7 @@
           {
             "name": "preview",
             "in": "query",
-            "description": "`true` saves nothing and answers with a DateMovePreview (D-CSM-039)",
+            "description": "`true` saves nothing and answers with a CareDatesPreview (D-CSM-039)",
             "schema": { "type": "string", "enum": ["true"] }
           }
         ],
@@ -542,7 +615,7 @@
                 "schema": {
                   "oneOf": [
                     { "$ref": "#/components/schemas/CareCommandResponse" },
-                    { "$ref": "#/components/schemas/DateMovePreview" }
+                    { "$ref": "#/components/schemas/CareDatesPreview" }
                   ]
                 }
               }
@@ -2304,7 +2377,7 @@
           "estimated": { "type": "boolean" }
         }
       },
-      "DateMovePreview": {
+      "CareDatesPreview": {
         "type": "object",
         "required": ["version", "preview_token", "previous_dates", "dates", "warnings", "closes_care", "can_close"],
         "properties": {
