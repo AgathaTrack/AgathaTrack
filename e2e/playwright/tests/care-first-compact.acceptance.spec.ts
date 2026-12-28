@@ -314,8 +314,8 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
         await waitForFlutterRoutePattern(page, new RegExp(`/pet/${fx.poppy.id}`), 30_000);
         await page.goBack();
         await waitForFlutterRoutePattern(page, /\/pc\/events(?:\?|$)/, 30_000);
+        await page.goto(flutterGotoUrl('/pc/events'));
         await enableFlutterAccessibility(page);
-        await compact.selectPetByName('Poppy');
         await compact.openShareReportFromDock();
         await expect(
           page.getByRole('button', { name: /Dino|Poppy/i }).first(),

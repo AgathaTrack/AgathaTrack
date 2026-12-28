@@ -86,28 +86,47 @@ export class CareFirstCompactPage {
   /** Leaves only the named pet in scope (D-CIE-072 all-selected default). */
   async selectPetByName(name: string): Promise<void> {
     await refreshFlutterAccessibility(this.page);
+    const viewProfile = this.page.locator(
+      '[flt-semantics-identifier="care_compact_view_profile"]',
+    );
     await expect(this.page.getByRole('button', { name: this.petRailNamePrefix(name) }).first())
       .toBeVisible();
+    if (await viewProfile.isVisible()) {
+      return;
+    }
     const tiles = this.railPetScopeTiles();
     const total = await tiles.count();
     expect(total).toBeGreaterThan(0);
     const targetLower = name.toLowerCase();
-    for (let i = 0; i < total; i += 1) {
-      const tile = tiles.nth(i);
-      const petName = await tile.evaluate((el) => {
+    const petNameOnTile = async (tile: Locator): Promise<string> =>
+      tile.evaluate((el) => {
         const label = el.getAttribute('aria-label');
         if (label) return label.split(',')[0]?.trim() ?? '';
         const text = (el.textContent ?? '').trim();
         return text.split('\n')[0]?.split(',')[0]?.trim() ?? text.split(',')[0]?.trim() ?? '';
       });
-      if (petName.toLowerCase() !== targetLower) {
+    let deselectedSelectedOther = false;
+    for (let i = 0; i < total; i += 1) {
+      const tile = tiles.nth(i);
+      const petName = await petNameOnTile(tile);
+      if (petName.toLowerCase() === targetLower) continue;
+      if (await this.railPetTileSelected(tile)) {
         await tile.click();
         await refreshFlutterAccessibility(this.page);
+        deselectedSelectedOther = true;
       }
     }
-    await expect(
-      this.page.locator('[flt-semantics-identifier="care_compact_view_profile"]'),
-    ).toBeVisible({ timeout: 15_000 });
+    if (!deselectedSelectedOther && !(await viewProfile.isVisible())) {
+      for (let i = 0; i < total; i += 1) {
+        const tile = tiles.nth(i);
+        const petName = await petNameOnTile(tile);
+        if (petName.toLowerCase() === targetLower) continue;
+        await tile.click();
+        await refreshFlutterAccessibility(this.page);
+        if (await viewProfile.isVisible()) break;
+      }
+    }
+    await expect(viewProfile).toBeVisible({ timeout: 15_000 });
     await refreshFlutterAccessibility(this.page);
   }
 
@@ -167,24 +186,22 @@ export class CareFirstCompactPage {
       await refreshFlutterAccessibility(this.page);
       return;
     }
+    const viewProfile = this.page.locator(
+      '[flt-semantics-identifier="care_compact_view_profile"]',
+    );
+    if (!(await viewProfile.isVisible())) {
+      return;
+    }
     const tiles = this.railPetScopeTiles();
     const total = await tiles.count();
-    if (total === 0) return;
-    for (let guard = 0; guard < total * 2 + 2; guard += 1) {
-      await refreshFlutterAccessibility(this.page);
-      let selectedCount = 0;
-      for (let i = 0; i < total; i += 1) {
-        if (await this.railPetTileSelected(tiles.nth(i))) selectedCount += 1;
-      }
-      if (selectedCount >= total) return;
-      for (let i = 0; i < total; i += 1) {
-        const tile = tiles.nth(i);
-        if (!(await this.railPetTileSelected(tile))) {
-          await tile.click();
-          break;
-        }
+    for (let i = 0; i < total; i += 1) {
+      const tile = tiles.nth(i);
+      if (!(await this.railPetTileSelected(tile))) {
+        await tile.click();
+        await refreshFlutterAccessibility(this.page);
       }
     }
+    await expect(viewProfile).toBeHidden({ timeout: 15_000 });
   }
 
   async openFilterSheet(): Promise<void> {
