@@ -22,6 +22,7 @@ import {
   closeAllOpen,
   deleteOpenOccurrences,
   insertOpenOccurrence,
+  listClosedTimesOn,
   listOpenRows,
   moveOpenOccurrence,
 } from '../occurrenceRepository.js';
@@ -97,13 +98,17 @@ async function applyTimes({ db, entry, trace }, hasStarted) {
     }
     return;
   }
-  // One-time care: its day holds one open date per time.
+  // One-time care: its day holds one dose per time, open or recorded.
   const day = openRows[0]?.scheduled_date;
   const rows = openRows.filter((o) => o.scheduled_date === day);
   if (!rows.length) return;
   const held = new Set(rows.map((o) => normalizeTime(o.scheduled_time)));
-  const missing = times.filter((t) => !held.has(t));
+  const recorded = (await listClosedTimesOn(db, entry.id, day)).filter((t) => !held.has(t));
+  const missing = times.filter((t) => !held.has(t) && !recorded.includes(t));
   const surplus = rows.filter((o) => !times.includes(normalizeTime(o.scheduled_time)));
+  // A recorded dose whose time changed is still that dose, so it is not due again.
+  const retimed = recorded.filter((t) => !times.includes(t)).length;
+  missing.splice(0, Math.min(retimed, Math.max(0, missing.length - surplus.length)));
   for (const row of surplus) {
     if (missing.length) {
       await moveOpenOccurrence(db, {

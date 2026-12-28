@@ -155,6 +155,22 @@ describe('schedule preview and save', () => {
     }
   });
 
+  it.each([
+    ['the other dose moves', ['08:00', '21:00'], ['21:00']],
+    ['the recorded dose moves', ['09:00', '20:00'], ['20:00']],
+    ['both move', ['09:00', '21:00'], ['21:00']],
+    ['only the other dose stays, moved', ['21:00'], ['21:00']],
+    ['a dose is added', ['08:00', '12:00', '20:00'], ['12:00', '20:00']],
+  ])('one-time care never asks again for a recorded dose: %s', async (_, times, left) => {
+    const item = await created({ care_family: 'medication', frequency: 'once', schedule_times: ['08:00', '20:00'] });
+    const morning = item.open_occurrences.find((o) => o.scheduled_time === '08:00').id;
+    const clock = '2027-01-06T08:05';
+    expect((await as(owner, clock).complete(item.id, morning)).statusCode).toBe(200);
+    const current = (await as(owner, clock).get(item.id)).body;
+    const { item: after } = await edited(current, { schedule_times: times }, { clock });
+    expect(open(after)).toEqual(left.map((time) => `2027-01-06 ${time}`));
+  });
+
   it('one-time care keeps one open date per time', async () => {
     let item = await created({ care_family: 'medication', frequency: 'once', schedule_times: ['08:00', '20:00'] });
     expect(open(item)).toEqual(['2027-01-06 08:00', '2027-01-06 20:00']);
