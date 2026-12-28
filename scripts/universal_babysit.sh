@@ -3,7 +3,7 @@
 # Universal Babysit Script for Agatha Track
 # Integrates with existing babysit infrastructure
 # Handles: review collection, conflict resolution, CI fixing, merging
-# Usage: ./scripts/universal_babysit.sh --pr <number|url> [--merge] [--dry-run] [--model composer-2.5]
+# Usage: ./scripts/universal_babysit.sh --pr <number|url> [--merge] [--driver babysit-plus|babysit-uat] [--dry-run] [--model composer-2.5]
 #
 # --merge (GH-04b): ordinary remediation never rebases and never holds merge-lease. Final merge preparation
 # (merge_coordinated) claims merge-lease only once the PR is otherwise eligible, syncs once under the lease,
@@ -57,6 +57,9 @@ GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 NC='\033[0m' # No Color
 
+# --driver is passed to the merge preflight (GITHUB-ISSUE-WORKFLOW-D-013).
+DRIVER_ARGS=()
+
 # Parse arguments
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -76,6 +79,10 @@ while [[ $# -gt 0 ]]; do
     --merge)
       MERGE_AFTER_FIX=true
       ;;
+    --driver)
+      shift
+      DRIVER_ARGS=(--driver "${1:?--driver requires babysit-plus or babysit-uat}")
+      ;;
     --dry-run)
       DRY_RUN=true
       ;;
@@ -89,7 +96,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     *)
       echo "Unknown argument: $1"
-      echo "Usage: $0 --pr <number|url> [--merge] [--dry-run] [--model composer-2.5] [--iterations N]"
+      echo "Usage: $0 --pr <number|url> [--merge] [--driver babysit-plus|babysit-uat] [--dry-run] [--model composer-2.5] [--iterations N]"
       exit 1
       ;;
   esac
@@ -186,7 +193,7 @@ MERGE_PREFLIGHT_RC=0
 merge_preflight_decision() {
   [[ -f "$REPO_ROOT/scripts/babysit_merge_preflight.sh" ]] || return 0
   local rc=0 preflight_json=""
-  preflight_json=$("$REPO_ROOT/scripts/babysit_merge_preflight.sh" --pr "$PR_NUMBER" --json 2>/dev/null) || rc=$?
+  preflight_json=$("$REPO_ROOT/scripts/babysit_merge_preflight.sh" --pr "$PR_NUMBER" --json "${DRIVER_ARGS[@]}" 2>/dev/null) || rc=$?
   MERGE_PREFLIGHT_RC=$rc
   MERGE_LEASE_HOLDER=$(echo "$preflight_json" | jq -r '.lease_holder.number // empty' 2>/dev/null | head -1)
   case "$rc" in
@@ -827,7 +834,7 @@ merge_coordinated() {
   local ci_out ci_rc head ci_state gate_rc=0 check_out check_rc=0 check_reason merge_out merge_rc=0
 
   # 1. Claim. Exit 0 clear, 1 behind (lease held through the rebase), 2 wait, 3 unconfirmed or halt, 4 integration conflict.
-  claim_out=$("$MERGE_PREFLIGHT" --pr "$PR_NUMBER" --claim --json) || claim_rc=$?
+  claim_out=$("$MERGE_PREFLIGHT" --pr "$PR_NUMBER" --claim --json "${DRIVER_ARGS[@]}") || claim_rc=$?
   # jq prints nothing (and exits 0) for empty input, so every field needs an explicit default.
   claimed=$(echo "$claim_out" | jq -r '.claimed // false' 2>/dev/null | head -1)
   owned=$(echo "$claim_out" | jq -r '.owned // false' 2>/dev/null | head -1)
@@ -974,7 +981,7 @@ merge_coordinated() {
   esac
 
   # 4. Recheck immediately before merging: PR state, revision, lease ownership and mergeability.
-  check_out=$("$MERGE_PREFLIGHT" --pr "$PR_NUMBER" --recheck --expect-sha "$expect_sha" --json) || check_rc=$?
+  check_out=$("$MERGE_PREFLIGHT" --pr "$PR_NUMBER" --recheck --expect-sha "$expect_sha" --json "${DRIVER_ARGS[@]}") || check_rc=$?
   # A delivery-guard refusal carries its reason under delivery_guard (for example, delivery_launch_pending).
   check_reason=$(echo "$check_out" | jq -r '.reason // .delivery_guard.reason // "unknown"' 2>/dev/null || echo unknown)
   if [[ $check_rc -ne 0 ]]; then

@@ -47,7 +47,9 @@ function primaryRefsIssue(pr) {
 function runPipelineDeliveryGuardSync(input) {
   // GH-04b merge-coordination fixtures set GH_FAKE_STATE; guard coverage lives in unit tests.
   if (process.env.GH_FAKE_STATE) {
-    return { status: 0, stdout: '{"allowed":true}', stderr: '' };
+    return process.env.GH_FAKE_GUARD_REFUSES
+      ? { status: 2, stdout: 'refused: no-worker-authority (fixture)', stderr: '' }
+      : { status: 0, stdout: '{"allowed":true}', stderr: '' };
   }
   const root = input.repoRoot || path.resolve(__dirname, '..', '..');
   const script = path.join(root, 'scripts', 'pipeline_delivery_guard.js');
@@ -76,6 +78,19 @@ function runPipelineDeliveryGuardSync(input) {
     stdout: result.stdout || '',
     stderr: result.stderr || '',
   };
+}
+
+/** Skills whose invocation is itself the owner's merge request (GITHUB-ISSUE-WORKFLOW-D-013). */
+const MERGE_DRIVERS = Object.freeze(['babysit-plus', 'babysit-uat']);
+
+/**
+ * True when a merge-driving skill runs outside the pipeline. Runs the engine launched, and sessions
+ * that declare a delivery role (orchestrators, workers), always go through the guard.
+ * @param {string|null|undefined} driver
+ * @param {NodeJS.ProcessEnv} [env]
+ */
+function driverSkipsDeliveryGuard(driver, env = process.env) {
+  return MERGE_DRIVERS.includes(driver) && !env.PIPELINE_AGENT_ID && !env.PIPELINE_DELIVERY_ROLE;
 }
 
 /**
@@ -124,6 +139,8 @@ function mapGuardExitToMergeBlock(status, stdout = '') {
 }
 
 module.exports = {
+  MERGE_DRIVERS,
+  driverSkipsDeliveryGuard,
   referencedIssueNumbers,
   primaryRefsIssue,
   runPipelineDeliveryGuardSync,
