@@ -119,13 +119,6 @@ class HealthEntriesNotifier extends AsyncNotifier<List<HealthEntry>> {
     );
   }
 
-  /// Updates an existing health entry and reconciles from the server.
-  Future<CommandOutcome> updateEntry(HealthEntry entry) {
-    return _runCommittedCommand(
-      () => ref.read(updateHealthEntryProvider).call(entry),
-    );
-  }
-
   /// Deletes a health entry by [id] and reconciles from the server.
   Future<CommandOutcome> delete(String id) {
     return _runCommittedCommand(

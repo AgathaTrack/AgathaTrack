@@ -5,7 +5,10 @@
 import { v4 as uuidv4 } from 'uuid';
 import { assertAtLeastOneDate } from '../recurrenceHelper.js';
 import { dateToIsoDate, normalizeCalendarDateInput } from '../calendarDate.js';
-import { userCanManageHealthEntry } from '../petAccess.js';
+import { userCanManageCareItems, userCanManageHealthEntry, userOwnsPet } from '../petAccess.js';
+import { assertCanManageItem } from '../care/occurrence/commandAccess.js';
+import { assertItemOpen } from '../care/occurrence/commands/assertItemOpen.js';
+import { withCareItemLock } from '../care/occurrence/careItemLock.js';
 import { hasPetCapability, PET_CAPABILITIES } from '../petCapabilityPolicy.js';
 import {
   rejectClientTypeField,
@@ -15,6 +18,7 @@ import { recordPetActivityForPet } from '../petActivity.js';
 import { parseScheduleTimesInput } from '../care/item/index.js';
 import {
   createInitialOccurrences,
+  previewCareCommand,
   reconcileScheduleEdit,
   runCareCommand,
 } from '../care/occurrence/index.js';
@@ -22,6 +26,7 @@ import {
   applyLateCompletionChoice,
   parseLateCompletionChoice,
 } from '../care/item/index.js';
+import { withSettings } from './entrySettingsPatch.js';
 import { validateScheduleShape } from './scheduleValidation.js';
 import {
   SCHEDULE_POLICY_VERSION,
@@ -34,12 +39,25 @@ import {
   resolveEntryProviderForWrite,
 } from './healthEntryWriteSupport.js';
 
+const MANAGEMENT_REQUIRED = {
+  status: 403,
+  error: 'You can log this care but not change it',
+  code: 'item_management_required',
+};
+
+/** D8: a full save must say which version it edited, or it could undo newer work. */
+const VERSION_REQUIRED = {
+  status: 409,
+  error: 'This page is out of date. Reload it before saving. Nothing has been changed.',
+  code: 'version_required',
+};
+
 export async function createHealthEntry(pool, userId, body, req) {
           const data = body;
       const id = data.id || uuidv4();
       const petId = data.pet_id || data.petId;
-      if (!(await hasPetCapability(pool, userId, petId, PET_CAPABILITIES.HEALTH_EDIT))) {
-        return { status: 403, error: 'Forbidden' };
+      if (!(await hasPetCapability(pool, userId, petId, PET_CAPABILITIES.CARE_ITEM_MANAGE))) {
+        return { status: 403, error: 'Forbidden', code: 'item_management_required' };
       }
       const startDate = normalizeCalendarDateInput(data.start_date || data.startDate);
       const nextDueDate = normalizeCalendarDateInput(data.next_due_date || data.nextDueDate);
@@ -175,27 +193,27 @@ export async function createHealthEntry(pool, userId, body, req) {
       return { status: 201, entry, openRows: out.openOccurrences, asOf: out.asOf };
 }
 
+/** Full save of the older form and of older clients (D8). */
 export async function updateHealthEntry(pool, userId, entryId, body, req) {
+  if (!body.version) return VERSION_REQUIRED;
+  try {
+    assertAtLeastOneDate(body.next_due_date || body.nextDueDate, body.completed_on || body.completedOn);
+  } catch (e) {
+    return { status: 400, error: e.message };
+  }
+  return saveEntry(pool, userId, entryId, () => body, req, { version: body.version });
+}
+
+/**
+ * Checks an edit and turns it into the command that applies it.
+ *
+ * @param {(existing: object) => object} bodyFor the full set of values, given the stored row
+ * @returns {Promise<{ status: number, error: string, code?: string }|{ command: (ctx: object) => Promise<object>, type: string }>}
+ */
+async function prepareEntryUpdate(pool, userId, entryId, bodyFor) {
           if (!(await userCanManageHealthEntry(pool, entryId, userId))) {
         return { status: 404, error: 'Entry not found' };
       }
-      const data = body;
-      const startDate = normalizeCalendarDateInput(data.start_date || data.startDate);
-      const nextDueDate = normalizeCalendarDateInput(data.next_due_date || data.nextDueDate);
-      const completedOn = normalizeCalendarDateInput(data.completed_on || data.completedOn);
-      const repeatEndDate = normalizeCalendarDateInput(data.repeat_end_date || data.repeatEndDate);
-      const healthIssueId = data.health_issue_id || data.healthIssueId || null;
-      try {
-        assertAtLeastOneDate(nextDueDate, completedOn);
-      } catch (e) {
-        return { status: 400, error: e.message };
-      }
-      const typeRejection = rejectClientTypeField(data);
-      if (!typeRejection.ok) {
-        return { status: 400, error: typeRejection.error };
-      }
-      const lateChoice = parseLateCompletionChoice(data);
-      if (lateChoice.error) return { status: 400, error: lateChoice.error };
       const existingResult = await pool.query(
         'SELECT * FROM care_items WHERE id = $1',
         [entryId],
@@ -204,6 +222,20 @@ export async function updateHealthEntry(pool, userId, entryId, body, req) {
         return { status: 404, error: 'Entry not found' };
       }
       const existing = existingResult.rows[0];
+      if (!(await userCanManageCareItems(pool, existing.pet_id, userId))) {
+        return MANAGEMENT_REQUIRED;
+      }
+      const data = bodyFor(existing);
+      const nextDueDate = normalizeCalendarDateInput(data.next_due_date || data.nextDueDate);
+      const completedOn = normalizeCalendarDateInput(data.completed_on || data.completedOn);
+      const repeatEndDate = normalizeCalendarDateInput(data.repeat_end_date || data.repeatEndDate);
+      const healthIssueId = data.health_issue_id || data.healthIssueId || null;
+      const typeRejection = rejectClientTypeField(data);
+      if (!typeRejection.ok) {
+        return { status: 400, error: typeRejection.error };
+      }
+      const lateChoice = parseLateCompletionChoice(data);
+      if (lateChoice.error) return { status: 400, error: lateChoice.error };
       const frequency = data.frequency || 'once';
       const isRecurring = frequency && frequency !== 'once';
       const careFamilyInput =
@@ -296,25 +328,11 @@ export async function updateHealthEntry(pool, userId, entryId, body, req) {
       if (!scheduleShape.ok) {
         return { status: 400, error: scheduleShape.error, code: scheduleShape.code };
       }
-      const existingStart = dateToIsoDate(existing.start_date);
-      if (startDate && existingStart && startDate !== existingStart) {
-        const closed = await pool.query(
-          `SELECT 1 FROM care_occurrences
-           WHERE health_entry_id = $1 AND status IN ('completed', 'skipped') LIMIT 1`,
-          [entryId],
-        );
-        if (closed.rows.length > 0) {
-          return {
-            status: 400,
-            error: 'The start date cannot change once care has been recorded',
-            code: 'start_date_locked',
-          };
-        }
-      }
       const status = carePlanning === 'unplanned'
         ? 'completed'
         : (existing.status || 'active');
-      const out = await runCareCommand(pool, { entryId: entryId, userId, req }, async (ctx) => {
+      const command = async (ctx) => {
+        await assertCanManageItem(ctx);
         const updated = await ctx.db.query(
           `UPDATE care_items SET name = $1, type = $2, dosage = $3, frequency = $4, frequency_days = $5,
             frequency_interval = $6, start_date = $7, completed_on = $8,
@@ -332,7 +350,8 @@ export async function updateHealthEntry(pool, userId, entryId, body, req) {
             frequency,
             data.frequency_days || data.frequencyDays || null,
             data.frequency_interval || data.frequencyInterval || 1,
-            startDate || existingStart, completedOn,
+            // The start date is history: an edit never moves it.
+            dateToIsoDate(existing.start_date), completedOn,
             recurrenceAnchor, repeatEndDate,
             data.notes || '',
             healthIssueId,
@@ -357,23 +376,62 @@ export async function updateHealthEntry(pool, userId, entryId, body, req) {
           before: ctx.entry,
           requestedNextDate: nextDueDate,
         });
-      });
-      if (!out) return { status: 404, error: 'Entry not found' };
-      const entry = out.entry;
-      entry.pet_name = null;
-      recordPetActivityForPet(pool, {
-        petId: entry.pet_id,
-        actorUserId: userId,
-        eventType: 'health_log',
-        metadata: { action: 'update', entry_type: derivedType },
-      });
-      return { entry, openRows: out.openOccurrences, asOf: out.asOf };
+      };
+      return { command, type: derivedType };
 }
 
+/** Runs a prepared edit, or describes what it would do. */
+async function saveEntry(pool, userId, entryId, bodyFor, req, { version, preview = false, previewToken = null }) {
+  const prepared = await prepareEntryUpdate(pool, userId, entryId, bodyFor);
+  if (prepared.error) return prepared;
+  const run = { entryId, userId, req, expectedVersion: version };
+  if (preview) {
+    const seen = await previewCareCommand(pool, run, prepared.command);
+    return seen ? { preview: seen } : { status: 404, error: 'Entry not found' };
+  }
+  const out = await runCareCommand(pool, { ...run, expectedPreview: previewToken }, prepared.command);
+  if (!out) return { status: 404, error: 'Entry not found' };
+  const entry = out.entry;
+  entry.pet_name = null;
+  recordPetActivityForPet(pool, {
+    petId: entry.pet_id,
+    actorUserId: userId,
+    eventType: 'health_log',
+    metadata: { action: 'update', entry_type: prepared.type },
+  });
+  return { entry, openRows: out.openOccurrences, asOf: out.asOf };
+}
+
+/**
+ * Saves only the settings that were sent; every other value stays as stored
+ * (CARE-SCHEDULE-MANAGEMENT-R-018).
+ *
+ * @param {{ version: string, fields: Record<string, unknown>, previewToken: string|null }} patch
+ * @param {{ preview?: boolean }} [options]
+ */
+export async function updateEntrySettings(pool, userId, entryId, patch, req, { preview = false } = {}) {
+  return saveEntry(
+    pool,
+    userId,
+    entryId,
+    (existing) => withSettings(existing, patch.fields),
+    req,
+    { version: patch.version, preview, previewToken: patch.previewToken },
+  );
+}
+
+/** Record owner only, and never on closed care (PEOPLE-CARE-TEAM-R-053). */
 export async function deleteHealthEntry(pool, userId, entryId) {
   if (!(await userCanManageHealthEntry(pool, entryId, userId))) {
     return { status: 404, error: 'Entry not found' };
   }
-  await pool.query('DELETE FROM care_items WHERE id = $1', [entryId]);
-  return { deleted: true };
+  const out = await withCareItemLock(pool, entryId, async (db, entry) => {
+    if (!(await userOwnsPet(db, entry.pet_id, userId))) {
+      return { status: 403, error: 'Only the pet owner can delete care', code: 'owner_only' };
+    }
+    assertItemOpen(entry);
+    await db.query('DELETE FROM care_items WHERE id = $1', [entryId]);
+    return { deleted: true };
+  });
+  return out ?? { status: 404, error: 'Entry not found' };
 }

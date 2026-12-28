@@ -3235,12 +3235,6 @@ abstract class AppLocalizations {
   /// **'Entry created'**
   String get entryCreated;
 
-  /// No description provided for @entryUpdated.
-  ///
-  /// In en, this message translates to:
-  /// **'Entry updated'**
-  String get entryUpdated;
-
   /// No description provided for @entryDeleted.
   ///
   /// In en, this message translates to:
@@ -4080,12 +4074,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Notes & documents'**
   String get healthEntryFormNotesDocuments;
-
-  /// No description provided for @healthEntryFormSaveChanges.
-  ///
-  /// In en, this message translates to:
-  /// **'Save changes'**
-  String get healthEntryFormSaveChanges;
 
   /// No description provided for @vetFormContactDetails.
   ///
@@ -10789,6 +10777,78 @@ abstract class AppLocalizations {
   /// **'Restore'**
   String get careItemMenuRestore;
 
+  /// No description provided for @careClosesNowTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This closes the care now'**
+  String get careClosesNowTitle;
+
+  /// No description provided for @careClosesNowBody.
+  ///
+  /// In en, this message translates to:
+  /// **'No upcoming dates will be left, so the care closes as soon as you save. It cannot be reopened.'**
+  String get careClosesNowBody;
+
+  /// No description provided for @careClosesNowConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Save and close care'**
+  String get careClosesNowConfirm;
+
+  /// No description provided for @careKeepEditing.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get careKeepEditing;
+
+  /// No description provided for @careClosesOwnerOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This would close the care now, and only the owner can do that. Choose another date, or ask the owner.'**
+  String get careClosesOwnerOnly;
+
+  /// No description provided for @careClosedAnnouncement.
+  ///
+  /// In en, this message translates to:
+  /// **'Care closed'**
+  String get careClosedAnnouncement;
+
+  /// No description provided for @carePostponeAfterEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'This is after the care\'s end date, {date}.'**
+  String carePostponeAfterEnd(String date);
+
+  /// No description provided for @carePostponeAfterEndPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'This is after the care\'s end date, {date}. The care will stay paused until the owner changes the end date or closes it.'**
+  String carePostponeAfterEndPaused(String date);
+
+  /// No description provided for @careResumeHeldTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Decide what happens next'**
+  String get careResumeHeldTitle;
+
+  /// No description provided for @careResumeHeldBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This care was due to start again on {date}, but its end date is {endDate}. Change the end date to keep it going, or close it.'**
+  String careResumeHeldBody(String date, String endDate);
+
+  /// No description provided for @careResumeHeldChangeEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Change end date'**
+  String get careResumeHeldChangeEnd;
+
+  /// No description provided for @careItemPausedDecision.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused, waiting for your decision'**
+  String get careItemPausedDecision;
+
   /// No description provided for @careCloseCareButton.
   ///
   /// In en, this message translates to:
@@ -16832,6 +16892,12 @@ abstract class AppLocalizations {
   /// **'Next stays {dateOrTime}'**
   String careNextStays(String dateOrTime);
 
+  /// No description provided for @careItemManageNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'You can log care here, but not add or change it.'**
+  String get careItemManageNotAllowed;
+
   /// No description provided for @careAlreadyUpdated.
   ///
   /// In en, this message translates to:
@@ -17323,6 +17389,324 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pet report for {petName}'**
   String careDockReportSectionsTitle(String petName);
+
+  /// No description provided for @careDraftUnsavedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You have changes that aren\'t saved.'**
+  String get careDraftUnsavedBody;
+
+  /// No description provided for @careDiscardChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard changes'**
+  String get careDiscardChanges;
+
+  /// No description provided for @careEditDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit details'**
+  String get careEditDetails;
+
+  /// No description provided for @careMoreDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'More details'**
+  String get careMoreDetails;
+
+  /// No description provided for @careDetailsSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Details saved'**
+  String get careDetailsSaved;
+
+  /// No description provided for @careEditSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit schedule'**
+  String get careEditSchedule;
+
+  /// No description provided for @careScheduleUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule updated'**
+  String get careScheduleUpdated;
+
+  /// No description provided for @careScheduleType.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule type'**
+  String get careScheduleType;
+
+  /// No description provided for @careEditLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the latest details. Try again.'**
+  String get careEditLoadFailed;
+
+  /// No description provided for @careEditNoAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'You can no longer change this care.'**
+  String get careEditNoAccess;
+
+  /// No description provided for @careEditClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'This care is closed, so it can\'t be changed. Nothing was saved.'**
+  String get careEditClosed;
+
+  /// No description provided for @careEditGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This care no longer exists. Nothing was saved.'**
+  String get careEditGone;
+
+  /// No description provided for @careEditConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone else changed this while you were editing. Nothing was saved. Check your changes, then save again to replace theirs.'**
+  String get careEditConflict;
+
+  /// No description provided for @careEditLatestName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name is now: {value}'**
+  String careEditLatestName(String value);
+
+  /// No description provided for @careEditLatestNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes are now: {value}'**
+  String careEditLatestNotes(String value);
+
+  /// No description provided for @careEditLatestNotesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes are now empty.'**
+  String get careEditLatestNotesEmpty;
+
+  /// No description provided for @careEditReminderConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =0{Someone else turned this reminder off. Nothing was saved. Choose again if you still want to change it.} =1{Someone else set this reminder to 1 day before. Nothing was saved. Choose again if you still want to change it.} other{Someone else set this reminder to {days} days before. Nothing was saved. Choose again if you still want to change it.}}'**
+  String careEditReminderConflict(int days);
+
+  /// No description provided for @careChangeDateFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Change date, {when}'**
+  String careChangeDateFor(String when);
+
+  /// No description provided for @careMoveCurrentDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Current date: {date}'**
+  String careMoveCurrentDate(String date);
+
+  /// No description provided for @careMoveChooseDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a date'**
+  String get careMoveChooseDate;
+
+  /// No description provided for @careMoveThisOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This date only'**
+  String get careMoveThisOnly;
+
+  /// No description provided for @careMoveThisAndFollowing.
+  ///
+  /// In en, this message translates to:
+  /// **'This and following'**
+  String get careMoveThisAndFollowing;
+
+  /// No description provided for @careMoveAfterDoneHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Later dates depend on when this care is done.'**
+  String get careMoveAfterDoneHint;
+
+  /// No description provided for @careMoveNextDates.
+  ///
+  /// In en, this message translates to:
+  /// **'Next dates'**
+  String get careMoveNextDates;
+
+  /// No description provided for @careMoveNoDates.
+  ///
+  /// In en, this message translates to:
+  /// **'No upcoming dates'**
+  String get careMoveNoDates;
+
+  /// No description provided for @careMoveBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Before: {dates}'**
+  String careMoveBefore(String dates);
+
+  /// No description provided for @careMoveEstimated.
+  ///
+  /// In en, this message translates to:
+  /// **'{date} (Estimated, if done on {doneDate})'**
+  String careMoveEstimated(String date, String doneDate);
+
+  /// No description provided for @careMoveClosesNow.
+  ///
+  /// In en, this message translates to:
+  /// **'This closes the care now. There will be no upcoming dates, and it cannot be reopened.'**
+  String get careMoveClosesNow;
+
+  /// No description provided for @careMovePreviewLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the next dates'**
+  String get careMovePreviewLoading;
+
+  /// No description provided for @careMovePreviewFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the next dates. Nothing was saved.'**
+  String get careMovePreviewFailed;
+
+  /// No description provided for @careMoveInvalidThisDate.
+  ///
+  /// In en, this message translates to:
+  /// **'This date can\'t move there. Choose a closer date.'**
+  String get careMoveInvalidThisDate;
+
+  /// No description provided for @careMoveInvalidDate.
+  ///
+  /// In en, this message translates to:
+  /// **'This date can\'t move there. Choose another date.'**
+  String get careMoveInvalidDate;
+
+  /// No description provided for @careMoveDateTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'This care already has that date. Choose another date.'**
+  String get careMoveDateTaken;
+
+  /// No description provided for @careMoveChangedReview.
+  ///
+  /// In en, this message translates to:
+  /// **'This care changed while you were editing. Nothing was saved. Check the dates, then save again.'**
+  String get careMoveChangedReview;
+
+  /// No description provided for @careMoveNoLongerOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'This date was already updated, so it wasn\'t moved.'**
+  String get careMoveNoLongerOpen;
+
+  /// No description provided for @careMoveUndone.
+  ///
+  /// In en, this message translates to:
+  /// **'Date change undone'**
+  String get careMoveUndone;
+
+  /// No description provided for @careMoveUndoUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This care has changed since, so the date change can\'t be undone.'**
+  String get careMoveUndoUnavailable;
+
+  /// No description provided for @careRepeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat'**
+  String get careRepeat;
+
+  /// No description provided for @careMoreSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Times, end date and late care'**
+  String get careMoreSchedule;
+
+  /// No description provided for @careTimesNeedFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Several times of day need a Fixed schedule.'**
+  String get careTimesNeedFixed;
+
+  /// No description provided for @careScheduleInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'These settings don\'t work together. Change one of them.'**
+  String get careScheduleInvalid;
+
+  /// No description provided for @careScheduleReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review the change'**
+  String get careScheduleReview;
+
+  /// No description provided for @careTypeToAfterDone.
+  ///
+  /// In en, this message translates to:
+  /// **'The schedule changes to After it\'s done. Each next date is counted from the day the care is done. Open dates that have passed are marked Not recorded.'**
+  String get careTypeToAfterDone;
+
+  /// No description provided for @careTypeToFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'The schedule changes to Fixed schedule. Dates follow the calendar from the next open date, even when care is done late.'**
+  String get careTypeToFixed;
+
+  /// No description provided for @careConfirmSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm and save'**
+  String get careConfirmSave;
+
+  /// No description provided for @carePausedNoDates.
+  ///
+  /// In en, this message translates to:
+  /// **'This care is paused. Its next dates appear when it resumes.'**
+  String get carePausedNoDates;
+
+  /// No description provided for @careEditChangedReview.
+  ///
+  /// In en, this message translates to:
+  /// **'This care changed while you were editing. Nothing was saved. Check your changes, then save again.'**
+  String get careEditChangedReview;
+
+  /// No description provided for @careManageDocuments.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage documents'**
+  String get careManageDocuments;
+
+  /// No description provided for @careDeleteCare.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete care'**
+  String get careDeleteCare;
+
+  /// No description provided for @careDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Care deleted'**
+  String get careDeleted;
+
+  /// No description provided for @careDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t delete this care. Check your connection, then try again.'**
+  String get careDeleteFailed;
+
+  /// No description provided for @careDeleteNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'This care can no longer be deleted. Nothing was changed.'**
+  String get careDeleteNotAllowed;
+
+  /// No description provided for @careProviderNotInContacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Current provider (not in your contacts)'**
+  String get careProviderNotInContacts;
 }
 
 class _AppLocalizationsDelegate

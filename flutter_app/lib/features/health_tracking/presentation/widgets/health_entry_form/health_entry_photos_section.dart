@@ -232,23 +232,9 @@ class HealthEntryPhotosSection extends StatelessWidget {
                   ),
           ),
           Positioned(
-            top: 4,
-            right: 4,
-            child: Semantics(
-              label: AppLocalizations.of(context)!.removePhoto,
-              button: true,
-              child: GestureDetector(
-                onTap: () => onDelete(photo),
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: Colors.black54,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(Icons.close, size: 16, color: Colors.white),
-                ),
-              ),
-            ),
+            top: 0,
+            right: 0,
+            child: _RemoveButton(onPressed: () => onDelete(photo)),
           ),
         ],
       ),
@@ -304,26 +290,10 @@ class HealthEntryPhotosSection extends StatelessWidget {
               ),
             ),
             Positioned(
-              top: 4,
-              right: 4,
-              child: Semantics(
-                label: AppLocalizations.of(context)!.removePhoto,
-                button: true,
-                child: GestureDetector(
-                  onTap: () => onRemovePending(pendingIndex),
-                  child: Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: Colors.black54,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(
-                      Icons.close,
-                      size: 16,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
+              top: 0,
+              right: 0,
+              child: _RemoveButton(
+                onPressed: () => onRemovePending(pendingIndex),
               ),
             ),
           ],
@@ -359,6 +329,30 @@ class HealthEntryPhotosSection extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A small mark on the picture with a full-size target around it.
+class _RemoveButton extends StatelessWidget {
+  const _RemoveButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: AppLocalizations.of(context)!.removePhoto,
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+      onPressed: onPressed,
+      icon: Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: Colors.black54,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: const Icon(Icons.close, size: 16, color: Colors.white),
       ),
     );
   }

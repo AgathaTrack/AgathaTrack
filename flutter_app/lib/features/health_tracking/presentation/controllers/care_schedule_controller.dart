@@ -40,6 +40,11 @@ class CareScheduleController {
     return _ref.read(healthRepositoryProvider).getEntry(entryId);
   }
 
+  /// The next read shows the documents as they are now.
+  void refreshEntryDocuments(String entryId) {
+    _ref.invalidate(healthEntryPhotosProvider(entryId));
+  }
+
   void invalidateEntryHistory(String entryId) {
     _ref.invalidate(entryHistoryProvider(entryId));
   }

@@ -15,11 +15,13 @@ class WeightHubRoutinesCard extends ConsumerWidget {
   const WeightHubRoutinesCard({
     required this.petId,
     required this.overviewAsync,
+    this.canSetUpRoutine = true,
     super.key,
   });
 
   final String petId;
   final AsyncValue<WeightOverview> overviewAsync;
+  final bool canSetUpRoutine;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -62,8 +64,9 @@ class WeightHubRoutinesCard extends ConsumerWidget {
                 ? _NoRoutineBody(
                     l: l,
                     theme: theme,
-                    onSetUp: () =>
-                        context.push(weightMonitoringCareAddPath(petId)),
+                    onSetUp: canSetUpRoutine
+                        ? () => context.push(weightMonitoringCareAddPath(petId))
+                        : null,
                   )
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -95,7 +98,7 @@ class _NoRoutineBody extends StatelessWidget {
 
   final AppLocalizations l;
   final ThemeData theme;
-  final VoidCallback onSetUp;
+  final VoidCallback? onSetUp;
 
   @override
   Widget build(BuildContext context) {
@@ -115,11 +118,13 @@ class _NoRoutineBody extends StatelessWidget {
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
-        const SizedBox(height: 12),
-        FilledButton.tonal(
-          onPressed: onSetUp,
-          child: Text(l.weightSetUpRoutine),
-        ),
+        if (onSetUp != null) ...[
+          const SizedBox(height: 12),
+          FilledButton.tonal(
+            onPressed: onSetUp,
+            child: Text(l.weightSetUpRoutine),
+          ),
+        ],
       ],
     );
   }

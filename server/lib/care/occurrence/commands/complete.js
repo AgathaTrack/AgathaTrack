@@ -21,7 +21,8 @@ import {
 import { scheduleTimesFromEntry } from '../../schedule/scheduleTimes.js';
 import { SCHEDULE_EVENT_COMPLETED } from '../../schedule/scheduleEventLedger.js';
 import { badRequest, notOpen } from '../careCommandError.js';
-import { applyNextChoice } from './nextChoice.js';
+import { assertCanChooseLateRule } from '../commandAccess.js';
+import { applyNextChoice, lateRuleRecord } from './nextChoice.js';
 import { markCompleted, markSkipped } from '../occurrenceRepository.js';
 import { updateEntryFields } from '../entryRepository.js';
 import { assertItemOpen } from './assertItemOpen.js';
@@ -85,6 +86,8 @@ export async function completeOccurrenceCommand(ctx, {
   const row = openRows.find((o) => o.id === occurrenceId);
   if (!row) throw notOpen();
 
+  if (nextChoice || rememberChoice) await assertCanChooseLateRule(ctx);
+
   const completedOnIso = completedOn || asOf.todayIso;
   if (completedOnIso > asOf.todayIso) {
     throw badRequest('completed_on_in_future', 'completed_on cannot be in the future');
@@ -147,8 +150,9 @@ export async function completeOccurrenceCommand(ctx, {
   if (!done) throw notOpen();
   trace.closedRow(row);
 
+  let ruleEffects = null;
   if (evaluation.required) {
-    await applyNextChoice(ctx, {
+    ruleEffects = await applyNextChoice(ctx, {
       choice: appliedChoice,
       closed: row,
       waiting,
@@ -172,6 +176,7 @@ export async function completeOccurrenceCommand(ctx, {
         next_choice: appliedChoice,
         earlier_choice: appliedEarlier,
         shift: evaluation.required ? evaluation.shift : null,
+        late_rule: lateRuleRecord({ explicit: nextChoice, waiting, effects: ruleEffects }),
       },
     },
     result: { occurrence: done, appliedChoice },

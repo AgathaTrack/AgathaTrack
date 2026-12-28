@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 import 'package:pet_profile_app/features/pet_care/pet_care.dart';
 import 'package:pet_profile_app/features/health_tracking/health_tracking.dart';
+import 'care_item_resume_held_prompt.dart';
 
 /// Needs attention fallback on the Care item view (spec §4.3).
 ///
@@ -16,10 +17,21 @@ class CareItemDatesSection extends StatelessWidget {
     super.key,
     required this.entry,
     required this.muted,
+    this.onCloseCare,
+    this.onChangeEndDate,
   });
 
   final HealthEntry entry;
   final bool muted;
+
+  /// Null unless the viewer may close the care (its owner).
+  final VoidCallback? onCloseCare;
+  final VoidCallback? onChangeEndDate;
+
+  bool get _ownerMustDecide =>
+      (entry.schedule?.resumeHeld ?? false) &&
+      onCloseCare != null &&
+      onChangeEndDate != null;
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +50,14 @@ class CareItemDatesSection extends StatelessWidget {
             icon: Icons.flag_outlined,
           ),
           const SizedBox(height: 12),
-          _PausedAttentionBanner(entry: entry, muted: muted),
+          if (_ownerMustDecide)
+            CareItemResumeHeldPrompt(
+              entry: entry,
+              onChangeEndDate: onChangeEndDate!,
+              onCloseCare: onCloseCare!,
+            )
+          else
+            _PausedAttentionBanner(entry: entry, muted: muted),
         ],
       ),
     );
@@ -107,7 +126,8 @@ class _PausedAttentionBanner extends StatelessWidget {
     final since = entry.pausedSince;
     final until = entry.schedule?.pausedUntil;
     final String line;
-    if (until != null) {
+    // A pause that is over but held has no date worth showing.
+    if (until != null && !(entry.schedule?.resumeHeld ?? false)) {
       line = l.careItemPausedUntil(DateFormat.yMMMd().format(until));
     } else if (since != null) {
       line = l.careItemPausedSince(DateFormat.yMMMd().format(since));

@@ -173,7 +173,11 @@ Shipped in server phases s1–s6: writer, access, usages, relationships + vet pr
 
 ### Health entries (`/api/health-entries`)
 
-CRUD: `GET /` (optional `?pet_id=`), `GET /export` (CSV), `GET /:id`, `POST /` (verifies pet ownership), `PUT /:id`, `DELETE /:id`, `GET|POST /:id/photos`, `DELETE /:entryId/photos/:photoId`. `POST /:id/photos` accepts one multipart `photo` document: JPG/JPEG, PNG, or PDF, up to 2 MB.
+CRUD: `GET /` (optional `?pet_id=`), `GET /export` (CSV), `GET /:id`, `POST /` (verifies pet ownership), `PUT /:id` (needs `version`), `PATCH /:id` (name, notes, reminder), `PATCH /:id/settings` (schedule and other settings, with `?preview=true`), `DELETE /:id`, `GET|POST /:id/photos`, `DELETE /:entryId/photos/:photoId`. `POST /:id/photos` accepts one multipart `photo` document: JPG/JPEG, PNG, or PDF, up to 2 MB.
+
+**Access:** logging care needs manage-care access on the pet. Creating, editing, moving, planning, pausing, resuming and reading `notes` also need care-item management, and closing or deleting care needs the record owner ([PEOPLE-CARE-TEAM-R-053](../domains/people/features/people-care-team.md#managing-care-items)). Entries carry `permissions { can_manage, can_close, can_delete }`; `GET /:id/occurrences/:occId` adds `permissions { can_undo_last_action, can_change_completed_on }`; pets carry `can_manage_care_items`.
+
+**Saves and closure:** `version` / `field_versions` on single reads, `resume_held`, and the refusals `version_required`, `care_item_changed`, `fields_changed`, `closure_owner_only`, `closure_confirmation_required`, `closure_no_longer_applies` are described in [care-schedule-management.md](../domains/pet_care/features/care-schedule-management.md#routes) (D-CSM-037, D-CSM-038).
 
 **Absence context (`GET /:id/absence-context`)** — Care Item evolution phase E
 
@@ -216,7 +220,7 @@ Weight monitoring rhythms: generic occurrence **complete** returns `400` — use
 |---|---|---|
 | POST | `/:id/postpone` | Body `{ until: date \| null, reason: 'pause' \| 'absence' \| 'manual', absence_id? }`; one mechanism for pause, pause until and absence move-after (D-CSM-028); 400 for a past date; ledger `postponed` |
 | POST | `/:id/resume` | Body `{ date?, reason_note? }`; without `date`, the date it would have had; **no catch-up** (D-CSM-005) |
-| POST | `/:id/occurrences/:occId/reschedule` | Body `{ scheduled_date, scope?: 'this' \| 'following', reason_code?, reason_note? }` (default `this`); validates (400 on past / no-op / `this` beyond the next series date / before last closed); returns `{ occurrence, warnings[], next_due_date }` (D-ACP-009, D-CSM-027) |
+| POST | `/:id/occurrences/:occId/reschedule` | Body `{ scheduled_date, scope?: 'this' \| 'following', reason_code?, reason_note?, version?, preview_token?, closure_confirmation? }` (default `this`); validates (400 on past / no-op / `this` beyond the next series date / before last closed); returns `{ occurrence, warnings[], next_due_date }` (D-ACP-009, D-CSM-027). `?preview=true` saves nothing and returns `{ version, preview_token, previous_dates[], dates[], warnings[], closes_care, can_close, closure_confirmation }`; sending `version` and `preview_token` back gives 409 `care_item_changed` or `preview_changed` when the effect is no longer the one shown (D-CSM-039) |
 | POST | `/:id/adjust-cadence` | Body `{ effective_from, frequency?, frequency_interval?, recurrence_anchor?, reason_note? }`; series-forward only |
 | POST | `/:id/schedule/undo` | Reverses the last command as a whole, origin-aware (D-CSM-029) |
 | GET | `/:id/schedule-explain` | Read-only `explainGap` facts for CIM (CSM-13) |

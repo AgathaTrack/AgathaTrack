@@ -1,4 +1,5 @@
 import '../../../core/utils/calendar_date.dart';
+import '../domain/care_item_permissions.dart';
 import '../domain/care_item_schedule.dart';
 import '../domain/care_occurrence.dart';
 import '../domain/occurrence_detail.dart';
@@ -63,6 +64,7 @@ CareItemSchedule careItemScheduleFromJson(Map<String, dynamic> json) {
     lateCompletionChoice: json['late_completion_choice'] as String?,
     pausedUntil: parseCalendarDate(json['paused_until']),
     resumeDefaultDate: parseCalendarDate(json['resume_default_date']),
+    resumeHeld: json['resume_held'] == true,
     repeatsDailyOrMore: _repeatsDailyOrMore(json),
     intervalDays: _intervalDays(json),
     lastDone: _lastDone(json['last_done']),
@@ -193,6 +195,7 @@ OccurrenceDetail occurrenceDetailFromJson(Map<String, dynamic> json) {
   final last = json['last_action'] as Map<String, dynamic>?;
   final weight = json['linked_weight'] as Map<String, dynamic>?;
   final skipRaw = json['skip_reason'] as Map<String, dynamic>?;
+  final may = json['permissions'] as Map<String, dynamic>?;
   final CareItemSchedule? schedule = entry['as_of'] is Map<String, dynamic>
       ? careItemScheduleFromJson(entry)
       : null;
@@ -217,11 +220,13 @@ OccurrenceDetail occurrenceDetailFromJson(Map<String, dynamic> json) {
       name: entry['name'] as String? ?? '',
       careFamily: entry['care_family'] as String?,
       isFixedSchedule: entry['recurrence_anchor'] == 'from_due_date',
+      isRecurring: entry['frequency'] != 'once',
       status: entry['status'] as String? ?? 'active',
       lateCompletionChoice: entry['late_completion_choice'] as String?,
       asOf: careAsOfFromJson(entry['as_of'] as Map<String, dynamic>),
       doseLine: _entryDoseLine(entry),
       strengthFormLine: _entryStrengthFormLine(entry),
+      permissions: CareItemPermissions.fromJson(entry['permissions']),
     ),
     schedule: schedule,
     lastAction: last == null
@@ -245,5 +250,7 @@ OccurrenceDetail occurrenceDetailFromJson(Map<String, dynamic> json) {
           ),
     previousOccurrence: _neighborSummary(json['previous_occurrence']),
     nextOccurrence: _neighborSummary(json['next_occurrence']),
+    canUndoLastAction: may?['can_undo_last_action'] != false,
+    canChangeCompletedOn: may?['can_change_completed_on'] != false,
   );
 }

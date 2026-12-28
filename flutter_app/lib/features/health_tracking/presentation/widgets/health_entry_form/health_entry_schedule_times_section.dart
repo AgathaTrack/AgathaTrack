@@ -10,11 +10,15 @@ class HealthEntryScheduleTimesSection extends StatelessWidget {
     required this.scheduleAtSpecificTimes,
     required this.scheduleTimes,
     required this.controller,
+    this.severalBlockedReason,
   });
 
   final bool scheduleAtSpecificTimes;
   final List<String> scheduleTimes;
   final HealthEntryFormController controller;
+
+  /// Why a second time cannot be added; null when it can.
+  final String? severalBlockedReason;
 
   @override
   Widget build(BuildContext context) {
@@ -71,11 +75,15 @@ class HealthEntryScheduleTimesSection extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
               key: const Key('add_schedule_time_button'),
-              onPressed: controller.addScheduleTime,
+              onPressed: severalBlockedReason == null
+                  ? controller.addScheduleTime
+                  : null,
               icon: const Icon(Icons.add),
               label: Text(l.addAnotherScheduleTime),
             ),
           ),
+          if (severalBlockedReason != null)
+            Text(severalBlockedReason!, style: theme.textTheme.bodySmall),
         ],
       ],
     );

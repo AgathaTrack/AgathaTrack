@@ -1,3 +1,4 @@
+import 'care_item_permissions.dart';
 import 'care_item_schedule.dart';
 import 'care_occurrence.dart';
 import 'occurrence_neighbor.dart';
@@ -14,6 +15,8 @@ class OccurrenceDetail {
     this.skipReason,
     this.previousOccurrence,
     this.nextOccurrence,
+    this.canUndoLastAction = true,
+    this.canChangeCompletedOn = true,
   });
 
   final CareOccurrence occurrence;
@@ -34,9 +37,18 @@ class OccurrenceDetail {
   final OccurrenceNeighborSummary? previousOccurrence;
   final OccurrenceNeighborSummary? nextOccurrence;
 
+  /// Server policy: the last action is the person's own logging, or they
+  /// manage the item (PEOPLE-CARE-TEAM-R-053).
+  final bool canUndoLastAction;
+
+  /// Server policy: their own record, or they manage the item.
+  final bool canChangeCompletedOn;
+
   /// Undo is offered on this occurrence only when the item's last action is
-  /// on it (§18.6.4).
-  bool get canUndoHere => lastAction?.occurrenceId == occurrence.id;
+  /// on it (§18.6.4) and the person may undo it.
+  bool get canUndoHere => canUndoLastAction && lastActionIsHere;
+
+  bool get lastActionIsHere => lastAction?.occurrenceId == occurrence.id;
 }
 
 /// An occurrence in any status.
@@ -97,10 +109,12 @@ class CareItemSummary {
     required this.isFixedSchedule,
     required this.status,
     required this.asOf,
+    this.isRecurring = true,
     this.careFamily,
     this.lateCompletionChoice,
     this.doseLine,
     this.strengthFormLine,
+    this.permissions = const CareItemPermissions(),
   });
 
   final String id;
@@ -108,9 +122,13 @@ class CareItemSummary {
   final String name;
   final String? careFamily;
   final bool isFixedSchedule;
+
+  /// False for one-time care.
+  final bool isRecurring;
   final String status;
   final String? lateCompletionChoice;
   final CareAsOf asOf;
+  final CareItemPermissions permissions;
 
   /// Dosage or product dose amount (Care date Block 1, CARE-ITEM-R-017).
   final String? doseLine;

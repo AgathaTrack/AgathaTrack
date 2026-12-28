@@ -1,14 +1,17 @@
 import { logAuditEventSafe } from '../../lib/audit.js';
 import { logger } from '../../lib/logger.js';
 import { recordPetActivityForPet } from '../../lib/petActivity.js';
-import { userCanManageHealthEntry } from '../../lib/petAccess.js';
+import { userCanManageCareItems, userCanManageHealthEntry } from '../../lib/petAccess.js';
+import { assertCanManageItem } from '../../lib/care/occurrence/commandAccess.js';
 import {
+  previewCareCommand,
   runCareCommand,
   sendCareCommandError,
 } from '../../lib/care/occurrence/index.js';
 import { markSkipped } from '../../lib/care/occurrence/occurrenceRepository.js';
 import { slotIsPastDue } from '../../lib/care/schedule/occurrenceStatus.js';
 import { extractUserId } from './shared.js';
+import { previewToWire } from '../../lib/care/occurrence/previewCommand.js';
 import { genericCompleteGuard } from '../../lib/care/completionRequirements.js';
 
 const CLIENT_TAG = /^[a-z][a-z_]{0,31}$/;
@@ -68,27 +71,59 @@ export function logOccurrenceAction(pool, req, { userId, entry, action, metadata
   }
 }
 
+export function sendManagementRequired(res) {
+  return res.status(403).json({
+    error: 'You can log this care but not change it',
+    code: 'item_management_required',
+  });
+}
+
+const optionalText = (value) => (typeof value === 'string' ? value : null);
+
 /**
  * Parse, authorise, run one command, answer. Shared by every occurrence route.
+ * `manage: true` limits the command to people who manage the item; the check
+ * runs again inside the command transaction. `previewOf` names the date a
+ * `?preview=true` request is about; other routes ignore the flag.
  */
-export async function handleCommand(pool, req, res, { command, respond, audit, guard, afterCommand }) {
+export async function handleCommand(pool, req, res, {
+  command, respond, audit, guard, afterCommand, manage = false, previewOf = null,
+}) {
   const userId = extractUserId(req);
   if (!userId) return res.status(401).json({ error: 'Unauthorized' });
   try {
     const entry = await loadEntry(pool, req.params.id, userId);
     if (!entry) return res.status(404).json({ error: 'Entry not found' });
+    if (manage && !(await userCanManageCareItems(pool, entry.pet_id, userId))) {
+      return sendManagementRequired(res);
+    }
     if (guard) {
       const blocked = guard(entry);
       if (blocked) return res.status(400).json({ error: blocked });
+    }
+    const authorised = manage ? async (ctx) => {
+      await assertCanManageItem(ctx);
+      return command(ctx);
+    } : command;
+    // Optional here: a schedule change can say which version it was made against.
+    const expectedVersion = manage ? optionalText(req.body?.version) : null;
+    if (previewOf && req.query?.preview === 'true') {
+      const preview = await previewCareCommand(pool, {
+        entryId: entry.id, userId, req, occurrenceId: previewOf, expectedVersion,
+      }, authorised);
+      if (!preview) return res.status(404).json({ error: 'Entry not found' });
+      return res.status(200).json(previewToWire(preview));
     }
     const out = await runCareCommand(pool, {
       entryId: entry.id,
       userId,
       req,
+      expectedVersion,
+      expectedPreview: previewOf ? optionalText(req.body?.preview_token) : null,
       afterCommand: afterCommand
         ? async (db, lockedEntry, cmdOut) => afterCommand(db, lockedEntry, cmdOut, { userId, req })
         : null,
-    }, command);
+    }, authorised);
     if (!out) return res.status(404).json({ error: 'Entry not found' });
     if (audit) logOccurrenceAction(pool, req, { userId, entry, ...audit(out) });
     const { status = 200, body } = await respond(out);

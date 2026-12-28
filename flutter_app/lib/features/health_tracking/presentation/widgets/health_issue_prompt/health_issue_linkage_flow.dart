@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../../../../../core/utils/calendar_date.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../care_taxonomy/care_taxonomy.dart';
+import '../../../../pet_profile/pet_profile.dart';
 import '../../../domain/entities/health_entry.dart';
 import '../../../domain/entities/health_issue.dart';
 import '../../controllers/care_schedule_controller.dart';
@@ -91,7 +92,10 @@ class HealthIssueLinkageFlow {
       ref,
       petId: petId,
       entryId: entryId,
-      prompt: showPlannedVetCompletionHealthIssuePrompt,
+      prompt: (context) => showPlannedVetCompletionHealthIssuePrompt(
+        context,
+        offerNextVisit: ref.read(canManageCareItemsProvider(petId)),
+      ),
       onPlanNextVisit: () {
         if (!context.mounted) return;
         context.push('/pet/$petId/care/add$familyQuery');

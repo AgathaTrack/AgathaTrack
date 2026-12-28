@@ -6,7 +6,7 @@
 import { dateToIsoDate } from '../../../calendarDate.js';
 import { isFixedSchedule } from '../../schedule/fixedSlots.js';
 import { slotHasStarted } from '../../schedule/occurrenceStatus.js';
-import { scheduleTimesFromEntry } from '../../schedule/scheduleTimes.js';
+import { normalizeTime, scheduleTimesFromEntry } from '../../schedule/scheduleTimes.js';
 import { seriesStep } from '../../schedule/seriesDates.js';
 import { insertCareScheduleEvent } from '../../schedule/scheduleEventLedger.js';
 import {
@@ -22,6 +22,8 @@ import {
   closeAllOpen,
   deleteOpenOccurrences,
   insertOpenOccurrence,
+  listClosedTimesOn,
+  listOpenRows,
   moveOpenOccurrence,
 } from '../occurrenceRepository.js';
 
@@ -35,7 +37,7 @@ export async function createInitialOccurrences(ctx, { firstDate: requested, plan
   const { db, entry, trace, asOf } = ctx;
   const firstDate = requested || asOf.todayIso;
   if ((entry.care_planning || 'planned') === 'unplanned' || isItemClosed(entry)) {
-    return { event: null };
+    return { event: null, closesCare: true };
   }
   const times = scheduleTimesFromEntry(entry);
   if (!seriesStep(entry)) {
@@ -57,7 +59,8 @@ export async function createInitialOccurrences(ctx, { firstDate: requested, plan
       entryId: entry.id, date, time: times.length === 1 ? times[0] : null, origin: 'planned',
     }), 'planned');
   }
-  return { event: null };
+  // New care dated entirely after its end is born finished; nothing is lost.
+  return { event: null, closesCare: true };
 }
 
 function sameTimes(a, b) {
@@ -68,6 +71,58 @@ function cadenceChanged(before, after) {
   return (before.frequency || 'once') !== (after.frequency || 'once')
     || Number(before.frequency_interval ?? 1) !== Number(after.frequency_interval ?? 1)
     || Number(before.frequency_days ?? 0) !== Number(after.frequency_days ?? 0);
+}
+
+/**
+ * Care that stops repeating keeps one day: the next one to come, or the latest
+ * one still open. Without it the care would be left with no date at all.
+ */
+function dayKeptWithoutRepeat(openRows, hasStarted) {
+  const day = (openRows.find((o) => !hasStarted(o)) || openRows.at(-1))?.scheduled_date;
+  return openRows.filter((o) => o.scheduled_date === day);
+}
+
+/**
+ * New times of day when dates are not generated from a fixed series. Booked
+ * extra dates keep their own time, and so does a date that has started.
+ */
+async function applyTimes({ db, entry, trace }, hasStarted) {
+  const times = scheduleTimesFromEntry(entry);
+  const openRows = await listOpenRows(db, entry.id);
+  if (seriesStep(entry)) {
+    if (times.length !== 1) return;
+    for (const row of openRows.filter((o) => o.origin === 'computed' && !hasStarted(o))) {
+      await moveOpenOccurrence(db, {
+        entryId: entry.id, occurrenceId: row.id, date: row.scheduled_date, time: times[0],
+      });
+    }
+    return;
+  }
+  // One-time care: its day holds one dose per time, open or recorded.
+  const day = openRows[0]?.scheduled_date;
+  const rows = openRows.filter((o) => o.scheduled_date === day);
+  if (!rows.length) return;
+  const held = new Set(rows.map((o) => normalizeTime(o.scheduled_time)));
+  const recorded = (await listClosedTimesOn(db, entry.id, day)).filter((t) => !held.has(t));
+  const missing = times.filter((t) => !held.has(t) && !recorded.includes(t));
+  const surplus = rows.filter((o) => !times.includes(normalizeTime(o.scheduled_time)));
+  // A recorded dose whose time changed is still that dose, so it is not due again.
+  const retimed = recorded.filter((t) => !times.includes(t)).length;
+  missing.splice(0, Math.min(retimed, Math.max(0, missing.length - surplus.length)));
+  for (const row of surplus) {
+    if (missing.length) {
+      await moveOpenOccurrence(db, {
+        entryId: entry.id, occurrenceId: row.id, date: day, time: missing.shift(),
+      });
+    } else {
+      await deleteOpenOccurrences(db, entry.id, [row.id]);
+    }
+  }
+  for (const time of missing) {
+    trace.createdRow(await insertOpenOccurrence(db, {
+      entryId: entry.id, date: day, time, origin: 'planned',
+    }), 'planned');
+  }
 }
 
 /**
@@ -89,14 +144,20 @@ export async function reconcileScheduleEdit(ctx, { before, requestedNextDate = n
   let anchorFields = null;
 
   if (wasFixed && !isFixed) {
+    const kept = seriesStep(entry) ? [] : dayKeptWithoutRepeat(openRows, nowStarted);
     await applyOpenOccurrencePauseCloseRule(db, {
       entryId: entry.id,
-      rows: openRows,
+      rows: openRows.filter((o) => !kept.includes(o)),
       asOf,
       trace,
       onlyOrigin: 'schedule',
     });
-    changes.push('fixed_to_after_done');
+    for (const row of kept) {
+      await moveOpenOccurrence(db, {
+        entryId: entry.id, occurrenceId: row.id, date: row.scheduled_date, origin: 'planned',
+      });
+    }
+    changes.push(seriesStep(entry) ? 'fixed_to_after_done' : 'repeat_removed');
   } else if (!wasFixed && isFixed) {
     const computed = openRows.filter((o) => o.origin === 'computed');
     const anchor = requestedNextDate || openRows[0]?.scheduled_date || asOf.todayIso;
@@ -130,14 +191,7 @@ export async function reconcileScheduleEdit(ctx, { before, requestedNextDate = n
   }
 
   if (!isFixed && !sameTimes(before, entry)) {
-    const times = scheduleTimesFromEntry(entry);
-    if (times.length === 1) {
-      for (const row of openRows.filter((o) => o.origin === 'computed' && !nowStarted(o))) {
-        await moveOpenOccurrence(db, {
-          entryId: entry.id, occurrenceId: row.id, date: row.scheduled_date, time: times[0],
-        });
-      }
-    }
+    await applyTimes(ctx, nowStarted);
   }
 
   const endIso = dateToIsoDate(entry.repeat_end_date);
@@ -181,7 +235,7 @@ export async function closeSeriesCommand(ctx) {
      WHERE id = $3`,
     [once, asOf.todayIso, entry.id, CARE_ITEM_STATUS_CLOSED, CARE_CLOSED_REASON_STOPPED],
   );
-  return { event: null };
+  return { event: null, closesCare: true };
 }
 
 /** @deprecated Reopen removed (CARE-STATUS-R-011); route deleted — stub for barrel export. */

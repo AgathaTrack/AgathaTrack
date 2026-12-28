@@ -20,6 +20,7 @@ export function registerScheduleRoutes(router, pool) {
     const absenceId = body.absence_id || body.absenceId || null;
     const reason = body.reason || (until ? 'manual' : 'pause');
     return handleCommand(pool, req, res, {
+      manage: true,
       command: (ctx) => postponeCommand(ctx, {
         until,
         reason,
@@ -52,6 +53,7 @@ export function registerScheduleRoutes(router, pool) {
     const body = req.body || {};
     const date = normalizeCalendarDateInput(body.date || body.resume_on || body.resumeOn);
     return handleCommand(pool, req, res, {
+      manage: true,
       command: (ctx) => resumeCommand(ctx, {
         date,
         reasonNote: body.reason_note || body.reasonNote || body.notes || null,
@@ -67,6 +69,7 @@ export function registerScheduleRoutes(router, pool) {
   router.post('/:id/adjust-cadence', asyncHandler(async (req, res) => {
     const body = req.body || {};
     return handleCommand(pool, req, res, {
+      manage: true,
       command: (ctx) => adjustCadenceCommand(ctx, {
         effectiveFrom: body.effective_from || body.effectiveFrom,
         frequency: body.frequency,

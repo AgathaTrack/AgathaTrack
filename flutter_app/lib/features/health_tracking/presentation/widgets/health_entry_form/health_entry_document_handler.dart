@@ -8,7 +8,8 @@ import '../../controllers/health_entry_form_outcomes.dart';
 import '../../../data/datasources/health_remote_datasource.dart';
 import '../../utils/health_document_picker.dart';
 
-/// Photo/document pick and delete helpers for [HealthEntryFormScreen].
+/// Photo/document pick and delete helpers for the add form and the documents
+/// editor.
 class HealthEntryDocumentHandler {
   HealthEntryDocumentHandler({
     required this.ref,

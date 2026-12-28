@@ -50,6 +50,20 @@ class CareConflictFailure extends CareCommandFailure {
   String get analyticsValue => 'conflict';
 }
 
+/// The change would close the care at once (CARE-SCHEDULE-MANAGEMENT-R-014).
+/// [confirmation] is what the owner sends back to agree; null when only the
+/// owner may do it.
+class CareClosesNowFailure extends CareCommandFailure {
+  const CareClosesNowFailure({this.confirmation});
+
+  final String? confirmation;
+
+  bool get ownerOnly => confirmation == null;
+
+  @override
+  String get analyticsValue => 'closes_care';
+}
+
 class CareUnknownFailure extends CareCommandFailure {
   const CareUnknownFailure([this.statusCode]);
 

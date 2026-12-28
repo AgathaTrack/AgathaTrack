@@ -11,7 +11,6 @@ import 'package:pet_profile_app/features/pet_care/pet_care.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 
 import 'occurrence_absence_section.dart';
-import 'occurrence_reschedule.dart';
 import 'occurrence_reschedule_icon_button.dart';
 import 'occurrence_undo_label.dart';
 
@@ -49,11 +48,10 @@ class OccurrenceScheduleSection extends ConsumerWidget {
     final paused = schedule?.status == 'paused' || item.status == 'paused';
     final pill = occurrenceStatusPillStyle(l, occ);
     final overdueDays = _daysOverdue(occ, item.asOf.date);
-    final showScheduleActions =
-        occ.isOpen && onChangeDate != null && onSkip != null;
+    final showScheduleActions = occ.isOpen && onSkip != null;
     final showReopen = !occ.isOpen && detail.canUndoHere && onUndo != null;
     final showFinishedCopy =
-        !occ.isOpen && !detail.canUndoHere && seriesFinished;
+        !occ.isOpen && !detail.lastActionIsHere && seriesFinished;
 
     final absenceChild = OccurrenceAbsenceSection(
       entryId: entryId,
@@ -115,14 +113,12 @@ class OccurrenceScheduleSection extends ConsumerWidget {
                   ),
                 ),
                 if (showScheduleActions) ...[
-                  OccurrenceRescheduleIconButton(
-                    onPressed:
-                        scheduleActionsBusy ||
-                            !occurrenceShowsReschedule(detail)
-                        ? null
-                        : onChangeDate,
-                  ),
-                  const SizedBox(width: 4),
+                  if (onChangeDate != null) ...[
+                    OccurrenceRescheduleIconButton(
+                      onPressed: scheduleActionsBusy ? null : onChangeDate,
+                    ),
+                    const SizedBox(width: 4),
+                  ],
                   CareSkipButton(
                     key: const Key('occurrence_skip'),
                     semanticsIdentifier: 'occurrence_skip',

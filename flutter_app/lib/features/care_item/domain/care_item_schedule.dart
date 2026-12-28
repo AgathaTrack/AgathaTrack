@@ -16,6 +16,7 @@ class CareItemSchedule {
     this.lateCompletionChoice,
     this.pausedUntil,
     this.resumeDefaultDate,
+    this.resumeHeld = false,
     this.repeatsDailyOrMore = false,
     this.intervalDays,
     this.lastDone,
@@ -50,6 +51,10 @@ class CareItemSchedule {
   final DateTime? pausedUntil;
   final DateTime? resumeDefaultDate;
 
+  /// The pause is over but resuming would close the care, so it waits for the
+  /// owner (CARE-SCHEDULE-MANAGEMENT-R-014).
+  final bool resumeHeld;
+
   /// Daily or more often: shown only in Today (D-CIE-025).
   final bool repeatsDailyOrMore;
 
@@ -68,6 +73,7 @@ class CareItemSchedule {
   /// Done on the item's today (pet home calendar).
   bool get doneToday => lastDone?.completedOn == asOf.date;
   bool get isPaused => status == 'paused';
+  bool get isClosed => status == 'closed' || status == 'completed';
 }
 
 /// One occurrence completed on the pet's today (list read `completions_today`).

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../../../../core/widgets/form/app_form_destructive_button.dart';
 import '../../../../../core/widgets/form/app_form_section.dart';
 import '../../../../../l10n/app_localizations.dart';
 import 'health_entry_advanced_settings_section.dart';
@@ -24,7 +23,7 @@ import '../care_category_blocks/care_category_blocks_edit_section.dart';
 import 'health_entry_booster_dates_field.dart';
 import 'health_entry_text_fields.dart';
 
-/// Sectioned form fields for add/edit health entries.
+/// Sectioned form fields for adding care.
 class HealthEntryFormContent extends ConsumerWidget {
   const HealthEntryFormContent({
     super.key,
@@ -34,7 +33,6 @@ class HealthEntryFormContent extends ConsumerWidget {
     required this.baseUrl,
     required this.includeActionsBar,
     required this.actionsBar,
-    this.onDelete,
   });
 
   final GlobalKey<FormState> formKey;
@@ -43,7 +41,6 @@ class HealthEntryFormContent extends ConsumerWidget {
   final String baseUrl;
   final bool includeActionsBar;
   final Widget actionsBar;
-  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -70,7 +67,7 @@ class HealthEntryFormContent extends ConsumerWidget {
                 error: (e, _) => Text(l.failedToLoadPets('$e')),
                 data: (pets) {
                   final eligiblePets = healthEntryEligiblePets(pets);
-                  if (!form.isEdit && eligiblePets.isEmpty) {
+                  if (eligiblePets.isEmpty) {
                     return Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
@@ -78,29 +75,28 @@ class HealthEntryFormContent extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        l.noPetsFoundAddFirst,
+                        canAddCareForAny(pets)
+                            ? l.noPetsFoundAddFirst
+                            : l.careItemManageNotAllowed,
                         style: TextStyle(color: theme.colorScheme.error),
                       ),
                     );
                   }
                   return HealthEntryPetSelector(
-                    pets: form.isEdit ? pets : eligiblePets,
+                    pets: eligiblePets,
                     selectedPetIds: form.selectedPetIds,
-                    isEdit: form.isEdit,
                     onChanged: controller.setSelectedPetIds,
                   );
                 },
               ),
-              if (!form.isEdit) ...[
-                const SizedBox(height: 16),
-                CarePlanningToggle(
-                  value: form.carePlanning,
-                  onChanged: controller.setCarePlanning,
-                ),
-              ],
+              const SizedBox(height: 16),
+              CarePlanningToggle(
+                value: form.carePlanning,
+                onChanged: controller.setCarePlanning,
+              ),
               const SizedBox(height: 16),
               HealthEntryCareFamilySection(
-                isEdit: form.isEdit,
+                isEdit: false,
                 careFamily: form.careFamily,
                 careFamilyRequiredError: form.careFamilyRequiredError(l),
                 showCareFamilySuggestion: form.showCareFamilySuggestion,
@@ -113,9 +109,6 @@ class HealthEntryFormContent extends ConsumerWidget {
               ),
               const SizedBox(height: 16),
               HealthEntryNameDosageFields(
-                key: ValueKey(
-                  'name-dosage-${form.isEdit}-${params.entryId ?? 'new'}',
-                ),
                 name: form.name,
                 dosage: form.dosage,
                 onNameChanged: controller.setName,
@@ -194,15 +187,12 @@ class HealthEntryFormContent extends ConsumerWidget {
             title: l.healthEntryFormNotesDocuments,
             children: [
               HealthEntryNotesField(
-                key: ValueKey(
-                  'notes-${form.isEdit}-${params.entryId ?? 'new'}',
-                ),
                 notes: form.notes,
                 onChanged: controller.setNotes,
               ),
             ],
           ),
-          if (form.careFamily != null || form.isEdit) ...[
+          if (form.careFamily != null) ...[
             const SizedBox(height: 16),
             HealthEntryAdvancedSettingsSection(
               careSetting: form.careSetting,
@@ -227,14 +217,6 @@ class HealthEntryFormContent extends ConsumerWidget {
             ),
           ],
           if (includeActionsBar) ...[const SizedBox(height: 24), actionsBar],
-          if (form.isEdit && onDelete != null) ...[
-            const SizedBox(height: 24),
-            AppFormDestructiveButton(
-              buttonKey: const Key('delete_health_entry_button'),
-              label: l.deleteEntry,
-              onPressed: onDelete,
-            ),
-          ],
         ],
       ),
     );

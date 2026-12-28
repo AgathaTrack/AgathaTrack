@@ -138,4 +138,43 @@ void main() {
     expect(detail.occurrence.markedAt, isNotNull);
     expect(detail.occurrence.showsRecordedAttribution, isTrue);
   });
+
+  test('Undo and item management follow the server permissions', () {
+    Map<String, dynamic> json({Object? item, Object? date}) => {
+      'occurrence': {
+        'id': 'occ-1',
+        'scheduled_date': '2026-06-10',
+        'status': 'completed',
+        'occurrence_status': 'done',
+        'origin': 'computed',
+      },
+      'entry': {
+        'id': 'entry-1',
+        'pet_id': 'pet-1',
+        'name': 'Flea',
+        'frequency': 'monthly',
+        'status': 'active',
+        'as_of': {'date': '2026-06-10', 'time': '09:00', 'timezone': 'UTC'},
+        if (item != null) 'permissions': item,
+      },
+      'last_action': {'type': 'completed', 'occurrence_id': 'occ-1'},
+      if (date != null) 'permissions': date,
+    };
+
+    final refused = occurrenceDetailFromJson(
+      json(
+        item: {'can_manage': false, 'can_close': false, 'can_delete': false},
+        date: {'can_undo_last_action': false, 'can_change_completed_on': false},
+      ),
+    );
+    expect(refused.item.permissions.canManage, isFalse);
+    expect(refused.canUndoHere, isFalse);
+    expect(refused.lastActionIsHere, isTrue);
+    expect(refused.canChangeCompletedOn, isFalse);
+
+    final unsaid = occurrenceDetailFromJson(json());
+    expect(unsaid.item.permissions.canManage, isTrue);
+    expect(unsaid.canUndoHere, isTrue);
+    expect(unsaid.canChangeCompletedOn, isTrue);
+  });
 }

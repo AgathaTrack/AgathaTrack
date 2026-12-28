@@ -40,7 +40,7 @@ void main() {
           home: Scaffold(
             body: CareItemScheduleSection(
               entry: entry,
-              petId: 'pet-1',
+              petName: 'Buddy',
               muted: false,
             ),
           ),

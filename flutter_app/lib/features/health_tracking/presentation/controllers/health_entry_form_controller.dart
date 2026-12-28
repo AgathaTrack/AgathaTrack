@@ -8,6 +8,7 @@ import '../../domain/entities/health_entry.dart';
 import '../../domain/entities/recurrence_anchor.dart';
 import '../../domain/services/care_family/care_family_write.dart';
 import '../providers/health_providers.dart';
+import 'care_settings_draft.dart';
 import 'health_entry_form_controller_base.dart';
 import 'health_entry_form_controller_photos.dart';
 import 'health_entry_form_controller_submit.dart';
@@ -108,6 +109,7 @@ class HealthEntryFormController extends HealthEntryFormControllerBase
   @override
   String? get entryId => _entryId;
 
+  /// Opens [entryId] for a focused editor. False when it could not be loaded.
   Future<bool> loadEntry(String entryId) async {
     _entryId = entryId;
     state = state.copyWith(
@@ -118,84 +120,107 @@ class HealthEntryFormController extends HealthEntryFormControllerBase
     );
     try {
       final entry = await ref.read(healthRepositoryProvider).getEntry(entryId);
+      if (!mounted) return false;
       if (entry == null) {
         state = state.copyWith(isLoading: false, editNotFound: true);
         return false;
       }
-
-      var careBlocks = entry.careBlocks;
-      var dosage = entry.dosage;
-      if (entry.careFamily == CareFamily.medication &&
-          dosage.trim().isNotEmpty &&
-          (careBlocks.productDose == null ||
-              careBlocks.productDose!.doseAmount.trim().isEmpty)) {
-        careBlocks = careBlocks.copyWith(
-          productDose: (careBlocks.productDose ?? const ProductDoseBlock())
-              .copyWith(doseAmount: dosage.trim()),
-        );
-        dosage = '';
-      }
-
-      final frequency = entry.frequency == HealthFrequency.custom
-          ? HealthFrequency.daily
-          : entry.frequency;
-      final frequencyInterval = entry.frequency == HealthFrequency.custom
-          ? (entry.frequencyDays ?? 1)
-          : entry.frequencyInterval;
-
-      final planning = entry.carePlanning ?? CarePlanningMode.planned;
-      state = state.copyWith(
-        name: entry.name,
-        dosage: dosage,
-        notes: entry.notes,
-        careBlocks: careBlocks,
-        type: entry.type,
-        frequency: frequency,
-        frequencyInterval: frequencyInterval,
-        startDate: entry.startDate,
-        dueDate: entry.nextDueDate,
-        completedOn: planning == CarePlanningMode.unplanned
-            ? entry.completedOn
-            : (entry.nextDueDate == null && entry.completedOn != null
-                  ? entry.completedOn
-                  : null),
-        recurrenceAnchor: entry.recurrenceAnchor,
-        lateCompletionChoice: entry.lateCompletionChoice,
-        repeatEndDate: entry.repeatEndDate,
-        remindDaysBefore: entry.remindDaysBefore,
-        selectedHealthIssueId: entry.healthIssueId,
-        selectedPetIds: {entry.petId},
-        scheduleAtSpecificTimes:
-            entry.scheduleTimes != null && entry.scheduleTimes!.isNotEmpty,
-        scheduleTimes: entry.scheduleTimes?.isNotEmpty == true
-            ? List<String>.from(entry.scheduleTimes!)
-            : const ['08:00'],
-        careFamily: entry.careFamily,
-        careSetting:
-            entry.careSetting ??
-            CareTaxonomy.defaultSettingFor(entry.careFamily),
-        carePlanning: planning,
-        careImportance:
-            entry.careImportance ??
-            CareTaxonomy.defaultImportanceFor(entry.careFamily),
-        importanceOverridden: entry.importanceOverridden,
-        loadedUncategorised: entry.careFamily == null,
-        careFamilySuggestionDismissed: false,
-        careFamilyPickerRevealed: entry.careFamily != null,
-        providerContactId: entry.providerContactId,
-        providerTypedName: entry.providerTypedName,
-      );
-
+      state = _loaded(entry);
       captureBaseline();
       return true;
     } catch (_) {
-      state = state.copyWith(isLoading: false, editLoadFailed: true);
-      return false;
-    } finally {
-      if (state.isLoading) {
-        state = state.copyWith(isLoading: false);
+      if (mounted) {
+        state = state.copyWith(isLoading: false, editLoadFailed: true);
       }
+      return false;
     }
+  }
+
+  /// Reads the item again and puts the person's own changes on top of it.
+  /// Returns the item as it is now, or null when it no longer exists.
+  Future<HealthEntry?> reloadKeepingDraft() async {
+    final entry = await ref.read(healthRepositoryProvider).getEntry(_entryId!);
+    if (entry == null || !mounted) return entry;
+    final latest = _loaded(entry);
+    state = state.rebased(saved: _baseline!, latest: latest);
+    _baseline = latest;
+    return entry;
+  }
+
+  Map<String, Object?> get scheduleChanges =>
+      _baseline == null ? const {} : state.scheduleChangesFrom(_baseline!);
+
+  Map<String, Object?> get detailChanges =>
+      _baseline == null ? const {} : state.detailChangesFrom(_baseline!);
+
+  /// The saved values this edit started from.
+  HealthEntryFormState? get saved => _baseline;
+
+  /// [entry] as form values.
+  HealthEntryFormState _loaded(HealthEntry entry) {
+    var careBlocks = entry.careBlocks;
+    var dosage = entry.dosage;
+    if (entry.careFamily == CareFamily.medication &&
+        dosage.trim().isNotEmpty &&
+        (careBlocks.productDose == null ||
+            careBlocks.productDose!.doseAmount.trim().isEmpty)) {
+      careBlocks = careBlocks.copyWith(
+        productDose: (careBlocks.productDose ?? const ProductDoseBlock())
+            .copyWith(doseAmount: dosage.trim()),
+      );
+      dosage = '';
+    }
+
+    final frequency = entry.frequency == HealthFrequency.custom
+        ? HealthFrequency.daily
+        : entry.frequency;
+    final frequencyInterval = entry.frequency == HealthFrequency.custom
+        ? (entry.frequencyDays ?? 1)
+        : entry.frequencyInterval;
+
+    final planning = entry.carePlanning ?? CarePlanningMode.planned;
+    return HealthEntryFormState(
+      isEdit: true,
+      photos: state.photos,
+      version: entry.version,
+      name: entry.name,
+      dosage: dosage,
+      notes: entry.notes,
+      careBlocks: careBlocks,
+      type: entry.type,
+      frequency: frequency,
+      frequencyInterval: frequencyInterval,
+      startDate: entry.startDate,
+      dueDate: entry.nextDueDate,
+      completedOn: planning == CarePlanningMode.unplanned
+          ? entry.completedOn
+          : (entry.nextDueDate == null && entry.completedOn != null
+                ? entry.completedOn
+                : null),
+      recurrenceAnchor: entry.recurrenceAnchor,
+      lateCompletionChoice: entry.lateCompletionChoice,
+      repeatEndDate: entry.repeatEndDate,
+      remindDaysBefore: entry.remindDaysBefore,
+      selectedHealthIssueId: entry.healthIssueId,
+      selectedPetIds: {entry.petId},
+      scheduleAtSpecificTimes:
+          entry.scheduleTimes != null && entry.scheduleTimes!.isNotEmpty,
+      scheduleTimes: entry.scheduleTimes?.isNotEmpty == true
+          ? List<String>.from(entry.scheduleTimes!)
+          : const ['08:00'],
+      careFamily: entry.careFamily,
+      careSetting:
+          entry.careSetting ?? CareTaxonomy.defaultSettingFor(entry.careFamily),
+      carePlanning: planning,
+      careImportance:
+          entry.careImportance ??
+          CareTaxonomy.defaultImportanceFor(entry.careFamily),
+      importanceOverridden: entry.importanceOverridden,
+      loadedUncategorised: entry.careFamily == null,
+      careFamilyPickerRevealed: entry.careFamily != null,
+      providerContactId: entry.providerContactId,
+      providerTypedName: entry.providerTypedName,
+    );
   }
 
   void setName(String name) => state = state.copyWith(name: name);

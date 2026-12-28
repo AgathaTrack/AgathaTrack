@@ -9,7 +9,7 @@ import 'health_entry_eligible_pets.dart';
 import 'health_entry_form_content.dart';
 import 'health_entry_form_preview_card.dart';
 
-/// Responsive body for the add/edit health entry form screen.
+/// Responsive body for the add care form screen.
 class HealthEntryFormScreenBody extends ConsumerWidget {
   const HealthEntryFormScreenBody({
     super.key,
@@ -18,7 +18,6 @@ class HealthEntryFormScreenBody extends ConsumerWidget {
     required this.documents,
     required this.baseUrl,
     required this.actionsBar,
-    this.onDelete,
   });
 
   final GlobalKey<FormState> formKey;
@@ -26,7 +25,6 @@ class HealthEntryFormScreenBody extends ConsumerWidget {
   final HealthEntryDocumentHandler documents;
   final String baseUrl;
   final Widget actionsBar;
-  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -38,8 +36,7 @@ class HealthEntryFormScreenBody extends ConsumerWidget {
         final layout = AppFormBreakpoints.layoutForWidth(constraints.maxWidth);
         final petNames = petsAsync.maybeWhen(
           data: (pets) {
-            final pool = form.isEdit ? pets : healthEntryEligiblePets(pets);
-            return pool
+            return healthEntryEligiblePets(pets)
                 .where((p) => form.selectedPetIds.contains(p.id))
                 .map((p) => p.name)
                 .toList();
@@ -54,7 +51,6 @@ class HealthEntryFormScreenBody extends ConsumerWidget {
           baseUrl: baseUrl,
           includeActionsBar: layout != AppFormLayoutSize.phone,
           actionsBar: actionsBar,
-          onDelete: onDelete,
         );
 
         return switch (layout) {

@@ -8,6 +8,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { careTables } from '../../db/careTableScope.js';
 import { dateToIsoDate } from '../../calendarDate.js';
 import { slotHasStarted } from '../schedule/occurrenceStatus.js';
+import { normalizeTime } from '../schedule/scheduleTimes.js';
 import { normalizeOccurrenceRow } from './occurrenceRowNormalize.js';
 
 export { normalizeOccurrenceRow, rowSlot } from './occurrenceRowNormalize.js';
@@ -125,6 +126,16 @@ export async function existingSeriesSlotKeys(db, entryId, fromIso) {
     if (keys.get(key) !== 'pending') keys.set(key, row.status);
   }
   return keys;
+}
+
+/** Times of day already closed on `dateIso` (`null`: no time). */
+export async function listClosedTimesOn(db, entryId, dateIso) {
+  const { rows } = await db.query(
+    `SELECT scheduled_time FROM ${careTables().occurrences}
+     WHERE health_entry_id = $1 AND scheduled_date = $2 AND status <> 'pending'`,
+    [entryId, dateIso],
+  );
+  return rows.map((row) => normalizeTime(row.scheduled_time));
 }
 
 /**

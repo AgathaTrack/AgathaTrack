@@ -96,8 +96,13 @@ class _AllCareListState extends ConsumerState<AllCareList> {
                     body: l.petCareEmptyCareBody,
                     actionLabel: l.addAnEvent,
                     actionIcon: Icons.add,
-                    onAction: () =>
-                        navigateToAddHealthEntry(context, petId: widget.petId),
+                    onAction:
+                        ref.watch(canManageCareItemsProvider(widget.petId))
+                        ? () => navigateToAddHealthEntry(
+                            context,
+                            petId: widget.petId,
+                          )
+                        : null,
                   )
                 else ...[
                   if (active.isNotEmpty)

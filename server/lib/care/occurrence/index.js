@@ -7,8 +7,10 @@
 import { careTables } from '../../db/careTableScope.js';
 import { withCareItemLock } from './careItemLock.js';
 import { resolveCareAsOf } from './careAsOf.js';
+import { closureRequest } from './closureGuard.js';
 import { executeCareCommand } from './commandRunner.js';
 import { CareCommandError } from './careCommandError.js';
+import { runPreview } from './previewCommand.js';
 import { syncCareItemForRead } from './readSync.js';
 
 export { withCareItemLock } from './careItemLock.js';
@@ -58,8 +60,9 @@ export {
   postponeCommand,
   resumeCommand,
 } from './commands/postpone.js';
-export { undoCommand, undoCompletionOfOccurrence } from './commands/undo.js';
+export { undoCommand, undoCompletionOfOccurrence, undoReopensCare } from './commands/undo.js';
 export { adjustCadenceCommand } from './commands/cadence.js';
+export { parseFieldPatch, patchFieldsCommand } from './commands/patchFields.js';
 export {
   closeSeriesCommand,
   createInitialOccurrences,
@@ -82,20 +85,45 @@ export { runCareTick } from './careTick.js';
  * @param {(db: object, entry: object) => Promise<void>} [params.beforeCommand] same-transaction pre-step
  * @param {(db: object, entry: object, commandOut: object) => Promise<void>} [params.afterCommand] same-transaction post-step
  * @param {(db: object) => Promise<void>} [params.beforeLock] same-transaction step before the row lock
+ * @param {string|null} [params.expectedVersion] `version` the client edited from
+ * @param {string|null} [params.expectedPreview] `preview_token` of the preview the person agreed to
  * @returns {Promise<(T & { entry: object, openOccurrences: object[], undoToken: string|null, asOf: object })|null>}
  */
 export async function runCareCommand(pool, {
   entryId, userId, req = null, asOf = null, beforeCommand = null, afterCommand = null, beforeLock = null,
+  expectedVersion = null, expectedPreview = null,
 }, command) {
   // Commit catch-up before the command txn so a refused action cannot roll closes back (FR-8).
   await syncCareItemForRead(pool, entryId, req, asOf);
   return withCareItemLock(pool, entryId, async (db, entry) => {
     const clock = asOf || await resolveCareAsOf(db, entry, req);
     if (beforeCommand) await beforeCommand(db, entry);
-    const out = await executeCareCommand({ db, entry, asOf: clock, userId }, command);
+    const out = await executeCareCommand({
+      db, entry, asOf: clock, userId, closure: closureRequest(req), expectedVersion, expectedPreview,
+    }, command);
     if (afterCommand) await afterCommand(db, entry, out);
     return { ...out, asOf: clock };
   }, { beforeLock });
+}
+
+/**
+ * What a command would do, from running it and rolling it back
+ * (CARE-SCHEDULE-MANAGEMENT-R-016). The preview cannot disagree with the save.
+ *
+ * @param {import('pg').Pool} pool
+ * @param {{ entryId: string, userId: string|null, req: import('express').Request, occurrenceId?: string|null, expectedVersion?: string|null }} params
+ * @param {(ctx: object) => Promise<object>} command
+ */
+export async function previewCareCommand(pool, {
+  entryId, userId, req, occurrenceId = null, expectedVersion = null,
+}, command) {
+  await syncCareItemForRead(pool, entryId, req);
+  return runPreview(pool, entryId, async (db, entry) => {
+    const asOf = await resolveCareAsOf(db, entry, req);
+    return executeCareCommand({
+      db, entry, asOf, userId, closure: closureRequest(req), expectedVersion, preview: { occurrenceId },
+    }, command);
+  });
 }
 
 /**

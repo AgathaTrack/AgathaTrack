@@ -87,10 +87,7 @@ export function validateReschedule({
     return { ok: false, error: 'scheduled_date unchanged' };
   }
 
-  const frequency = entry.frequency || 'once';
-  const warnings = [];
-
-  if (frequency !== 'once') {
+  if ((entry.frequency || 'once') !== 'once') {
     const nextHop = advanceByFrequency(occurrenceScheduledDate, entry);
     if (newDate >= nextHop) {
       return {
@@ -106,6 +103,19 @@ export function validateReschedule({
     }
   }
 
+  return {
+    ok: true,
+    warnings: rescheduleWarnings({
+      entry, occurrenceScheduledDate, newDate, todayIso, lastClosedDate,
+    }),
+  };
+}
+
+/** What to tell the person about a move, whichever dates it covers. */
+export function rescheduleWarnings({
+  entry, occurrenceScheduledDate, newDate, todayIso, lastClosedDate = null,
+}) {
+  const warnings = [];
   const flex = resolveScheduleFlexibility(entry, todayIso);
   const shiftDays = Math.abs(calendarDayDiff(occurrenceScheduledDate, newDate));
 
@@ -130,7 +140,7 @@ export function validateReschedule({
     });
   }
 
-  if (frequency !== 'once' && lastClosedDate) {
+  if ((entry.frequency || 'once') !== 'once' && lastClosedDate) {
     const previousGapDays = calendarDayDiff(lastClosedDate, newDate);
     const usualGapDays = intervalDaysForEntry(entry, todayIso);
     if (previousGapDays !== usualGapDays) {
@@ -142,5 +152,5 @@ export function validateReschedule({
     }
   }
 
-  return { ok: true, warnings };
+  return warnings;
 }

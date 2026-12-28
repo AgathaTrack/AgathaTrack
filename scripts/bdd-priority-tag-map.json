@@ -490,6 +490,12 @@
     "A remembered choice is applied without asking again": "P1",
     "Changing when care was done moves the next date of after-it's-done care": "P1"
   },
+  "care_detail_editing.feature": {
+    "Editing the name and notes in the Details card": "P1",
+    "Moving this and following dates after checking the preview": "P1",
+    "Changing how often care repeats after checking its dates": "P1",
+    "Deleting care from the Care details menu": "P1"
+  },
   "care_date_screen.feature": {
     "CD-1 Care date shows four-block layout": "P1",
     "CD-2 Care name link opens Care details": "P1",

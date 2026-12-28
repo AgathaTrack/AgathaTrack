@@ -5,7 +5,7 @@ audience: both
 domain: people
 feature_id: people_care_team
 status: implemented
-last_updated: 2026-11-11
+last_updated: 2026-12-27
 related_bdd: [away_planning.feature, away_plan_detail_v2.feature, sharing.feature, veterinarian_management.feature, notifications.feature]
 ---
 
@@ -96,6 +96,8 @@ There are 30 decisions. D1, D4, D7 and D10 were revised after an external review
 | PEOPLE-CARE-TEAM-D-040 | **People around {pet} layout:** one white box; group order Vets → Emergency contact → At home → Trusted carers → Other professionals; one row per contact with slot pills; record owner first in At home; only Primary vet empty slot shown when empty; removes separate Emergency card and owner subtitle | Removes duplicate slot vets, prioritises primary vet, matches pet profile surfaces | Live | 2026-11-09 | people-around-pet-release |
 | PEOPLE-CARE-TEAM-D-041 | **Grouping uses contact roles:** `GET /pets/:petId/people` adds `contact.roles`; professional vs carer classification follows `ROLE_GROUP` / `ContactGroup`; vets via `vet` or `vet_nurse` roles or vet slots | Individual vets and groomers land in the correct group | Live | 2026-11-09 | people-around-pet-release |
 | PEOPLE-CARE-TEAM-D-042 | **People primary loads (design system § 6.10):** person detail/edit, households list/detail, and the legacy vet ID resolver use shared `AsyncErrorState` with Retry inside the existing shell; confirmed-missing records offer Back to contacts or Back to households; household pet inclusion waits on `petListProvider` and must not claim another member owns a pet while that lookup is loading or failed (`SupplementalStateCaption`) | ui-async-states-3f9b phase 4; C-7.1–C-11.1 | Live | 2026-11-10 | #2205 |
+| PEOPLE-CARE-TEAM-D-043 | **Care Item management is its own permission.** `userCanManageCareItems` (owner, co-parent, household Full access) guards creating, editing, moving, planning, pausing, resuming and reading item Notes. Logging keeps the wider edit check. Closing and deleting care stay with the record owner | The shared edit check also covers logging, so Can log care could edit, move and permanently delete care through the API | Live | 2026-12-27 | #3243 |
+| PEOPLE-CARE-TEAM-D-044 | **Foster-only shares log care and don't manage it**, like Can log care | Owner decision. A frozen foster grant can still reach active Pet Care routes, and gets no more there than a carer | Live | 2026-12-27 | #3243 |
 
 ## Where we start
 
@@ -253,10 +255,40 @@ What Can log care people see depends on what the care needs, not on the type of 
 
 **Can log care can't:**
 
-- edit profiles or recurring schedules
+- edit profiles
+- manage care items (see [Managing care items](#managing-care-items))
 - create absences
 - manage people
 - share pets
+
+### Managing care items
+
+| ID | Requirement | Status |
+| --- | --- | --- |
+| PEOPLE-CARE-TEAM-R-053 | **Logging care and managing care items are separate.** The server applies the matrix below on every read and write path from the effective grant at request time. Pets carry `can_manage_care_items`, items carry `permissions { can_manage, can_close, can_delete }` and dates carry `permissions { can_undo_last_action, can_change_completed_on }`. The app hides what the person can't do | Live |
+
+| Action | Owner | Co-parent, Full access | Can log care, absence guest, foster share |
+| --- | --- | --- | --- |
+| Record care, skip a date, log weight | Yes | Yes | Yes |
+| Choose what happens to the next date when recording late, or save that choice | Yes | Yes | No |
+| Change the completion date on their own record · on someone else's | Yes · Yes | Yes · Yes | Yes · No |
+| Undo their own logging · someone else's | Yes · Yes | Yes · Yes | Yes · No |
+| Undo a date move or another schedule command | Yes | Yes | No |
+| Create or edit a care item, accept a suggestion, change or plan a date, pause, resume | Yes | Yes | No |
+| Read item Notes on the item, in lists and in the CSV export | Yes | Yes | No |
+| Close care | Yes | No | No |
+| Delete care, never on closed care | Yes | No | No |
+
+- A refused request changes nothing. Recording late with a choice the person may not make records nothing, and the same dose can then be recorded normally.
+- Logging still applies the item's saved late rule, so the next date may change (D-CSM-036).
+- Refusals are `403` with `item_management_required`, `late_choice_not_allowed`, `not_your_record`, `undo_not_allowed` or `owner_only`; deleting closed care is `409 care_item_closed`. A person with no grant gets `404`.
+- The personal data export (GDPR) still contains the Notes a person wrote themselves.
+
+**Acceptance criteria**
+
+- *Given* any Can log care grant, *when* the person tries a management action through a current or older route, *then* it is refused and the item is unchanged (PEOPLE-CARE-TEAM-R-053; test: `server/test/db/careItemAccess.integration.test.js`).
+- *Given* any grant, *when* the pet or a date is read, *then* it says what the person may do (PEOPLE-CARE-TEAM-R-053; test: `server/test/db/careItemAccess.integration.test.js#offers Undo and a new completion date to the person who logged, and to managers`).
+- *Given* a person who only logs care, *when* they open Care details, *then* Edit, the care item menu and Close care are absent (PEOPLE-CARE-TEAM-R-053; test: `flutter_app/test/features/care_item/presentation/detail/care_item_detail_screen_test.dart#people who only log care see no management actions`).
 
 ### Visibility of contacts
 

@@ -28,7 +28,12 @@ class _Notifier extends HealthEntriesNotifier {
 Future<void> _pumpSection(WidgetTester tester, HealthEntry entry) async {
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [healthEntriesNotifierProvider.overrideWith(_Notifier.new)],
+      overrides: [
+        careItemHttpClientProvider.overrideWithValue(
+          MockClient((_) async => http.Response('{}', 200)),
+        ),
+        healthEntriesNotifierProvider.overrideWith(_Notifier.new),
+      ],
       child: MaterialApp(
         theme: AppTheme.lightTheme,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -37,6 +42,7 @@ Future<void> _pumpSection(WidgetTester tester, HealthEntry entry) async {
           body: SingleChildScrollView(
             child: CareItemNeedsAttentionSection(
               entry: entry,
+              petName: 'Buddy',
               schedule: entry.schedule!,
               muted: false,
             ),
@@ -49,6 +55,45 @@ Future<void> _pumpSection(WidgetTester tester, HealthEntry entry) async {
 }
 
 void main() {
+  HealthEntry threeDates({bool canManage = true}) {
+    final today = careToday();
+    OpenOccurrence at(String id, int days) => OpenOccurrence(
+      id: id,
+      date: today.add(Duration(days: days)),
+      status: days < 0
+          ? CareOccurrenceStatus.overdue
+          : CareOccurrenceStatus.comingUp,
+      origin: CareOccurrenceOrigin.schedule,
+    );
+    return scheduledEntry(
+      id: 'pill',
+      name: 'Pill',
+      fixed: true,
+      open: [at('late', -2), at('next', 3), at('after', 9)],
+    ).copyWith(permissions: CareItemPermissions(canManage: canManage));
+  }
+
+  testWidgets('Change date is offered on the leading date only', (
+    tester,
+  ) async {
+    await _pumpSection(tester, threeDates());
+    await tester.tap(find.byKey(const Key('care_item_change_date')));
+    await tester.pumpAndSettle();
+    expect(find.text('Pill · Buddy'), findsOneWidget);
+    expect(find.byKey(const Key('change_date_scope_this')), findsOneWidget);
+  });
+
+  testWidgets('people who only log care cannot change the date', (
+    tester,
+  ) async {
+    await _pumpSection(tester, threeDates(canManage: false));
+    expect(find.byKey(const Key('care_item_change_date')), findsNothing);
+    expect(
+      find.byKey(const Key('care_item_occurrence_done_late')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('bulk Mark 3 as done completes each started slot', (
     tester,
   ) async {
@@ -116,6 +161,7 @@ void main() {
             body: SingleChildScrollView(
               child: CareItemNeedsAttentionSection(
                 entry: entry,
+                petName: 'Buddy',
                 schedule: entry.schedule!,
                 muted: false,
               ),
@@ -371,6 +417,7 @@ void main() {
                         selection: selection,
                         child: CareItemNeedsAttentionSection(
                           entry: entry,
+                          petName: 'Buddy',
                           schedule: entry.schedule!,
                           muted: false,
                         ),

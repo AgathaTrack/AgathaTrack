@@ -47,6 +47,7 @@ export 'presentation/widgets/care_filter_group_labels.dart';
 export 'presentation/widgets/pet_card.dart';
 export 'presentation/controllers/pet_list_controller.dart';
 export 'presentation/providers/care_progression_providers.dart';
+export 'presentation/providers/care_item_management_provider.dart';
 export 'presentation/providers/pet_detail_viewer_context_provider.dart';
 export 'presentation/utils/pet_accent_color.dart';
 export 'presentation/widgets/care_family_labels.dart';

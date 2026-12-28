@@ -167,6 +167,93 @@ export class CareItemPage {
     await refreshFlutterAccessibility(this.page);
   }
 
+  /** Edits Name and Notes inside the Details card (CARE-ITEM-R-034). */
+  async editDetails(values: { name: string; notes: string }): Promise<void> {
+    await refreshFlutterAccessibility(this.page);
+    await semanticsKey(this.page, 'care_edit_details').click();
+    const editor = semanticsKey(this.page, 'care_details_editor');
+    const fields = editor.locator('input, textarea');
+    await expect(fields).toHaveCount(2, { timeout: 15_000 });
+    await fields.nth(0).fill(values.name);
+    await fields.nth(1).fill(values.notes);
+    await semanticsKey(this.page, 'care_details_save').click();
+    await expect(this.page.getByText('Details saved').first()).toBeVisible({ timeout: 15_000 });
+    await refreshFlutterAccessibility(this.page);
+  }
+
+  /** Picks a new cadence in Edit schedule and waits for its dates (CARE-SCHEDULE-MANAGEMENT-R-018). */
+  async changeRepeat(label: string): Promise<void> {
+    await refreshFlutterAccessibility(this.page);
+    await semanticsKey(this.page, 'care_edit_schedule').click();
+    const editor = semanticsKey(this.page, 'edit_schedule_editor');
+    await expect(editor).toBeVisible({ timeout: 15_000 });
+    await editor.getByRole('button', { name: /^Repeat/ }).first().click();
+    await this.page.getByRole('menuitem', { name: label, exact: true }).click();
+    await this.expectAnnounced(/Next dates|Prochaines dates/i);
+  }
+
+  async saveSchedule(): Promise<void> {
+    await semanticsKey(this.page, 'edit_schedule_editor_save').click();
+    await this.expectAnnounced(/^Schedule updated$|^Calendrier mis à jour$/i);
+  }
+
+  async deleteFromItemMenu(): Promise<void> {
+    await this.openItemMenu();
+    await this.page.getByRole('menuitem', { name: /^Delete care$|^Supprimer le soin$/i }).click();
+    await this.page
+      .getByRole('alertdialog')
+      .or(this.page.getByRole('dialog'))
+      .getByRole('button', { name: /^Delete$|^Supprimer$/i })
+      .click();
+    await this.expectAnnounced(/^Care deleted$|^Soin supprimé$/i);
+  }
+
+  async openChangeDateShortcut(): Promise<void> {
+    await refreshFlutterAccessibility(this.page);
+    await semanticsKey(this.page, 'care_item_change_date').click();
+  }
+
+  /** Change date editor on Care date and Care details (D-CIE-070). */
+  async pickNewDate(target: Date): Promise<void> {
+    const picker = semanticsKey(this.page, 'change_date_picker');
+    await expect(picker).toBeVisible({ timeout: 15_000 });
+    await picker.click();
+    const dialog = this.page.getByRole('dialog').last();
+    const label = `${target.getUTCDate()}, `;
+    const month = target.toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' });
+    const day = dialog.getByText(new RegExp(`^${label}.*${month}`)).first();
+    const nextMonth = dialog.getByRole('button', { name: /^Next month|^Mois suivant/i });
+    await expect(nextMonth).toBeVisible({ timeout: 15_000 });
+    if (!(await day.isVisible())) await nextMonth.click();
+    await day.click({ force: true });
+    await dialog.getByRole('button', { name: /^OK$/i }).first().click();
+    await refreshFlutterAccessibility(this.page);
+    await this.expectAnnounced(/Next dates|Prochaines dates/i);
+  }
+
+  async chooseThisAndFollowing(): Promise<void> {
+    await this.page.getByRole('radio', { name: /^This and following/i }).click();
+  }
+
+  async expectAnnounced(text: RegExp): Promise<void> {
+    // Flutter merges the preview into one labelled group.
+    await expect(
+      this.page.getByRole('group', { name: text }).or(this.page.getByText(text)).first(),
+    ).toBeVisible({ timeout: 15_000 });
+  }
+
+  async saveNewDate(): Promise<void> {
+    await semanticsKey(this.page, 'change_date_editor_save').click();
+    await this.expectAnnounced(/^Date changed$|^Date modifiée$/i);
+  }
+
+  async moveOpenDateTo(dayOffsetFromToday: number): Promise<void> {
+    const target = new Date();
+    target.setUTCDate(target.getUTCDate() + dayOffsetFromToday);
+    await this.pickNewDate(target);
+    await this.saveNewDate();
+  }
+
   async expectOpenOccurrenceDateVisible(isoDate: string): Promise<void> {
     const statusDate = formatHealthEntryStatusDate(isoDate);
     await expect(async () => {

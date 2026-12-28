@@ -455,6 +455,191 @@
             }
           }
         }
+      },
+      "patch": {
+        "operationId": "patchCareItemFields",
+        "parameters": [{ "$ref": "#/components/parameters/HealthEntryId" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["fields", "field_versions"],
+                "properties": {
+                  "fields": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": { "type": "string" },
+                      "notes": { "type": ["string", "null"] },
+                      "remind_days_before": { "type": "integer" }
+                    }
+                  },
+                  "field_versions": {
+                    "type": "object",
+                    "additionalProperties": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved care item",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/CareCommandResponse" } }
+            }
+          },
+          "409": {
+            "description": "`fields_changed`: a field in the request changed since it was read, or `version_required`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/CareCommandError" } }
+            }
+          }
+        }
+      }
+    },
+    "/health-entries/{id}/settings": {
+      "patch": {
+        "operationId": "patchCareItemSettings",
+        "parameters": [
+          { "$ref": "#/components/parameters/HealthEntryId" },
+          {
+            "name": "preview",
+            "in": "query",
+            "description": "`true` saves nothing and answers with a CareDatesPreview (D-CSM-039)",
+            "schema": { "type": "string", "enum": ["true"] }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["fields", "version"],
+                "properties": {
+                  "fields": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "additionalProperties": false,
+                    "properties": {
+                      "frequency": { "type": "string", "enum": ["once", "daily", "weekly", "monthly", "yearly"] },
+                      "frequency_interval": { "type": "integer", "minimum": 1 },
+                      "recurrence_anchor": { "type": "string", "enum": ["from_due_date", "from_completion"] },
+                      "schedule_times": { "type": ["array", "null"], "items": { "type": "string" } },
+                      "repeat_end_date": { "type": ["string", "null"], "format": "date" },
+                      "late_completion_choice": { "type": ["string", "null"] },
+                      "remind_days_before": { "type": "integer", "minimum": 0 },
+                      "care_family": { "type": "string" },
+                      "care_setting": { "type": "string" },
+                      "care_importance": { "type": "string" },
+                      "dosage": { "type": "string" },
+                      "care_blocks": { "type": "object", "additionalProperties": true },
+                      "provider_contact_id": { "type": ["string", "null"] },
+                      "provider_typed_name": { "type": ["string", "null"] },
+                      "health_issue_id": { "type": ["string", "null"] }
+                    }
+                  },
+                  "version": { "type": "string" },
+                  "preview_token": { "type": "string" },
+                  "closure_confirmation": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved care item, or the preview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    { "$ref": "#/components/schemas/CareItem" },
+                    { "$ref": "#/components/schemas/CareDatesPreview" }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`version_required`, `care_item_changed`, `preview_changed`, or a closure code (D-CSM-037)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/CareCommandError" } }
+            }
+          }
+        }
+      }
+    },
+    "/health-entries/{id}/occurrences/{occId}/reschedule": {
+      "post": {
+        "operationId": "rescheduleOccurrence",
+        "parameters": [
+          { "$ref": "#/components/parameters/HealthEntryId" },
+          { "$ref": "#/components/parameters/OccurrenceId" },
+          {
+            "name": "preview",
+            "in": "query",
+            "description": "`true` saves nothing and answers with a CareDatesPreview (D-CSM-039)",
+            "schema": { "type": "string", "enum": ["true"] }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["scheduled_date"],
+                "properties": {
+                  "scheduled_date": { "type": "string", "format": "date" },
+                  "scope": { "type": "string", "enum": ["this", "following"], "default": "this" },
+                  "reason_code": { "type": "string" },
+                  "reason_note": { "type": "string" },
+                  "version": { "type": "string" },
+                  "preview_token": { "type": "string" },
+                  "closure_confirmation": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Date moved, or the preview when `preview=true`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    { "$ref": "#/components/schemas/CareCommandResponse" },
+                    { "$ref": "#/components/schemas/CareDatesPreview" }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_date` or `invalid_scope`; nothing saved",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/CareCommandError" } }
+            }
+          },
+          "403": {
+            "description": "`item_management_required` or `closure_owner_only`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/CareCommandError" } }
+            }
+          },
+          "409": {
+            "description": "`occurrence_not_open`, `date_already_planned`, `care_item_changed`, `preview_changed`, `closure_confirmation_required` or `closure_no_longer_applies`; nothing saved",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/CareCommandError" } }
+            }
+          }
+        }
       }
     },
     "/health-entries/{id}/occurrences/{occId}/complete": {
@@ -1606,6 +1791,10 @@
           "organization_id": { "type": ["string", "null"], "format": "uuid" },
           "organization_name": { "type": ["string", "null"] },
           "is_shared": { "type": "boolean" },
+          "can_manage_care_items": {
+            "type": "boolean",
+            "description": "May add and change Care Items for this pet (PEOPLE-CARE-TEAM-R-053)."
+          },
           "is_foster": { "type": "boolean" },
           "foster_placement_status": { "type": ["string", "null"] },
           "foster_name": { "type": ["string", "null"] },
@@ -2019,6 +2208,19 @@
               }
             ]
           },
+          "resume_held": {
+            "type": "boolean",
+            "description": "Paused items: the pause is over, but resuming would close the care, so it waits for the owner (D-CSM-037)."
+          },
+          "version": {
+            "type": "string",
+            "description": "Single reads, for people who manage the item: repeat it on PUT (D-CSM-038)."
+          },
+          "field_versions": {
+            "type": "object",
+            "description": "Single reads, for people who manage the item: repeat the entries you change on PATCH.",
+            "additionalProperties": { "type": "string" }
+          },
           "schedule_anchor_date": {
             "oneOf": [
               {
@@ -2028,6 +2230,21 @@
                 "type": "null"
               }
             ]
+          },
+          "notes": {
+            "type": "string",
+            "description": "Item Notes; always empty for people who do not manage the item (PEOPLE-CARE-TEAM-R-053)."
+          },
+          "permissions": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "What the caller may do with this item (PEOPLE-CARE-TEAM-R-053).",
+            "required": ["can_manage", "can_close", "can_delete"],
+            "properties": {
+              "can_manage": { "type": "boolean" },
+              "can_close": { "type": "boolean" },
+              "can_delete": { "type": "boolean" }
+            }
           },
           "late_completion_choice": {
             "oneOf": [
@@ -2149,6 +2366,29 @@
               null
             ]
           }
+        }
+      },
+      "PreviewedDate": {
+        "type": "object",
+        "required": ["date", "times", "estimated"],
+        "properties": {
+          "date": { "type": "string", "format": "date" },
+          "times": { "type": "array", "items": { "type": "string" } },
+          "estimated": { "type": "boolean" }
+        }
+      },
+      "CareDatesPreview": {
+        "type": "object",
+        "required": ["version", "preview_token", "previous_dates", "dates", "warnings", "closes_care", "can_close"],
+        "properties": {
+          "version": { "type": "string" },
+          "preview_token": { "type": "string" },
+          "previous_dates": { "type": "array", "items": { "$ref": "#/components/schemas/PreviewedDate" } },
+          "dates": { "type": "array", "items": { "$ref": "#/components/schemas/PreviewedDate" } },
+          "warnings": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+          "closes_care": { "type": "boolean" },
+          "can_close": { "type": "boolean" },
+          "closure_confirmation": { "type": ["string", "null"] }
         }
       },
       "CareCommandError": {
@@ -2543,6 +2783,16 @@
           },
           "entry": {
             "$ref": "#/components/schemas/CareItem"
+          },
+          "permissions": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "What the caller may do on this date (PEOPLE-CARE-TEAM-R-053).",
+            "required": ["can_undo_last_action", "can_change_completed_on"],
+            "properties": {
+              "can_undo_last_action": { "type": "boolean" },
+              "can_change_completed_on": { "type": "boolean" }
+            }
           },
           "last_action": {
             "oneOf": [

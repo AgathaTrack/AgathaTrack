@@ -4,11 +4,19 @@ import 'package:http/http.dart' as http;
 
 /// A 4xx/5xx answer from a care route, with the server's stable `code`.
 class CareHttpException implements Exception {
-  const CareHttpException(this.statusCode, {this.code, this.message});
+  const CareHttpException(
+    this.statusCode, {
+    this.code,
+    this.message,
+    this.closureConfirmation,
+  });
 
   final int statusCode;
   final String? code;
   final String? message;
+
+  /// Present on `closure_confirmation_required`.
+  final String? closureConfirmation;
 
   @override
   String toString() =>
@@ -41,6 +49,7 @@ class CareItemRemoteDataSource {
         response.statusCode,
         code: body?['code'] as String?,
         message: body?['error'] as String?,
+        closureConfirmation: body?['closure_confirmation'] as String?,
       );
     }
     return body ?? const {};
@@ -58,6 +67,33 @@ class CareItemRemoteDataSource {
 
   Future<Map<String, dynamic>> getCareItem(String entryId) async {
     return _decode(await client.get(_entries('/$entryId')));
+  }
+
+  Future<Map<String, dynamic>> patchCareItem(
+    String entryId,
+    Map<String, dynamic> body,
+  ) async {
+    return _decode(
+      await client.patch(
+        _entries('/$entryId'),
+        headers: _json,
+        body: json.encode(body),
+      ),
+    );
+  }
+
+  Future<Map<String, dynamic>> patchCareSettings(
+    String entryId,
+    Map<String, dynamic> body, {
+    bool preview = false,
+  }) async {
+    return _decode(
+      await client.patch(
+        _entries('/$entryId/settings${preview ? '?preview=true' : ''}'),
+        headers: _json,
+        body: json.encode(body),
+      ),
+    );
   }
 
   Future<Map<String, dynamic>> getOccurrence(

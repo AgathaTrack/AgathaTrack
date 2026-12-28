@@ -8,9 +8,10 @@ import 'package:pet_profile_app/core/providers/analytics_providers.dart';
 import 'package:pet_profile_app/core/router/experience_shell_scaffold.dart';
 import 'package:pet_profile_app/core/router/shell_return_navigation.dart';
 import 'package:pet_profile_app/features/care_item/care_item.dart';
+import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 
-import 'occurrence_reschedule.dart';
+import '../edit/change_date_editor.dart';
 import 'occurrence_screen_body.dart';
 
 /// One occurrence, every status (D-CIE-029, Care date screen spec).
@@ -77,13 +78,30 @@ class _OccurrenceScreenState extends ConsumerState<OccurrenceScreen> {
   void _openItem() =>
       openPetEventView(context, petId: widget.petId, entryId: widget.entryId);
 
+  String _itemContext(CareItemSummary item) {
+    final pet = ref.read(petByIdProvider(item.petId)).valueOrNull;
+    return pet == null ? item.name : '${item.name} · ${pet.name}';
+  }
+
   Future<void> _reschedule(OccurrenceDetail detail) async {
     setState(() => _busy = true);
     try {
-      await rescheduleOccurrenceDate(
-        context: context,
-        ref: ref,
-        detail: detail,
+      final item = detail.item;
+      final occurrence = detail.occurrence;
+      await changeCareDate(
+        context,
+        ref,
+        target: DateMoveTarget(
+          entryId: item.id,
+          occurrenceId: occurrence.id,
+          itemContext: _itemContext(item),
+          date: occurrence.date,
+          time: occurrence.time,
+          today: item.asOf.date,
+          isFixedSchedule: item.isFixedSchedule,
+          isRecurring: item.isRecurring,
+          onSchedule: occurrence.origin == CareOccurrenceOrigin.schedule,
+        ),
         onChanged: _changed,
       );
     } finally {

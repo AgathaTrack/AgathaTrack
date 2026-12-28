@@ -1,9 +1,3 @@
-import 'dart:async';
-import 'dart:developer' as developer;
-
-import 'package:http/http.dart' as http;
-
-import '../../../core/network/auth_http_client.dart';
 import '../../../core/utils/calendar_date.dart';
 import '../data/care_item_remote_datasource.dart';
 import '../data/care_item_wire.dart';
@@ -11,6 +5,7 @@ import '../domain/care_item_schedule.dart';
 import '../domain/completion_requirements.dart';
 import '../domain/occurrence_detail.dart';
 import 'care_command_outcome.dart';
+import 'care_request.dart';
 
 /// Where a command started, for audit metadata (§18.10). Fixed values only.
 enum CareCommandSource {
@@ -80,7 +75,7 @@ class CareCompletionService {
       'path': _snake(request.path.name),
     };
     final completedOn = toCalendarDateString(request.completedOn);
-    return _run('complete', () async {
+    return runCareRequest('complete', () async {
       switch (completionEndpointFor(request.careFamily)) {
         case CompletionEndpoint.complete:
           final body = await _remote
@@ -115,7 +110,7 @@ class CareCompletionService {
     required String occurrenceId,
     required DateTime completedOn,
   }) {
-    return _run('completion_date', () async {
+    return runCareRequest('completion_date', () async {
       final body = await _remote.patchOccurrence(entryId, occurrenceId, {
         'completed_on': toCalendarDateString(completedOn),
       });
@@ -130,7 +125,7 @@ class CareCompletionService {
     String? reasonCode,
     String? notes,
   }) {
-    return _run('skip', () async {
+    return runCareRequest('skip', () async {
       final body = await _remote
           .postOccurrenceAction(entryId, occurrenceId, 'skip', {
             if (reasonCode != null && reasonCode.isNotEmpty)
@@ -146,7 +141,7 @@ class CareCompletionService {
     required String entryId,
     required String occurrenceId,
   }) {
-    return _run('confirm_skip', () async {
+    return runCareRequest('confirm_skip', () async {
       final body = await _remote.postOccurrenceAction(
         entryId,
         occurrenceId,
@@ -163,7 +158,7 @@ class CareCompletionService {
     required String occurrenceId,
     required DateTime completedOn,
   }) {
-    return _run('record', () async {
+    return runCareRequest('record', () async {
       final body = await _remote.postOccurrenceAction(
         entryId,
         occurrenceId,
@@ -174,29 +169,12 @@ class CareCompletionService {
     });
   }
 
-  /// Move one open occurrence to [date] (this date only).
-  Future<CareOutcome<CareCommandResult>> changeDate({
-    required String entryId,
-    required String occurrenceId,
-    required DateTime date,
-  }) {
-    return _run('change_date', () async {
-      final body = await _remote.postOccurrenceAction(
-        entryId,
-        occurrenceId,
-        'reschedule',
-        {'scheduled_date': toCalendarDateString(date), 'scope': 'this'},
-      );
-      return _commandResult(entryId, body);
-    });
-  }
-
   /// Pause or postpone until (D-CSM-028).
   Future<CareOutcome<CareCommandResult>> pausePostpone({
     required String entryId,
     DateTime? until,
   }) {
-    return _run('pause', () async {
+    return runCareRequest('pause', () async {
       final body = <String, dynamic>{'reason': 'pause'};
       if (until != null) {
         body['until'] = toCalendarDateString(until);
@@ -207,14 +185,18 @@ class CareCompletionService {
   }
 
   /// Resume on [resumeOn], or the server default when null (D-CSM-028).
+  /// [closureConfirmation] repeats a [CareClosesNowFailure] the owner agreed to.
   Future<CareOutcome<CareCommandResult>> resumeSeries({
     required String entryId,
     DateTime? resumeOn,
+    String? closureConfirmation,
   }) {
-    return _run('resume', () async {
-      final body = resumeOn == null
-          ? <String, dynamic>{}
-          : {'date': toCalendarDateString(resumeOn)};
+    return runCareRequest('resume', () async {
+      final body = <String, dynamic>{
+        if (resumeOn != null) 'date': toCalendarDateString(resumeOn),
+        if (closureConfirmation != null)
+          'closure_confirmation': closureConfirmation,
+      };
       final decoded = await _remote.postResume(entryId, body);
       return _commandResult(entryId, decoded);
     });
@@ -226,7 +208,7 @@ class CareCompletionService {
     required DateTime date,
     String? time,
   }) {
-    return _run('plan_date', () async {
+    return runCareRequest('plan_date', () async {
       final body = await _remote.postPlanAnotherDate(entryId, {
         'scheduled_date': toCalendarDateString(date),
         if (time != null && time.isNotEmpty) 'scheduled_time': time,
@@ -242,7 +224,7 @@ class CareCompletionService {
     List<String> given = const [],
     List<String> notGiven = const [],
   }) {
-    return _run('stack', () async {
+    return runCareRequest('stack', () async {
       final body = await _remote.postResolveStack(entryId, {
         'given': given,
         'not_given': notGiven,
@@ -258,7 +240,7 @@ class CareCompletionService {
     required String entryId,
     String? undoToken,
   }) {
-    return _run('undo', () async {
+    return runCareRequest('undo', () async {
       final body = await _remote.postUndo(entryId, undoToken);
       return _commandResult(entryId, body);
     });
@@ -268,20 +250,20 @@ class CareCompletionService {
     required String entryId,
     required String occurrenceId,
   }) {
-    return _run('occurrence', () async {
+    return runCareRequest('occurrence', () async {
       final body = await _remote.getOccurrence(entryId, occurrenceId);
       return occurrenceDetailFromJson(body);
     });
   }
 
   Future<CareOutcome<CareItemSchedule>> fetchCareItem(String entryId) {
-    return _run('care_item', () async {
+    return runCareRequest('care_item', () async {
       return careItemScheduleFromJson(await _remote.getCareItem(entryId));
     });
   }
 
   Future<CareOutcome<List<CareItemSchedule>>> fetchCareItems({String? petId}) {
-    return _run('care_items', () async {
+    return runCareRequest('care_items', () async {
       final rows = await _remote.getCareItems(petId: petId);
       return rows
           .where((row) => row['as_of'] is Map<String, dynamic>)
@@ -334,63 +316,4 @@ class CareCompletionService {
     if (raw is! List) return const [];
     return raw.map((e) => e.toString()).toList(growable: false);
   }
-
-  Future<CareOutcome<T>> _run<T>(
-    String action,
-    Future<T> Function() call,
-  ) async {
-    try {
-      return CareSucceeded(await call());
-    } on CareHttpException catch (e) {
-      final failure = mapCareHttpFailure(e);
-      _log(action, failure, statusCode: e.statusCode);
-      return CareFailed(failure);
-    } on SessionExpiredException {
-      const failure = CareNetworkFailure();
-      _log(action, failure);
-      return const CareFailed(failure);
-    } on http.ClientException {
-      const failure = CareNetworkFailure();
-      _log(action, failure);
-      return const CareFailed(failure);
-    } on TimeoutException {
-      const failure = CareNetworkFailure();
-      _log(action, failure);
-      return const CareFailed(failure);
-    } on FormatException {
-      const failure = CareUnknownFailure();
-      _log(action, failure);
-      return const CareFailed(failure);
-    }
-  }
-
-  /// Error class and HTTP status only — no names, dates, notes or weights.
-  void _log(String action, CareCommandFailure failure, {int? statusCode}) {
-    developer.log(
-      '$action failed: ${failure.runtimeType}'
-      '${statusCode == null ? '' : ' (HTTP $statusCode)'}',
-      name: 'care.completion',
-    );
-  }
-}
-
-/// HTTP answer → failure (§18.10, DN-9).
-CareCommandFailure mapCareHttpFailure(CareHttpException e) {
-  if (_isAlreadyUpdated(e)) return const CareNotOpenFailure();
-  if (e.statusCode == 400) return CareValidationFailure(e.code ?? 'invalid');
-  if (e.statusCode == 404) return const CareNotOpenFailure(gone: true);
-  if (e.statusCode == 409) {
-    return e.code == 'occurrence_not_open'
-        ? const CareNotOpenFailure()
-        : CareConflictFailure(e.code);
-  }
-  return CareUnknownFailure(e.statusCode);
-}
-
-/// Stale or empty bulk scope — show "Already updated", never raw JSON (FR-9).
-bool _isAlreadyUpdated(CareHttpException e) {
-  if (e.code == 'occurrence_not_open' || e.code == 'nothing_to_update') {
-    return e.statusCode == 409 || e.statusCode == 400;
-  }
-  return false;
 }

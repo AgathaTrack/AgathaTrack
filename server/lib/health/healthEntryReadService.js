@@ -5,6 +5,7 @@
 import { dateToIsoDate } from '../calendarDate.js';
 import {
   accessiblePetSql,
+  careItemManagementByPet,
 } from '../petAccess.js';
 import { hasPetCapability, PET_CAPABILITIES } from '../petCapabilityPolicy.js';
 import { csvCell } from '../health/healthEntryCsv.js';
@@ -41,6 +42,11 @@ export async function exportHealthEntriesCsv(pool, userId) {
      ORDER BY he.created_at DESC`,
     [userId],
   );
+  const { manageable } = await careItemManagementByPet(
+    pool,
+    result.rows.map((row) => row.pet_id),
+    userId,
+  );
   let csv = 'id,pet_name,name,type,dosage,frequency,start_date,next_due_date,completed_on,recurrence_anchor,notes\n';
   for (const row of result.rows) {
     csv += [
@@ -49,7 +55,8 @@ export async function exportHealthEntriesCsv(pool, userId) {
       dateToIsoDate(row.start_date),
       dateToIsoDate(row.next_due_date),
       dateToIsoDate(row.completed_on),
-      row.recurrence_anchor, row.notes,
+      row.recurrence_anchor,
+      manageable.has(row.pet_id) ? row.notes : '',
     ].map(csvCell).join(',') + '\n';
   }
   return csv;

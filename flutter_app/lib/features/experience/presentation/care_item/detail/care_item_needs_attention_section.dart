@@ -3,12 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import 'package:pet_profile_app/core/providers/analytics_providers.dart';
+import 'package:pet_profile_app/core/router/unsaved_draft.dart';
 import 'package:pet_profile_app/core/widgets/app_undo_snackbar.dart';
 import 'package:pet_profile_app/features/care_item/care_item.dart';
 import 'package:pet_profile_app/features/health_tracking/health_tracking.dart';
 import 'package:pet_profile_app/features/pet_care/pet_care.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 
+import '../edit/care_edit_button.dart';
+import '../edit/change_date_editor.dart';
 import 'care_item_attention_occurrence_row.dart';
 import 'care_item_bulk_action_bar.dart';
 import 'care_item_bulk_selection_scope.dart';
@@ -20,11 +23,13 @@ class CareItemNeedsAttentionSection extends ConsumerStatefulWidget {
   const CareItemNeedsAttentionSection({
     super.key,
     required this.entry,
+    required this.petName,
     required this.schedule,
     required this.muted,
   });
 
   final HealthEntry entry;
+  final String petName;
   final CareItemSchedule schedule;
   final bool muted;
 
@@ -124,6 +129,57 @@ class _CareItemNeedsAttentionSectionState
     }
   }
 
+  Future<void> _changeDate(OpenOccurrence occurrence) async {
+    if (!await ref.read(unsavedDraftProvider).leave(context)) return;
+    if (!mounted) return;
+    final entry = widget.entry;
+    await changeCareDate(
+      context,
+      ref,
+      target: DateMoveTarget(
+        entryId: _s.entryId,
+        occurrenceId: occurrence.id,
+        itemContext: '${entry.name} · ${widget.petName}',
+        date: occurrence.date,
+        time: occurrence.time,
+        today: _s.asOf.date,
+        isFixedSchedule: _s.isFixedSchedule,
+        isRecurring: entry.frequency != HealthFrequency.once,
+        onSchedule: occurrence.origin == CareOccurrenceOrigin.schedule,
+      ),
+      onChanged: ref.read(careDataChangedProvider),
+    );
+  }
+
+  /// **Change date** sits under the leading date only; other dates have it on
+  /// their Care date screen.
+  Widget _withChangeDate(
+    AppLocalizations l, {
+    required OpenOccurrence occurrence,
+    required bool available,
+    required Widget row,
+  }) {
+    if (!available || occurrence.id != leadingOccurrence(_s)?.id) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        row,
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: CareEditButton(
+            identifier: 'care_item_change_date',
+            label: l.rescheduleActionLabel,
+            semanticLabel: l.careChangeDateFor(
+              occurrenceWhenForSemantics(l, occurrence),
+            ),
+            icon: Icons.edit_calendar_outlined,
+            onPressed: () => _changeDate(occurrence),
+          ),
+        ),
+      ],
+    );
+  }
+
   Future<void> _skipRow(OpenOccurrence occurrence) async {
     if (_busy) return;
     final l = AppLocalizations.of(context)!;
@@ -180,6 +236,8 @@ class _CareItemNeedsAttentionSectionState
     final selectionMode = selection?.selectionMode ?? false;
     final showBulkBar = showBulk && !selectionMode;
     final showSelectToggle = showBulk && selection != null;
+    final canChangeDate =
+        widget.entry.permissions.canManage && !rowMuted && !selectionMode;
 
     if (selection != null) {
       if (selectionMode) {
@@ -214,7 +272,7 @@ class _CareItemNeedsAttentionSectionState
                       key: const Key('care_item_bulk_selection_toggle'),
                       onPressed: rowMuted
                           ? null
-                          : selection?.toggleSelectionMode,
+                          : selection.toggleSelectionMode,
                       child: Text(
                         selectionMode ? l.cancel : l.careItemBulkSelectionMode,
                       ),
@@ -223,18 +281,23 @@ class _CareItemNeedsAttentionSectionState
             ),
             const SizedBox(height: 8),
             for (final occ in started)
-              CareItemAttentionOccurrenceRow(
-                entry: widget.entry,
-                schedule: _s,
+              _withChangeDate(
+                l,
                 occurrence: occ,
-                muted: rowMuted,
-                onChanged: _onRowChanged,
-                onSkip: () => _skipRow(occ),
-                selectionMode: selectionMode,
-                selected: selection?.selectedIds.contains(occ.id) ?? false,
-                onSelectionChanged: selection == null
-                    ? null
-                    : (value) => selection.setSelected(occ.id, value),
+                available: canChangeDate,
+                row: CareItemAttentionOccurrenceRow(
+                  entry: widget.entry,
+                  schedule: _s,
+                  occurrence: occ,
+                  muted: rowMuted,
+                  onChanged: _onRowChanged,
+                  onSkip: () => _skipRow(occ),
+                  selectionMode: selectionMode,
+                  selected: selection?.selectedIds.contains(occ.id) ?? false,
+                  onSelectionChanged: selection == null
+                      ? null
+                      : (value) => selection.setSelected(occ.id, value),
+                ),
               ),
             if (showBulkBar) ...[
               const SizedBox(height: 12),
@@ -250,6 +313,12 @@ class _CareItemNeedsAttentionSectionState
               schedule: _s,
               occurrences: upcoming,
               muted: rowMuted,
+              rowBuilder: (occ, row) => _withChangeDate(
+                l,
+                occurrence: occ,
+                available: canChangeDate,
+                row: row,
+              ),
             ),
             if (estimated != null)
               Padding(

@@ -157,8 +157,23 @@ export function careApi(app, owner) {
     get(id) {
       return send('get', `/${id}`);
     },
-    put(id, body) {
+    /** A full save from a screen that loaded the item just now. */
+    async put(id, body) {
+      const { body: current } = await send('get', `/${id}`);
+      return send('put', `/${id}`, { version: current.version ?? 'unknown', ...body });
+    },
+    /** A full save exactly as given (stale or missing versions). */
+    rawPut(id, body) {
       return send('put', `/${id}`, body);
+    },
+    patch(id, fields, fieldVersions) {
+      return send('patch', `/${id}`, { fields, field_versions: fieldVersions });
+    },
+    settings(id, body) {
+      return send('patch', `/${id}/settings`, body);
+    },
+    previewSettings(id, body) {
+      return send('patch', `/${id}/settings?preview=true`, body);
     },
     complete(id, occId, body = {}) {
       return send('post', `/${id}/occurrences/${occId}/complete`, body);
@@ -171,6 +186,9 @@ export function careApi(app, owner) {
     },
     reschedule(id, occId, body) {
       return send('post', `/${id}/occurrences/${occId}/reschedule`, body);
+    },
+    previewReschedule(id, occId, body) {
+      return send('post', `/${id}/occurrences/${occId}/reschedule?preview=true`, body);
     },
     record(id, occId, body = {}) {
       return send('post', `/${id}/occurrences/${occId}/record`, body);
@@ -210,6 +228,18 @@ export function careApi(app, owner) {
     },
     history(id) {
       return send('get', `/${id}/history`);
+    },
+    list() {
+      return send('get', `?pet_id=${owner.petId}`);
+    },
+    exportCsv() {
+      return send('get', '/export');
+    },
+    remove(id) {
+      return send('delete', `/${id}`);
+    },
+    adjustCadence(id, body) {
+      return send('post', `/${id}/adjust-cadence`, body);
     },
   };
 }

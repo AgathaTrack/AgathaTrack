@@ -84,6 +84,7 @@ class HealthEntryFormState {
     this.isEdit = false,
     this.editLoadFailed = false,
     this.editNotFound = false,
+    this.version,
     this.isUploadingPhoto = false,
     this.photos = const [],
     this.pendingPhotos = const [],
@@ -126,6 +127,9 @@ class HealthEntryFormState {
   final bool isEdit;
   final bool editLoadFailed;
   final bool editNotFound;
+
+  /// Version of the item this edit started from.
+  final String? version;
   final bool isUploadingPhoto;
   final List<EventPhoto> photos;
   final List<XFile> pendingPhotos;
@@ -177,9 +181,6 @@ class HealthEntryFormState {
       !isEdit || careFamily != null || careFamilyPickerRevealed;
 
   bool get isRecordMode => carePlanning == CarePlanningMode.unplanned;
-
-  /// Edit saves are blocked until the entry has loaded (review B-10.2).
-  bool get canSubmitEdit => !isEdit || (!editLoadFailed && !editNotFound);
 
   bool get isPlannedMode => carePlanning == CarePlanningMode.planned;
 
@@ -248,6 +249,7 @@ class HealthEntryFormState {
     bool? isEdit,
     bool? editLoadFailed,
     bool? editNotFound,
+    String? version,
     bool? isUploadingPhoto,
     List<EventPhoto>? photos,
     List<XFile>? pendingPhotos,
@@ -299,6 +301,7 @@ class HealthEntryFormState {
       isEdit: isEdit ?? this.isEdit,
       editLoadFailed: editLoadFailed ?? this.editLoadFailed,
       editNotFound: editNotFound ?? this.editNotFound,
+      version: version ?? this.version,
       isUploadingPhoto: isUploadingPhoto ?? this.isUploadingPhoto,
       photos: photos ?? this.photos,
       pendingPhotos: pendingPhotos ?? this.pendingPhotos,

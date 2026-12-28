@@ -31,7 +31,7 @@ Historical profile refactor and 2026-09-13 delivery plan text: [archive/care-ite
 | CARE-ITEM-R-004 | List rows: one trailing action; server confirms before row updates (D-CIE-026) | Live |
 | CARE-ITEM-R-005 | Status words Coming up, Due, Overdue, Not recorded, Done, Skipped, Paused (D-CIE-024) | Live |
 | CARE-ITEM-R-006 | Single **Done** rule on every surface; no `next_choice` on one tap (D-CIE-030) | Live |
-| CARE-ITEM-R-007 | Care date screen per occurrence; open actions Mark as done / Skip / Reschedule (D-CIE-029, D-OCC-001 … D-OCC-017) | Live |
+| CARE-ITEM-R-007 | Care date screen per occurrence; open actions Mark as done / Skip / Change date (D-CIE-029, D-OCC-001 … D-OCC-017) | Live |
 | CARE-ITEM-R-008 | Stack = two or more **started** open Fixed-schedule slots (D-CIE-034) | Live |
 | CARE-ITEM-R-009 | Needs attention: attention group (started rows) then Coming up (max 3 + show more); **Select** mode for subset bulk, or Mark/Skip all when ≥2 started rows and not selecting; sticky bar and count labels at ≥2 **selected** started rows (FR-1 … FR-17) | In delivery |
 | CARE-ITEM-R-010 | Row Mark done / Skip use `check_circle` / `skip_next`; per-row semantics name date/time (FR-7, FR-18 … FR-22) | In delivery |
@@ -56,6 +56,9 @@ Historical profile refactor and 2026-09-13 delivery plan text: [archive/care-ite
 | CARE-ITEM-R-028 | Compact Care list (D-CIE-056, D-CIE-058, D-CIE-059): below 600 px with the Care-first flag on, All care renders as the compact Care list with selector, contextual, dock and no-pets seams; one Filter trigger with removable active selections and reset; distinct load, retry, no-pets, no-active-plan, paused-only, all-clear and filtered-empty states. Flag off, or 600 px and above, keeps the existing list. Coverage: `test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_compact_seams_test.dart`, `test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_compact_flag_width_test.dart`, `test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_compact_filter_scope_test.dart`, `test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_compact_states_test.dart`, `test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_compact_all_parity_test.dart`, `test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_compact_logic_test.dart` | Live |
 | CARE-ITEM-R-030 | Compact Care shows a pet picker above the rail when eligible pets exist. Both controls edit the same selection. Filter sits on the picker's row, or on its own line below 360 px wide or with large text, so the first overdue row clears Add care at 375 × 667 (D-CIE-067). Coverage: `test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_compact_pet_picker_test.dart` | Live |
 | CARE-ITEM-R-031 | Care list sections (All care and compact Care): Today, Suggested by Agatha, vet safeguards, Upcoming, Paused and Closed share one heading style on the page and one content width; headings that collapse have aligned chevrons and a full-width target at least 48 px high; the static Today heading stays compact so the first overdue row clears Add care (D-CIE-068). Coverage: `test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_section_alignment_test.dart`, `test: flutter_app/test/features/pet_care/presentation/widgets/care_surface/care_section_header_test.dart` | Live |
+| CARE-ITEM-R-032 | **Delete care** is offered to the record owner on care that isn't closed; the server refuses everyone else, and any delete of closed care (PEOPLE-CARE-TEAM-R-053). It is in the Care details menu | Live |
+| CARE-ITEM-R-033 | **Focused editors:** Edit schedule, More details and Manage documents replace the shared Edit form on Care details | Live |
+| CARE-ITEM-R-034 | **Inline Details:** Edit details changes Name and Notes in the Details card with one partial save that rejects a conflicting field and ignores other changes | Live |
 
 ## Verdict
 
@@ -162,6 +165,9 @@ Four principles:
 | D-CIE-060 | Compact Care pet selector and household summary (02B) | Below 600 px with `careFirstCompactEnabledProvider` on, `careCompactSlotsProvider` mounts `CareCompactSelector` at the top selector seam. Pinned **All** and **Filter** (02A handle) sit above a horizontal photo rail of eligible pets in 01A order; scope changes go through `careScopeControllerProvider` with source `selector`. Household and selected-pet summaries read `careAttentionSnapshotProvider` only (01A counts and muted-omitted qualifier); list filters do not alter summary or per-pet badges. Per-pet lines use 01A status via `careCompactPetStatusLabel` and tile styling in `CareCompactSelector`; **View profile** opens `/pet/:petId` with `returnTo` when one pet is selected. Rail layout is shared with the dashboard through `PetHorizontalRail` (`HorizontalCarouselControls` + `ListView`); chevrons stay off below 600 px. `UnifiedPetTile` accepts optional `selected` for scope chrome (dashboard unchanged). Coverage: `test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_compact_selector_test.dart`, `test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_pet_status_presentation_test.dart` (summary and status labels), `test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_compact_flag_width_test.dart`, `test: flutter_app/test/features/experience/presentation/screens/pet_care/pet_care_my_pets_section_test.dart` | Superseded by D-CIE-065 | 2026-12-13 | #2978 (02B) |
 | D-CIE-065 | Compact Care pet rail layout and selection (02B refresh) | Below 600 px with `careFirstCompactEnabledProvider` on, `CareCompactSelector` leads with the eligible-pet rail (`CareCompactPinnedPetRail`: horizontal `UnifiedPetTile` cards in 01A order, plus a pinned trailing add slice ~⅓ card width on `petCarePrimary` that always stays visible and opens `/add`). The next row is overdue/due-today summary (D-CIE-053) left and the Filter trigger (02A handle) right; there is no **All** chip and household scope is implicit when no pet is selected. Tap selects a pet; tap again on the selected pet clears to `CareScope.all()`. Keyboard arrows still select without toggle. **View profile** when one pet is selected. Summary and per-pet badges still ignore list filters; scope via `careScopeControllerProvider` with source `selector`. Coverage: `test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_compact_selector_test.dart` | Superseded by D-CIE-066 | 2026-12-20 | — |
 | D-CIE-066 | Compact Care pet rail multi-select (02B) | Below 600 px with `careFirstCompactEnabledProvider` on, the pet rail supports **multi-select** on top of D-CIE-065 layout. Tap adds a pet to the selection without clearing others; tap again on a selected pet removes **only** that pet. No rail selection is implicit household (`CareScope.all()` with empty `listFilter`). Exactly one rail-selected pet uses `CareScope.pet` (summary, dock scope label unchanged); two or more use `CareScope.all(listFilter: {ids})` with the same list-filter semantics as D-CIE-059. **View profile** only when `CareScopeKind.pet` (not when All keeps a one-pet list filter from 02A). Selector and multi-pet filter sync `?pet=` as a sorted comma-separated list (R-025) via `syncCareCompactPetQuery`; All scope with a **singleton** `listFilter` omits `?pet=` so reload does not resolve as `CareScope.pet` (D-CIE-059). **Keyboard:** arrows, Home and End move focus without changing membership; Space and Enter toggle the focused pet. Summary and per-pet badges still ignore list filters; scope via `careScopeControllerProvider` with source `selector`. Coverage: `test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_compact_selector_test.dart`, `test: flutter_app/test/features/experience/presentation/screens/pet_care/contracts/care_scope_contract_test.dart`, `test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_compact_filter_scope_test.dart` | Live | 2026-12-22 | — |
+| D-CIE-069 | Care details are edited where they are read | **Edit details** turns Name and Notes into fields inside the Details card. **Edit schedule** opens a sheet (dialog from 600 px) for the reminder. **More details** and **Change repeat, times or end date** open the full form until it is replaced. The pencil in the top bar is gone; **Edit** stays in the care item menu for now. One editor or draft is open at a time, and leaving a changed one asks **Keep editing** or **Discard changes**. Amends D-CIE-017 and D-CIE-027 | Live | 2026-12-27 | #3243 |
+| D-CIE-070 | One **Change date** editor, with a preview | Used from Care date and from the leading date on Care details. Fixed schedule: **This date only** (default) or **This and following**; a date that was already moved or added on its own has no series choice. After it's done: one date, with a note that later dates depend on when care is done. The next dates, warnings and closing effect come from the server before Save (D-CSM-039). Amends D-CIE-029 and D-CIE-037 | Live | 2026-12-27 | #3243 |
+| D-CIE-071 | The shared Edit form is retired | Each part of saved care has its own editor: **Edit details**, **More details** (category, dose or visit fields, provider, where, priority, health issue), **Edit schedule** (repeat, schedule type, times, end date, late care, reminder) and **Manage documents**. **Edit** leaves the care item menu and **Delete care** joins it. The form with **Advanced settings** remains for adding care. Old edit links open Care details. Amends D-CIE-017, D-CIE-027, D-CIE-041 and D-CIE-069 | Live | 2026-12-27 | #3243 |
 | D-CIE-062 | Compact Care per-slot registry | Parallel programme slices (02B–02F) register through independent slot providers (`careCompactSelectorSlotProvider`, `careCompactContextualSlotProvider`, `careCompactDockSlotProvider`, `careCompactOnAddPetSlotProvider`); `careCompactSlotsProvider` assembles them so sibling slices are not clobbered. Production mounts 02B on the selector provider and 02F contextual when the flag is on. Coverage: `test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_compact_slots_composition_test.dart` | Live | 2026-12-13 | #2996 (02F) |
 | D-CIE-063 | Compact Care actions dock (02D) | With `careFirstCompactEnabledProvider` on, `careCompactDockSlotProvider` supplies `CareActionsDock`: collapsed scope + **New care** + expand; expanded sheet with **New care**, **Record weight**, and report actions gated by `petDetailViewerContextProvider(petId).can(downloadReport)`. **New care** uses `/care/add` or `/pet/:id/care/add` with shell `returnTo`, query `careOrigin=1`, and path-bound `careOriginPendingProvider` so only that add route restores scope on save, cancel, or Back; abandoning the route clears pending without touching unrelated forms. Weight uses `launchWeightEntryFromCare` (multi-pet picker revalidates the pet after the sheet closes). Reports use `PetReportExportController` with a single in-flight guard, ticketed progress dialog, session rechecks through handoff, native share/print only when `Printing.info()` reports support (print cancel is silent; unsupported uses preview/download), and web **Open** / **Download** labels per `shouldOpenPdfInNewBrowserTab` with `petReportPreparedHandoffProvider` for explicit Open retries. Profile export keeps `DownloadReportController` and shares generation via `pet_report_generation.dart`. Coverage: `test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_actions_dock_test.dart`, `test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_origin_navigation_test.dart` | Live | 2026-12-13 | #2979 |
 | D-CIE-064 | Care dock report chooser and web handoff eligibility (02D fix) | All-scope report actions use `showPetPickerSheet`, which returns the chosen `Pet` from the modal route result so `PetReportExportController.runWithPetChooser` proceeds to section selection without a post-frame race. Web handoff disables **Open**/**Download** while `downloadReport` is denied or the session is invalid (`watchPetReportMayHandoff` in the dialog; `petReportMayHandoff` immediately before each handoff attempt). Coverage: `test: flutter_app/test/features/experience/presentation/pet_profile/controllers/pet_report_all_scope_chooser_test.dart`, `test: flutter_app/test/features/experience/presentation/pet_profile/controllers/pet_report_web_handoff_eligibility_test.dart` | Live | 2026-12-14 | #[REDACTED] |
@@ -325,16 +331,16 @@ The area at the top holds what needs doing now. For most items that's one occurr
 - The leading occurrence is the most recent open one that is Due or Overdue. Without one, it's the next occurrence coming up. This matches today's "mark latest" rule.
 - The Overdue pill is small, red and the same for every priority (D-CIE-006). Coming up is always neutral.
 - **Menus (D-CIE-017):**
-  - Needs attention keeps one primary button (**Mark as done**, or **Review** for a stack) and an outlined **Change date**.
+  - Needs attention keeps one primary button (**Mark as done**, or **Review** for a stack). **Change date** sits under the leading date, for people who manage the item.
   - The occurrence menu (in this area) has Skip, **Postpone**, **Plan another date**, Add note, Looked after by and View details.
-  - The care item menu (top right) has Edit, Pause or Resume (both through Postpone until), Archive or Restore, and Delete.
+  - The care item menu (top right) has **Plan another date**, Pause or Resume (both through Postpone until), and **Delete care** for the owner (D-CIE-071). Closed care has no menu.
 - **Verbs:** "Mark as done" replaces "Mark Completed". "Change date" stays, because it is frozen Away Care Planning copy.
 
 **Bulk scope (In delivery, CARE-ITEM-R-009 … R-010):** Split **started** occurrences (Overdue, Not recorded open, Due once time passed) from **Coming up** (including later today before time). Started rows list latest scheduled instant first; Coming up lists earliest first (D-CIE-038). When not in **Select** mode, bulk **Mark {count} as done** / **Skip {count}** sit directly under the last started row when count ≥2 and apply to every visible started row. **Select** turns on row checkboxes on started rows only; with **one** row checked, row Mark done / Skip still apply to that row only (D-BULK-002). With **two or more** started rows checked, a sticky bar offers **Mark {count} as done** / **Skip {count}** for the selection only (subset `resolve-stack`). Coming up rows are never selectable and have no inline actions (cap 3 + show more). **Plan another date** lives in the care item ⋯ menu.
 
 ### Schedule
 
-The app writes a summary from the schedule. Controls stay in Edit.
+The app writes a summary from the schedule: **Repeat**, **Schedule type** (Fixed schedule or After it's done; left out for one-time care) and **Reminder**. The care category is in Details.
 
 - **Rhythm:** "Every year · fixed schedule", "Every 30 days after it's done", "Twice a day · 08:00 and 18:00", "Once".
 - **Next date,** using the away plan's date wording (D-ACP-002). There is always a real next date (D-CSM-019): "Next: 11 Sep 2027". While an After-it's-done item is overdue: "Estimated next: 7 Jul" (display only). Planned dates show as planned: "Booster · 1 Jul".
@@ -343,14 +349,19 @@ The app writes a summary from the schedule. Controls stay in Edit.
 - **Source,** when it isn't the pet parent: "Set by your vet".
 - **End:** "Until 30 Sep" when there's an end date.
 - **The Established marker,** once earned, as a quiet line.
-- **Edit** (care item top menu) opens Edit; schedule changes stay in the Edit form's schedule section — no duplicate link in the read-only Schedule module.
+- **Edit schedule** in the header (people who manage the item, care that is not closed or finished) opens the schedule editor (D-CIE-071):
+  - Repeat, Schedule type and Reminder show first. Times, end date and late care sit behind one row. Dates themselves move with **Change date**.
+  - A reminder on its own is saved alone, so dates, status and history stay as they are.
+  - Any change to the dates shows the next two before Save. A new schedule type, or a change that closes the care, is confirmed on a second step that states every effect; going back keeps the draft.
+  - Several times of day need a Fixed schedule; the unavailable choice says why. One-time care is planned as a whole day, unless it already has a time.
+  - There is no Undo. The result is announced as **Schedule updated** or **Care closed**.
 
 **Copy fix for the schedule type.** Moving one date of a fixed schedule asks **This date only** (the default; the other dates stay) or **This and following** (the schedule moves from that date) (D-CSM-027, amending D-ACP-007).
 
 - **After it's done:** "The next date counts from the day you mark it done."
 - **Fixed schedule:** "The next date counts from the due date, even if it's done early or late."
 
-The Change date sheet previews the next two dates for the chosen scope (R-C3).
+The Change date editor shows the next two dates for the chosen scope, and the dates before the change when they differ, before anything is saved (D-CIE-070).
 
 ### Details
 
@@ -362,16 +373,25 @@ Read view order (label : value rows unless noted):
 4. **Provider** — contact or typed name when set.
 5. **Where** — `At home`, `At the vet`, or `Somewhere else` when set (`careSetting`).
 6. **Priority** — when the user overrode the family default in Advanced settings.
-7. **Notes** — when non-empty (Full access only).
+7. **Notes** — when non-empty (people who manage care items).
 8. **Health issue** — "Related to …", linked to the issue when set.
+
+**Editing (CARE-ITEM-R-034):** people who manage care that is not closed see **Edit details** and **More details**.
+
+- **Edit details** shows Name (required) and Notes as fields in the card, with the latest saved values. The other rows stay readable. Emptying Notes removes the row.
+- Save sends only the changed fields, both or neither. If someone else changed one of them, nothing is saved: the draft stays, the newer value is shown, and saving again replaces it. Other changes to the item don't block the save.
+- Cancel, Escape and Back close the editor first. A changed draft asks before it is dropped, also when leaving the page or the browser tab.
+- When access is lost, the draft and the Notes in it are dropped.
+- **More details** opens an editor for category, dosage or visit fields, provider, where, priority and health issue. It saves only what changed. A new category brings its own where and priority, and drops fields that don't apply to it. A provider from someone else's contacts shows as "Current provider (not in your contacts)" and can be kept or cleared (D-CIE-071).
+- If the care changed elsewhere, nothing is saved: the draft stays on top of the newest values, for the person to check and save again.
 
 Instructions are not yet on the wire; defer until the field exists.
 
 ### Documents (D-CIE-041)
 
 - **Documents** is its own module on the Care item view, directly above **History** (same position on mobile and in the web main column).
-- The module is omitted when the entry has no care-item attachments. While the list is loading, the module is shown and uses the documents strip progress indicator.
-- Attach and manage files in Create/Edit (**Advanced settings** · Documents); the detail view is read-only thumbnails.
+- Without attachments, people who manage the item see a compact module with **Add document**; for everyone else, and on closed care, it is omitted. While the list is loading, the module is shown and uses the documents strip progress indicator.
+- **Manage documents** in the header opens an editor to add or remove files. Each file is saved at once, so there is only **Close** (D-CIE-071). When adding care, files are attached under **Advanced settings**.
 - On **Closed** care, document content uses the same muted treatment as other modules.
 
 ### History (D-CIE-010)
@@ -389,12 +409,13 @@ Instructions are not yet on the wire; defer until the field exists.
 
 ### Access levels
 
-People tiers decide what each person sees.
+People tiers decide what each person sees. Who can log, manage, close and delete care: [Managing care items](../../people/features/people-care-team.md#managing-care-items) (PEOPLE-CARE-TEAM-R-053).
 
-| | Owner or Full access | Can log care |
+| | Manages care items | Only logs care |
 |---|---|---|
-| Mark as done, Skip, Add note | Yes | Yes |
-| Change date, Edit, Pause, Archive, Delete | Yes | No |
+| Edit, care item menu, Change date | Shown | Hidden |
+| Close care, Delete | Record owner only | Hidden |
+| Undo, change the completion date | Shown on any record | Shown on their own record |
 | Instructions, provider | Yes | Yes |
 | Notes | Yes | No |
 | Documents | Yes | Only those attached to the absence (People D7) |
@@ -665,7 +686,7 @@ Rules:
 | Scope | Holds | Example | Who sees it |
 |---|---|---|---|
 | **Instructions** (care item) | What's needed to do the care | "Give with food. The blue tablets are in the kitchen cupboard." | Everyone who can do it, including carers |
-| **Notes** (care item) | Background for the household | "Ask the vet about changing product next time." | Full access only |
+| **Notes** (care item) | Background for the household | "Ask the vet about changing product next time." | People who manage care items |
 | **Occurrence note** | What happened this time | "Ate it in cheese. Slightly sleepy after." | As the occurrence |
 | **Absence note** (per item, per absence) | Only for this trip | "For this trip, the tablets are already in labelled bags." | Everyone involved in the absence |
 
@@ -713,11 +734,12 @@ Categories choose from five shared blocks. Every block field is optional, and co
 
 - Paused items leave Actions. The away plan shows them as "Paused" (R-A9).
 - **Resume asks the date (Amends (timing), D-CSM-028):** pre-filled with the date the item would have had without the pause ("This is when it would have been"). After it's done: step from the open date by the interval until on or after today. Fixed schedule: the first series dose on or after now. Resuming never adds the dates that fell during the pause (D-CSM-005).
+- **Resuming never closes care by itself (D-CSM-037):** if the pause ends after the end date, the item stays paused. The owner sees "Decide what happens next" with **Change end date** and **Close care**; everyone else sees it is paused. Postponing past the end date warns first. Resuming on a date past the end date asks the owner to confirm, and tells anyone else to choose another date or ask the owner.
 - A paused Fixed-schedule item keeps its stack: doses older than three days still close as Not recorded and stay recordable from History.
 
-## Edit
+## Add care
 
-Create and Edit use the same form (D-CIE-027). The category sets defaults for where, priority and schedule type (taxonomy §4.3, D-CSM-020); the pet parent can change them. Changing category updates only the Advanced settings the user has not touched.
+Saved care is edited on Care details, one part at a time (D-CIE-069, D-CIE-071). The form below adds care (D-CIE-027). The category sets defaults for where, priority and schedule type (taxonomy §4.3, D-CSM-020); the pet parent can change them. Changing category updates only the Advanced settings the user has not touched.
 
 | Section | Holds |
 |---|---|
@@ -728,14 +750,11 @@ Create and Edit use the same form (D-CIE-027). The category sets defaults for wh
 - Advanced settings: header at least 48 high, the summary is its subtitle and part of its label; it opens and focuses the first error when validation fails.
 - Several times of day: After it's done is not offered (D-CSM-020).
 - Booster dates show as removable chips ("Remove booster date 1 Jul").
-- Schedule edits are applied as actions (D-CSM-032): a new next date is a Change date; a new frequency applies from today; switching schedule type asks for confirmation.
 - Category blocks appear after the category is chosen. Empty optional blocks stay collapsed, e.g. "Add dose details".
 - "Record what happened" keeps its shorter form (taxonomy §7.2).
-- Lifecycle actions live in the View's care item menu, not in Edit.
 
 - Category blocks appear after the category is chosen. Empty optional blocks stay collapsed, e.g. "Add dose details".
 - "Record what happened" keeps its shorter form (taxonomy §7.2).
-- Lifecycle actions live in the View's care item menu, not in Edit.
 
 ## Reminders (D-CIE-021)
 
@@ -832,6 +851,13 @@ New FR wording is proposed and needs the FR copy pass.
 | Given eligible pets on compact Care, when a pet is toggled from the picker or rail, then both reflect the same selection and route, and choosing All pets clears it. | CARE-ITEM-R-030 | test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_compact_pet_picker_test.dart#picker and rail share selection, URL and household reset |
 | Given compact Care pet cards and a selected pet, when a photo is available, then it takes precedence in the card and picker. A missing or failed photo uses the species fallback. | CARE-ITEM-R-030 | test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_compact_pet_picker_test.dart#Care portraits preserve photos and handle unavailable images |
 | Given eligible pets on compact Care, when assistive technology reaches the pet picker, then it is a separate button labelled with the current selection and exposes its expanded state. | CARE-ITEM-R-030 | test: flutter_app/test/features/experience/presentation/screens/pet_care/compact/care_compact_pet_picker_test.dart#picker is its own labelled button for assistive technology |
+| EDIT-1 — When Name or Notes are edited in Details then Only changed fields are saved; a conflict, failure or slow save keeps the draft | CARE-ITEM-R-034 | test: flutter_app/test/features/experience/presentation/care_item/edit/care_details_editor_test.dart |
+| EDIT-2 — When the reminder is edited then It is saved alone, without Undo, and a newer reminder is explained before it is replaced | CARE-ITEM-R-033 | test: flutter_app/test/features/experience/presentation/care_item/edit/edit_schedule_editor_test.dart |
+| EDIT-3 — When More details is saved then Only the changed fields are sent; a provider the person can't see is kept unless cleared | CARE-ITEM-R-033 | test: flutter_app/test/features/experience/presentation/care_item/edit/more_details_editor_test.dart |
+| EDIT-4 — When documents are managed then Files are added or removed at once; people who only log see files without the action, and no empty section | CARE-ITEM-R-033 | test: flutter_app/test/features/experience/presentation/care_item/edit/care_documents_editor_test.dart |
+| EDIT-5 — When an old edit link is opened then Care details open for that care | CARE-ITEM-R-033 | test: flutter_app/test/features/health_tracking/health_event_routes_test.dart |
+| DEL-1a — When the owner deletes care then It is named and confirmed first, and they return to where they came from; a refusal keeps it open | CARE-ITEM-R-032 | test: flutter_app/test/features/experience/presentation/care_item/edit/delete_care_test.dart |
+| DEL-1b — When anyone else deletes care, or the care is closed, then The server refuses and nothing changes | CARE-ITEM-R-032 | test: server/test/db/careItemAccess.integration.test.js |
 
 
 ## Still open

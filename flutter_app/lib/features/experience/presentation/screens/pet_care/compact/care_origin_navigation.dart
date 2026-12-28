@@ -42,7 +42,7 @@ void abandonCareOriginAdd(WidgetRef ref, GoRouterState routerState) {
 /// Restores Care scope when exiting an add-care route launched from the dock.
 bool finishCareOriginReturn(BuildContext context, WidgetRef ref) {
   final routerState = GoRouterState.of(context);
-  if (!isCareOriginAddRoute(routerState, entryId: null)) return false;
+  if (!isCareOriginAddRoute(routerState)) return false;
 
   final entry = ref
       .read(careOriginPendingProvider.notifier)

@@ -8,6 +8,7 @@ import 'package:pet_profile_app/l10n/app_localizations.dart';
 import 'occurrence_care_context_card.dart';
 import 'occurrence_complete_care_module.dart';
 import 'occurrence_neighbors_module.dart';
+import 'occurrence_reschedule.dart';
 import 'occurrence_schedule_section.dart';
 import 'occurrence_recorded_attribution_line.dart';
 import 'occurrence_skip_command.dart';
@@ -134,7 +135,9 @@ class _OccurrenceScreenBodyState extends ConsumerState<OccurrenceScreenBody> {
       detail: detail,
       onChanged: widget.onChanged,
       scheduleActionsBusy: _scheduleActionsBusy,
-      onChangeDate: detail.occurrence.isOpen ? widget.onReschedule : null,
+      onChangeDate: occurrenceShowsReschedule(detail)
+          ? widget.onReschedule
+          : null,
       onSkip: detail.occurrence.isOpen ? _skip : null,
       onUndo: detail.canUndoHere ? _undo : null,
       seriesFinished: _seriesFinished,

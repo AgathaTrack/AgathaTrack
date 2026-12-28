@@ -20,9 +20,17 @@ import '../widgets/weight_hub_summary_card.dart';
 
 /// Weight hub for a pet (summary, chart, routines, history).
 class WeightHubScreen extends ConsumerWidget {
-  const WeightHubScreen({super.key, required this.petId, this.settingsCard});
+  const WeightHubScreen({
+    super.key,
+    required this.petId,
+    this.canSetUpRoutine = true,
+    this.settingsCard,
+  });
 
   final String petId;
+
+  /// A weigh-in routine is a Care Item; people who only log care can't add one.
+  final bool canSetUpRoutine;
   final Widget? settingsCard;
 
   @override
@@ -97,6 +105,7 @@ class WeightHubScreen extends ConsumerWidget {
                     WeightHubRoutinesCard(
                       petId: petId,
                       overviewAsync: overviewAsync,
+                      canSetUpRoutine: canSetUpRoutine,
                     ),
                     if (settingsCard != null) ...[
                       const SizedBox(height: 8),

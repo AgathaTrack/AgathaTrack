@@ -31,8 +31,11 @@ class HealthEntryHealthIssueDropdown extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             DropdownButtonFormField<String?>(
+              isExpanded: true,
               key: const Key('health_issue_dropdown'),
-              initialValue: selectedHealthIssueId,
+              initialValue: issues.any((i) => i.id == selectedHealthIssueId)
+                  ? selectedHealthIssueId
+                  : null,
               decoration: InputDecoration(labelText: l.healthIssueOptional),
               items: [
                 DropdownMenuItem<String?>(value: null, child: Text(l.none)),

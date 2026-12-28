@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pet_profile_app/features/care_item/domain/care_item_permissions.dart';
 import 'package:pet_profile_app/features/health_tracking/domain/entities/health_entry.dart';
 import 'package:pet_profile_app/features/health_tracking/domain/entities/health_history_entry.dart';
 import 'package:pet_profile_app/features/health_tracking/data/models/health_entry_absence_context_model.dart';
@@ -396,6 +397,8 @@ void main() {
         startDate: DateTime(2025, 1, 1),
         nextDueDate: DateTime(2025, 6, 1),
         careFamily: CareFamily.medication,
+        // Without files, Documents only shows to people who can add one.
+        permissions: const CareItemPermissions(canManage: false),
       );
 
       await tester.pumpWidget(
@@ -603,7 +606,9 @@ void main() {
           home: Scaffold(
             body: CareItemDetailBody(
               petId: 'pet-1',
-              entry: entry,
+              entry: entry.copyWith(
+                permissions: const CareItemPermissions(canManage: false),
+              ),
               pet: pet,
               historyAsync: const AsyncValue.data(<HealthHistoryEntry>[]),
               entryId: 'entry-1',

@@ -7,11 +7,14 @@ import 'package:pet_profile_app/core/widgets/async_state/async_state.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 import 'package:pet_profile_app/core/experience/app_experience.dart';
 import 'package:pet_profile_app/core/router/experience_shell_scaffold.dart';
+import 'package:pet_profile_app/core/router/unsaved_draft.dart';
 import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
 import 'package:pet_profile_app/features/health_tracking/health_tracking.dart';
 import 'package:pet_profile_app/features/pet_care/pet_care.dart';
 import 'package:pet_profile_app/features/care_item/care_item.dart';
 import '../care_item_history.dart';
+import '../edit/delete_care.dart';
+import '../edit/edit_schedule_editor.dart';
 import 'care_item_detail_body_host.dart';
 import 'care_item_menu.dart';
 
@@ -90,8 +93,11 @@ class CareItemDetailScreen extends ConsumerWidget {
               pet: pet,
               experience: experience,
             );
+            final canManage = entry.permissions.canManage;
             final canCloseCare =
-                !isClosed && viewerRole == PetViewerRole.guardian;
+                !isClosed &&
+                entry.permissions.canClose &&
+                viewerRole == PetViewerRole.guardian;
             final startedOpenCount = entry.schedule != null
                 ? partitionOpenOccurrences(entry.schedule!).started.length
                 : 0;
@@ -109,7 +115,11 @@ class CareItemDetailScreen extends ConsumerWidget {
               orElse: () => false,
             );
 
-            void onEdit() => context.push(healthEntryEditRoute(entry, petId));
+            // One editor or draft at a time: an open one is closed first.
+            Future<void> afterDraft(Future<void> Function() action) async {
+              final free = await ref.read(unsavedDraftProvider).leave(context);
+              if (free && context.mounted) await action();
+            }
 
             void onSeeHistory() => showPetEventHistory(
               context,
@@ -147,6 +157,7 @@ class CareItemDetailScreen extends ConsumerWidget {
                 entryId: entryId,
                 isFixedSchedule: fixed,
                 asOf: asOf,
+                endDate: entry.repeatEndDate,
               );
               if (ok == true) {
                 PetEventOccurrenceActions.invalidateOccurrenceData(
@@ -167,13 +178,10 @@ class CareItemDetailScreen extends ConsumerWidget {
                       .firstOrNull ??
                   entry;
               if (!context.mounted) return;
-              final suggested =
-                  freshEntry.schedule?.resumeDefaultDate ??
-                  freshEntry.schedule?.asOf.date ??
-                  calendarDateOnly(DateTime.now());
               final asOf =
                   freshEntry.schedule?.asOf.date ??
                   calendarDateOnly(DateTime.now());
+              final suggested = _resumeSuggestion(freshEntry, asOf);
               final ok = await showResumeDateSheet(
                 context,
                 ref,
@@ -218,21 +226,18 @@ class CareItemDetailScreen extends ConsumerWidget {
 
             return routeShell(
               actions: [
-                if (!isClosed)
-                  IconButton(
-                    key: const Key('care_item_edit_app_bar'),
-                    tooltip: l.edit,
-                    icon: const Icon(Icons.edit_outlined),
-                    onPressed: onEdit,
+                if (canManage && !isClosed)
+                  CareItemMenu(
+                    entry: entry,
+                    isClosed: isClosed,
+                    onPause: () => afterDraft(onPause),
+                    onResume: () => afterDraft(onResume),
+                    onPlanAnotherDate: () => afterDraft(onPlanAnotherDate),
+                    onDelete: entry.permissions.canDelete
+                        ? () =>
+                              afterDraft(() => deleteCare(context, ref, entry))
+                        : null,
                   ),
-                CareItemMenu(
-                  entry: entry,
-                  isClosed: isClosed,
-                  onEdit: onEdit,
-                  onPause: onPause,
-                  onResume: onResume,
-                  onPlanAnotherDate: onPlanAnotherDate,
-                ),
               ],
               child: CareItemDetailBodyHost(
                 key: ValueKey(
@@ -247,7 +252,18 @@ class CareItemDetailScreen extends ConsumerWidget {
                 isEstablished: isEstablished,
                 onSeeHistory: onSeeHistory,
                 careClosedReason: careClosedReason,
-                onCloseCare: canCloseCare ? onCloseCare : null,
+                onCloseCare: canCloseCare
+                    ? () => afterDraft(onCloseCare)
+                    : null,
+                onChangeEndDate: canManage && !isClosed
+                    ? () => editCareSchedule(
+                        context,
+                        ref,
+                        entry: entry,
+                        petName: pet.name,
+                        showMore: true,
+                      )
+                    : null,
               ),
             );
           },
@@ -255,4 +271,15 @@ class CareItemDetailScreen extends ConsumerWidget {
       },
     );
   }
+}
+
+/// The server's usual next date, or the last day of the care when that date
+/// falls after it: resuming there keeps the care open.
+DateTime _resumeSuggestion(HealthEntry entry, DateTime today) {
+  final suggested = entry.schedule?.resumeDefaultDate ?? today;
+  final end = entry.repeatEndDate;
+  if (end == null || !suggested.isAfter(end) || end.isBefore(today)) {
+    return suggested;
+  }
+  return end;
 }

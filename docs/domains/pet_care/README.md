@@ -3,7 +3,7 @@ title: Pet Care domain
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-04
+last_updated: 2026-12-27
 tags: [domain, pet_care, experience]
 ---
 
@@ -45,6 +45,7 @@ Part of the AgathaTrack domain-first documentation tree. Cross-cutting architect
 
 | Topic | Document |
 |-------|----------|
+| Care Detail editing (#3243) | [spec](changes/archive/care-detail-editing-spec-2026-12-27.md) → [care-item-evolution.md](features/care-item-evolution.md), [care-schedule-management.md](features/care-schedule-management.md) |
 | Away Care Planning (ACP) | [away-care-planning-delivery-plan.md](changes/away-care-planning-delivery-plan.md) · [decisions](changes/away-care-planning-decisions.md) |
 | Retired away decision pointer | [away-planning-decisions.md](changes/away-planning-decisions.md) → canonical care-context and carer model |
 | Care Item model snapshot (2026-09-13) | [archive/care-item-model-delivery-plan-2026-09-13.md](changes/archive/care-item-model-delivery-plan-2026-09-13.md) |

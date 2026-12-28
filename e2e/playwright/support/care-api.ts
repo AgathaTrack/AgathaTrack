@@ -122,6 +122,7 @@ export async function createCareItem(
     remindDaysBefore?: number;
     lateCompletionChoice?: 'keep' | 'skip_next' | 'shift_following' | null;
     startDate?: string;
+    notes?: string;
   },
 ): Promise<CareItem> {
   const body: Record<string, unknown> = {
@@ -146,6 +147,7 @@ export async function createCareItem(
     body.late_completion_choice = options.lateCompletionChoice;
   }
   if (options.startDate) body.start_date = options.startDate;
+  if (options.notes) body.notes = options.notes;
   const res = expectOk('createCareItem', await send(baseURL, token, 'POST', '', body));
   return res.body as unknown as CareItem;
 }

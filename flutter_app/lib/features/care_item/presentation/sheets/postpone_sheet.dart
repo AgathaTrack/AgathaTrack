@@ -7,6 +7,7 @@ import '../../../../core/utils/calendar_date_picker.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../application/care_command_outcome.dart';
 import '../../application/care_item_providers.dart';
+import 'care_sheet_notice.dart';
 
 /// Postpone until / pause without an end date (D-CSM-028, UIR-12).
 Future<bool?> showPostponeSheet(
@@ -16,6 +17,7 @@ Future<bool?> showPostponeSheet(
   required bool isFixedSchedule,
   required DateTime asOf,
   DateTime? initialUntil,
+  DateTime? endDate,
 }) {
   return showModalBottomSheet<bool>(
     context: context,
@@ -25,6 +27,7 @@ Future<bool?> showPostponeSheet(
       isFixedSchedule: isFixedSchedule,
       asOf: asOf,
       initialUntil: initialUntil,
+      endDate: endDate,
     ),
   );
 }
@@ -36,12 +39,16 @@ class PostponeSheet extends ConsumerStatefulWidget {
     required this.isFixedSchedule,
     required this.asOf,
     this.initialUntil,
+    this.endDate,
   });
 
   final String entryId;
   final bool isFixedSchedule;
   final DateTime asOf;
   final DateTime? initialUntil;
+
+  /// Last day of the care, when it has one.
+  final DateTime? endDate;
 
   @override
   ConsumerState<PostponeSheet> createState() => _PostponeSheetState();
@@ -66,6 +73,16 @@ class _PostponeSheetState extends ConsumerState<PostponeSheet> {
     return widget.isFixedSchedule
         ? l.carePostponeUntilFixedConsequence(date)
         : l.carePostponeUntilAfterDoneConsequence(date);
+  }
+
+  /// Postponing past the end date is allowed, but never a surprise.
+  String? _afterEndWarning(AppLocalizations l) {
+    final end = widget.endDate;
+    if (_noEndDate || end == null || !_until.isAfter(end)) return null;
+    final date = DateFormat.yMMMd().format(end);
+    return widget.isFixedSchedule
+        ? l.carePostponeAfterEndPaused(date)
+        : l.carePostponeAfterEnd(date);
   }
 
   Future<void> _submit() async {
@@ -96,6 +113,7 @@ class _PostponeSheetState extends ConsumerState<PostponeSheet> {
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     final theme = Theme.of(context);
     final today = calendarDateOnly(widget.asOf);
+    final warning = _afterEndWarning(l);
     final confirmLabel = _noEndDate
         ? l.carePostponeConfirmPause
         : l.carePostponeConfirmUntil;
@@ -147,6 +165,13 @@ class _PostponeSheetState extends ConsumerState<PostponeSheet> {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
+            if (warning != null) ...[
+              const SizedBox(height: 8),
+              CareSheetNotice(
+                key: const Key('postpone_after_end_warning'),
+                text: warning,
+              ),
+            ],
             const SizedBox(height: 16),
             FilledButton(
               key: const Key('postpone_confirm'),

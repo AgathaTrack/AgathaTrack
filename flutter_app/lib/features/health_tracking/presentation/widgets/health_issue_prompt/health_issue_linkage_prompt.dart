@@ -38,8 +38,9 @@ Future<VetHealthIssuePromptChoice?> showUnplannedVetHealthIssuePrompt(
 
 /// Sheet after planned vet visit completion (§10.2).
 Future<VetHealthIssuePromptChoice?> showPlannedVetCompletionHealthIssuePrompt(
-  BuildContext context,
-) {
+  BuildContext context, {
+  bool offerNextVisit = true,
+}) {
   final l = AppLocalizations.of(context)!;
   return showModalBottomSheet<VetHealthIssuePromptChoice>(
     context: context,
@@ -59,10 +60,12 @@ Future<VetHealthIssuePromptChoice?> showPlannedVetCompletionHealthIssuePrompt(
         label: l.vetHealthIssuePromptNo,
         choice: VetHealthIssuePromptChoice.dismiss,
       ),
-      extraAction: _PromptAction(
-        label: l.vetHealthIssuePlanNextVisit,
-        choice: VetHealthIssuePromptChoice.planNextVisit,
-      ),
+      extraAction: offerNextVisit
+          ? _PromptAction(
+              label: l.vetHealthIssuePlanNextVisit,
+              choice: VetHealthIssuePromptChoice.planNextVisit,
+            )
+          : null,
     ),
   );
 }

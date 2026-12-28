@@ -28,6 +28,7 @@ import 'auth_change_notifier.dart';
 import 'post_login_resolve.dart';
 import 'router_initial_location.dart';
 import 'shell_return_navigation.dart';
+import 'unsaved_draft.dart';
 import 'vet_routes.dart';
 
 bool get _designReviewEnabled {
@@ -285,15 +286,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/pet/:petId/events/:entryId/edit',
         name: 'editPetEvent',
-        builder: (context, state) {
-          final petId = state.pathParameters['petId']!;
-          final entryId = state.pathParameters['entryId']!;
-          return HealthEntryFormScreen(
-            entryId: entryId,
-            petId: petId,
-            allowedTypes: kAllPetEventTypes,
-          );
-        },
+        redirect: (context, state) => redirectLegacyPetEventEditPath(state),
       ),
       GoRoute(
         path: '/pet/:petId/events/:entryId/occurrences/:occurrenceId',
@@ -303,6 +296,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/pet/:petId/events/:entryId',
         name: 'petEventView',
+        onExit: confirmLeaveDraftOnExit,
         builder: (context, state) {
           final petId = state.pathParameters['petId']!;
           final entryId = state.pathParameters['entryId']!;
@@ -322,9 +316,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         name: 'petWeightTracking',
         builder: (context, state) {
           final petId = state.pathParameters['petId']!;
-          return WeightHubScreen(
-            petId: petId,
-            settingsCard: WeightHubSettingsCard(petId: petId),
+          return Consumer(
+            builder: (context, ref, _) => WeightHubScreen(
+              petId: petId,
+              canSetUpRoutine: ref.watch(canManageCareItemsProvider(petId)),
+              settingsCard: WeightHubSettingsCard(petId: petId),
+            ),
           );
         },
       ),
@@ -394,10 +391,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/health/edit/:id',
         name: 'editHealthEntry',
-        builder: (context, state) {
-          final entryId = state.pathParameters['id']!;
-          return HealthEntryFormScreen(entryId: entryId);
-        },
+        builder: (context, state) =>
+            LegacyCareEditRedirectScreen(entryId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/pending-actions',
