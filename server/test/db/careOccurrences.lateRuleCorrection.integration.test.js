@@ -155,6 +155,21 @@ describe('completion date correction and the saved late-completion rule', () => 
     await consistent(item.id);
   });
 
+  it('leaves the schedule alone after the repeat was changed', async () => {
+    const item = await weekly('skip_next');
+    await done(item, '2027-01-12', '2027-01-12T09:00');
+    const { version } = (await api.at('2027-01-12T09:01').get(item.id)).body;
+    const saved = await api.at('2027-01-12T09:01').settings(item.id, { version, fields: { frequency: 'monthly' } });
+    expect(saved.statusCode).toBe(200);
+    const before = (await slots(item.id)).slice(1);
+
+    const body = await correct(item, '2027-01-07', '2027-01-12T09:05');
+    expect(body.next_unchanged).toBe(true);
+    expect((await slots(item.id)).slice(1)).toEqual(before);
+    expect(before).toContain('2027-01-13:skipped');
+    await consistent(item.id);
+  });
+
   it("After it's done: a planned waiting date follows the saved rule", async () => {
     const created = await api.at('2027-01-06T08:00').create({
       name: 'Flea', care_family: 'parasite_prevention', frequency: 'monthly',

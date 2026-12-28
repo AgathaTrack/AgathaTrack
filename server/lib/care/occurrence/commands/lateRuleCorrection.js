@@ -16,8 +16,10 @@ import {
   pickWaitingOccurrence,
 } from '../../schedule/lateCompletion.js';
 import {
+  SCHEDULE_EVENT_CADENCE_ADJUSTED,
   SCHEDULE_EVENT_COMPLETED,
   SCHEDULE_EVENT_COMPLETION_DATE_CHANGED,
+  SCHEDULE_EVENT_SCHEDULE_CHANGED,
   UNDOABLE_EVENT_TYPES,
 } from '../../schedule/scheduleEventLedger.js';
 import { scheduleTimesFromEntry } from '../../schedule/scheduleTimes.js';
@@ -32,16 +34,19 @@ import { syncOpenOccurrences } from '../syncOpenOccurrences.js';
 import { applyNextChoice, lateRuleRecord } from './nextChoice.js';
 import { dropGeneratedAfter, samePlacement } from './seriesPlacement.js';
 
+/** Schedule edits cannot be undone, but they replace the dates the rule acted on. */
+const SCHEDULE_EDITS = [SCHEDULE_EVENT_SCHEDULE_CHANGED, SCHEDULE_EVENT_CADENCE_ADJUSTED];
+
 const at = (row) => instantMinutes(row.scheduled_date, row.scheduled_time);
 
 /** The rule record of this completion, and whether it is the item's last action. */
 async function lateRuleOf(db, entryId, occurrenceId) {
   const { rows } = await db.query(
     `SELECT event_type, health_occurrence_id, payload FROM care_schedule_events
-     WHERE health_entry_id = $1 AND event_type = ANY($2::text[])
-       AND undone_at IS NULL AND payload IS NOT NULL
+     WHERE health_entry_id = $1 AND undone_at IS NULL
+       AND ((event_type = ANY($2::text[]) AND payload IS NOT NULL) OR event_type = ANY($3::text[]))
      ORDER BY occurred_at DESC, created_at DESC`,
-    [entryId, UNDOABLE_EVENT_TYPES],
+    [entryId, UNDOABLE_EVENT_TYPES, SCHEDULE_EDITS],
   );
   const event = rows.find((e) => e.health_occurrence_id === occurrenceId
     && [SCHEDULE_EVENT_COMPLETED, SCHEDULE_EVENT_COMPLETION_DATE_CHANGED].includes(e.event_type));

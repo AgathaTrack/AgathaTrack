@@ -101,6 +101,33 @@ describe('the preview', () => {
     expect(await invariantViolations(pool, item.id)).toEqual([]);
   });
 
+  it.each([
+    ['later', '2027-01-21', estimated('2027-01-28')],
+    ['earlier', '2027-01-18', estimated('2027-01-25')],
+  ])("after it's done: starts at the date that moves when others come first (%s)", async (_, to, second) => {
+    const item = await created({ recurrence_anchor: 'from_completion' });
+    const api = as(owner).at(BEFORE);
+    for (const date of ['2027-01-13', '2027-01-20']) {
+      expect((await api.plan(item.id, { scheduled_date: date })).statusCode).toBeLessThan(300);
+    }
+    const now = (await api.get(item.id)).body;
+    expect(dates(now)).toEqual(['2027-01-06', '2027-01-13', '2027-01-20']);
+    const { preview } = await moved(now, { scheduled_date: to }, { occurrence: now.open_occurrences[2].id });
+    expect(preview.previous_dates).toEqual([day('2027-01-20'), estimated('2027-01-27')]);
+    expect(preview.dates).toEqual([day(to), second]);
+  });
+
+  it('fixed schedule: starts at an extra date that moves, then gives the next regular one', async () => {
+    const item = await created();
+    const api = as(owner).at(BEFORE);
+    await api.plan(item.id, { scheduled_date: '2027-01-22' });
+    const now = (await api.get(item.id)).body;
+    const extra = now.open_occurrences.find((o) => o.scheduled_date === '2027-01-22').id;
+    const { preview } = await moved(now, { scheduled_date: '2027-01-23' }, { occurrence: extra });
+    expect(preview.previous_dates).toEqual([day('2027-01-22'), day('2027-01-27')]);
+    expect(preview.dates).toEqual([day('2027-01-23'), day('2027-01-27')]);
+  });
+
   it("after it's done: the second date is an estimate from the first", async () => {
     const item = await created({ care_family: 'parasite_prevention', frequency: 'monthly', next_due_date: '2027-01-31' });
     const res = await mover(item).preview({ scheduled_date: '2027-01-30', scope: 'this' });

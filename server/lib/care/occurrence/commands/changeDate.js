@@ -77,6 +77,9 @@ export async function changeDateCommand(ctx, {
     }
   }
 
+  // A preview starts at the date that moves, or where it lands when that is earlier.
+  const previewFrom = newDate < row.scheduled_date ? newDate : row.scheduled_date;
+
   if (following) {
     const futureSlots = openRows.filter((o) => o.origin === 'schedule'
       && (o.scheduled_date > row.scheduled_date
@@ -98,7 +101,7 @@ export async function changeDateCommand(ctx, {
         reasonNote,
         extra: { scope },
       },
-      result: { occurrence: null, warnings, scope },
+      result: { occurrence: null, warnings, scope, previewFrom },
     };
   }
 
@@ -122,7 +125,7 @@ export async function changeDateCommand(ctx, {
       reasonNote,
       extra: { scope: CHANGE_SCOPE_THIS },
     },
-    result: { occurrence: moved, warnings, scope: CHANGE_SCOPE_THIS },
+    result: { occurrence: moved, warnings, scope: CHANGE_SCOPE_THIS, previewFrom },
   };
 }
 

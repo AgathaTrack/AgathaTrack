@@ -128,7 +128,10 @@ export async function executeCareCommand({
   const openRows = await listOpenRows(db, fresh.id);
   const version = careItemVersion(fresh, openRows);
   if (expectedVersion != null) assertCurrentVersion(expectedVersion, version);
-  const previousDates = preview ? await projectNextDates(db, fresh, asOf, preview) : null;
+  const previousDates = preview ? await projectNextDates(db, fresh, asOf, {
+    ...preview,
+    fromIso: openRows.find((row) => row.id === preview.occurrenceId)?.scheduled_date ?? null,
+  }) : null;
   const { event, result = {}, closesCare = false } = await fn({
     db, entry: fresh, initialDates, asOf, userId, trace, openRows,
   });
@@ -144,7 +147,7 @@ export async function executeCareCommand({
     const impact = await closureImpact({
       db, before: fresh, after: synced.entry, userId, version, request: closure,
     });
-    const dates = await projectNextDates(db, synced.entry, asOf);
+    const dates = await projectNextDates(db, synced.entry, asOf, { fromIso: result.previewFrom });
     return {
       version,
       previousDates,
@@ -159,7 +162,9 @@ export async function executeCareCommand({
     db, before: fresh, after: synced.entry, event, closesCare, userId, version, request: closure,
   });
   if (expectedPreview !== null && expectedPreview !== previewToken({
-    dates: await projectNextDates(db, synced.entry, asOf), warnings: result.warnings, closesCare: closedByChange,
+    dates: await projectNextDates(db, synced.entry, asOf, { fromIso: result.previewFrom }),
+    warnings: result.warnings,
+    closesCare: closedByChange,
   })) {
     throw new CareCommandError(
       409,

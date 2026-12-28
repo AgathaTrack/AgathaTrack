@@ -15,10 +15,10 @@ const SHOWN_DATES = 2;
 /** Dates a person already closed or moved are passed over; this bounds the search. */
 const MAX_SERIES_STEPS = 60;
 
-async function laterFixedSlots(db, entry, asOf) {
+async function laterFixedSlots(db, entry, asOf, fromIso) {
   const anchor = scheduleAnchorIso(entry);
   if (!anchor) return [];
-  const floor = [anchor, asOf.todayIso, dateToIsoDate(entry.series_resumed_on)].filter(Boolean).sort().pop();
+  const floor = [anchor, asOf.todayIso, fromIso, dateToIsoDate(entry.series_resumed_on)].filter(Boolean).sort().pop();
   const endIso = dateToIsoDate(entry.repeat_end_date);
   const existing = await existingSeriesSlotKeys(db, entry.id, floor);
   const times = scheduleTimesFromEntry(entry);
@@ -53,16 +53,18 @@ function groupByDate(slots) {
  * @param {import('pg').PoolClient} db
  * @param {object} entry item after its sync
  * @param {{ todayIso: string }} asOf
- * @param {{ occurrenceId?: string|null }} [options] a date to include even when it is overdue
+ * @param {{ occurrenceId?: string|null, fromIso?: string|null }} [options] `occurrenceId`: a date to
+ *   include even when it is overdue; `fromIso`: leave out the dates before this one
  * @returns {Promise<{ date: string, times: string[], estimated: boolean }[]>}
  */
-export async function projectNextDates(db, entry, asOf, { occurrenceId = null } = {}) {
+export async function projectNextDates(db, entry, asOf, { occurrenceId = null, fromIso = null } = {}) {
   if (isItemClosed(entry) || entry.status === 'paused') return [];
   const open = await listOpenRows(db, entry.id);
+  const firstIso = fromIso > asOf.todayIso ? fromIso : asOf.todayIso;
   const slots = open
-    .filter((row) => row.scheduled_date >= asOf.todayIso || row.id === occurrenceId)
+    .filter((row) => row.scheduled_date >= firstIso || row.id === occurrenceId)
     .map((row) => ({ date: row.scheduled_date, time: row.scheduled_time }));
-  if (isFixedSchedule(entry)) slots.push(...await laterFixedSlots(db, entry, asOf));
+  if (isFixedSchedule(entry)) slots.push(...await laterFixedSlots(db, entry, asOf, fromIso));
   const dates = groupByDate(slots);
 
   // After it's done: the date after the last open one depends on when that one is done.
