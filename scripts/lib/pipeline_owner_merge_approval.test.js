@@ -46,7 +46,8 @@ const UNREADABLE = { authoritativeMode: null, authoritativeModeReadable: false, 
 
 test('only an untouched owner comment naming this PR is an approval', () => {
   assert.equal(approved(approval()), true);
-  assert.equal(approved(approval({ body: `  approve merge of #${PR}.\n` })), true);
+  assert.equal(approved(approval({ body: `  approve merge of #${PR}\n` })), true);
+  assert.equal(approved(approval({ body: `Approve merge of #${PR}.` })), false, 'extra punctuation');
   assert.equal(approved(approval({ user: { login: 'pawpet-claude' } })), false, 'agent login');
   assert.equal(approved(approval({ performed_via_github_app: { slug: 'claude' } })), false, 'app for the owner');
   assert.equal(approved(approval({ updated_at: '2026-12-28T11:00:00Z' })), false, 'edited');
@@ -76,19 +77,14 @@ test('approval never overrides holds, Stage, a pending launch or an unreadable i
     assert.equal(evaluate({ ...mode, stage: 'In Main' }).reason, 'in-main-without-remediation');
     assert.equal(evaluate({ ...mode, role: 'ship-orchestrator' }).reason, 'orchestrator-forbidden');
     assert.equal(evaluate({ ...mode, issueReadable: false }).allowed, false);
-    const pending = evaluate({
-      ...mode,
-      comments: [
-        {
-          id: 1,
-          user: { login: 'pawpet-engine' },
-          created_at: AT,
-          updated_at: AT,
-          body: buildLaunchPending({ agent: 'cursor-a', purpose: 'babysit' }),
-        },
-      ],
-    });
-    assert.equal(pending.exitCode, EXIT.launch_pending);
+    for (const purpose of ['delivery', 'babysit', 'closeout']) {
+      for (const labels of [[], ['light-plan']]) {
+        const body = buildLaunchPending({ agent: 'cursor-a', purpose });
+        const comments = [{ id: 1, user: { login: 'pawpet-engine' }, created_at: AT, updated_at: AT, body }];
+        const pending = evaluate({ ...mode, labels, comments });
+        assert.equal(pending.exitCode, EXIT.launch_pending, `${purpose} ${labels}`);
+      }
+    }
   }
 });
 

@@ -302,13 +302,15 @@ function evaluateDeliveryEligibility(input) {
       ? ['babysit', 'closeout']
       : [DEFAULT_LAUNCH_PURPOSE, 'babysit', 'closeout', 'resume'].filter(Boolean);
 
+  // Approval skips the launch-evidence check, so it must wait for a pending launch of any purpose.
   const pendingPurposes =
-    role === 'babysit-worker' ? ['babysit', 'closeout'] : [DEFAULT_LAUNCH_PURPOSE, 'closeout'].filter(Boolean);
+    role === 'babysit-worker' && !ownerApprovedMerge ? ['babysit', 'closeout'] : [DEFAULT_LAUNCH_PURPOSE, 'closeout'].filter(Boolean);
+  if (ownerApprovedMerge) pendingPurposes.push('babysit');
   const needsWorkerEvidence =
     requiresWorkerEvidence(operation, role) &&
     !programmePhaseIntegrationMerge(input) &&
     !(handDrivenProgrammeDelivery(input) && ['implement', 'maintain-pr', 'merge'].includes(operation));
-  if (needsWorkerEvidence && ['implement', 'maintain-pr', 'merge'].includes(operation)) {
+  if (ownerApprovedMerge || (needsWorkerEvidence && ['implement', 'maintain-pr', 'merge'].includes(operation))) {
     const pending = findPendingWorkerLaunch({
       comments: input.comments,
       engineLogins: input.engineLogins,

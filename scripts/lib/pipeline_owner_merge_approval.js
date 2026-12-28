@@ -6,7 +6,7 @@
  * The owner posts a comment on the PR whose whole text is `Approve merge of #<that PR>`. It replaces
  * engine launch evidence for `merge` only. Stage, holds and pending launches still apply.
  */
-const APPROVAL_COMMENT = /^approve merge of #([1-9]\d*)[.!]?$/i;
+const APPROVAL_COMMENT = /^approve merge of #([1-9]\d*)$/i;
 
 /**
  * Written by the owner in person: not through a GitHub App acting for them, and never edited (anyone
