@@ -10133,9 +10133,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get careEditSchedule => 'Edit schedule';
 
   @override
-  String get careEditScheduleMore => 'Change repeat, times or end date';
-
-  @override
   String get careScheduleUpdated => 'Schedule updated';
 
   @override

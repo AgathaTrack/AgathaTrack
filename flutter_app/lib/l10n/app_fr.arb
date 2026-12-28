@@ -3837,7 +3837,6 @@
   "careMoreDetails": "Plus de détails",
   "careDetailsSaved": "Détails enregistrés",
   "careEditSchedule": "Modifier le calendrier",
-  "careEditScheduleMore": "Modifier la répétition, les heures ou la date de fin",
   "careScheduleUpdated": "Calendrier mis à jour",
   "careScheduleType": "Type de calendrier",
   "careEditLoadFailed": "Impossible de charger les derniers détails. Réessayez.",

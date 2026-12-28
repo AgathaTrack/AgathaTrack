@@ -10299,10 +10299,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get careEditSchedule => 'Modifier le calendrier';
 
   @override
-  String get careEditScheduleMore =>
-      'Modifier la répétition, les heures ou la date de fin';
-
-  @override
   String get careScheduleUpdated => 'Calendrier mis à jour';
 
   @override

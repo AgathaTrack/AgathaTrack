@@ -17426,12 +17426,6 @@ abstract class AppLocalizations {
   /// **'Edit schedule'**
   String get careEditSchedule;
 
-  /// No description provided for @careEditScheduleMore.
-  ///
-  /// In en, this message translates to:
-  /// **'Change repeat, times or end date'**
-  String get careEditScheduleMore;
-
   /// No description provided for @careScheduleUpdated.
   ///
   /// In en, this message translates to:

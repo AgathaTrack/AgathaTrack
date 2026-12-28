@@ -4143,7 +4143,6 @@
   "careMoreDetails": "More details",
   "careDetailsSaved": "Details saved",
   "careEditSchedule": "Edit schedule",
-  "careEditScheduleMore": "Change repeat, times or end date",
   "careScheduleUpdated": "Schedule updated",
   "careScheduleType": "Schedule type",
   "careEditLoadFailed": "Couldn't load the latest details. Try again.",
