@@ -38,7 +38,6 @@ Part of the AgathaTrack domain-first documentation tree. Cross-cutting architect
 | Away planning (AW) | [away-planning-delivery-plan.md](changes/away-planning-delivery-plan.md) | AW-EMERGENCY–AW-10 |
 | Away planning — People amendments | [people-care-team.md](/docs/domains/people/features/people-care-team.md) § Away Planning integration | Per-pet away plans shipped — co-parent visibility in [care-context.md](features/care-context.md) |
 | Care Intelligence Phase D | [phase-d-review-relevance-plan.md](changes/phase-d-review-relevance-plan.md) | Research and delivery |
-| Care Detail editing | [care-detail-editing-spec.md](changes/care-detail-editing-spec.md) | Inline Details, Edit schedule, Change date, access and closure rules (#3243) |
 | Classification taxonomy | [care-classification-taxonomy-spec.md](changes/care-classification-taxonomy-spec.md) | Spec → fold when delivered |
 | All care by care item | [all-care-by-item-delivery-plan.md](changes/all-care-by-item-delivery-plan.md) | Execute-plan `all-care-by-item-c455` |
 
@@ -46,6 +45,7 @@ Part of the AgathaTrack domain-first documentation tree. Cross-cutting architect
 
 | Topic | Document |
 |-------|----------|
+| Care Detail editing (#3243) | [spec](changes/archive/care-detail-editing-spec-2026-12-27.md) → [care-item-evolution.md](features/care-item-evolution.md), [care-schedule-management.md](features/care-schedule-management.md) |
 | Away Care Planning (ACP) | [away-care-planning-delivery-plan.md](changes/away-care-planning-delivery-plan.md) · [decisions](changes/away-care-planning-decisions.md) |
 | Retired away decision pointer | [away-planning-decisions.md](changes/away-planning-decisions.md) → canonical care-context and carer model |
 | Care Item model snapshot (2026-09-13) | [archive/care-item-model-delivery-plan-2026-09-13.md](changes/archive/care-item-model-delivery-plan-2026-09-13.md) |

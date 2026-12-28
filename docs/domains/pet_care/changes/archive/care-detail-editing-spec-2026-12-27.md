@@ -2,8 +2,7 @@
 title: Care Detail editing — functional spec
 owner: Product / Documentation
 audience: both
-status: in-delivery
-status_since: 2026-12-27
+status: archived
 plan: "issue #3243 (light-plan)"
 folds_into: docs/domains/pet_care/features/care-item-evolution.md
 last_updated: 2026-12-27
@@ -11,9 +10,9 @@ last_updated: 2026-12-27
 
 # Care Detail editing · Functional specification
 
-Requirement and decision IDs live in the canonical docs: [Care Item](../features/care-item-evolution.md) (CARE-ITEM-R-030, R-032 and R-033), [Care Schedule Management](../features/care-schedule-management.md) (CARE-SCHEDULE-MANAGEMENT-R-014 to R-016) and [People & Care Team](../../people/features/people-care-team.md) (PEOPLE-CARE-TEAM-R-053). This file holds the full behavior, slices and acceptance checklist until they are delivered and folded.
+Requirement and decision IDs live in the canonical docs: [Care Item](../../features/care-item-evolution.md) (CARE-ITEM-R-032 to R-034), [Care Schedule Management](../../features/care-schedule-management.md) (CARE-SCHEDULE-MANAGEMENT-R-014 to R-016 and R-018) and [People & Care Team](../../../people/features/people-care-team.md) (PEOPLE-CARE-TEAM-R-053). Delivered and folded into those docs, which are the current spec. This file is kept for its slices and acceptance checklist.
 
-**Status** · D3, D6, D7 and D8 approved on 2026-12-27. In delivery under [#3243](https://github.com/AgathaTrack/AgathaTrack/issues/3243); each requirement's status is in its canonical doc  
+**Status** · D3, D6, D7 and D8 approved on 2026-12-27. Delivered under [#3243](https://github.com/AgathaTrack/AgathaTrack/issues/3243); each requirement's status is in its canonical doc  
 **Scope** · Existing Care Items in authenticated Pet Care, across compact and wide layouts  
 **Design input** · AgathaTrack-Care-Detail-Editing-Spec.pdf, frames A–E and desktop dialog  
 **Reading guide** · **Requirement** means an acceptance condition for this proposal. **Recommendation** means a product or delivery choice for review. **Preference** means a visual choice that can change within the design system. The review findings describe the current baseline. Target requirements depend on the release gates in §8. The server preview (D3), access and Delete policy (D6), immediate closure policy (D7) and versioned save cutover (D8) are approved.

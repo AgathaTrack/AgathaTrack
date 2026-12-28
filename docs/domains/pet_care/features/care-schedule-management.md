@@ -61,11 +61,11 @@ User-facing words: `docs/design/terminology.md` and care-item spec — **occurre
 | CARE-SCHEDULE-MANAGEMENT-R-011 | Server supplies `as_of` and per-occurrence status; Flutter uses `HealthEntry.schedule` / `CareItemSchedule` for agenda grouping in production (not device `nextDueDate` alone) | Live |
 | CARE-SCHEDULE-MANAGEMENT-R-012 | Agenda placement: Today (Overdue first), Due soon (7d), Upcoming — server-backed grouping (D-CIE-025; timing rules here) | Live |
 | CARE-SCHEDULE-MANAGEMENT-R-013 | List and detail reads include `completions_today[]`: every completed occurrence whose `completed_on` equals `as_of.date` in the pet's home timezone (earliest slot first); additive wire field for multi-line Today cards on All care | In delivery |
-| CARE-SCHEDULE-MANAGEMENT-R-014 | **Immediate closure:** no edit, date move, postpone or resume closes care without the record owner's explicit confirmation, and an automatic resume never closes care (D-CSM-037, [spec](../changes/care-detail-editing-spec.md) D7) | Live |
-| CARE-SCHEDULE-MANAGEMENT-R-015 | **Versioned saves:** partial saves for Name, Notes and reminders check only the fields they change; full saves need a current version (D-CSM-038, spec D8) | Live |
-| CARE-SCHEDULE-MANAGEMENT-R-016 | **Preview and Undo:** a read-only server preview gives the dates, warnings and closure effect of a change before it is saved, and undoing a series move restores the original series (D-CSM-039, D-CSM-040, [spec](../changes/care-detail-editing-spec.md) D3, FR-05). | Live |
+| CARE-SCHEDULE-MANAGEMENT-R-014 | **Immediate closure:** no edit, date move, postpone or resume closes care without the record owner's explicit confirmation, and an automatic resume never closes care (D-CSM-037) | Live |
+| CARE-SCHEDULE-MANAGEMENT-R-015 | **Versioned saves:** partial saves for Name, Notes and reminders check only the fields they change; full saves need a current version (D-CSM-038) | Live |
+| CARE-SCHEDULE-MANAGEMENT-R-016 | **Preview and Undo:** a read-only server preview gives the dates, warnings and closure effect of a change before it is saved, and undoing a series move restores the original series (D-CSM-039, D-CSM-040). | Live |
 | CARE-SCHEDULE-MANAGEMENT-R-017 | **Correcting a completion date re-applies the late rule** as if the care were recorded now: a choice made at completion stands, otherwise the item's saved rule, otherwise keep. The next date is left alone (`next_unchanged: true`) when a later action or date has overtaken it | Live |
-| CARE-SCHEDULE-MANAGEMENT-R-018 | **Settings edits:** one save applies all the settings a person changed, or none, and keeps every other value. A change to repeat, schedule type, times or end date is previewed first; several times of day need a Fixed schedule (D-CSM-041, [spec](../changes/care-detail-editing-spec.md) FR-04) | Live |
+| CARE-SCHEDULE-MANAGEMENT-R-018 | **Settings edits:** one save applies all the settings a person changed, or none, and keeps every other value. A change to repeat, schedule type, times or end date is previewed first; several times of day need a Fixed schedule (D-CSM-041) | Live |
 
 ## Occurrence existence and status
 
