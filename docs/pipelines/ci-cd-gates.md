@@ -120,7 +120,7 @@ aggregate `flutter-test` result and `flutter-coverage / Flutter domain coverage`
 **Blocking via `ci-gate`:** `ci-e2e-canary / Playwright @smoke-ci canary (localhost)` —
 PR Playwright canary (`@smoke-ci`, retries 0), including three org journeys (discovery, profile, dashboard) plus `flutter-helper-canary.spec.ts` (shared `enableFlutterAccessibility` on `about:blank`; **ci-canary only** — listed in `e2e/scripts/shard-files.mjs` `NON_SHARD_SPECS` so Pre-UAT shards and PR affected legs do not schedule it). Required when `flutter-build-web` succeeds; skipped when build fails (gate still fails on build). Enforced in `scripts/ci/assert-ci-gate.sh`. See [e2e-ci-canary-plan.md](./e2e-ci-canary-plan.md).
 
-**Full org journey E2E** (frozen Shelter specs; 13 specs in `org-e2e-specs.mjs`) runs in **`ci-full-audit.yml`** only (scheduled/manual), **not** in active `pre-uat-e2e.yml` (9 **duration-balanced** Pet Care shards — see `node e2e/scripts/shard-files.mjs --summary`; indices shift when specs/timings change). Governance still runs `check-org-e2e-locators.mjs` when org Flutter changes without a matching E2E touch.
+**Full org journey E2E** (frozen Shelter specs; 13 specs in `org-e2e-specs.mjs`) is run by **no workflow**: run it locally with `cd e2e && npm run test:org-journey`. It is **not** in `ci-full-audit.yml` (which runs only the `@smoke-ci` canary) or in active `pre-uat-e2e.yml` (9 **duration-balanced** Pet Care shards — see `node e2e/scripts/shard-files.mjs --summary`; indices shift when specs/timings change). Governance still runs `check-org-e2e-locators.mjs` when org Flutter changes without a matching E2E touch.
 
 #### Path-scoped PR CI (`ci-scope`)
 
@@ -182,7 +182,7 @@ every shard keeps the domain coverage gate and cross-domain widget tests on ever
 skipped on narrow PRs, and CI does not run on push to `main`). `pre-push-changed.sh` still narrows locally
 by running `flutter test` under `test/features/<domain>/`.
 
-**Drift backstop:** non-blocking **`CI full audit (main)`** (`ci-full-audit.yml`) runs the **full** suite on `main` every **12 merges** (counter in Actions cache `.ci-full-audit-state`) or when the last audit is older than **7 days**. Failures open a `ci-audit` issue for manual triage (`scripts/ci/spawn-ci-audit-agent-issue.sh`). Weekly `audit-advisory.yml` runs raw `npm audit --audit-level=high` on `main` (unfiltered; opens debt issues).
+**Drift backstop:** non-blocking **`CI full audit (main)`** (`ci-full-audit.yml`) runs the **full** suite on `main` after **every merge** today. The intended cadence is every **12 merges** or when the last audit is older than **7 days**, but the merge counter (Actions cache `.ci-full-audit-state`) cannot be saved from this workflow, so each run starts from zero ([#3253](https://github.com/AgathaTrack/AgathaTrack/issues/3253)). A failed audit turns the run red and opens a `ci-audit` issue for manual triage; while that issue is open, later failures comment on it (`scripts/ci/spawn-ci-audit-agent-issue.sh`). `audit-gate` must not set `continue-on-error`, which would hide the failure from the alert job. Weekly `audit-advisory.yml` runs raw `npm audit --audit-level=high` on `main` (unfiltered; opens debt issues).
 
 #### npm audit gate (blocking PR / pre-push)
 

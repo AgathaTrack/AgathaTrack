@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
-# Open a GitHub issue for human triage on CI full-audit failure (no legacy dispatch).
+# Alert on a CI full-audit failure: open one ci-audit issue for triage, or comment on the open one.
 set -euo pipefail
 
 SHA="${AUDIT_SHA:-${GITHUB_SHA:-unknown}}"
 RUN_URL="${AUDIT_RUN_URL:-}"
 SUMMARY="${AUDIT_SUMMARY:-CI full audit failed on main}"
 
-REPO="${GITHUB_REPOSITORY:?}"
 title="ci-audit: full suite failed on main@${SHA:0:7}"
 body="$(cat <<EOF
 ## CI full audit failure (non-blocking advisory)
@@ -26,17 +25,19 @@ ${SUMMARY}
 EOF
 )"
 
-ensure_label() {
-  local name="$1" color="$2" desc="$3"
-  gh label list --json name --jq '.[].name' | grep -Fxq "$name" \
-    || gh label create "$name" --color "$color" --description "$desc"
+# --force updates an existing label instead of failing, so this works however many labels the repo has.
+gh label create ci-audit --force --color B60205 \
+  --description "CI full audit failure — triage manually or via pipeline v2"
+
+# One open issue per red spell: later failures comment on it. If the lookup fails, open a new issue
+# anyway, because a duplicate alert is better than a missing one.
+existing="$(gh issue list --state open --label ci-audit --limit 1 --json number --jq '.[0].number // empty')" || {
+  echo "::warning::Could not look up open ci-audit issues; opening a new one."
+  existing=""
 }
-
-ensure_label "ci-audit" "B60205" "CI full audit failure — triage manually or via pipeline v2"
-
-existing="$(gh issue list --state open --label ci-audit --search "in:title ${SHA:0:7}" --json number --jq '.[0].number' 2>/dev/null || true)"
-if [[ -n "$existing" && "$existing" != "null" ]]; then
-  echo "Issue already open: #${existing}"
+if [[ -n "$existing" ]]; then
+  gh issue comment "$existing" --body "Still failing on \`${SHA}\`. ${SUMMARY} Run: ${RUN_URL:-n/a}"
+  echo "Commented on open issue ${existing}"
   exit 0
 fi
 

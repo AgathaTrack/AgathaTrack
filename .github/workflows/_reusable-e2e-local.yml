@@ -4,7 +4,7 @@
 # callers pass shard_total: 9 and matrix.shard [1..9] — keep in sync when changing shard count.
 # PR canary: test_suite smoke-ci runs @smoke-ci only (retries 0).
 # PR affected specs: test_suite specs runs spec_files chosen by e2e/scripts/select-affected-specs.mjs.
-# Full org journey: test_suite org-journey (ci-full-audit / manual only).
+# Full org journey: test_suite org-journey (no workflow passes it today; run it locally).
 name: Reusable E2E (localhost)
 
 on:
