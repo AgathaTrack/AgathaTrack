@@ -151,7 +151,10 @@ class UnifiedPetTile extends StatelessWidget {
             builder: (context, constraints) {
               final photoHeight =
                   constraints.maxHeight * flex.photo / totalFlex;
-              final peekWidth = constraints.maxWidth * 0.25;
+              final peekWidth = (constraints.maxWidth * 0.25).clamp(
+                48.0,
+                constraints.maxWidth,
+              );
               return Stack(
                 clipBehavior: Clip.hardEdge,
                 children: [
