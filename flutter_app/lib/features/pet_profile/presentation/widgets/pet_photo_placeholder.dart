@@ -19,16 +19,21 @@ class PetPhotoPlaceholder extends StatelessWidget {
     this.fit = BoxFit.cover,
     this.species,
     this.petName,
+    this.backgroundColor,
+    this.artwork,
+    this.artworkFraction = 0.55,
   });
 
   /// Kept for call-site symmetry with photos; the artwork always fits its slot.
   final BoxFit fit;
   final String? species;
   final String? petName;
+  final Color? backgroundColor;
+  final Widget? artwork;
 
   /// Share of the slot's shorter side the artwork occupies; the rest is padding
   /// so the art stays inside a circular clip.
-  static const _artworkFraction = 0.55;
+  final double artworkFraction;
   static const _artworkBase = 48.0;
 
   @override
@@ -42,28 +47,30 @@ class PetPhotoPlaceholder extends StatelessWidget {
       container: true,
       image: true,
       child: ColoredBox(
-        color: theme.colorScheme.surfaceContainerHighest,
+        color: backgroundColor ?? theme.colorScheme.surfaceContainerHighest,
         child: ExcludeSemantics(
           // Fractional box + FittedBox scales the artwork to the slot without
           // LayoutBuilder, which would break IntrinsicHeight ancestors (the
           // profile header).
           child: Center(
             child: FractionallySizedBox(
-              widthFactor: _artworkFraction,
-              heightFactor: _artworkFraction,
+              widthFactor: artworkFraction,
+              heightFactor: artworkFraction,
               child: FittedBox(
                 fit: BoxFit.contain,
-                child: canonical != null
-                    ? AppConstants.speciesIconWidget(
-                        canonical,
-                        size: _artworkBase,
-                        color: theme.colorScheme.primary,
-                      )
-                    : Icon(
-                        Icons.image_outlined,
-                        size: _artworkBase,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                child:
+                    artwork ??
+                    (canonical != null
+                        ? AppConstants.speciesIconWidget(
+                            canonical,
+                            size: _artworkBase,
+                            color: theme.colorScheme.primary,
+                          )
+                        : Icon(
+                            Icons.image_outlined,
+                            size: _artworkBase,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          )),
               ),
             ),
           ),

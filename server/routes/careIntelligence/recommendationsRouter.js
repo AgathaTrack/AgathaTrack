@@ -8,6 +8,7 @@ import {
   WITHDRAWN_INELIGIBLE_STATUS,
 } from '../../lib/careIntelligence/eligibility.js';
 import { reconcilePetIntelligenceEligibilityLocked } from '../../lib/careIntelligence/reconcileEligibility.js';
+import { ALL_EVALUATION_FAMILIES } from '../../lib/careIntelligence/evaluationFamily.js';
 import { withPetIntelligenceWriter } from '../../lib/careIntelligence/petIntelligenceLock.js';
 import { ensureFresh, IntelligenceUnavailableError } from '../../lib/careIntelligence/ensureFresh.js';
 import { EVALUATION_FAMILIES } from '../../lib/careIntelligence/evaluationFamily.js';
@@ -233,7 +234,7 @@ export function registerCareIntelligenceRoutes(router, pool) {
           req,
         });
         return { body: recommendationToMap(updatedRow) };
-      });
+      }, { families: ALL_EVALUATION_FAMILIES });
 
       if (!lockedPetRow) {
         return res.status(404).json({ error: 'Pet not found' });

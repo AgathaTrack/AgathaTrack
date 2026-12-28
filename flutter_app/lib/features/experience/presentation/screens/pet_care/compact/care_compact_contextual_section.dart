@@ -57,7 +57,6 @@ class _CareCompactContextualSectionState
       return const SizedBox.shrink();
     }
 
-    const cardMargin = EdgeInsets.symmetric(vertical: 8);
     final children = <Widget>[];
 
     if (suggestions.isNotEmpty) {
@@ -71,7 +70,8 @@ class _CareCompactContextualSectionState
           onToggle: () =>
               setState(() => _suggestionsExpanded = !_suggestionsExpanded),
           children: [
-            for (final item in suggestions)
+            for (final (index, item) in suggestions.indexed) ...[
+              if (index > 0) const SizedBox(height: 8),
               CareSuggestionCard(
                 key: Key(
                   'care_compact_suggestion_${item.pet.id}_${item.recommendation.id}',
@@ -83,8 +83,9 @@ class _CareCompactContextualSectionState
                   item.pet,
                   item.pet.name,
                 ),
-                margin: cardMargin,
+                margin: EdgeInsets.zero,
               ),
+            ],
           ],
         ),
       );
@@ -101,7 +102,8 @@ class _CareCompactContextualSectionState
           onToggle: () =>
               setState(() => _safeguardsExpanded = !_safeguardsExpanded),
           children: [
-            for (final item in safeguards)
+            for (final (index, item) in safeguards.indexed) ...[
+              if (index > 0) const SizedBox(height: 8),
               CareSafeguardCard(
                 key: Key(
                   'care_compact_safeguard_${item.pet.id}_${item.safeguard.id}',
@@ -109,20 +111,19 @@ class _CareCompactContextualSectionState
                 petId: item.pet.id,
                 petName: item.pet.name,
                 safeguard: item.safeguard,
-                margin: cardMargin,
+                margin: EdgeInsets.zero,
               ),
+            ],
           ],
         ),
       );
     }
 
-    return Padding(
+    // The host list owns the side inset, so these sections share its edges.
+    return Column(
       key: const Key('care_compact_contextual_slot'),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: children,
-      ),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
     );
   }
 

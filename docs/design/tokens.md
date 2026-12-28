@@ -24,6 +24,8 @@ Canonical **colour tables** for AgathaTrack. Full component and layout spec: [`s
 | border | `#E4DDD6` | quiet **separators** inside a surface — not resting input/card boundaries |
 | borderStrong | `#D6CBC3` | legacy emphasis hairlines; prefer boundary tokens for controls |
 | shadow | `rgba(31,41,55,0.08)` | elevation shadows |
+| compactCarePetPortrait | `#CFDDE8` | compact Care card portrait fallback |
+| compactCarePetSelector | `#304B60` | compact Care pet picker fill, with inverse text and chevron |
 
 ### Boundary tokens (control edges, WCAG 3:1)
 

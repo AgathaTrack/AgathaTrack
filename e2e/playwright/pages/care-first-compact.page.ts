@@ -63,9 +63,10 @@ export class CareFirstCompactPage {
     const selector = this.page
       .locator('[flt-semantics-identifier="care_compact_selector"]')
       .or(this.page.locator('[key="care_compact_selector"]'));
-    const inSelector = selector.getByRole('button', {
-      name: new RegExp(name, 'i'),
-    });
+    // Pet cards only: the picker pill is also a button named after the selected pet.
+    const inSelector = selector
+      .locator('[flt-semantics-identifier="unified_pet_tile"]')
+      .and(this.page.getByRole('button', { name: new RegExp(name, 'i') }));
     const target =
       (await inSelector.count()) > 0
         ? inSelector.first()
@@ -417,11 +418,13 @@ export class CareFirstCompactPage {
         return;
       }
       const toggle = sectionToggle.first();
-      await toggle.scrollIntoViewIfNeeded();
-      // FAB/shell chrome can intercept hits on the bottom list; force documents intent.
-      await toggle.click({ force: true });
+      // Activate by keyboard, not coordinates: after a DOM scroll, a pointer click can
+      // reach Flutter before its layout catches up and open whichever row was there before.
+      await toggle.focus();
+      await this.page.keyboard.press('Enter');
       await refreshFlutterAccessibility(this.page);
       await expect(row).toBeVisible({ timeout: 3_000 });
+      expect(flutterRoutePath(this.page.url())).toMatch(/^\/pc\/events/);
     }).toPass({ timeout: 60_000 });
   }
 

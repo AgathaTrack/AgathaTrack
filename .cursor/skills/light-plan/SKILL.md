@@ -59,7 +59,7 @@ Self-review fixes use the same dev → integration light merge.
 - Files outside any phase scope (justify or revert)
 - `/canonical-docs sync`; `## Docs` ready; combined test coverage; sensitive paths (`.github/scripts/agent-safety-lib.js`)
 - Tracking deferrals: fix now or note in release PR body
-- `./scripts/pre-push-changed.sh` green on the head SHA and applicable CI green — if blocked, stop and record on tracking issue (release PRs also need `ci-full` and `./scripts/pre-push.sh`, see `/babysit-plus` §7)
+- Merge gates per `autonomous-pr-policy.md` §Merge gates and `/babysit-plus` §6–§7: **CI green on the PR head** with `ci-gate / CI passed`; release PRs need **CI `ci-full`**. Local `./scripts/pre-push-changed.sh` / `./scripts/pre-push.sh` are advisory before push (stop the turn only when a local run blocks iteration — not as a merge substitute). If CI on the integration head is red or unavailable, stop and record on the tracking issue.
 
 Record under `## Self-review` on the release PR.
 

@@ -9,22 +9,27 @@ class CareCompactSummaryFilterRow extends StatelessWidget {
     required this.summary,
     required this.filterActiveCount,
     required this.onOpenFilter,
+    this.showFilter = true,
   });
 
   final String summary;
   final int filterActiveCount;
   final VoidCallback onOpenFilter;
 
+  /// False when Filter sits on the pet picker's row instead.
+  final bool showFilter;
+
   static const _stackViewportWidth = 360.0;
   static const _stackTextScaleAt14 = 18.0;
+
+  /// Narrow screens and large text give Filter a line of its own.
+  static bool stacksFilter(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < _stackViewportWidth ||
+      MediaQuery.textScalerOf(context).scale(14) > _stackTextScaleAt14;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final viewportWidth = MediaQuery.sizeOf(context).width;
-    final textScale = MediaQuery.textScalerOf(context).scale(14);
-    final stackVertically =
-        viewportWidth < _stackViewportWidth || textScale > _stackTextScaleAt14;
 
     final summaryText = Semantics(
       container: true,
@@ -37,13 +42,15 @@ class CareCompactSummaryFilterRow extends StatelessWidget {
       ),
     );
 
+    if (!showFilter) return summaryText;
+
     final filter = CareCompactFilterTrigger(
       activeCount: filterActiveCount,
       onOpen: onOpenFilter,
       alignment: Alignment.centerRight,
     );
 
-    if (stackVertically) {
+    if (stacksFilter(context)) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [summaryText, const SizedBox(height: 8), filter],

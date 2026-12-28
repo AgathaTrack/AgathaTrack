@@ -143,6 +143,7 @@ jobs:
         with:
           sparse-checkout: |
             scripts/ci/assert-ci-gate.sh
+            scripts/lib/ci_pr_eligibility.js
           sparse-checkout-cone-mode: false
 
       - name: Verify full audit jobs passed
@@ -156,6 +157,9 @@ jobs:
           FLUTTER_INTEGRATION: ${{ needs.flutter-integration.result }}
           FLUTTER_BUILD_WEB: ${{ needs.flutter-build-web.result }}
           CI_E2E_CANARY: ${{ needs.ci-e2e-canary.result }}
+          # Affected-spec E2E is PR-only: this workflow has no such job, so declare it skipped.
+          CI_E2E_AFFECTED: skipped
+          CI_SCOPE_JSON: '{"scope":"FULL_AUDIT","skip_jobs":["ci-e2e-affected"]}'
         run: bash scripts/ci/assert-ci-gate.sh
 
   spawn-agent-on-failure:

@@ -13,7 +13,9 @@ import {
   isPetEligibleForIntelligenceRule,
   isPetMemorialised,
 } from './eligibility.js';
+import { ALL_EVALUATION_FAMILIES } from './evaluationFamily.js';
 import { withPetIntelligenceWriter } from './petIntelligenceLock.js';
+import { recordWithdrawal } from './reconciliationMetrics.js';
 
 const ALL_ELIGIBILITY_RULES = Object.values(ELIGIBILITY_RULE);
 
@@ -38,16 +40,19 @@ const WELFARE_RULE_DEDUPE = [
 ];
 
 async function withdrawPendingRecommendations(db, petId) {
-  await db.query(
+  const updated = await db.query(
     `UPDATE care_recommendations
      SET status = $1, responded_at = NOW(), updated_at = NOW()
      WHERE pet_id = $2 AND status = 'pending'`,
     [WITHDRAWN_INELIGIBLE_STATUS, petId],
   );
+  if (updated.rowCount > 0) {
+    recordWithdrawal({ family: 'rhythm' });
+  }
 }
 
 async function withdrawWelfarePendingIneligible(db, petId, dedupeKey) {
-  await db.query(
+  const updated = await db.query(
     `UPDATE welfare_suggestions
      SET status = 'completed',
          primary_outcome = $1,
@@ -56,13 +61,19 @@ async function withdrawWelfarePendingIneligible(db, petId, dedupeKey) {
      WHERE pet_id = $2 AND dedupe_key = $3 AND status = 'pending'`,
     [WITHDRAWN_INELIGIBLE_OUTCOME, petId, dedupeKey],
   );
+  if (updated.rowCount > 0) {
+    recordWithdrawal({ family: 'welfare' });
+  }
 }
 
 async function removeActiveSafeguards(db, petId) {
-  await db.query(
+  const removed = await db.query(
     `DELETE FROM care_safeguards WHERE pet_id = $1 AND status = 'active'`,
     [petId],
   );
+  if (removed.rowCount > 0) {
+    recordWithdrawal({ family: 'safeguard' });
+  }
 }
 
 export async function archiveActiveSuggestionNotificationsForPet(db, petId, { dedupeKeys = null } = {}) {
@@ -150,11 +161,14 @@ export async function reconcilePetIntelligenceEligibility(pool, pet) {
   if (!pet?.id) return;
   await withPetIntelligenceWriter(pool, pet.id, async (db, locked) => {
     await reconcilePetIntelligenceEligibilityLocked(db, locked);
-  });
+  }, { families: ALL_EVALUATION_FAMILIES });
 }
 
 async function withWriterOrTimeout(pool, petId, fn) {
-  return withPetIntelligenceWriter(pool, petId, fn, { lockTimeoutMs: INBOX_RECONCILE_LOCK_WAIT_MS });
+  return withPetIntelligenceWriter(pool, petId, fn, {
+    lockTimeoutMs: INBOX_RECONCILE_LOCK_WAIT_MS,
+    families: ALL_EVALUATION_FAMILIES,
+  });
 }
 
 async function reconcilePetById(pool, petId) {

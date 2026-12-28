@@ -60,20 +60,19 @@ Widget buildPetPhotoOrPlaceholder({
   String? semanticLabel,
   String? species,
   String? petName,
+  Widget? placeholder,
 }) {
   // The placeholder labels itself ("No photo for …"); [semanticLabel] describes
   // an actual photo only.
-  final placeholder = PetPhotoPlaceholder(
-    fit: fit,
-    species: species,
-    petName: petName,
-  );
+  final fallback =
+      placeholder ??
+      PetPhotoPlaceholder(fit: fit, species: species, petName: petName);
   final image = buildPetPhotoImage(
     photoPath: photoPath,
     apiBaseUrl: apiBaseUrl,
     fit: fit,
     semanticLabel: semanticLabel,
-    errorBuilder: (_, __, ___) => placeholder,
+    errorBuilder: (_, __, ___) => fallback,
   );
-  return image ?? placeholder;
+  return image ?? fallback;
 }

@@ -8,6 +8,10 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
 
 import { createApp } from '../../bin/server.js';
+import {
+  ensureFresh,
+  IntelligenceUnavailableError,
+} from '../../lib/careIntelligence/ensureFresh.js';
 import { petIntelligenceAdvisoryKey } from '../../lib/careIntelligence/petIntelligenceLock.js';
 import { mayReuseStoredEvaluation } from '../../lib/careIntelligence/ttlReuseFlag.js';
 import { decideFreshness } from '../../lib/careIntelligence/freshness.js';
@@ -162,6 +166,75 @@ describe('01C system writer paths (real PG)', () => {
     );
     expect(evalAfter.rows[0].n).toBe(evalBefore.rows[0].n);
   });
+
+  it('ensureFresh budget expiry returns unavailable without killing the pool (ci held)', async () => {
+    const owner = await seedPet(pool);
+    const holder = await pool.connect();
+    const budgetMs = 300;
+    try {
+      await holder.query('BEGIN');
+      await holder.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+        petIntelligenceAdvisoryKey(owner.petId),
+      ]);
+      const before = await pool.query(
+        `SELECT evaluated_at, last_error FROM intelligence_evaluations
+         WHERE pet_id = $1 AND rule_family = 'rhythm'`,
+        [owner.petId],
+      );
+      const started = Date.now();
+      await expect(
+        ensureFresh(pool, owner.petId, EVALUATION_FAMILIES.RHYTHM, {
+          budgetMs,
+          reconcile: async () => ['never'],
+          readStored: async () => [],
+        }),
+      ).rejects.toBeInstanceOf(IntelligenceUnavailableError);
+      expect(Date.now() - started).toBeLessThan(budgetMs + 800);
+      await holder.query('COMMIT');
+      const after = await pool.query(
+        `SELECT evaluated_at, last_error FROM intelligence_evaluations
+         WHERE pet_id = $1 AND rule_family = 'rhythm'`,
+        [owner.petId],
+      );
+      expect(after.rows[0]?.evaluated_at ?? null).toEqual(before.rows[0]?.evaluated_at ?? null);
+      const probe = await pool.query('SELECT 1 AS ok');
+      expect(probe.rows[0].ok).toBe(1);
+    } finally {
+      try {
+        await holder.query('ROLLBACK');
+      } catch {
+        // holder may already be released
+      }
+      holder.release();
+    }
+  }, 10000);
+
+  it('care-recommendations GET returns 503 when reconcile budget expires (process survives)', async () => {
+    const owner = await seedPet(pool);
+    const holder = await pool.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+        petIntelligenceAdvisoryKey(owner.petId),
+      ]);
+      const slow = request(app)
+        .get(`/api/pets/${owner.petId}/care-recommendations`)
+        .set(authed(owner))
+        .timeout({ deadline: 20_000 });
+      const res = await slow;
+      expect(res.status).toBe(503);
+      expect(res.body.code).toBe('intelligence_unavailable');
+      const probe = await pool.query('SELECT 1 AS ok');
+      expect(probe.rows[0].ok).toBe(1);
+    } finally {
+      try {
+        await holder.query('ROLLBACK');
+      } catch {
+        // ignore
+      }
+      holder.release();
+    }
+  }, 25_000);
 
   it('concurrent ensureFresh GETs leave one rhythm evaluation row', async () => {
     const owner = await seedPet(pool);

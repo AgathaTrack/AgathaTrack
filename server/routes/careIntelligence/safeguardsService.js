@@ -5,6 +5,7 @@ import { reconcilePetIntelligenceEligibilityLocked } from '../../lib/careIntelli
 import { buildIntelligenceContext } from '../../lib/careIntelligence/intelligenceContext.js';
 import { ELIGIBILITY_RULE } from '../../lib/careIntelligence/eligibility.js';
 import { ensureFresh, IntelligenceUnavailableError } from '../../lib/careIntelligence/ensureFresh.js';
+import { recordWithdrawal } from '../../lib/careIntelligence/reconciliationMetrics.js';
 import { EVALUATION_FAMILIES } from '../../lib/careIntelligence/evaluationFamily.js';
 import {
   reconcileSafeguardFamily,
@@ -113,10 +114,13 @@ export async function syncPetSafeguardsOnLockedPet(db, pet, now = new Date()) {
   );
 
   if (!candidate) {
-    await db.query(
+    const removed = await db.query(
       `DELETE FROM care_safeguards WHERE pet_id = $1 AND status = 'active'`,
       [petId],
     );
+    if (removed.rowCount > 0) {
+      recordWithdrawal({ family: 'safeguard' });
+    }
     return [];
   }
 

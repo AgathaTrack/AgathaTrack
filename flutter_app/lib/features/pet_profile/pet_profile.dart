@@ -56,6 +56,8 @@ export 'presentation/widgets/pet_list/pending_adoption_placements_section.dart';
 export 'presentation/widgets/pet_list/pending_custody_transfers_section.dart';
 export 'presentation/widgets/pet_list/pending_foster_placements_section.dart';
 export 'presentation/widgets/pet_photo_image.dart';
+export 'presentation/widgets/pet_photo_placeholder.dart'
+    show PetPhotoPlaceholder;
 export 'presentation/screens/pet_timeline_screen.dart';
 export 'domain/entities/care_family.dart';
 export 'domain/entities/care_establishment.dart';

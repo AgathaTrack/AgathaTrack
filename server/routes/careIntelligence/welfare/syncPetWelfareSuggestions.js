@@ -2,11 +2,12 @@ import {
   ALL_WELFARE_CONTEXT_RULES,
   buildIntelligenceContext,
 } from '../../../lib/careIntelligence/intelligenceContext.js';
+import { recordWithdrawal } from '../../../lib/careIntelligence/reconciliationMetrics.js';
 import { upsertWelfareSuggestionCandidate } from '../welfareSuggestionsService.js';
 import { WELFARE_SYNC_SUBJECTS } from './welfareSyncSubjects.js';
 
 async function withdrawPendingByDedupe(pool, petId, dedupeKey) {
-  await pool.query(
+  const updated = await pool.query(
     `UPDATE welfare_suggestions
      SET status = 'completed',
          primary_outcome = 'withdrawn',
@@ -15,6 +16,9 @@ async function withdrawPendingByDedupe(pool, petId, dedupeKey) {
      WHERE pet_id = $1 AND dedupe_key = $2 AND status = 'pending'`,
     [petId, dedupeKey],
   );
+  if (updated.rowCount > 0) {
+    recordWithdrawal({ family: 'welfare' });
+  }
 }
 
 /**

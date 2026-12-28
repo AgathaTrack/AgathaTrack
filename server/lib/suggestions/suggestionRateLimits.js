@@ -51,11 +51,10 @@ export async function countActiveSuggestionsForUser(pool, userId) {
  * @returns {{ allowed: boolean, reason?: string }}
  */
 export async function canCreateNewSuggestion(pool, { userId, petId }) {
-  const [petCount, userCount, active] = await Promise.all([
-    countNewSuggestionsForPetLast7Days(pool, petId),
-    countNewSuggestionsForUserLast7Days(pool, userId),
-    countActiveSuggestionsForUser(pool, userId),
-  ]);
+  // Serialize on one checked-out client — node-pg forbids overlapping queries per connection.
+  const petCount = await countNewSuggestionsForPetLast7Days(pool, petId);
+  const userCount = await countNewSuggestionsForUserLast7Days(pool, userId);
+  const active = await countActiveSuggestionsForUser(pool, userId);
   if (petCount >= MAX_NEW_SUGGESTIONS_PER_PET_7D) {
     return { allowed: false, reason: 'pet_rate_limit' };
   }

@@ -386,8 +386,10 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
         await page.goto(flutterGotoUrl(`/pc/events?pet=${fx.dino.id}`));
         await waitForFlutterRoutePattern(page, /\/pc\/events/, 30_000);
         await enableFlutterAccessibility(page);
+        // The picker pill is also a button named after the selected pet.
         const dinoTile = page
-          .getByRole('button', { name: new RegExp(fx.dino.name, 'i') })
+          .locator('[flt-semantics-identifier="unified_pet_tile"]')
+          .and(page.getByRole('button', { name: new RegExp(fx.dino.name, 'i') }))
           .first();
         await expect(dinoTile).toBeVisible();
         await expect(dinoTile).toHaveAttribute('aria-current', 'true');

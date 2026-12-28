@@ -5,7 +5,7 @@ audience: both
 domain: pet_care
 feature_id: care_intelligence
 status: active
-last_updated: 2026-12-21
+last_updated: 2026-12-27
 related_prs: [1875, 1888, 1889, 3141]
 ---
 
@@ -469,6 +469,7 @@ See [care-item-evolution.md](./care-item-evolution.md). DATA_MAP updated in rele
 | CARE-INTELLIGENCE-D-038 | V2 completeness dismissals (§9) | Profile-completeness dismissals move from the device to server personal feedback, with a one-shot upload of existing device state. Owner approval [#3054 (comment)](https://github.com/AgathaTrack/AgathaTrack/pull/3054#issuecomment-7719504747). | Live | 2026-12-15 | #3054 |
 | CARE-INTELLIGENCE-D-039 | V2 new tables and confidence (§9) | Add `intelligence_feedback` (§7.5) and `intelligence_evaluations` (§7.3) only. Confidence stays internal as `priority` and is never shown to users. Owner approval [#3054 (comment)](https://github.com/AgathaTrack/AgathaTrack/pull/3054#issuecomment-7719504747). | Live | 2026-12-15 | #3054 |
 | CARE-INTELLIGENCE-D-040 | V2 closed recurring care and S1 (01B) | A closed recurring parasite prevention (`ended` or `stopped_by_user`) no longer suppresses S1 and no longer completes its suggestion. Active and paused recurring care still do. One-off items never count as current care (R-036). Owner decision: Fred's answer on the 01B decision card, recorded on [#3023](https://github.com/AgathaTrack/AgathaTrack/issues/3023#issuecomment-7747648280). Supersedes the closed-care wording the S1 test carried. | Live | 2026-12-15 | #3097 |
+| CARE-INTELLIGENCE-D-041 | V2 GET budget cancel must not crash the API (01C) | Budget expiry uses `pg_cancel_backend` on the writer pid only; never `stream.destroy` on the writer connection. Full-pet system writers acquire all three family advisory keys after `ci:<pet>`. | Live | 2026-12-27 | 01C budget-cancel PR |
 
 ## Care Intelligence V2 Phase 1 (planned — #3022 / #3019)
 
@@ -579,8 +580,9 @@ Each child issue's spec cites these IDs before delivery. Only the owning child's
 
 ## Freshness and write lock contract (01C, Live)
 
-- **Single writer (01C scope).** All system-derived writers use the advisory-first order: `ci:<pet>` → sorted family keys → pet row → domain rows. Rhythm, safeguard and welfare GET paths, the profile welfare hook, pet create/update eligibility (`reconcilePetIntelligenceEligibilityLocked`), memorialised backlog, inbox cleanup, S1/S2 generation, and per-pet suggestion expiry run through `withPetIntelligenceWriter` or an in-transaction `ci:<pet>` acquisition (`acquirePetIntelligenceAdvisoryLock` on create before the row exists). Inbox cleanup uses a bounded lock wait and returns `503 intelligence_unavailable` instead of a stale empty list when the writer is busy.
-- **`ensureFresh`.** Rhythm, safeguard and welfare GET handlers call `ensureFresh` with registry-backed TTLs, source watermarks under the same lock, and a 15s reconcile budget; timeout or hard failure yields `503 intelligence_unavailable` without advancing freshness.
+- **Single writer (01C scope).** All system-derived writers use the advisory-first order: `ci:<pet>` → sorted family keys (`rhythm`, `safeguard`, `welfare`) → pet row → domain rows. Rhythm, safeguard and welfare GET paths pass only the touched family; eligibility cleanup, S1/S2 generation, expiry sweeps, inbox feedback, respond paths, and pet create/update take all three family keys. Writers use `withPetIntelligenceWriter` or in-transaction `acquirePetIntelligenceAdvisoryLock` plus `acquireCareFamilyAdvisoryLocks` on profile save. Inbox cleanup uses a bounded lock wait and returns `503 intelligence_unavailable` instead of a stale empty list when the writer is busy.
+- **`ensureFresh`.** Rhythm, safeguard and welfare GET handlers call `ensureFresh` with registry-backed TTLs, source watermarks under the same lock, and a 15s reconcile budget; timeout or hard failure yields `503 intelligence_unavailable` without advancing freshness. When the budget fires, `pg_cancel_backend` runs on the writer backend pid from a briefly checked-out cancel client (lazy connect, bounded wait, awaited in `onBeforeRelease` before the writer returns to the pool); the writer connection stays in the pool (no socket `destroy`), the in-flight transaction rolls back (commit guard), bounded `last_error` may be recorded best-effort, and domain rows plus `evaluated_at` cannot land after the client sees unavailable.
+- **Reconciliation metrics (01C).** In-process counters in `server/lib/careIntelligence/reconciliationMetrics.js` track reconciles, withdrawals, failures, freshness lag samples, lock contention, and GET budget timeouts. They carry no pet ids or clinical payloads.
 - **Freshness metadata.** `intelligence_evaluations (pet_id, rule_family)` records the last **successful** evaluation (`evaluated_at`, a legitimate negative included) and separate failure metadata. A failure never advances `evaluated_at` and never overwrites a newer success. Failure codes are an allow-list.
 - **TTL per family (registry, 01A).** Routine rhythm and welfare: P1D. Safeguard: PT6H. Scheduled S1/S2: P1D. Approved TTL reuse is gated by `CARE_INTELLIGENCE_TTL_REUSE` (default off). FR-03 rollback class (a).
 - **Projection rollout.** Inbox projection stays on by default; set `CARE_INTELLIGENCE_DISABLE_INBOX_PROJECTION=true` for rollback drills (FR-03 class b). Evaluator path rollback remains `CARE_INTELLIGENCE_TTL_REUSE`.

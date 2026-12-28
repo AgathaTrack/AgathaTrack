@@ -1,3 +1,4 @@
+import { ALL_EVALUATION_FAMILIES } from '../careIntelligence/evaluationFamily.js';
 import { withPetIntelligenceWriter } from '../careIntelligence/petIntelligenceLock.js';
 import { NOTIFICATION_KIND_SUGGESTION } from '../notificationKind.js';
 import { accessiblePetForSuggestionInboxSql } from '../petAccess.js';
@@ -138,6 +139,6 @@ export async function applySuggestionFeedback(pool, userId, notificationId, acti
       allowStrike: canChangeShared,
       wireType: row.type,
     };
-  });
+  }, { families: ALL_EVALUATION_FAMILIES });
   return result ?? { error: 'Notification not found', status: 404 };
 }
