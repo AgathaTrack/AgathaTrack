@@ -191,17 +191,23 @@ Set<String> careCompactRailDisplaySelectedPetIds(
   return filter.intersection(eligiblePetIds);
 }
 
-/// Maps displayed rail selection back to [CareScope] after a toggle.
-CareScope careScopeForRailDisplaySelection(
-  Set<String> displaySelected,
-  Set<String> eligiblePetIds,
-) {
-  final selected = displaySelected.intersection(eligiblePetIds);
-  if (selected.isEmpty || selected.length == eligiblePetIds.length) {
-    return const CareScope.all();
+/// Scope after tapping [petId] on the rail (D-CIE-072).
+///
+/// From household All, where every card is selected, a tap narrows to that pet.
+/// Afterwards a tap adds or removes the pet. Removing the last pet, or adding
+/// the last missing one, returns to household All.
+CareScope careScopeAfterRailTap({
+  required CareScope scope,
+  required String petId,
+  required Set<String> eligiblePetIds,
+}) {
+  final selected = careCompactRailDisplaySelectedPetIds(scope, eligiblePetIds);
+  if (scope.kind == CareScopeKind.all &&
+      selected.length == eligiblePetIds.length) {
+    return CareScope.pet(petId);
   }
-  if (selected.length == 1) {
-    return CareScope.pet(selected.single);
-  }
-  return CareScope.all(listFilter: selected);
+  final next = {...selected};
+  if (!next.remove(petId)) next.add(petId);
+  if (next.length == eligiblePetIds.length) return const CareScope.all();
+  return careScopeForRailSelection(next);
 }

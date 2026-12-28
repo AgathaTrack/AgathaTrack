@@ -6,14 +6,9 @@ import '../../../../../pet_profile/pet_profile.dart';
 
 /// Care-only fallback shared by compact Care pet cards.
 class CareCompactPetPortrait extends StatelessWidget {
-  const CareCompactPetPortrait({
-    super.key,
-    required this.pet,
-    this.isAvatar = false,
-  });
+  const CareCompactPetPortrait({super.key, required this.pet});
 
   final Pet pet;
-  final bool isAvatar;
 
   @override
   Widget build(BuildContext context) {
@@ -25,10 +20,8 @@ class CareCompactPetPortrait extends StatelessWidget {
     return PetPhotoPlaceholder(
       petName: pet.name,
       species: pet.species,
-      backgroundColor: isAvatar && asset != null
-          ? Colors.transparent
-          : AppColorTokens.compactCarePetPortrait,
-      artworkFraction: isAvatar ? 0.8 : 0.64,
+      backgroundColor: AppColorTokens.compactCarePetPortrait,
+      artworkFraction: 0.64,
       artwork: asset == null ? null : Image.asset(asset, width: 96, height: 96),
     );
   }

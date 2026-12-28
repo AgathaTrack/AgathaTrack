@@ -12,7 +12,7 @@ import '../contracts/care_attention_providers.dart';
 import '../contracts/care_scope_contract.dart';
 import '../contracts/care_scope_state.dart';
 import 'care_compact_attention_summary.dart';
-import 'care_compact_pet_picker.dart';
+import 'care_compact_pet_portrait.dart';
 import 'care_compact_pet_query_sync.dart';
 import 'care_compact_pet_rail.dart';
 import 'care_compact_seam.dart';
@@ -58,32 +58,19 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
     super.dispose();
   }
 
-  void _applyDisplaySelection(Set<String> displaySelected) {
-    final next = careScopeForRailDisplaySelection(
-      displaySelected,
-      _eligiblePetIds,
-    );
-    ref.read(careScopeControllerProvider.notifier).select(next);
-    syncCareCompactPetQuery(context, ref, next);
-  }
-
   void _togglePet(String petId) {
     final index = widget.seam.eligiblePets.indexWhere((p) => p.id == petId);
     if (index < 0) return;
-    final display = careCompactRailDisplaySelectedPetIds(
-      widget.seam.scope,
-      _eligiblePetIds,
+    final next = careScopeAfterRailTap(
+      scope: widget.seam.scope,
+      petId: petId,
+      eligiblePetIds: _eligiblePetIds,
     );
-    final next = Set<String>.from(display);
-    if (next.contains(petId)) {
-      next.remove(petId);
-    } else {
-      next.add(petId);
-    }
     if (index != _keyboardFocusIndex) {
       setState(() => _keyboardFocusIndex = index);
     }
-    _applyDisplaySelection(next);
+    ref.read(careScopeControllerProvider.notifier).select(next);
+    syncCareCompactPetQuery(context, ref, next);
   }
 
   void _moveKeyboardFocus(int index) {

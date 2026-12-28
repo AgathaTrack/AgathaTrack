@@ -185,22 +185,34 @@ void main() {
         ),
         {'b'},
       );
+    });
+
+    test('tap narrows household All to one pet, then adds and removes', () {
+      CareScope tap(CareScope scope, String id, [Set<String>? eligible]) =>
+          careScopeAfterRailTap(
+            scope: scope,
+            petId: id,
+            eligiblePetIds: eligible ?? const {'a', 'b', 'c'},
+          );
+      const all = CareScope.all();
+
+      expect(tap(all, 'a'), const CareScope.pet('a'));
       expect(
-        careScopeForRailDisplaySelection(eligible, eligible),
-        const CareScope.all(),
+        tap(const CareScope.all(listFilter: {'a', 'b', 'c'}), 'a'),
+        const CareScope.pet('a'),
       );
       expect(
-        careScopeForRailDisplaySelection({}, eligible),
-        const CareScope.all(),
+        tap(const CareScope.pet('a'), 'b'),
+        const CareScope.all(listFilter: {'a', 'b'}),
       );
       expect(
-        careScopeForRailDisplaySelection({'b'}, eligible),
+        tap(const CareScope.all(listFilter: {'a', 'b'}), 'a'),
         const CareScope.pet('b'),
       );
-      expect(
-        careScopeForRailDisplaySelection({'a', 'c'}, eligible),
-        const CareScope.all(listFilter: {'a', 'c'}),
-      );
+      expect(tap(const CareScope.all(listFilter: {'a', 'b'}), 'c'), all);
+      expect(tap(const CareScope.pet('a'), 'a'), all);
+      expect(tap(all, 'a', {'a'}), const CareScope.pet('a'));
+      expect(tap(const CareScope.pet('a'), 'a', {'a'}), all);
     });
   });
 

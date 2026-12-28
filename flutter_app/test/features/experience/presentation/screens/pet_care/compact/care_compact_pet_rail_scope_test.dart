@@ -1,16 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pet_profile_app/core/theme/app_color_tokens.dart';
+import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/compact/care_compact_attention_summary.dart';
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/contracts/care_attention_contract.dart';
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/contracts/care_attention_providers.dart';
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/contracts/care_scope_contract.dart';
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/contracts/care_scope_state.dart';
-import 'package:pet_profile_app/l10n/app_localizations.dart';
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/pet_care_events_screen.dart';
-
-import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/compact/care_compact_attention_summary.dart';
+import 'package:pet_profile_app/l10n/app_localizations.dart';
 
 import 'care_compact_test_helpers.dart';
 
@@ -58,7 +55,7 @@ void main() {
     },
   );
 
-  testWidgets('rail toggle updates scope, URL and household reset', (
+  testWidgets('first tap selects one pet, later taps add and remove', (
     tester,
   ) async {
     setViewport(tester, 599);
@@ -71,31 +68,51 @@ void main() {
     String? petQuery() =>
         router.routerDelegate.currentConfiguration.uri.queryParameters['pet'];
 
+    Future<void> tap(Pet pet) async {
+      await tester.tap(find.byKey(Key('care_compact_selector_pet_${pet.id}')));
+      await tester.pumpAndSettle();
+    }
+
+    void expectRail(CareScope scope, String? query, int selected) {
+      expect(readProvider(tester, careScopeControllerProvider).scope, scope);
+      expect(petQuery(), query);
+      expect(_selectedRailTileCount(tester), selected);
+    }
+
+    await tap(rex);
+    expectRail(CareScope.pet(rex.id), rex.id, 1);
+
+    await tap(luna);
+    expectRail(
+      CareScope.all(listFilter: {luna.id, rex.id}),
+      '${luna.id},${rex.id}',
+      2,
+    );
+
+    await tap(milo);
+    expectRail(const CareScope.all(), null, 3);
+
+    await tap(milo);
+    expectRail(CareScope.pet(milo.id), milo.id, 1);
+
+    await tap(milo);
+    expectRail(const CareScope.all(), null, 3);
+  });
+
+  testWidgets('a single pet can be opened from the rail', (tester) async {
+    setViewport(tester, 375);
+    await tester.pumpWidget(
+      buildCompactCare(pets: const [rex], entries: allFixture()),
+    );
+    await tester.pumpAndSettle();
+    final profile = find.byKey(const Key('care_compact_view_profile'));
+    expect(_selectedRailTileCount(tester), 1);
+    expect(profile, findsNothing);
+
     await tester.tap(find.byKey(Key('care_compact_selector_pet_${rex.id}')));
     await tester.pumpAndSettle();
-    expect(petQuery()!.split(','), containsAll([luna.id, milo.id]));
-    expect(
-      readProvider(tester, careScopeControllerProvider).scope,
-      CareScope.all(listFilter: {luna.id, milo.id}),
-    );
-    expect(_selectedRailTileCount(tester), 2);
-
-    await tester.tap(find.byKey(Key('care_compact_selector_pet_${luna.id}')));
-    await tester.pumpAndSettle();
-    expect(petQuery(), milo.id);
-    expect(
-      readProvider(tester, careScopeControllerProvider).scope,
-      CareScope.pet(milo.id),
-    );
-
-    await tester.tap(find.byKey(Key('care_compact_selector_pet_${milo.id}')));
-    await tester.pumpAndSettle();
-    expect(petQuery(), isNull);
-    expect(
-      readProvider(tester, careScopeControllerProvider).scope,
-      const CareScope.all(),
-    );
-    expect(_selectedRailTileCount(tester), 3);
+    expect(_selectedRailTileCount(tester), 1);
+    expect(profile, findsOneWidget);
   });
 
   testWidgets('Care portraits preserve photos and handle unavailable images', (
@@ -186,6 +203,27 @@ void main() {
     expect(
       tester.getRect(filter).top,
       greaterThan(tester.getRect(summaryNarrow).bottom),
+    );
+
+    await tester.pumpWidget(const SizedBox());
+    setViewport(tester, 599, height: 1200);
+    await tester.pumpWidget(
+      buildCompactCare(
+        entries: allFixture(),
+        attentionSnapshot: snapshot,
+        textScale: 2.0,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(filter).top,
+      greaterThan(
+        tester
+            .getRect(
+              find.descendant(of: selector, matching: find.text(summaryLine)),
+            )
+            .bottom,
+      ),
     );
     expect(tester.takeException(), isNull);
   });
