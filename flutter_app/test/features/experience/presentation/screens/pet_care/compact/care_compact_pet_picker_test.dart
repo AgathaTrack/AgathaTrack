@@ -35,27 +35,28 @@ int _selectedRailTileCount(WidgetTester tester) {
 }
 
 void main() {
-  testWidgets('household All shows every rail card selected with no pet query', (
-    tester,
-  ) async {
-    setViewport(tester, 599);
-    await tester.pumpWidget(buildCompactCare(entries: allFixture()));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'household All shows every rail card selected with no pet query',
+    (tester) async {
+      setViewport(tester, 599);
+      await tester.pumpWidget(buildCompactCare(entries: allFixture()));
+      await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('care_compact_pet_picker')), findsNothing);
+      expect(find.byKey(const Key('care_compact_pet_picker')), findsNothing);
 
-    final router = GoRouter.of(
-      tester.element(find.byType(PetCareEventsScreen)),
-    );
-    final petQuery =
-        router.routerDelegate.currentConfiguration.uri.queryParameters['pet'];
-    expect(petQuery, isNull);
-    expect(
-      readProvider(tester, careScopeControllerProvider).scope,
-      const CareScope.all(),
-    );
-    expect(_selectedRailTileCount(tester), 3);
-  });
+      final router = GoRouter.of(
+        tester.element(find.byType(PetCareEventsScreen)),
+      );
+      final petQuery =
+          router.routerDelegate.currentConfiguration.uri.queryParameters['pet'];
+      expect(petQuery, isNull);
+      expect(
+        readProvider(tester, careScopeControllerProvider).scope,
+        const CareScope.all(),
+      );
+      expect(_selectedRailTileCount(tester), 3);
+    },
+  );
 
   testWidgets('rail toggle updates scope, URL and household reset', (
     tester,
@@ -150,10 +151,7 @@ void main() {
       petStatus: {},
       petAttention: {},
     );
-    final summaryLine = careCompactHouseholdSummaryLine(
-      l,
-      snapshot.household,
-    );
+    final summaryLine = careCompactHouseholdSummaryLine(l, snapshot.household);
     final selector = find.byKey(const Key('care_compact_selector'));
     final filter = find.byKey(const Key('care_compact_filter_trigger'));
 
