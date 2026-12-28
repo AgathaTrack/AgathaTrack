@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
-/// Small eye pill on a [UnifiedPetTile] photo; 48×48 hit target, compact visuals.
+import '../../../../core/theme/app_color_tokens.dart';
+
+/// Prune peek on the right quarter of a selected [UnifiedPetTile]; opens profile.
 class PetTileViewProfileButton extends StatelessWidget {
   const PetTileViewProfileButton({
     super.key,
@@ -11,12 +13,12 @@ class PetTileViewProfileButton extends StatelessWidget {
   final VoidCallback onPressed;
   final String tooltip;
 
-  static const double _visualSize = 28;
-  static const double _iconSize = 16;
-  static const double _hitSize = 48;
+  /// Sheet fill: 70% transparent prune (`petCarePrimary` at 30% opacity).
+  static const double _sheetAlpha = 0.3;
 
   @override
   Widget build(BuildContext context) {
+    final prune = AppColorTokens.petCarePrimary;
     return Semantics(
       identifier: 'pet_tile_view_profile',
       button: true,
@@ -24,53 +26,17 @@ class PetTileViewProfileButton extends StatelessWidget {
       child: Tooltip(
         message: tooltip,
         child: Material(
-          color: Colors.transparent,
+          color: prune.withValues(alpha: _sheetAlpha),
           child: InkWell(
             onTap: onPressed,
-            customBorder: const StadiumBorder(),
-            child: const SizedBox(
-              width: _hitSize,
-              height: _hitSize,
-              child: Center(child: _PillVisual()),
+            child: Center(
+              child: Icon(
+                Icons.visibility_outlined,
+                color: prune,
+                semanticLabel: tooltip,
+              ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PillVisual extends StatelessWidget {
-  const _PillVisual();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final surface = theme.colorScheme.surface;
-    final border = theme.colorScheme.outlineVariant;
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: surface.withValues(alpha: 0.94),
-        borderRadius: BorderRadius.circular(
-          PetTileViewProfileButton._visualSize / 2,
-        ),
-        border: Border.all(color: border.withValues(alpha: 0.55)),
-        boxShadow: [
-          BoxShadow(
-            color: theme.colorScheme.shadow.withValues(alpha: 0.12),
-            blurRadius: 4,
-            offset: const Offset(0, 1),
-          ),
-        ],
-      ),
-      child: SizedBox(
-        width: PetTileViewProfileButton._visualSize,
-        height: PetTileViewProfileButton._visualSize,
-        child: Icon(
-          Icons.visibility_outlined,
-          size: PetTileViewProfileButton._iconSize,
-          color: theme.colorScheme.onSurfaceVariant,
         ),
       ),
     );

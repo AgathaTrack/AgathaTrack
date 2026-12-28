@@ -7,6 +7,7 @@ import '../../../../../../core/theme/app_color_tokens.dart';
 import '../../../../../../core/widgets/pet_care_dashboard_section_header.dart';
 import '../../../../../../l10n/app_localizations.dart';
 import '../../../../../pet_profile/pet_profile.dart';
+import '../../../../../pet_profile/presentation/widgets/pet_tile_view_profile_button.dart';
 import '../contracts/care_attention_contract.dart';
 import '../contracts/care_attention_providers.dart';
 import '../contracts/care_scope_contract.dart';
@@ -205,6 +206,7 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
                   tileWidth: tileWidth,
                   railHeight: railHeight,
                   railSelected: railSelected,
+                  profilePetId: profilePetId,
                 ),
               ),
               const SizedBox(height: 8),
@@ -214,25 +216,6 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
                 onOpenFilter: seam.filter.open,
                 showFilter: !filterBesidePicker,
               ),
-              if (profilePetId != null) ...[
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Semantics(
-                    identifier: 'care_compact_view_profile',
-                    button: true,
-                    label: l.careCompactViewProfile,
-                    child: TextButton(
-                      key: const Key('care_compact_view_profile'),
-                      onPressed: () => _openProfile(profilePetId),
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                      ),
-                      child: Text(l.careCompactViewProfile),
-                    ),
-                  ),
-                ),
-              ],
             ],
           ),
         ),
@@ -249,6 +232,7 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
     required double tileWidth,
     required double railHeight,
     required Set<String> railSelected,
+    required String? profilePetId,
   }) {
     final pet = seam.eligiblePets[index];
     final isSelected = railSelected.contains(pet.id);
@@ -315,6 +299,13 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
           photoPlaceholder: CareCompactPetPortrait(pet: pet),
           semanticsLabel: semanticsLabel,
           onTap: () => _togglePet(pet.id),
+          trailingProfilePeek: profilePetId == pet.id
+              ? PetTileViewProfileButton(
+                  key: const Key('care_compact_view_profile'),
+                  tooltip: l.careCompactViewProfile,
+                  onPressed: () => _openProfile(pet.id),
+                )
+              : null,
         ),
       ),
     );

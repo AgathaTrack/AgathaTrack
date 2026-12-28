@@ -106,15 +106,12 @@ export class CareFirstCompactPage {
     }).toPass({ timeout: 15_000 });
   }
 
-  /** Pet profile link when one pet is scoped (#3140); not per-tile eye pills. */
+  /** Pet profile peek on the scoped pet card when one pet is selected. */
   async openViewProfileForScopedPet(): Promise<void> {
     await refreshFlutterAccessibility(this.page);
-    const selector = this.page
-      .locator('[flt-semantics-identifier="care_compact_selector"]')
-      .or(this.page.locator('[key="care_compact_selector"]'));
     const scoped = this.page
-      .locator('[flt-semantics-identifier="care_compact_view_profile"]')
-      .or(selector.getByRole('button', { name: /View profile|Voir le profil/i }));
+      .locator('[flt-semantics-identifier="pet_tile_view_profile"]')
+      .or(this.page.locator('[key="care_compact_view_profile"]'));
     await expect(scoped.first()).toBeVisible({ timeout: 15_000 });
     await scoped.first().click();
     await refreshFlutterAccessibility(this.page);
