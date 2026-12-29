@@ -21,8 +21,12 @@ class NotificationInboxOverflowMenu extends StatelessWidget {
       label: l.notificationInboxOverflowTooltip,
       child: PopupMenuButton<_NotificationInboxOverflowAction>(
         tooltip: l.notificationInboxOverflowTooltip,
-        icon: const Icon(Icons.more_vert),
-        constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+        padding: EdgeInsets.zero,
+        icon: const Icon(Icons.more_vert, size: 24),
+        style: IconButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          fixedSize: const Size(48, 48),
+        ),
         onSelected: (action) {
           switch (action) {
             case _NotificationInboxOverflowAction.markAllRead:
