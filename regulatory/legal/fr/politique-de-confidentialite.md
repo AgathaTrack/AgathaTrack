@@ -96,7 +96,9 @@ Certains traitements peuvent être nécessaires afin de satisfaire à des obliga
 
 Les données personnelles peuvent être communiquées :
 - aux prestataires techniques intervenant pour l’hébergement ou le support d’Agatha Track, y compris **o2switch** pour l’hébergement et, le cas échéant, les services liés à l’email ;
-- au prestataire de paiement **Qonversion** pour la gestion des abonnements et paiements ;
+- au prestataire d’abonnements **RevenueCat** pour la facturation in-app et l’état des droits (via la boutique d’applications) ;
+- à **PostHog** (hébergement UE) pour des statistiques d’usage facultatives lorsque vous y consentez dans l’application ;
+- à **GitHub** (Microsoft), lorsque vous envoyez une demande d’assistance, pour le suivi dans un dépôt **privé** réservé au support client. GitHub agit en qualité de **sous-traitant** pour ce traitement. Si nous purgeons une issue d’assistance après conservation ou effacement de compte, nous remplaçons son titre et son contenu par `[removed]` ; le propriétaire du dépôt supprime l’issue ainsi purgée dans un délai de **sept jours**. Tant que cette suppression n’a pas lieu, des versions antérieures peuvent subsister dans l’historique des modifications GitHub.
 - à l’organisation concernée et à ses administrateurs autorisés, lorsqu’un utilisateur participe à l’espace de cette organisation ou lorsqu’une organisation saisit des données concernant une famille d’accueil externe ;
 - aux autorités compétentes, juridictions, régulateurs ou conseils professionnels lorsque la loi l’exige ou lorsque cela est raisonnablement nécessaire à la protection des droits, de la sécurité ou du service.
 
@@ -110,6 +112,8 @@ Agatha Track prévoit actuellement d’héberger et de traiter les données prin
 
 Agatha Track applique actuellement les principes de conservation suivants :
 - données de compte : conservées jusqu’à la suppression du compte, sauf obligation légale imposant une conservation plus longue ;
+- demandes d’assistance et pièces jointes : jusqu’à **12 mois** après envoi pour les tickets, **90 jours** pour les captures d’écran, puis suppression selon les règles serveur lorsque cela s’applique ;
+- statistiques facultatives (PostHog) : selon votre consentement et les paramètres du projet PostHog ; suppression lors de l’effacement de compte lorsque cela s’applique ;
 - sauvegardes : conservées jusqu’à 30 jours ;
 - comptes inactifs : peuvent être supprimés après 3 ans d’inactivité ;
 - dossiers de familles d’accueil externes : conservés jusqu’à suppression par l’organisation, ou après 5 ans d’inactivité sous réserve d’une vérification avec l’organisation concernée ;
@@ -119,7 +123,9 @@ La suppression effective peut intervenir en plusieurs étapes, notamment en rais
 
 ## 8. Cookies et technologies similaires
 
-À ce stade, Agatha Track prévoit d’utiliser uniquement des cookies ou technologies similaires strictement nécessaires à la sécurité, à l’authentification ou au fonctionnement essentiel du service. Si des cookies facultatifs, notamment de mesure d’audience ou publicitaires, sont ajoutés ultérieurement, Agatha Track mettra à jour son information relative aux cookies et sollicitera le consentement préalable lorsque celui-ci est requis.
+Agatha Track utilise des cookies ou technologies similaires strictement nécessaires à la sécurité, à l’authentification ou au fonctionnement essentiel du service.
+
+Si vous consentez aux statistiques dans l’application, Agatha Track peut utiliser **PostHog** (hébergement UE) pour collecter des événements d’usage et, si activé, une relecture de session masquée afin d’améliorer le produit. Vous pouvez retirer votre consentement à tout moment dans les paramètres. Sur le web, un chargeur PostHog minimal peut être présent lorsque l’analytics est configuré, mais **la capture d’événements ne s’exécute pas** tant que vous n’avez pas consenti dans l’application (et cesse si vous retirez le consentement).
 
 ## 9. Droits des personnes
 

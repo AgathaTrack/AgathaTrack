@@ -1,12 +1,14 @@
 # Agatha Track — Data Map
 
+**Engineering cross-check:** Live stack inventory in [`docs/engineering/privacy/data-inventory-matrix.md`](../docs/engineering/privacy/data-inventory-matrix.md) (Wave 1 PRIV-A, 2026-12-29). User identifiers are **UUID** in PostgreSQL; API server is **Node.js** (not Dart). Where legacy tables below still show integer IDs, treat UUID as authoritative.
+
 ## 1. Personal Data Fields Collected
 
 ### 1.1 Users Table
 
 | Field | Type | Purpose | Sensitive |
 |-------|------|---------|-----------|
-| `id` | Integer (auto) | Internal user identifier | No |
+| `id` | UUID | Internal user identifier | No |
 | `email` | VARCHAR(255) | Authentication, account identification, communication | Yes |
 | `password_hash` | VARCHAR(255) | Authentication (bcrypt-hashed, never stored in plaintext) | Yes |
 | `name` | VARCHAR(255) | Display name | Yes |
@@ -397,13 +399,13 @@ Veterinarian contact information stored includes: name, clinic, phone, email, ad
 
 ## 2. SDKs and Libraries Used
 
-### 2.1 Server-Side (Dart)
+### 2.1 Server-Side (Node.js)
 
 | Package | Version | Purpose | Data Access |
 |---------|---------|---------|-------------|
-| `postgres` | 3.5.7 | PostgreSQL database driver | Full database access |
-| `dart_jsonwebtoken` | ^3.3.1 | JWT token creation and verification | User identity claims |
-| `dbcrypt` | ^2.0.0 | Password hashing (bcrypt) | Password hashes only |
+| `pg` | (see `server/package.json`) | PostgreSQL database driver | Full database access |
+| `jsonwebtoken` | (see `server/package.json`) | JWT token creation and verification | User identity claims |
+| `bcrypt` | (see `server/package.json`) | Password hashing | Password hashes only |
 
 ### 2.2 Client-Side (Flutter)
 
@@ -419,8 +421,9 @@ Veterinarian contact information stored includes: name, clinic, phone, email, ad
 | `pdf` | ^3.11.2 | PDF document generation | Pet report data |
 | `printing` | ^5.13.4 | PDF printing/sharing | Generated PDF documents |
 | `web` | ^1.1.0 | Web platform interop | Browser APIs |
-| `purchases_flutter` | ^9.12.3 | RevenueCat subscription SDK | Subscription/entitlement status |
-| `purchases_ui_flutter` | ^9.12.3 | RevenueCat paywall UI | Subscription UI |
+| `purchases_flutter` | (see `flutter_app/pubspec.yaml`) | RevenueCat subscription SDK | Subscription/entitlement status |
+| `purchases_ui_flutter` | (see `flutter_app/pubspec.yaml`) | RevenueCat paywall UI | Subscription UI |
+| `posthog_flutter` | (see `flutter_app/pubspec.yaml`) | PostHog analytics (consent-gated) | Usage events when consented |
 | `uuid` | ^4.5.1 | UUID generation | No personal data |
 | `cupertino_icons` | ^1.0.8 | iOS-style icons | No data access |
 
@@ -490,17 +493,31 @@ Veterinarian contact information stored includes: name, clinic, phone, email, ad
 | **Privacy Policy** | https://www.revenuecat.com/privacy |
 | **DPA Available** | Yes |
 
-### 4.2 No Other Third-Party Data Sharing
+### 4.2 PostHog (Product Analytics, Consent-Gated)
 
-The application does **not** currently integrate:
-- Analytics SDKs (no Google Analytics, Firebase Analytics, Mixpanel, etc.)
-- Advertising SDKs (no ad networks)
-- Social login providers (no Google/Apple/Facebook sign-in)
-- Crash reporting SDKs (no Sentry, Crashlytics, etc.)
-- Push notification services (notifications are in-app only)
-- CDN or image hosting services (photos stored on own server)
+| Aspect | Detail |
+|--------|--------|
+| **SDK** | `posthog_flutter`; web builds may inject EU PostHog snippet when configured |
+| **Data Shared** | Usage events; optional session replay when enabled and consented |
+| **Purpose** | Product analytics and UX improvement |
+| **Legal Basis** | Consent (Art. 6(1)(a) GDPR) |
+| **Data Location** | PostHog Cloud EU (`eu.i.posthog.com`) when configured |
+| **Privacy Policy** | https://posthog.com/privacy |
 
-All data processing occurs on the application's own server infrastructure with the sole exception of RevenueCat for subscription management.
+### 4.3 GitHub (Support Issue Workflow)
+
+| Aspect | Detail |
+|--------|--------|
+| **Integration** | Support outbox creates issues in a **private** repository when `SUPPORT_GITHUB_REPO` is configured |
+| **Data Shared** | Support reference, category, title, user-submitted description/bug fields, allowlisted technical context |
+| **Purpose** | Customer support workflow for Agatha Track |
+| **Legal Basis** | Legitimate interest / contractual support (per privacy notice) |
+| **Processor** | GitHub (Microsoft) |
+| **Retention / deletion** | Server retention sweep (12 months tickets); erasure triggers redaction; org owner deletes `redacted` issues within seven days (operational runbook) |
+
+### 4.4 Other Third Parties (Not Integrated)
+
+The application does **not** integrate advertising networks, social login providers (Google/Apple/Facebook sign-in), or third-party crash reporting SDKs. In-app notifications are server-delivered; photos are stored on Agatha Track infrastructure unless otherwise stated above.
 
 ---
 
