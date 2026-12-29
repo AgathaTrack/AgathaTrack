@@ -387,6 +387,28 @@ describe('documents', () => {
     expect(await stored(item.id)).toEqual([item.onItem]);
   });
 
+  it('refuses a logger whose file moves to the item while they delete it', async () => {
+    const item = await withFiles();
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        'UPDATE health_event_photos SET health_occurrence_id = NULL WHERE id = $1', [item.onDate],
+      );
+      const pending = documents('careShare', item.id).remove(item.onDate).then((res) => res);
+      const blocked = async () => (await pool.query(
+        `SELECT 1 FROM pg_stat_activity
+          WHERE wait_event_type = 'Lock' AND query LIKE 'DELETE FROM health_event_photos%'`,
+      )).rows.length > 0;
+      while (!(await blocked())) await new Promise((resolve) => setTimeout(resolve, 20));
+      await client.query('COMMIT');
+      expect((await pending).statusCode).toBe(403);
+    } finally {
+      client.release();
+    }
+    expect(await stored(item.id)).toContain(item.onDate);
+  });
+
   it.each(NO_ACCESS)('%s can neither read nor change files', async (name) => {
     const item = await withFiles();
     const api = documents(name, item.id);

@@ -15,7 +15,7 @@ import {
  * Files on the care item itself are part of the item, so changing them needs
  * care item management (PEOPLE-CARE-TEAM-R-053). Files on a logged date don't.
  */
-async function mayChangeFile(pool, petId, userId, occurrenceId) {
+async function mayUploadFile(pool, petId, userId, occurrenceId) {
   return Boolean(occurrenceId) || userCanManageCareItems(pool, petId, userId);
 }
 
@@ -90,7 +90,7 @@ export function registerDocumentsRoutes(router, pool) {
           return res.status(400).json({ error: 'Invalid occurrence for entry' });
         }
       }
-      if (!(await mayChangeFile(pool, petId, userId, occurrenceId))) {
+      if (!(await mayUploadFile(pool, petId, userId, occurrenceId))) {
         return refuseItemFileChange(res);
       }
       const id = uuidv4();
@@ -121,21 +121,20 @@ export function registerDocumentsRoutes(router, pool) {
       if (!petId) {
         return res.status(404).json({ error: 'Entry not found' });
       }
-      const existing = await pool.query(
-        `SELECT url, health_occurrence_id FROM health_event_photos
-          WHERE id = $1 AND health_entry_id = $2`,
-        [req.params.photoId, req.params.entryId]
+      const canManage = await userCanManageCareItems(pool, petId, userId);
+      // One statement: a file whose date is being removed can't slip past the check.
+      const removed = await pool.query(
+        `DELETE FROM health_event_photos
+          WHERE id = $1 AND health_entry_id = $2
+            AND ($3::boolean OR health_occurrence_id IS NOT NULL)
+          RETURNING url`,
+        [req.params.photoId, req.params.entryId, canManage]
       );
-      const file = existing.rows[0];
-      if (!(await mayChangeFile(pool, petId, userId, file?.health_occurrence_id))) {
+      if (!canManage && removed.rows.length === 0) {
         return refuseItemFileChange(res);
       }
-      await pool.query(
-        'DELETE FROM health_event_photos WHERE id = $1 AND health_entry_id = $2',
-        [req.params.photoId, req.params.entryId]
-      );
-      if (existing.rows[0]?.url) {
-        removeHealthDocumentFromDisk(existing.rows[0].url);
+      if (removed.rows[0]?.url) {
+        removeHealthDocumentFromDisk(removed.rows[0].url);
       }
       res.json({ deleted: true });
     } catch (err) {
