@@ -26,6 +26,38 @@ Pet _pet({
 }
 
 void main() {
+  test('household Full access edits the profile but cannot share', () {
+    const pet = Pet(
+      id: 'p1',
+      name: 'Max',
+      species: 'Dog',
+      isShared: true,
+      householdAccessTier: 'full_access',
+    );
+    final context = PetDetailActions.resolveContext(
+      pet: pet,
+      experience: AppExperience.petCare,
+    );
+    expect(context.can(PetDetailAction.editProfile), isTrue);
+    expect(context.can(PetDetailAction.planAbsence), isTrue);
+    expect(context.can(PetDetailAction.manageSharing), isFalse);
+  });
+
+  test('household Can log care cannot edit the profile', () {
+    const pet = Pet(
+      id: 'p1',
+      name: 'Max',
+      species: 'Dog',
+      isShared: true,
+      householdAccessTier: 'can_log_care',
+    );
+    final context = PetDetailActions.resolveContext(
+      pet: pet,
+      experience: AppExperience.petCare,
+    );
+    expect(context.can(PetDetailAction.editProfile), isFalse);
+  });
+
   group('PetViewerRoleResolver', () {
     test('foster pet is fosterCarer regardless of experience', () {
       expect(

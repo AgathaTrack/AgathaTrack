@@ -5,7 +5,7 @@ audience: both
 domain: people
 feature_id: people_care_team
 status: implemented
-last_updated: 2026-12-27
+last_updated: 2026-12-29
 related_bdd: [away_planning.feature, away_plan_detail_v2.feature, sharing.feature, veterinarian_management.feature, notifications.feature]
 ---
 
@@ -97,6 +97,8 @@ There are 30 decisions. D1, D4, D7 and D10 were revised after an external review
 | PEOPLE-CARE-TEAM-D-041 | **Grouping uses contact roles:** `GET /pets/:petId/people` adds `contact.roles`; professional vs carer classification follows `ROLE_GROUP` / `ContactGroup`; vets via `vet` or `vet_nurse` roles or vet slots | Individual vets and groomers land in the correct group | Live | 2026-11-09 | people-around-pet-release |
 | PEOPLE-CARE-TEAM-D-042 | **People primary loads (design system § 6.10):** person detail/edit, households list/detail, and the legacy vet ID resolver use shared `AsyncErrorState` with Retry inside the existing shell; confirmed-missing records offer Back to contacts or Back to households; household pet inclusion waits on `petListProvider` and must not claim another member owns a pet while that lookup is loading or failed (`SupplementalStateCaption`) | ui-async-states-3f9b phase 4; C-7.1–C-11.1 | Live | 2026-11-10 | #2205 |
 | PEOPLE-CARE-TEAM-D-043 | **Care Item management is its own permission.** `userCanManageCareItems` (owner, co-parent, household Full access) guards creating, editing, moving, planning, pausing, resuming and reading item Notes. Logging keeps the wider edit check. Closing and deleting care stay with the record owner | The shared edit check also covers logging, so Can log care could edit, move and permanently delete care through the API | Live | 2026-12-27 | #3243 |
+| PEOPLE-CARE-TEAM-D-044 | **Household pets are listed with the person's other pets.** A household member sees them on the Care pet rail and every other pet list without opening a link | The grant opened the pet by link only, so there was no normal way to reach it | Live | 2026-12-29 | #3259 |
+| PEOPLE-CARE-TEAM-D-045 | **Temporary carer** is the product term for a person given access for one absence (formerly "absence guest"). Their pets sit on the same rail, marked with a teal border and a pill giving the last day. API, database and code names keep `guest` | "Temporary carer" says what the person does; the marker keeps a looked-after pet from reading as their own | Live | 2026-12-29 | #3259 |
 | PEOPLE-CARE-TEAM-D-044 | **Foster-only shares log care and don't manage it**, like Can log care | Owner decision. A frozen foster grant can still reach active Pet Care routes, and gets no more there than a carer | Live | 2026-12-27 | #3243 |
 
 ## Where we start
@@ -267,7 +269,7 @@ What Can log care people see depends on what the care needs, not on the type of 
 | --- | --- | --- |
 | PEOPLE-CARE-TEAM-R-053 | **Logging care and managing care items are separate.** The server applies the matrix below on every read and write path from the effective grant at request time. Pets carry `can_manage_care_items`, items carry `permissions { can_manage, can_close, can_delete }` and dates carry `permissions { can_undo_last_action, can_change_completed_on }`. The app hides what the person can't do | Live |
 
-| Action | Owner | Co-parent, Full access | Can log care, absence guest, foster share |
+| Action | Owner | Co-parent, Full access | Can log care, temporary carer, foster share |
 | --- | --- | --- | --- |
 | Record care, skip a date, log weight | Yes | Yes | Yes |
 | Choose what happens to the next date when recording late, or save that choice | Yes | Yes | No |
@@ -289,6 +291,20 @@ What Can log care people see depends on what the care needs, not on the type of 
 - *Given* any Can log care grant, *when* the person tries a management action through a current or older route, *then* it is refused and the item is unchanged (PEOPLE-CARE-TEAM-R-053; test: `server/test/db/careItemAccess.integration.test.js`).
 - *Given* any grant, *when* the pet or a date is read, *then* it says what the person may do (PEOPLE-CARE-TEAM-R-053; test: `server/test/db/careItemAccess.integration.test.js#offers Undo and a new completion date to the person who logged, and to managers`).
 - *Given* a person who only logs care, *when* they open Care details, *then* Edit, the care item menu and Close care are absent (PEOPLE-CARE-TEAM-R-053; test: `flutter_app/test/features/care_item/presentation/detail/care_item_detail_screen_test.dart#people who only log care see no management actions`).
+
+### Pets in the list
+
+| ID | Requirement | Status |
+|----|-------------|--------|
+| PEOPLE-CARE-TEAM-R-054 | **Household pets are listed.** `GET /pets/all` includes every pet shared into a household the person belongs to, once, with `household_access_tier`. Full access sees the whole profile and can edit it, assign a vet and plan absences, but can't share. Can log care gets the profile without insurance, bio or weight fields, on the list and the single-pet read | Live |
+| PEOPLE-CARE-TEAM-R-055 | **Temporary carers see the pet and when it ends.** While access is active, `GET /pets/all` includes the pet with `temporary_care_until` (last calendar day, latest of overlapping grants) and the trimmed profile of R-054. The pet card has a teal border and a solid pill, "Until 5 Jan", on the photo, and screen readers hear "Temporary carer until 5 January". A household membership or direct share outranks the temporary grant, so no marker shows. The pet leaves the list after the last day or on revocation | Live |
+
+- *Given* a household member of either tier, *when* they read their pet list, *then* the household pet appears once with their tier (PEOPLE-CARE-TEAM-R-054; test: `server/test/db/petListPeopleAccess.integration.test.js`).
+- *Given* household Full access, *when* they open the pet, *then* they can edit the profile but not manage sharing (PEOPLE-CARE-TEAM-R-054; test: `flutter_app/test/features/pet_profile/domain/services/pet_detail_actions_test.dart#household Full access edits the profile but cannot share`).
+- *Given* an active temporary grant, *when* the list is read, *then* the pet carries the last day, and after it ends the pet is gone (PEOPLE-CARE-TEAM-R-055; test: `server/test/db/petListPeopleAccess.integration.test.js`).
+- *Given* a temporary-care pet, *when* its card is shown, *then* it has the border, the date pill and the spoken label (PEOPLE-CARE-TEAM-R-055; test: `flutter_app/test/features/pet_profile/presentation/widgets/unified_pet_tile_test.dart#marks a temporary-care pet with its last day and says it`).
+
+Not built yet: grouping the rail by household when the person is in more than one (see [Grouping](#grouping)), and the calm explanation after temporary access ends (see [Access window](#access-window)).
 
 ### Visibility of contacts
 
@@ -344,7 +360,7 @@ Contacts have five layers (D11). This means no shared fact depends on whoever ty
 
 - *Given* a pet with no contact links and a directory containing a vet clinic and a vet person, *when* the owner opens Manage and taps the primary-vet picker, *then* both vets are listed and non-vet professionals are not (PEOPLE-CARE-TEAM-R-001; test: `flutter_app/test/features/people/presentation/pet/pet_people_section_test.dart#primary vet picker lists directory vets for an unlinked pet`).
 
-## Absences and guest access
+## Absences and temporary carers
 
 A sitter gets Can log care on the absence's pets, for the absence's dates, through their own account. Access never widens silently. If they don't sign up, they get the PDF handover (D8).
 
@@ -627,14 +643,14 @@ The people-data layers must be settled before vets are migrated, so the data is 
 | 1. Contacts v1 | **Interim rule:** until the phase 3 deletion guard ships, add no new `ON DELETE CASCADE` from `users` to shared data. New user foreign keys use `SET NULL` plus a snapshot. People screen for carers and professionals. Migrate `vets` into an identity plus a primary-vet pet relationship. Add the out-of-hours vet and emergency contacts. Provider on care items. Logged by, Performed by and history snapshots. The model supports linking an account, but this phase doesn't use it |
 | 2. Absence integration | Primary carer chosen from contacts, replacing `note_only`, with the model allowing backup carers and date ranges. "Looked after by" on the absence plan. "Carer no longer available" as a carer-coverage fact. PDF with emergency contacts, vets and attached documents |
 | 3. Households | Named households, organisers (always Full access), two tiers, one household per pet, grouping by household. The creation review step. Removal flows that show remaining grants. Automatic contact copies and needs-review states. A Who has access view with access history (a separate deliverable, capped as above). Guarded account deletion for pets other people rely on |
-| 4. Absence guest access | Invite via sign-up. Access limited to the absence's dates and pets, within the care handover scope. Confirmation before access widens. Automatic expiry and early revocation. Full access can grant it, and the record owner is notified. Local-day access windows, using the account timezone from D24. That timezone can ship earlier, on its own |
+| 4. Temporary carer access | Invite via sign-up. Access limited to the absence's dates and pets, within the care handover scope. Confirmation before access widens. Automatic expiry and early revocation. Full access can grant it, and the record owner is notified. Local-day access windows, using the account timezone from D24. That timezone can ship earlier, on its own |
 | 5. Later | Backup carers and date ranges in the UI. People linked to organisations. Features for professionals (D9). Child profiles (D14) |
 
 ## Away Planning integration (People phase 2+)
 
 Canonical carer wire rules: [away-planning-carer-model.md](/docs/domains/pet_care/features/away-planning-carer-model.md) (`AWAY-PLANNING-CARER-R-014`, `R-015`).
 
-**Shipped (per-pet away plans, 2026-11):** Full-access viewers (record owner, co-parent, household Full access) see and edit **that pet's away plan** only; other pets on the same absence are omitted from JSON and UI (CARE-CONTEXT-R-032, PEOPLE-D17). The declarer retains trip edit/delete and **Your absences** hub placement even when they lose Full access to a pet on the trip. Adding a pet to a saved absence runs the **guest access widen** confirmation when existing absence guests would gain a new pet (PEOPLE-D16). Co-parents are **not** notified when an absence that includes their pet is created or edited — see [care-context.md](/docs/domains/pet_care/features/care-context.md) out of scope.
+**Shipped (per-pet away plans, 2026-11):** Full-access viewers (record owner, co-parent, household Full access) see and edit **that pet's away plan** only; other pets on the same absence are omitted from JSON and UI (CARE-CONTEXT-R-032, PEOPLE-D17). The declarer retains trip edit/delete and **Your absences** hub placement even when they lose Full access to a pet on the trip. Adding a pet to a saved absence runs the **guest access widen** confirmation when existing temporary carers would gain a new pet (PEOPLE-D16). Co-parents are **not** notified when an absence that includes their pet is created or edited — see [care-context.md](/docs/domains/pet_care/features/care-context.md) out of scope.
 
 | Frozen Away decision | People amendment (in effect) |
 | --- | --- |

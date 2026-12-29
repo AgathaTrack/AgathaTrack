@@ -7,6 +7,19 @@ import 'package:pet_profile_app/features/pet_profile/domain/entities/pet_access_
 import 'package:pet_profile_app/features/sharing/domain/entities/pet_access.dart';
 
 void main() {
+  test('reads household tier and the last day of temporary care', () {
+    final pet = PetModel.fromJson(const {
+      'id': 'p1',
+      'name': 'Max',
+      'species': 'Dog',
+      'household_access_tier': 'can_log_care',
+      'temporary_care_until': '2027-01-05',
+    }).toEntity();
+
+    expect(pet.householdAccessTier, 'can_log_care');
+    expect(pet.temporaryCareUntil, DateTime(2027, 1, 5));
+  });
+
   final fullJson = {
     'id': 'test-id',
     'name': 'Buddy',

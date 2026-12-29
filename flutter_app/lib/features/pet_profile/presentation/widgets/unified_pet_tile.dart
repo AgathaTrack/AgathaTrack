@@ -9,6 +9,7 @@ import '../../domain/entities/pet.dart';
 import '../utils/pet_tile_dimensions.dart';
 import 'pet_photo_image.dart';
 import 'pet_tile_status_line.dart';
+import 'temporary_care_marker.dart';
 
 /// Reads [apiBaseUrlProvider] when a [ProviderScope] is present; otherwise web default.
 String resolveApiBaseUrlForPetPhoto(BuildContext context) {
@@ -70,7 +71,12 @@ class UnifiedPetTile extends StatelessWidget {
           context: PetTileContext.petCare,
           careStatus: CareStatus.allSet,
         );
-    final label = semanticsLabel ?? '${pet.name}, ${resolvedStatus.label}';
+    final careUntil = pet.temporaryCareUntil;
+    final baseLabel =
+        semanticsLabel ?? '${pet.name}, ${resolvedStatus.label}';
+    final label = careUntil == null
+        ? baseLabel
+        : '$baseLabel, ${temporaryCareSemanticsLabel(context, careUntil)}';
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -179,7 +185,9 @@ class UnifiedPetTile extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           margin: EdgeInsets.zero,
           shape: cardShape,
-          child: cardChild,
+          child: careUntil == null
+              ? cardChild
+              : TemporaryCareBorder(selected: selected, child: cardChild),
         );
 
         return SizedBox(
@@ -289,6 +297,7 @@ class _PhotoArea extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final careUntil = pet.temporaryCareUntil;
     Widget image = buildPetPhotoOrPlaceholder(
       photoPath: pet.photoPath,
       apiBaseUrl: apiBaseUrl,
@@ -320,6 +329,24 @@ class _PhotoArea extends StatelessWidget {
                 height: 24,
                 fit: BoxFit.contain,
               ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (careUntil != null) {
+      image = Stack(
+        fit: StackFit.expand,
+        children: [
+          image,
+          Positioned(
+            top: 6,
+            left: 6,
+            right: 6,
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: TemporaryCarePill(until: careUntil),
             ),
           ),
         ],

@@ -117,6 +117,7 @@ A row reads as "Jamie Taylor · Pet-sitting · Buddy, Luna". It never reads "Pro
 | Full access | Full access | Accès complet | |
 | Can log care | Can log care | Peut enregistrer les soins | |
 | No app access | No app access | Aucun accès à l'application | |
+| Temporary carer | Temporary carer | Garde temporaire (pet card) | Product term for access for one absence (D-045). Replaces "absence guest" |
 | Temporary access | Temporary access | Accès temporaire | Don't use "Guest access", which suggests a lighter account (D8) |
 | During an absence | Access during this absence | Accès pendant cette absence | |
 | With an end date | Access until 10 Oct | Accès jusqu'au 10 oct. | |

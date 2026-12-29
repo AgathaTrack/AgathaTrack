@@ -8,6 +8,7 @@ import 'package:pet_profile_app/features/pet_profile/presentation/widgets/pet_ti
 import 'package:pet_profile_app/features/pet_profile/presentation/widgets/pet_photo_placeholder.dart';
 import 'package:pet_profile_app/features/pet_profile/presentation/widgets/pet_tile_view_profile_button.dart';
 import 'package:pet_profile_app/features/pet_profile/presentation/widgets/unified_pet_tile.dart';
+import 'package:pet_profile_app/features/pet_profile/presentation/widgets/temporary_care_marker.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 
 void main() {
@@ -220,5 +221,38 @@ void main() {
     final statusFinder = find.text('Aucun soin planifié');
     expect(statusFinder, findsOneWidget);
     expect(find.textContaining('planifi…'), findsNothing);
+  });
+
+  testWidgets('marks a temporary-care pet with its last day and says it', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      wrap(
+        UnifiedPetTile(
+          pet: pet.copyWith(temporaryCareUntil: DateTime(2027, 1, 5)),
+          onTap: () {},
+          selected: true,
+          statusLine: const PetTileStatusLineData(label: 'Up to date'),
+        ),
+      ),
+    );
+
+    expect(find.text('Until Jan 5'), findsOneWidget);
+    expect(find.byType(TemporaryCareBorder), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(
+        'Buddy, Up to date, Temporary carer until January 5',
+      ),
+      findsOneWidget,
+    );
+    handle.dispose();
+  });
+
+  testWidgets('leaves other pets unmarked', (tester) async {
+    await tester.pumpWidget(wrap(UnifiedPetTile(pet: pet, onTap: () {})));
+
+    expect(find.byType(TemporaryCareBorder), findsNothing);
+    expect(find.byType(TemporaryCarePill), findsNothing);
   });
 }

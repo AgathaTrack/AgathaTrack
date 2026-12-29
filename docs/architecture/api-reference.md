@@ -295,6 +295,8 @@ Pet access management on `/api/pets/:id/...` (owner unless noted):
 
 Shared pets appear in `GET /api/pets/all` with `is_shared: true` and `access_role` (`carer` or `co_parent`). Fostered pets use `is_foster: true` (and `is_shared: false`). Shared and org-visible pets include `pet_parent_name` (display name of the pet parent); `primary_holder_name` is a deprecated alias.
 
+`GET /api/pets/all` also lists household pets and temporary-care pets (`is_shared: true`). Each pet carries `household_access_tier` (`full_access`, `can_log_care` or `null`) and `temporary_care_until` (`YYYY-MM-DD` or `null`). Household Can log care and temporary carers get `insurance`, `bio` and weight fields blanked, here and on `GET /api/pets/:id` (PEOPLE-CARE-TEAM-R-054, R-055).
+
 Share links are **single-use**: once accepted, the same link cannot be used by another user (`410`).
 
 ### Households (`/api/households`) — People phase 3

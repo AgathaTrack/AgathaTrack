@@ -194,6 +194,10 @@ Full primary on all guardian CTAs (option A).
 
 Org-guardianship pet photo border on guardian home: **primary** teal (subtle).
 
+## Temporary-carer marker
+
+`temporaryCare` `#1D7C84`: 3px pet-card border and solid date pill with `inverse` text (PEOPLE-CARE-TEAM-R-055). It sits inside the plum selection outline.
+
 ## Warm accent (never primary CTA)
 
 | Token | Hex |

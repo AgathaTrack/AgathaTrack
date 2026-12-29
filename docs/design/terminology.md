@@ -40,6 +40,7 @@ When multiple people are involved, use precise care-role language:
 | **care team** | Collective carers for one pet (Away Planning carer concept) |
 | **carer** / **caregiver** | General non-owner helper |
 | **sitter** | Temporary care arrangement |
+| **temporary carer** | Person given app access for one absence. Never "guest" in product copy |
 | **carer** | Someone with care-only shared access (`pet_access.role = carer`) — not the pet parent |
 | **co-parent** | Shared access with profile/vet/sharing admin (`pet_access.role = co_parent`) — owner minus transfer |
 | **Veterinary team** | Pet Care dashboard section and vet detail surfaces — the guardian's veterinary clinics (EN label; FR: *Équipe vétérinaire*). Not the same as **care team** (carers). |

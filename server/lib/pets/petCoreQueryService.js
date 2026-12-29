@@ -16,6 +16,7 @@ import {
   petRowToMap,
   PET_PARENT_NAME_SELECT_SQL,
 } from './petPresentation.js';
+import { peopleOnlyPetSql, withPeopleAccess } from './petPeopleAccess.js';
 
 /** `can_manage_care_items`: may create and change Care Items (PEOPLE-CARE-TEAM-R-053). */
 async function withCareItemManagement(pool, pets, userId) {
@@ -80,10 +81,18 @@ export async function listAllAccessiblePets(pool, userId) {
          SELECT 1 FROM org_pet_home_hidden oh
          WHERE oh.pet_id = p.id AND oh.user_id = $1
        )
+     UNION ALL
+     SELECT p.*, true AS is_shared, false AS is_foster, o.name AS organization_name,
+            ${FOSTER_PLACEMENT_SELECT_SQL},
+            ${PET_PARENT_NAME_SELECT_SQL},
+            NULL::varchar AS access_role
+     FROM pets p
+     LEFT JOIN organizations o ON o.id = p.organization_id
+     WHERE ${peopleOnlyPetSql('p', '$1')}
      ORDER BY created_at`,
     [userId, PET_ACCESS_ROLES, FOSTER_PET_ACCESS_ROLE, OPEN_PLACEMENT_STATUSES],
   );
-  const pets = result.rows.map(petRowToMap);
+  const pets = await withPeopleAccess(pool, result.rows.map(petRowToMap), userId);
   await autoAssignColors(pool, pets);
   return withCareItemManagement(pool, pets, userId);
 }
@@ -135,6 +144,7 @@ export async function getPetDetailForUser(pool, userId, petId) {
   if (result.rows.length === 0) {
     return { error: 'Pet not found', status: 404 };
   }
-  const [pet] = await withCareItemManagement(pool, [petRowToMap(result.rows[0])], userId);
+  const scoped = await withPeopleAccess(pool, [petRowToMap(result.rows[0])], userId);
+  const [pet] = await withCareItemManagement(pool, scoped, userId);
   return { pet };
 }
