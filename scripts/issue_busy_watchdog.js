@@ -80,7 +80,7 @@ function buildWatchdogComment(stale, thresholdHours) {
     next = `Next step: resume the light-plan run (\`continue light-plan #${stale.number}\`).`;
   } else if (stale.mergedAwaitingCloseout) {
     next =
-      'Next step: the delivery PR is already merged and Definition of Done is complete; do not run `/babysit-plus` on a merged PR. Let the engine tick advance close-out, or follow the owner close-out adoption path if the engine reports unauthorized close-out.';
+      'Next step: the delivery PR is already merged and Definition of Done is complete; do not run `/babysit-plus` on a merged PR. Let the engine tick advance close-out, or run `finish-work --pr <merged PR>`.';
   } else {
     next = 'Next step: resume the owning PR with `/babysit-plus`, or clear `busy` and record the state here.';
   }
