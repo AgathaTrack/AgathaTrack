@@ -5,7 +5,6 @@ const assert = require('node:assert/strict');
 const { loadConfig } = require('../issue_pipeline_v2_config');
 const { buildLaunchRecord } = require('../issue_pipeline_v2_launch');
 const { buildDeliveredComment } = require('./github_issue_workflow_markers');
-const { classifyMergeCloseoutEligibility } = require('./pipeline_delivery_closeout_evidence');
 const { deriveDeliveryFacts } = require('../issue_pipeline_v2_release');
 const { loadCloseout } = require('../issue_pipeline_v2_closeout');
 const { decide } = require('../issue_pipeline_v2_decide');
@@ -27,7 +26,7 @@ const note = (login, ms, body, updatedMs = ms) => ({
 
 const DOD = `Summary\n\n### Definition of Done\n- [x] Code\n- [x] Tests\n`;
 
-test('issue 3136 sequence: acceptance relaunch plus unlabelled worker merge authorizes close-out launch', async () => {
+test('issue 3136 sequence: acceptance relaunch plus unlabelled worker merge reaches close-out launch', async () => {
   const launchAt = BASE;
   const deliveredAt = BASE + 30 * MIN;
   const mergeAt = BASE + 60 * MIN;
@@ -83,20 +82,6 @@ test('issue 3136 sequence: acceptance relaunch plus unlabelled worker merge auth
     },
   ];
 
-  assert.equal(
-    classifyMergeCloseoutEligibility({
-      comments,
-      engineLogins: ENGINE,
-      mergedAt: iso(fixMergeAt),
-      pullNumber: 3200,
-      mergeSha: MERGE_SHA,
-      engineDeliveryPr: false,
-      pull: { author: BOT },
-      config,
-    }),
-    'confirmed-eligible',
-  );
-
   const issue = { body: DOD, labels: [{ name: 'busy' }, { name: 'ship-issue' }] };
   const { delivery } = deriveDeliveryFacts({ issue, prs, comments, engineLogins: ENGINE, config });
   assert.equal(delivery.lastActivityAt, fixMergeAt, 'busy-watchdog must not reset activity');
@@ -114,8 +99,6 @@ test('issue 3136 sequence: acceptance relaunch plus unlabelled worker merge auth
     now,
     io: { restFn },
   });
-  assert.equal(closeout.authorized, true);
-
   const facts = {
     mode: 'on',
     stage: 'In progress',
@@ -125,70 +108,10 @@ test('issue 3136 sequence: acceptance relaunch plus unlabelled worker merge auth
     aatFieldsPresent: true,
     linkedPrs: prs,
     closeout,
-    closeoutUnauthorizedAlertPrs: new Set(),
     holds: {},
     blocked: '',
     ...deriveDeliveryFacts({ issue, prs, comments, engineLogins: ENGINE, config }),
   };
   const action = decide(facts, config);
   assert.equal(action.type, 'closeout-launch', action.reason || action.row);
-});
-
-test('negative close-out authority cases', () => {
-  const mergeAt = BASE + 120 * MIN;
-  const deliveredAt = BASE + 30 * MIN;
-  const relaunchOkAt = BASE + 90 * MIN;
-  const baseComments = [
-    note(ENGINE[0], BASE, buildLaunchRecord({ runId: 'run-d0', agent: 'cursor-a', purpose: 'delivery' })),
-    note(ENGINE[0], deliveredAt, buildDeliveredComment(3156)),
-    note(
-      ENGINE[0],
-      relaunchOkAt,
-      '<!-- v2:aat-relaunch merge=' + MERGE_SHA + ' reason=implementation agent=cursor-a run=run-r1 -->',
-    ),
-  ];
-  const klass = (extra = {}, pull = {}) =>
-    classifyMergeCloseoutEligibility({
-      comments: baseComments,
-      engineLogins: ENGINE,
-      mergedAt: iso(mergeAt),
-      pullNumber: 3200,
-      mergeSha: MERGE_SHA,
-      engineDeliveryPr: false,
-      pull: { author: BOT, ...pull },
-      config,
-      ...extra,
-    });
-
-  assert.equal(klass({ pull: { author: 'KanopeeKa' } }), 'confirmed-premature', 'wrong author');
-  assert.equal(
-    klass({
-      comments: [
-        note(ENGINE[0], BASE, buildLaunchRecord({ runId: 'run-d0', agent: 'cursor-a', purpose: 'delivery' })),
-        note(ENGINE[0], deliveredAt, buildDeliveredComment(3156)),
-        note(
-          ENGINE[0],
-          relaunchOkAt,
-          '<!-- v2:aat-relaunch merge=' + MERGE_SHA + ' reason=implementation agent=cursor-a failed=1 -->',
-        ),
-      ],
-    }),
-    'confirmed-premature',
-    'failed-only relaunch',
-  );
-  assert.equal(
-    klass({
-      comments: [
-        note(ENGINE[0], BASE, buildLaunchRecord({ runId: 'run-d0', agent: 'cursor-a', purpose: 'delivery' })),
-        note(ENGINE[0], deliveredAt, buildDeliveredComment(3156)),
-        note(
-          ENGINE[0],
-          mergeAt + MIN,
-          '<!-- v2:aat-relaunch merge=' + MERGE_SHA + ' reason=implementation agent=cursor-a run=run-late -->',
-        ),
-      ],
-    }),
-    'confirmed-premature',
-    'relaunch after merge',
-  );
 });

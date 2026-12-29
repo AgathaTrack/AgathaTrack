@@ -3,7 +3,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { evaluateDeliveryEligibility, EXIT } = require('./pipeline_delivery_eligibility');
-const { classifyMergeCloseoutEligibility } = require('./pipeline_delivery_closeout_evidence');
 const { buildLaunchPending, buildLaunchRecord } = require('../issue_pipeline_v2_launch');
 const { buildAatLaunch, buildAatRelaunch } = require('../issue_pipeline_v2_acceptance');
 
@@ -116,33 +115,35 @@ test('launch-pending returns exit launch_pending for worker implement', () => {
   assert.equal(d.reason, 'launch-pending');
 });
 
-test('premature merge closeout refused without delivery launch before merge', () => {
-  const mergedAt = '2026-12-14T20:22:00Z';
-  assert.equal(
-    classifyMergeCloseoutEligibility({
-      comments: [],
-      engineLogins: ENGINE,
-      mergedAt,
-      issueNumber: 2997,
-    }),
-    'confirmed-premature',
-  );
-  const d = evaluateDeliveryEligibility({
-    operation: 'closeout',
-    role: 'delivery-worker',
-    stage: 'In Main',
-    issueNumber: 2997,
-    authoritativeMode: 'on',
-    authoritativeModeReadable: true,
-    scopeLabel: '',
-    scopeReadable: true,
-    comments: [],
-    engineLogins: ENGINE,
-    pipelineAgentId: 'cursor-a',
-    pull: { merged_at: mergedAt, body: 'Refs #2997', title: 'Fix' },
-  });
-  assert.equal(d.allowed, false);
-  assert.equal(d.reason, 'premature-merge');
+const closeoutInput = {
+  operation: 'closeout',
+  role: 'unidentified',
+  stage: 'In Main',
+  issueNumber: 2997,
+  authoritativeMode: 'on',
+  authoritativeModeReadable: true,
+  scopeLabel: '',
+  scopeReadable: true,
+  comments: [],
+  engineLogins: ENGINE,
+  pull: { number: 3000, merged_at: '2026-12-14T20:22:00Z', body: 'Refs #2997', title: 'Fix' },
+};
+
+test('a merged PR closes out with no engine launch and no owner approval (D-014)', () => {
+  const d = evaluateDeliveryEligibility(closeoutInput);
+  assert.equal(d.allowed, true);
+  assert.equal(d.reason, 'clear');
+});
+
+test('closeout ignores engine holds and still honours human holds (D-014)', () => {
+  for (const blocked of ['stalled', 'launch-failed']) {
+    assert.equal(evaluateDeliveryEligibility({ ...closeoutInput, blocked }).allowed, true, blocked);
+  }
+  for (const blocked of ['decision', 'question', 'paused', 'sensitive']) {
+    assert.equal(evaluateDeliveryEligibility({ ...closeoutInput, blocked }).reason, `blocked-${blocked}`);
+  }
+  const merge = evaluateDeliveryEligibility({ ...closeoutInput, operation: 'merge', stage: 'In progress', blocked: 'stalled' });
+  assert.equal(merge.reason, 'blocked-stalled');
 });
 
 const baseV2 = {

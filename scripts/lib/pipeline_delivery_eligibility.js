@@ -5,13 +5,13 @@
  */
 
 const { canonicalStage } = require('../issue_pipeline_v2_decide');
+const { isEngineHold } = require('../issue_pipeline_v2_holds');
 const { resolveOwnershipFromConfig } = require('./pipeline_authoritative_v2_config');
 const {
   findWorkerAuthority,
   findPendingWorkerLaunch,
   findIssuePendingLaunch,
 } = require('./pipeline_delivery_worker_evidence');
-const { classifyMergeCloseoutEligibility } = require('./pipeline_delivery_closeout_evidence');
 const { hasOwnerMergeApproval } = require('./pipeline_owner_merge_approval');
 const { linksIssue } = require('./list_linked_prs');
 const { isIntegrationBase } = require('./pr_delivery_title_rule');
@@ -232,7 +232,9 @@ function evaluateDeliveryEligibility(input) {
     factsUnreadable,
     configUnreadable: configUnreadable && input.issueReadable !== false,
   });
-  if (hold.blocked && operation !== 'handoff') {
+  // Engine holds (`stalled`, `launch-failed`) are retry bookkeeping: clearing one is not required to close out.
+  const engineHoldAtCloseout = operation === 'closeout' && hold.row === 'delivery.guard.blocked' && isEngineHold(input.blocked);
+  if (hold.blocked && !engineHoldAtCloseout && operation !== 'handoff') {
     return {
       allowed: false,
       exitCode: operation === 'handoff' ? EXIT.allowed : EXIT.refused,
@@ -398,43 +400,6 @@ function evaluateDeliveryEligibility(input) {
         ownership: ownership.ownership,
         stage: stageName,
       };
-    }
-    if (input.pull.merged_at || input.mergedAt) {
-      const classification = classifyMergeCloseoutEligibility({
-        comments: input.comments,
-        engineLogins: input.engineLogins,
-        mergedAt: input.pull.merged_at || input.mergedAt,
-        pullNumber: input.pull.number,
-        mergeSha: input.pull.merge_commit_sha,
-        pull: input.pull,
-        issueNumber: input.issueNumber,
-        labels: input.labels,
-        ownerAssignee: input.ownerAssignee,
-      });
-      if (classification === 'confirmed-premature') {
-        return {
-          allowed: false,
-          exitCode: EXIT.refused,
-          reason: 'premature-merge',
-          row: 'delivery.guard.premature-merge',
-          operation,
-          ownership: ownership.ownership,
-          stage: stageName,
-          mergeClass: classification,
-        };
-      }
-      if (classification === 'unknown') {
-        return {
-          allowed: false,
-          exitCode: EXIT.refused,
-          reason: 'closeout-unknown',
-          row: 'delivery.guard.closeout-unknown',
-          operation,
-          ownership: ownership.ownership,
-          stage: stageName,
-          mergeClass: classification,
-        };
-      }
     }
   }
 

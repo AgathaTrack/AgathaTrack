@@ -161,10 +161,6 @@ function markerNote(comment, engine, marker) {
  * `v2:launch-failed` do not count.
  */
 const { commentCountsAsDeliveryActivity, engineCommentStartsDeliveryRun } = require('./lib/pipeline_delivery_worker_launch_evidence');
-const {
-  latestCloseoutUnauthorizedAlertPr,
-  closeoutUnauthorizedAlertPrs,
-} = require('./lib/pipeline_closeout_unauthorized_hold');
 
 function engineStartedRun(comment, engine) {
   return engineCommentStartsDeliveryRun(comment, [...engine]);
@@ -221,8 +217,6 @@ function deriveDeliveryFacts({ issue, prs, comments, engineLogins, config }) {
     prAuthors: [...new Set(prs.filter((pr) => pr.merged).map((pr) => pr.author).filter(Boolean))],
     mergedUnfinishedAlertPr: latestMergedUnfinishedAlertPr(comments, engineLogins),
     mergedUnfinishedAlertPrs: mergedUnfinishedAlertPrs(comments),
-    closeoutUnauthorizedAlertPr: latestCloseoutUnauthorizedAlertPr(comments, engineLogins),
-    closeoutUnauthorizedAlertPrs: closeoutUnauthorizedAlertPrs(comments),
   };
 }
 

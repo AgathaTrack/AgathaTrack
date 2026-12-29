@@ -1,12 +1,11 @@
 'use strict';
 
 /**
- * Delivery worker launch records for close-out authority, worker exit, and activity
+ * Delivery worker launch records for worker exit, and activity
  * (PIPE-V2-D-CLOSE-006, PIPE-V2-D-HANDOFF-002, issue 3136 stranded close-out).
  */
 
 const { listLaunchRecords, parseLaunchComment } = require('../issue_pipeline_v2_launch');
-const { resolveAgent } = require('../issue_pipeline_v2_config');
 const AAT_RELAUNCH = /<!--\s*v2:aat-relaunch\b([^>]*)-->/i;
 const WATCHDOG_MARKER = '<!-- busy-watchdog -->';
 /** `issue-busy-watchdog.yml` posts with `PAWPET_CLAUDE_TOKEN`. */
@@ -84,51 +83,6 @@ function listDeliveryWorkerLaunchRecords({ comments, engineLogins }) {
 }
 
 /**
- * Delivery worker launches strictly before `mergedAtMs` and after `newestDeliveredAt`.
- * @param {{ comments?: object[], engineLogins?: string[], mergedAtMs: number, newestDeliveredAt?: number }} input
- */
-function deliveryLaunchesBeforeMerge(input) {
-  const mergedAtMs = input.mergedAtMs;
-  const newestDeliveredAt = Number.isFinite(input.newestDeliveredAt) ? input.newestDeliveredAt : 0;
-  if (!Number.isFinite(mergedAtMs)) {
-    return [];
-  }
-  return listDeliveryWorkerLaunchRecords({
-    comments: input.comments,
-    engineLogins: input.engineLogins,
-  }).filter(
-    (record) =>
-      record.kind === 'launch' &&
-      Number.isFinite(record.at) &&
-      record.at < mergedAtMs &&
-      record.at > newestDeliveredAt,
-  );
-}
-
-/**
- * @param {{ author?: string }} pull
- * @param {object[]} deliveryLaunches
- * @param {object} config pipeline-agents config
- */
-function pullAuthorMatchesLaunchedWorker(pull, deliveryLaunches, config) {
-  const author = String(pull?.author || pull?.user?.login || '')
-    .trim()
-    .toLowerCase();
-  if (!author) {
-    return false;
-  }
-  const launch = deliveryLaunches.at(-1);
-  if (!launch?.agent) {
-    return false;
-  }
-  const actsAs = resolveAgent(config, launch.agent)?.actsAs;
-  if (!actsAs) {
-    return false;
-  }
-  return actsAs.toLowerCase() === author;
-}
-
-/**
  * Whether a comment should advance `lastActivityAt` in delivery facts.
  */
 function commentCountsAsDeliveryActivity(comment, engineLogins) {
@@ -172,8 +126,6 @@ module.exports = {
   BUSY_WATCHDOG_LOGINS,
   aatRelaunchAsLaunchRecords,
   listDeliveryWorkerLaunchRecords,
-  deliveryLaunchesBeforeMerge,
-  pullAuthorMatchesLaunchedWorker,
   commentCountsAsDeliveryActivity,
   engineCommentStartsDeliveryRun,
 };
