@@ -84,10 +84,15 @@ export class NotificationsPage {
     await this.expectPanelLoaded();
   }
 
-  /** Drawer-only chrome: mark-all, v2 explainer, inbox tabs, or Activity empty copy. */
+  /** Drawer-only chrome: overflow menu, inbox tabs, or Activity empty copy. */
   private panelChromeLocator() {
     return this.page
-      .getByRole('button', { name: /Mark all as read|Tout marquer comme lu/i })
+      .locator('[flt-semantics-identifier="notification_inbox_overflow_menu"]')
+      .or(
+        this.page.getByRole('button', {
+          name: /Notification options|Options de notifications/i,
+        }),
+      )
       .or(
         this.page.getByText(
           /Reminders now live in Actions|Les rappels sont dans Actions|Nothing new\.|Rien de nouveau/i,
@@ -170,7 +175,7 @@ export class NotificationsPage {
   async expectLoaded(): Promise<void> {
     // Try panel first, then legacy full-screen
     const panelReady = this.page
-      .getByRole('button', { name: /Mark all as read|Tout marquer comme lu/i })
+      .locator('[flt-semantics-identifier="notification_inbox_overflow_menu"]')
       .or(this.emptyStateLocator());
     const legacyTitle = this.page.getByText('Notifications').first();
     await Promise.race([
@@ -257,18 +262,33 @@ export class NotificationsPage {
     });
   }
 
+  private inboxOverflowButton() {
+    return this.page
+      .locator('[flt-semantics-identifier="notification_inbox_overflow_menu"]')
+      .or(
+        this.page.getByRole('button', {
+          name: /Notification options|Options de notifications/i,
+        }),
+      )
+      .first();
+  }
+
   async markAllRead(): Promise<void> {
+    await refreshFlutterAccessibility(this.page);
+    await this.inboxOverflowButton().click();
+    await this.page.waitForTimeout(400);
+    await refreshFlutterAccessibility(this.page);
     const markAll = this.page
-      .locator('[flt-semantics-identifier="notification_panel_mark_all_read"]')
-      .or(this.page.getByLabel(/Mark all as read|Tout marquer comme lu/i))
+      .getByRole('menuitem', { name: /Mark all as read|Tout marquer comme lu/i })
       .or(
         this.page.getByRole('button', {
           name: /Mark all as read|Tout marquer comme lu/i,
         }),
       )
       .first();
-    await markAll.click();
+    await markAll.click({ timeout: 15_000 });
     await this.page.waitForTimeout(800);
+    await refreshFlutterAccessibility(this.page);
   }
 
   async openSettings(): Promise<void> {
