@@ -25,7 +25,7 @@ Canonical trigger chain and proof inputs: [promotion-contract.md](./promotion-co
 
 When legacy handlers run: merge notify sets **In Main** and posts the expected UAT tag; after all `deploy-uat.yml` gates pass, UAT notify sets **In UAT** (or adds `question` on failure). Merges with **no linked product issue** still run the same deploy path; results go to the coordination issue (`UAT_COORDINATION_ISSUE`, production **#313**) with marker `<!-- agent-uat-result:<tag> -->`. Prod notify selects by org **`Stage` = In UAT**, then **Done** and close.
 
-An **execute-plan control issue** is not a UAT ticket (title starts with `execute-plan`). **Light-plan** tracking issues use `Refs #n` on the release PR; the delivery session ends at release squash — post-merge Stage and acceptance are engine-owned when pipeline v2 applies (ISSUE-PIPELINE-D-002).
+An **execute-plan control issue** is not a UAT ticket (title starts with `execute-plan`). **Light-plan** tracking issues use `Refs #n` on the release PR; the delivery session ends after release squash **and** programme close-out (`pipeline_verdict.js done complete` when engine-launched, or `finish-work` when standalone) per [light-plan SKILL](../../.cursor/skills/light-plan/SKILL.md) §Release — not at squash alone. Post-close-out **Stage**, acceptance, and issue **Done** remain engine-owned when pipeline v2 applies (ISSUE-PIPELINE-D-002).
 
 **Manual UAT rerun:** Actions → **Deploy UAT (uat.agathatrack.com)** → Run workflow with `deploy_ref` = your UAT tag (e.g. `uat-260709-122`).
 
