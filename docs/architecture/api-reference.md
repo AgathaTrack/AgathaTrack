@@ -180,7 +180,7 @@ Shipped in server phases s1–s6: writer, access, usages, relationships + vet pr
 
 ### Health entries (`/api/health-entries`)
 
-CRUD: `GET /` (optional `?pet_id=`), `GET /export` (CSV), `GET /:id`, `POST /` (verifies pet ownership), `PUT /:id` (needs `version`), `PATCH /:id` (name, notes, reminder), `PATCH /:id/settings` (schedule and other settings, with `?preview=true`), `DELETE /:id`, `GET|POST /:id/photos`, `DELETE /:entryId/photos/:photoId`. `POST /:id/photos` accepts one multipart `photo` document: JPG/JPEG, PNG, or PDF, up to 2 MB.
+CRUD: `GET /` (optional `?pet_id=`), `GET /export` (CSV), `GET /:id`, `POST /` (verifies pet ownership), `PUT /:id` (needs `version`), `PATCH /:id` (name, notes, reminder), `PATCH /:id/settings` (schedule and other settings, with `?preview=true`), `DELETE /:id`, `GET|POST /:id/photos`, `DELETE /:entryId/photos/:photoId`. `POST /:id/photos` accepts one multipart `photo` document: JPG/JPEG, PNG, or PDF, up to 2 MB. The server sets the stored `url` for this and for `POST /api/health-issues/:id/documents`; a `url` sent by the client is ignored.
 
 **Care-item files** (`documentsRouter.js`, `HEALTH_DOCUMENTS_MANAGE` / manage-care on the pet):
 `GET /:id/photos` lists files for callers with manage-care access. Upload and delete on the **care item**
@@ -189,7 +189,7 @@ still upload/delete item-level files when `HEALTH_DOCUMENTS_MANAGE` passes. Uplo
 linked to a **health occurrence** (logged date) uses manage-care without the stricter item-management
 split. Inaccessible pets → **404**.
 
-**Access:** logging care needs manage-care access on the pet. Creating, editing, moving, planning, pausing, resuming and reading `notes` also need care-item management, and closing or deleting care needs the record owner ([PEOPLE-CARE-TEAM-R-053](../domains/people/features/people-care-team.md#managing-care-items)). Entries carry `permissions { can_manage, can_close, can_delete }`; `GET /:id/occurrences/:occId` adds `permissions { can_undo_last_action, can_change_completed_on }`; pets carry `can_manage_care_items`.
+**Access:** logging care needs manage-care access on the pet. Creating, editing, moving, planning, pausing, resuming, adding or deleting a file on the item itself (no `health_occurrence_id`) and reading `notes` also need care-item management, and closing or deleting care needs the record owner ([PEOPLE-CARE-TEAM-R-053](../domains/people/features/people-care-team.md#managing-care-items)). Entries carry `permissions { can_manage, can_close, can_delete }`; `GET /:id/occurrences/:occId` adds `permissions { can_undo_last_action, can_change_completed_on }`; pets carry `can_manage_care_items`.
 
 **Saves and closure:** `version` / `field_versions` on single reads, `resume_held`, and the refusals `version_required`, `care_item_changed`, `fields_changed`, `closure_owner_only`, `closure_confirmation_required`, `closure_no_longer_applies` are described in [care-schedule-management.md](../domains/pet_care/features/care-schedule-management.md#routes) (D-CSM-037, D-CSM-038).
 

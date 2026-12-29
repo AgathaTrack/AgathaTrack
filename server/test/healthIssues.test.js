@@ -10,6 +10,9 @@ const JWT_SECRET = process.env.JWT_SECRET || process.env.SESSION_SECRET || 'defa
 const userId = 'test-user-id';
 const token = jwt.sign({ id: userId, email: 'test@example.com' }, JWT_SECRET, { expiresIn: '1h' });
 
+// Document ids are UUIDs, and a stored file is named after its row's id.
+const DOC_ID = '3f1a2b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b';
+
 function makeIssueRow(overrides = {}) {
   return {
     id: 'hi-1',
@@ -102,9 +105,9 @@ describe('Health Issues API', () => {
           return { rows: [] };
         }
 
-        if (sql.includes('SELECT url FROM health_issue_documents WHERE health_issue_id')) {
+        if (sql.includes('SELECT id FROM health_issue_documents WHERE health_issue_id')) {
           return {
-            rows: [{ url: '/uploads/health_documents/doc-1.pdf' }],
+            rows: [{ id: DOC_ID }],
           };
         }
 
@@ -135,9 +138,9 @@ describe('Health Issues API', () => {
           };
         }
 
-        if (sql.includes('SELECT url FROM health_issue_documents WHERE id =')) {
+        if (sql.includes('SELECT id FROM health_issue_documents WHERE id =')) {
           return {
-            rows: [{ url: '/uploads/health_documents/doc-1.pdf' }],
+            rows: [{ id: DOC_ID }],
           };
         }
 
@@ -464,7 +467,7 @@ describe('Health Issues API', () => {
     });
 
     it('removes document files from disk when deleting an issue', async () => {
-      const docPath = path.join(uploadDir, 'doc-1.pdf');
+      const docPath = path.join(uploadDir, `${DOC_ID}.pdf`);
       fs.writeFileSync(docPath, 'pdf-content');
       const res = await request(app)
         .delete('/api/health-issues/hi-1')
@@ -593,7 +596,7 @@ describe('Health Issues API', () => {
     });
 
     it('removes the document file from disk', async () => {
-      const docPath = path.join(uploadDir, 'doc-1.pdf');
+      const docPath = path.join(uploadDir, `${DOC_ID}.pdf`);
       fs.writeFileSync(docPath, 'pdf-content');
       const res = await request(app)
         .delete('/api/health-issues/hi-1/documents/doc-1')
