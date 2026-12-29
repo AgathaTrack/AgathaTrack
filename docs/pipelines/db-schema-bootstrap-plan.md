@@ -106,7 +106,7 @@ Set an explicit non-production `APP_ENV` (e.g. `development`, `ci`, `uat`) befor
 | Item | Purpose |
 |------|---------|
 | `db/schema/migration-manifest.json` | Authoritative list of `NNN_*.sql` files |
-| `db/schema/canonical.sql` | Generated snapshot of the v3 baseline plus the incrementals listed in `db/schema/migration-manifest.json` at the last regeneration. Do not infer the migration range from this row; read the manifest. |
+| `db/schema/canonical.sql` | Generated snapshot of the v3 baseline plus migrations 001–020. Historical scope of this phase only; the current incremental range is the manifest, not this row. |
 | `scripts/db/check-migration-manifest.js` | Manifest ↔ disk integrity |
 | `scripts/db/normalize-schema-dump.js` | Stable `pg_dump` comparison |
 | `scripts/db/check-schema-equivalence.sh` | Bootstrap path → dump → diff canonical |
@@ -114,7 +114,7 @@ Set an explicit non-production `APP_ENV` (e.g. `development`, `ci`, `uat`) befor
 
 ### Developer workflow (schema change PR)
 
-1. Add `db/migrations/021_feature.sql` (forward-only).
+1. Add the next forward-only `db/migrations/NNN_*.sql` file. `021_feature.sql` is the historical example from the original plan; take the next free number from the tail of `db/schema/migration-manifest.json`.
 2. Append filename to `db/schema/migration-manifest.json`.
 3. Run `scripts/db/regenerate-canonical.sh` and commit `canonical.sql`.
 4. Run `scripts/db/check-schema-equivalence.sh` locally (Postgres required).
@@ -123,7 +123,7 @@ Set an explicit non-production `APP_ENV` (e.g. `development`, `ci`, `uat`) befor
 ### Exit criteria
 
 - [x] Manifest lists all incremental migrations on disk.
-- [x] Canonical snapshot regenerated from the v3 baseline plus the manifest incrementals (tick as recorded; not re-verified in this document).
+- [x] Canonical snapshot regenerated from the v3 baseline plus migrations 001–020. Historical result at the time of this phase; the current range is in `db/schema/migration-manifest.json`. Current schema equivalence has not been re-verified in this document.
 - [x] Equivalence check passes locally.
 - [x] Manifest check in governance pre-push (lightweight, no Postgres).
 - [x] Equivalence check in PR startup smoke (Postgres already provisioned).
