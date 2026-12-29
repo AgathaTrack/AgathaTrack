@@ -7216,6 +7216,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get notificationNeedsResponse => 'Réponse attendue';
 
   @override
+  String get notificationInboxAccountSection => 'Compte';
+
+  @override
+  String notificationFromOrganization(String organization) {
+    return 'De : $organization';
+  }
+
+  @override
   String get notificationInboxActivityEmpty =>
       'Rien de nouveau pour l\'instant. Quand quelqu\'un partage un animal ou rejoint votre foyer, vous le verrez ici.';
 

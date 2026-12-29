@@ -2764,6 +2764,15 @@
   "notificationCloseDrawer": "Close notifications",
   "notificationInboxOverflowTooltip": "Notification options",
   "notificationNeedsResponse": "Needs your response",
+  "notificationInboxAccountSection": "Account",
+  "notificationFromOrganization": "From: {organization}",
+  "@notificationFromOrganization": {
+    "placeholders": {
+      "organization": {
+        "type": "String"
+      }
+    }
+  },
   "notificationInboxActivityEmpty": "Nothing new. When someone shares a pet or joins your household, you'll see it here.",
   "notificationInboxForYouEmpty": "No suggestions right now.",
   "notificationInboxForYouSuggestionsOff": "Agatha Suggestions are off. Turn them on here when you want Agatha to look for care insights again.",

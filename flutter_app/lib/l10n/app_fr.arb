@@ -2603,6 +2603,15 @@
   "notificationCloseDrawer": "Fermer les notifications",
   "notificationInboxOverflowTooltip": "Options de notifications",
   "notificationNeedsResponse": "Réponse attendue",
+  "notificationInboxAccountSection": "Compte",
+  "notificationFromOrganization": "De : {organization}",
+  "@notificationFromOrganization": {
+    "placeholders": {
+      "organization": {
+        "type": "String"
+      }
+    }
+  },
   "notificationInboxActivityEmpty": "Rien de nouveau pour l'instant. Quand quelqu'un partage un animal ou rejoint votre foyer, vous le verrez ici.",
   "notificationInboxForYouEmpty": "Pas de suggestion pour l'instant.",
   "notificationInboxForYouSuggestionsOff": "Les suggestions Agatha sont désactivées. Réactivez-les ici pour qu'Agatha repère à nouveau des pistes de soins.",
