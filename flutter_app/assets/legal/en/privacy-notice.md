@@ -106,7 +106,13 @@ Agatha Track does not sell personal data.
 
 ## 6. International transfers
 
-Agatha Track currently intends to keep its primary hosting and processing within the EU/EEA or the UK, and based on the current information provided, it does not intentionally use vendors outside the EU/EEA or UK for the processing covered by this notice. If this changes, Agatha Track will update this notice and implement the appropriate legal safeguards required by applicable law.
+Agatha Track intends to keep primary hosting and processing within the EU/EEA or the UK where possible. Some subprocessors used to deliver the service may process personal data outside the EU/EEA or UK, including in the United States, when you use those features:
+
+- **RevenueCat** (in-app subscriptions) — United States; we rely on appropriate safeguards such as Standard Contractual Clauses and RevenueCat’s data processing terms.
+- **GitHub** (Microsoft) — when you submit a support request and our GitHub workflow is enabled, issue content is stored on GitHub infrastructure; we rely on GitHub’s processor terms and applicable safeguards.
+- **PostHog** — when you opt in to analytics, we use PostHog Cloud **EU** (Frankfurt) so usage events are processed in the EU/EEA.
+
+If we add processors or locations, Agatha Track will update this notice and implement safeguards required by applicable law.
 
 ## 7. How long data is kept
 
