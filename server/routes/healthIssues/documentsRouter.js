@@ -62,7 +62,7 @@ export function registerDocumentsRoutes(router, pool) {
       const id = uuidv4();
       const url = req.file
         ? saveHealthDocument(req.file, id)
-        : req.body?.url || buildHealthFileApiPath(id);
+        : buildHealthFileApiPath(id);
       const result = await pool.query(
         'INSERT INTO health_issue_documents (id, health_issue_id, url) VALUES ($1, $2, $3) RETURNING *',
         [id, req.params.id, url]
@@ -81,15 +81,15 @@ export function registerDocumentsRoutes(router, pool) {
         return res.status(404).json({ error: 'Not found' });
       }
       const existing = await pool.query(
-        'SELECT url FROM health_issue_documents WHERE id = $1 AND health_issue_id = $2',
+        'SELECT id FROM health_issue_documents WHERE id = $1 AND health_issue_id = $2',
         [req.params.documentId, req.params.issueId]
       );
       await pool.query(
         'DELETE FROM health_issue_documents WHERE id = $1 AND health_issue_id = $2',
         [req.params.documentId, req.params.issueId]
       );
-      if (existing.rows[0]?.url) {
-        removeHealthDocumentFromDisk(existing.rows[0].url);
+      if (existing.rows[0]) {
+        removeHealthDocumentFromDisk(existing.rows[0].id);
       }
       res.json({ deleted: true });
     } catch (err) {

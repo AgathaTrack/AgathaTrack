@@ -134,11 +134,11 @@ export default function healthIssuesRoutes(pool) {
         return res.status(404).json({ error: 'Not found' });
       }
       const docs = await pool.query(
-        'SELECT url FROM health_issue_documents WHERE health_issue_id = $1',
+        'SELECT id FROM health_issue_documents WHERE health_issue_id = $1',
         [req.params.id]
       );
       for (const row of docs.rows) {
-        removeHealthDocumentFromDisk(row.url);
+        removeHealthDocumentFromDisk(row.id);
       }
       await pool.query('DELETE FROM health_issues WHERE id = $1', [req.params.id]);
       res.json({ deleted: true });

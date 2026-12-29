@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 import { hasPetCapability, PET_CAPABILITIES } from '../../lib/petCapabilityPolicy.js';
 import { recordPetActivityForPet } from '../../lib/petActivity.js';
+import { userCanManageCareItems } from '../../lib/petAccess.js';
 import {
   extractUserId,
   handleDocumentUpload,
@@ -10,22 +11,39 @@ import {
   removeHealthDocumentFromDisk,
 } from './shared.js';
 
+/**
+ * Files on the care item itself are part of the item, so changing them needs
+ * care item management (PEOPLE-CARE-TEAM-R-053). Files on a logged date don't.
+ */
+async function mayUploadFile(pool, petId, userId, occurrenceId) {
+  return Boolean(occurrenceId) || userCanManageCareItems(pool, petId, userId);
+}
+
+function refuseItemFileChange(res) {
+  return res.status(403).json({
+    error: 'Only people who manage this care can change its documents',
+    code: 'item_management_required',
+  });
+}
+
 export function registerDocumentsRoutes(router, pool) {
-  async function canManageHealthDocuments(pool, entryId, userId) {
+  /** The item's pet when the user may work with its documents, else null. */
+  async function documentsPetId(pool, entryId, userId) {
     const row = await pool.query(
       'SELECT pet_id FROM care_items WHERE id = $1 LIMIT 1',
       [entryId],
     );
     const petId = row.rows[0]?.pet_id;
-    if (!petId) return false;
-    return hasPetCapability(pool, userId, petId, PET_CAPABILITIES.HEALTH_DOCUMENTS_MANAGE);
+    if (!petId) return null;
+    const allowed = await hasPetCapability(pool, userId, petId, PET_CAPABILITIES.HEALTH_DOCUMENTS_MANAGE);
+    return allowed ? petId : null;
   }
 
   router.get('/:id/photos', asyncHandler(async (req, res) => {
     const userId = extractUserId(req);
     if (!userId) return res.status(401).json({ error: 'Unauthorized' });
     try {
-      if (!(await canManageHealthDocuments(pool, req.params.id, userId))) {
+      if (!(await documentsPetId(pool, req.params.id, userId))) {
         return res.status(404).json({ error: 'Entry not found' });
       }
       const occurrenceId =
@@ -55,13 +73,10 @@ export function registerDocumentsRoutes(router, pool) {
     const userId = extractUserId(req);
     if (!userId) return res.status(401).json({ error: 'Unauthorized' });
     try {
-      if (!(await canManageHealthDocuments(pool, req.params.id, userId))) {
+      const petId = await documentsPetId(pool, req.params.id, userId);
+      if (!petId) {
         return res.status(404).json({ error: 'Entry not found' });
       }
-      const entryRow = await pool.query(
-        'SELECT pet_id FROM care_items WHERE id = $1',
-        [req.params.id],
-      );
       const body = req.body || {};
       const occurrenceId =
         body.health_occurrence_id || body.healthOccurrenceId || null;
@@ -75,16 +90,18 @@ export function registerDocumentsRoutes(router, pool) {
           return res.status(400).json({ error: 'Invalid occurrence for entry' });
         }
       }
+      if (!(await mayUploadFile(pool, petId, userId, occurrenceId))) {
+        return refuseItemFileChange(res);
+      }
       const id = uuidv4();
       const row = await insertHealthEventPhoto(pool, {
         photoId: id,
         entryId: req.params.id,
         occurrenceId,
         file: req.file,
-        bodyUrl: req.body?.url,
       });
       recordPetActivityForPet(pool, {
-        petId: entryRow.rows[0]?.pet_id,
+        petId,
         actorUserId: userId,
         eventType: 'document_upload',
         metadata: { document_count: 1 },
@@ -99,19 +116,24 @@ export function registerDocumentsRoutes(router, pool) {
     const userId = extractUserId(req);
     if (!userId) return res.status(401).json({ error: 'Unauthorized' });
     try {
-      if (!(await canManageHealthDocuments(pool, req.params.entryId, userId))) {
+      const petId = await documentsPetId(pool, req.params.entryId, userId);
+      if (!petId) {
         return res.status(404).json({ error: 'Entry not found' });
       }
-      const existing = await pool.query(
-        'SELECT url FROM health_event_photos WHERE id = $1 AND health_entry_id = $2',
-        [req.params.photoId, req.params.entryId]
+      const canManage = await userCanManageCareItems(pool, petId, userId);
+      // One statement: a file whose date is being removed can't slip past the check.
+      const removed = await pool.query(
+        `DELETE FROM health_event_photos
+          WHERE id = $1 AND health_entry_id = $2
+            AND ($3::boolean OR health_occurrence_id IS NOT NULL)
+          RETURNING id`,
+        [req.params.photoId, req.params.entryId, canManage]
       );
-      await pool.query(
-        'DELETE FROM health_event_photos WHERE id = $1 AND health_entry_id = $2',
-        [req.params.photoId, req.params.entryId]
-      );
-      if (existing.rows[0]?.url) {
-        removeHealthDocumentFromDisk(existing.rows[0].url);
+      if (!canManage && removed.rows.length === 0) {
+        return refuseItemFileChange(res);
+      }
+      if (removed.rows[0]) {
+        removeHealthDocumentFromDisk(removed.rows[0].id);
       }
       res.json({ deleted: true });
     } catch (err) {

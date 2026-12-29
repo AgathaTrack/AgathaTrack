@@ -332,6 +332,103 @@ describe('what a client is told it may do', () => {
   });
 });
 
+describe('documents', () => {
+  const documents = (name, itemId) => {
+    const send = (method, path = '') => request(harness.app)[method](
+      `/api/health-entries/${itemId}/photos${path}`,
+    ).set('Authorization', `Bearer ${people[name].token}`);
+    return {
+      list: () => send('get'),
+      add: (occurrenceId) => send('post').send({
+        url: '/uploads/note.pdf', health_occurrence_id: occurrenceId,
+      }),
+      remove: (fileId) => send('delete', `/${fileId}`),
+    };
+  };
+  const stored = async (itemId) => (await pool.query(
+    'SELECT id FROM health_event_photos WHERE health_entry_id = $1 ORDER BY id', [itemId],
+  )).rows.map((row) => row.id);
+  /** An item carrying one file of its own and one on a date. */
+  async function withFiles() {
+    const item = await weekly();
+    const onItem = await documents('owner', item.id).add();
+    const onDate = await documents('owner', item.id).add(item.first);
+    expect([onItem.statusCode, onDate.statusCode]).toEqual([201, 201]);
+    return { ...item, onItem: onItem.body.id, onDate: onDate.body.id };
+  }
+
+  it.each(MANAGERS)('%s adds and deletes files on the item and on a date', async (name) => {
+    const item = await withFiles();
+    const api = documents(name, item.id);
+    for (const occurrenceId of [undefined, item.first]) {
+      const added = await api.add(occurrenceId);
+      expect(added.statusCode).toBe(201);
+      expect((await api.remove(added.body.id)).statusCode).toBe(200);
+    }
+    expect((await api.remove(item.onItem)).statusCode).toBe(200);
+    expect((await api.remove(item.onDate)).statusCode).toBe(200);
+    expect(await stored(item.id)).toEqual([]);
+  });
+
+  it.each(LOGGERS)('%s changes files on a date, not on the item', async (name) => {
+    const item = await withFiles();
+    const api = documents(name, item.id);
+    const before = await stored(item.id);
+    for (const res of [await api.add(), await api.remove(item.onItem)]) {
+      expect([res.statusCode, res.body.code]).toEqual([403, 'item_management_required']);
+    }
+    expect(await stored(item.id)).toEqual(before);
+    expect((await api.list()).body).toHaveLength(2);
+
+    const added = await api.add(item.first);
+    expect(added.statusCode).toBe(201);
+    expect((await api.remove(added.body.id)).statusCode).toBe(200);
+    expect((await api.remove(item.onDate)).statusCode).toBe(200);
+    expect(await stored(item.id)).toEqual([item.onItem]);
+  });
+
+  it('refuses a logger whose file moves to the item while they delete it', async () => {
+    const item = await withFiles();
+    const client = await pool.connect();
+    let pending;
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        'UPDATE health_event_photos SET health_occurrence_id = NULL WHERE id = $1', [item.onDate],
+      );
+      pending = documents('careShare', item.id).remove(item.onDate).then((res) => res);
+      const blockedByUs = async () => (await pool.query(
+        'SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))', [client.processID],
+      )).rows.length > 0;
+      const deadline = Date.now() + 3000;
+      while (!(await blockedByUs())) {
+        if (Date.now() > deadline) throw new Error('the delete never waited for the date removal');
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      await client.query('COMMIT');
+      expect((await pending).statusCode).toBe(403);
+    } finally {
+      await client.query('ROLLBACK'); // no-op once committed
+      client.release();
+      await pending;
+    }
+    expect(await stored(item.id)).toContain(item.onDate);
+  });
+
+  it.each(NO_ACCESS)('%s can neither read nor change files', async (name) => {
+    const item = await withFiles();
+    const api = documents(name, item.id);
+    const before = await stored(item.id);
+    for (const res of [
+      await api.list(), await api.add(), await api.add(item.first),
+      await api.remove(item.onItem), await api.remove(item.onDate),
+    ]) {
+      expect(res.statusCode).toBe(404);
+    }
+    expect(await stored(item.id)).toEqual(before);
+  });
+});
+
 describe('Delete care', () => {
   it('only the owner deletes, and never closed care', async () => {
     const item = await weekly();
