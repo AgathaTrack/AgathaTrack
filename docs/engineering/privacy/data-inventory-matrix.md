@@ -128,11 +128,15 @@ See **§8.2 PostHog verification log**. When the build key is set, the web snipp
 
 Environment: `POSTHOG_API_KEY=phc_synthetic_test_key` + `inject_posthog_web.sh` (restored clean `index.html` after check). No production keys.
 
-**Method.** Release build of `origin/main` at `f619d28` with `POSTHOG_API_KEY=phc_synthetic_test_key`, served by the local backend on a disposable database that was dropped afterwards. Chromium via Playwright, 1280×900. Synthetic account only. No production keys and no real customer data. Scripts are not committed; the steps above are the reproduction.
+**Method.** Release build of `origin/main` at `f619d28`.
+- Web build: `flutter_app/scripts/inject_posthog_web.sh` with `POSTHOG_API_KEY=phc_synthetic_test_key`, then `flutter build web --release --no-tree-shake-icons --no-web-resources-cdn --dart-define=POSTHOG_API_KEY=phc_synthetic_test_key`. The tracked `web/index.html` was restored afterwards.
+- Server: `cd server && node bin/start.js` with `PGDATABASE` set to a disposable database (bootstrapped with `APP_ENV=development ./e2e/scripts/bootstrap-db.sh`). `E2E` and `NODE_ENV` were unset, so the CSP from `server/config/securityHeaders.js` was active. The browser logged the `array.js` CSP violation on every load, which confirms the block.
+- Browser: Chromium via Playwright, 1280×900, PostHog hosts routed locally and answered with stub responses. No real PostHog host was reached.
+- Synthetic account only. No production keys and no real customer data. The database was dropped afterwards. The scripts are not committed; the commands above are the reproduction.
 
 **Observed.** "Queue" means calls the app made against the snippet's `window.posthog` stub. The SDK never loaded in this build, so no queued call was transmitted.
 
-| Scenario | Queue (calls the app made) | Stored consent (`flutter.consent_*`) | PostHog network requests |
+| Scenario | Queue (calls the app made) | Stored consent (`consent_*` keys; web localStorage `flutter.consent_*`) | PostHog network requests |
 |----------|----------------------------|--------------------------------------|--------------------------|
 | First visit, no choice | empty; snippet `init` ran once | none; banner shown | 0; `array.js` load blocked by CSP |
 | Reject Optional | empty | analytics `false`, responded `true` | 0 |
