@@ -73,9 +73,7 @@ void main() {
     expect(box.width, 148);
   });
 
-  testWidgets('stacks trailing profile peek above tile content', (
-    tester,
-  ) async {
+  testWidgets('stacks the profile panel above the photo', (tester) async {
     var profileTapped = false;
     final l = lookupAppLocalizations(const Locale('en'));
 
@@ -84,7 +82,7 @@ void main() {
         UnifiedPetTile(
           pet: pet,
           onTap: () {},
-          trailingProfilePeek: PetTileViewProfileButton(
+          photoProfilePeek: PetTileViewProfileButton(
             key: const Key('view_profile_overlay'),
             tooltip: l.careCompactViewProfile,
             onPressed: () => profileTapped = true,
@@ -113,7 +111,7 @@ void main() {
           pet: pet,
           selected: true,
           onTap: () => scopeTapped = true,
-          trailingProfilePeek: PetTileViewProfileButton(
+          photoProfilePeek: PetTileViewProfileButton(
             tooltip: l.careCompactViewProfile,
             onPressed: () => profileTapped = true,
           ),

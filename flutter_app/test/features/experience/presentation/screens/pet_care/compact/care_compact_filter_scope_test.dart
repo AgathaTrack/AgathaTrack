@@ -131,7 +131,11 @@ void main() {
     expect(_chip('family', 'dental'), findsOneWidget);
     expect(_scope(tester).scope, CareScope.all(listFilter: {milo.id}));
     expect(_location(tester).queryParameters.containsKey('pet'), isFalse);
-    expect(find.byKey(const Key('care_compact_view_profile')), findsNothing);
+    // The rail shows Milo as the only selected card, so that panel shows.
+    expect(
+      find.byKey(Key('care_compact_view_profile_${milo.id}')),
+      findsOneWidget,
+    );
     expect(
       find.byKey(const Key('care_compact_filtered_empty')),
       findsOneWidget,

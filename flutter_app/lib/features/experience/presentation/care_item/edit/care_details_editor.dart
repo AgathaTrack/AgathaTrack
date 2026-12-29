@@ -292,7 +292,8 @@ class _CareDetailsEditorState extends ConsumerState<CareDetailsEditor> {
         AppFormActionsBar(
           isLoading: _saving,
           isDirty: _changes.isNotEmpty,
-          canSave: _changes.isNotEmpty && !_nameMissing && !_saving,
+          // A missing name takes the focus instead of being saved.
+          canSave: _changes.isNotEmpty && !_saving,
           onSave: _save,
           onCancel: _cancel,
           saveLabel: l.save,

@@ -1,5 +1,5 @@
 # Non-blocking full CI audit on main — every N merges (default 12) or stale window.
-# Complements path-scoped PR CI; does not block merges.
+# Complements path-scoped PR CI; does not block merges. Cadence: scripts/ci/merge-audit-counter.sh.
 name: CI full audit (main)
 
 on:
@@ -8,7 +8,7 @@ on:
     types: [completed]
 
 permissions:
-  actions: write
+  actions: read
   contents: read
   issues: write
 
@@ -30,32 +30,18 @@ jobs:
       flutter_shards: ${{ steps.shards.outputs.list }}
     steps:
       - uses: actions/checkout@v5
-
-      - name: Restore merge counter state
-        uses: actions/cache/restore@v5
-        id: audit-state-cache
         with:
-          path: .ci-full-audit-state
-          key: ci-full-audit-state-${{ github.run_id }}
-          restore-keys: |
-            ci-full-audit-state-
+          fetch-depth: 0 # the counter walks main back to the last audited commit
 
-      - name: Bump counter and decide
+      - name: Count merges since the last audit and decide
         id: counter
         env:
-          CI_AUDIT_STATE_FILE: .ci-full-audit-state/state.json
-        run: bash scripts/ci/merge-audit-counter.sh decide
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/ci/merge-audit-counter.sh
 
       - name: List Flutter CI shards (flutter_app/test/ci_shards.json)
         id: shards
         run: echo "list=$(node scripts/ci/flutter-shards.mjs list --json)" >> "$GITHUB_OUTPUT"
-
-      - name: Save merge counter state
-        uses: actions/cache/save@v5
-        if: always()
-        with:
-          path: .ci-full-audit-state
-          key: ci-full-audit-state-${{ github.run_id }}
 
   startup-smoke:
     needs: decide
@@ -182,12 +168,3 @@ jobs:
           AUDIT_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           AUDIT_SUMMARY: "Full audit failed (merge count ${{ needs.decide.outputs.merge_count }}, reason: ${{ needs.decide.outputs.reason }})."
         run: bash scripts/ci/spawn-ci-audit-agent-issue.sh
-
-  skip-notice:
-    name: Audit skipped
-    needs: decide
-    if: needs.decide.outputs.should_run != 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - run: |
-          echo "::notice::CI full audit skipped (merge_count=${{ needs.decide.outputs.merge_count }}). Next at multiples of 12 or stale window."

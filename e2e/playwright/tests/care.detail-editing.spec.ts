@@ -1,12 +1,16 @@
 /**
  * @bdd care_detail_editing.feature
  * Scenario: Editing the name and notes in the Details card
+ * Scenario: Signing in again after the session ends during an edit
  * Scenario: Moving this and following dates after checking the preview
  * Scenario: Changing how often care repeats after checking its dates
  * Scenario: Deleting care from the Care details menu
  */
+import type { Route } from '@playwright/test';
+
 import { test, expect, loginAs } from '../fixtures/auth.fixture';
 import { CareItemPage } from '../pages/care-item.page';
+import { LandingPage } from '../pages/landing.page';
 import { createCareItem, getCareItem, withCareClock } from '../support/care-api';
 import { createPet, type TestUser } from '../support/api';
 import { createTestUser } from '../support/ui-auth';
@@ -55,6 +59,27 @@ test.describe('Editing care on Care details', () => {
     } finally {
       await withCareClock(null, page);
     }
+  });
+
+  test('Signing in again after the session ends during an edit', async ({ page }) => {
+    const { pet, entry } = await weeklyCare('Paw balm');
+    await loginAs(page, user, { experience: 'guardian' });
+    const careItem = new CareItemPage(page);
+    await careItem.open(pet.id, entry.id);
+    await careItem.startRenaming('Lost name');
+
+    const endedSession = (route: Route) =>
+      route.fulfill({ status: 401, contentType: 'application/json', body: '{"error":"Unauthorized"}' });
+    await page.route('**/backend/api/**', endedSession);
+    await careItem.submitDetails();
+    await expect(page).toHaveURL(/\/landing\?returnTo=/);
+    expect(new URL(page.url()).searchParams.get('returnTo')).toBe(`/pet/${pet.id}/events/${entry.id}`);
+    await expect(page.getByRole('button', { name: /^Keep editing$/ })).toHaveCount(0);
+
+    await page.unroute('**/backend/api/**', endedSession);
+    await new LandingPage(page).login(user.email, user.password);
+    await expect(page).toHaveURL(new RegExp(`/pet/${pet.id}/events/${entry.id}`), { timeout: 30_000 });
+    await careItem.expectContextStripCareName('Paw balm');
   });
 
   test('Moving this and following dates after checking the preview', async ({ page }) => {

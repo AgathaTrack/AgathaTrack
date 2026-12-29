@@ -12,8 +12,7 @@ import '../contracts/care_attention_providers.dart';
 import '../contracts/care_scope_contract.dart';
 import '../contracts/care_scope_state.dart';
 import 'care_compact_attention_summary.dart';
-import 'care_compact_filter_controls.dart';
-import 'care_compact_pet_picker.dart';
+import 'care_compact_pet_portrait.dart';
 import 'care_compact_pet_query_sync.dart';
 import 'care_compact_pet_rail.dart';
 import 'care_compact_seam.dart';
@@ -47,6 +46,9 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
     _focusForPet(widget.seam.eligiblePets[index].id).requestFocus();
   }
 
+  Set<String> get _eligiblePetIds =>
+      widget.seam.eligiblePets.map((pet) => pet.id).toSet();
+
   @override
   void dispose() {
     for (final node in _petFocusNodes.values) {
@@ -56,26 +58,19 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
     super.dispose();
   }
 
-  void _applyRailSelection(Set<String> selectedPetIds) {
-    final next = careScopeForRailSelection(selectedPetIds);
-    ref.read(careScopeControllerProvider.notifier).select(next);
-    syncCareCompactPetQuery(context, ref, next);
-  }
-
   void _togglePet(String petId) {
     final index = widget.seam.eligiblePets.indexWhere((p) => p.id == petId);
     if (index < 0) return;
-    final selected = careCompactRailSelectedPetIds(widget.seam.scope);
-    final next = Set<String>.from(selected);
-    if (next.contains(petId)) {
-      next.remove(petId);
-    } else {
-      next.add(petId);
-    }
+    final next = careScopeAfterRailTap(
+      scope: widget.seam.scope,
+      petId: petId,
+      eligiblePetIds: _eligiblePetIds,
+    );
     if (index != _keyboardFocusIndex) {
       setState(() => _keyboardFocusIndex = index);
     }
-    _applyRailSelection(next);
+    ref.read(careScopeControllerProvider.notifier).select(next);
+    syncCareCompactPetQuery(context, ref, next);
   }
 
   void _moveKeyboardFocus(int index) {
@@ -144,13 +139,12 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
     final tileWidth = petCareDashboardPetCardWidth(viewportWidth);
     final peekWidth = careCompactAddPetPeekWidth(viewportWidth);
     final railHeight = PetTileDimensions.heightFor(context);
-    final railSelected = careCompactRailSelectedPetIds(scope);
-    final profilePetId = scope.kind == CareScopeKind.pet ? scope.petId : null;
+    final railDisplaySelected = careCompactRailDisplaySelectedPetIds(
+      scope,
+      _eligiblePetIds,
+    );
     final summary = _summaryLine(l, attention, scope);
-    final showPicker = seam.eligiblePets.isNotEmpty;
-    // Sharing the picker's row keeps the first overdue row above Add care.
-    final filterBesidePicker =
-        showPicker && !CareCompactSummaryFilterRow.stacksFilter(context);
+    final showRail = seam.eligiblePets.isNotEmpty;
 
     return Semantics(
       identifier: 'care_compact_selector',
@@ -163,57 +157,31 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (showPicker) ...[
-                Row(
-                  children: [
-                    Expanded(
-                      child: Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: CareCompactPetPicker(
-                          pets: seam.eligiblePets,
-                          selectedIds: railSelected,
-                          onTogglePet: _togglePet,
-                          onClear: () => _applyRailSelection(const {}),
-                        ),
-                      ),
-                    ),
-                    if (filterBesidePicker) ...[
-                      const SizedBox(width: 8),
-                      CareCompactFilterTrigger(
-                        activeCount: seam.filter.activeCount,
-                        onOpen: seam.filter.open,
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 8),
-              ],
-              CareCompactPinnedPetRail(
-                height: railHeight,
-                tileWidth: tileWidth,
-                peekWidth: peekWidth,
-                scrollStep: tileWidth + 12,
-                scrollController: _railScroll,
-                cacheExtent: tileWidth * seam.eligiblePets.length * 2,
-                itemCount: seam.eligiblePets.length,
-                itemBuilder: (context, index) => _petRailTile(
-                  context,
-                  l: l,
-                  seam: seam,
-                  attention: attention,
-                  index: index,
+              if (showRail)
+                CareCompactPinnedPetRail(
+                  height: railHeight,
                   tileWidth: tileWidth,
-                  railHeight: railHeight,
-                  railSelected: railSelected,
-                  profilePetId: profilePetId,
+                  peekWidth: peekWidth,
+                  scrollStep: tileWidth + 12,
+                  scrollController: _railScroll,
+                  cacheExtent: tileWidth * seam.eligiblePets.length * 2,
+                  itemCount: seam.eligiblePets.length,
+                  itemBuilder: (context, index) => _petRailTile(
+                    context,
+                    l: l,
+                    seam: seam,
+                    attention: attention,
+                    index: index,
+                    tileWidth: tileWidth,
+                    railHeight: railHeight,
+                    railDisplaySelected: railDisplaySelected,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
+              if (showRail) const SizedBox(height: 8),
               CareCompactSummaryFilterRow(
                 summary: summary,
                 filterActiveCount: seam.filter.activeCount,
                 onOpenFilter: seam.filter.open,
-                showFilter: !filterBesidePicker,
               ),
             ],
           ),
@@ -230,11 +198,10 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
     required int index,
     required double tileWidth,
     required double railHeight,
-    required Set<String> railSelected,
-    required String? profilePetId,
+    required Set<String> railDisplaySelected,
   }) {
     final pet = seam.eligiblePets[index];
-    final isSelected = railSelected.contains(pet.id);
+    final isSelected = railDisplaySelected.contains(pet.id);
     final status = switch (attention) {
       CareAttentionResolved(:final petStatus) =>
         petStatus[pet.id] ?? CarePetStatus.unavailable,
@@ -298,10 +265,12 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
           photoPlaceholder: CareCompactPetPortrait(pet: pet),
           semanticsLabel: semanticsLabel,
           onTap: () => _togglePet(pet.id),
-          trailingProfilePeek: profilePetId == pet.id
+          // Every selected card, however many are selected (D-CIE-073).
+          photoProfilePeek: isSelected
               ? PetTileViewProfileButton(
-                  key: const Key('care_compact_view_profile'),
+                  key: Key('care_compact_view_profile_${pet.id}'),
                   tooltip: l.careCompactViewProfile,
+                  semanticsLabel: l.careCompactViewProfileFor(pet.name),
                   onPressed: () => _openProfile(pet.id),
                 )
               : null,

@@ -474,11 +474,6 @@ export const ALLOWLIST = Object.freeze([
     issue: 3170,
   },
   {
-    path: 'scripts/ci/merge-audit-counter.test.sh',
-    reason: 'Shell tests for merge-audit-counter.sh; CI runs the live counter only — wire in a follow-up.',
-    issue: 3170,
-  },
-  {
     path: 'scripts/test/ci_pr_eligibility.test.js',
     reason: 'Runs inside scripts/ci/assert-ci-gate.test.sh when Governance runs assert-ci-gate.test.js (no duplicate workflow step).',
     issue: 3170,

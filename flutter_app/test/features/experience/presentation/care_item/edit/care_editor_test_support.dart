@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -11,10 +12,13 @@ import 'package:pet_profile_app/core/providers/api_base_url_provider.dart';
 import 'package:pet_profile_app/core/router/shell_return_navigation.dart';
 import 'package:pet_profile_app/core/router/unsaved_draft.dart';
 import 'package:pet_profile_app/core/theme/app_theme.dart';
+import 'package:pet_profile_app/features/auth/auth.dart';
 import 'package:pet_profile_app/features/care_item/care_item.dart';
 import 'package:pet_profile_app/features/health_tracking/data/datasources/health_remote_datasource.dart';
 import 'package:pet_profile_app/features/health_tracking/health_tracking.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
+
+import '../../../../../helpers/fakes.dart';
 
 /// A care server that keeps every request and answers from [answer].
 class FakeCareServer {
@@ -92,6 +96,7 @@ Widget careEditorApp({
   required Reloads reloads,
   required Widget child,
   List<Override> overrides = const [],
+  AuthNotifier? auth,
 }) {
   final router = GoRouter(
     initialLocation: '/care',
@@ -130,6 +135,7 @@ Widget careEditorApp({
         ),
       ),
       apiBaseUrlProvider.overrideWithValue('http://test.local'),
+      authProvider.overrideWith((ref) => auth ?? FakeAuthNotifier()),
       careDataChangedProvider.overrideWithValue(() async => reloads.count++),
       ...overrides,
     ],
@@ -141,6 +147,19 @@ Widget careEditorApp({
     ),
   );
 }
+
+/// The smallest phone, twice the text size, in French (the longest labels).
+void useSmallestPhone(WidgetTester tester) {
+  useWindow(tester, const Size(320, 640));
+  tester.platformDispatcher
+    ..textScaleFactorTestValue = 2
+    ..localesTestValue = const [Locale('fr')];
+  addTearDown(tester.platformDispatcher.clearAllTestValues);
+}
+
+/// Whether the keyboard focus is on, or inside, the widget with [key].
+bool hasFocus(WidgetTester tester, String key) =>
+    _isInside(FocusManager.instance.primaryFocus!.context!, Key(key));
 
 void useWindow(WidgetTester tester, Size size) {
   tester.view
@@ -156,4 +175,41 @@ Future<void> tapKey(WidgetTester tester, String key) async {
   await tester.ensureVisible(find.byKey(Key(key)));
   await tester.tap(find.byKey(Key(key)));
   await tester.pumpAndSettle();
+}
+
+/// Contrast, 48 px targets and names of everything on screen (WCAG AA).
+Future<void> expectAccessible(WidgetTester tester) async {
+  final semantics = tester.ensureSemantics();
+  await tester.pumpAndSettle();
+  await expectLater(tester, meetsGuideline(textContrastGuideline));
+  await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+  await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+  semantics.dispose();
+}
+
+/// Tab reaches [saveKey] and never leaves the open sheet or dialog.
+Future<void> expectKeyboardStaysIn(WidgetTester tester, String saveKey) async {
+  final route = ModalRoute.of(tester.element(find.byKey(Key(saveKey))));
+  var reached = false;
+  for (var i = 0; i < 40; i++) {
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    final focused = FocusManager.instance.primaryFocus!.context!;
+    expect(
+      ModalRoute.of(focused),
+      same(route),
+      reason: 'Tab $i left the editor',
+    );
+    reached = reached || _isInside(focused, Key(saveKey));
+  }
+  expect(reached, isTrue, reason: 'Tab never reached $saveKey');
+}
+
+bool _isInside(BuildContext context, Key key) {
+  var found = context.widget.key == key;
+  context.visitAncestorElements((element) {
+    found = found || element.widget.key == key;
+    return !found;
+  });
+  return found;
 }

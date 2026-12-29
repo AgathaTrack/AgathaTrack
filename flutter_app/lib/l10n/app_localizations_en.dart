@@ -10043,6 +10043,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get careCompactViewProfile => 'View profile';
 
   @override
+  String careCompactViewProfileFor(String petName) {
+    return 'View profile: $petName';
+  }
+
+  @override
   String careCompactMutedAttentionQualifier(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

@@ -4,13 +4,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:pet_profile_app/core/network/auth_http_client.dart';
+import 'package:pet_profile_app/features/auth/auth.dart';
 import 'package:pet_profile_app/features/care_item/care_item.dart';
 import 'package:pet_profile_app/features/experience/presentation/care_item/detail/care_item_details_module.dart';
 import 'package:pet_profile_app/features/health_tracking/domain/entities/health_entry.dart';
 import 'package:pet_profile_app/features/people/people.dart';
 import 'package:pet_profile_app/features/pet_profile/domain/entities/pet.dart';
 
+import '../../../../../helpers/fakes.dart';
 import 'care_editor_test_support.dart';
+
+class _Auth extends FakeAuthNotifier {
+  void signOut() => state = const AuthState(sessionExpired: true);
+}
 
 /// The stored item: name, notes, and a version for each.
 class _Item {
@@ -64,11 +71,16 @@ void main() {
     server = FakeCareServer((_) => jsonAnswer(item.toJson()));
   });
 
-  Future<void> pump(WidgetTester tester, {HealthEntry? entry}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    HealthEntry? entry,
+    AuthNotifier? auth,
+  }) async {
     await tester.pumpWidget(
       careEditorApp(
         server: server,
         reloads: reloads,
+        auth: auth,
         overrides: [rosterProvider.overrideWith(_NoRoster.new)],
         child: CareItemDetailsModule(
           entry: entry ?? _entry,
@@ -126,12 +138,17 @@ void main() {
     });
   });
 
-  testWidgets('a name is required', (tester) async {
+  testWidgets('a name is required, and Save goes to it', (tester) async {
     await openEditor(tester);
     await tester.enterText(find.byKey(_name), '  ');
     await tester.pump();
     expect(find.text('Name is required'), findsOneWidget);
-    expect(isEnabled(tester, 'care_details_save'), isFalse);
+    await tester.tap(find.byKey(_notes));
+    await tester.pump();
+    expect(hasFocus(tester, 'care_details_name'), isFalse);
+    await tapKey(tester, 'care_details_save');
+    expect(hasFocus(tester, 'care_details_name'), isTrue);
+    expect(server.sent('PATCH'), isEmpty);
   });
 
   testWidgets('a clean draft closes at once; a changed one asks', (
@@ -288,5 +305,70 @@ void main() {
     );
     expect(find.byKey(const Key('care_edit_details')), findsNothing);
     expect(find.byKey(const Key('care_more_details')), findsNothing);
+  });
+
+  for (final size in const [Size(390, 844), Size(1000, 900)]) {
+    testWidgets('meets the accessibility guidelines at ${size.width}', (
+      tester,
+    ) async {
+      useWindow(tester, size);
+      await openEditor(tester);
+      await expectAccessible(tester);
+      await tester.enterText(find.byKey(_name), '');
+      await tapKey(tester, 'care_details_save');
+      await expectAccessible(tester);
+    });
+  }
+
+  testWidgets('an expired session keeps the draft', (tester) async {
+    await openEditor(tester);
+    await tester.enterText(find.byKey(_name), 'Mine');
+    await tester.pump();
+    server.answer = (_) => throw SessionExpiredException();
+    await tapKey(tester, 'care_details_save');
+    expect(find.text('Mine'), findsOneWidget);
+    expect(server.sent('PATCH'), hasLength(1));
+  });
+
+  testWidgets('a signed-out person leaves for sign-in without a question', (
+    tester,
+  ) async {
+    final auth = _Auth();
+    await pump(tester, auth: auth);
+    await tapKey(tester, 'care_edit_details');
+    await tester.enterText(find.byKey(_name), 'Mine');
+    await tester.pump();
+    auth.signOut();
+    await tester.tap(find.text('go away'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('other page'), findsOneWidget);
+  });
+
+  testWidgets('focus goes to Name, and back to the edit button', (
+    tester,
+  ) async {
+    await openEditor(tester);
+    expect(
+      tester
+          .widget<EditableText>(
+            find.descendant(
+              of: find.byKey(_name),
+              matching: find.byType(EditableText),
+            ),
+          )
+          .focusNode
+          .hasFocus,
+      isTrue,
+    );
+    await tapKey(tester, 'care_details_cancel');
+    expect(hasFocus(tester, 'care_edit_details'), isTrue);
+  });
+
+  testWidgets('fits the smallest phone with large French text', (tester) async {
+    useSmallestPhone(tester);
+    await openEditor(tester);
+    expect(tester.takeException(), isNull);
+    await tapKey(tester, 'care_details_cancel');
   });
 }

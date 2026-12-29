@@ -34,8 +34,7 @@ class UnifiedPetTile extends StatelessWidget {
     this.semanticsLabel,
     this.apiBaseUrl,
     this.selected = false,
-    this.photoOverlay,
-    this.trailingProfilePeek,
+    this.photoProfilePeek,
     this.photoPlaceholder,
   });
 
@@ -51,11 +50,9 @@ class UnifiedPetTile extends StatelessWidget {
   /// stay unchanged (#2978).
   final bool selected;
 
-  /// Optional control stacked bottom-right on the photo (legacy compact layouts).
-  final Widget? photoOverlay;
-
-  /// Optional profile affordance covering the right quarter of the full tile.
-  final Widget? trailingProfilePeek;
+  /// Optional profile affordance on the right quarter of the photo (48dp min).
+  /// The name and status below stay uncovered so they keep their contrast.
+  final Widget? photoProfilePeek;
 
   /// Optional surface-specific fallback when a photo is missing or fails.
   final Widget? photoPlaceholder;
@@ -134,11 +131,10 @@ class UnifiedPetTile extends StatelessWidget {
           ],
         );
 
-        final hasPeekOverlay =
-            photoOverlay != null || trailingProfilePeek != null;
+        final profilePeek = photoProfilePeek;
 
         Widget cardChild;
-        if (!hasPeekOverlay) {
+        if (profilePeek == null) {
           cardChild = _ScopeSelectorSemantics(
             label: label,
             selected: selected,
@@ -166,28 +162,13 @@ class UnifiedPetTile extends StatelessWidget {
                       child: InkWell(onTap: onTap, child: tileColumn),
                     ),
                   ),
-                  if (trailingProfilePeek != null)
-                    Positioned(
-                      top: 0,
-                      right: 0,
-                      bottom: 0,
-                      width: peekWidth,
-                      child: trailingProfilePeek!,
-                    ),
-                  if (photoOverlay != null)
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      height: photoHeight,
-                      child: Align(
-                        alignment: Alignment.bottomRight,
-                        child: Padding(
-                          padding: const EdgeInsets.only(right: 4, bottom: 4),
-                          child: photoOverlay,
-                        ),
-                      ),
-                    ),
+                  Positioned(
+                    top: 0,
+                    right: 0,
+                    width: peekWidth,
+                    height: photoHeight,
+                    child: profilePeek,
+                  ),
                 ],
               );
             },
@@ -205,13 +186,13 @@ class UnifiedPetTile extends StatelessWidget {
         return SizedBox(
           width: tileWidth,
           height: tileHeight,
-          child: hasPeekOverlay
-              ? Semantics(
+          child: profilePeek == null
+              ? MergeSemantics(child: card)
+              : Semantics(
                   container: true,
                   explicitChildNodes: true,
                   child: card,
-                )
-              : MergeSemantics(child: card),
+                ),
         );
       },
     );

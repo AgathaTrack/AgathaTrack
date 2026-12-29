@@ -1,95 +1,59 @@
 #!/usr/bin/env bash
-# Bump main merge counter and decide whether to run a full CI audit on main.
-# Persists state in CI_AUDIT_STATE_FILE (restored/saved via Actions cache in ci-full-audit.yml).
+# Decide whether "CI full audit (main)" runs: once MERGE_THRESHOLD merges have landed since the
+# last audited commit, or when no audit ran in the last STALE_DAYS days.
+#
+# Keeps no state: the last audit is read from the workflow's own run history. A workflow_run job
+# may not write the Actions cache, so a saved counter restarts from zero on every run (#3253).
+# Needs full git history (fetch-depth: 0). A failed lookup fails the job; nothing is lost, the
+# next merge counts from the same commit.
 set -euo pipefail
 
 MERGE_THRESHOLD="${CI_FULL_AUDIT_MERGE_THRESHOLD:-12}"
 STALE_DAYS="${CI_FULL_AUDIT_STALE_DAYS:-7}"
-STATE_FILE="${CI_AUDIT_STATE_FILE:-.ci-full-audit-state/state.json}"
+WORKFLOW_FILE="ci-full-audit.yml"
+# A run that skipped the audit also concludes "success"; only this job proves the audit ran.
+GATE_JOB="Full audit passed"
 
-read_state() {
-  python3 - "$STATE_FILE" <<'PY'
-import json, pathlib, sys
+: "${GITHUB_REPOSITORY:?}" "${GITHUB_SHA:?}"
+repo="repos/${GITHUB_REPOSITORY}"
+since="$(jq -nr --argjson days "$STALE_DAYS" 'now - $days * 86400 | floor | todate')"
 
-path = pathlib.Path(sys.argv[1])
-if not path.is_file():
-    print(json.dumps({"merge_count": 0, "last_run": ""}))
-else:
-    data = json.loads(path.read_text())
-    print(json.dumps({
-        "merge_count": int(data.get("merge_count", 0)),
-        "last_run": data.get("last_run") or "",
-    }))
-PY
-}
+runs=""
+for status in success failure; do
+  page="$(gh api -X GET --paginate "$repo/actions/workflows/$WORKFLOW_FILE/runs" \
+    -f branch=main -f "status=$status" -f "created=>=$since" -F per_page=100 \
+    --jq '.workflow_runs[] | "\(.created_at) \(.id) \(.head_sha)"')"
+  runs+="$page"$'\n'
+done
 
-write_state() {
-  local count="$1" last="$2"
-  python3 - "$STATE_FILE" "$count" "$last" <<'PY'
-import json, pathlib, sys
+last_sha=""
+while read -r _ run_id sha; do
+  [[ -n "$run_id" ]] || continue
+  gate="$(gh api "$repo/actions/runs/$run_id/jobs?per_page=100" \
+    --jq ".jobs[] | select(.name == \"$GATE_JOB\") | .conclusion")"
+  if [[ "$gate" == success || "$gate" == failure ]]; then
+    last_sha="$sha"
+    break
+  fi
+done < <(sort -r <<<"$runs")
 
-path = pathlib.Path(sys.argv[1])
-path.parent.mkdir(parents=True, exist_ok=True)
-path.write_text(json.dumps({
-    "merge_count": int(sys.argv[2]),
-    "last_run": sys.argv[3],
-}, indent=2) + "\n")
-PY
-}
+should_run=false
+reason=""
+merge_count="unknown"
+if [[ -z "$last_sha" ]]; then
+  should_run=true
+  reason="stale_${STALE_DAYS}d"
+else
+  # First-parent: a PR landed as a merge commit counts once, not once per commit it brought in.
+  merge_count="$(git rev-list --count --first-parent "$last_sha..$GITHUB_SHA")"
+  if ((merge_count >= MERGE_THRESHOLD)); then
+    should_run=true
+    reason="merge_threshold_${MERGE_THRESHOLD}"
+  fi
+fi
 
-cmd="${1:-decide}"
-case "$cmd" in
-  decide)
-    state="$(read_state)"
-    count="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["merge_count"])' <<<"$state")"
-    last="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["last_run"])' <<<"$state")"
-    count=$((count + 1))
-
-    should_run=false
-    reason=""
-    if (( count % MERGE_THRESHOLD == 0 )); then
-      should_run=true
-      reason="merge_count_mod_${MERGE_THRESHOLD}"
-    fi
-
-    if [[ "$should_run" != true && -n "$last" ]]; then
-      if python3 - "$last" "$STALE_DAYS" <<'PY'
-import sys
-from datetime import datetime, timezone
-
-last = datetime.fromisoformat(sys.argv[1].replace("Z", "+00:00"))
-days = int(sys.argv[2])
-age = (datetime.now(timezone.utc) - last).total_seconds() / 86400
-sys.exit(0 if age >= days else 1)
-PY
-      then
-        should_run=true
-        reason="stale_${STALE_DAYS}d"
-      fi
-    elif [[ "$should_run" != true && -z "$last" ]]; then
-      should_run=true
-      reason="first_audit"
-    fi
-
-    new_last="$last"
-    if [[ "$should_run" == true ]]; then
-      new_last="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    fi
-    write_state "$count" "$new_last"
-
-    echo "merge_count=$count"
-    echo "should_run=$should_run"
-    echo "reason=$reason"
-    if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
-      {
-        echo "merge_count=$count"
-        echo "should_run=$should_run"
-        echo "reason=$reason"
-      } >>"$GITHUB_OUTPUT"
-    fi
-    ;;
-  *)
-    echo "usage: merge-audit-counter.sh decide" >&2
-    exit 1
-    ;;
-esac
+printf '%s\n' "merge_count=$merge_count" "should_run=$should_run" "reason=$reason" |
+  tee -a "${GITHUB_OUTPUT:-/dev/null}"
+if [[ "$should_run" != true ]]; then
+  echo "::notice::CI full audit skipped: $merge_count merges since the audit of ${last_sha:0:7}. Next at $MERGE_THRESHOLD merges or $STALE_DAYS days."
+fi

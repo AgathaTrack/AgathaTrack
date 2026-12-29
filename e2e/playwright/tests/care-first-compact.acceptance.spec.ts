@@ -198,7 +198,7 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
       await enableFlutterAccessibility(page);
       const compact = new CareFirstCompactPage(page);
       await compact.selectPetByName('Poppy');
-      await compact.openViewProfileForScopedPet();
+      await compact.openViewProfileForPet('Poppy');
       const detail = new PetDetailPage(page);
       await detail.expectLoaded('Poppy');
       await page.goto(flutterGotoUrl(`/pet/${fx.poppy.id}/timeline`));
@@ -242,7 +242,7 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
         await compact.applyFamilyFilter('grooming');
         await compact.expectActiveListFiltersVisible();
         await compact.scrollCareListToDeepFiller();
-        await compact.openViewProfileForScopedPet();
+        await compact.openViewProfileForPet('Poppy');
         const petDetail = new PetDetailPage(page);
         await petDetail.expectLoaded('Poppy');
         await compact.expectNavTabSelected('care');
@@ -284,7 +284,7 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
         await compact.selectPetByName('Poppy');
         await compact.applyFamilyFilter('grooming');
         await compact.scrollCareListToDeepFiller();
-        await compact.openViewProfileForScopedPet();
+        await compact.openViewProfileForPet('Poppy');
         await new PetDetailPage(page).expectLoaded('Poppy');
         await compact.expectNavTabSelected('care');
         await new PetDetailPage(page).goBack();
@@ -386,7 +386,6 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
         await page.goto(flutterGotoUrl(`/pc/events?pet=${fx.dino.id}`));
         await waitForFlutterRoutePattern(page, /\/pc\/events/, 30_000);
         await enableFlutterAccessibility(page);
-        // The picker pill is also a button named after the selected pet.
         const dinoTile = page
           .locator('[flt-semantics-identifier="unified_pet_tile"]')
           .and(page.getByRole('button', { name: new RegExp(fx.dino.name, 'i') }))

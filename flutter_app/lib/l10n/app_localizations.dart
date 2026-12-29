@@ -17276,6 +17276,12 @@ abstract class AppLocalizations {
   /// **'View profile'**
   String get careCompactViewProfile;
 
+  /// Screen reader label for the profile panel on one selected pet card.
+  ///
+  /// In en, this message translates to:
+  /// **'View profile: {petName}'**
+  String careCompactViewProfileFor(String petName);
+
   /// Household summary qualifier when muted pets carry attention omitted from the total.
   ///
   /// In en, this message translates to:

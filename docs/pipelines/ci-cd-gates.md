@@ -3,7 +3,7 @@ title: CI/CD gates
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-27
+last_updated: 2026-12-28
 tags: [ci, gates, pipeline]
 ---
 # CI/CD gate contract
@@ -182,7 +182,7 @@ every shard keeps the domain coverage gate and cross-domain widget tests on ever
 skipped on narrow PRs, and CI does not run on push to `main`). `pre-push-changed.sh` still narrows locally
 by running `flutter test` under `test/features/<domain>/`.
 
-**Drift backstop:** non-blocking **`CI full audit (main)`** (`ci-full-audit.yml`) runs the **full** suite on `main` after **every merge** today. The intended cadence is every **12 merges** or when the last audit is older than **7 days**, but the merge counter (Actions cache `.ci-full-audit-state`) cannot be saved from this workflow, so each run starts from zero ([#3253](https://github.com/AgathaTrack/AgathaTrack/issues/3253)). A failed audit turns the run red and opens a `ci-audit` issue for manual triage; while that issue is open, later failures comment on it (`scripts/ci/spawn-ci-audit-agent-issue.sh`). `audit-gate` must not set `continue-on-error`, which would hide the failure from the alert job. Weekly `audit-advisory.yml` runs raw `npm audit --audit-level=high` on `main` (unfiltered; opens debt issues).
+**Drift backstop:** non-blocking **`CI full audit (main)`** (`ci-full-audit.yml`) runs the **full** suite on `main` once **12 merges** have landed since the last audited commit, or when no audit ran in the last **7 days**. The check runs after each successful UAT promotion (`scripts/ci/merge-audit-counter.sh`) and reads the last audit from the workflow's own run history; it keeps no saved state, because this workflow may not write the Actions cache. A failed audit still counts as an audit. A failed audit turns the run red and opens a `ci-audit` issue for manual triage; while that issue is open, later failures comment on it (`scripts/ci/spawn-ci-audit-agent-issue.sh`). `audit-gate` must not set `continue-on-error`, which would hide the failure from the alert job. Weekly `audit-advisory.yml` runs raw `npm audit --audit-level=high` on `main` (unfiltered; opens debt issues).
 
 #### npm audit gate (blocking PR / pre-push)
 

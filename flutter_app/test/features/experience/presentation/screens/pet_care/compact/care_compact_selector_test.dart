@@ -10,6 +10,7 @@ import 'package:pet_profile_app/features/experience/presentation/screens/pet_car
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/contracts/care_scope_state.dart';
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/compact/care_compact_attention_summary.dart';
 import 'package:pet_profile_app/features/experience/presentation/screens/pet_care/pet_care_events_screen.dart';
+import 'package:pet_profile_app/features/pet_profile/presentation/widgets/pet_tile_view_profile_button.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 
 import 'care_compact_test_helpers.dart';
@@ -17,6 +18,9 @@ import 'care_compact_test_helpers.dart';
 Uri _location(WidgetTester tester) => GoRouter.of(
   tester.element(find.byType(PetCareEventsScreen)),
 ).routerDelegate.currentConfiguration.uri;
+
+Finder _profilePanel(Pet pet) =>
+    find.byKey(Key('care_compact_view_profile_${pet.id}'));
 
 List<Pet> _manyPets(int count) => List.generate(
   count,
@@ -34,12 +38,13 @@ void main() {
     expect(find.byKey(const Key('care_compact_selector')), findsOneWidget);
     expect(find.byKey(const Key('care_compact_scope_all')), findsNothing);
     expect(find.byKey(const Key('care_compact_add_pet')), findsOneWidget);
-    expect(find.byKey(const Key('care_compact_view_profile')), findsNothing);
+    expect(find.byType(PetTileViewProfileButton), findsNWidgets(3));
 
     await tester.tap(find.byKey(Key('care_compact_selector_pet_${rex.id}')));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('care_compact_view_profile')), findsOneWidget);
+    expect(find.byType(PetTileViewProfileButton), findsOneWidget);
+    expect(_profilePanel(rex), findsOneWidget);
   });
 
   testWidgets('flag off at 599 does not mount the selector', (tester) async {
@@ -125,12 +130,65 @@ void main() {
 
     await tester.tap(find.byKey(Key('care_compact_selector_pet_${rex.id}')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('care_compact_view_profile')));
+    await tester.tap(_profilePanel(rex));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Pet ${rex.id}?returnTo='), findsOneWidget);
     final routeCtx = tester.element(find.textContaining('Pet ${rex.id}'));
     expect(GoRouter.of(routeCtx).canPop(), isTrue);
+  });
+
+  for (final key in [LogicalKeyboardKey.enter, LogicalKeyboardKey.space]) {
+    testWidgets('${key.keyLabel} on the profile panel opens that profile', (
+      tester,
+    ) async {
+      setViewport(tester, 599);
+      await tester.pumpWidget(buildCompactCare(entries: allFixture()));
+      await tester.pumpAndSettle();
+
+      final icon = find.descendant(
+        of: _profilePanel(luna),
+        matching: find.byType(Icon),
+      );
+      Focus.of(tester.element(icon)).requestFocus();
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Pet ${luna.id}?returnTo='), findsOneWidget);
+    });
+  }
+
+  testWidgets('profile panels name their pet and leave the status uncovered', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    setViewport(tester, 375, height: 667);
+    await tester.pumpWidget(buildCompactCare(entries: allFixture()));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .getSemantics(
+            find.descendant(
+              of: _profilePanel(luna),
+              matching: find.byType(InkWell),
+            ),
+          )
+          .label,
+      'View profile: ${luna.name}',
+    );
+    final panel = tester.getRect(_profilePanel(luna));
+    final name = tester.getRect(
+      find.descendant(
+        of: find.byKey(Key('care_compact_selector_pet_${luna.id}')),
+        matching: find.text(luna.name),
+      ),
+    );
+    expect(panel.width, greaterThanOrEqualTo(48));
+    expect(panel.height, greaterThanOrEqualTo(48));
+    expect(panel.bottom, lessThanOrEqualTo(name.top));
+    handle.dispose();
   });
 
   testWidgets('French layout at 375×667 with long names and no photos', (
@@ -168,7 +226,7 @@ void main() {
     );
     await tester.tap(find.byKey(Key('care_compact_selector_pet_${luna.id}')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('care_compact_view_profile')), findsOneWidget);
+    expect(_profilePanel(luna), findsOneWidget);
   });
 
   testWidgets('mark done keeps scope and rail scroll offset', (tester) async {
@@ -310,7 +368,9 @@ void main() {
       readProvider(tester, careScopeControllerProvider).scope,
       CareScope.all(listFilter: {luna.id, rex.id}),
     );
-    expect(find.byKey(const Key('care_compact_view_profile')), findsNothing);
+    expect(_profilePanel(luna), findsOneWidget);
+    expect(_profilePanel(rex), findsOneWidget);
+    expect(_profilePanel(milo), findsNothing);
     expect(find.text('Heartworm'), findsOneWidget);
     expect(find.text('Flea drops'), findsOneWidget);
   });
@@ -333,10 +393,8 @@ void main() {
         readProvider(tester, careScopeControllerProvider).scope,
         CareScope.pet(rex.id),
       );
-      expect(
-        find.byKey(const Key('care_compact_view_profile')),
-        findsOneWidget,
-      );
+      expect(_profilePanel(rex), findsOneWidget);
+      expect(_profilePanel(luna), findsNothing);
     },
   );
 
@@ -361,7 +419,7 @@ void main() {
       readProvider(tester, careScopeControllerProvider).scope,
       CareScope.all(),
     );
-    expect(find.byKey(const Key('care_compact_view_profile')), findsNothing);
+    expect(find.byType(PetTileViewProfileButton), findsNWidgets(3));
   });
 
   testWidgets('rail selection syncs comma-separated pet query', (tester) async {

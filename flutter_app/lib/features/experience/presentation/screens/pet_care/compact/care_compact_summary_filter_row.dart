@@ -9,15 +9,11 @@ class CareCompactSummaryFilterRow extends StatelessWidget {
     required this.summary,
     required this.filterActiveCount,
     required this.onOpenFilter,
-    this.showFilter = true,
   });
 
   final String summary;
   final int filterActiveCount;
   final VoidCallback onOpenFilter;
-
-  /// False when Filter sits on the pet picker's row instead.
-  final bool showFilter;
 
   static const _stackViewportWidth = 360.0;
   static const _stackTextScaleAt14 = 18.0;
@@ -41,8 +37,6 @@ class CareCompactSummaryFilterRow extends StatelessWidget {
         ),
       ),
     );
-
-    if (!showFilter) return summaryText;
 
     final filter = CareCompactFilterTrigger(
       activeCount: filterActiveCount,

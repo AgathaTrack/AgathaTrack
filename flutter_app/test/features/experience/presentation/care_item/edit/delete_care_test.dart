@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:pet_profile_app/core/network/auth_http_client.dart';
 import 'package:pet_profile_app/features/experience/presentation/care_item/edit/care_edit_button.dart';
 import 'package:pet_profile_app/features/experience/presentation/care_item/edit/delete_care.dart';
 import 'package:pet_profile_app/features/health_tracking/data/models/health_entry_model.dart';
@@ -105,5 +106,28 @@ void main() {
     expect(find.textContaining('Check your connection'), findsOneWidget);
     expect(find.textContaining('raw'), findsNothing);
     expect(find.text('open'), findsOneWidget);
+  });
+
+  testWidgets('meets the accessibility guidelines', (tester) async {
+    await open(tester);
+    await expectAccessible(tester);
+  });
+
+  testWidgets('an expired session keeps the care open', (tester) async {
+    error = SessionExpiredException();
+    await open(tester);
+    await tapKey(tester, 'delete_care_confirm');
+    expect(find.text('open'), findsOneWidget);
+    expect(find.textContaining('Check your connection'), findsOneWidget);
+  });
+
+  testWidgets('fits the smallest phone with large French text', (tester) async {
+    useSmallestPhone(tester);
+    await open(tester);
+    expect(tester.takeException(), isNull);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(deleted, isEmpty);
+    expect(hasFocus(tester, 'open'), isTrue);
   });
 }
