@@ -15,7 +15,6 @@ import '../utils/notification_navigation.dart';
 import 'notification_inbox_list.dart';
 import 'notification_inbox_tab_bar.dart';
 import 'notification_device_security_intro.dart';
-import 'notification_inbox_v2_explainer.dart';
 import 'notification_panel_error_view.dart';
 import 'notification_panel_header.dart';
 
@@ -102,9 +101,6 @@ class _NotificationPanelState extends ConsumerState<NotificationPanel> {
                   visible,
                 ),
               ),
-              const NotificationInboxV2Explainer(
-                onOpenActions: _openActionsFromPanel,
-              ),
               const NotificationDeviceSecurityIntro(),
               const Divider(height: 1),
               Expanded(
@@ -130,11 +126,6 @@ class _NotificationPanelState extends ConsumerState<NotificationPanel> {
         ),
       ),
     );
-  }
-
-  static void _openActionsFromPanel(BuildContext context) {
-    Navigator.of(context).pop();
-    navigateToNotificationActions(context);
   }
 
   static void _openFullInbox(BuildContext context) {

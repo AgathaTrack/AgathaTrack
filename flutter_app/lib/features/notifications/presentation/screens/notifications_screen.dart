@@ -15,10 +15,8 @@ import '../providers/notification_inbox_session.dart';
 import '../providers/notification_providers.dart';
 import '../utils/mark_all_read_action.dart';
 import '../utils/mark_all_read_eligibility.dart';
-import '../utils/notification_navigation.dart';
 import '../widgets/notification_inbox_list.dart';
 import '../widgets/notification_inbox_tab_bar.dart';
-import '../widgets/notification_inbox_v2_explainer.dart';
 import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
 
 class NotificationsScreen extends ConsumerStatefulWidget {
@@ -124,10 +122,6 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 forYouShowDot: NotificationInboxV2Rules.forYouTabShowDot(
                   visible,
                 ),
-              ),
-              NotificationInboxV2Explainer(
-                onOpenActions: (context) =>
-                    navigateToNotificationActions(context),
               ),
               Expanded(
                 child: NotificationInboxList(

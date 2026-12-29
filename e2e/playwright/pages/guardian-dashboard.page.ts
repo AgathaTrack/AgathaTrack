@@ -62,12 +62,12 @@ export class GuardianDashboardPage {
 
   async expectTodayCareRegions(): Promise<void> {
     await expect(this.section(/My pets|My Pets|Mes animaux/i)).toBeVisible();
-    await expect(this.section(/Care actions|Actions de soins|CARE ACTIONS|SOINS/i)).toBeVisible();
+    await expect(this.section(/Care due today|Soins à faire aujourd'hui|CARE DUE TODAY|SOINS À FAIRE/i)).toBeVisible();
     await expect(this.section(/Fostering Sessions|Sessions d'accueil/i)).not.toBeVisible();
   }
 
   careRegion(): Locator {
-    return this.section(/Care actions|Actions de soins|CARE ACTIONS|SOINS/i);
+    return this.section(/Care due today|Soins à faire aujourd'hui|CARE DUE TODAY|SOINS À FAIRE/i);
   }
 
   async expectNoPendingDashboardBanner(): Promise<void> {
@@ -127,7 +127,7 @@ export class GuardianDashboardPage {
     } else {
       await this.careRegion()
         .getByRole('button', {
-          name: /All Actions|All care|Tous les soins|View all|Voir tout/i,
+          name: /Open Care|Ouvrir Soins|All Actions|All care|Tous les soins|View all|Voir tout/i,
         })
         .or(
           this.careRegion().getByText(/All Actions|All care|Tous les soins|View all|Voir tout/i),
@@ -146,7 +146,7 @@ export class GuardianDashboardPage {
   /** Dashboard shows My Pets and Care Actions; Contacts is reached from navigation. */
   async expectMyPetsAndCareWithoutContacts(): Promise<void> {
     await expect(this.section(/My pets|My Pets|Mes animaux/i)).toBeVisible();
-    await expect(this.section(/Care actions|Actions de soins|CARE ACTIONS|SOINS/i)).toBeVisible();
+    await expect(this.section(/Care due today|Soins à faire aujourd'hui|CARE DUE TODAY|SOINS À FAIRE/i)).toBeVisible();
     await expect(this.section(PEOPLE_HUB_SECTION_NAME)).not.toBeVisible();
   }
 

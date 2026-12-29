@@ -29,12 +29,12 @@ void main() {
         MaterialApp(
           theme: AppTheme.lightTheme,
           home: const Scaffold(
-            body: PetCareDashboardSectionHeader(title: 'Care actions'),
+            body: PetCareDashboardSectionHeader(title: 'Care due today'),
           ),
         ),
       );
 
-      final text = tester.widget<Text>(find.text('Care actions'));
+      final text = tester.widget<Text>(find.text('Care due today'));
       expect(text.style?.fontWeight, FontWeight.w600);
       expect(text.style?.fontSize, 14);
       expect(text.style?.color, AppColorTokens.heading);
@@ -96,8 +96,8 @@ void main() {
             body: SizedBox(
               width: 390,
               child: PetCareDashboardSectionChrome(
-                title: 'Care actions',
-                linkLabel: 'All care',
+                title: 'Care due today',
+                linkLabel: 'Open Care',
                 onLinkPressed: () {},
               ),
             ),
@@ -105,8 +105,8 @@ void main() {
         ),
       );
 
-      expect(find.text('Care actions'), findsOneWidget);
-      expect(find.text('All care'), findsOneWidget);
+      expect(find.text('Care due today'), findsOneWidget);
+      expect(find.text('Open Care'), findsOneWidget);
       final linkSize = tester.getSize(find.byType(TextButton));
       expect(linkSize.height, greaterThanOrEqualTo(48));
     });
