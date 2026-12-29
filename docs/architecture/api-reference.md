@@ -3,22 +3,40 @@ title: API reference (docs index)
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-10-03
+last_updated: 2026-12-29
 tags: [api, reference]
 ---
 # Agatha Track API — Endpoint Reference
 
-> This top section is the authoritative, current endpoint list (generated from
-> `server/routes/*.js`). The older notes further down predate several routes and
-> may be incomplete or out of date; prefer this section.
+Authoritative client contract for the Node.js API (`server/bin/server.js` and nested
+`server/routes/**`). Maintained manually; there is no verified route generator for this file.
 
-**Mounting & prefixes.** Every router is mounted under **both** `/api/...` and
-`/backend/api/...` on the same origin. The deployed Flutter web app calls
-`/backend/api/...`; native/dev builds use `http://localhost:5000/api/...`.
+**Mounting & prefixes.** Pet Care routers mount under **`/api/...`** and
+**`/backend/api/...`** on the same origin (duplicate mounts in `server/bin/server.js`).
+Auth also mounts on **`/server/api/auth`** (same handlers as `/api/auth`). The Flutter web
+app uses relative **`/backend`** (`flutter_app/lib/core/providers/api_base_url_provider.dart`).
+Native clients default to **`http://localhost:5000/api/...`** — pair with
+`cd server && PORT=5000 node bin/start.js`. Single-origin dev via `node bin/start.js`
+serves web + API on **`PORT` default 3000** (`/backend/api/...`).
+
+Physical devices cannot reach `localhost` on a developer machine; use the host LAN IP or a
+tunnel when testing native builds against a local server.
+
+**Unmatched paths.** After API mounts, `server/bin/server.js` serves the Flutter web build.
+A **`GET`** to an unknown path may return **`index.html`** (200) when the build exists, or
+**`404`** `{ "error": "Not found" }` when it does not. Non-API clients must not treat
+HTML responses as JSON errors.
+
+**Frozen shelter APIs.** Organisation and fostering HTTP routers are **not** mounted in
+default Pet Care builds. Historical context:
+[`docs/engineering/frozen-domains/README.md`](../engineering/frozen-domains/README.md).
+Some compatibility routes remain under `/api/pets` (for example `transfer-to-org`,
+`family-events`); mutations return **`404`** when `ENABLE_FROZEN_DOMAINS` is not `true`
+(`server/lib/frozenDomains.js`).
 
 **Auth.** Unless noted as *public*, endpoints require `Authorization: Bearer <JWT>`
-(access token from signup/login). Organization routes enforce membership and role
-checks (`super_admin`, `admin`, `foster`). See `docs/domains/fostering/changes/org-fostering-strategy.md`.
+(access token). Capability checks use `server/lib/petCapabilityPolicy.js` and related
+helpers — UI hiding is not authorization.
 
 **OpenAPI (Pet Care subset).** Stable DTO contracts for auth session tokens and
 critical pets/lifecycle endpoints live in
@@ -26,31 +44,76 @@ critical pets/lifecycle endpoints live in
 Validate with `node scripts/validate_openapi.js`; Jest contract tests in
 `server/test/openapi/petCareContract.test.js` assert live responses match the spec.
 
-### Auth (`/api/auth`)
+### Auth (`/api/auth`, `/backend/api/auth`, `/server/api/auth`)
+
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/signup` | public; returns `{ user, access_token, refresh_token }` |
-| POST | `/login` | public; optional body `timezone` (IANA) updates account on success |
-| POST | `/refresh` | public; body `{ refresh_token }` |
-| POST | `/logout` | no server-side revocation (stateless JWT) |
-| GET | `/me` | current user (includes `pinned_organization_id`, nullable; `timezone` IANA string, default `UTC`) |
-| PUT | `/me` | update profile (whitelisted fields incl. `pinned_organization_id`, `timezone`; must be active org member) |
-| PATCH | `/me` | same as `PUT /me` (People phase 4 timezone) |
+| POST | `/signup` | public; returns `{ user, access_token, refresh_token }`; sets HttpOnly refresh cookie |
+| POST | `/login` | public; optional body `timezone` (IANA); returns tokens; sets refresh cookie |
+| POST | `/refresh` | public; see **Session refresh** below |
+| POST | `/logout` | see **Logout** below |
+| POST | `/secure-account` | authenticated; body `{ currentPassword, newPassword, notification_id? }`; requires valid access **and** refresh session; changes password, resolves account-security notifications, revokes other refresh families — see `server/routes/auth/secureAccountRouter.js` |
+| GET | `/me` | current user (`pinned_organization_id`, nullable; `timezone` IANA, default `UTC`; `weight_unit`) |
+| PUT | `/me` | update profile (whitelisted fields incl. `pinned_organization_id`, `timezone`, `weight_unit`) |
+| PATCH | `/me` | same as `PUT /me` |
 | POST | `/me/photo` | sets a photo URL |
 | POST | `/change-password` | body `{ currentPassword, newPassword }` |
-| POST | `/forgot-password` | public; the reset `code` is returned/logged **only outside production** |
+| POST | `/forgot-password` | public; reset `code` returned/logged **only outside production** |
 | POST | `/reset-password` | public; body `{ email, code, new_password }` |
-| DELETE | `/me` | body `{ password }`; **202** erasure accepted (`message`, `erasure.operation_id`, `status_token` on first accept); idempotent **202** retry omits `status_token` |
-| GET | `/erasure/:operationId` | public to holder of `X-Erasure-Status-Token` (auth rate limit); erasure progress — see [account-erasure runbook](../ops/account-erasure.md) |
+| DELETE | `/me` | body `{ password }`; **202** erasure accepted; see runbook |
+| GET | `/erasure/:operationId` | public to holder of `X-Erasure-Status-Token` — [account-erasure runbook](../ops/account-erasure.md) |
 | GET | `/me/export` | GDPR JSON export |
 
+**Session refresh** (`POST /refresh`, AUTHENTICATION-R-003): every success rotates the refresh
+token and returns `{ access_token, refresh_token }`. The server sets an HttpOnly `refresh_token`
+cookie on **`Path=/api/auth`** and **`Path=/backend/api/auth`** (`server/lib/authCookies.js`).
+**Cookie is read before body** `refresh_token`; native clients may use either.
+
+Clients must **replace** the stored refresh token on every refresh. **Lost-reply recovery:** if the
+client retries the **previous** token within **10 seconds** of rotation and the replacement row is
+still unused, one more refresh succeeds; the unused replacement is then revoked
+(`REFRESH_REUSE_GRACE_SECONDS`, `server/lib/refreshSessions.js`). Any other reuse of a revoked
+token ends the session family (**401**, `reuse` handling). Signed-out or password-changed sessions are
+not revived. Tests: `server/test/auth/sessionV2.test.js`,
+`server/test/db/refreshSessions.integration.test.js`.
+
+**Logout** (`POST /logout`): when the bearer access token is valid, all refresh sessions for that
+user are revoked. Invalid or missing bearer still returns **200** and **clears** the refresh cookie.
+Access tokens remain valid until their JWT expiry (no immediate access invalidation).
+
 ### Pets (`/api/pets`)
-`GET /`, `GET /all`, `GET /:id` (UUID-validated), `POST /`, `PUT /:id`, `DELETE /:id`.
 
-Pet responses include `homeTimezone` / `home_timezone` (IANA, default `UTC`). `POST /` defaults from `homeTimezone` body, else `X-Client-Timezone` header, else `UTC`. `PUT /:id` accepts `homeTimezone` to update.
+Core CRUD: `GET /`, `GET /all`, `GET /:id` (UUID-validated), `POST /`, `PUT /:id`, `DELETE /:id`.
+Invalid UUID on `/:id` routes → **400** `{ "error": "Invalid pet ID" }`.
 
-`POST /:petId/tags` body `{ tag_id }` — assign current user's tag to an accessible pet.  
-`DELETE /:petId/tags/:tagId` — unassign.
+Pet responses include `homeTimezone` / `home_timezone` (IANA, default `UTC`). `POST /` defaults from
+`homeTimezone` body, else `X-Client-Timezone` header, else `UTC`. `PUT /:id` accepts `homeTimezone`.
+Deprecated compat: `POST`/`PUT` may still accept `weight` / `weightEntryDate` (recorded via weight-entries).
+
+**Lifecycle** (`server/routes/pets/lifecycleRouter.js`, `LIFECYCLE_MANAGE`):
+
+| Method | Path | Notes |
+|---|---|---|
+| DELETE | `/:id/data` | Removes pet-related rows but keeps profile; schedules file cleanup — same D13 response shape as full delete |
+| DELETE | `/:id` | Full delete + durable `file_delete` jobs; response `{ deleted, pet_id, rows_removed, files_scheduled, file_cleanup, files_removed }` (`files_removed` alias) |
+| POST | `/:id/passed-away` | Notification-only for collaborators (ledger); does **not** set `passedAway` — use `PUT /:id` with `passed_away: true` |
+
+**Transfer to organisation** — `POST /:id/transfer-to-org` body `{ organization_id, transfer_type?, notes? }`.
+Requires record owner; **404** when frozen domains off (`rejectFrozenShelterApi`). When enabled, org admin transfer semantics apply.
+
+**Timeline** — `GET /:id/timeline` (composite feed); `POST /:id/timeline/entries`,
+`PUT|DELETE /:id/timeline/entries/:entryId` (`server/routes/timeline`).
+
+**Vaccination records** — `GET|POST /:id/vaccination-records`.
+
+**Vet visits** — `GET|POST /:id/vet-visits`, `GET /:id/vet-visits/:visitId`,
+`POST …/complete`, `POST …/occurrence-links`, `DELETE …/occurrence-links/:occId`.
+
+**Care safeguards** — `GET /:id/care-safeguards`, `POST /:id/care-safeguards/:safeguardId/dismiss`.
+
+Care intelligence, progression, calendar, and absence routes are documented in their sections below.
+
+`POST /:petId/tags` body `{ tag_id }` — assign tag; `DELETE /:petId/tags/:tagId` — unassign.
 
 ### Pet tags (`/api/pet-tags`)
 Private per-user labels. `GET /` returns `[{ id, name, pet_ids, created_at, updated_at }]`.  
@@ -115,65 +178,15 @@ Response: `{ pet_id, pet_name, scope, owner, household_members[], relationships[
 
 Shipped in server phases s1–s6: writer, access, usages, relationships + vet projection, read models, household directory notes, safe member removal, household email invites, and optional `contact_id` on pet share invites (accept links `linked_user_id` when null). See [people-domain-refactor.md](/docs/domains/people/changes/people-domain-refactor.md) §3.6.
 
-### Organizations (`/api/organizations`)
-| Method | Path | Authorization |
-|---|---|---|
-| GET | `/` | member orgs only (joined query) |
-| POST | `/` | any authenticated user (creator becomes `super_admin`) |
-| GET | `/:id` | any active member (incl. foster — org contact) |
-| PUT | `/:id` | `super_admin` only |
-| DELETE | `/:id` | `super_admin` only |
-| POST | `/:id/photo` | `super_admin` or `admin` |
-| GET | `/:orgId/members` | `super_admin` or `admin` |
-| POST | `/:id/invite` | `super_admin` or `admin`; body `{ email, role }`; role ∈ {`super_admin`,`admin`,`foster`}; admin cannot assign `super_admin` |
-| PUT | `/:orgId/members/:userId/role` | `super_admin` or `admin`; same assignability rules as invite |
-| DELETE | `/:orgId/members/:userId` | `super_admin` or `admin` |
-| DELETE | `/:orgId/members/me` | self (leave org) |
-| GET | `/:orgId/foster-parents` | `super_admin` or `admin`; member + external foster parents with active pet counts and `active_pets` |
-| POST | `/:orgId/foster-parents` | `super_admin` or `admin`; body `{ display_name, email?, phone?, notes? }` — external contact without app account |
-| PUT | `/:orgId/foster-parents/:id` | update external foster parent (same body fields) |
-| DELETE | `/:orgId/foster-parents/:id` | remove external foster parent |
-| POST | `/:orgId/pets` | `super_admin` or `admin`; create org pet; body `{ name, species, ... }` |
-| POST | `/:orgId/pets/:petId/transfer` | `super_admin` or `admin`; transfer org pet to user by email; body `{ recipient_email, transfer_type?, notes? }` |
-| GET | `/:orgId/pets/:petId/foster-history` | `super_admin` or `admin`; all foster placements for pet (PDF/admin) |
-| GET | `/:orgId/placements` | `super_admin` or `admin`; all placements for org |
-| GET | `/:orgId/pets/:petId/placement` | current active placement for pet (or `not_in_foster`) |
-| POST | `/:orgId/pets/:petId/placements` | start foster (`pending`); body `{ foster_user_id, start_date?, notes? }` |
-| POST | `/:orgId/pets/:petId/placements/direct-adopt` | skip foster period → `waiting_adoption_confirmation` (or `pending_adoption_conditions` if conditions set); body `{ foster_user_id, adoption_conditions?, notes? }` |
-| POST | `/:orgId/placements/:id/start-adoption` | from `in_progress` → `waiting_adoption_confirmation` or `pending_adoption_conditions`; body `{ adoption_conditions? }` |
-| POST | `/:orgId/placements/:id/complete-conditions` | `pending_adoption_conditions` → `waiting_adoption_confirmation` |
-| POST | `/:orgId/placements/:id/cancel-adoption` | adoption step → `not_in_foster`; revokes foster `pet_access` |
-| POST | `/:orgId/placements/:id/end` | end foster period → `not_in_foster`; revokes foster `pet_access` |
-| GET | `/:orgId/pets`, `/:orgId/archived` | `super_admin` or `admin` (not foster) |
-| GET | `/discover` | **public** — discoverable org tiles (`display_locality`, hero imagery) |
-| GET | `/:id/public` | **public** (or member for opted-out orgs) — public-tier profile fields only |
-| GET | `/:orgId/permissions/me` | active member — effective `view_*` and `manage_*` keys for viewer |
-| GET | `/:orgId/people` | `view_admin_contacts` — admin contacts directory (redacted per viewer role) |
-| GET | `/:orgId/people/:kind/:personId` | `view_admin_contacts` — member or external foster detail |
-| PUT | `/:orgId/people/:kind/:personId/contact` | `super_admin` or `admin` — update contact card |
-| GET | `/:orgId/connections` | `view_connections` — connected organisation tiles |
-| GET | `/:orgId/pets/summary` | `view_org_pets` — profile preview list (12 pets, last-activity sort) |
-| GET | `/:orgId/pets/:petId/redacted` | `view_org_pets` — associate-safe pet summary (Option B) |
-| GET | `/:orgId/audit-events` | `manage_permissions` — permission audit log |
-| GET | `/:orgId/permission-bundles` | `manage_permissions` — bundle preset catalog |
-| POST | `/:orgId/members/:targetUserId/permissions/bundle` | `manage_permissions`; body `{ preset }` e.g. `pet_admin` |
-| POST | `/:orgId/members/:targetUserId/permissions` | `manage_permissions` — grant individual override |
-| DELETE | `/:orgId/members/:targetUserId/permissions/:permissionKey` | `manage_permissions` — revoke override |
-| POST | `/:id/logo` | `super_admin` or `admin` — organisation logo upload |
-
-### Foster placements (`/api/foster-placements`)
-| Method | Path | Authorization |
-|---|---|---|
-| GET | `/pending` | authenticated foster parent; pending placement invites |
-| GET | `/pending-adoptions` | foster parent; placements awaiting adoption confirmation |
-| POST | `/:id/accept` | assigned foster parent; `pending` → `in_progress`, grants `pet_access` foster role |
-| POST | `/:id/decline` | assigned foster parent; → `not_in_foster` |
-| POST | `/:id/confirm-adoption` | assigned foster parent; `waiting_adoption_confirmation` → `adopted`; transfers ownership, writes `archived_pets` (`transfer_type: adoption`) |
-| GET | `/invites/pending`, POST `/invites/:id/accept|decline` | invitee |
-
 ### Health entries (`/api/health-entries`)
 
 CRUD: `GET /` (optional `?pet_id=`), `GET /export` (CSV), `GET /:id`, `POST /` (verifies pet ownership), `PUT /:id` (needs `version`), `PATCH /:id` (name, notes, reminder), `PATCH /:id/settings` (schedule and other settings, with `?preview=true`), `DELETE /:id`, `GET|POST /:id/photos`, `DELETE /:entryId/photos/:photoId`. `POST /:id/photos` accepts one multipart `photo` document: JPG/JPEG, PNG, or PDF, up to 2 MB. The server sets the stored `url` for this and for `POST /api/health-issues/:id/documents`; a `url` sent by the client is ignored.
+
+**Care-item files** (`documentsRouter.js`, `HEALTH_DOCUMENTS_MANAGE` on the pet):
+`GET /:id/photos` lists files when `HEALTH_DOCUMENTS_MANAGE` passes. **Item-level** upload/delete (no
+`health_occurrence_id`) also requires care-item management (`userCanManageCareItems`) — otherwise **403**
+`item_management_required`. **Occurrence-linked** upload/delete needs `HEALTH_DOCUMENTS_MANAGE` only.
+Inaccessible pets → **404**.
 
 **Access:** logging care needs manage-care access on the pet. Creating, editing, moving, planning, pausing, resuming, adding or deleting a file on the item itself (no `health_occurrence_id`) and reading `notes` also need care-item management, and closing or deleting care needs the record owner ([PEOPLE-CARE-TEAM-R-053](../domains/people/features/people-care-team.md#managing-care-items)). Entries carry `permissions { can_manage, can_close, can_delete }`; `GET /:id/occurrences/:occId` adds `permissions { can_undo_last_action, can_change_completed_on }`; pets carry `can_manage_care_items`.
 
@@ -567,276 +580,44 @@ No email, photo, or bio. Does not change `GET /api/pets/:id/access` (`userOwnsPe
 |---|---|---|
 | GET | `/pets/:id/review-relevance/evaluate` | Internal evaluation harness output; `internal_only: true`; not a guardian safeguard (`HEALTH_VIEW`) |
 
-### Pet family events (`/api/pets/:id/family-events`) — Node backend
+### Pet family events (`/api/pets/:id/family-events`)
 
-Org placement/foster periods (legacy shape; see `docs/domains/fostering/changes/org-fostering-strategy.md` for
-the planned `foster_placements` model):
+Shelter-era placement rows in `family_events` (not stubs). **`GET`** and **`GET …/history`** require
+`PET_CAPABILITIES.VIEW`. **`POST`**, **`PUT`**, and **`DELETE`** call `rejectFrozenShelterApi` first →
+**404** when frozen domains are off. **`POST …/mark-complete`** does not use the frozen guard (auth +
+`userCanManagePetFamilyEvents` only). Mark-complete requires `PROFILE_EDIT` (not view-only). Bodies use
+calendar dates `YYYY-MM-DD`
+([calendar-dates.md](calendar-dates.md)).
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/family-events` | List events for pet (org pet required for writes) |
-| POST | `/family-events` | Create; body includes `from_date`, optional `to_date`, `assigned_to_user_id` |
+| GET | `/family-events` | List for pet |
+| GET | `/family-events/:eventId/history` | History rows |
+| POST | `/family-events` | Create; `from_date`, optional `to_date`, `assigned_to_user_id` |
 | PUT | `/family-events/:eventId` | Update |
 | DELETE | `/family-events/:eventId` | Delete |
-| POST | `/family-events/:eventId/mark-complete` | Set completed date |
-| GET | `/family-events/:eventId/history` | History rows |
+| POST | `/family-events/:eventId/mark-complete` | Body `completed_on` (required) |
 
-Calendar dates on the wire: `YYYY-MM-DD` (`docs/architecture/calendar-dates.md`).
+### Support (`/api/support`, `/backend/api/support`, attachments, staff)
 
-### Not implemented (return `501 Not Implemented`)
+Each router is mounted at **`/api/...`** and **`/backend/api/...`**.
 
-These endpoints are placeholders. They return `501` with
-`{ "error": "Not implemented" }`. **Do not call from primary UI flows.**
+| Mount | Method | Path | Notes |
+|---|---|---|---|
+| `…/support` | POST | `/tickets` | Authenticated or anonymous submit per `resolveSupportSubmitAuth`; multipart screenshots; OpenAPI: `docs/architecture/openapi/support-tickets.json` |
+| `…/support/attachments` | GET | `/:id` | **Support staff only** (`userIsSupportStaff`); download by attachment UUID |
+| `…/support/staff` | GET | `/tickets`, `/tickets/:id` | Staff-only ticket read (support operators) |
 
-| Endpoint | Notes | Planned |
-|---|---|---|
-| `POST /api/organizations/join/:code` | Join-by-code retired; use email invite + accept | — |
+### Uploads & health files
 
-**Roadmap:** `docs/domains/fostering/changes/org-fostering-strategy.md`
+Mounted at **`/api/...`** and **`/backend/api/...`**.
 
----
+| Mount | Notes |
+|---|---|
+| `…/uploads` | **Public** read-only `GET` for published upload paths (`sendPublicUpload`); no auth |
+| `…/health-files` | **Authenticated** `GET /:id` — private health file download after pet capability check (`server/routes/healthFiles.js`) |
 
-### Health Entries Endpoints
+### Archived pets (compat)
 
-- **GET** `/backend/api/health-entries`
-  - **Response:** `[]`
-- **POST** `/backend/api/health-entries`
-  - **Request Body:** `{ "pet_id": "pet-1", "type": "checkup", "date": "2026-03-26" }`
-  - **Response:** `{ "created": true, "entry": { ... } }`
+`GET /api/archived-pets` and `/backend/api/archived-pets` return **`[]`** (legacy mount retained).
 
-### Health Issues Endpoints
-
-- **GET** `/backend/api/health-issues`
-  - **Response:** `[]`
-- **POST** `/backend/api/health-issues`
-  - **Request Body:** `{ "pet_id": "pet-1", "description": "Fever", "date": "2026-03-26" }`
-  - **Response:** `{ "created": true, "issue": { ... } }`
-
-### Test Coverage
-
-- See `server/test/healthEntries.test.js` for health-entries endpoint tests.
-- See `server/test/healthIssues.test.js` for health-issues endpoint tests.
-### Weight Entries Endpoints
-
-- **POST** `/backend/api/weight-entries`
-  - **Request Body:** `{ "pet_id": "pet-1", "weight": 4.5, "date": "2026-03-26" }`
-  - **Response:** `{ "created": true, "entry": { ... } }`
-
-- **GET** `/backend/api/weight-entries/latest`
-  - **Response:** `{ "pet_id": "mock-pet", "weight": 5.2, "date": "2026-03-26" }`
-
-### Auth Refresh Endpoint
-
-- **POST** `/backend/api/auth/refresh`
-  - **Request Body:** `{ "refresh_token": "<jwt-refresh-token>" }`
-  - **Response:** `{ "access_token": "<jwt-access-token>" }`
-  - **Error:** 400 if missing token, 401 if invalid/expired
-
-### Test Coverage
-
-- See `server/test/weightEntries.test.js` for weight-entries endpoint tests.
-- See `server/test/auth_refresh.test.js` for auth refresh endpoint tests.
-
-# API Documentation
-
-
-## Project Structure (Backend)
-
-The backend API is now modularized for maintainability:
-
-- All `/api/pets` endpoints are implemented in `server/routes/pets.js`.
-- All `/api/auth` endpoints are implemented in `server/routes/auth.js`.
-- The main app setup and health/basic routes are in `server/bin/server.js`.
-
-All endpoints are mounted under `/backend/api/`.
-
-### Signup
-
-**Endpoint:**
-```
-POST /backend/api/auth/signup
-```
-
-**JWT Token Generation:**
-On successful signup, the backend generates and returns both an `access_token` and a `refresh_token` as JWTs (JSON Web Tokens). These tokens are signed using the backend's secret key and include the user's ID and email in their payload. The `access_token` is intended for authenticating API requests, while the `refresh_token` can be used to obtain new access tokens when the original expires.
-
-**Request Body:**
-```json
-{
-  "email": "user@example.com",
-  "password": "yourPassword",
-  "first_name": "First",         // optional
-  "last_name": "Last",           // optional
-  "category": "pet_carer",    // optional, default: pet_carer
-  "bio": "About me",             // optional
-  "photo_url": "http://...",     // optional
-  "locale": "en"                 // optional, default: en
-}
-```
-
-**Success Response:**
-- **Status:** 201 Created
-- **Body:**
-```json
-{
-  "user": {
-    "id": "uuid-string",
-    "email": "user@example.com",
-    "first_name": "First",
-    "last_name": "Last",
-    "category": "pet_carer",
-    "bio": "About me",
-    "photo_url": "http://...",
-    "locale": "en"
-  },
-  "access_token": "<jwt-access-token>",
-  "refresh_token": "<jwt-refresh-token>"
-}
-```
-
-**Error Responses:**
-- **Missing email or password:**
-  - Status: 400
-  - Body: `{ "error": "Email and password are required." }`
-- **Duplicate email:**
-  - Status: 400
-  - Body: `{ "error": "Email already exists." }`
-- **Other server/database errors:**
-  - Status: 500
-  - Body: `{ "error": "Signup failed", "details": "..." }`
-
----
-
-## Pet Endpoints: UUID Validation
-
-### Single Pet Endpoints
-
-Endpoints like `/api/pets/{id}` require `{id}` to be a valid UUID (e.g., `123e4567-e89b-12d3-a456-426614174000`).
-
-- If `{id}` is not a valid UUID, the API returns:
-  - **Status:** 400 Bad Request
-  - **Body:** `{ "error": "Invalid pet ID" }`
-
-This prevents errors when clients accidentally use reserved words (like `all`) or invalid IDs.
-
-### All Pets Endpoint
-
-- To fetch all pets, use `/api/pets/all` (or `/api/pets` for personal pets).
-- Do **not** use `/api/pets/all` as a single-pet endpoint.
-
-
-### Test Coverage
-
-- Unit tests in `server/test/pets_list.test.js` and related files ensure UUID validation logic is enforced.
-- CI will fail if invalid UUIDs are accepted for single-pet endpoints.
-
----
-
-### Login
-
-**Endpoint:**
-```
-POST /backend/api/auth/login
-```
-
-**Request Body:**
-```json
-{
-  "email": "user@example.com",
-  "password": "yourPassword"
-}
-```
-
-**Success Response:**
-- **Status:** 200 OK
-- **Body:**
-```json
-{
-  "user": {
-    "id": "uuid-string",
-    "email": "user@example.com",
-    "first_name": "First",
-    "last_name": "Last",
-    "category": "pet_carer",
-    "bio": "About me",
-    "photo_url": "http://...",
-    "locale": "en"
-  },
-  "access_token": "<jwt-access-token>",
-  "refresh_token": "<jwt-refresh-token>"
-}
-```
-
-**Error Responses:**
-- **Missing email or password:**
-  - Status: 400
-  - Body: `{ "error": "Email and password are required." }`
-- **Invalid credentials:**
-  - Status: 401
-  - Body: `{ "error": "Invalid email or password." }`
-- **Other server/database errors:**
-  - Status: 500
-  - Body: `{ "error": "Login failed", "details": "..." }`
-
-
-### Test Coverage
-
-- Unit tests in `server/test/auth_login.test.js` ensure login returns the correct structure and errors for invalid input.
-
----
-
-## Extended Pet Endpoints
-
-### Transfer Pet to Organization
-
-- **POST** `/api/pets/{id}/transfer-to-org`
-- Transfers a personal pet to an organization where the caller is `super_admin` or `admin`.
-- **Request body:** `{ "organization_id", "transfer_type"?, "notes"? }`
-- **Response:** `{ "transferred": true, "pet_id", "organization_id", "transfer_type" }`
-- **Errors:** 400 if pet already belongs to an org; 403 if caller is not an org admin; 404 if pet not found.
-
-### Family Events (per-pet) — STUB
-
-> **Status:** the per-pet family-events routes below are currently stubs that return empty arrays / no-op responses. Real family events live on **organization pets** (see the organization routes) and are implemented there. The `family_events` table exists in the canonical schema but is not written to by these endpoints.
-
-- **GET** `/api/pets/{id}/family-events` — Returns `[]`.
-- **POST** `/api/pets/{id}/family-events` — No-op stub.
-- **PUT** `/api/pets/{id}/family-events/{eventId}` — No-op stub.
-- **DELETE** `/api/pets/{id}/family-events/{eventId}` — No-op stub.
-
-### Pet Access
-
-Implemented in `server/routes/sharing/petAccessRoutes.js` (mounted on `/api/pets`).
-
-- **GET** `/api/pets/{id}/access` — List collaborators (`carer`, `co_parent`).
-- **PUT** `/api/pets/{id}/access/{userId}/role` — Body `{ role: "carer" | "co_parent" }`; returns `{ user_id, role }`.
-- **DELETE** `/api/pets/{id}/access/{userId}` — Revoke access; returns `{ message: "Access removed" }`.
-- **DELETE** `/api/pets/{id}/follow` — Self-revoke carer/co-parent access.
-
-### Delete Pet Data
-
-- **DELETE** `/api/pets/{id}` — Deletes pet-related rows, the pet profile, and schedules durable `file_delete` cleanup jobs. Response (D13): `{ deleted, pet_id, rows_removed, files_scheduled, file_cleanup, files_removed }` where `files_removed` is a deprecated alias of `files_scheduled` and `file_cleanup` is `scheduled` or `none`.
-- **DELETE** `/api/pets/{id}/data` — Same transaction semantics as full delete but keeps the pet profile row. Response uses the same D13 shape as `DELETE /api/pets/{id}`.
-
-### Mark Pet as Passed Away
-
-- **POST** `/api/pets/{id}/passed-away` — Notification-only: creates in-app notifications for collaborators at most once per recipient (ledger: `pet_lifecycle_notifications`). Response: `{ notification_sent, pet_id, notified_count, already_notified_count, delivery_status }` where `delivery_status` is `delivered`, `already_notified`, or `no_recipients`. Does **not** persist `passedAway`; use `PUT /api/pets/{id}` with `passed_away: true` for that.
-
-
-
-### Notifications Endpoints
-
-The notification system is fully implemented and persists to the `notifications` table (which keeps both `is_read` and a legacy `read` column for backward compatibility — UPDATEs touch both).
-
-- **GET** `/backend/api/notifications` — Returns the authenticated user's notifications.
-- **GET** `/backend/api/notifications/preferences` — Returns the user's notification preferences.
-- **POST** `/backend/api/notifications/check-due` — Scans health entries for due/overdue items and creates notifications for the authenticated user.
-- **PATCH** `/backend/api/notifications/{id}/read` — Marks a single notification as read.
-- **POST** `/backend/api/notifications/mark-all-read` — Marks every unread notification for the user as read.
-
-In-app notifications also support per-pet mute via the pet routes.
-
-### Test Coverage
-
-- See `server/test/pets.test.js` for pet endpoint tests (CRUD, auth guards, cross-user ownership, org-membership checks, and the extended stub endpoints) with mocked DB logic.
-- See `server/test/notifications.test.js` for notifications endpoint tests.
