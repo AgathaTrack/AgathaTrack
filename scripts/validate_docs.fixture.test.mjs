@@ -187,6 +187,16 @@ test('destination-only: rejects a changed line count', () => {
   assert.match(checkDestinationOnly(base, head, J1).join('\n'), /line count changed/);
 });
 
+test('destination-only: accepts the approved frontmatter repair and rejects any other metadata edit', () => {
+  const base = '---\ntitle: J1\nstatus: active\n---\n# J1\n';
+  const approved = '---\ntitle: J1\nstatus: proposed\nfolds_into: docs/domains/fostering/features/journeys.md\nstatus_since: 2026-12-29\n---\n# J1\n';
+  assert.deepEqual(checkDestinationOnly(base, approved, J1), []);
+  const extraKey = approved.replace('title: J1', 'title: Changed');
+  assert.match(checkDestinationOnly(base, extraKey, J1).join('\n'), /frontmatter differs/);
+  const wrongFold = approved.replace('journeys.md', 'specs.md');
+  assert.match(checkDestinationOnly(base, wrongFold, J1).join('\n'), /frontmatter differs/);
+});
+
 test('baseline: counts code-only and mixed labels that the masked checker hides', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-baseline-'));
   fs.mkdirSync(path.join(root, 'docs'), { recursive: true });

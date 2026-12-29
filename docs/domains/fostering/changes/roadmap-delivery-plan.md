@@ -2,7 +2,9 @@
 title: Fostering roadmap delivery plan
 owner: Documentation Team
 audience: both
-status: active
+status: proposed
+folds_into: docs/domains/fostering/features/g0-contract-pack.md
+status_since: 2026-12-29
 last_updated: 2026-08-22
 tags: [domain, fostering, plans]
 ---

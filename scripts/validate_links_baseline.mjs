@@ -75,18 +75,49 @@ function linkDestinations(line) {
   return [...line.matchAll(LINK_RE)].map((m) => m[2]);
 }
 
+// Approved frontmatter repair (extra P2 scope): status active -> proposed, plus folds_into and status_since.
+// Each fold target is a canonical features/*.md verified against the change doc's subject.
+export const FRONTMATTER_REPAIR = new Map([
+  ['docs/domains/fostering/changes/j1-foster-onboarding.md', 'docs/domains/fostering/features/journeys.md'],
+  ['docs/domains/fostering/changes/roadmap-delivery-plan.md', 'docs/domains/fostering/features/g0-contract-pack.md'],
+  ['docs/domains/shelter/changes/phase-3-ui-design-review.md', 'docs/domains/shelter/features/shelter-dashboard-brief.md'],
+]);
+export const REPAIR_STATUS_SINCE = '2026-12-29';
+
+function frontmatterLength(lines) {
+  if (lines[0] !== '---') return 0;
+  const end = lines.indexOf('---', 1);
+  return end === -1 ? 0 : end + 1;
+}
+
 // Pure comparison of one file's base and head text. Returns a list of error strings.
+// Line numbers in errors and in REGISTER refer to the base file.
 export function checkDestinationOnly(baseText, headText, file) {
   const errors = [];
   const baseLines = baseText.split('\n');
   const headLines = headText.split('\n');
-  if (baseLines.length !== headLines.length) {
-    return [`${file}: line count changed (${baseLines.length} -> ${headLines.length})`];
+  const fold = FRONTMATTER_REPAIR.get(file);
+  let baseStart = 0;
+  let headStart = 0;
+  if (fold) {
+    baseStart = frontmatterLength(baseLines);
+    headStart = frontmatterLength(headLines);
+    const expected = baseLines.slice(0, baseStart).flatMap((l) => (l === 'status: active'
+      ? ['status: proposed', `folds_into: ${fold}`, `status_since: ${REPAIR_STATUS_SINCE}`]
+      : [l]));
+    if (JSON.stringify(expected) !== JSON.stringify(headLines.slice(0, headStart))) {
+      errors.push(`${file}: frontmatter differs from the approved repair`);
+    }
   }
-  baseLines.forEach((baseLine, i) => {
-    const headLine = headLines[i];
+  const base = baseLines.slice(baseStart);
+  const head = headLines.slice(headStart);
+  if (base.length !== head.length) {
+    return [...errors, `${file}: line count changed (${base.length} -> ${head.length})`];
+  }
+  base.forEach((baseLine, i) => {
+    const headLine = head[i];
     if (baseLine === headLine) return;
-    const lineNo = i + 1;
+    const lineNo = baseStart + i + 1;
     const baseNorm = unwrapAllowedUnlinks(baseLine, file).replace(LINK_RE, (m, label) => `[${label}](*)`);
     const headNorm = headLine.replace(LINK_RE, (m, label) => `[${label}](*)`);
     if (baseNorm !== headNorm) {

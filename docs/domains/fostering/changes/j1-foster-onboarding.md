@@ -2,7 +2,9 @@
 title: J1 — Foster onboarding and approval
 owner: Documentation Team
 audience: both
-status: active
+status: proposed
+folds_into: docs/domains/fostering/features/journeys.md
+status_since: 2026-12-29
 last_updated: 2026-08-21
 tags: [fostering,organisation,adoption]
 ---
