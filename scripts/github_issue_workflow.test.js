@@ -314,6 +314,7 @@ test('finish-work --issue 5 --pr 9 posts v2:delivered and removes busy', async (
       },
     },
     [`GET ${R}/pulls?per_page=100&state=open`]: { body: [] },
+    [`POST ${R}/issues/5/labels`]: { body: [] },
     [`DELETE ${R}/issues/5/labels/busy`]: { status: 204, body: null },
     [`DELETE ${R}/issues/5/labels/queued`]: { status: 204, body: null },
     [`PATCH ${R}/issues/5`]: { body: {} },
@@ -390,6 +391,7 @@ function forceCloseoutFixture({ dod = '- [x] shipped' } = {}) {
       body: { number: 9, merged: true, state: 'closed', body: 'Refs #5', title: 'd', base: { ref: 'main' } },
     },
     [`GET ${R}/pulls?per_page=100&state=open`]: { body: [] },
+    [`POST ${R}/issues/5/labels`]: { body: [] },
     [`DELETE ${R}/issues/5/labels/busy`]: { status: 204, body: null },
     [`DELETE ${R}/issues/5/labels/queued`]: { status: 204, body: null },
   });

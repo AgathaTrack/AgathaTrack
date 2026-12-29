@@ -57,7 +57,9 @@ const { memoComments, countEngineWip, lastAssignedAgent } = require('./issue_pip
 const { maybeEnrichInProgressLaunch } = require('./lib/pipeline_launch_runner_status');
 const { noopBlockedBy } = require('./issue_pipeline_v2_test_fixtures');
 const { planRounds } = require('./issue_pipeline_v2_round_plan');
-const { deriveHoldFacts, sinceRelease } = require('./issue_pipeline_v2_holds');
+const { deriveHoldFacts, sinceRelease, isEngineHold } = require('./issue_pipeline_v2_holds');
+const { BEFORE_MAIN_STAGES } = require('./issue_pipeline_v2_decide');
+const { DELIVERY_RECORDED_LABEL, newestTrustedDeliveredPr } = require('./lib/github_issue_workflow_delivery_recorded');
 const { loadClosedEntries } = require('./issue_pipeline_v2_closed_entries');
 const RELEASE_STAGES = new Set(['In progress', 'In Main', 'In UAT']);
 
@@ -268,7 +270,9 @@ async function buildCommentFacts({ owner, repo, entry, config, token, io, runMod
   }
   const canonical = canonicalStage(entry.parsed.stage);
   const blocked = Boolean(entry.parsed.blocked);
-  if (!(canonical === 'To do' || canonical === 'In analysis' || canonical === 'Ready' || RELEASE_STAGES.has(canonical) || blocked)) {
+  // Past In Main the label is leftover: the stage keeps its normal facts and the apply step removes it.
+  const recorded = entry.labels.includes(DELIVERY_RECORDED_LABEL) && BEFORE_MAIN_STAGES.has(canonical);
+  if (!(canonical === 'To do' || canonical === 'In analysis' || canonical === 'Ready' || RELEASE_STAGES.has(canonical) || blocked || recorded)) {
     return {};
   }
   const allComments = await (io.listIssueComments || listIssueComments)({
@@ -290,6 +294,23 @@ async function buildCommentFacts({ owner, repo, entry, config, token, io, runMod
     // engine hold can be re-evaluated and a wake can ring the current holder.
     const value = String(entry.parsed.blocked).trim().toLowerCase();
     if (value === 'paused' || value === 'sensitive') return holdFacts;
+  }
+  if (recorded && (!blocked || isEngineHold(entry.parsed.blocked))) {
+    const pr = newestTrustedDeliveredPr(allComments, config);
+    if (pr) {
+      const umbrella = await (io.umbrellaRollup || umbrellaRollup)({
+        owner,
+        repo,
+        issueNumber: entry.number,
+        token,
+        readStage: makeStageReader({ owner, repo, token, fields: io.fields || null }),
+      });
+      return { ...holdFacts, deliveryRecorded: { pr }, umbrella };
+    }
+  }
+  // A label with no trusted record adds no facts to a stage that otherwise reads none.
+  if (canonical === 'Backlog' && !blocked) {
+    return holdFacts;
   }
   // A release (`v2:release`) restarts the stage's attempt count: older attempt markers are dropped.
   const comments = sinceRelease(allComments, canonical, holds.releasedAt, config.engine.logins);

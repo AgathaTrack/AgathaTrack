@@ -42,7 +42,8 @@ const {
   respectMergedUnfinishedOwnerClear,
 } = require('./issue_pipeline_v2_holds');
 const { applyMergedUnfinishedSetBlocked } = require('./issue_pipeline_v2_merged_unfinished_apply');
-const { STAGES } = require('./issue_pipeline_v2_decide');
+const { STAGES, BEFORE_MAIN_STAGES, canonicalStage } = require('./issue_pipeline_v2_decide');
+const { DELIVERY_RECORDED_LABEL } = require('./lib/github_issue_workflow_markers');
 const { closedInDelivery, onDoneColumn } = require('./issue_pipeline_v2_closed_entries');
 
 const IN_PROGRESS_STAGE = STAGES[4];
@@ -704,6 +705,14 @@ async function applyAction({ action: decided, ctx }) {
       }
       await request('PATCH', base, patch);
       applied.push(`fields:${Object.keys(writes).join(',') || 'state'}`);
+    }
+    // After the Stage write, so a failed write keeps the request for the next tick. A failed delete is
+    // retried on any later tick that finds the label at In Main or beyond.
+    const pastMain = !BEFORE_MAIN_STAGES.has(canonicalStage(ctx.parsed?.stage));
+    const movedToMain = action.type === 'set-stage' && action.to === 'In Main';
+    if ((movedToMain || pastMain) && ctx.facts?.labels?.includes(DELIVERY_RECORDED_LABEL)) {
+      await deleteIssueLabel(DELIVERY_RECORDED_LABEL);
+      applied.push('labels:delivery-recorded-removed');
     }
     // #2727: the assignee is derived state. The holder is worked out from the facts this action leaves
     // behind, so a finished run, a released hold or a new action cannot leave a stale assignee.

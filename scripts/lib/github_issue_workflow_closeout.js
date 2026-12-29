@@ -19,9 +19,10 @@ const {
   buildMergedUnfinishedComment,
   findDeliveredMarkerForPr,
   listActiveNoWorkMarkers,
+  DELIVERY_RECORDED_LABEL,
 } = require('./github_issue_workflow_markers');
 const { refusal } = require('./github_issue_workflow_strict_cli');
-const { isPipelineTrustedLogin } = require('./github_issue_workflow_trusted_identity');
+const { isDeliveryRecordAuthor } = require('./github_issue_workflow_delivery_recorded');
 const { evaluateDeliveryEligibility } = require('./pipeline_delivery_eligibility');
 const {
   readAuthoritativePipelineConfig,
@@ -30,6 +31,8 @@ const {
 
 const SHIM_STAGES = new Set(['To do', 'In analysis']);
 const DELIVERY_STAGES = new Set(['In progress', 'In Main', 'In UAT']);
+/** Stages at or past In Main need no Stage move after delivery is recorded. */
+const DELIVERED_STAGES = new Set(['In Main', 'In UAT', 'Done']);
 
 function isAnalysisShim(stage) {
   return SHIM_STAGES.has(String(stage || '').trim());
@@ -104,7 +107,7 @@ function idempotentDelivered(comments, config, prNumber, trustedLogin) {
   if (!existing) {
     return null;
   }
-  if (!isPipelineTrustedLogin(existing.author, config)) {
+  if (!isDeliveryRecordAuthor(existing.author, config)) {
     return refusal(
       'finish-work-refused',
       `finish-work refused: v2:delivered for PR #${prNumber} already exists from untrusted author`,
@@ -156,29 +159,25 @@ async function finishWorkCore({
   const me = await client.getAuthenticatedUser();
   const actor = by || me.login;
   const method = deliveryMethod(facts.body);
-  const deliveryCloseout =
-    isDeliveryCloseoutStage(facts.stage) ||
-    (facts.stage === 'Ready' && facts.busy) ||
-    (!String(facts.stage || '').trim() && (facts.busy || prNumber != null || noWork));
+  const stage = String(facts.stage || '').trim();
 
-  if (isAnalysisShim(facts.stage) && prNumber == null && !noWork) {
-    return refusal(
-      'finish-work-refused',
-      'finish-work refused: use release-work --issue <n> on To do / In analysis (not finish-work without --pr)',
-    );
-  }
-  if (deliveryCloseout) {
-    if (prNumber == null && !noWork) {
+  // Merged work (`--pr`) and `--no-work` are accepted at every Stage; only a bare call is steered.
+  if (prNumber == null && !noWork) {
+    if (isAnalysisShim(stage)) {
+      return refusal(
+        'finish-work-refused',
+        'finish-work refused: pass --pr <merged PR> if the work is merged, otherwise use release-work --issue <n>',
+      );
+    }
+    if (isDeliveryCloseoutStage(stage) || (facts.busy && (stage === 'Ready' || !stage))) {
       return refusal(
         'finish-work-refused',
         'finish-work refused: delivery close-out requires --pr <merged PR> or --no-work --reason',
       );
     }
-  } else if (prNumber != null || noWork) {
-    return refusal(
-      'finish-work-refused',
-      `finish-work refused: Stage ${facts.stage || '(empty)'} does not accept delivery close-out flags`,
-    );
+  }
+  if (noWork && stage === 'Done') {
+    return refusal('finish-work-refused', 'finish-work refused: Stage Done is delivered work; --no-work does not apply');
   }
 
   if (noWork && listActiveNoWorkMarkers(comments, workflowConfig.engine?.logins || []).length > 0) {
@@ -297,6 +296,7 @@ async function finishWorkCore({
     markerKind,
     wouldPostForceComment: forceComment,
     wouldPostComment: commentPlan,
+    wouldAddLabels: prNumber != null && !DELIVERED_STAGES.has(stage) ? [DELIVERY_RECORDED_LABEL] : [],
     wouldRemoveLabels: ['busy', 'queued'],
     wouldUnassignCaller: facts.assignees.includes(me.login),
     wouldCloseNotPlanned: Boolean(noWork),
@@ -307,6 +307,11 @@ async function finishWorkCore({
   }
 
   const forceResult = forceComment ? await postComment(issueNumber, forceComment) : { skipped: true };
+
+  // Label first: the delivery comment wakes the engine, which must already see the request.
+  if (plan.wouldAddLabels.length > 0) {
+    await editIssueLabels(client, issueNumber, { add: plan.wouldAddLabels });
+  }
 
   let commentResult = { skipped: true };
   if (commentPlan && !skipComment) {

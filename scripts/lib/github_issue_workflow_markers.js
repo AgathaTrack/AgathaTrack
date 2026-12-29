@@ -1,6 +1,8 @@
 'use strict';
 
 const DELIVERED = 'v2:delivered';
+/** Set by `finish-work` before In Main; asks the engine to move Stage. The engine removes it once moved. */
+const DELIVERY_RECORDED_LABEL = 'delivery-recorded';
 const NO_WORK = 'v2:no-work';
 const MERGED_UNFINISHED = 'v2:merged-unfinished';
 const REOPENED = 'v2:reopened';
@@ -201,6 +203,7 @@ module.exports = {
   MERGED_UNFINISHED,
   REOPENED,
   DELIVERED_MARKER,
+  DELIVERY_RECORDED_LABEL,
   NO_WORK_MARKER,
   MERGED_UNFINISHED_MARKER,
   REOPENED_MARKER,
