@@ -199,7 +199,7 @@ void main() {
       expect(tap(all, 'a'), const CareScope.pet('a'));
       expect(
         tap(const CareScope.all(listFilter: {'a', 'b', 'c'}), 'a'),
-        const CareScope.pet('a'),
+        const CareScope.all(listFilter: {'b', 'c'}),
       );
       expect(
         tap(const CareScope.pet('a'), 'b'),
@@ -209,7 +209,10 @@ void main() {
         tap(const CareScope.all(listFilter: {'a', 'b'}), 'a'),
         const CareScope.pet('b'),
       );
-      expect(tap(const CareScope.all(listFilter: {'a', 'b'}), 'c'), all);
+      expect(
+        tap(const CareScope.all(listFilter: {'a', 'b'}), 'c'),
+        const CareScope.all(listFilter: {'a', 'b', 'c'}),
+      );
       expect(tap(const CareScope.pet('a'), 'a'), all);
       expect(tap(all, 'a', {'a'}), const CareScope.pet('a'));
       expect(tap(const CareScope.pet('a'), 'a', {'a'}), all);

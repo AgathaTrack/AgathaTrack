@@ -193,9 +193,11 @@ Set<String> careCompactRailDisplaySelectedPetIds(
 
 /// Scope after tapping [petId] on the rail (D-CIE-072).
 ///
-/// From household All, where every card is selected, a tap narrows to that pet.
-/// Afterwards a tap adds or removes the pet. Removing the last pet, or adding
-/// the last missing one, returns to household All.
+/// From implicit household All ([listFilter] empty, every card selected), a tap
+/// narrows to that pet. With an explicit full or partial multi-select, a tap on
+/// a selected pet removes only that pet; adding the last missing pet keeps an
+/// explicit [listFilter] with every eligible ID so re-tap toggles off. Clearing
+/// selection returns to implicit household All.
 CareScope careScopeAfterRailTap({
   required CareScope scope,
   required String petId,
@@ -203,11 +205,15 @@ CareScope careScopeAfterRailTap({
 }) {
   final selected = careCompactRailDisplaySelectedPetIds(scope, eligiblePetIds);
   if (scope.kind == CareScopeKind.all &&
+      scope.listFilter.isEmpty &&
       selected.length == eligiblePetIds.length) {
     return CareScope.pet(petId);
   }
   final next = {...selected};
   if (!next.remove(petId)) next.add(petId);
-  if (next.length == eligiblePetIds.length) return const CareScope.all();
+  if (next.isEmpty) return const CareScope.all();
+  if (next.length == eligiblePetIds.length) {
+    return CareScope.all(listFilter: next);
+  }
   return careScopeForRailSelection(next);
 }
