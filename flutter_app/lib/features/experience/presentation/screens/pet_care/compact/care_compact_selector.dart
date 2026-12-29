@@ -143,7 +143,6 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
       scope,
       _eligiblePetIds,
     );
-    final profilePetId = scope.kind == CareScopeKind.pet ? scope.petId : null;
     final summary = _summaryLine(l, attention, scope);
     final showRail = seam.eligiblePets.isNotEmpty;
 
@@ -184,25 +183,6 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
                 filterActiveCount: seam.filter.activeCount,
                 onOpenFilter: seam.filter.open,
               ),
-              if (profilePetId != null) ...[
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Semantics(
-                    identifier: 'care_compact_view_profile',
-                    button: true,
-                    label: l.careCompactViewProfile,
-                    child: TextButton(
-                      key: const Key('care_compact_view_profile'),
-                      onPressed: () => _openProfile(profilePetId),
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                      ),
-                      child: Text(l.careCompactViewProfile),
-                    ),
-                  ),
-                ),
-              ],
             ],
           ),
         ),
@@ -285,6 +265,15 @@ class _CareCompactSelectorState extends ConsumerState<CareCompactSelector>
           photoPlaceholder: CareCompactPetPortrait(pet: pet),
           semanticsLabel: semanticsLabel,
           onTap: () => _togglePet(pet.id),
+          // Every selected card, however many are selected (D-CIE-073).
+          photoProfilePeek: isSelected
+              ? PetTileViewProfileButton(
+                  key: Key('care_compact_view_profile_${pet.id}'),
+                  tooltip: l.careCompactViewProfile,
+                  semanticsLabel: l.careCompactViewProfileFor(pet.name),
+                  onPressed: () => _openProfile(pet.id),
+                )
+              : null,
         ),
       ),
     );

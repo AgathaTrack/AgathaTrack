@@ -30,6 +30,7 @@ import {
   flutterGotoUrl,
   waitForFlutterRoutePattern,
 } from '../support/flutter';
+import { gotoAndAwaitSessionRestore } from '../support/session-restore';
 
 const baseURL = () => process.env.E2E_BASE_URL ?? 'http://localhost:3000';
 
@@ -198,7 +199,7 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
       await enableFlutterAccessibility(page);
       const compact = new CareFirstCompactPage(page);
       await compact.selectPetByName('Poppy');
-      await compact.openViewProfileForScopedPet();
+      await compact.openViewProfileForPet('Poppy');
       const detail = new PetDetailPage(page);
       await detail.expectLoaded('Poppy');
       await page.goto(flutterGotoUrl(`/pet/${fx.poppy.id}/timeline`));
@@ -242,7 +243,7 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
         await compact.applyFamilyFilter('grooming');
         await compact.expectActiveListFiltersVisible();
         await compact.scrollCareListToDeepFiller();
-        await compact.openViewProfileForScopedPet();
+        await compact.openViewProfileForPet('Poppy');
         const petDetail = new PetDetailPage(page);
         await petDetail.expectLoaded('Poppy');
         await compact.expectNavTabSelected('care');
@@ -284,7 +285,7 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
         await compact.selectPetByName('Poppy');
         await compact.applyFamilyFilter('grooming');
         await compact.scrollCareListToDeepFiller();
-        await compact.openViewProfileForScopedPet();
+        await compact.openViewProfileForPet('Poppy');
         await new PetDetailPage(page).expectLoaded('Poppy');
         await compact.expectNavTabSelected('care');
         await new PetDetailPage(page).goBack();
@@ -345,7 +346,7 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
       await petList.expandRainbowBridgeSection();
       await petList.openPet('Rainbow', fx.passedAway.id);
       await new PetDetailPage(page).expectLoaded('Rainbow');
-      await page.goto(flutterGotoUrl('/account/pet-tags'));
+      await gotoAndAwaitSessionRestore(page, '/account/pet-tags');
       await waitForFlutterRoutePattern(page, /\/account\/pet-tags/, 30_000);
       await page.goto(flutterGotoUrl('/pc/pets/bulk-share'));
       await waitForFlutterRoutePattern(page, /\/pc\/pets\/bulk-share/, 30_000);
@@ -381,7 +382,7 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
         const away = new AwayPlanningPage(page);
         await away.openHubDirect();
         await away.expectYourAbsencesSection();
-        await page.goto(flutterGotoUrl(`/pc/away/${absence.id}`));
+        await gotoAndAwaitSessionRestore(page, `/pc/away/${absence.id}`);
         await waitForFlutterRoutePattern(page, new RegExp(`/pc/away/${absence.id}`), 30_000);
         await page.goto(flutterGotoUrl(`/pc/events?pet=${fx.dino.id}`));
         await waitForFlutterRoutePattern(page, /\/pc\/events/, 30_000);

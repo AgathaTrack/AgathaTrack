@@ -105,9 +105,9 @@ void main() {
       buildCompactCare(pets: const [rex], entries: allFixture()),
     );
     await tester.pumpAndSettle();
-    final profile = find.byKey(const Key('care_compact_view_profile'));
+    final profile = find.byKey(Key('care_compact_view_profile_${rex.id}'));
     expect(_selectedRailTileCount(tester), 1);
-    expect(profile, findsNothing);
+    expect(profile, findsOneWidget);
 
     await tester.tap(find.byKey(Key('care_compact_selector_pet_${rex.id}')));
     await tester.pumpAndSettle();

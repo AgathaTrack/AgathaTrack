@@ -166,7 +166,7 @@ test.describe('Care-first compact golden journey @care-first-pilot', () => {
 
       const compact = new CareFirstCompactPage(page);
       await compact.selectPetByName('Poppy');
-      await compact.openViewProfileForScopedPet();
+      await compact.openViewProfileForPet('Poppy');
       await waitForFlutterRoutePattern(page, /\/pet\/[^/]+(?:\?|$)/, 30_000);
       await new PetDetailPage(page).expectLoaded('Poppy');
 

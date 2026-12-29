@@ -15,12 +15,14 @@ import { createPet, signupUser, updateUserProfile } from '../support/api';
 import { isCareFirstCompactBuild } from '../support/care-first-compact-env';
 import {
   enableFlutterAccessibility,
+  expectHomeShellVisible,
   flutterGotoUrl,
   flutterRoutePath,
   reachAuthenticatedHome,
   skipGuardianOnboardingIfPresent,
   waitForFlutterRoutePattern,
 } from '../support/flutter';
+import { gotoAndAwaitSessionRestore } from '../support/session-restore';
 
 const baseURL = () => process.env.E2E_BASE_URL ?? 'http://localhost:3000';
 
@@ -214,8 +216,9 @@ test.describe('Care-first shell regression @care-first-pilot', () => {
 
     for (const c of cases) {
       await page.setViewportSize({ width: c.width, height: 900 });
-      await page.goto(flutterGotoUrl(c.path));
-      await waitForFlutterRoutePattern(page, c.pattern, 30_000);
+      await gotoAndAwaitSessionRestore(page, c.path);
+      // The URL matches before the app boots; the shell shows the route was accepted.
+      await expectHomeShellVisible(page);
       expect(flutterRoutePath(page.url())).toMatch(c.pattern);
     }
   });

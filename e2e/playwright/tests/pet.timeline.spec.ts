@@ -19,6 +19,7 @@ import {
   waitForFlutterRoutePattern,
   expectAppBarTitle,
 } from '../support/flutter';
+import { gotoAndAwaitSessionRestore } from '../support/session-restore';
 import { prepareLiveApiAccess } from '../support/waf';
 
 const baseURL = () => process.env.E2E_BASE_URL ?? 'http://localhost:3000';
@@ -87,7 +88,7 @@ test.describe('Pet timeline', () => {
     const pet = await createPet(baseURL(), user.accessToken, 'Max', 'dog');
 
     await loginAs(page, user);
-    await page.goto(flutterGotoUrl(`/pet/${pet.id}`));
+    await gotoAndAwaitSessionRestore(page, `/pet/${pet.id}`);
     await refreshFlutterAccessibility(page);
     await page.goto(flutterGotoUrl(`/pet/${pet.id}/timeline`));
     await refreshFlutterAccessibility(page);

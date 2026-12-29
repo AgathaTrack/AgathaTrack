@@ -3,7 +3,7 @@ title: Support ticketing and contact hub
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-25
+last_updated: 2026-12-29
 tags: [domain, customer_support, support-ticketing]
 domain: customer_support
 feature_id: support-ticketing
@@ -133,6 +133,7 @@ In-app replies or ticket history, customer-visible statuses, status-change email
 | SUPPORT-TICKETING-D-018 | ATSupport board **Status** mirrors the org issue field **Support Stage** (Support Bug / Support Question only), not Pawpet **Stage** | Keeps engineering and support lifecycles separate on the org field catalog | Superseded by SUPPORT-TICKETING-D-019 | 2026-11-23 | TBD |
 | SUPPORT-TICKETING-D-019 | No ATSupport Status ↔ Support Stage mirror; D-018 is withdrawn and no board column is copied to an org field | Owner cancelled the mirror on #2345; workflow and scripts removed; nothing reads or writes Support Stage in automation | Live | 2026-11-25 | #2345 |
 | SUPPORT-TICKETING-D-020 | Support screenshots re-encode on the server with `sharp` (`server/lib/support/screenshots/reencode.js`) before private storage; intake gates unchanged | Closes R-008 re-encode debt (#2301); bounds decompression and strips metadata without serving raw uploads | Live | 2026-11-25 | #2301 |
+| SUPPORT-TICKETING-D-021 | PRIV-A engineering evidence (2026-12-29): private GitHub outbox behaviour, redaction vs manual delete, regulatory/bundled legal drift, and PostHog web-vs-consent findings are documented in [`data-inventory-matrix.md`](/docs/engineering/privacy/data-inventory-matrix.md) §8. **SUPPORT-TICKETING-R-022 stays Planned** until PRIV-B notice approval ([#3283](https://github.com/AgathaTrack/AgathaTrack/issues/3283)). | Engineering inventory does not constitute legal acceptance of notice wording | Live | 2026-12-29 | #3275 |
 
 ## Related
 

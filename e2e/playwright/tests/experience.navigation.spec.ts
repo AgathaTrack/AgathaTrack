@@ -30,6 +30,7 @@ import {
   flutterGotoUrl,
   workspaceToggleLocator,
 } from '../support/flutter';
+import { gotoAndAwaitSessionRestore, reloadAndAwaitSessionRestore } from '../support/session-restore';
 import { prepareLiveApiAccess } from '../support/waf';
 
 const baseURL = () => process.env.E2E_BASE_URL ?? 'http://localhost:3000';
@@ -209,24 +210,24 @@ test.describe('Experience navigation', () => {
       const pet = await createPet(baseURL(), user.accessToken, 'Refresh Pet');
       await loginFromLanding(page, user.email, user.password);
 
-      await page.goto(flutterGotoUrl('/pc/pets'));
+      await gotoAndAwaitSessionRestore(page, '/pc/pets');
       await refreshFlutterAccessibility(page);
       await waitForFlutterRoutePattern(page, /\/pc\/pets(?:\?|$)/, 30_000);
-      await page.reload();
+      await reloadAndAwaitSessionRestore(page);
       await refreshFlutterAccessibility(page);
       await waitForFlutterRoutePattern(page, /\/pc\/pets(?:\?|$)/, 30_000);
 
-      await page.goto(flutterGotoUrl(`/pet/${pet.id}`));
+      await gotoAndAwaitSessionRestore(page, `/pet/${pet.id}`);
       await refreshFlutterAccessibility(page);
       await waitForFlutterRoutePattern(page, new RegExp(`/pet/${pet.id}(?:\\?|$)`), 30_000);
-      await page.reload();
+      await reloadAndAwaitSessionRestore(page);
       await refreshFlutterAccessibility(page);
       await waitForFlutterRoutePattern(page, new RegExp(`/pet/${pet.id}(?:\\?|$)`), 30_000);
 
-      await page.goto(flutterGotoUrl('/account'));
+      await gotoAndAwaitSessionRestore(page, '/account');
       await refreshFlutterAccessibility(page);
       await waitForFlutterRoutePattern(page, /\/account(?:\?|$)/, 30_000);
-      await page.reload();
+      await reloadAndAwaitSessionRestore(page);
       await refreshFlutterAccessibility(page);
       await waitForFlutterRoutePattern(page, /\/account(?:\?|$)/, 30_000);
     });
