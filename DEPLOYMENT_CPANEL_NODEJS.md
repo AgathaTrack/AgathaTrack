@@ -191,6 +191,8 @@ UAT behavior is implemented in `.github/workflows/deploy-uat.yml` with `scripts/
 
 **SSH deploy proofs vs smoke job (`deploy-uat.yml`):** The **Build and deploy to UAT** job uses `environment: UAT`, so it reads **`UAT_SSH_ENABLED` from the UAT environment**. The **UAT post-deploy smoke** job does **not** declare `environment: UAT`; its “Require UAT SSH deploy proofs before smoke” step runs only when workflow-level `vars.UAT_SSH_ENABLED == 'true'`. If the variable is set only on the UAT environment (not at repository scope), the deploy job may enforce SSH invariants while the smoke job’s proof gate **does not run** — operators must not equate “smoke started” with “SSH proofs were enforced upstream.” **RELEASE ownership:** reconcile smoke (and related aggregate gates) with the UAT environment variable model; this guide does not change workflows.
 
+| Smoke job context | Condition | What happens / operator follow-up |
+|-------------------|-----------|-----------------------------------|
 | Smoke proof gate active (`vars.UAT_SSH_ENABLED` visible to smoke job) | `pre_smoke_ok` not `true` | Smoke job **fails** (hard) — common when manual deploy expected SSH proof and deploy did not emit it |
 | Smoke proof gate skipped (`vars.UAT_SSH_ENABLED` not `true` in smoke job context) | Deploy may have warned on push or failed on manual dispatch | Read **deploy** job summary and `deploy_verification` / `pre_smoke_ok` outputs; HTTP smoke alone does not prove SSH invariants |
 
