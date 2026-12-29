@@ -3,7 +3,7 @@ title: Authentication specs
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-09
+last_updated: 2026-12-29
 tags: [domain,auth,specs]
 domain: auth
 feature_id: authentication
@@ -24,6 +24,7 @@ Sign-up, login, session refresh, password reset, and guardian profile settings (
 | **AUTH-5** | Unauthenticated shell links login ↔ sign-up. | delivered |
 | AUTHENTICATION-R-001 | The role-neutral landing keeps Sign in and Create account simultaneously discoverable. At 200% text scale, localized mode labels wrap and grow without clipping; when two lines cannot fit, the modes stack instead of shrinking, truncating, or scrolling. | Live |
 | AUTHENTICATION-R-002 | The web sign-in form (native HTML `#agatha-native-login` hosted in the Flutter landing card) follows browser text sizing: label, input, reset-link, validation and submit font sizes are root-relative. At 200% on a 390px viewport in English and French nothing clips, overlaps or scrolls horizontally; the Flutter platform-view slot follows the form's rendered height (`ResizeObserver`, disconnected on disposal), including when a validation error appears or clears, and all controls stay reachable through the existing vertical scroll. | Live |
+| AUTHENTICATION-R-003 | Every refresh replaces the refresh token. The replaced token is accepted once more, within 10 seconds of being replaced and only while its replacement is unused, so a page load whose reply is lost does not sign the person out; the unused replacement is revoked. Any other use of a replaced token ends that session and notifies the person. A session ended by sign-out or a password change is never revived. | Live |
 
 ## Acceptance criteria
 
@@ -35,6 +36,12 @@ Sign-up, login, session refresh, password reset, and guardian profile settings (
 | Given the landing mode selector, when a user changes mode with an interactive control, then the selected tab semantic state follows the active form. | AUTHENTICATION-R-001 | test: flutter_app/test/core/branding/landing_auth_card_tabs_test.dart#auth mode controls expose tab selection and switch forms |
 | Given the mounted web sign-in form at 390px in English, when the root font size is 200%, then text grows, the slot contains the form before and after an empty submission shows the validation error, and the submit button is reachable. | AUTHENTICATION-R-002 | test: e2e/playwright/tests/auth.login.spec.ts#native form grows with root font size and stays inside the Flutter slot in English |
 | Same as above in French. | AUTHENTICATION-R-002 | test: e2e/playwright/tests/auth.login.spec.ts#native form grows with root font size and stays inside the Flutter slot in French |
+| Given a refresh whose reply never arrived, when the browser sends the replaced token again within 10 seconds, then the person stays signed in with one live session. | AUTHENTICATION-R-003 | test: server/test/db/refreshSessions.integration.test.js#accepts the previous token once when the reply was lost, leaving one live session |
+| Given a replaced token, when it is used more than 10 seconds later, then the session ends. | AUTHENTICATION-R-003 | test: server/test/db/refreshSessions.integration.test.js#treats it as reuse after the window and ends the family |
+| Given a replaced token already accepted once more, when it is used again, then the session ends. | AUTHENTICATION-R-003 | test: server/test/db/refreshSessions.integration.test.js#treats a second retry as reuse and ends the family |
+| Given a replaced token whose replacement has been used, when it is used again, then the session ends. | AUTHENTICATION-R-003 | test: server/test/db/refreshSessions.integration.test.js#treats it as reuse once the newer token has been used |
+| Given someone else retried a stolen token, when the real holder of the revoked replacement refreshes, then the session ends for both. | AUTHENTICATION-R-003 | test: server/test/db/refreshSessions.integration.test.js#catches a thief who retried: the real holder of the replaced token ends the family |
+| Given a signed-out session, when its replaced token is used within 10 seconds, then it stays signed out. | AUTHENTICATION-R-003 | test: server/test/db/refreshSessions.integration.test.js#never revives a session after sign-out |
 
 ## User journeys
 
@@ -61,6 +68,7 @@ Login ↔ sign-up navigation links on the unauthenticated shell.
 ## Session and tokens
 
 - Access tokens are short-lived; refresh handled centrally in `authHttpClientProvider` (see lesson: auth token refresh).
+- Refresh tokens rotate on every use; the lost-reply retry is AUTHENTICATION-R-003 (`server/lib/refreshSessions.js`).
 - JWT signing secret: `server/config/jwtSecret.js` — prod requires `JWT_SECRET` or `SESSION_SECRET`; non-prod uses load-bearing `default_secret` fallback for CI (see lesson: jwt-secret-dev-fallback).
 
 ## Node routes
@@ -81,3 +89,4 @@ Session expiry surfaces as `SessionExpiredException` → login redirect with Sna
 | ID | Decision | Rationale | Status | Date | PR |
 |----|----------|-----------|--------|------|----|
 | AUTHENTICATION-D-001 | Landing authentication modes use a naturally sized two-choice selector: labels wrap to two lines in equal-width tabs and stack only when two lines cannot fit. English `signIn` / `createAccount` ARB strings use sentence case and are shared by the mode selector, login/sign-up submit buttons, the forgot-password back link, the native-login bootstrap in `web/index.html`, and active BDD feature titles (aligned in the same change). | Preserves dynamic type and simultaneous discoverability without fixed-height Material tabs, text scale-down, clipping, or horizontal scrolling; one l10n source avoids tab vs button copy drift. | Live | 2026-12-01 | #2883 |
+| AUTHENTICATION-D-002 | A replaced refresh token is accepted once more for 10 seconds while its replacement is unused, and the replacement is revoked. | A reload cut off after the server replaced the token signed people out. Reload to next refresh measured 0.8–1.3 s on desktop and 4.4–5.5 s on a simulated slow phone, plus the wait before the reload, so 5 s would miss slow connections. Revoking the unused replacement keeps theft detectable: whoever still holds it triggers reuse at their next refresh. A plain time window was rejected because reuse inside it would go unnoticed. | Live | 2026-12-29 | #3270 |

@@ -187,6 +187,15 @@ export function buildMockPool(overrides = {}) {
         refreshSessionsByHash.set(tokenHash, row);
         return { rows: [row] };
       }
+      if (sql.includes('UPDATE refresh_sessions AS successor')) {
+        const [previousId, graceSeconds] = params;
+        const successors = [...refreshSessions.values()].filter((r) => r.rotated_from === previousId);
+        const rotatedAt = refreshSessions.get(previousId).revoked_at.getTime();
+        if (successors.length !== 1 || successors[0].revoked_at
+          || rotatedAt <= Date.now() - graceSeconds * 1000) return { rows: [] };
+        successors[0].revoked_at = new Date();
+        return { rows: [{ id: successors[0].id }] };
+      }
       if (sql.includes('FROM refresh_sessions') && sql.includes('WHERE id = $1')) {
         const row = refreshSessions.get(params[0]);
         return { rows: row ? [row] : [] };

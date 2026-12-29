@@ -2,6 +2,13 @@ import { createHash } from 'crypto';
 import { v4 as uuidv4 } from 'uuid';
 
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from './auth/tokens.js';
+import { withTransaction } from './db/withTransaction.js';
+
+/**
+ * How long a just-rotated refresh token may be presented once more, for a client that never
+ * received the reply (AUTHENTICATION-D-002). See `takeOverUnusedSuccessor` for the other conditions.
+ */
+export const REFRESH_REUSE_GRACE_SECONDS = 10;
 
 export class RefreshSessionError extends Error {
   constructor(message, code = 'invalid') {
@@ -119,8 +126,38 @@ export async function revokeRefreshSessionFamily(pool, familyId) {
 }
 
 /**
+ * Accept a rotated token once more when its reply was probably lost: it was rotated within the
+ * grace window, and its only successor has never been used, revoked or replaced. That successor is
+ * revoked, so if anyone does hold it, their next refresh is reuse and ends the whole family.
+ *
+ * Call with the session row locked.
+ * @param {import('pg').PoolClient} db
+ * @param {string} sessionId
+ * @returns {Promise<boolean>} false when this is reuse
+ */
+async function takeOverUnusedSuccessor(db, sessionId) {
+  const result = await db.query(
+    `UPDATE refresh_sessions AS successor
+        SET revoked_at = NOW()
+       FROM refresh_sessions AS previous
+      WHERE previous.id = $1
+        AND previous.revoked_at > NOW() - make_interval(secs => $2)
+        AND successor.rotated_from = previous.id
+        AND successor.revoked_at IS NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM refresh_sessions AS other
+           WHERE other.rotated_from = previous.id AND other.id <> successor.id
+        )
+      RETURNING successor.id`,
+    [sessionId, REFRESH_REUSE_GRACE_SECONDS],
+  );
+  return result.rows.length === 1;
+}
+
+/**
  * Validate refresh JWT, rotate session, and return new token pair.
- * Detects reuse of revoked refresh tokens and revokes the session family.
+ * Detects reuse of revoked refresh tokens and revokes the session family, except for one retry
+ * after a lost reply (`takeOverUnusedSuccessor`).
  * @param {import('pg').Pool} pool
  * @param {string} refreshToken
  */
@@ -128,60 +165,53 @@ export async function rotateRefreshToken(pool, refreshToken) {
   const payload = verifyRefreshToken(refreshToken);
   const tokenHash = hashRefreshToken(refreshToken);
 
-  const result = await pool.query(
-    `SELECT id, user_id, token_hash, family_id, revoked_at, expires_at
-       FROM refresh_sessions
-      WHERE id = $1`,
-    [payload.sid],
-  );
+  // The row lock makes simultaneous refreshes with one token take turns.
+  const rotated = await withTransaction(pool, async (db) => {
+    const result = await db.query(
+      `SELECT id, user_id, token_hash, family_id, revoked_at, expires_at
+         FROM refresh_sessions
+        WHERE id = $1
+          FOR UPDATE`,
+      [payload.sid],
+    );
+    const session = result.rows[0];
 
-  if (result.rows.length === 0) {
-    throw new RefreshSessionError('Invalid or expired refresh token');
-  }
-
-  const session = result.rows[0];
-
-  if (session.user_id !== payload.id) {
-    throw new RefreshSessionError('Invalid or expired refresh token');
-  }
-
-  if (new Date(session.expires_at) <= new Date()) {
-    throw new RefreshSessionError('Invalid or expired refresh token');
-  }
-
-  if (session.revoked_at) {
-    if (session.token_hash === tokenHash) {
-      await revokeRefreshSessionFamily(pool, session.family_id);
-      throw new RefreshSessionError('Refresh token reuse detected', 'reuse');
+    if (
+      !session
+      || session.user_id !== payload.id
+      || session.token_hash !== tokenHash
+      || new Date(session.expires_at) <= new Date()
+    ) {
+      throw new RefreshSessionError('Invalid or expired refresh token');
     }
-    throw new RefreshSessionError('Invalid or expired refresh token');
+
+    if (session.revoked_at) {
+      if (!(await takeOverUnusedSuccessor(db, session.id))) {
+        await revokeRefreshSessionFamily(db, session.family_id);
+        // Returned, not thrown: a throw would roll the revocation back.
+        return null;
+      }
+    } else {
+      await db.query(
+        'UPDATE refresh_sessions SET revoked_at = NOW() WHERE id = $1',
+        [session.id],
+      );
+    }
+
+    const sessionId = uuidv4();
+    const newRefreshToken = signRefreshToken(payload.id, payload.email, sessionId);
+    await insertRefreshSession(db, {
+      id: sessionId,
+      userId: payload.id,
+      refreshToken: newRefreshToken,
+      familyId: session.family_id,
+      rotatedFrom: session.id,
+    });
+    return { refreshToken: newRefreshToken, familyId: session.family_id, sessionId };
+  });
+
+  if (!rotated) {
+    throw new RefreshSessionError('Refresh token reuse detected', 'reuse');
   }
-
-  if (session.token_hash !== tokenHash) {
-    throw new RefreshSessionError('Invalid or expired refresh token');
-  }
-
-  const newSessionId = uuidv4();
-  const newRefreshToken = signRefreshToken(payload.id, payload.email, newSessionId);
-  const newTokenHash = hashRefreshToken(newRefreshToken);
-  const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-
-  await pool.query(
-    'UPDATE refresh_sessions SET revoked_at = NOW() WHERE id = $1',
-    [session.id],
-  );
-
-  await pool.query(
-    `INSERT INTO refresh_sessions (id, user_id, token_hash, family_id, rotated_from, expires_at)
-     VALUES ($1, $2, $3, $4, $5, $6)`,
-    [newSessionId, payload.id, newTokenHash, session.family_id, session.id, expiresAt],
-  );
-
-  const accessToken = signAccessToken(payload.id, payload.email);
-  return {
-    accessToken,
-    refreshToken: newRefreshToken,
-    familyId: session.family_id,
-    sessionId: newSessionId,
-  };
+  return { accessToken: signAccessToken(payload.id, payload.email), ...rotated };
 }

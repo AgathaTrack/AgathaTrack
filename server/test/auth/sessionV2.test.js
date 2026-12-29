@@ -1,6 +1,7 @@
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { createApp } from '../../bin/server.js';
+import { REFRESH_REUSE_GRACE_SECONDS } from '../../lib/refreshSessions.js';
 import {
   JWT_SECRET,
   userEmail,
@@ -69,6 +70,20 @@ describe('Auth Routes — Session v2 (F-05, F-06)', () => {
       expect(second.body.refresh_token).not.toBe(first.body.refresh_token);
     });
 
+    it('keeps the person signed in when the reply to a refresh is lost', async () => {
+      const refreshToken = makeRefreshToken();
+      seedRefreshSession(mockPool, refreshToken);
+      const refresh = (token) => request(app)
+        .post('/api/auth/refresh')
+        .set('Cookie', `refresh_token=${token}`)
+        .send({});
+
+      expect((await refresh(refreshToken)).statusCode).toBe(200); // reply never reaches the browser
+      const retry = await refresh(refreshToken);
+      expect(retry.statusCode).toBe(200);
+      expect((await refresh(retry.body.refresh_token)).statusCode).toBe(200);
+    });
+
     it('detects reuse of a rotated refresh token and revokes the family', async () => {
       const refreshToken = makeRefreshToken();
       const session = seedRefreshSession(mockPool, refreshToken);
@@ -76,6 +91,7 @@ describe('Auth Routes — Session v2 (F-05, F-06)', () => {
         .post('/api/auth/refresh')
         .send({ refresh_token: refreshToken });
       expect(rotated.statusCode).toBe(200);
+      session.revoked_at = new Date(Date.now() - (REFRESH_REUSE_GRACE_SECONDS + 1) * 1000);
 
       const reuse = await request(app)
         .post('/api/auth/refresh')
