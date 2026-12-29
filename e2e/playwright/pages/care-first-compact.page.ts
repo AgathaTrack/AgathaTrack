@@ -65,13 +65,14 @@ export class CareFirstCompactPage {
     const selector = this.page
       .locator('[flt-semantics-identifier="care_compact_selector"]')
       .or(this.page.locator('[key="care_compact_selector"]'));
+    const petName = new RegExp(escapeRegExp(name), 'i');
     const inSelector = selector
       .locator('[flt-semantics-identifier="unified_pet_tile"]')
-      .and(this.page.getByRole('button', { name: new RegExp(escapeRegExp(name), 'i') }));
+      .and(this.page.getByRole('button', { name: petName }));
     const target =
       (await inSelector.count()) > 0
         ? inSelector.first()
-        : this.page.getByRole('button', { name: new RegExp(escapeRegExp(name), 'i') }).first();
+        : this.page.getByRole('button', { name: petName }).first();
     await target.click({ timeout: 15_000 });
     await refreshFlutterAccessibility(this.page);
   }
@@ -110,9 +111,10 @@ export class CareFirstCompactPage {
   /** Opens the profile panel on a selected pet card; every selected card has one (D-CIE-073). */
   async openViewProfileForPet(name: string): Promise<void> {
     await refreshFlutterAccessibility(this.page);
+    const petName = new RegExp(escapeRegExp(name), 'i');
     const panel = this.page
       .locator('[flt-semantics-identifier="pet_tile_view_profile"]')
-      .and(this.page.getByRole('button', { name: new RegExp(escapeRegExp(name), 'i') }));
+      .and(this.page.getByRole('button', { name: petName }));
     await expect(panel).toBeVisible({ timeout: 15_000 });
     await panel.click();
     await refreshFlutterAccessibility(this.page);
