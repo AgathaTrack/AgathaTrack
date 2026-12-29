@@ -82,7 +82,7 @@ Do not wake `acceptance` or `release` missions. Subscribe to issue comments and 
 ## Session release vs delivery close-out
 
 - **`release-work`** — end a non-delivery session (analyse, spec, review, intent-review, blocked babysit handoff). Never posts `v2:delivered` or closes the issue.
-- **`finish-work --issue <n> --pr <merged PR>`** — validated delivery after squash merge: CLI checks DoD, linked PR, and merge into `main`, then posts `v2:delivered`.
+- **`finish-work --issue <n> --pr <merged PR>`** — validated delivery after squash merge: CLI checks DoD, linked PR, and merge into `main`, then posts `v2:delivered`. It works at any Stage; the engine moves the issue to In Main, so do not wait for a Stage move before running it.
 - **`finish-work --no-work`** — validated superseded/duplicate/already-shipped closure; closes the issue `not_planned`. Terminal for `/delivery-issue` and `/ship-issue` (remove **`delivery-issue`** on exit cleanup like **Done**).
 
 On CLI refusal, read the JSON `reason`, fix the condition, and retry. Do not call `release-work` to bypass a failed delivery close-out.

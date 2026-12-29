@@ -38,7 +38,6 @@ const ORCHESTRATOR_ROLES = new Set(['ship-orchestrator', 'delivery-orchestrator'
 const WORKER_ROLES = new Set(['delivery-worker', 'babysit-worker', 'plan-driver', 'recovery-worker']);
 
 const ANALYSIS_STAGES = new Set(['Backlog', 'To do', 'In analysis']);
-const POST_MAIN = new Set(['In Main', 'In UAT', 'Done']);
 
 function stageAllows(operation, stage) {
   if (operation === 'handoff') {
@@ -47,20 +46,13 @@ function stageAllows(operation, stage) {
   if (ANALYSIS_STAGES.has(stage)) {
     return operation === 'analyse';
   }
-  if (stage === 'Ready') {
-    return operation === 'request-delivery' || ['implement', 'maintain-pr', 'merge', 'closeout'].includes(operation);
-  }
-  if (stage === 'In progress') {
-    return operation === 'request-delivery' || ['implement', 'maintain-pr', 'merge', 'closeout'].includes(operation);
+  if (stage === 'Ready' || stage === 'In progress') {
+    return ['request-delivery', 'implement', 'maintain-pr', 'merge'].includes(operation);
   }
   if (stage === 'In Main') {
     if (operation === 'implement' || operation === 'maintain-pr' || operation === 'merge') {
       return 'aat-only';
     }
-    return operation === 'closeout';
-  }
-  if (POST_MAIN.has(stage) && stage !== 'In Main') {
-    return operation === 'closeout';
   }
   return false;
 }
@@ -145,6 +137,34 @@ function deliveryLinkageFromPr(pr, issueNumber) {
 }
 
 /**
+ * Close-out records work that is already merged, so it has no Stage, pipeline-mode or launch gate
+ * (GITHUB-ISSUE-WORKFLOW-D-015). Only an explicit stop refuses it.
+ */
+function evaluateCloseout(input, role, labels) {
+  const operation = 'closeout';
+  const refuse = (reason, row, exitCode = EXIT.refused) => ({ allowed: false, exitCode, reason, row, operation });
+  const hold = hasBlockingHold({
+    labels,
+    blocked: input.blocked,
+    manualOnly: input.manualOnly,
+    factsUnreadable: input.issueReadable === false,
+  });
+  // Engine holds (`stalled`, `launch-failed`) are retry bookkeeping: clearing one is not required.
+  if (hold.blocked && !(hold.row === 'delivery.guard.blocked' && isEngineHold(input.blocked))) {
+    return refuse(hold.reason, hold.row);
+  }
+  if (orchestratorForbidden(operation, role)) {
+    return refuse('orchestrator-forbidden', 'PIPE-V2-D-CLOSE-003');
+  }
+  if (input.pull && input.issueNumber) {
+    if (deliveryLinkageFromPr(input.pull, input.issueNumber).ambiguous) {
+      return refuse('ambiguous-linkage', 'delivery.guard.ambiguous-linkage');
+    }
+  }
+  return { allowed: true, exitCode: EXIT.allowed, reason: 'clear', row: 'delivery.guard.clear', operation };
+}
+
+/**
  * @param {object} input
  * @returns {object} structured decision
  */
@@ -162,6 +182,9 @@ function evaluateDeliveryEligibility(input) {
 
   const role = input.role ? String(input.role) : 'unidentified';
   const labels = input.labels || [];
+  if (operation === 'closeout') {
+    return evaluateCloseout(input, role, labels);
+  }
   const explicitV2Session =
     labels.includes('ship-issue') || labels.includes('delivery-issue') || Boolean(input.explicitV2Session);
 
@@ -232,9 +255,7 @@ function evaluateDeliveryEligibility(input) {
     factsUnreadable,
     configUnreadable: configUnreadable && input.issueReadable !== false,
   });
-  // Engine holds (`stalled`, `launch-failed`) are retry bookkeeping: clearing one is not required to close out.
-  const engineHoldAtCloseout = operation === 'closeout' && hold.row === 'delivery.guard.blocked' && isEngineHold(input.blocked);
-  if (hold.blocked && !engineHoldAtCloseout && operation !== 'handoff') {
+  if (hold.blocked && operation !== 'handoff') {
     return {
       allowed: false,
       exitCode: operation === 'handoff' ? EXIT.allowed : EXIT.refused,
@@ -381,21 +402,6 @@ function evaluateDeliveryEligibility(input) {
         exitCode: EXIT.refused,
         reason: 'no-worker-authority',
         row: 'delivery.guard.no-worker-authority',
-        operation,
-        ownership: ownership.ownership,
-        stage: stageName,
-      };
-    }
-  }
-
-  if (operation === 'closeout' && input.pull) {
-    const linkage = deliveryLinkageFromPr(input.pull, input.issueNumber);
-    if (linkage.ambiguous && input.issueNumber) {
-      return {
-        allowed: false,
-        exitCode: EXIT.refused,
-        reason: 'ambiguous-linkage',
-        row: 'delivery.guard.ambiguous-linkage',
         operation,
         ownership: ownership.ownership,
         stage: stageName,

@@ -83,6 +83,8 @@ const BUSY_HOLD_TIMEOUTS = 2;
 const HOUR = 60 * MIN;
 
 /** Canonical stage name; empty reads as Backlog; unknown names return null. */
+const BEFORE_MAIN_STAGES = new Set(['Backlog', 'To do', 'In analysis', 'Ready', 'In progress']);
+
 function canonicalStage(raw) {
   const text = String(raw || '').trim().toLowerCase();
   if (!text) {
@@ -828,6 +830,12 @@ function decideStage(facts, config) {
   const missionBlock = missionGuard(stage, facts.mission);
   if (missionBlock) {
     return missionBlock;
+  }
+  // `finish-work` recorded merged delivery (D-015): no earlier stage has work left to do.
+  if (facts.deliveryRecorded && BEFORE_MAIN_STAGES.has(stage)) {
+    return umbrellaBlocked(facts)
+      ? umbrellaWait('delivered.umbrella-waiting', facts)
+      : setStage('In Main', 'delivered.recorded');
   }
   if (!String(facts.stage || '').trim() && facts.followUp) {
     return facts.followUp.depth <= config.limits.followUpMaxDepth
