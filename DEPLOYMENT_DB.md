@@ -3,7 +3,7 @@ title: Agatha Track — Database Deployment Guide
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-20
+last_updated: 2026-12-29
 tags: [deployment,operations]
 ---
 # Agatha Track — Database Deployment Guide
@@ -11,6 +11,69 @@ tags: [deployment,operations]
 ## Overview
 
 Agatha Track uses PostgreSQL as its primary database. The application is designed to be database-portable: all connection details come from environment variables, so the same codebase can point to different databases (dev / staging / prod) with no code changes.
+
+**Related guides:** cPanel Node.js hosting (§2 database migration only) — [DEPLOYMENT_CPANEL_NODEJS.md](DEPLOYMENT_CPANEL_NODEJS.md). Phased bootstrap model — [docs/pipelines/db-schema-bootstrap-plan.md](docs/pipelines/db-schema-bootstrap-plan.md).
+
+## Database state classification
+
+Before bootstrap or migration, classify the target database. **`e2e/scripts/bootstrap-db.sh` checks only whether `public.users` exists** — that is **not** sufficient to prove a database is empty or safe to bootstrap.
+
+| State | How to recognise | Operator action |
+|-------|------------------|-----------------|
+| **Verified empty** | No application tables in `public` (e.g. `information_schema.tables` where `table_schema = 'public'` returns no app objects), and no partial `_migrations` ledger | Non-production only: `APP_ENV=development e2e/scripts/bootstrap-db.sh` after [connection targeting](#connection-targeting-pg-variables-vs-database_url) is aligned |
+| **Existing valid application DB** | `public.users` exists and schema matches expectations (`node scripts/migrate.js status` shows no unexpected partial state) | `cd server && node scripts/migrate.js up` or `status` only |
+| **Partially provisioned / inconsistent** | e.g. other `public` tables exist but `users` is missing; `_migrations` rows without matching schema; ledger/schema mismatch | **Stop and escalate** — do not run bootstrap or `migrate.js up` until an operator resolves state |
+| **Unknown** | You have not run the checks above | **Stop and escalate** |
+
+Destructive/bootstrap scripts refuse production via `APP_ENV` / `require-non-prod.sh` ([AGENTS.md](AGENTS.md) PostgreSQL section). That guard does **not** replace state classification on shared hosts.
+
+## Connection targeting (PG* variables vs `DATABASE_URL`)
+
+Different entrypoints read connection settings differently:
+
+| Entrypoint | Primary targeting | Notes |
+|------------|-------------------|-------|
+| `e2e/scripts/bootstrap-db.sh` | **PG\*** (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`) for `psql` | Does not read `DATABASE_URL` for the snapshot step |
+| `server/scripts/migrate.js`, `server/scripts/seed-migration-ledger.js` | **`DATABASE_URL`** if set, else PG\* via `createPool.js` | Loads `server/.env` (and cwd `.env` when distinct) through dotenv — **does not override** variables already set in the shell |
+| Application runtime (`server/bin/start.js`) | Same as migrate via `createPool.js` | JWT via `JWT_SECRET` or `SESSION_SECRET` ([`server/config/jwtSecret.js`](server/config/jwtSecret.js)) |
+
+**Contract A (operator procedure):** Before any bootstrap or migration on a disposable database, set **matching** PG\* and `DATABASE_URL` to the **same** host, port, user, and database name. When they disagree, **stop before invoking** `bootstrap-db.sh` or `migrate.js` — current scripts do **not** fail closed automatically (tracked under **D-DB-2**, [#3323](https://github.com/AgathaTrack/AgathaTrack/issues/3323)).
+
+**Inherited / file-backed values:** Export targets in the shell **or** rely on `server/.env`, never a mix that points `psql` at one database and Node at another. CI and integration tests pin both (see `server/test/db/schemaBootstrapPaths.integration.test.js`).
+
+| Variable pattern | Safe use |
+|------------------|----------|
+| PG\* only, `DATABASE_URL` unset | `psql` paths only unless you export a matching URL before Node |
+| `DATABASE_URL` only | Node paths; set PG\* to match before `bootstrap-db.sh` |
+| Matching PG\* + `DATABASE_URL` | **Required** before bootstrap or migrate when both tools run in one workflow |
+| Conflicting PG\* vs `DATABASE_URL` | **Do not invoke** writes — resolve env first |
+| Dotenv-only (`server/.env`) | Treat as part of effective target; export explicit PG\* for `bootstrap-db.sh` |
+| `APP_ENV=development` refused / production | Bootstrap and destructive profiles **refused** — not a connection mismatch |
+
+Never log passwords or full connection strings in tickets or CI output.
+
+## First production database (escalation — D-DB-1)
+
+**First use of an empty production database is blocked** until the **database / operations owner** approves a controlled procedure (**D-DB-1**). This guide does **not** substitute for that approval.
+
+Until approved, operators must **not**:
+
+- Run `e2e/scripts/bootstrap-db.sh`, `scripts/db/bootstrap-legacy-db.sh`, or apply `db/migrations/archive/v3__initial_uuid_schema.sql` on production
+- Run standalone `node server/scripts/seed-migration-ledger.js` to “catch up” an empty production database
+- Assume `maybeAutoSeedMigrationLedger` inside `migrate.js up` creates schema or proves parity on an empty production target
+
+**Routine production deploys** on an **existing** application database: production SSH backend deploy runs `node scripts/migrate.js up` only (`scripts/ci/prod-ssh-backend-deploy.sh`, assembled via `scripts/ci/prepare-prod-ssh-remote.sh`). Deploy audit coverage limits are documented in [#3312](https://github.com/AgathaTrack/AgathaTrack/issues/3312).
+
+Approved first-production steps (roles, empty-target proof, backup/recovery, schema + ledger validation) are **out of scope** here until **D-DB-1** is satisfied.
+
+## Application runtime vs migration role
+
+| Role | Purpose | Typical credentials |
+|------|---------|---------------------|
+| **Application runtime** | API + web serving (`server/bin/start.js`) | DML-only DB user recommended |
+| **Migration runner** | `node scripts/migrate.js up` / `status` | DDL-capable user; not used for routine app traffic |
+
+Use separate users where the host allows it. Never run bootstrap, seed, or reset tooling with production app credentials.
 
 ## Prerequisites
 
@@ -140,13 +203,15 @@ Set `DATABASE_URL` and `SESSION_SECRET` in your deployment platform's environmen
 
 | Allowed in production | Forbidden in production |
 |----------------------|-------------------------|
-| `node scripts/migrate.js up` | `e2e/scripts/bootstrap-db.sh` |
+| `node scripts/migrate.js up` on an **existing valid** application DB | `e2e/scripts/bootstrap-db.sh` |
+| Conditional `maybeAutoSeedMigrationLedger` during `up` (ledger bookkeeping only — see [First production](#first-production-database-escalation--d-db-1)) | Standalone `node server/scripts/seed-migration-ledger.js` on empty prod |
 | | `scripts/db/uat-reset.sh` |
 | | `scripts/db/regenerate-canonical.sh` |
 | | `node server/scripts/seed.js` |
 | | `scripts/db/bootstrap-legacy-db.sh` |
+| | Archived baseline SQL `db/migrations/archive/v3__initial_uuid_schema.sql` as a deploy recipe |
 
-Deploy workflows (`deploy-prod.yml`, UAT SSH deploy) are audited by `scripts/ci/assert-prod-deploy-db-commands.sh` to invoke **only** `migrate.js up`.
+Production SSH migrate: `scripts/ci/prod-ssh-backend-deploy.sh`. `scripts/ci/assert-prod-deploy-db-commands.sh` scans `deploy-prod.yml` and `scripts/ci/uat-ssh-backend-deploy.sh` only ([#3312](https://github.com/AgathaTrack/AgathaTrack/issues/3312)); it warns when YAML lacks a literal `migrate.js up` even though the SSH bundle may contain it.
 
 Set `APP_ENV=production` on production hosts. Destructive/bootstrap shell scripts use `scripts/db/lib/require-non-prod.sh`: they refuse when `APP_ENV`/`NODE_ENV` is missing, `production`, or when `server/.env` sets production unless the caller overrides with an explicit non-production value. Node seed/truncate code adds a second `assertNonProduction` check.
 
