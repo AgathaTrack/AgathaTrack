@@ -14,7 +14,7 @@ import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const { findMarkdownFiles, validateLink } = await import(
+const { findMarkdownFiles, validateLink, codeSpanMask } = await import(
   pathToFileURL(path.join(REPO_ROOT, 'scripts/lib/validate_markdown_links.mjs')).href
 );
 
@@ -53,16 +53,6 @@ export const REGISTER = [
   ['.agents/plans/organisation-v4-people-perms.md', 5, '../../docs/experience-program/organisation-people-permissions-v4-delivery-plan.md', '../../docs/domains/shelter/changes/organisation-people-permissions-v4-delivery-plan.md'],
   ['.agents/plans/organisation-ux-v3-badd.md', 14, '../../docs/experience-program/organisation-ux-v3-delivery-plan.md', '../../docs/domains/shelter/changes/organisation-ux-v3-delivery-plan.md'],
 ];
-
-export function codeSpanMask(line) {
-  const mask = new Array(line.length).fill(false);
-  const re = /(`+)([\s\S]*?[^`])\1(?!`)/g;
-  let m;
-  while ((m = re.exec(line)) !== null) {
-    for (let i = m.index; i < m.index + m[0].length; i++) mask[i] = true;
-  }
-  return mask;
-}
 
 function unwrapAllowedUnlinks(line, file) {
   const allowed = UNLINK_ALLOWED.get(file) ?? [];
