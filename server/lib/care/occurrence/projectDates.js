@@ -7,9 +7,12 @@
 import { dateToIsoDate } from '../../calendarDate.js';
 import { isItemClosed } from '../item/itemStatus.js';
 import { isFixedSchedule, scheduleAnchorIso, slotKey } from '../schedule/fixedSlots.js';
+import { slotHasStarted } from '../schedule/occurrenceStatus.js';
+import { isSlotCoveredByRecord } from '../schedule/recordedDays.js';
 import { scheduleTimesFromEntry } from '../schedule/scheduleTimes.js';
 import { addSteps, seriesDateAfter, seriesDateOnOrAfter, seriesStep } from '../schedule/seriesDates.js';
 import { existingSeriesSlotKeys, listOpenRows } from './occurrenceRepository.js';
+import { recordedSeriesDays } from './recordedSeriesDays.js';
 
 const SHOWN_DATES = 2;
 /** Dates a person already closed or moved are passed over; this bounds the search. */
@@ -22,6 +25,7 @@ async function laterFixedSlots(db, entry, asOf, fromIso) {
   const endIso = dateToIsoDate(entry.repeat_end_date);
   const existing = await existingSeriesSlotKeys(db, entry.id, floor);
   const times = scheduleTimesFromEntry(entry);
+  const recordedDays = await recordedSeriesDays(db, entry.id, floor);
   const slots = [];
   const dates = new Set();
   let date = seriesDateOnOrAfter(anchor, entry, floor);
@@ -30,6 +34,9 @@ async function laterFixedSlots(db, entry, asOf, fromIso) {
     for (const time of times) {
       const slot = { date, time };
       if (existing.has(slotKey(slot))) continue;
+      if (isSlotCoveredByRecord({
+        day: recordedDays.get(date), time, times, hasStarted: slotHasStarted(slot, asOf),
+      })) continue;
       slots.push(slot);
       dates.add(date);
     }

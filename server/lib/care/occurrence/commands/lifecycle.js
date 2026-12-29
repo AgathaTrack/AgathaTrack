@@ -7,7 +7,7 @@ import { dateToIsoDate } from '../../../calendarDate.js';
 import { isFixedSchedule } from '../../schedule/fixedSlots.js';
 import { slotHasStarted } from '../../schedule/occurrenceStatus.js';
 import { normalizeTime, scheduleTimesFromEntry } from '../../schedule/scheduleTimes.js';
-import { seriesStep } from '../../schedule/seriesDates.js';
+import { isSeriesDate, seriesStep } from '../../schedule/seriesDates.js';
 import { insertCareScheduleEvent } from '../../schedule/scheduleEventLedger.js';
 import {
   CARE_CLOSED_REASON_STOPPED,
@@ -26,6 +26,7 @@ import {
   listOpenRows,
   moveOpenOccurrence,
 } from '../occurrenceRepository.js';
+import { recordedSeriesDays } from '../recordedSeriesDays.js';
 
 /**
  * First occurrences of a new planned item — same transaction as the insert.
@@ -126,6 +127,18 @@ async function applyTimes({ db, entry, trace }, hasStarted) {
 }
 
 /**
+ * New times after a dose was recorded today: the series has to carry on from
+ * today, not from its next open date, so a time still to come is not lost. The
+ * sync leaves out what the recorded doses cover (D-CSM-042).
+ */
+async function restartsToday({ db, entry, asOf }, before) {
+  const anchor = dateToIsoDate(before.schedule_anchor_date);
+  if (sameTimes(before, entry) || !anchor || !isSeriesDate(anchor, before, asOf.todayIso)) return false;
+  const day = (await recordedSeriesDays(db, entry.id, asOf.todayIso)).get(asOf.todayIso);
+  return Boolean(day?.recorded.length);
+}
+
+/**
  * Apply schedule edits made through PUT as commands (D-CSM-032).
  *
  * @param {object} ctx context after the row update (entry = new values)
@@ -169,11 +182,31 @@ export async function reconcileScheduleEdit(ctx, { before, requestedNextDate = n
     const rebuild = cadenceChanged(before, entry) || !sameTimes(before, entry)
       || (requestedNextDate && requestedNextDate !== openRows[0]?.scheduled_date);
     if (rebuild) {
-      await deleteOpenOccurrences(db, entry.id, future.map((o) => o.id), 'schedule');
-      const anchor = requestedNextDate && requestedNextDate !== openRows[0]?.scheduled_date
-        ? requestedNextDate
-        : (future[0]?.scheduled_date || dateToIsoDate(entry.schedule_anchor_date) || asOf.todayIso);
-      anchorFields = { schedule_anchor_date: anchor, series_resumed_on: null };
+      // A time that stays keeps its date, unless that day has all its doses:
+      // the sync reads it to tell which new time a recorded dose moved to
+      // (D-CSM-042).
+      const dateMoved = requestedNextDate && requestedNextDate !== openRows[0]?.scheduled_date;
+      const times = scheduleTimesFromEntry(entry);
+      const days = await recordedSeriesDays(db, entry.id, asOf.todayIso);
+      const isFull = (date) => (days.get(date)?.recorded.length ?? 0) >= times.length;
+      const replaced = future.filter((o) => dateMoved || cadenceChanged(before, entry)
+        || !times.includes(o.scheduled_time) || isFull(o.scheduled_date));
+      await deleteOpenOccurrences(db, entry.id, replaced.map((o) => o.id), 'schedule');
+      let anchor = future[0]?.scheduled_date || dateToIsoDate(entry.schedule_anchor_date) || asOf.todayIso;
+      let resumedOn = null;
+      if (dateMoved) {
+        anchor = requestedNextDate;
+      } else if (await restartsToday(ctx, before)) {
+        if (cadenceChanged(before, entry)) {
+          anchor = asOf.todayIso;
+        } else {
+          // Same repeat: keep the anchor (a month-end series stays on the 31st)
+          // and only stop earlier days from being generated again.
+          anchor = dateToIsoDate(before.schedule_anchor_date);
+          resumedOn = asOf.todayIso;
+        }
+      }
+      anchorFields = { schedule_anchor_date: anchor, series_resumed_on: resumedOn };
       changes.push('fixed_rebuilt');
     }
   } else if (requestedNextDate && openRows.length && requestedNextDate !== openRows[0].scheduled_date) {

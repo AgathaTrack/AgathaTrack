@@ -20,6 +20,8 @@ import {
   scheduleAnchorIso,
   stackWindowStart,
 } from '../schedule/fixedSlots.js';
+import { slotHasStarted } from '../schedule/occurrenceStatus.js';
+import { isSlotCoveredByRecord } from '../schedule/recordedDays.js';
 import { nextComputedDate } from '../schedule/nextComputed.js';
 import { scheduleTimesFromEntry } from '../schedule/scheduleTimes.js';
 import { seriesDateAfter, seriesStep } from '../schedule/seriesDates.js';
@@ -35,6 +37,7 @@ import {
   listOpenRows,
   markNotRecorded,
 } from './occurrenceRepository.js';
+import { recordedSeriesDays } from './recordedSeriesDays.js';
 import { wouldAutoCloseAsNotRecorded } from './readSync.js';
 
 /**
@@ -126,9 +129,10 @@ async function closeStackOutsideWindow(db, entry, asOf) {
 
 /**
  * The next series date must have an open slot (INV-1). When a person already
- * closed it (Skip, Skip next), the date after it takes its place.
+ * closed it (Skip, Skip next) or a recorded dose covers it, the date after it
+ * takes its place.
  */
-function withOpenFutureDate(entry, slots, existing, todayIso) {
+function withOpenFutureDate(entry, slots, existing, todayIso, isCovered) {
   const future = slots.filter((s) => s.date > todayIso);
   if (future.length === 0) return slots;
   const futureDate = future[0].date;
@@ -138,7 +142,7 @@ function withOpenFutureDate(entry, slots, existing, todayIso) {
   for (let i = 0; i < 12; i += 1) {
     const allClosed = times.every((t) => {
       const status = existing.get(`${date}|${t ?? ''}`);
-      return status && status !== 'pending';
+      return status ? status !== 'pending' : isCovered({ date, time: t });
     });
     if (!allClosed) break;
     date = seriesDateAfter(scheduleAnchorIso(entry), entry, date);
@@ -154,8 +158,13 @@ async function missingFixedSlots(db, entry, asOf) {
   let slots = expectedFixedSlots({ entry, todayIso: asOf.todayIso });
   if (slots.length === 0) return [];
   const existing = await existingSeriesSlotKeys(db, entry.id, slots[0].date);
-  slots = withOpenFutureDate(entry, slots, existing, asOf.todayIso);
-  return slots.filter((slot) => !existing.has(`${slot.date}|${slot.time ?? ''}`));
+  const recordedDays = await recordedSeriesDays(db, entry.id, slots[0].date);
+  const times = scheduleTimesFromEntry(entry);
+  const isCovered = (slot) => isSlotCoveredByRecord({
+    day: recordedDays.get(slot.date), time: slot.time, times, hasStarted: slotHasStarted(slot, asOf),
+  });
+  slots = withOpenFutureDate(entry, slots, existing, asOf.todayIso, isCovered);
+  return slots.filter((slot) => !existing.has(`${slot.date}|${slot.time ?? ''}`) && !isCovered(slot));
 }
 
 async function createMissingFixedSlots(db, entry, asOf) {

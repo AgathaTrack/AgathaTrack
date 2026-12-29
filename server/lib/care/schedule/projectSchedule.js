@@ -12,6 +12,7 @@ import {
 } from '../item/seriesLifecycle.js';
 import { advanceByFrequency } from '../../recurrenceHelper.js';
 import { scheduleTimesFromEntry } from '../item/scheduling.js';
+import { isSlotCoveredByRecord, seriesDays } from './recordedDays.js';
 export const PROJECTION_STATUS_COMPLETE = 'complete';
 export const PROJECTION_STATUS_PARTIALLY_INDETERMINATE = 'partially_indeterminate';
 
@@ -236,6 +237,14 @@ export function expandItemForWindow(entry, occurrences, startsOn, endsOn, todayI
       guard += 1;
     }
 
+    const recordedDays = seriesDays(occurrences
+      .map((occ) => ({
+        date: dateToIsoDate(occ.series_date),
+        time: occ.scheduled_time ? String(occ.scheduled_time).slice(0, 5) : null,
+        status: occ.status,
+      }))
+      .filter((row) => row.date));
+
     guard = 0;
     while (
       cursor
@@ -243,10 +252,15 @@ export function expandItemForWindow(entry, occurrences, startsOn, endsOn, todayI
       && isOccurrenceDateWithinSeries(entry, cursor)
       && guard < 5000
     ) {
+      const times = scheduleTimesFromEntry(entry);
       if (isDateInCareWindow(cursor, startsOn, endsOn)) {
-        for (const time of scheduleTimesFromEntry(entry)) {
+        for (const time of times) {
           const key = slotKey(cursor, time);
-          if (!knownSlots.has(key)) {
+          // No clock here: today's slots still to come are already stored.
+          const covered = isSlotCoveredByRecord({
+            day: recordedDays.get(cursor), time, times, hasStarted: cursor <= todayIso,
+          });
+          if (!covered && !knownSlots.has(key)) {
             items.push(buildItem(entry, cursor, time, 'projected', 'pending'));
             knownSlots.add(key);
           }

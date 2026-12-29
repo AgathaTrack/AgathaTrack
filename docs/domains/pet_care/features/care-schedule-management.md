@@ -5,7 +5,7 @@ audience: both
 domain: pet_care
 feature_id: care_schedule_management
 status: active
-last_updated: 2026-12-27
+last_updated: 2026-12-29
 related_prs: []
 ---
 
@@ -66,6 +66,7 @@ User-facing words: `docs/design/terminology.md` and care-item spec — **occurre
 | CARE-SCHEDULE-MANAGEMENT-R-016 | **Preview and Undo:** a read-only server preview gives the dates, warnings and closure effect of a change before it is saved, and undoing a series move restores the original series (D-CSM-039, D-CSM-040). | Live |
 | CARE-SCHEDULE-MANAGEMENT-R-017 | **Correcting a completion date re-applies the late rule** as if the care were recorded now: a choice made at completion stands, otherwise the item's saved rule, otherwise keep. The next date is left alone (`next_unchanged: true`) when a later action or date has overtaken it | Live |
 | CARE-SCHEDULE-MANAGEMENT-R-018 | **Settings edits:** one save applies all the settings a person changed, or none, and keeps every other value. A change to repeat, schedule type, times or end date is previewed first; several times of day need a Fixed schedule (D-CSM-041) | Live |
+| CARE-SCHEDULE-MANAGEMENT-R-019 | **New times after a recorded dose:** when the times of day of a Fixed schedule change, a recorded dose (done or skipped) whose time changes is still that dose and is not due again. Once-a-day care starts the next date; with several times a day, the other new times are due when still to come (D-CSM-042) | Live |
 
 ## Occurrence existence and status
 
@@ -73,7 +74,7 @@ User-facing words: `docs/design/terminology.md` and care-item spec — **occurre
 |---------------|------------------------|
 | Once | Single occurrence until closed |
 | After it's done | One `computed` unless `planned` dates exist (D-CSM-021) |
-| Fixed schedule | Slots from today−3 through today, latest series date ≤ today, next series day, plus `planned` extras (D-CSM-023) |
+| Fixed schedule | Slots from today−3 through today, latest series date ≤ today, next series day, plus `planned` extras (D-CSM-023), less the slots covered by recorded doses (D-CSM-042) |
 | Paused | Existing open rows stay hidden; tick still ages Fixed-schedule stacks (D-CSM-028) |
 
 Server `status` on open rows: `coming_up` \| `due` \| `overdue` \| `not_recorded`. Timezone: pet home TZ; test clock `X-Care-As-Of` in dev/test/ci only.
@@ -133,7 +134,7 @@ Invariants (checked by a DB property test and `server/scripts/care/repair_occurr
 |----|-----------|
 | INV-1 | Every active planned item has ≥ 1 open occurrence |
 | INV-2 | At most one open `computed` occurrence per item, only when nothing else is open |
-| INV-3 | Fixed-schedule open `schedule` slots = the D-CSM-023 set at the item's “now” |
+| INV-3 | Fixed-schedule open `schedule` slots = the D-CSM-023 set at the item's “now”, less the slots covered by recorded doses (D-CSM-042) |
 | INV-4 | Completed or unplanned items have no open occurrences; paused items get no new ones |
 | INV-5 | `next_due_date` = earliest open occurrence date (or null), written only by the sync |
 | INV-6 | Commands hold the item row lock in one transaction |
@@ -229,6 +230,28 @@ Next date = **done date + interval** (month-end clamp, D-CSM-024). Late completi
 ### Fixed schedule (`from_due_date`)
 
 Dates = `schedule_anchor_date + n × interval`, clamped, never chained. Missed slots stack for three days, then close as Not recorded (D-CSM-023).
+
+#### New times after a recorded dose (D-CSM-042)
+
+A dose is **recorded** when it was marked done or skipped. It counts for the date it was scheduled on in the series, whenever it was recorded. Extra dates a person planned do not count, and neither does a dose closed as Not recorded. “Now” is the pet's home wall clock; a time equal to now has already passed.
+
+| Situation on a date with a recorded dose | New times on that date |
+|------------------------------------------|------------------------|
+| The new schedule is once a day | None: the new time starts on the next series date |
+| As many doses recorded as the new schedule has times | None |
+| A recorded dose's time is no longer in the schedule | That dose stands in for the nearest new time that nothing else holds, which is then not due |
+| Any other new time | Due only when still to come |
+
+Examples, twice daily at 08:00 and 20:00, 08:00 recorded at 08:05:
+
+| Change | Saved at | Still due today |
+|--------|----------|-----------------|
+| 08:00 → 09:00 | 08:10 | 20:00 |
+| 08:00 → 09:00, 20:00 → 21:00 | 10:00 | 21:00 |
+| Add 14:00 | 08:10 | 14:00, 20:00 |
+| Once a day at 20:00 | 08:10 | Nothing; 20:00 tomorrow |
+
+A time that does not change is never replaced, and a dose still waiting from earlier in the day stays. A dose recorded early is treated the same way: an evening dose given in the morning and moved from 20:00 to 21:00 is not due again. With nothing recorded on the date, this rule does not apply. The same rule covers the preview, later catch-ups, the care tick and the away-plan and calendar projections.
 
 `completion_timing` (`early` | `on_time` | `late`) is stored at write time on complete; it does not change the rules (D-CSM-002).
 
@@ -431,6 +454,16 @@ Case matrix (AID = After it's done, FX = Fixed schedule). Agenda UX words: [care
 | SET-1b — When a schedule setting changes in the app then Save waits for the newest preview, and an earlier answer is ignored | CARE-SCHEDULE-MANAGEMENT-R-018 | test: flutter_app/test/features/experience/presentation/care_item/edit/edit_schedule_editor_test.dart#a new cadence shows its dates before it can be saved |
 | SET-2 — When the schedule type changes in the app then A step before saving states what happens to open dates; Back keeps the draft | CARE-SCHEDULE-MANAGEMENT-R-018 | test: flutter_app/test/features/experience/presentation/care_item/edit/edit_schedule_editor_test.dart#a type change is confirmed on its own step |
 | SET-3 — When a settings change would close the care then The owner confirms on that same step; anyone else cannot save it | CARE-SCHEDULE-MANAGEMENT-R-014 | test: flutter_app/test/features/experience/presentation/care_item/edit/edit_schedule_editor_test.dart#the owner agrees before a change closes the care |
+| RT-1 — When once a day, the dose is recorded and the time moves later then The new time starts the next date, and the tick does not bring today back | CARE-SCHEDULE-MANAGEMENT-R-019 | test: server/test/db/careRetimeRecordedDose.integration.test.js#a later time does not make the recorded dose due again |
+| RT-1b — When once a day has had its dose then A later catch-up or tick keeps the day complete | CARE-SCHEDULE-MANAGEMENT-R-019 | test: server/test/db/careRetimeRecordedDose.integration.test.js#a later catch-up and the care tick do not bring the day back |
+| RT-2 — When several times a day and the recorded dose moves to a later time then It is not due again | CARE-SCHEDULE-MANAGEMENT-R-019 | test: server/test/db/careRetimeRecordedDose.integration.test.js#a recorded dose moved later is not due again |
+| RT-2b — When a second time is added after the morning dose then It is due today | CARE-SCHEDULE-MANAGEMENT-R-019 | test: server/test/db/careRetimeRecordedDose.integration.test.js#a time added after the morning dose applies today |
+| RT-2c — When a time is added as the recorded one moves then Only the moved dose is left out | CARE-SCHEDULE-MANAGEMENT-R-019 | test: server/test/db/careRetimeRecordedDose.integration.test.js#only the recorded dose is replaced when a time is added too |
+| RT-2d — When the recorded time is removed then The doses still to give stay due | CARE-SCHEDULE-MANAGEMENT-R-019 | test: server/test/db/careRetimeRecordedDose.integration.test.js#removing the recorded time keeps the doses still to give |
+| RT-3 — When several times a day, a dose is recorded and another new time has passed then It is not due today | CARE-SCHEDULE-MANAGEMENT-R-019 | test: server/test/db/careRetimeRecordedDose.integration.test.js#a new time already past is not due today, then or later |
+| RT-3b — When a trip is projected after the change then No passed time appears on the recorded date | CARE-SCHEDULE-MANAGEMENT-R-019 | test: server/test/careSchedule/recordedDays.test.js#adds no passed time to a day with several doses |
+| RT-3c — When a dose given early is moved to a later time then It is not due again that day | CARE-SCHEDULE-MANAGEMENT-R-019 | test: server/test/db/careRetimeRecordedDose.integration.test.js#an evening dose given early and moved later is not due again |
+| RT-4 — When every dose of the day is recorded and the times change then Nothing more is due that day | CARE-SCHEDULE-MANAGEMENT-R-019 | test: server/test/db/careRetimeRecordedDose.integration.test.js#a day with all its doses recorded gets no more |
 
 ## Decision log
 
@@ -468,6 +501,7 @@ Case matrix (AID = After it's done, FX = Fixed schedule). Agenda UX words: [care
 | D-CSM-039 | A preview runs the real command and rolls it back | The preview and the save cannot disagree, because they are the same code against the same state. The save repeats the preview's `version` and `preview_token`, so a changed effect is reviewed again instead of saved | Live | 2026-12-27 | #3243 |
 | D-CSM-040 | Undo of a date move is refused once anything has been built on it | Putting a date back must not erase newer care. After a series move, any later action blocks Undo; after a single move, the date must still be open where it was moved to, and its old day still free. Dates the schedule generated by itself do not block: they are removed with the move. Narrows D-CSM-029 | Live | 2026-12-27 | #3243 |
 | D-CSM-041 | Settings are saved as changes, on the same path as the full save | A request with only the changed settings cannot overwrite anything else, and clearing a value is explicit. Sharing one write path keeps the older full save and the editors in agreement. Care that stops repeating keeps its next date as a planned date, or its latest open date when nothing is coming up, instead of losing it | Live | 2026-12-27 | #3243 |
+| D-CSM-042 | After a recorded dose, a changed time does not make a recorded dose due again: once-a-day care starts the next date, and with several times a day the other new times start at the next time after now | A recorded dose must not come due again, and a dose still to come today must not be lost. Owner decision. This matches one-time care. A date with all its doses recorded gets no more. Worked out from the rows of the date, so nothing new is stored and later catch-ups agree | Live | 2026-12-29 | #3263 |
 
 ## Related
 
