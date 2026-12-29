@@ -72,8 +72,7 @@ class UnifiedPetTile extends StatelessWidget {
           careStatus: CareStatus.allSet,
         );
     final careUntil = pet.temporaryCareUntil;
-    final baseLabel =
-        semanticsLabel ?? '${pet.name}, ${resolvedStatus.label}';
+    final baseLabel = semanticsLabel ?? '${pet.name}, ${resolvedStatus.label}';
     final label = careUntil == null
         ? baseLabel
         : '$baseLabel, ${temporaryCareSemanticsLabel(context, careUntil)}';
