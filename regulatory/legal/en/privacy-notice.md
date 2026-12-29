@@ -96,8 +96,9 @@ Agatha Track does not use the data described in this notice for automated decisi
 
 Personal data may be shared with:
 - service providers that host or technically support Agatha Track, including **o2switch** for hosting and email-related infrastructure support as applicable;
-- payment provider **Qonversion** for billing and subscription processing;
+- subscription processor **RevenueCat** for in-app billing and entitlement status (via your app store);
 - **PostHog** (EU-hosted) for optional product analytics when you consent in the app;
+- **GitHub** (Microsoft), when you submit a support request, for workflow storage in a **private** repository used only for customer support. GitHub acts as a **processor** for that processing. If we redact a support issue after retention or account erasure, we replace its title and body with `[removed]`; the repository owner deletes the redacted issue within **seven days**. Until that deletion, earlier versions may remain in GitHub’s edit history.
 - the relevant organisation and its authorised admins, where a user participates in that organisation’s workspace or where the organisation enters external foster data;
 - competent authorities, courts, regulators, or professional advisers where required by law or reasonably necessary to protect rights, safety, or the service.
 
@@ -105,13 +106,20 @@ Agatha Track does not sell personal data.
 
 ## 6. International transfers
 
-Agatha Track currently intends to keep its primary hosting and processing within the EU/EEA or the UK, and based on the current information provided, it does not intentionally use vendors outside the EU/EEA or UK for the processing covered by this notice. If this changes, Agatha Track will update this notice and implement the appropriate legal safeguards required by applicable law.
+Agatha Track intends to keep primary hosting and processing within the EU/EEA or the UK where possible. Some subprocessors used to deliver the service may process personal data outside the EU/EEA or UK, including in the United States, when you use those features:
+
+- **RevenueCat** (in-app subscriptions) — United States; we rely on appropriate safeguards such as Standard Contractual Clauses and RevenueCat’s data processing terms.
+- **GitHub** (Microsoft) — when you submit a support request and our GitHub workflow is enabled, issue content is stored on GitHub infrastructure; we rely on GitHub’s processor terms and applicable safeguards.
+- **PostHog** — when you opt in to analytics, we use PostHog Cloud **EU** (Frankfurt) so usage events are processed in the EU/EEA.
+
+If we add processors or locations, Agatha Track will update this notice and implement safeguards required by applicable law.
 
 ## 7. How long data is kept
 
 Agatha Track currently applies the following retention approach:
 - account data: kept until the account is deleted, unless longer retention is required by law;
 - security and audit logs: identifiable for 14 days, then pseudonymized; audit metadata retained up to 2 years for security and compliance;
+- support tickets and attachments: retained up to **12 months** from submission, screenshots up to **90 days**, then deleted per server rules where applicable;
 - optional analytics (PostHog): retained per your consent and PostHog project settings; deleted on account erasure where applicable;
 - backups: retained for up to 30 days;
 - inactive accounts: may be deleted after 3 years of inactivity;
@@ -124,7 +132,7 @@ Actual deletion may occur in stages, for example with short delays for backups, 
 
 Agatha Track uses strictly necessary cookies or similar technologies required for security, authentication, or essential operation of the service.
 
-If you opt in to analytics in the consent banner, Agatha Track may use **PostHog** (EU-hosted) to collect usage events and, if enabled, masked session replay to improve the product. You can withdraw analytics consent at any time in consent settings. Non-essential analytics are not loaded without your consent.
+If you opt in to analytics in the consent banner, Agatha Track may use **PostHog** (EU-hosted) to collect usage events and, if enabled, masked session replay to improve the product. You can withdraw analytics consent at any time in consent settings. On web, a minimal PostHog loader may be present when analytics is configured, but **event capture does not run** until you consent in the app (and is disabled again if you withdraw consent).
 
 ## 9. Rights of individuals
 
