@@ -8,8 +8,8 @@ import { flutterGotoUrl } from './flutter';
  * `POST /api/auth/refresh`, which rotates the httpOnly refresh cookie. If the test navigates
  * again while that call is in flight, the browser aborts it after the server has already
  * rotated the session, so the new cookie is never stored. The next boot replays the old cookie,
- * the server treats it as refresh-token reuse, revokes the session family and the app lands
- * on `/landing?returnTo=…`. Use this for any `goto` that is followed by another full navigation.
+ * which the server accepts only once and for 10 seconds (AUTHENTICATION-R-003); after that it
+ * revokes the session family and the app lands on `/landing?returnTo=…`. Use this for any `goto` that is followed by another full navigation.
  */
 export async function gotoAndAwaitSessionRestore(
   page: Page,
