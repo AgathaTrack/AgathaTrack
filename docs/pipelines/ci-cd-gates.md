@@ -3,7 +3,7 @@ title: CI/CD gates
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-28
+last_updated: 2026-12-29
 tags: [ci, gates, pipeline]
 ---
 # CI/CD gate contract
@@ -42,15 +42,15 @@ shards unchanged for prod-ready. Prod security scans noted in Phase 6 (future).
 
 | Stage | Blocking? | Workflow |
 |-------|-----------|----------|
-| PR → `main` | **Yes** (2 required checks) | `ci.yml` → `ci-gate`, `codeql.yml` |
-| Merge → `main` | **Yes** (async, does not block merge) | `pre-uat-e2e.yml` → `promote-uat.yml` → `uat-*` tag → `deploy-uat.yml` |
-| PR granular CI jobs | Visible, not individually required | `ci.yml` (startup-smoke, test-suite, flutter-*, …) |
+| PR → `main` | **Yes** (ruleset contexts + `ci-gate` umbrella — see §1) | `ci.yml` → `ci-gate`; `codeql.yml`; `execute-plan-scope.yml` |
+| Merge → `main` | **No** for merge; **Yes** for promotion (async localhost E2E) | `pre-uat-e2e.yml` → `promote-uat.yml` (`workflow_run`) → `deploy-uat.yml` (`workflow_run`) |
+| PR granular CI jobs | Visible, not individually required on `main` | `ci.yml` (startup-smoke, test-suite, flutter-*, …) — failures block via `ci-gate / CI passed` |
 | PR startup smoke | **Yes** (via `ci-gate`) | `ci.yml` → `_reusable-pr-startup-smoke.yml` |
 | PR hints | No (advisory) | `pr-governance-hints.yml` |
-| All PRs → `main` (sensitive paths) | No — reported by `execute-plan-scope`, no owner review needed (CI-GATE-D-023) | `execute-plan-scope.yml` |
-| `uat-*` tag deploy | **Yes** (UAT + `prod-ready`) | `deploy-uat.yml` (tag push or `workflow_run` after promote) |
+| All PRs → `main` (sensitive paths) | Required check `execute-plan-scope`; hits report-only (CI-GATE-D-023) | `execute-plan-scope.yml` |
+| UAT CD (`uat-*` tag created, deploy chained) | **Yes** (UAT env + **Prod ready**) | `deploy-uat.yml` after promote — **no** `push: tags: uat-*` trigger |
 | Weekly E2E on `main` | **No** (signal only) | `e2e.yml` |
-| PROD deploy / stub tag | **Yes** (environment when live) | `deploy-prod.yml` (auto after UAT `prod-ready`) |
+| PROD deploy / stub tag | **Yes** (environment when live) | `deploy-prod.yml` (`workflow_dispatch` from UAT after green **Prod ready**) |
 
 ---
 
@@ -59,14 +59,22 @@ shards unchanged for prod-ready. Prod security scans noted in Phase 6 (future).
 Triggered by `.github/workflows/ci.yml` → `_reusable-pr-startup-smoke.yml`,
 `_reusable-test.yml`, and `codeql.yml`.
 
-### GitHub required check names (branch protection)
+### GitHub required status contexts (ruleset snapshot)
 
-**Required for merge (2 checks):**
+**Observation date 2026-12-29.** Re-fetch rulesets before citing new context names (`gh api repos/AgathaTrack/AgathaTrack/rulesets/{18979034,25473354}`). This table is **not** a complete live merge-policy inventory.
 
-| GitHub required check name | Workflow |
-|----------------------------|----------|
+| Ruleset ID | Target ref | Required status contexts (2026-12-29) |
+|------------|------------|----------------------------------------|
+| **18979034** (Main protection) | `refs/heads/main` | `Analyze JavaScript`, **`ci-gate / CI passed`**, `execute-plan-scope` |
+| **25473354** (Execute-plan integration) | `cursor/*-integration-*` | **`ci-gate / CI passed`**, `execute-plan-scope` |
+
+Granular `ci.yml` jobs remain visible on PRs; merge to `main` does **not** require each flutter/test job individually — the **`ci-gate / CI passed`** umbrella aggregates blocking callers per `scripts/ci/assert-ci-gate.sh`.
+
+| Context | Workflow |
+|---------|----------|
 | `ci-gate / CI passed` | `ci.yml` → `_reusable-ci-gate.yml` (aggregator — see maintenance note below) |
 | `Analyze JavaScript` | `codeql.yml` (separate workflow; weekly schedule preserved) |
+| `execute-plan-scope` | `execute-plan-scope.yml` (required; report-only forbidden-path hits in default mode) |
 
 **Sensitive paths:** every in-repo PR → `main` is scanned by required `execute-plan-scope` (trusted code on `main`). Hits are **reported, not blocked**: the status is green with title `forbidden-advisory` and no owner review is needed (CI-GATE-D-023). The rest of this paragraph applies only when `FORBIDDEN_GATE_MODE=enforce` is set to restore the gate. Owner approving review on the PR head clears forbidden hits; owner-authored PRs skip the scan ([#1980](https://github.com/AgathaTrack/AgathaTrack/issues/1980)). When `main` moves after that approval but before merge, a required rebase still changes the head SHA — by default GitHub drops the review from the new commit. **Hybrid carry-forward** (owner scope-ack across non-overlapping rebase): an owner `APPROVED` review on the pre-rebase head still counts on the current head when (1) every commit landed on the PR base since the old merge-base touches no path in the PR's changed-file set (including rename `previous_filename` values), (2) the PR's logical diff vs the base is unchanged (same changed paths and identical blob SHAs per path at both heads), and (3) the owner’s latest substantive review on the PR is still that `APPROVED` review (a newer `CHANGES_REQUESTED` or `DISMISSED` on any commit—including an intermediate head after a prior rebase—blocks carry-forward). Otherwise a fresh approving review on the current head is required. PRs with no plan ID to other bases (for example integration branches) are not scanned and make no GitHub reads; plan-ID PRs to other bases only look up their control issue.
 
@@ -103,7 +111,7 @@ but are not individually required once the ruleset is migrated.
 | `flutter-integration / Flutter integration` | `flutter-integration` | `Flutter integration` | `_reusable-flutter-integration.yml` |
 | `flutter-build-web / Build Flutter web` | `flutter-build-web` | `Build Flutter web` | `_reusable-build-web.yml` |
 | `ci-e2e-canary / Playwright @smoke-ci canary (localhost)` | `ci-e2e-canary` | `Playwright @smoke-ci canary (localhost)` | `_reusable-e2e-local.yml` |
-| `test-suite / Backend (Node.js Jest + Dart analyze)` | `test-suite` | `Backend (Node.js Jest + Dart analyze)` | `_reusable-test.yml` |
+| `test-suite / Backend (Node.js Jest)` | `test-suite` | `Backend (Node.js Jest)` | `_reusable-test.yml` |
 | `test-suite / E2E package audit` | `test-suite` | `E2E package audit` | `_reusable-test.yml` |
 | `test-suite / Backend integration (PostgreSQL)` | `test-suite` | `Backend integration (PostgreSQL)` | `_reusable-test.yml` |
 | `test-suite / ESLint (Pet Care policy ratchet)` | `test-suite` | `ESLint (Pet Care policy ratchet)` | `_reusable-test.yml` |
@@ -338,7 +346,7 @@ display strings exactly.
 | `flutter-prep / Flutter prep (codegen + legal assets)` | `_reusable-flutter-prep.yml` | canonical codegen + legal sync; uploads `flutter-prep-<sha>` for shards and integration |
 | `flutter-analyze / Flutter (analyze & format)` | `_reusable-flutter-analyze.yml` | format, codegen, analyze |
 | `flutter-test (<shard>) / Flutter tests (<shard>)` | `_reusable-flutter-test-shard.yml` | matrix leg per shard in `flutter_app/test/ci_shards.json`, per-shard coverage |
-| `flutter-coverage / Flutter domain coverage` | `_reusable-flutter-coverage.yml` | merge shard lcov, domain coverage ≥ 70% |
+| `flutter-coverage / Flutter domain coverage` | `_reusable-flutter-coverage.yml` | merge shard lcov; **8%** enforced gate / **70%** policy target ([`flutter-domain-coverage-threshold.json`](../engineering/active-codebase-baseline/flutter-domain-coverage-threshold.json)) |
 | `flutter-integration / Flutter integration` | `_reusable-flutter-integration.yml` | pet profile integration tests |
 | `flutter-build-web / Build Flutter web` | `_reusable-build-web.yml` | web release build + `web-build-<sha>` artifact |
 | `test-suite / Backend (Node.js Jest)` | `_reusable-test.yml` | Database-free unit coverage (`server npm run test:unit -- --forceExit --coverage`, excludes `test/db`), `npm_audit_gate.js` (server) |
@@ -359,52 +367,13 @@ environments; it does not replace transaction or concurrency verification.
 gh pr checks <PR_NUMBER>
 ```
 
-**Not run on every PR commit:** full Playwright E2E (too slow). Full E2E runs on UAT deploy and weekly cron.
+**Not run on every PR commit:** full Playwright E2E (too slow). Full localhost Playwright (nine shards) runs post-merge on **`pre-uat-e2e.yml`**; UAT deploy proof is **blocking HTTP smoke** on `deploy-uat.yml` (see [promotion-contract.md](./promotion-contract.md)). Weekly signal: `e2e.yml`.
 
-#### Branch protection setup (`main`)
+#### Ruleset maintenance (`main` and integration)
 
-After Phase 6 merged (#168), add the startup smoke check using the **exact** string from
-`gh pr checks` (not the job `name:` alone):
+Edit **Settings → Rules → Rulesets** (ids in the snapshot table in §1), not per-job classic branch protection lists. Required contexts on `main` are **`ci-gate / CI passed`**, **`Analyze JavaScript`**, and **`execute-plan-scope`** — do not add individual flutter/test job names alongside the umbrella gate. Leave **strict up-to-date** off (`strict_required_status_checks_policy: false`) so a clean behind PR may merge; integration release PRs may squash while `BEHIND` per [merge-policy](../../.cursor/rules/merge-policy.mdc).
 
-**Required new check:** `startup-smoke / PR startup smoke`
-
-**GitHub UI (classic branch protection):**
-
-1. Open **Settings → Branches** → edit the rule for **`main`** (or **Add rule**).
-2. Enable **Require status checks to pass before merging**.
-3. Leave **Require branches to be up to date before merging** off (`strict_required_status_checks_policy: false`). A clean behind PR may merge. See [promotion-contract.md](./promotion-contract.md).
-4. In **Status checks that are required**, search for and add (see **Atomic branch-protection migration** above — add all four before removing legacy):
-   - `startup-smoke / PR startup smoke` ← **new (Phase 6)**
-   - Flutter parallel checks:
-     - `flutter-analyze / Flutter (analyze & format)`
-     - `flutter-coverage / Flutter domain coverage`
-     - `flutter-integration / Flutter integration`
-     - `flutter-build-web / Build Flutter web`
-   - Existing CI checks if not already listed (see table above), e.g.:
-     - `test-suite / Governance (BDD + file size)`
-     - `test-suite / Backend (Node.js Jest + Dart analyze)`
-     - `test-suite / E2E package audit`
-     - `Analyze JavaScript`
-5. **Remove** `test-suite / Flutter (analyze, test, build web)` in the **same** ruleset edit (step 4), then save once.
-6. **Save changes**.
-
-**Rulesets (if your org uses Rules → Rulesets instead of Branches):**
-
-1. **Settings → Rules → Rulesets** → open the ruleset targeting **`main`**.
-2. Under **Require status checks to pass** → **Add checks**.
-3. Search `startup-smoke / PR startup smoke` and select it.
-4. Save / publish the ruleset.
-
-**Verify (admin or maintainer):**
-
-```bash
-gh pr checks 168   # or any open PR to main — copy exact check names
-gh api repos/AgathaTrack/AgathaTrack/branches/main/protection \
-  --jq '.required_status_checks.contexts'
-```
-
-If the search box does not show the new check, push a commit to a PR targeting `main` and
-wait for one green **CI** run — GitHub only lists checks that have reported at least once.
+GitHub only lists checks that have reported at least once on a ref.
 
 ---
 
@@ -502,10 +471,10 @@ Workflow: **Deploy Production (agathatrack.com)** — `.github/workflows/deploy-
 
 ### Auto-promotion (default)
 
-After **Deploy UAT** completes with green **`Prod ready`**, `deploy-prod.yml` runs via
-`workflow_run` (no manual dispatch). If UAT failed or `Prod ready` was not green, the
-**Block promotion when UAT failed** job fails the production workflow (no FTP/SSH, no stub
-tag) so a green prod run always means promotion was allowed. Behaviour depends on repo variable
+After **Deploy UAT** completes with green **`Prod ready`**, `deploy-uat.yml` dispatches
+**`deploy-prod.yml`** via **`workflow_dispatch`** (`ref` + `uat_run_id`). The prod workflow has
+**no** `workflow_run` or `release` publish trigger. If UAT failed or **Prod ready** was not green,
+the dispatch step does not run (or prod guards block steps). Behaviour depends on repo variable
 `PROD_DEPLOY_ENABLED`:
 
 | `PROD_DEPLOY_ENABLED` | FTP/SSH deploy | Release tag |
@@ -516,9 +485,9 @@ tag) so a green prod run always means promotion was allowed. Behaviour depends o
 Stub mode writes an explicit step summary: no FTP/SSH steps ran. Semver is automatic
 — see [promotion-contract.md](./promotion-contract.md).
 
-### Manual `workflow_dispatch` / release publish
+### Manual `workflow_dispatch` (override)
 
-1. **Same commit SHA** validated on UAT (via `uat-*` tag deploy).
+1. **Same commit SHA** validated on UAT (via `uat-*` tag on the promoted commit).
 2. GitHub Environment **`PROD`** must require status check (live deploy only):
    - **`Deploy UAT / Prod ready`** (exact name — verify in Settings → Environments → PROD).
 3. **Promoted web artifact** `web-build-<sha>` from a UAT run with green `Prod ready`.

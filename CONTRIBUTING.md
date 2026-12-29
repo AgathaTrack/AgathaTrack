@@ -111,8 +111,8 @@ Use the PR template checklist. In summary:
 
 ## E2E and UAT
 
-- Full Playwright suite: **Pre-UAT E2E** on merge to `main` (`pre-uat-e2e.yml`); UAT deploy is HTTP smoke only (`deploy-uat.yml`). Weekly non-blocking cron: `e2e.yml`.
-- `@smoke` tests run against live UAT and include axe accessibility checks (critical + serious).
+- Full Playwright suite: **Pre-UAT E2E** on merge to `main` (`pre-uat-e2e.yml`); UAT deploy is blocking HTTP smoke only (`deploy-uat.yml`) — see [promotion-contract.md](docs/pipelines/promotion-contract.md). Weekly non-blocking cron: `e2e.yml` (nine shards).
+- Live `@smoke-uat` / axe journeys run only on **manual** `uat-live-e2e.yml` (`run_browser_smoke`) or local commands — not on the UAT deploy path.
 - Weekly non-blocking E2E cron on `main` (see `.github/workflows/e2e.yml`).
 
 ## Running E2E locally

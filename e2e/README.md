@@ -3,7 +3,7 @@ title: Agatha Track E2E / BDD Tests
 owner: Documentation Team
 audience: human
 status: active
-last_updated: 2026-08-21
+last_updated: 2026-12-29
 tags: [testing,e2e,playwright]
 ---
 # Agatha Track E2E / BDD Tests
@@ -44,7 +44,7 @@ Run `node e2e/scripts/check_bdd_coverage.js --report-only` for live gate counts 
 - Enable the semantics tree on load via `flt-semantics-placeholder` (handled in `playwright/support/flutter.ts`).
 - Use `input[aria-label="…"]` for form fields; `fill()` alone is unreliable — the helper falls back to `pressSequentially`.
 - Auth rate limiting is disabled when the server runs with `E2E=1` (set in `run-local.sh` and localhost CI).
-- Live UAT E2E may send `X-E2E-Bypass-Token` on signup API calls when `E2E_BYPASS_TOKEN` is available to the smoke job. The UAT Node app must have matching `E2E_BYPASS_TOKEN` and `E2E_BYPASS_ALLOWED=true` (never on production). `deploy-uat.yml` passes `E2E_BYPASS_TOKEN` from GitHub secrets to the live smoke step.
+- Live UAT jobs may send `X-E2E-Bypass-Token` on signup API calls when `E2E_BYPASS_TOKEN` is available. The UAT Node app must have matching `E2E_BYPASS_TOKEN` and `E2E_BYPASS_ALLOWED=true` (never on production). **`deploy-uat.yml`** passes the token to the **SSH deploy bundle** (not `scripts/uat-post-deploy-smoke.sh`); **`uat-live-e2e.yml`** uses it for optional in-host loopback / manual browser runs. **Blocking HTTP deployment smoke** on the CD path does not consume the bypass token (see [promotion-contract.md](../docs/pipelines/promotion-contract.md)).
 
 ## Project layout
 
@@ -121,32 +121,34 @@ cd e2e && npm run shard:plan    # list file groups per shard
 cd e2e && npm run test:ci-shard -- 3   # run one shard locally (stack must be running)
 ```
 
+Release triggers and proof chain: [docs/pipelines/promotion-contract.md](../docs/pipelines/promotion-contract.md) (canonical — do not duplicate contradictory tables here).
+
 | Workflow | Trigger | Role |
 |----------|---------|------|
 | `ci.yml` | PR → `main`, integration branches, `claude/**` | Path-scoped Flutter + web build + `@smoke-ci`; **affected E2E** on E2E-only diffs |
 | `codeql.yml` | PR → `main` (+ weekly schedule) | Static security analysis (JavaScript/TypeScript) |
-| `e2e.yml` | manual + weekly cron (non-blocking) | Full Playwright against **localhost** (9 duration-balanced shards) |
-| `promote-uat.yml` | after Pre-UAT E2E green (`workflow_run`) + manual dispatch | Create `uat-YYMMDD-PR#` tag (see `docs/pipelines/promotion-contract.md`) |
+| `e2e.yml` | `workflow_dispatch` + weekly `schedule` (non-blocking) | Full Playwright against **localhost** (9 duration-balanced shards) |
 | `pre-uat-e2e.yml` | `push` → `main` + `workflow_dispatch` | Full localhost Playwright (9 shards) — async post-merge, does not block merges |
-| `deploy-uat.yml` | push → `uat-*` tag | FTP deploy → HTTP post-deploy smoke → `prod-ready` gate |
-| `uat-live-e2e.yml` | nightly + manual (advisory) | Live `@smoke-uat` with WAF warmup — does not block promotion |
-| `deploy-prod.yml` | auto after UAT `prod-ready` (+ manual dispatch / release) | Stub `vX.Y.Z-rc.N` tag or live FTP + SSH deploy; post-deploy HTTP smoke |
+| `promote-uat.yml` | `workflow_run` after Pre-UAT E2E `success` + `workflow_dispatch` (`commit_sha`, `pr_number`) | Create `uat-YYMMDD-PR#` tag + promotion manifest |
+| `deploy-uat.yml` | `workflow_run` after Promote UAT + `workflow_dispatch` (`deploy_ref`) | FTP deploy → **blocking HTTP** post-deploy smoke → **Prod ready** aggregate (no `push: tags: uat-*`) |
+| `uat-live-e2e.yml` | `schedule` + `workflow_run` after UAT deploy + `workflow_dispatch` (advisory) | In-host SSH loopback when `UAT_SSH_ENABLED=true`; external `@smoke-uat` **only** when dispatch sets `run_browser_smoke=true` |
+| `deploy-prod.yml` | **`workflow_dispatch` only** (dispatched from UAT after green Prod ready) | Stub `vX.Y.Z-rc.N` tag or live FTP + SSH deploy; post-deploy HTTP smoke — no `release` publish trigger |
 
 ### UAT deploy flow
 
-1. Merge PR to `main` → **Pre-UAT E2E** (`pre-uat-e2e.yml`) runs full localhost Playwright on `origin/main` HEAD.
-2. On green E2E → **`promote-uat.yml`** (`workflow_run`) creates `uat-YYMMDD-PR#` tag on the tested commit, even if `main` has moved on.
-3. Tag triggers **`deploy-uat.yml`**; deploy job FTP-publishes frontend + backend (~5–15 min).
-4. HTTP post-deploy smoke only (`scripts/uat-post-deploy-smoke.sh`) — no live WAF smoke on deploy path.
-5. When `prod-ready` is green, **`deploy-prod.yml`** runs automatically (stub or live per `PROD_DEPLOY_ENABLED`).
-6. **Advisory:** `uat-live-e2e.yml` exercises live UAT + Tiger Protect nightly.
-7. UAT DB migrations: automatic when `UAT_SSH_ENABLED=true` and `UAT_AUTO_MIGRATE=true`; otherwise apply manually when `db/migrations/` changes.
+1. Merge PR to `main` → **Pre-UAT E2E** (`pre-uat-e2e.yml`) runs full localhost Playwright (9 shards) on resolved `main` HEAD and uploads **`pre-uat-tested-<sha>`** when green.
+2. On green Pre-UAT → **`promote-uat.yml`** (`workflow_run`) tags the commit from that artefact and uploads **`promotion-manifest-uat-*`**, even if `main` has moved on.
+3. On promote success → **`deploy-uat.yml`** chains via **`workflow_run`** (reads `deploy_ref` from the promotion manifest — **not** a tag-push trigger).
+4. Deploy path proof is **blocking HTTP smoke** (`scripts/uat-post-deploy-smoke.sh`) only — no external-browser `@smoke-uat` on this path. Full Playwright stays on the localhost Pre-UAT chain.
+5. When **Prod ready** is green, **`deploy-uat.yml`** dispatches **`deploy-prod.yml`** (`workflow_dispatch` with `ref` + `uat_run_id`) — stub or live per `PROD_DEPLOY_ENABLED`.
+6. **Advisory:** `uat-live-e2e.yml` may run in-host loopback after deploy or on schedule; when `UAT_SSH_ENABLED` ≠ `true` the SSH job emits a notice and skips. Optional external browser smoke is manual dispatch with `run_browser_smoke=true` (WAF-inconclusive runs are `continue-on-error`, not deploy failures).
+7. UAT DB migrations: automatic when `UAT_SSH_ENABLED=true` and `UAT_AUTO_MIGRATE=true`; otherwise apply manually when `db/migrations/` changes (operator SSH: [HOST #3274](https://github.com/AgathaTrack/AgathaTrack/issues/3274)).
 
 ### Prod deploy
 
-**Default:** `deploy-prod.yml` runs automatically after green UAT **`Prod ready`** (stub semver tag when `PROD_DEPLOY_ENABLED` is not `true`; full deploy when `true`).
+**Default:** UAT **`deploy-uat.yml`** dispatches **`deploy-prod.yml`** after green **Prod ready** (stub semver tag when `PROD_DEPLOY_ENABLED` is not `true`; full deploy when `true`). The prod workflow has **no** `push` / `release` triggers — only `workflow_dispatch`.
 
-**Manual override:** **Actions → Deploy Production → Run workflow** with the UAT-validated commit SHA. Post-deploy smoke hits `https://agathatrack.com/backend/health` and `/landing`.
+**Manual override:** **Actions → Deploy Production → Run workflow** with UAT-validated `ref` + `uat_run_id`. Post-deploy smoke hits `https://agathatrack.com/backend/health` and `/landing`.
 
 ### Smoke tiers (`@smoke-ci`, `@smoke-uat`, `@smoke-a11y`)
 
@@ -162,14 +164,14 @@ cd e2e && npm run test:smoke        # alias for test:smoke-uat
 | Tag | Role |
 |-----|------|
 | `@smoke-ci` | PR CI canary subset (must also include `@smoke-uat`) |
-| `@smoke-uat` | UAT live smoke (nightly advisory) + broader guardian paths; also runs in localhost `full` project (not `uat-smoke`, which is WAF/warmup-specific) |
+| `@smoke-uat` | External-browser UAT smoke — **manual-only** on Actions (`uat-live-e2e.yml` + `run_browser_smoke=true`, advisory); broader guardian paths in localhost `full` project (not `uat-smoke`, which is WAF/warmup-specific) |
 | `@smoke-a11y` | axe accessibility scans (weekly / UAT + localhost `full`; not PR canary) |
 
 `@smoke-a11y` tests run **axe** after the journey completes. CI fails on **critical** and **serious** violations (see `playwright/support/axe.ts`). `@smoke-ci` excludes axe for speed.
 
-Before live `@smoke-uat` workers start, Playwright `globalSetup` probes `GET /backend/health` (15s timeout) and fails fast with a typed error when UAT is down, misconfigured, or serving a WAF challenge.
+When external-browser `@smoke-uat` runs (manual dispatch only), Playwright `globalSetup` probes `GET /backend/health` (15s timeout) and fails fast with a typed error when UAT is down, misconfigured, or serving a WAF challenge — distinct from **blocking HTTP deployment smoke** on `deploy-uat.yml`.
 
-Live UAT smoke E2E uses `E2E_BASE_URL=https://uat.agathatrack.com`. The UAT deploy workflow sets `E2E_TLS_INSECURE=1` because cPanel auto-SSL may present a certificate chain that GitHub Actions runners do not trust (curl exit 60 / Node `self-signed certificate`). Localhost E2E does not need this flag. For live runs, also set `NODE_TLS_REJECT_UNAUTHORIZED=0` when probing UAT from Node (Playwright `globalSetup` pre-flight and `api.ts` seeding); browser tests use `ignoreHTTPSErrors` via the same `E2E_TLS_INSECURE=1` flag.
+Live browser smoke uses `E2E_BASE_URL=https://uat.agathatrack.com`. Set `E2E_TLS_INSECURE=1` on advisory live jobs because cPanel auto-SSL may present a certificate chain that GitHub Actions runners do not trust (curl exit 60 / Node `self-signed certificate`). Localhost E2E does not need this flag. For live runs, also set `NODE_TLS_REJECT_UNAUTHORIZED=0` when probing UAT from Node (Playwright `globalSetup` pre-flight and `api.ts` seeding); browser tests use `ignoreHTTPSErrors` via the same `E2E_TLS_INSECURE=1` flag.
 
 Set `E2E=1` on the UAT Node app if auth rate limits interfere.
 
