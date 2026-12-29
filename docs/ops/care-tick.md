@@ -3,7 +3,7 @@ title: Care tick — host cron runbook
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-17
+last_updated: 2026-12-29
 tags: [ops, cron, care, occurrences]
 ---
 # Care tick — host cron runbook
@@ -116,7 +116,7 @@ phpPgAdmin often logs in as a role that does **not** own application tables (`pe
 
 ```bash
 cd ~/uat.agathatrack.com/backend
-echo "SELECT count(*) FROM health_occurrences WHERE close_reason = 'not_recorded';" \
+echo "SELECT count(*) FROM public.care_occurrences WHERE status = 'not_recorded';" \
   | ~/nodevenv/uat.agathatrack.com/backend/22/bin/node scripts/ops/sql_readonly.js
 ```
 

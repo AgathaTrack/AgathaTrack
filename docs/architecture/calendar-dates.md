@@ -3,7 +3,7 @@ title: Calendar dates in Agatha Track
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-08
+last_updated: 2026-12-29
 tags: [documentation]
 ---
 # Calendar dates in Agatha Track
@@ -25,29 +25,39 @@ as `…T00:00:00.000Z` makes clients west of UTC display the **previous day**.
 
 **Do not** store calendar dates in `TIMESTAMPTZ` columns. A `YYYY-MM-DD` insert
 is interpreted in the session timezone; reading the instant back with UTC date
-components shifts the day for users east of UTC. `health_entries.next_due_date`
-is a `DATE` column (migration `011_next_due_date_to_date.sql`).
+components shifts the day for users east of UTC. `care_items.next_due_date`
+is a `DATE` column (migration `011_next_due_date_to_date.sql`; table renamed to `care_items`).
 
 All Node DB connections set `TIME ZONE 'UTC'` on connect (`server/bin/server.js`).
 
 ## Calendar-date field inventory
 
-### Personal pets (`pets`, health, weight)
+### Personal pets (`pets`, care, weight)
+
+Care uses physical tables `care_items` (schedule/item-level **calendar** dates) and
+`care_occurrences` (per-dose slots). Compatibility views `health_entries` /
+`health_occurrences` were dropped (`db/migrations/108_drop_health_entry_compat_views.sql`);
+`health_history` was retired (`db/migrations/093_drop_health_history.sql`). Each
+`care_occurrences` row still stores `health_entry_id`, which references `care_items.id`
+(FK `health_occurrences_health_entry_id_fkey` in `db/schema/canonical.sql`). API and
+Flutter layers keep "health entry" naming; ops SQL should use `care_*` table names.
+Occurrence `status` (`pending`, `completed`, `skipped`, `not_recorded`) is not a calendar
+field. Item `care_closed_reason` (`ended`, `stopped_by_user`) is item lifecycle only.
 
 | Field | Table / entity | Flutter model / screen |
 |-------|----------------|------------------------|
 | `date_of_birth` | `pets` | `PetModel`, `pet_form_screen`, `pet_dob_section` |
 | `home_timezone` | `pets` | IANA string on `PetModel` / pet profile (care "today"; not absence D24) |
 | `neutered_date` | `pets` | `PetModel`, `pet_form_screen` |
-| `start_date` | `health_entries` | `HealthEntryModel`, health entry forms |
-| `next_due_date` | `health_entries` | `HealthEntryModel`, due-date pickers |
-| `completed_on` | `health_entries`, `health_history`, `health_occurrences` | `HealthEntryModel`, `HealthHistoryModel`, occurrence complete |
-| `repeat_end_date` | `health_entries` | `HealthEntryModel`, repeat-end picker |
-| `paused_since` | `health_entries` | CSM pause cache — see [care-schedule-management.md](../domains/pet_care/features/care-schedule-management.md) |
-| `scheduled_date` | `health_occurrences` | Occurrence materialisation (CSM) |
+| `start_date` | `care_items` | `HealthEntryModel`, health entry forms |
+| `next_due_date` | `care_items` | `HealthEntryModel`, due-date pickers |
+| `repeat_end_date` | `care_items` | `HealthEntryModel`, repeat-end picker |
+| `schedule_anchor_date`, `paused_until`, `series_resumed_on` | `care_items` | CSM item anchors — see [care-schedule-management.md](../domains/pet_care/features/care-schedule-management.md) |
+| `paused_since` | `care_items` | CSM pause cache — same doc |
+| `completed_on` | `care_items` | Item-level when the care series ends (`HealthEntryModel`) |
+| `scheduled_date`, `series_date` | `care_occurrences` | Occurrence materialisation (CSM); dose completion uses `completed_on` when `status = 'completed'` |
 | `from_date` / `to_date` / `effective_from` | `care_schedule_events` | CSM ledger — reschedule, pause, cadence events |
 | `start_date` / `end_date` | `health_issues` | `HealthIssueModel`, health issues section |
-| `due_date` | `health_history` | `HealthHistoryModel` |
 | `date` | `weight_entries` | `WeightEntryModel`, weight tracking section |
 
 ### Organisation pets & events
