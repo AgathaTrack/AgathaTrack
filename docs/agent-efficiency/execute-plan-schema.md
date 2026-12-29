@@ -276,14 +276,14 @@ git merge-base --is-ancestor <mergeCommit.oid> origin/<base_branch>
 
 ## Legacy schema v1: destination-only exception
 
-This exception covers schema v1 plans only: a snapshot with `content_hash` and no `plan_file_sha256`, whose Markdown bytes are not bound to the approval hash. Schema v2 plans are not covered.
+This exception covers schema v1 plans only: a snapshot with `content_hash` and no `plan_file_sha256`, whose Markdown bytes are not bound to the approval hash. Schema v2 plans are not covered. The exception applies whether or not the plan's phases have already executed: the correction itself must not execute, resume or reactivate anything.
 
 A link-destination correction to such a plan's Markdown is permitted without new approval or a new snapshot only when all of these hold:
 
 1. Only link destinations change. Labels, prose, headings, objectives, scope, phases, acceptance criteria and execution instructions are unchanged. A hyperlink may be unwrapped only where a decision approves that specific unwrap.
 2. The replacement is a content-verified equivalent of the original intended reference.
 3. The snapshot JSON is byte-identical, and its approval, revocation and execution states are unchanged.
-4. The plan is not executed, resumed or reactivated.
+4. The correction does not execute, resume or reactivate the plan, and does not change its approval, revocation or execution state.
 5. Each correction is recorded in the release pull request with its original and replacement destination.
 6. The Markdown diff is checked to contain only the permitted changes.
 
