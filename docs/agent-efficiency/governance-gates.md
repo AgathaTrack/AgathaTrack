@@ -3,7 +3,7 @@ title: Governance gates (commands and CI)
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-21
+last_updated: 2026-12-29
 tags: [agent-efficiency, ci, governance]
 ---
 
@@ -17,7 +17,7 @@ Blocking gates enforced in CI (`test-suite` / `flutter-coverage` jobs) and local
 | BDD priority tags | `node scripts/check_bdd_priority_tags.js` | Gherkin features | Every scenario has `@P0` / `@P1` / `@P2` | `test-suite / Governance` |
 | Documentation validation | `bash scripts/validate_docs.sh --strict` | `docs/**` placement, links, frontmatter, manifest | Zero errors in `--strict` | `test-suite / Governance` |
 | Frozen domain boundaries | `bash scripts/check_frozen_domain_boundaries.sh` | Active `flutter_app/lib`, `server/lib`, `server/routes`, `server/bin` | No imports of manifest-frozen roots | `test-suite / Governance` |
-| Cross-feature imports | `node scripts/check_feature_imports.js` | `flutter_app/lib/**` (minus generated + frozen) | R1–R4 identities vs baseline (block-new) | `test-suite / Governance` |
+| Cross-feature imports | `node scripts/check_feature_imports.js` | `flutter_app/lib/**` minus generated files (`*.g.dart`, `*.freezed.dart`, `*.mocks.dart`, `lib/l10n/`) and the frozen `sourceRoots` and `activeSurfacesToRemove` in `docs/engineering/frozen-domains/manifest.json` | Block-new vs `scripts/feature-import-baseline.json`: R1, R2, R3, R6, R7 violation identities and R4 feature edges. Stale baseline entries also fail (shrink with `--update-baseline`). R5 (feature cycle) and R8 (layer order) always fail and are never baselined. Rules and eligibility: see the note below this table. | `test-suite / Governance` |
 | File size | `node scripts/check_file_size.js` | Hand-written `.dart` in `flutter_app/lib`; `.js` in active server roots and `scripts/**`, `.github/scripts/**` (`.mjs` not scanned) | ≤ 500 lines (allowlist ratchet for legacy; S13 widened 2026-11-30, #2776) | `test-suite / Governance` |
 | ESLint ratchet | `node scripts/validate_eslint.js` | Active `server/lib`, `server/services`, `server/routes` | No new violations vs `server/eslint-baseline.json` | `test-suite / ESLint` |
 | BDD traceability | `node e2e/scripts/check_bdd_coverage.js` | Active Gherkin scenarios (frozen patterns excluded) | ≥ 68% of **gated** mapped scenarios | `test-suite / Governance` |
@@ -25,13 +25,22 @@ Blocking gates enforced in CI (`test-suite` / `flutter-coverage` jobs) and local
 | Backend coverage ratchet | `node server/scripts/check_coverage_ratchet.js` | `server/lib`, `server/services`, `server/routes` (frozen routes excluded) | Per-area floors in `server/coverage-ratchet.json` | `test-suite / Backend` |
 | Server architecture | `npx jest test/architecture --forceExit` (from `server/`) | Active server tree | E.3 transaction ownership; H.4/I2.4 server direction rules | `test-suite / Backend` |
 
+**Cross-feature import gate (`check_feature_imports.js`) rules, as implemented:**
+
+- **Baselined by identity** (`rule|importer|target`, checked against the baseline `violations` list): R1 domain-to-experience, R2 cross-feature data (`features/X/data/**`), R3 cross-feature presentation (exempt for the composition layer: `features/experience/**`, `core/router/**`, `lib/*.dart`), R6 non-public import (cross-feature imports must target `features/<name>/<name>.dart`; no composition exemption), and R7 entrypoint exports of `data/**` (active feature entrypoints only).
+- **Baselined by edge** (checked against the baseline `edges` list): R4, one identity per feature-to-feature edge.
+- **Structural, never baselined:** R5 fails on any multi-feature strongly connected component. R8 fails on any feature edge that violates the ADR 0002 layer order in the script's `FEATURE_LAYER` map. Features missing from that map are not layer-checked; `support` is currently one of them. `--accept-new` refuses R5 and R8.
+- **Exceptions:** `--accept-new "<reason>"` (human approval recorded on the PR) adds the identity and writes an entry to the baseline `exceptions` array. Check mode does not read `exceptions`; an edge passes because it is listed in `edges`.
+- **Ratchet:** check mode also fails on baseline entries that no longer occur (`RESOLVED`), so shrink them with `--update-baseline` in the same PR. `--summary` prints counts without failing.
+- **Fixtures:** `node --test scripts/check_feature_imports.test.js` covers the rules above.
+
 ## Deploy safety and agent tooling (Governance job)
 
 These gates previously ran only in local pre-push; they are registered in `governance-blocking-steps.mjs` and block in **`test-suite / Governance`** (Refs #3170).
 
 | Gate | Command | What it guarantees |
 |------|---------|-------------------|
-| Prod deploy DB commands | `bash scripts/ci/assert-prod-deploy-db-commands.sh` | **Fails** on destructive DB commands in prod deploy paths; **warns** (exit 0) when a prod workflow omits `migrate.js up` — it does not prove migrations ran, only that listed deploy scripts avoid banned commands. |
+| Prod deploy DB commands | `bash scripts/ci/assert-prod-deploy-db-commands.sh` | **Fails** on destructive DB commands in prod deploy paths; **warns** (exit 0) when a prod workflow omits `migrate.js up` — it does not prove migrations ran, only that listed deploy scripts avoid banned commands. The list is `.github/workflows/deploy-prod.yml` and `scripts/ci/uat-ssh-backend-deploy.sh`; the prod migrate call is in `scripts/ci/prod-ssh-backend-deploy.sh:62`, which that list does not include. The WARN for `deploy-prod.yml` is therefore expected today. |
 | UAT SSH action pin | `bash scripts/ci/check-uat-ssh-action-pin.sh` | `appleboy/ssh-action` digest pin in `deploy-uat.yml` and `script_path` points at repo scripts (not only actionlint ShellCheck). |
 | Non-prod migrate wrappers | `bash scripts/test/require-non-prod-wrappers.test.sh` | Fixture: destructive migrate entrypoints require non-prod wrappers. |
 | Occurrence writes | `node scripts/check_occurrence_writes.js` | Care occurrence persistence rules. |
