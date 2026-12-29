@@ -90,13 +90,25 @@ void main() {
     );
 
     await tap(milo);
-    expectRail(const CareScope.all(), null, 3);
+    expectRail(
+      CareScope.all(listFilter: {luna.id, rex.id, milo.id}),
+      '${luna.id},${milo.id},${rex.id}',
+      3,
+    );
 
     await tap(milo);
-    expectRail(CareScope.pet(milo.id), milo.id, 1);
+    expectRail(
+      CareScope.all(listFilter: {luna.id, rex.id}),
+      '${luna.id},${rex.id}',
+      2,
+    );
 
     await tap(milo);
-    expectRail(const CareScope.all(), null, 3);
+    expectRail(
+      CareScope.all(listFilter: {luna.id, rex.id, milo.id}),
+      '${luna.id},${milo.id},${rex.id}',
+      3,
+    );
   });
 
   testWidgets('a single pet can be opened from the rail', (tester) async {
