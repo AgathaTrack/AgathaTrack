@@ -52,6 +52,38 @@ Different entrypoints read connection settings differently:
 
 Never log passwords or full connection strings in tickets or CI output.
 
+### Non-production bootstrap contract
+
+Use this sequence on **disposable** databases only (`APP_ENV=development` or another value accepted by `scripts/db/lib/require-non-prod.sh`):
+
+1. **Classify** the target using [database state classification](#database-state-classification). Do not bootstrap when state is **partial**, **unknown**, or **existing valid** (use `migrate.js` instead).
+2. **Align** PG\* and `DATABASE_URL` (and any `server/.env` defaults) to the **same** database before any write.
+3. **Invoke** `APP_ENV=development e2e/scripts/bootstrap-db.sh` only when state is **verified empty** and targets are aligned.
+4. On later runs against the same database, `bootstrap-db.sh` detects `public.users` and runs `node scripts/migrate.js up` only.
+
+**Conflicting targets:** if PG\* and `DATABASE_URL` name different hosts, ports, users, or databases, **stop before step 3** and fix the environment. Do not rely on scripts to reject the mismatch (Contract **B** — [#3323](https://github.com/AgathaTrack/AgathaTrack/issues/3323)).
+
+### Contract A — disposable verification matrix
+
+Contract **A** proves the **documented operator procedure** above. It does **not** prove automated fail-closed enforcement (Contract **B**).
+
+| Case | Setup | Action | Expected outcome |
+|------|--------|--------|------------------|
+| **PG-only** | `PGDATABASE=<disposable>`; unset `DATABASE_URL` | Inspect only (no bootstrap/migrate invoke) | No writes; `users` absent |
+| **URL-only** | `DATABASE_URL` → disposable; unset PG\* | `cd server && APP_ENV=ci node scripts/migrate.js status` | Status only; `users` absent on empty DB |
+| **Matching** | Same host/port/user/DB in PG\* and `DATABASE_URL` | `APP_ENV=development e2e/scripts/bootstrap-db.sh` | `users` present; schema + ledger on disposable DB |
+| **Conflicting** | PG\* → disposable A; `DATABASE_URL` → disposable witness B | **Stop before invoke** — do not run bootstrap/migrate | **Zero writes** to witness B |
+| **Dotenv-only** | Unset shell PG\* / `DATABASE_URL`; rely on `server/.env` | `node scripts/migrate.js status` | Read-only status against dotenv target |
+| **Empty** | Fresh disposable DB; aligned PG\* + URL | `APP_ENV=development e2e/scripts/bootstrap-db.sh` | Clean bootstrap succeeds |
+| **Populated** | Existing local app DB with `users` | `node scripts/migrate.js status` | Status against existing DB; witness unchanged |
+| **Refused** | Aligned disposable DB | `APP_ENV=production e2e/scripts/bootstrap-db.sh` | Script exits non-zero; no bootstrap |
+
+**Witness rule:** keep a second disposable database (**witness**) that never appears in PG\* or `DATABASE_URL` during the matrix. After all cases, `public` on the witness must still have **zero** tables.
+
+**Idempotence:** run `APP_ENV=development e2e/scripts/bootstrap-db.sh` twice on the same aligned disposable DB; the second run must complete via migrate-only path (no duplicate snapshot failure).
+
+**Evidence (programme #3320 P2):** local run 2026-12-29 — log without credentials at `/opt/cursor/artifacts/db-contract-a-p2-verification.log` (attach to phase PR). Host/port/user/password values were localhost dev defaults only.
+
 ## First production database (escalation — D-DB-1)
 
 **First use of an empty production database is blocked** until the **database / operations owner** approves a controlled procedure (**D-DB-1**). This guide does **not** substitute for that approval.
