@@ -142,7 +142,9 @@ export class PetFormPage {
     const saveButton = this.saveButtonLocator().first();
     await expect(saveButton).toBeEnabled({ timeout: 15_000 });
     await saveButton.click();
-    await this.saveButtonLocator().first().waitFor({ state: 'hidden', timeout: 30_000 });
+    // Save loses its name to the spinner while the request runs; Cancel stays until the form closes,
+    // which only happens once the server has accepted the save.
+    await this.cancelButtonLocator().first().waitFor({ state: 'hidden', timeout: 30_000 });
     await postPetMutationShellLocator(this.page).waitFor({ timeout: 30_000 });
   }
 
