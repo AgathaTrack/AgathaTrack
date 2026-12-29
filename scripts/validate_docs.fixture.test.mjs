@@ -197,6 +197,35 @@ test('destination-only: accepts the approved frontmatter repair and rejects any 
   assert.match(checkDestinationOnly(base, wrongFold, J1).join('\n'), /frontmatter differs/);
 });
 
+// LINKS P3 regression: these fail on the masked checker (labels stripped) and pass once labels are validated.
+function repoWithPage(text) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-p3-'));
+  fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'docs', 'index.md'), text);
+  return root;
+}
+
+test('link checker (P3): broken code-only label is reported', () => {
+  const root = repoWithPage('See [`missing.md`](missing.md).\n');
+  assert.equal(validateRepoMarkdownLinks(root).length, 1);
+});
+
+test('link checker (P3): broken mixed label is reported', () => {
+  const root = repoWithPage('See [the `missing.md` file](missing.md).\n');
+  assert.equal(validateRepoMarkdownLinks(root).length, 1);
+});
+
+test('link checker (P3): complete link example inside inline code is still ignored', () => {
+  const root = repoWithPage('Write `[x](missing.md)` to link.\n');
+  assert.equal(validateRepoMarkdownLinks(root).length, 0);
+});
+
+test('link checker (P3): repo-root fallback and valid code-only labels still pass', () => {
+  const root = repoWithPage('See [API](docs/api.md) and [`api.md`](api.md).\n');
+  fs.writeFileSync(path.join(root, 'docs', 'api.md'), '# API\n');
+  assert.equal(validateRepoMarkdownLinks(root).length, 0);
+});
+
 test('baseline: counts code-only and mixed labels that the masked checker hides', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-baseline-'));
   fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
