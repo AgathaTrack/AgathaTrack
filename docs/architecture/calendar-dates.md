@@ -54,8 +54,10 @@ field. Item `care_closed_reason` (`ended`, `stopped_by_user`) is item lifecycle 
 | `repeat_end_date` | `care_items` | `HealthEntryModel`, repeat-end picker |
 | `schedule_anchor_date`, `paused_until`, `series_resumed_on` | `care_items` | CSM item anchors — see [care-schedule-management.md](../domains/pet_care/features/care-schedule-management.md) |
 | `paused_since` | `care_items` | CSM pause cache — same doc |
-| `completed_on` | `care_items` | Item-level when the care series ends (`HealthEntryModel`) |
-| `scheduled_date`, `series_date` | `care_occurrences` | Occurrence materialisation (CSM); dose completion uses `completed_on` when `status = 'completed'` |
+| `completed_on` | `care_items` | Item-level completion date, primarily for one-off care (`HealthEntryModel`). May remain null when recurring care ends. Do not use this field alone to determine series closure. |
+| `scheduled_date` | `care_occurrences` | Calendar day of the materialised dose slot (CSM) |
+| `series_date` | `care_occurrences` | Series grouping date when it differs from `scheduled_date` (fixed-schedule stacks) |
+| `completed_on` | `care_occurrences` | Calendar date on which an individual occurrence was completed |
 | `from_date` / `to_date` / `effective_from` | `care_schedule_events` | CSM ledger — reschedule, pause, cadence events |
 | `start_date` / `end_date` | `health_issues` | `HealthIssueModel`, health issues section |
 | `date` | `weight_entries` | `WeightEntryModel`, weight tracking section |
