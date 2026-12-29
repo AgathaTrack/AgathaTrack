@@ -245,7 +245,7 @@ export class CareFirstCompactPage {
       .locator('[key="care_dock_more_actions"]')
       .or(
         this.page.getByRole('button', {
-          name: /Care due today|Soins à faire aujourd'hui/i,
+          name: /Care actions|Actions de soins/i,
         }),
       );
   }

@@ -24,47 +24,48 @@ class _FailingMarkAllNotifier extends TestNotificationsNotifier {
 }
 
 void main() {
-  testWidgets('performMarkAllRead shows failure snackbar when repository fails', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          authProvider.overrideWith((ref) => FakeAuthNotifier()),
-          notificationsProvider.overrideWith(
-            () => _FailingMarkAllNotifier([
-              AppNotification(
-                id: 'unread',
-                userId: 'user-1',
-                title: 'Unread',
-                message: 'msg',
-                type: NotificationType.general,
-                wireType: 'general',
-                kind: NotificationKind.relationship,
-                isRead: false,
-                createdAt: DateTime.now(),
-              ),
-            ]),
+  testWidgets(
+    'performMarkAllRead shows failure snackbar when repository fails',
+    (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authProvider.overrideWith((ref) => FakeAuthNotifier()),
+            notificationsProvider.overrideWith(
+              () => _FailingMarkAllNotifier([
+                AppNotification(
+                  id: 'unread',
+                  userId: 'user-1',
+                  title: 'Unread',
+                  message: 'msg',
+                  type: NotificationType.general,
+                  wireType: 'general',
+                  kind: NotificationKind.relationship,
+                  isRead: false,
+                  createdAt: DateTime.now(),
+                ),
+              ]),
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.lightTheme,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const _MarkAllReadHarness(),
           ),
-        ],
-        child: MaterialApp(
-          theme: AppTheme.lightTheme,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: const _MarkAllReadHarness(),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('trigger_mark_all')));
-    await tester.pump();
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('trigger_mark_all')));
+      await tester.pump();
+      await tester.pumpAndSettle();
 
-    final l = AppLocalizations.of(tester.element(find.byType(Scaffold)))!;
-    expect(find.text(l.notificationsMarkReadFailed), findsOneWidget);
-    expect(find.text(l.notificationsMarkedRead), findsNothing);
-  });
+      final l = AppLocalizations.of(tester.element(find.byType(Scaffold)))!;
+      expect(find.text(l.notificationsMarkReadFailed), findsOneWidget);
+      expect(find.text(l.notificationsMarkedRead), findsNothing);
+    },
+  );
 }
 
 class _MarkAllReadHarness extends ConsumerWidget {

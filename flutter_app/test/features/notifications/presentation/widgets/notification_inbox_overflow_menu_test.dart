@@ -7,14 +7,12 @@ void main() {
   testWidgets('overflow menu disables mark all read when callback null', (
     tester,
   ) async {
-  await tester.pumpWidget(
+    await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: NotificationInboxOverflowMenu(
-            onOpenSettings: () {},
-          ),
+          body: NotificationInboxOverflowMenu(onOpenSettings: () {}),
         ),
       ),
     );

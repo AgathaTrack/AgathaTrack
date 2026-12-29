@@ -114,5 +114,4 @@ void main() {
       lessThan(tester.getTopLeft(find.text('Standard organisation update')).dy),
     );
   });
-
 }

@@ -31,7 +31,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.bySemanticsIdentifier('notification_panel_close'), findsOneWidget);
+    expect(
+      find.bySemanticsIdentifier('notification_panel_close'),
+      findsOneWidget,
+    );
     expect(
       find.bySemanticsIdentifier('notification_inbox_overflow_menu'),
       findsOneWidget,

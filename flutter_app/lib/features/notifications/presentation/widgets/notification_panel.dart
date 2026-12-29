@@ -99,17 +99,18 @@ class _NotificationPanelState extends ConsumerState<NotificationPanel> {
                       l: l,
                       theme: theme,
                       onClose: () => Navigator.of(context).pop(),
-                      onOpenSettings: () =>
-                          _openNotificationSettings(context),
-                      onMarkAllRead:
-                          markAllEligible ? _markAllRead : null,
+                      onOpenSettings: () => _openNotificationSettings(context),
+                      onMarkAllRead: markAllEligible ? _markAllRead : null,
                     ),
                     NotificationInboxTabBar(
                       selected: selectedTab,
                       onSelected: (tab) {
                         ref
-                            .read(notificationInboxSessionTabProvider.notifier)
-                            .state = tab;
+                                .read(
+                                  notificationInboxSessionTabProvider.notifier,
+                                )
+                                .state =
+                            tab;
                         if (tab == NotificationInboxTab.forYou) {
                           ref
                               .read(notificationsProvider.notifier)
@@ -128,9 +129,8 @@ class _NotificationPanelState extends ConsumerState<NotificationPanel> {
                     const Divider(height: 1),
                     Expanded(
                       child: notificationsAsync.when(
-                        loading: () => const Center(
-                          child: CircularProgressIndicator(),
-                        ),
+                        loading: () =>
+                            const Center(child: CircularProgressIndicator()),
                         error: (e, _) => NotificationPanelErrorView(
                           error: e,
                           l: l,
