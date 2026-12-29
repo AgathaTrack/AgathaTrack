@@ -3,7 +3,7 @@ title: UAT promotion contract
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-26
+last_updated: 2026-12-29
 tags: [uat, promotion, pipeline]
 ---
 # Promotion contract
@@ -18,6 +18,49 @@ Implementation phases: PR **#A** (ci-gate) through **#F** (doc cleanup). Phase *
 (UAT DB migrations) is implemented in `deploy-uat.yml`. Phase **#F** (legacy
 `release/uat-*` doc cleanup → tag-first model) is complete. Gate names
 and branch rules: [ci-cd-gates.md](./ci-cd-gates.md).
+
+Consumer docs (README, `e2e/README.md`, scoped sections of [ci-cd-gates.md](./ci-cd-gates.md) and
+[uat-deploy-operations.md](./uat-deploy-operations.md), [CONTRIBUTING.md](../../CONTRIBUTING.md)) must
+cross-link here for triggers and proof — not restate conflicting tables.
+
+---
+
+## Workflow triggers (canonical)
+
+| Workflow file | `on:` (summary) | Role | Blocks merge to `main`? |
+|---------------|-----------------|------|-------------------------|
+| `ci.yml` (+ `codeql.yml`) | `pull_request` → `main`; manual | PR lint/test/build; CodeQL | **Yes** — ruleset contexts on PR (see [ci-cd-gates.md](./ci-cd-gates.md)) |
+| `pre-uat-e2e.yml` | `push` → `main`; `workflow_dispatch` | Nine-shard localhost Playwright + CSP smoke on resolved `main` HEAD | **No** (async post-merge) |
+| `promote-uat.yml` | `workflow_run` after **Pre-UAT E2E** `success`; `workflow_dispatch` (`commit_sha`, `pr_number`) | Create `uat-*` tag + `promotion-manifest-uat-*` artifact | No |
+| `deploy-uat.yml` | `workflow_run` after **Promote UAT**; `workflow_dispatch` (`deploy_ref`) | Build, deploy, HTTP smoke, **Prod ready** aggregate | No (gates prod path) |
+| `deploy-prod.yml` | **`workflow_dispatch` only** (`ref`, `uat_run_id`, …) | Stub or live prod tag/deploy (dispatched from UAT after green Prod ready) | No |
+| `e2e.yml` | Weekly `schedule`; `workflow_dispatch` | Nine-shard localhost signal on `main` | **No** (advisory) |
+| `uat-live-e2e.yml` | `schedule`; `workflow_run` after UAT deploy; `workflow_dispatch` | In-host SSH loopback; optional external browser smoke | **No** (advisory) |
+
+**Not used:** `release` publish on prod; `push: tags: uat-*` to start UAT deploy (removed — #1941). Tag
+creation does not fire tag-push workflows when using the default `GITHUB_TOKEN`.
+
+---
+
+## Workflow source matrix
+
+Normative behaviour for operators and agents. Proof inputs are what scripts and jobs read — not
+GitHub UI labels alone.
+
+| Topic | Automatic path | Manual / replay path | Missing, failure, or non-verified |
+|-------|----------------|----------------------|-----------------------------------|
+| Pre-UAT commit + promote SHA | Green Pre-UAT `workflow_run` on `main`; gate uploads artefact **`pre-uat-tested-<sha>`** (see `pre-uat-e2e.yml` gate job). **`resolve-promote-commit-sha.sh`** resolves the promote target **only** from that artefact name (**no `head_sha` fallback**). Queue semantics: [uat-deploy-tiers.md](../e2e/uat-deploy-tiers.md) Tier 1 (AEC-D-017). | `workflow_dispatch` on `pre-uat-e2e.yml`. **`promote-uat` `workflow_dispatch`** with `commit_sha` + `pr_number` does **not** prove a green Pre-UAT run — only input validation + `check-uat-promotable.sh`. | Red shard / CSP → promote chain does not start. **No `pre-uat-tested-*` artefact** → automatic promote **fails closed**. |
+| UAT tag | `promote-uat.yml` after successful Pre-UAT `workflow_run` | `workflow_dispatch` with `commit_sha` + `pr_number` | `promotion_block_reason`; no tag; no deploy chain |
+| Promote → deploy handoff | `deploy-uat.yml` `workflow_run` after Promote success; `deploy_ref` from **`promotion-manifest-uat-*`** artefact name (`resolve-uat-deploy-trigger.sh`) | `workflow_dispatch` with `deploy_ref` | **Missing promotion manifest** after the tag job ran → **`resolve-trigger` errors** (workflow fails) — **not** a clean `proceed=false` skip. Clean skip when promote did not succeed or the tag job was intentionally skipped (`skip_reason`). |
+| UAT deploy proof | `proceed=true`, deploy outputs, **blocking HTTP smoke** (`deploy-uat.yml` smoke job) | `allow_unverified_deploy` emergency only | `UAT_SSH_ENABLED` off → smoke path differs; SSH deploy proofs required before HTTP smoke when SSH on |
+| Conditional migration gate | When `migrate_status_collected=true`, `assert-uat-gates.sh` enforces pending count (fail **Prod ready** when pending &gt; 0 unless auto-migrate cleared them) | Manual migrate — operator runbook [HOST #3274](https://github.com/AgathaTrack/AgathaTrack/issues/3274) (cPanel SSH); cite only here | **`migrate_status_collected=false`** → migration gate **`skipped` (not verified)** — notice in gate summary |
+| Prod dispatch | `trigger-prod-promotion` after green **Prod ready** (`ref` + `uat_run_id`) | `deploy-prod.yml` `workflow_dispatch` + guards | No `release` publish trigger |
+| Production acceptance guard | `aat-prod-gate.js` after prod `resolve-trigger` (`AAT_GATE`) | `aat_override_reason` + `AAT_OVERRIDE_ACTORS` | Gate fail blocks prod steps |
+| Live advisory smoke | `uat-live-e2e.yml` schedule / post-deploy `workflow_run` in-host SSH loopback | Browser `@smoke-uat` only `workflow_dispatch` + `run_browser_smoke=true` | SSH skipped when `UAT_SSH_ENABLED` ≠ `true` (notice). **WAF-inconclusive** optional browser (`continue-on-error`). **Non-WAF failures** there are **advisory**, not deploy-path failures — distinct from **blocking HTTP deployment smoke** on `deploy-uat.yml` |
+
+Document **intended** contract above. If live Actions behaviour diverges (for example promote without
+`pre-uat-tested-*`, or spurious run cancellation), file a product issue and add a short **Operator
+alert** bullet under this section pointing to it — do not weaken the normative rows.
 
 ---
 
@@ -71,10 +114,11 @@ step summary for alerting (`PROMOTION_WEBHOOK_URL` optional).
 
 ## Accepted trade-off: no CI re-run on `main`
 
-After merge, **`pre-uat-e2e.yml`** runs full Playwright localhost shards on `origin/main`
-HEAD (async, non-blocking). **`promote-uat.yml`** chains via `workflow_run` when Pre-UAT
-is green and tags the commit that run tested, even when `main` has moved on (AEC-D-019,
-[uat-deploy-tiers.md](../e2e/uat-deploy-tiers.md)).
+After merge, **`pre-uat-e2e.yml`** runs full Playwright localhost shards (nine shards) on
+`origin/main` HEAD resolved at run start (async, non-blocking). The green gate uploads
+**`pre-uat-tested-<sha>`**; **`promote-uat.yml`** chains via `workflow_run` when Pre-UAT
+concludes `success` and tags the SHA read from that artefact, even when `main` has moved on
+(AEC-D-019, [uat-deploy-tiers.md](../e2e/uat-deploy-tiers.md)).
 
 **Promote → deploy chain:** `promote-uat.yml` creates `uat-*` tags after Pre-UAT E2E green
 (auto `workflow_run` or manual `workflow_dispatch` with `commit_sha` + `pr_number`). GitHub does **not** fire `on: push: tags` workflows for tags created with the default `GITHUB_TOKEN`. **`deploy-uat.yml`** listens for `workflow_run` after **Promote UAT** completes and reads the tag from the promote run's `promotion-manifest-<tag>` artifact. Manual UAT deploy uses **Run workflow** on `main` with a `uat-*` tag whose commit is on `main` (tag-push trigger removed; see issue #1941).
@@ -246,7 +290,8 @@ Written by `promote-uat.yml`; updated downstream with run IDs:
 |-------|-------------------|-----------|
 | 5a | unset | `node scripts/migrate.js status` in summary; warn if pending |
 | 5b | `true` | `node scripts/migrate.js up` over SSH (mirror prod) |
-| 5c | enforce | Fail `prod-ready` if pending and auto off |
+| 5c | enforce | Fail `prod-ready` if pending and auto off when `migrate_status_collected=true` |
+| — | SSH off / status not collected | Migration gate **skipped** (not verified) in `assert-uat-gates.sh` |
 
 ---
 
