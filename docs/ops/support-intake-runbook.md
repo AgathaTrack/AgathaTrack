@@ -3,7 +3,7 @@ title: Support intake operations runbook
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-14
+last_updated: 2026-12-29
 tags: [ops, customer_support, support-intake]
 ---
 
@@ -37,13 +37,13 @@ Tokens are **fine-grained PATs** on the **AgathaTrack** org:
 | Issues — Read and write | Repository **AgathaTrackPrivate** only | Create and edit support issues; add `redacted` on erasure |
 | Issues — Read | Organization **AgathaTrack** | Resolve org **issue types** (Support Bug, Support Question) on create |
 | Issue fields — Read | Organization **AgathaTrack** | Resolve field ids (Support Category, Environment, Source, Website or App) by name |
-| Issue fields — Read and write | Organization **AgathaTrack** | Set classification fields after create (R-023 worker) |
+| Issue fields — Read and write | Organization **AgathaTrack** | Set classification fields on create, through `issue_field_values` (R-023 worker) |
 
 They **cannot delete issues** (redaction replaces content; an org admin deletes manually per D-014). Repository-only Issues scope without org Issue fields (and issue-type) access is insufficient for R-023 — provisioning must include the org rows above.
 
 Do not use `NODE_ENV` as the production/uat signal — use `APP_ENV` for the Environment field. Any other value leaves Environment empty.
 
-If the token cannot set issue type or fields, the worker must not treat the create as successful (SUPPORT-TICKETING-R-023).
+If the create response or the readback does not show the requested issue type or a requested field, the worker does not mark the row sent (SUPPORT-TICKETING-R-023). See Failure states below.
 
 Local dev / tests: leave `SUPPORT_GITHUB_REPO` empty so GitHub outbox rows stay `disabled`.
 
@@ -60,9 +60,14 @@ Local dev / tests: leave `SUPPORT_GITHUB_REPO` empty so GitHub outbox rows stay 
 
 ## Issue type and fields (form submit)
 
-**Target after SUPPORT-TICKETING-R-023** (not live yet). Until that worker ships, form submits still get `category:*`, `env:*`, and `source:form` labels and empty issue types/fields — see [support-ticketing.md § Still open](/docs/domains/customer_support/features/support-ticketing.md#still-open).
+Each form submit creates one private issue in AgathaTrackPrivate with the org issue type and issue fields in the table below (SUPPORT-TICKETING-R-023). The worker sends `type` and `issue_field_values` in the create request, reads the issue back if the response does not match, and applies no `category:*`, `env:*` or `source:*` labels. Field names and option values come from the AgathaTrack org catalog, resolved by name.
 
-When R-023 is live, org catalog on AgathaTrack. The worker sets these and does not apply classification labels.
+Two kinds of evidence are kept apart here:
+
+- **Code behaviour** is what the repository implements. It is checked by mocked Jest tests (`cd server && npm run test:unit -- --runTestsByPath test/support/outbox.test.js`), not by a live GitHub call.
+- **Environment evidence** is what an operator has seen in UAT or production. None is recorded yet. See [Environment evidence](#environment-evidence-pending).
+
+Environment is set only when `APP_ENV` is `uat` (UAT) or `production` (Prod). For any other value the Environment field is omitted and the issue is still created.
 
 | Form category | Issue type | Support Category | Source | Website or App | Environment |
 | --- | --- | --- | --- | --- | --- |
@@ -74,6 +79,29 @@ When R-023 is live, org catalog on AgathaTrack. The worker sets these and does n
 Support Category options also include **Other**. Source options also include **email** and **other**. Website or App also includes **App**. The form worker does not set those. App is for a later native client. Priority, Effort, Start date, and Target date stay empty for the worker. Issue types Task, Bug, and Feature are not used for intake.
 
 The only label the worker adds is `redacted`, on erasure. Do not create `category:*`, `env:*`, or `source:*` labels for this flow.
+
+### Failure states (code behaviour)
+
+Each form submit's create row ends in one of these states. Recovery is automatic only where the table says so.
+
+| Row state | When it happens | What the worker does | Recovery |
+| --- | --- | --- | --- |
+| `disabled` | `SUPPORT_GITHUB_REPO` is unset (local dev and tests) | No GitHub call. Pending, failed and blocked create rows are set to `disabled`. | Not automatic. The worker does not return `disabled` rows to `pending`, even after the variable is set. Recovering them needs an operator decision that this runbook does not define. |
+| `blocked` (repo) | Repo metadata cannot be read, or the repo is not private | No GitHub call. The reason is stored as `last_error`. | Automatic. A later check that sees a private repo returns `blocked` rows to `pending`. |
+| `blocked` (catalog) | Org issue types or issue fields cannot be read, or a required type, field or option is missing | No GitHub call. The reason is stored as `last_error`. | Automatic. A later successful catalog read returns rows blocked for an `issue …` reason to `pending`. |
+| `failed` (retryable) | Create returns 5xx, 429 or a network error | Row is retried with backoff up to the attempt limit. | Automatic until the limit. |
+| `failed` (terminal, no issue) | Create returns another 4xx, such as 401, 403 or 422 | Row fails with no retry. No issue number is stored. | Operator reviews `last_error`. No automatic retry. |
+| `failed` (classification missing) | Create succeeded, but readback still lacks the requested type or a requested field | The issue number is stored on the ticket. Row fails with `github issue missing classification` and no retry. | Manual. Correct the type or fields on the GitHub issue by hand. SUPPORT-TICKETING-R-013 lets staff correct the issue type and Support Category afterwards. Do not re-submit the form or requeue the row: the ticket already holds the issue number, so the worker refuses a second create (`github issue already recorded`). |
+
+### Environment evidence (pending)
+
+No UAT or production evidence is recorded for the items below. Do not mark them done from the mocked tests above.
+
+- The rotated `agathatrack-support-uat` token can set issue types and issue fields. The canonical doc lists this as open: [support-ticketing.md § Still open](/docs/domains/customer_support/features/support-ticketing.md#still-open).
+- A live form submit in UAT creates an issue with the expected type, Support Category, Environment, Source and Website or App, and with no `category:*`, `env:*` or `source:*` label.
+- The Environment value on a real issue matches `APP_ENV` in that environment.
+
+Record evidence in the checklist below as a date, a test issue number and an operator. Never record a token value.
 
 ## Saved views
 
@@ -150,8 +178,8 @@ Run after the Phase 3 migration on each environment. Staff read tickets at `/sta
 - [ ] AgathaTrackPrivate private; issue types Support Bug and Support Question; fields Support Category, Environment, Source, Website or App; label `redacted` only for erasure
 - [ ] ATSupport columns and workflows (item added → New; item closed → Done)
 - [ ] Engineering issue text field and saved views above
-- [ ] Tokens `agathatrack-support-uat` / `agathatrack-support-prod` in GitHub environments (**values** in secrets UI only) with org issue types + issue fields permissions per table above
-- [ ] Smoke (post R-023): form submit creates issue with expected type and fields, not `category:*` labels
+- [ ] Tokens `agathatrack-support-uat` / `agathatrack-support-prod` in GitHub environments (**values** in secrets UI only) with org issue types + issue fields permissions per table above. UAT proof for the rotated token is not recorded (see Environment evidence).
+- [ ] Smoke (UAT, see Environment evidence): form submit creates an issue with the expected type and fields, and no `category:*` labels
 - [ ] `pawpet-bot` collaborator on AgathaTrackPrivate
 - [ ] Watching AgathaTrackPrivate issues
 - [ ] Mailboxes: `support@`, `legal@`, `partnerships@` (plus existing `contact@`)
