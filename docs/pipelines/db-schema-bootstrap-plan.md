@@ -3,15 +3,25 @@ title: Database schema bootstrap plan
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-21
+last_updated: 2026-12-29
 tags: [database, bootstrap, plan]
 ---
 # Database schema bootstrap — phased plan
 
-**Status:** Phase 3 complete (fast bootstrap). Phases 4–5 tracked in execute-plan `db-schema-bootstrap-345`.  
+**Status:** Phase labels in this document are historical planning labels, not live status. The execute-plan that tracked Phases 3–5 (`db-schema-bootstrap-345`) is recorded as `revoked` in [.agents/plans/README.md](../../.agents/plans/README.md), so it is not an active follow-up. Statuses written under each phase are as recorded and are not re-verified here.
+
 **Principle:** Forward-only migrations are the production authority. The canonical schema is a **CI-verified snapshot** for fast bootstraps and drift detection — not a hand-edited alternate truth.
 
 See also: [DEPLOYMENT_DB.md](../../DEPLOYMENT_DB.md) (deploy commands), [calendar-dates.md](../architecture/calendar-dates.md) (wire format).
+
+**Artifact presence (reviewed on `main` at `7388e95`, 2026-12-29).** The files below exist. Their presence does not prove a phase exit criterion, and it does not prove that a running database matches the snapshot:
+
+- `e2e/scripts/bootstrap-db.sh`: on an empty database, applies `db/schema/canonical.sql`, then `server/scripts/seed-migration-ledger.js`.
+- `scripts/db/uat-reset.sh` lines 25–29: runs `bootstrap-db.sh`, then `server/scripts/seed.js --scenario=all`.
+- `server/scripts/seed.js`: calls `assertNonProduction` before seeding.
+- `scripts/ci/assert-prod-deploy-db-commands.sh`: scans only `.github/workflows/deploy-prod.yml` and `scripts/ci/uat-ssh-backend-deploy.sh`.
+
+The schema sources of truth are the migration manifest, [db/schema/migration-manifest.json](../../db/schema/migration-manifest.json) (read its tail for the current incremental range), and the snapshot, [db/schema/canonical.sql](../../db/schema/canonical.sql).
 
 ---
 
@@ -66,7 +76,7 @@ Operational workflows for prod export/restore before any destructive reset are t
 | ID | Rule | Enforced by |
 |----|------|-------------|
 | P1 | Clean bootstrap (`canonical.sql`, migration ledger seed) is **non-production only**. | `scripts/db/lib/require-non-prod.sh` at start of `e2e/scripts/bootstrap-db.sh`; tests in `scripts/test/require-non-prod-wrappers.test.sh` |
-| P2 | Production deploy paths may invoke **only** `migrate.js up`. | `scripts/ci/assert-prod-deploy-db-commands.sh` (fails if listed deploy scripts reference bootstrap/seed/reset commands; warns when `migrate.js up` is absent) |
+| P2 | Production deploy paths may invoke **only** `migrate.js up`. | `scripts/ci/assert-prod-deploy-db-commands.sh` (fails if listed deploy scripts reference bootstrap/seed/reset commands; warns when `migrate.js up` is absent). Its list is `deploy-prod.yml` and `scripts/ci/uat-ssh-backend-deploy.sh`. The prod `migrate.js up` runs in `scripts/ci/prod-ssh-backend-deploy.sh:62`, which the list does not include, so the check does not cover that call. |
 | P3 | Destructive reset / truncate refuses when env is missing or `production` (including `server/.env`). | `require-non-prod.sh` on `uat-reset.sh`, `uat-refresh-demo.sh`, and DB-drop equivalence scripts; Node `assertNonProduction` in `seed.js` / `truncate-data.js` |
 | P4 | Regenerating `canonical.sql` is dev/CI tooling — not prod deploy. | `require-non-prod.sh` on `regenerate-canonical.sh`, `bootstrap-legacy-db.sh`; prod deploy audit (same as P2) |
 | P5 | Synthetic seeds never run in production. | Shell guard before `seed.js`; `assertNonProduction` in `seed.js` and `truncate-data.js` |
@@ -87,7 +97,7 @@ Set an explicit non-production `APP_ENV` (e.g. `development`, `ci`, `uat`) befor
 
 ---
 
-## Phase 1 — Validation infrastructure (current)
+## Phase 1 — Validation infrastructure (historical label)
 
 **Outcome:** Prove the bootstrap path produces a schema that matches the committed canonical snapshot, without changing prod/UAT deploy behaviour.
 
@@ -96,7 +106,7 @@ Set an explicit non-production `APP_ENV` (e.g. `development`, `ci`, `uat`) befor
 | Item | Purpose |
 |------|---------|
 | `db/schema/migration-manifest.json` | Authoritative list of `NNN_*.sql` files |
-| `db/schema/canonical.sql` | Generated snapshot at migration 020 |
+| `db/schema/canonical.sql` | Generated snapshot of the v3 baseline plus the incrementals listed in `db/schema/migration-manifest.json` at the last regeneration. Do not infer the migration range from this row; read the manifest. |
 | `scripts/db/check-migration-manifest.js` | Manifest ↔ disk integrity |
 | `scripts/db/normalize-schema-dump.js` | Stable `pg_dump` comparison |
 | `scripts/db/check-schema-equivalence.sh` | Bootstrap path → dump → diff canonical |
@@ -113,7 +123,7 @@ Set an explicit non-production `APP_ENV` (e.g. `development`, `ci`, `uat`) befor
 ### Exit criteria
 
 - [x] Manifest lists all incremental migrations on disk.
-- [x] Canonical snapshot regenerated from v3 + 001–020 bootstrap path.
+- [x] Canonical snapshot regenerated from the v3 baseline plus the manifest incrementals (tick as recorded; not re-verified in this document).
 - [x] Equivalence check passes locally.
 - [x] Manifest check in governance pre-push (lightweight, no Postgres).
 - [x] Equivalence check in PR startup smoke (Postgres already provisioned).
@@ -150,7 +160,7 @@ Set an explicit non-production `APP_ENV` (e.g. `development`, `ci`, `uat`) befor
 
 **Outcome:** New environments apply one canonical file instead of v3 + 20 replay steps.
 
-**Status:** Complete — `bootstrap-db.sh` applies `canonical.sql` + migration ledger; v3 archived.
+**Recorded status:** Complete — `bootstrap-db.sh` applies `canonical.sql` + migration ledger; v3 archived.
 
 ### Delivered
 
@@ -171,7 +181,7 @@ Set an explicit non-production `APP_ENV` (e.g. `development`, `ci`, `uat`) befor
 
 **Outcome:** Human testers get stable personas without API signup friction.
 
-**Status:** Complete — idempotent seed script + `uat-reset.sh` with `APP_ENV` guards.
+**Recorded status:** Complete — idempotent seed script + `uat-reset.sh` with `APP_ENV` guards.
 
 ### Delivered
 
@@ -192,7 +202,7 @@ Set an explicit non-production `APP_ENV` (e.g. `development`, `ci`, `uat`) befor
 
 **Outcome:** Prod can only run the narrow migration path; destructive ops impossible by design.
 
-**Status:** Complete — deploy audit, `APP_ENV` guards on destructive scripts, production policy in `DEPLOYMENT_DB.md`.
+**Recorded status:** Complete — deploy audit, `APP_ENV` guards on destructive scripts, production policy in `DEPLOYMENT_DB.md`.
 
 ### Delivered
 
