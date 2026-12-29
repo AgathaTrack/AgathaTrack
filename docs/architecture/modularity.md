@@ -88,7 +88,7 @@ test/features/<feature>/   # Mirror lib structure
 
 ## Cross-feature imports (D5/D6 gate)
 
-Target layer order and D21 pet-profile composition boundary: [ADR 0002](./decisions/0002-feature-layering.md) and the [feature layer cut list](../engineering/active-codebase-baseline/feature-layer-cut-list.md) (batch I2). Phase 3 adds checker rules R5 (no cycles) and R8 (layer order).
+Target layer order and D21 pet-profile composition boundary: [ADR 0002](./decisions/0002-feature-layering.md) and the [feature layer cut list](../engineering/active-codebase-baseline/feature-layer-cut-list.md) (batch I2). Checker rules R5 (no feature cycles) and R8 (layer order) are enforced as structural failures that are never baselined.
 
 `node scripts/check_feature_imports.js` blocks **new** cross-feature import violations in `flutter_app/lib`. It runs in `scripts/pre-push.sh`, `scripts/pre-push-changed.sh` and the CI governance job. Existing violations are recorded by **identity** (`rule|importer|target`, not counts) in `scripts/feature-import-baseline.json`, so removing one violation cannot hide a different new one.
 
@@ -100,11 +100,13 @@ Target layer order and D21 pet-profile composition boundary: [ADR 0002](./decisi
 | R4 `new-feature-edge` | A feature → feature import edge appears that is not in the baseline edge list. |
 | R6 `non-public-cross-feature-import` | A cross-feature `import`/`export`/`part` must target `features/<name>/<name>.dart` only (includes `experience` and `core/router/**` — no R3-style exemption). |
 | R7 `entrypoint-exports-data` | An **active** feature entrypoint (`about`, `auth`, … — see architecture index) must not `export` anything under that feature's `data/**`. |
+| R5 `feature-cycle` | Any multi-feature strongly connected component in the feature edge graph. Structural: never baselined, and `--accept-new` refuses it. |
+| R8 `layer-order` | A feature edge that violates the ADR 0002 layer order (`FEATURE_LAYER` and the per-pair conditions in `scripts/check_feature_imports.js`). Structural: never baselined. A feature missing from `FEATURE_LAYER` is not checked. |
 
 
 **Composition entrypoints (D5):** `lib/features/experience/**`, `lib/core/router/**` and the root wiring files `lib/*.dart` may import other features' presentation (R3 exempt). They are still subject to R2 and **R6**. There is no blanket `core/**` exemption.
 
-**Scope:** active Dart files only. Generated files (`*.g.dart`, `*.freezed.dart`, `*.mocks.dart`, `lib/l10n/`), the frozen `sourceRoots` and `activeSurfacesToRemove` from `docs/engineering/frozen-domains/manifest.json` are skipped. Every run also prints the feature-level strongly connected components (informational until the no-cycle rule lands).
+**Scope:** active Dart files only. Generated files (`*.g.dart`, `*.freezed.dart`, `*.mocks.dart`, `lib/l10n/`), the frozen `sourceRoots` and `activeSurfacesToRemove` from `docs/engineering/frozen-domains/manifest.json` are skipped. Every run also prints the feature-level strongly connected components. Any multi-feature component fails the run (R5).
 
 **Baseline workflow — it only shrinks:**
 
