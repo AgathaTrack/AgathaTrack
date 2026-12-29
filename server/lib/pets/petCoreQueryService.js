@@ -145,6 +145,7 @@ export async function getPetDetailForUser(pool, userId, petId) {
     return { error: 'Pet not found', status: 404 };
   }
   const scoped = await withPeopleAccess(pool, [petRowToMap(result.rows[0])], userId);
+  if (scoped.length === 0) return { error: 'Pet not found', status: 404 };
   const [pet] = await withCareItemManagement(pool, scoped, userId);
   return { pet };
 }

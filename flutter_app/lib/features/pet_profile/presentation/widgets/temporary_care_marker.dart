@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_color_tokens.dart';
+import '../../../../core/utils/calendar_date.dart';
 import '../../../../l10n/app_localizations.dart';
 
 /// Spoken form of the temporary-care marker, appended to the pet tile label.
 String temporaryCareSemanticsLabel(BuildContext context, DateTime until) {
-  final locale = Localizations.localeOf(context).toString();
+  final locale = resolvePresentationDateLocale(
+    Localizations.localeOf(context).toString(),
+  );
   return AppLocalizations.of(
     context,
   )!.petTileTemporaryCareSemantics(DateFormat.MMMMd(locale).format(until));
@@ -48,7 +51,9 @@ class TemporaryCarePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
-    final locale = Localizations.localeOf(context).toString();
+    final locale = resolvePresentationDateLocale(
+      Localizations.localeOf(context).toString(),
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         color: AppColorTokens.temporaryCare,

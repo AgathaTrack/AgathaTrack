@@ -54,7 +54,16 @@ export async function withPeopleAccess(pool, pets, userId) {
     [pets.map((pet) => pet.id), userId, CO_PARENT_ROLE],
   );
   const grants = new Map(result.rows.map((row) => [row.id, row]));
-  return pets.map((pet) => applyGrants(pet, grants.get(pet.id)));
+  // The grants are read after the pets: access that ended in between drops the pet.
+  return pets
+    .filter((pet) => !hasLostAccess(grants.get(pet.id)))
+    .map((pet) => applyGrants(pet, grants.get(pet.id)));
+}
+
+function hasLostAccess(grant) {
+  if (!grant) return false;
+  return !grant.is_owner && !grant.household_access_tier && !grant.temporary_care_until
+    && !grant.has_direct_grant && !grant.is_org_viewer;
 }
 
 function applyGrants(pet, grant) {
@@ -68,7 +77,6 @@ function applyGrants(pet, grant) {
     base.temporary_care_until = grant.temporary_care_until ?? null;
   }
   if (grant.has_direct_grant || grant.is_org_viewer) return base;
-  if (!tier && !base.temporary_care_until) return base;
   base.is_shared = true;
   base.organization_id = null;
   base.organization_name = null;

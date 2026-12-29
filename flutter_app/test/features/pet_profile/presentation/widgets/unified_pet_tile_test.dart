@@ -238,11 +238,11 @@ void main() {
       ),
     );
 
-    expect(find.text('Until Jan 5'), findsOneWidget);
+    expect(find.text('Until 5 Jan'), findsOneWidget);
     expect(find.byType(TemporaryCareBorder), findsOneWidget);
     expect(
       find.bySemanticsLabel(
-        'Buddy, Up to date, Temporary carer until January 5',
+        'Buddy, Up to date, Temporary carer until 5 January',
       ),
       findsOneWidget,
     );
