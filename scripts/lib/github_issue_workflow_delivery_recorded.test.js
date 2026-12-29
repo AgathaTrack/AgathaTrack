@@ -4,6 +4,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadConfig } = require('../issue_pipeline_v2_config');
 const { decide } = require('../issue_pipeline_v2_decide');
+const { evaluateDeliveryEligibility } = require('./pipeline_delivery_eligibility');
+const { applyAction } = require('../issue_pipeline_v2_apply');
+const { buildCommentFacts } = require('../issue_pipeline_v2');
 const { finishWork } = require('./github_issue_workflow_closeout');
 const { newestTrustedDeliveredPr, DELIVERY_RECORDED_LABEL } = require('./github_issue_workflow_delivery_recorded');
 
@@ -75,4 +78,32 @@ test('finish-work --pr is accepted at every Stage and requests the Stage move be
 test('finish-work --no-work is refused only at Done', async () => {
   assert.equal((await run({ stage: 'Backlog', noWork: true })).result.ok, true);
   assert.match((await run({ stage: 'Done', noWork: true })).result.message, /--no-work does not apply/);
+});
+
+test('the close-out guard keeps the caller-issue mismatch check', () => {
+  const base = { operation: 'closeout', role: 'delivery-worker', issueNumber: 10, pull: { body: 'Refs #11', title: 't' } };
+  assert.equal(evaluateDeliveryEligibility({ ...base, callerIssueNumber: 11 }).reason, 'caller-issue-mismatch');
+  assert.equal(evaluateDeliveryEligibility({ ...base, callerIssueNumber: 10 }).allowed, true);
+});
+
+test('a leftover label past In Main is removed on a later tick and keeps the normal stage facts', async () => {
+  const removed = async (stage) => {
+    const { applied } = await applyAction({
+      action: { type: 'none' },
+      ctx: {
+        owner: 'o', repo: 'r', issueNumber: 5, config, dryRun: true, assignees: [],
+        parsed: { stage }, facts: { stage, labels: [DELIVERY_RECORDED_LABEL] },
+      },
+    });
+    return applied.includes('labels:delivery-recorded-removed');
+  };
+  assert.equal(await removed('In Main'), true);
+  assert.equal(await removed('Done'), true);
+  assert.equal(await removed('To do'), false);
+  const facts = await buildCommentFacts({
+    entry: { number: 5, labels: [DELIVERY_RECORDED_LABEL], parsed: { stage: 'Done', blocked: '' } },
+    config,
+    io: { listIssueComments: async () => assert.fail('Done reads no comments') },
+  });
+  assert.deepEqual(facts, {});
 });

@@ -866,6 +866,7 @@ function decideStage(facts, config) {
 }
 
 module.exports = {
+  BEFORE_MAIN_STAGES,
   STAGES,
   canonicalStage,
   decide,

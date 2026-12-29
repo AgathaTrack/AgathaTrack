@@ -161,7 +161,18 @@ function evaluateCloseout(input, role, labels) {
       return refuse('ambiguous-linkage', 'delivery.guard.ambiguous-linkage');
     }
   }
+  if (callerIssueMismatch(input)) {
+    return refuse('caller-issue-mismatch', 'delivery.guard.caller-issue-mismatch');
+  }
   return { allowed: true, exitCode: EXIT.allowed, reason: 'clear', row: 'delivery.guard.clear', operation };
+}
+
+/** The caller names another issue and the PR does not link the target one. */
+function callerIssueMismatch({ callerIssueNumber, issueNumber, pull }) {
+  return Boolean(
+    callerIssueNumber && issueNumber && callerIssueNumber !== issueNumber
+      && pull && !linksIssue(`${pull.body}\n${pull.title}`, issueNumber),
+  );
 }
 
 /**
@@ -409,19 +420,16 @@ function evaluateDeliveryEligibility(input) {
     }
   }
 
-  if (input.callerIssueNumber && input.issueNumber && input.callerIssueNumber !== input.issueNumber) {
-    const pr = input.pull;
-    if (pr && !linksIssue(`${pr.body}\n${pr.title}`, input.issueNumber)) {
-      return {
-        allowed: false,
-        exitCode: EXIT.refused,
-        reason: 'caller-issue-mismatch',
-        row: 'delivery.guard.caller-issue-mismatch',
-        operation,
-        ownership: ownership.ownership,
-        stage: stageName,
-      };
-    }
+  if (callerIssueMismatch(input)) {
+    return {
+      allowed: false,
+      exitCode: EXIT.refused,
+      reason: 'caller-issue-mismatch',
+      row: 'delivery.guard.caller-issue-mismatch',
+      operation,
+      ownership: ownership.ownership,
+      stage: stageName,
+    };
   }
 
   return {
