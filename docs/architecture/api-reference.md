@@ -107,7 +107,7 @@ Requires record owner; **404** when frozen domains off (`rejectFrozenShelterApi`
 **Vaccination records** — `GET|POST /:id/vaccination-records`.
 
 **Vet visits** — `GET|POST /:id/vet-visits`, `GET /:id/vet-visits/:visitId`,
-`POST …/complete`, `POST|DELETE …/occurrence-links/:occId`.
+`POST …/complete`, `POST …/occurrence-links`, `DELETE …/occurrence-links/:occId`.
 
 **Care safeguards** — `GET /:id/care-safeguards`, `POST /:id/care-safeguards/:safeguardId/dismiss`.
 
@@ -182,12 +182,11 @@ Shipped in server phases s1–s6: writer, access, usages, relationships + vet pr
 
 CRUD: `GET /` (optional `?pet_id=`), `GET /export` (CSV), `GET /:id`, `POST /` (verifies pet ownership), `PUT /:id` (needs `version`), `PATCH /:id` (name, notes, reminder), `PATCH /:id/settings` (schedule and other settings, with `?preview=true`), `DELETE /:id`, `GET|POST /:id/photos`, `DELETE /:entryId/photos/:photoId`. `POST /:id/photos` accepts one multipart `photo` document: JPG/JPEG, PNG, or PDF, up to 2 MB. The server sets the stored `url` for this and for `POST /api/health-issues/:id/documents`; a `url` sent by the client is ignored.
 
-**Care-item files** (`documentsRouter.js`, `HEALTH_DOCUMENTS_MANAGE` / manage-care on the pet):
-`GET /:id/photos` lists files for callers with manage-care access. Upload and delete on the **care item**
-(not tied to a logged occurrence date) require the same capability — roles that only **log care** may
-still upload/delete item-level files when `HEALTH_DOCUMENTS_MANAGE` passes. Upload/delete for files
-linked to a **health occurrence** (logged date) uses manage-care without the stricter item-management
-split. Inaccessible pets → **404**.
+**Care-item files** (`documentsRouter.js`, `HEALTH_DOCUMENTS_MANAGE` on the pet):
+`GET /:id/photos` lists files when `HEALTH_DOCUMENTS_MANAGE` passes. **Item-level** upload/delete (no
+`health_occurrence_id`) also requires care-item management (`userCanManageCareItems`) — otherwise **403**
+`item_management_required`. **Occurrence-linked** upload/delete needs `HEALTH_DOCUMENTS_MANAGE` only.
+Inaccessible pets → **404**.
 
 **Access:** logging care needs manage-care access on the pet. Creating, editing, moving, planning, pausing, resuming, adding or deleting a file on the item itself (no `health_occurrence_id`) and reading `notes` also need care-item management, and closing or deleting care needs the record owner ([PEOPLE-CARE-TEAM-R-053](../domains/people/features/people-care-team.md#managing-care-items)). Entries carry `permissions { can_manage, can_close, can_delete }`; `GET /:id/occurrences/:occId` adds `permissions { can_undo_last_action, can_change_completed_on }`; pets carry `can_manage_care_items`.
 
