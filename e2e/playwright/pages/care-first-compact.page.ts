@@ -58,12 +58,12 @@ export class CareFirstCompactPage {
     ).toHaveCount(0);
   }
 
+  /** Taps the pet card: from household scope this selects only that pet (D-CIE-072). */
   async selectPetByName(name: string): Promise<void> {
     await refreshFlutterAccessibility(this.page);
     const selector = this.page
       .locator('[flt-semantics-identifier="care_compact_selector"]')
       .or(this.page.locator('[key="care_compact_selector"]'));
-    // Pet cards only: the picker pill is also a button named after the selected pet.
     const inSelector = selector
       .locator('[flt-semantics-identifier="unified_pet_tile"]')
       .and(this.page.getByRole('button', { name: new RegExp(name, 'i') }));
@@ -120,7 +120,7 @@ export class CareFirstCompactPage {
     await refreshFlutterAccessibility(this.page);
   }
 
-  /** Returns to implicit household scope (legacy All chip removed in #3140). */
+  /** Returns to implicit household scope (every card selected, D-CIE-072). */
   async tapScopeAll(): Promise<void> {
     await refreshFlutterAccessibility(this.page);
     const legacyAll = this.page
@@ -131,10 +131,13 @@ export class CareFirstCompactPage {
       await refreshFlutterAccessibility(this.page);
       return;
     }
+    const tiles = this.page.locator('[flt-semantics-identifier="unified_pet_tile"]');
     const selectedPet = this.page
       .locator('[flt-semantics-identifier="unified_pet_tile"][aria-current="true"]')
       .or(this.page.locator('[flt-semantics-identifier="unified_pet_tile"][aria-selected="true"]'));
-    for (let guard = 0; guard < 8 && (await selectedPet.count()) > 0; guard += 1) {
+    // Clearing a partial selection one card at a time ends on household scope.
+    for (let guard = 0; guard < 8; guard += 1) {
+      if ((await selectedPet.count()) === (await tiles.count())) return;
       await selectedPet.first().click();
       await refreshFlutterAccessibility(this.page);
     }

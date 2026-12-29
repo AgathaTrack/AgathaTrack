@@ -175,3 +175,39 @@ CareScope careScopeForRailSelection(Set<String> selectedPetIds) {
   }
   return CareScope.all(listFilter: selectedPetIds);
 }
+
+/// Rail chrome: household All with no [CareScope.listFilter] shows every
+/// eligible pet as selected (D-CIE-072). Scope encoding is unchanged.
+Set<String> careCompactRailDisplaySelectedPetIds(
+  CareScope scope,
+  Set<String> eligiblePetIds,
+) {
+  if (scope.kind == CareScopeKind.pet) {
+    final id = scope.petId;
+    return id == null ? Set<String>.from(eligiblePetIds) : {id};
+  }
+  final filter = scope.listFilter;
+  if (filter.isEmpty) return Set<String>.from(eligiblePetIds);
+  return filter.intersection(eligiblePetIds);
+}
+
+/// Scope after tapping [petId] on the rail (D-CIE-072).
+///
+/// From household All, where every card is selected, a tap narrows to that pet.
+/// Afterwards a tap adds or removes the pet. Removing the last pet, or adding
+/// the last missing one, returns to household All.
+CareScope careScopeAfterRailTap({
+  required CareScope scope,
+  required String petId,
+  required Set<String> eligiblePetIds,
+}) {
+  final selected = careCompactRailDisplaySelectedPetIds(scope, eligiblePetIds);
+  if (scope.kind == CareScopeKind.all &&
+      selected.length == eligiblePetIds.length) {
+    return CareScope.pet(petId);
+  }
+  final next = {...selected};
+  if (!next.remove(petId)) next.add(petId);
+  if (next.length == eligiblePetIds.length) return const CareScope.all();
+  return careScopeForRailSelection(next);
+}
