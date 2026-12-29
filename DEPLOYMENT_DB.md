@@ -141,17 +141,23 @@ For SSL connections (e.g. Neon, or any provider requiring SSL):
 export DATABASE_URL="postgresql://user:password@host:5432/database_name?sslmode=require"
 ```
 
-Additional required variable:
+Production signing secret (required when `NODE_ENV=production`; dev/CI may use a fallback):
 
 ```bash
+export JWT_SECRET="your-secure-random-secret-here"
+# Legacy alias still accepted:
 export SESSION_SECRET="your-secure-random-secret-here"
 ```
 
-Optional (the app reads from DATABASE_URL first, falls back to these):
+See [`server/config/jwtSecret.js`](server/config/jwtSecret.js). `migrate.js` and `bin/start.js` load `server/.env` via dotenv when variables are not already set in the shell.
+
+Optional:
 
 ```bash
-export PORT=5000  # Server port, defaults to 5000
+export PORT=3000  # `server/bin/start.js` defaults to 3000
 ```
+
+PG\* variables (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`) work when `DATABASE_URL` is unset — same resolution as [`server/lib/db/createPool.js`](server/lib/db/createPool.js).
 
 ## 3. Run Migrations
 
@@ -210,26 +216,28 @@ Do **not** hand-edit `canonical.sql`. The runner does not support `down`; use a 
 
 ## 4. Start the Server
 
+Build the Flutter web bundle first (`cd flutter_app && flutter build web --release --no-tree-shake-icons`), then:
+
 ```bash
-cd server && PORT=5000 node bin/start.js
+cd server && node bin/start.js
 ```
 
 The server will:
-- Parse `DATABASE_URL` to connect to PostgreSQL
-- Serve the Flutter web app from `deploy/public/`
-- Listen on the port specified by `PORT` (default 5000)
+- Connect via `DATABASE_URL` or PG\* (through `createPool.js`)
+- Serve the Flutter web build from `flutter_app/build/web` ([`server/bin/server.js`](server/bin/server.js))
+- Listen on `PORT` (default **3000**) at `http://localhost:3000/` with API routes under `/backend`
 
-Note: the server does **not** apply schema changes on startup. Always run `node scripts/migrate.js up` before starting the server against a new database.
+Note: the server does **not** apply schema changes on startup. Run `node scripts/migrate.js up` (or non-production `e2e/scripts/bootstrap-db.sh` on a **verified empty** database) before first start.
 
 ## 5. Environments
 
 ### Development (Replit)
 
-Replit automatically provides `DATABASE_URL` pointing to the built-in PostgreSQL instance. Set `SESSION_SECRET` in Replit Secrets.
+Replit automatically provides `DATABASE_URL` pointing to the built-in PostgreSQL instance. Set `JWT_SECRET` (or `SESSION_SECRET`) in Replit Secrets for production-like runs.
 
 ### Staging / Production
 
-Set `DATABASE_URL` and `SESSION_SECRET` in your deployment platform's environment configuration. For an existing database, run `node scripts/migrate.js up` before starting the server.
+Set `DATABASE_URL` and `JWT_SECRET` in your deployment platform's environment configuration. For an existing database, run `node scripts/migrate.js up` before starting the server (SSH bundle: `scripts/ci/prod-ssh-backend-deploy.sh`).
 
 #### Production database policy
 
@@ -255,55 +263,18 @@ Set `APP_ENV=production` on production hosts. Destructive/bootstrap shell script
 
 > Replit-managed production deployments use the **Publish** flow (which provisions and migrates the production DB through the Replit UI) — do **not** run `fresh` against a Replit-managed prod DB.
 
-### CI/CD Pipeline
+### CI / deploy automation (verified entrypoints)
 
-```yaml
-steps:
-  - name: Run migrations
-    env:
-      DATABASE_URL: ${{ secrets.DATABASE_URL }}
-    run: node scripts/migrate.js up
+This repository does **not** ship a root `docker-compose.yml` or application `Dockerfile` for local full-stack runs. Use local PostgreSQL per [AGENTS.md](AGENTS.md) and the bootstrap contract above.
 
-  - name: Start server
-    env:
-      DATABASE_URL: ${{ secrets.DATABASE_URL }}
-      SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
-    run: node bin/start.js
-```
+| Verified automation | Database step |
+|---------------------|---------------|
+| GitHub Actions SSH UAT/prod backend deploy | `node scripts/migrate.js up` in the remote bundle (`scripts/ci/uat-ssh-backend-deploy.sh`, `scripts/ci/prod-ssh-backend-deploy.sh`) |
+| CI database tests | Disposable Postgres + pinned env in workflows (see `server/test/db/schemaBootstrapPaths.integration.test.js`) |
 
-## 6. Docker Compose (Local Development)
+Do not copy generic third-party pipeline YAML into runbooks — wire your platform to run `cd server && node scripts/migrate.js up` with aligned `DATABASE_URL` / PG\* before `node bin/start.js`.
 
-```yaml
-version: '3.8'
-
-services:
-  db:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_USER: agatha
-      POSTGRES_PASSWORD: agatha_dev
-      POSTGRES_DB: agatha_track
-    ports:
-      - "5432:5432"
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-
-  app:
-    build: .
-    ports:
-      - "5000:5000"
-    environment:
-      DATABASE_URL: postgresql://agatha:agatha_dev@db:5432/agatha_track
-      SESSION_SECRET: dev-secret-change-me
-      PORT: "5000"
-    depends_on:
-      - db
-
-volumes:
-  pgdata:
-```
-
-## 7. Backup & Restore
+## 6. Backup & Restore
 
 ```bash
 # Backup
@@ -315,7 +286,7 @@ psql "$DATABASE_URL" < backup_20260306.sql
 
 ## Security Notes
 
-- Never commit `DATABASE_URL` or `SESSION_SECRET` to version control
+- Never commit `DATABASE_URL`, `JWT_SECRET`, or `SESSION_SECRET` to version control
 - Use strong, unique passwords for production databases
 - Enable SSL for all production connections
 - Restrict database access to application servers only (firewall / VPC)

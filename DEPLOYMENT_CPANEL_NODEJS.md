@@ -33,17 +33,26 @@ Use **cPanel → Setup Node.js App → Run NPM Install** (creates `backend/node_
 
 See `docs/pipelines/uat-backend-node-modules-runbook.md` for recovery steps and forbidden commands.
 
-### 2. **Verify Database Migration**
-The schema is managed by the Node.js migration runner (`server/scripts/migrate.js`) and the canonical schema file `db/migrations/v3__initial_uuid_schema.sql` (19 application tables + a `_migrations` tracker, all UUID-keyed).
+### 2. **Verify database migration**
 
-For an existing database that needs pending incremental migrations applied:
+Canonical database operations live in [**DEPLOYMENT_DB.md**](DEPLOYMENT_DB.md): state classification, connection targeting (PG\* vs `DATABASE_URL`), non-production bootstrap, and production policy.
+
+**Existing UAT/production application database** (schema already present): run migrations only from SSH or a file-backed shell — Passenger does not inherit cPanel variables for one-off jobs.
 
 ```bash
 cd server
-DATABASE_URL="postgresql://..." node scripts/migrate.js up
+# Set DATABASE_URL or PG* to the target database (see DEPLOYMENT_DB.md).
+node scripts/migrate.js status   # inspect before writes
+node scripts/migrate.js up       # apply pending incrementals from db/migrations/
 ```
 
-For a brand-new empty database, apply `db/migrations/v3__initial_uuid_schema.sql` directly via `psql`, then mark all incremental migrations as applied via `node scripts/migrate.js up`.
+Align PG\* and `DATABASE_URL` to the **same** database before any migrate invocation. If they disagree, **stop and fix env first** ([#3323](https://github.com/AgathaTrack/AgathaTrack/issues/3323) tracks automated enforcement).
+
+**First use of an empty production database** is **blocked** pending owner approval (**D-DB-1** in DEPLOYMENT_DB.md). Do **not** apply archived baseline SQL or bootstrap scripts on production from this guide.
+
+**Non-production disposable databases:** use `APP_ENV=development e2e/scripts/bootstrap-db.sh` only when DEPLOYMENT_DB.md classifies the target as **verified empty** and env is aligned.
+
+Production SSH deploy runs `node scripts/migrate.js up` via `scripts/ci/prod-ssh-backend-deploy.sh` ([`DEPLOYMENT_DB.md` — routine production](DEPLOYMENT_DB.md#first-production-database-escalation--d-db-1)).
 
 ### 3. **Configuration and secrets (Passenger vs file-backed processes)**
 
