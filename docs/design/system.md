@@ -587,7 +587,7 @@ Implementation: `experience_shell_scaffold.dart`, `pet_care_primary_destinations
 #### Task / full-screen form app bars
 
 Creation and edit flows use a **plain left-aligned title** (no `AppLogoTitle`):
-[`ShellPlainBackButton`](../../../flutter_app/lib/core/widgets/shell_plain_back_button.dart), contextual overflow when needed, minimum 48px targets.
+[`ShellPlainBackButton`](../../flutter_app/lib/core/widgets/shell_plain_back_button.dart), contextual overflow when needed, minimum 48px targets.
 
 #### Root app bar (non–Pet Care / legacy)
 

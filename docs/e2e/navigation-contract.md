@@ -48,7 +48,7 @@ const petList = await loginAs(page, testUser);
 await petList.expectPetVisible(pet.name);
 ```
 
-For **due events on home** after API seed, call `refreshByRemount()` — the section does not hot-reload. Details: [`docs/e2e/uat-live-operations-runbook.md`](../docs/e2e/uat-live-operations-runbook.md).
+For **due events on home** after API seed, call `refreshByRemount()` — the section does not hot-reload. Details: [`docs/e2e/uat-live-operations-runbook.md`](uat-live-operations-runbook.md).
 
 ## Due events on home (PR C)
 

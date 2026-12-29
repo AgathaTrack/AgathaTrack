@@ -2,14 +2,16 @@
 title: J1 — Foster onboarding and approval
 owner: Documentation Team
 audience: both
-status: active
+status: proposed
+folds_into: docs/domains/fostering/features/journeys.md
+status_since: 2026-12-29
 last_updated: 2026-08-21
 tags: [fostering,organisation,adoption]
 ---
 # J1 — Foster onboarding and approval
 
 **Status:** Phase 2 complete  
-**Parent:** [`g0-contract-pack.md`](g0-contract-pack.md) · [`migration-appendix.md`](migration-appendix.md)
+**Parent:** [`g0-contract-pack.md`](../features/g0-contract-pack.md) · [`migration-appendix.md`](../features/migration-appendix.md)
 
 ## Purpose
 

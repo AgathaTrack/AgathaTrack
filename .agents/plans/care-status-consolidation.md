@@ -10,7 +10,7 @@ tags: [pet_care, care_item, status, plan]
 # care-status-consolidation
 
 > **Child A of** [`pet-care-item-model`](./pet-care-item-model.md)
-> **Specification:** [`docs/domains/pet_care/changes/care-item-model-delivery-plan.md`](../../docs/domains/pet_care/changes/care-item-model-delivery-plan.md) — read **§3** and **§6** before starting.
+> **Specification:** [`docs/domains/pet_care/changes/care-item-model-delivery-plan.md`](../../docs/domains/pet_care/changes/archive/care-item-model-delivery-plan-2026-09-13.md) — read **§3** and **§6** before starting.
 
 ## Metadata
 

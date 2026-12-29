@@ -19,8 +19,8 @@ last_updated: 2026-10-08
 
 | Prerequisite | Status (2026-09-21) |
 |--------------|------------------------|
-| [`care-family-taxonomy`](../../../.agents/plans/care-family-taxonomy.md) (Child C) — inference removed, tolerate null family | **Merged** (PR #1124) |
-| [`care-family-required`](../../../.agents/plans/care-family-required.md) (Child C2) — required on create | **Merged** (PR #1130) |
+| [`care-family-taxonomy`](../../../../.agents/plans/care-family-taxonomy.md) (Child C) — inference removed, tolerate null family | **Merged** (PR #1124) |
+| [`care-family-required`](../../../../.agents/plans/care-family-required.md) (Child C2) — required on create | **Merged** (PR #1130) |
 | Server `inferCareFamilyFromType` deleted | **Done** — no matches under `server/` |
 | E2E `inferCareFamilyFromType` retired | **Phase A exit criterion** — still live in `e2e/playwright/support/api.ts` |
 

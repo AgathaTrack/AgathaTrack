@@ -10,7 +10,7 @@ tags: [pet_care, pet_profile, ui, plan]
 # pet-profile-care-surface
 
 > **Child D of** [`pet-care-item-model`](./pet-care-item-model.md)
-> **Specification:** [`docs/domains/pet_care/changes/care-item-model-delivery-plan.md`](../../docs/domains/pet_care/changes/care-item-model-delivery-plan.md) — read **§8**, **§9**, **§10** before starting.
+> **Specification:** [`docs/domains/pet_care/changes/care-item-model-delivery-plan.md`](../../docs/domains/pet_care/changes/archive/care-item-model-delivery-plan-2026-09-13.md) — read **§8**, **§9**, **§10** before starting.
 > **Depends on:** Child A (one status derivation) **and** Child B (the four primitives). Do not start before both are merged.
 
 ## Metadata

@@ -9,7 +9,7 @@ plan: documentation-migration-514a
 # Phase 4 — Foster & pet operations
 
 **Parent:** [../../cross-domain/features/delivery-plans-index.md](../../cross-domain/features/delivery-plans-index.md) · [../../cross-domain/features/program-contract.md](../../cross-domain/features/program-contract.md)  
-**Brief:** [`briefs/shelter-dashboard-brief.md`](briefs/shelter-dashboard-brief.md) §Fosters
+**Brief:** [`briefs/shelter-dashboard-brief.md`](../../shelter/features/shelter-dashboard-brief.md) §Fosters
 
 ## Purpose
 

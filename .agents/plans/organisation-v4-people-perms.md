@@ -2,7 +2,7 @@
 
 **plan_id:** `organisation-v4-people-perms`  
 **Control issue:** #621  
-**Delivery spec:** [`organisation-people-permissions-v4-delivery-plan.md`](../../docs/experience-program/organisation-people-permissions-v4-delivery-plan.md)  
+**Delivery spec:** [`organisation-people-permissions-v4-delivery-plan.md`](../../docs/domains/shelter/changes/organisation-people-permissions-v4-delivery-plan.md)  
 **Integration branch:** `cursor/organisation-v4-people-perms-integration-63a7`
 
 ## Goal

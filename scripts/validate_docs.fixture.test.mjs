@@ -13,6 +13,7 @@ import {
   validateLink,
   validateRepoMarkdownLinks,
 } from './lib/validate_markdown_links.mjs';
+import { baseline, checkDestinationOnly } from './validate_links_baseline.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
@@ -142,4 +143,77 @@ test('findMarkdownFiles scans .agents/ and documents regulatory/ as an intention
   }
   const files = findMarkdownFiles(root).map((p) => path.relative(root, p)).sort();
   assert.deepEqual(files, ['.agents/plans/a.md', 'docs/c.md']);
+});
+
+// --- LINKS P2: destination-only audit and baseline characterisation -------------
+
+const J1 = 'docs/domains/fostering/changes/j1-foster-onboarding.md';
+const PHASE5 = 'docs/domains/shelter/changes/phase-5-organisation-customisations.md';
+const onLine = (n, text) => `${'\n'.repeat(n - 1)}${text}\n`;
+
+test('destination-only: accepts a registered destination correction on its registered line', () => {
+  const base = onLine(12, 'See [`g0-contract-pack.md`](g0-contract-pack.md).');
+  const head = onLine(12, 'See [`g0-contract-pack.md`](../features/g0-contract-pack.md).');
+  assert.deepEqual(checkDestinationOnly(base, head, J1), []);
+});
+
+test('destination-only: accepts a registered unlink that keeps the visible text', () => {
+  const base = onLine(12, 'Source: [`briefs/shelter-dashboard-brief.md`](briefs/shelter-dashboard-brief.md)');
+  const head = onLine(12, 'Source: `briefs/shelter-dashboard-brief.md`');
+  assert.deepEqual(checkDestinationOnly(base, head, PHASE5), []);
+});
+
+test('destination-only: rejects prose changed alongside a destination', () => {
+  const base = onLine(12, 'See [`g0-contract-pack.md`](g0-contract-pack.md).');
+  const head = onLine(12, 'Read [`g0-contract-pack.md`](../features/g0-contract-pack.md).');
+  assert.match(checkDestinationOnly(base, head, J1).join('\n'), /non-destination change/);
+});
+
+test('destination-only: rejects a destination that is not in the register', () => {
+  const base = onLine(12, 'See [`g0-contract-pack.md`](g0-contract-pack.md).');
+  const head = onLine(12, 'See [`g0-contract-pack.md`](../features/other.md).');
+  assert.match(checkDestinationOnly(base, head, J1).join('\n'), /unregistered destination/);
+});
+
+test('destination-only: rejects an unlink whose label is not registered for that file', () => {
+  const base = onLine(12, 'Source: [`other.md`](other.md)');
+  const head = onLine(12, 'Source: `other.md`');
+  assert.match(checkDestinationOnly(base, head, PHASE5).join('\n'), /non-destination change/);
+});
+
+test('destination-only: rejects a changed line count', () => {
+  const base = 'one\ntwo\n';
+  const head = 'one\n';
+  assert.match(checkDestinationOnly(base, head, J1).join('\n'), /line count changed/);
+});
+
+test('destination-only: accepts the approved frontmatter repair and rejects any other metadata edit', () => {
+  const base = '---\ntitle: J1\nstatus: active\n---\n# J1\n';
+  const approved = '---\ntitle: J1\nstatus: proposed\nfolds_into: docs/domains/fostering/features/journeys.md\nstatus_since: 2026-12-29\n---\n# J1\n';
+  assert.deepEqual(checkDestinationOnly(base, approved, J1), []);
+  const extraKey = approved.replace('title: J1', 'title: Changed');
+  assert.match(checkDestinationOnly(base, extraKey, J1).join('\n'), /frontmatter differs/);
+  const wrongFold = approved.replace('journeys.md', 'specs.md');
+  assert.match(checkDestinationOnly(base, wrongFold, J1).join('\n'), /frontmatter differs/);
+});
+
+test('baseline: counts code-only and mixed labels that the masked checker hides', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-baseline-'));
+  fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'docs', 'api.md'), '# API\n');
+  const page = path.join(root, 'docs', 'index.md');
+  fs.writeFileSync(page, [
+    '# Index',
+    '',
+    'Broken code label: [`missing.md`](missing.md).',
+    'Broken plain label: [missing plain](missing-plain.md).',
+    'Inline example only: `[x](missing.md)`.',
+    'Fallback only: [API](docs/api.md).',
+    '',
+  ].join('\n'));
+  const result = baseline(root);
+  assert.equal(result.codeLabelBroken.length, 1);
+  assert.equal(result.plainBroken.length, 1);
+  assert.equal(result.inlineCodeExamples, 1);
+  assert.deepEqual(result.fallbackOnly, ['docs/index.md:6 -> docs/api.md']);
 });

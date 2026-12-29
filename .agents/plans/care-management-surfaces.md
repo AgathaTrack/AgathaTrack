@@ -10,7 +10,7 @@ tags: [pet_care, care_item, ui, plan]
 # care-management-surfaces
 
 > **Child E of** [`pet-care-item-model`](./pet-care-item-model.md)
-> **Specification:** [`docs/domains/pet_care/changes/care-item-model-delivery-plan.md`](../../docs/domains/pet_care/changes/care-item-model-delivery-plan.md) — read **§1**, **§4.4**, **§5** before starting.
+> **Specification:** [`docs/domains/pet_care/changes/care-item-model-delivery-plan.md`](../../docs/domains/pet_care/changes/archive/care-item-model-delivery-plan-2026-09-13.md) — read **§1**, **§4.4**, **§5** before starting.
 > **Depends on:** Child B (primitives) and Child D (the profile section and its `View all care` link).
 
 ## Metadata
