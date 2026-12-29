@@ -3,7 +3,7 @@ title: Navigation decisions
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-15
+last_updated: 2026-12-29
 tags: [navigation, decisions]
 domain: navigation
 feature_id: navigation-decisions
@@ -117,6 +117,15 @@ Shared shell primitives and scaffolding without user-visible navigation change. 
 ### Phase 1 shell navigation (folded)
 
 Ship drawer (Pet Care / Shelter + Account), header (hamburger/back + bell, no Home), unified notification slide-over, `/account` route; retire `/pc/notifications`, `/o/notifications`, and per-mode Settings entry points per audit. Dashboard **content** unchanged in this phase.
+
+## L — Care naming and inbox onboarding (#3304, BA spec 2026-12)
+
+| ID | Decision | Status | Phase |
+|----|----------|--------|-------|
+| **NAV-L-1** | Pet Care schedule primary nav, Care root shell title, and dashboard preview use the visible label **Care** (not **Actions** / **All Actions**). Dashboard preview heading is **Care due today** with link **Open Care**. | locked | notif-care-nav 2026-12 |
+| **NAV-L-2** | Retire the “Reminders now live in Actions” inbox migration banner and its CTA; care reminders stay off the bell per notifications v2. | locked | notif-care-nav 2026-12 |
+
+**Amends:** D-shell-4 (**Actions** → **Care** for `/pc/events` user-visible naming); D-shell-10 out-of-scope note for Actions vs Events label debt is **closed** for Pet Care MVP surfaces touched by #3304.
 
 ---
 

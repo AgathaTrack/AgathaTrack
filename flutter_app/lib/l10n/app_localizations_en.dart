@@ -1431,7 +1431,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get careLoadError => 'We couldn\'t load care right now.';
 
   @override
-  String get careEyebrow => 'Care actions';
+  String get careEyebrow => 'Care due today';
+
+  @override
+  String get dashboardOpenCare => 'Open Care';
 
   @override
   String get petsEyebrow => 'PETS';
@@ -5418,7 +5421,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get faqNotificationsA1 =>
-      'Activity shows invites, access changes, and account security items. Care due and overdue work appears on the Care (Actions) tab and its badge—not in the notification bell. Agatha suggestions appear under For you when enabled.';
+      'Activity shows invites, access changes, and account security items. Care due and overdue work appears on the Care tab and its badge—not in the notification bell. Agatha suggestions appear under Suggestions when enabled.';
 
   @override
   String get notificationDeviceSecurityIntro =>
@@ -5433,7 +5436,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get faqNotificationsA2 =>
-      'Open the full Notifications screen (when your layout shows a notifications icon in the app bar, tap it) and use the settings icon in the top bar. You can also open Notification settings from the For you tab when suggestions are turned off.';
+      'Open the full Notifications screen (when your layout shows a notifications icon in the app bar, tap it) and use the overflow menu. You can also open Notification settings from the Suggestions tab when suggestions are turned off.';
 
   @override
   String get faqNotificationsQ3 =>
@@ -7097,13 +7100,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notificationInboxForYouEmpty => 'No suggestions right now.';
-
-  @override
-  String get notificationInboxV2Explainer =>
-      'Reminders now live in Actions. Your inbox is for people updates and Agatha\'s suggestions.';
-
-  @override
-  String get notificationInboxV2ExplainerActionsLink => 'Open Actions';
 
   @override
   String get notificationInboxForYouSuggestionsOff =>

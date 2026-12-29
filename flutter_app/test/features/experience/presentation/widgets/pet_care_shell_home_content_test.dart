@@ -114,7 +114,7 @@ void main() {
       find.byKey(const Key('pet_care_dashboard_pet_preview')),
       findsOneWidget,
     );
-    expect(find.text('Care actions'), findsOneWidget);
+    expect(find.text('Care due today'), findsOneWidget);
     expect(find.text('Away planning'), findsOneWidget);
     expect(find.text('CONTACTS'), findsNothing);
     expect(find.text('All absences'), findsOneWidget);
@@ -177,7 +177,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final careY = tester.getTopLeft(find.text('Care actions')).dy;
+    final careY = tester.getTopLeft(find.text('Care due today')).dy;
     final suggestionY = tester
         .getTopLeft(find.byKey(const Key('care_suggestion_card_rec-order')))
         .dy;
@@ -427,7 +427,7 @@ void main() {
     await tester.pumpWidget(buildDashboard());
     await tester.pumpAndSettle();
 
-    final careY = tester.getTopLeft(find.text('Care actions')).dy;
+    final careY = tester.getTopLeft(find.text('Care due today')).dy;
     final awayY = tester.getTopLeft(find.text('Away planning')).dy;
 
     expect(careY, lessThan(awayY));
@@ -451,10 +451,10 @@ void main() {
       findsOneWidget,
     );
 
-    final careLeft = tester.getTopLeft(find.text('Care actions')).dx;
+    final careLeft = tester.getTopLeft(find.text('Care due today')).dx;
     final awayLeft = tester.getTopLeft(find.text('Away planning')).dx;
     final awayY = tester.getTopLeft(find.text('Away planning')).dy;
-    final careY = tester.getTopLeft(find.text('Care actions')).dy;
+    final careY = tester.getTopLeft(find.text('Care due today')).dy;
 
     expect(awayY, greaterThan(careY));
     expect(awayLeft, closeTo(careLeft, 0.5));

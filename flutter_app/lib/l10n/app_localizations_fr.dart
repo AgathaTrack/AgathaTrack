@@ -1449,7 +1449,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get careLoadError => 'Impossible de charger les soins pour le moment.';
 
   @override
-  String get careEyebrow => 'Actions de soins';
+  String get careEyebrow => 'Soins à faire aujourd\'hui';
+
+  @override
+  String get dashboardOpenCare => 'Ouvrir Soins';
 
   @override
   String get petsEyebrow => 'ANIMAUX';
@@ -5507,7 +5510,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get faqNotificationsA1 =>
-      'Activité regroupe invitations, changements d\'accès et sécurité du compte. Les soins en retard ou à faire aujourd\'hui sont sur l\'onglet Soins (Actions) et son badge—not dans la cloche. Les suggestions Agatha sont sous Pour vous si activées.';
+      'Activité regroupe invitations, changements d\'accès et sécurité du compte. Les soins en retard ou à faire aujourd\'hui sont sur l\'onglet Soins et son badge—not dans la cloche. Les suggestions Agatha sont sous Suggestions si activées.';
 
   @override
   String get notificationDeviceSecurityIntro =>
@@ -5523,7 +5526,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get faqNotificationsA2 =>
-      'Ouvrez l\'écran Notifications complet (lorsque votre interface affiche une icône notifications dans la barre, appuyez dessus) et utilisez l\'icône paramètres en haut. Vous pouvez aussi ouvrir les paramètres de notification depuis l\'onglet Pour vous lorsque les suggestions sont désactivées.';
+      'Ouvrez l\'écran Notifications complet (lorsque votre interface affiche une icône notifications dans la barre, appuyez dessus) et utilisez le menu « Plus d\'options ». Vous pouvez aussi ouvrir les paramètres de notification depuis l\'onglet Suggestions lorsque les suggestions sont désactivées.';
 
   @override
   String get faqNotificationsQ3 =>
@@ -7213,13 +7216,6 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get notificationInboxForYouEmpty =>
       'Pas de suggestion pour l\'instant.';
-
-  @override
-  String get notificationInboxV2Explainer =>
-      'Les rappels sont dans Actions. Votre boîte de réception regroupe les nouvelles des personnes et les suggestions d\'Agatha.';
-
-  @override
-  String get notificationInboxV2ExplainerActionsLink => 'Ouvrir Actions';
 
   @override
   String get notificationInboxForYouSuggestionsOff =>
@@ -9835,8 +9831,8 @@ class AppLocalizationsFr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Actions : $count soins à faire ou en retard aujourd\'hui',
-      one: 'Actions : 1 soin à faire ou en retard aujourd\'hui',
+      other: 'Soins : $count soins à faire ou en retard aujourd\'hui',
+      one: 'Soins : 1 soin à faire ou en retard aujourd\'hui',
     );
     return '$_temp0';
   }
