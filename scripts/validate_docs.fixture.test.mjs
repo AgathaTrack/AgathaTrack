@@ -220,6 +220,11 @@ test('link checker (P3): complete link example inside inline code is still ignor
   assert.equal(validateRepoMarkdownLinks(root).length, 0);
 });
 
+test('link checker (P3): an unmatched backtick run cannot open a span that hides a real link', () => {
+  const root = repoWithPage('Stray ``ticks then `[x](missing.md) is a real link.\n');
+  assert.equal(validateRepoMarkdownLinks(root).length, 1);
+});
+
 test('link checker (P3): repo-root fallback and valid code-only labels still pass', () => {
   const root = repoWithPage('See [API](docs/api.md) and [`api.md`](api.md).\n');
   fs.writeFileSync(path.join(root, 'docs', 'api.md'), '# API\n');

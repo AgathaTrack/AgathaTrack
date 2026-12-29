@@ -87,12 +87,13 @@ export function stripInlineCode(line) {
 }
 
 /**
- * Boolean mask of characters inside CommonMark-style inline code spans: a backtick run closes at the
- * next run of exactly the same length.
+ * Boolean mask of characters inside CommonMark-style inline code spans. An opening backtick run must
+ * consume the whole run (not start inside another run), and it closes only at a run of exactly the same
+ * length. An unmatched run is literal text, so it cannot open a shorter span.
  */
 export function codeSpanMask(line) {
   const mask = new Array(line.length).fill(false);
-  const re = /(`+)([\s\S]*?[^`])\1(?!`)/g;
+  const re = /(?<!`)(`+)(?!`)([\s\S]*?[^`])\1(?!`)/g;
   let m;
   while ((m = re.exec(line)) !== null) {
     for (let i = m.index; i < m.index + m[0].length; i++) mask[i] = true;
