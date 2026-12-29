@@ -3,7 +3,7 @@ title: Observability and audit logging
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-08-21
+last_updated: 2026-12-29
 tags: [documentation]
 ---
 # Observability and audit logging
@@ -146,7 +146,7 @@ GitHub secrets used for Flutter builds do not configure the Node server automati
 ## Support investigation workflow
 
 1. **Last 14 days:** Query `audit_events` by `actor_user_id` or `resource_id` (hot tier).
-2. **Domain tables:** Join `health_history`, `family_event_history` for business context.
+2. **Domain tables:** Care doses — join `care_occurrences` to `care_items` on `care_occurrences.health_entry_id = care_items.id` (legacy column name; FK in `db/schema/canonical.sql`). Foster/placement history — `family_event_history` (separate from care occurrences; not `audit_events`).
 3. **Request correlation:** Match `request_id` in Pino logs.
 4. **UX issues (consented users):** PostHog person timeline + session replay.
 5. **After 14 days:** Search warm tier by `actor_pseudonym` + resource ID.
