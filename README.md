@@ -200,7 +200,8 @@ npm ci
 # users/schema → `node scripts/migrate.js up` only. Conflicting PG* vs URL →
 # stop and fix env before any script (no automated fail-closed yet; see #3323).
 APP_ENV=development ../e2e/scripts/bootstrap-db.sh  # non-prod, verified empty DB
-# Re-run bootstrap-db.sh on same DB later applies pending migrations only.
+# Later: only if DEPLOYMENT_DB.md classifies the DB as existing valid (bootstrap-db.sh
+# branches on public.users only — partial/unknown → stop, use migrate.js up manually).
 node bin/start.js               # note: `npm start` only exports the app; use bin/start.js
 ```
 

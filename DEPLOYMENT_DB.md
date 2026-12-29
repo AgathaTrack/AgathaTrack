@@ -21,7 +21,7 @@ Before bootstrap or migration, classify the target database. **`e2e/scripts/boot
 | State | How to recognise | Operator action |
 |-------|------------------|-----------------|
 | **Verified empty** | No application tables in `public` (e.g. `information_schema.tables` where `table_schema = 'public'` returns no app objects), and no partial `_migrations` ledger | Non-production only: `APP_ENV=development e2e/scripts/bootstrap-db.sh` after [connection targeting](#connection-targeting-pg-variables-vs-database_url) is aligned |
-| **Existing valid application DB** | `public.users` exists and schema matches expectations (`node scripts/migrate.js status` shows no unexpected partial state) | `cd server && node scripts/migrate.js up` or `status` only |
+| **Existing valid application DB** | `public.users` exists, no extra orphan objects suggesting a partial bootstrap, and `node scripts/migrate.js status` reports no unexpected pending state — **status is ledger-only** (it does not prove full schema parity; use `information_schema` when unsure) | `cd server && node scripts/migrate.js up` or `status` |
 | **Partially provisioned / inconsistent** | e.g. other `public` tables exist but `users` is missing; `_migrations` rows without matching schema; ledger/schema mismatch | **Stop and escalate** — do not run bootstrap or `migrate.js up` until an operator resolves state |
 | **Unknown** | You have not run the checks above | **Stop and escalate** |
 
@@ -59,7 +59,7 @@ Use this sequence on **disposable** databases only (`APP_ENV=development` or ano
 1. **Classify** the target using [database state classification](#database-state-classification). Do not bootstrap when state is **partial**, **unknown**, or **existing valid** (use `migrate.js` instead).
 2. **Align** PG\* and `DATABASE_URL` (and any `server/.env` defaults) to the **same** database before any write.
 3. **Invoke** `APP_ENV=development e2e/scripts/bootstrap-db.sh` only when state is **verified empty** and targets are aligned.
-4. On later runs against the same database, `bootstrap-db.sh` detects `public.users` and runs `node scripts/migrate.js up` only.
+4. On later runs, `bootstrap-db.sh` branches on **`public.users` only** (same limitation as [classification](#database-state-classification)). If `users` exists but state is still **partial** or **unknown**, **stop** — do not rerun bootstrap expecting safety.
 
 **Conflicting targets:** if PG\* and `DATABASE_URL` name different hosts, ports, users, or databases, **stop before step 3** and fix the environment. Do not rely on scripts to reject the mismatch (Contract **B** — [#3323](https://github.com/AgathaTrack/AgathaTrack/issues/3323)).
 
@@ -70,10 +70,10 @@ Contract **A** proves the **documented operator procedure** above. It does **not
 | Case | Setup | Action | Expected outcome |
 |------|--------|--------|------------------|
 | **PG-only** | `PGDATABASE=<disposable>`; unset `DATABASE_URL` | Inspect only (no bootstrap/migrate invoke) | No writes; `users` absent |
-| **URL-only** | `DATABASE_URL` → disposable; unset PG\* | `cd server && APP_ENV=ci node scripts/migrate.js status` | Status only; `users` absent on empty DB |
+| **URL-only** | `DATABASE_URL` → disposable; unset PG\* | `cd server && APP_ENV=ci node scripts/migrate.js status` | May create `_migrations` only; no app tables on verified-empty disposable |
 | **Matching** | Same host/port/user/DB in PG\* and `DATABASE_URL` | `APP_ENV=development e2e/scripts/bootstrap-db.sh` | `users` present; schema + ledger on disposable DB |
 | **Conflicting** | PG\* → disposable A; `DATABASE_URL` → disposable witness B | **Stop before invoke** — do not run bootstrap/migrate | **Zero writes** to witness B |
-| **Dotenv-only** | Unset shell PG\* / `DATABASE_URL`; rely on `server/.env` | `node scripts/migrate.js status` | Read-only status against dotenv target |
+| **Dotenv-only** | Unset shell PG\* / `DATABASE_URL`; rely on `server/.env` | `node scripts/migrate.js status` | Ledger inspection; may create `_migrations` — not a substitute for empty-DB classification |
 | **Empty** | Fresh disposable DB; aligned PG\* + URL | `APP_ENV=development e2e/scripts/bootstrap-db.sh` | Clean bootstrap succeeds |
 | **Populated** | Existing local app DB with `users` | `node scripts/migrate.js status` | Status against existing DB; witness unchanged |
 | **Refused** | Aligned disposable DB | `APP_ENV=production e2e/scripts/bootstrap-db.sh` | Script exits non-zero; no bootstrap |

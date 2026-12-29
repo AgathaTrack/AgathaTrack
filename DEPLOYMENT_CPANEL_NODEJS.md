@@ -42,7 +42,7 @@ Canonical database operations live in [**DEPLOYMENT_DB.md**](DEPLOYMENT_DB.md): 
 ```bash
 cd server
 # Set DATABASE_URL or PG* to the target database (see DEPLOYMENT_DB.md).
-node scripts/migrate.js status   # inspect before writes
+node scripts/migrate.js status   # ledger view; may CREATE _migrations if missing — classify DB state first (DEPLOYMENT_DB.md)
 node scripts/migrate.js up       # apply pending incrementals from db/migrations/
 ```
 
