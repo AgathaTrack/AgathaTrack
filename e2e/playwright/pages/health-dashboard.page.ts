@@ -34,7 +34,11 @@ export class HealthDashboardPage {
       .or(this.page.locator('[key="care_compact_add_care_fab"]'))
       .or(this.page.getByRole('checkbox', { name: /^All$|^Tous$/i }))
       .or(this.page.locator('[key="care_compact_list"]'))
-      .or(this.page.getByText(/^All Actions$|^Tous les soins$/i))
+      .or(
+        this.page.getByText(
+          /What's due from those routines|Ce qui est à faire selon ces routines/i,
+        ),
+      )
       .or(this.page.getByText(/Due and Overdue|À faire et en retard/i))
       .or(this.page.getByText(/No entries yet|Aucun événement/i));
   }

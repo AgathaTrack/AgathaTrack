@@ -270,7 +270,13 @@ test.describe('Guardian dashboard', () => {
     await page.goto(flutterGotoUrl('/pc/events'));
     await refreshFlutterAccessibility(page);
     await waitForFlutterRoutePattern(page, /^\/pc\/events(?:\?|$)/, 60_000);
-    await expect(page.getByText(/^All care$|^Tous les soins$/i).first()).toBeVisible();
+    await expect(
+      page
+        .getByText(
+          /What's due from those routines|Ce qui est à faire selon ces routines/i,
+        )
+        .first(),
+    ).toBeVisible();
     await expect(page.getByRole('tab')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Add an event/i })).toBeVisible();
     await expect(semanticsByName(page, /Due Med/i).first()).toBeVisible();
