@@ -101,12 +101,13 @@ Deprecated compat: `POST`/`PUT` may still accept `weight` / `weightEntryDate` (r
 **Transfer to organisation** — `POST /:id/transfer-to-org` body `{ organization_id, transfer_type?, notes? }`.
 Requires record owner; **404** when frozen domains off (`rejectFrozenShelterApi`). When enabled, org admin transfer semantics apply.
 
-**Timeline** — `GET|POST /:id/timeline/entries`, `PUT|DELETE /:id/timeline/entries/:entryId` (`server/routes/timeline`).
+**Timeline** — `GET /:id/timeline` (composite feed); `POST /:id/timeline/entries`,
+`PUT|DELETE /:id/timeline/entries/:entryId` (`server/routes/timeline`).
 
 **Vaccination records** — `GET|POST /:id/vaccination-records`.
 
 **Vet visits** — `GET|POST /:id/vet-visits`, `GET /:id/vet-visits/:visitId`,
-`POST …/complete`, `POST …/occurrence-links`.
+`POST …/complete`, `POST|DELETE …/occurrence-links/:occId`.
 
 **Care safeguards** — `GET /:id/care-safeguards`, `POST /:id/care-safeguards/:safeguardId/dismiss`.
 
@@ -581,9 +582,10 @@ No email, photo, or bio. Does not change `GET /api/pets/:id/access` (`userOwnsPe
 ### Pet family events (`/api/pets/:id/family-events`)
 
 Shelter-era placement rows in `family_events` (not stubs). **`GET`** and **`GET …/history`** require
-`PET_CAPABILITIES.VIEW`. **`POST`**, **`PUT`**, **`DELETE`**, and **`POST …/mark-complete`** call
-`rejectFrozenShelterApi` first → **404** when frozen domains are off. Mark-complete requires
-`PROFILE_EDIT` (not view-only). Bodies use calendar dates `YYYY-MM-DD`
+`PET_CAPABILITIES.VIEW`. **`POST`**, **`PUT`**, and **`DELETE`** call `rejectFrozenShelterApi` first →
+**404** when frozen domains are off. **`POST …/mark-complete`** does not use the frozen guard (auth +
+`userCanManagePetFamilyEvents` only). Mark-complete requires `PROFILE_EDIT` (not view-only). Bodies use
+calendar dates `YYYY-MM-DD`
 ([calendar-dates.md](calendar-dates.md)).
 
 | Method | Path | Notes |
@@ -595,19 +597,24 @@ Shelter-era placement rows in `family_events` (not stubs). **`GET`** and **`GET 
 | DELETE | `/family-events/:eventId` | Delete |
 | POST | `/family-events/:eventId/mark-complete` | Body `completed_on` (required) |
 
-### Support (`/api/support`, `/api/support/attachments`, `/api/support/staff`)
+### Support (`/api/support`, `/backend/api/support`, attachments, staff)
+
+Each router is mounted at **`/api/...`** and **`/backend/api/...`**.
 
 | Mount | Method | Path | Notes |
 |---|---|---|---|
-| `/api/support` | POST | `/tickets` | Authenticated or anonymous submit per `resolveSupportSubmitAuth`; multipart screenshots; OpenAPI: `docs/architecture/openapi/support-tickets.json` |
-| `/api/support/attachments` | GET | `/:id` | Download attachment by id |
-| `/api/support/staff` | GET | `/tickets`, `/tickets/:id` | Staff-only ticket read (support operators) |
+| `…/support` | POST | `/tickets` | Authenticated or anonymous submit per `resolveSupportSubmitAuth`; multipart screenshots; OpenAPI: `docs/architecture/openapi/support-tickets.json` |
+| `…/support/attachments` | GET | `/:id` | **Support staff only** (`userIsSupportStaff`); download by attachment UUID |
+| `…/support/staff` | GET | `/tickets`, `/tickets/:id` | Staff-only ticket read (support operators) |
 
 ### Uploads & health files
 
+Mounted at **`/api/...`** and **`/backend/api/...`**.
+
 | Mount | Notes |
 |---|---|
-| `/api/uploads`, `/api/health-files` | Private file upload/download routers (see `server/routes/uploads`, `healthFiles`) |
+| `…/uploads` | **Public** read-only `GET` for published upload paths (`sendPublicUpload`); no auth |
+| `…/health-files` | **Authenticated** `GET /:id` — private health file download after pet capability check (`server/routes/healthFiles.js`) |
 
 ### Archived pets (compat)
 
