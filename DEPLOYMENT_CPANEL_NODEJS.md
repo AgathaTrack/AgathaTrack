@@ -64,21 +64,21 @@ Use a **hybrid** model on cPanel: Passenger should receive secrets from the **ma
 
 #### Operator verification checklist — UAT (`~/uat.agathatrack.com/backend`)
 
-Complete on paper or in your runbook; **do not** paste secrets into tickets or PRs.
+**Read-only:** record observations only. Do not change configuration or permissions, restart applications, run `chmod`, or perform host investigation beyond what your role already authorizes. **Do not** paste secrets into tickets or PRs.
 
 1. **Configuration source:** List whether Passenger uses cPanel env only, `.env` only, or both; which keys live where (names only).
 2. **Process users:** Passenger/nodevenv user; user used for SSH/cron/migrate on this host.
 3. **File readers:** For each process that reads `backend/.env`, confirm working directory and load path.
 4. **Deploy writer:** Note whether GitHub Actions SSH deploy updates `.env` (E2E flags) and sets mode **600** after writes.
 5. **Owner, mode, parent path, ACLs:** Record effective owner and mode on `.env` (if present); note parent directory permissions without changing them in this exercise.
-6. **Startup:** Restart via cPanel; confirm `/backend/health` over HTTPS (§8) and redacted success only.
+6. **Startup evidence:** From existing cPanel error/debug logs or recent deploy output, verify the app has started successfully; note HTTPS `/backend/health` result per §8 (`{"status":"OK"}`) or the last known good check. For an intentional **Restart**, use §8 only when that operation is separately authorized — not as part of this checklist.
 7. **Jobs:** Confirm migrate/cron behavior matches whether `.env` is required for those entrypoints.
 
 Do **not** delete `.env` only because Passenger uses managed variables — non-Passenger jobs may still need it.
 
 #### Operator verification checklist — PROD (`~/agathatrack.com/backend`)
 
-Repeat the same seven steps **independently** for production. UAT outcomes do not substitute for prod verification.
+**Read-only** (same rules as UAT). Repeat the same seven steps **independently** for production. UAT outcomes do not substitute for prod verification.
 
 ### 3b. **Password reset email (SMTP)**
 
@@ -186,8 +186,13 @@ UAT behavior is implemented in `.github/workflows/deploy-uat.yml` with `scripts/
 | Missing `UAT_CPANEL_API_TOKEN` / SSH secrets | `configured=false`; SSH steps **skipped** with warnings; FTP may still upload files | Add secrets under **GitHub → Environments → UAT**; restart may require cPanel **Run NPM Install** + **Restart** |
 | Whitelist clear/add/verify steps | `continue-on-error: true` — connectivity prep may soft-fail | Read workflow warnings; fix API token / firewall whitelist before expecting SSH deploy |
 | **UAT backend deploy via SSH** succeeds | Hard step (no `continue-on-error`); runs `uat-ssh-backend-deploy.sh` | Confirm logs show deploy begin/end and invariant OK lines |
-| **UAT backend deploy via SSH** fails | Deploy job fails even if FTP succeeded | Fix SSH path; do not assume smoke/E2E will mask backend drift |
-| `UAT_SSH_ENABLED=true` but deploy proofs missing | **UAT post-deploy smoke** is **blocked** (`pre_smoke_ok` / `deploy_verification`) | Inspect SSH deploy logs for `UAT_SSH_DEPLOY_BEGIN` / `END` and proof lines |
+| **UAT backend deploy via SSH** fails | Deploy job **fails** (hard step) even if FTP succeeded — typical on **manual** `workflow_dispatch` when SSH proof is required | Fix SSH path before expecting smoke/E2E to pass; inspect `UAT_SSH_DEPLOY_BEGIN` / `END` logs |
+| Deploy proofs missing while SSH invariant enforced | Deploy may still complete with warnings on **push**-triggered runs, but **`pre_smoke_ok`** / **`deploy_verification`** outputs reflect missing proof | Treat missing proof as a deploy defect; do not assume FTP success means backend restart or invariants passed |
+
+**SSH deploy proofs vs smoke job (`deploy-uat.yml`):** The **Build and deploy to UAT** job uses `environment: UAT`, so it reads **`UAT_SSH_ENABLED` from the UAT environment**. The **UAT post-deploy smoke** job does **not** declare `environment: UAT`; its “Require UAT SSH deploy proofs before smoke” step runs only when workflow-level `vars.UAT_SSH_ENABLED == 'true'`. If the variable is set only on the UAT environment (not at repository scope), the deploy job may enforce SSH invariants while the smoke job’s proof gate **does not run** — operators must not equate “smoke started” with “SSH proofs were enforced upstream.” **RELEASE ownership:** reconcile smoke (and related aggregate gates) with the UAT environment variable model; this guide does not change workflows.
+
+| Smoke proof gate active (`vars.UAT_SSH_ENABLED` visible to smoke job) | `pre_smoke_ok` not `true` | Smoke job **fails** (hard) — common when manual deploy expected SSH proof and deploy did not emit it |
+| Smoke proof gate skipped (`vars.UAT_SSH_ENABLED` not `true` in smoke job context) | Deploy may have warned on push or failed on manual dispatch | Read **deploy** job summary and `deploy_verification` / `pre_smoke_ok` outputs; HTTP smoke alone does not prove SSH invariants |
 
 **Migrations over SSH (`UAT_AUTO_MIGRATE`):**
 
