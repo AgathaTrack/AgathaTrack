@@ -7204,7 +7204,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get notificationInboxTabActivity => 'Activité';
 
   @override
-  String get notificationInboxTabForYou => 'Pour vous';
+  String get notificationInboxTabForYou => 'Suggestions';
+
+  @override
+  String get notificationCloseDrawer => 'Fermer les notifications';
+
+  @override
+  String get notificationInboxOverflowTooltip => 'Options de notifications';
 
   @override
   String get notificationNeedsResponse => 'Réponse attendue';

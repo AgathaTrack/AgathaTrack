@@ -3,7 +3,7 @@ title: Notifications — Activity, account & Agatha Suggestions
 owner: Product
 audience: both
 status: accepted (rev 2.5.1)
-last_updated: 2026-12-01
+last_updated: 2026-12-29
 tags: [domain,notifications,spec,suggestions,sharing]
 domain: notifications
 feature_id: notifications
@@ -43,6 +43,7 @@ Decision IDs **D12–D16** are already taken (roles and permissions), so new dec
 | **N14** | `suggestion_expires_at` means "active suggestion TTL" on live rows and "quiet window ends at" on archived rows (`dismissed`, `not_relevant`, `expired`). Scheduler expiry overwrites the prior TTL on archive — intentional single column (no `suggestion_suppress_until`). Constant: `SUGGESTION_EXPIRY_QUIET_WINDOW_DAYS` (30) in `server/lib/suggestions/suggestionConstants.js`. |
 | **N18** | For `kind = suggestion`, **NFR-6 overrides FR-AC-3**: former carers do not retain visible or actionable suggestion inbox rows after access ends; shared care decisions from the inbox require current suggestion-recipient eligibility (owner, co-parent, household full access), not broad `HEALTH_EDIT`. Shipped in care-intelligence HF-1. |
 | **N15** | In active Pet Care, the inbox and bell hide Shelter/Fostering wire types (`NotificationPetCareInboxFilter`). Product announcements (`adminMessageReceived`) collapse to one dismissible banner; row chips use v2 kind labels (People, Update, Account security). |
+| **N19** | **IN-01 / IN-02 (2026-12-29).** Wide shell: the bell slide-over **is** the inbox (Activity + **Suggestions** tab label; internal tab id unchanged). Header: **Close** (`notification_panel_close`, Escape) + overflow menu (`notification_inbox_overflow_menu`) for mark-all-read (active tab) and notification settings — no separate “open full inbox” control in the drawer. Compact layout still uses the full-screen `/notifications` route. |
 
 Accepting this spec includes the documentation checklist in AC-MG-5.
 
@@ -918,9 +919,9 @@ User-facing flows for the global bell and inbox. v2 ships in PR1–PR8 (§12). U
 
 ### Open the inbox from the header bell
 
-On every authenticated screen, the header shows a persistent bell. On wide layouts it opens a full-height right slide-over; on compact layouts, a full screen with the same content. The inbox has two tabs: **Activity** (default) and **For you**.
+On every authenticated screen, the header shows a persistent bell. On wide layouts it opens a full-height right slide-over that **is** the inbox; on compact layouts, a full screen with the same content. The inbox has two tabs: **Activity** (default) and **Suggestions** (N19).
 
-The panel header exposes **Open full inbox** and **Notification settings** as 48 dp controls (tooltips and semantics identifiers `notification_panel_open_inbox` / `notification_panel_settings`). Each closes the drawer and pushes `/notifications` or `/notifications/settings` respectively (D-4.1). Journey coverage: `trust_surfaces.feature` — *Bell panel opens notification settings from the shell*, *Bell panel opens the full inbox from the shell*.
+The wide drawer header exposes **Close** (`notification_panel_close`, also **Escape**) and an overflow menu (`notification_inbox_overflow_menu`) for **Mark all as read** (active tab) and **Notification settings** (closes the drawer then pushes `/notifications/settings`). Compact `/notifications` uses the same overflow in the app bar (N19). Journey coverage: `trust_surfaces.feature` — *Bell panel opens notification settings from the shell*, *Bell drawer shows Activity and Suggestions inbox tabs*.
 
 The bell shows a **number** for items that need you: invites to answer, urgent items, and an unanswered new-sign-in alert. It shows a **dot** when there is only something new to read. Care reminders never touch the bell.
 
@@ -1032,6 +1033,7 @@ Source: §0 above.
 | **N16** | **Mark all read** (panel + full inbox): success shows `notificationsMarkedRead`; repository failure shows `notificationsMarkReadFailed` (no false success). Shared `performMarkAllRead` helper. | locked | truthful-release-debt P1 |
 | **N17** | Care reminder and care-linked inbox taps deep-link to the **occurrence screen** when an occurrence id is resolved (`health_occurrence_id` on the wire — from `suggestion_payload.health_occurrence_id` or earliest pending occurrence for the entry) with `source=notification`; otherwise care item detail. Refs #1540 / DEBT-D-NOTIF. Dedicated DB column deferred (forbidden-path migration). | locked | notification-occurrence-deeplink |
 | **N18** | For `kind = suggestion`, NFR-6 overrides FR-AC-3: inaccessible users cannot list, count, or mutate suggestion rows; inbox feedback that changes `care_recommendations` requires suggestion-recipient eligibility. | locked | care-intelligence-v2 HF-1 |
+| **N19** | Bell drawer chrome per BA IN-01/IN-02: Close + overflow (mark all read, settings); second tab labelled **Suggestions** (not “For you”). | locked | notif-care-nav P2 |
 
 ## 19. Programme & rollout index
 

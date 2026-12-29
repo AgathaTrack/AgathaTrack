@@ -2760,7 +2760,9 @@
     "placeholders": { "count": { "type": "int" } }
   },
   "notificationInboxTabActivity": "Activity",
-  "notificationInboxTabForYou": "For you",
+  "notificationInboxTabForYou": "Suggestions",
+  "notificationCloseDrawer": "Close notifications",
+  "notificationInboxOverflowTooltip": "Notification options",
   "notificationNeedsResponse": "Needs your response",
   "notificationInboxActivityEmpty": "Nothing new. When someone shares a pet or joins your household, you'll see it here.",
   "notificationInboxForYouEmpty": "No suggestions right now.",
