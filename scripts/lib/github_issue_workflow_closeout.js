@@ -243,18 +243,15 @@ async function finishWorkCore({
         pipelineAgentId: caller.pipelineAgentId,
         issueNumber,
         pull: prForGuard,
-        mergedAt: prForGuard?.merged_at,
         authoritativeMode: auth.authoritativeMode,
         authoritativeModeReadable: auth.authoritativeModeReadable,
         scopeLabel: auth.scopeLabel,
         scopeReadable: auth.scopeReadable,
         env: process.env,
-        ownerAssignee: workflowConfig.limits?.ownerAssignee,
       });
       if (!closeDecision.allowed) {
         return refusal('finish-work-refused', `finish-work refused: ${closeDecision.reason}`, {
           row: closeDecision.row,
-          mergeClass: closeDecision.mergeClass,
         });
       }
     }

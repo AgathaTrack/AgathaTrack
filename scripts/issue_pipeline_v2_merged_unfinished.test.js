@@ -283,7 +283,7 @@ test('decideCloseout: a handed-off run\'s leftover busy waits closeoutHours, a l
     umbrellaWait: (row) => ({ type: 'none', row }),
   };
   const closeout = (over) => ({
-    authorized: true, rows: 1, results: [], rowText: ['Ship on main'], mergeSha: 'a'.repeat(40), pr: 1, hash: 'h',
+    rows: 1, results: [], rowText: ['Ship on main'], mergeSha: 'a'.repeat(40), pr: 1, hash: 'h',
     body: DOD_BODY, workerExited: false, workerHandedOff: false, verificationAttempts: 0, repairAttempts: 0, ...over,
   });
   const at = (quietMs, over) => decideCloseout({

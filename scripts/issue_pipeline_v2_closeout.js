@@ -5,7 +5,6 @@ const { buildLaunchPending, buildLaunchRecord, listLaunchRecords } = require('./
 const { parseVerdict } = require('./issue_pipeline_v2_verdict');
 const { commitOf, randomNonceHex } = require('./issue_pipeline_v2_secrets');
 const { deriveHoldFacts } = require('./issue_pipeline_v2_holds');
-const { classifyMergeCloseoutEligibility } = require('./lib/pipeline_delivery_closeout_evidence');
 const { buildDeliveredComment, DELIVERED_MARKER } = require('./lib/github_issue_workflow_markers');
 const { SHA, deliveryChecklist, parseAttestation, evidenceBody } = require('./lib/delivery_dod');
 const { createGitHubClient } = require('./lib/execute_plan_github');
@@ -58,24 +57,14 @@ async function verifyReference(reference, { request, api, url, merges, merge }) 
 }
 
 async function loadCloseout({ facts, entry, owner, repo, token, comments, config, now, io }) {
-  if (!facts.delivery.mergedIntoMain || facts.delivery.openLinkedPrs) return null;
+  // Hand-driven issues (no engine delivery run) close with `finish-work`; the engine launches nothing for them.
+  if (!facts.delivery.engineLaunched || !facts.delivery.mergedIntoMain || facts.delivery.openLinkedPrs) return null;
   const merges = facts.linkedPrs.filter((pr) => pr.merged && pr.base === 'main')
     .sort((a, b) => Date.parse(a.mergedAt) - Date.parse(b.mergedAt) || a.number - b.number);
   const merge = merges.at(-1);
   if (!merge || !SHA.test(merge.mergeSha)) return null;
   const { rows, hash } = deliveryChecklist(entry.issue.body);
   const engineLogins = config.engine.logins;
-  const authorized = classifyMergeCloseoutEligibility({
-    comments, engineLogins, mergedAt: merge.mergedAt, issueNumber: entry.number, pullNumber: merge.number,
-    mergeSha: merge.mergeSha, engineDeliveryPr: merge.autoBabysit, pull: merge, config,
-    labels: (entry.issue.labels || []).map((label) => label.name || label),
-    ownerAssignee: config.limits.ownerAssignee,
-  }) === 'confirmed-eligible';
-  if (!authorized) {
-    return facts.delivery.engineLaunched
-      ? { authorized, pr: merge.number, mergeSha: merge.mergeSha }
-      : null;
-  }
   const launches = listLaunchRecords({ comments, engineLogins });
   const exits = verifiedExits({ comments, config, launches });
   const retrySince = deriveHoldFacts(comments, engineLogins).releasedAt ?? 0;
@@ -119,7 +108,7 @@ async function loadCloseout({ facts, entry, owner, repo, token, comments, config
     }
   }
   return {
-    authorized, mergeSha: merge.mergeSha, pr: merge.number, hash, rows: rows.length, results, workerExited, workerHandedOff,
+    mergeSha: merge.mergeSha, pr: merge.number, hash, rows: rows.length, results, workerExited, workerHandedOff,
     body: evidenceBody(entry.issue.body, results), rowText: rows.map(({ text }) => text),
     delivered: comments.some((comment) => engineLogins.includes(comment.user?.login)
       && Number(DELIVERED_MARKER.exec(comment.body || '')?.[1]) === merge.number),

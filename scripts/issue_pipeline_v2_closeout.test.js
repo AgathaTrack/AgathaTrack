@@ -38,8 +38,8 @@ function note(body, login, min, edited = false) {
   };
 }
 
-function scenario({ body = original, comments = [], prs = [pull], at = 5, authorized = true, read } = {}) {
-  const prior = authorized ? [note(launch('a0'), engine, 0)] : [note(launch('b0'), engine, 2)];
+function scenario({ body = original, comments = [], prs = [pull], at = 5, launched = true, read } = {}) {
+  const prior = launched ? [note(launch('a0'), engine, 0)] : [];
   const all = [...prior, ...comments];
   const issue = { number, body, labels: ['busy', 'ship-issue'] };
   const now = baseTime + at * minute;
@@ -137,15 +137,22 @@ test('edited, stale, coauthored and unverifiable evidence never finishes deliver
   assert.equal(bad.closeout.results[1].status, 'inconclusive');
   const changed = await scenario({ body: original.replace('Tests pass', 'Integration tests pass'), comments: [note(done('a0', evidence()), bot, 2)] });
   assert.equal(decide(changed, config).row, 'progress.closeout');
-  assert.equal(decide(await scenario({ authorized: false }), config).reason, 'progress.closeout-wait');
   assert.equal(decide(await scenario(), config).reason, 'progress.closeout-wait');
 });
 
-test('unauthorized closeout facts include merged PR number for alerts', async () => {
-  const loaded = await scenario({ authorized: false, at: 10 });
-  assert.equal(loaded.closeout.authorized, false);
-  assert.equal(loaded.closeout.pr, pull.number);
-  assert.equal(loaded.closeout.mergeSha, sha);
+test('a merge after the only launch closes out with no approval; hand-driven issues stay with finish-work (D-014)', async () => {
+  const late = await scenario({ launched: false, comments: [note(launch('b0'), engine, 2)], at: 3000 });
+  assert.equal(decide(late, config).row, 'progress.closeout');
+  const hand = await scenario({ launched: false });
+  assert.equal(hand.closeout, null);
+});
+
+test('a hold left by the removed close-out approval gate is released (D-014)', async () => {
+  const facts = await scenario({ at: 200 });
+  const held = { ...facts, blocked: 'stalled', holds: { hold: { row: 'progress.closeout-unauthorized' } } };
+  const action = decide(held, config);
+  assert.equal(action.type, 'release-hold');
+  assert.equal(action.by, 'engine');
 });
 
 test('verification retries are bounded, and incomplete or empty DoD routes to an explicit hold', async () => {
