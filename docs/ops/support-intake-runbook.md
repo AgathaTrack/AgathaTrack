@@ -43,7 +43,7 @@ They **cannot delete issues** (redaction replaces content; an org admin deletes 
 
 Do not use `NODE_ENV` as the production/uat signal — use `APP_ENV` for the Environment field. Any other value leaves Environment empty.
 
-If the create response or the readback does not show the requested issue type or a requested field, the worker does not mark the row sent (SUPPORT-TICKETING-R-023). See Failure states below.
+If the create response does not confirm the requested classification, the worker reads the issue back. If the classification still cannot be confirmed, the worker records the issue number on the ticket and fails the row without an automatic retry (SUPPORT-TICKETING-R-023). See Failure states below.
 
 Local dev / tests: leave `SUPPORT_GITHUB_REPO` empty so GitHub outbox rows stay `disabled`.
 
@@ -82,13 +82,13 @@ The only label the worker adds is `redacted`, on erasure. Do not create `categor
 
 ### Failure states (code behaviour)
 
-Each form submit's create row ends in one of these states. Recovery is automatic only where the table says so.
+The following table describes failure and gating states for create-issue rows and their recovery behaviour. Successful (`sent`) rows are not listed. Recovery is automatic only where the table says so.
 
 | Row state | When it happens | What the worker does | Recovery |
 | --- | --- | --- | --- |
 | `disabled` | `SUPPORT_GITHUB_REPO` is unset (local dev and tests) | No GitHub call. Pending, failed and blocked create rows are set to `disabled`. | Not automatic. The worker does not return `disabled` rows to `pending`, even after the variable is set. Recovering them needs an operator decision that this runbook does not define. |
-| `blocked` (repo) | Repo metadata cannot be read, or the repo is not private | No GitHub call. The reason is stored as `last_error`. | Automatic. A later check that sees a private repo returns `blocked` rows to `pending`. |
-| `blocked` (catalog) | Org issue types or issue fields cannot be read, or a required type, field or option is missing | No GitHub call. The reason is stored as `last_error`. | Automatic. A later successful catalog read returns rows blocked for an `issue …` reason to `pending`. |
+| `blocked` (repo) | Repo metadata cannot be read, or the repo is not private | No issue creation request is sent. The reason is stored as `last_error`. | Automatic. A later check that sees a private repo returns `blocked` rows to `pending`. |
+| `blocked` (catalog) | Org issue types or issue fields cannot be read, or a required type, field or option is missing | No issue creation request is sent. The reason is stored as `last_error`. | Automatic. A later successful catalog read returns rows blocked for an `issue …` reason to `pending`. |
 | `failed` (retryable) | Create returns 5xx, 429 or a network error | Row is retried with backoff up to the attempt limit. | Automatic until the limit. |
 | `failed` (terminal, no issue) | Create returns another 4xx, such as 401, 403 or 422 | Row fails with no retry. No issue number is stored. | Operator reviews `last_error`. No automatic retry. |
 | `failed` (classification missing) | Create succeeded, but readback still lacks the requested type or a requested field | The issue number is stored on the ticket. Row fails with `github issue missing classification` and no retry. | Manual. Correct the type or fields on the GitHub issue by hand. SUPPORT-TICKETING-R-013 lets staff correct the issue type and Support Category afterwards. Do not re-submit the form or requeue the row: the ticket already holds the issue number, so the worker refuses a second create (`github issue already recorded`). |
@@ -98,7 +98,7 @@ Each form submit's create row ends in one of these states. Recovery is automatic
 No UAT or production evidence is recorded for the items below. Do not mark them done from the mocked tests above.
 
 - The rotated `agathatrack-support-uat` token can set issue types and issue fields. The canonical doc lists this as open: [support-ticketing.md § Still open](/docs/domains/customer_support/features/support-ticketing.md#still-open).
-- A live form submit in UAT creates an issue with the expected type, Support Category, Environment, Source and Website or App, and with no `category:*`, `env:*` or `source:*` label.
+- A synthetic form submit in UAT creates an issue with the expected type, Support Category, Environment, Source and Website or App, and with no `category:*`, `env:*` or `source:*` label.
 - The Environment value on a real issue matches `APP_ENV` in that environment.
 
 Record evidence in the checklist below as a date, a test issue number and an operator. Never record a token value.
@@ -179,7 +179,7 @@ Run after the Phase 3 migration on each environment. Staff read tickets at `/sta
 - [ ] ATSupport columns and workflows (item added → New; item closed → Done)
 - [ ] Engineering issue text field and saved views above
 - [ ] Tokens `agathatrack-support-uat` / `agathatrack-support-prod` in GitHub environments (**values** in secrets UI only) with org issue types + issue fields permissions per table above. UAT proof for the rotated token is not recorded (see Environment evidence).
-- [ ] Smoke (UAT, see Environment evidence): form submit creates an issue with the expected type and fields, and no `category:*` labels
+- [ ] Synthetic UAT smoke, pending (see Environment evidence): a synthetic form submit creates an issue with the expected type and fields, and no `category:*` labels
 - [ ] `pawpet-bot` collaborator on AgathaTrackPrivate
 - [ ] Watching AgathaTrackPrivate issues
 - [ ] Mailboxes: `support@`, `legal@`, `partnerships@` (plus existing `contact@`)
