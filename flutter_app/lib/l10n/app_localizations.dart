@@ -12358,8 +12358,20 @@ abstract class AppLocalizations {
   /// No description provided for @notificationInboxTabForYou.
   ///
   /// In en, this message translates to:
-  /// **'For you'**
+  /// **'Suggestions'**
   String get notificationInboxTabForYou;
+
+  /// No description provided for @notificationCloseDrawer.
+  ///
+  /// In en, this message translates to:
+  /// **'Close notifications'**
+  String get notificationCloseDrawer;
+
+  /// No description provided for @notificationInboxOverflowTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification options'**
+  String get notificationInboxOverflowTooltip;
 
   /// No description provided for @notificationNeedsResponse.
   ///

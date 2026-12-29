@@ -9,7 +9,7 @@ import {
 import { NotificationsPage } from './notifications.page';
 
 /**
- * Bell slide-over panel header destinations (D-4.1).
+ * Bell slide-over panel header destinations (IN-01, IN-02).
  * Maps to: flutter_app/test/bdd/features/trust_surfaces.feature
  */
 export class NotificationPanelPage {
@@ -25,77 +25,77 @@ export class NotificationPanelPage {
     await expect(this.panelHeaderControls()).toBeVisible({ timeout: 20_000 });
   }
 
-  /** Inbox + settings icon controls in the slide-over header (stable bundle). */
+  /** Close control + overflow menu in the slide-over header (stable bundle). */
   private panelHeaderControls() {
     return this.page
-      .getByRole('button', { name: /Open full inbox|Ouvrir la boîte de réception/i })
+      .locator('[flt-semantics-identifier="notification_panel_close"]')
+      .or(this.page.locator('[flt-semantics-identifier="notification_inbox_overflow_menu"]'))
+      .or(
+        this.page.getByRole('button', {
+          name: /Close notifications|Fermer les notifications/i,
+        }),
+      )
+      .or(
+        this.page.getByRole('button', {
+          name: /Notification options|Options de notifications/i,
+        }),
+      )
+      .first();
+  }
+
+  private overflowMenuButton() {
+    return this.page
+      .locator('[flt-semantics-identifier="notification_inbox_overflow_menu"]')
+      .or(
+        this.page.getByRole('button', {
+          name: /Notification options|Options de notifications/i,
+        }),
+      )
+      .first();
+  }
+
+  private async openOverflowMenu(): Promise<void> {
+    const menu = this.overflowMenuButton();
+    await expect(async () => {
+      if (!(await menu.isVisible().catch(() => false))) {
+        await this.notifications.openPanelViaBell();
+      }
+      await menu.scrollIntoViewIfNeeded();
+      await menu.click({ timeout: 5_000 });
+      await this.page.waitForTimeout(400);
+      await refreshFlutterAccessibility(this.page);
+    }).toPass({ timeout: 45_000 });
+  }
+
+  /** Wide shell: the drawer is the inbox (Activity + Suggestions). */
+  async expectDrawerInboxLoaded(): Promise<void> {
+    await expect(
+      this.page.getByRole('button', { name: /Activity|Activité/i }).first(),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(
+      this.page.getByRole('button', { name: /Suggestions/i }).first(),
+    ).toBeVisible({ timeout: 20_000 });
+  }
+
+  async openSettingsFromPanel(): Promise<void> {
+    await this.openOverflowMenu();
+    const settings = this.page
+      .getByRole('menuitem', {
+        name: /Notification settings|Paramètres de notification/i,
+      })
       .or(
         this.page.getByRole('button', {
           name: /Notification settings|Paramètres de notification/i,
         }),
       )
       .first();
-  }
-
-  private openInboxButton() {
-    return this.page
-      .getByTitle(/Open full inbox|Ouvrir la boîte de réception/i)
-      .or(this.page.locator('[flt-semantics-identifier="notification_panel_open_inbox"]'))
-      .or(this.page.getByRole('button', { name: /Open full inbox|Ouvrir la boîte de réception/i }))
-      .first();
-  }
-
-  private settingsButton() {
-    return this.page
-      .getByTitle(/Notification settings|Paramètres de notification/i)
-      .or(this.page.locator('[flt-semantics-identifier="notification_panel_settings"]'))
-      .or(this.page.getByRole('button', { name: /Notification settings|Paramètres de notification/i }))
-      .first();
-  }
-
-  async openFullInboxFromPanel(): Promise<void> {
-    const control = this.panelHeaderButton(
-      /Open full inbox|Ouvrir la boîte de réception/i,
-      'notification_panel_open_inbox',
+    await settings.click({ timeout: 10_000 });
+    await this.page.waitForTimeout(800);
+    await refreshFlutterAccessibility(this.page);
+    await expectAppBarTitle(
+      this.page,
+      /Notification Settings|Paramètres de notification/i,
     );
-    await expect(async () => {
-      if (!(await control.isVisible().catch(() => false))) {
-        await this.notifications.openPanelViaBell();
-      }
-      await control.scrollIntoViewIfNeeded();
-      await control.click({ timeout: 5_000 });
-      await this.page.waitForTimeout(800);
-      await refreshFlutterAccessibility(this.page);
-      await this.expectFullInboxScreen();
-    }).toPass({ timeout: 45_000 });
-  }
-
-  private panelHeaderButton(name: RegExp, identifier: string) {
-    return this.page
-      .getByLabel(name)
-      .or(this.page.getByRole('button', { name }))
-      .or(this.page.locator(`[flt-semantics-identifier="${identifier}"]`))
-      .first();
-  }
-
-  async openSettingsFromPanel(): Promise<void> {
-    const control = this.panelHeaderButton(
-      /Notification settings|Paramètres de notification/i,
-      'notification_panel_settings',
-    );
-    await expect(async () => {
-      if (!(await control.isVisible().catch(() => false))) {
-        await this.notifications.openPanelViaBell();
-      }
-      await control.scrollIntoViewIfNeeded();
-      await control.click({ timeout: 5_000 });
-      await this.page.waitForTimeout(800);
-      await refreshFlutterAccessibility(this.page);
-      await expectAppBarTitle(
-        this.page,
-        /Notification Settings|Paramètres de notification/i,
-      );
-    }).toPass({ timeout: 45_000 });
   }
 
   async expectFullInboxScreen(): Promise<void> {
@@ -104,7 +104,7 @@ export class NotificationPanelPage {
       this.page.getByRole('button', { name: /Activity|Activité/i }).first(),
     ).toBeVisible({ timeout: 20_000 });
     await expect(
-      this.page.getByRole('button', { name: /For you|Pour vous/i }).first(),
+      this.page.getByRole('button', { name: /Suggestions/i }).first(),
     ).toBeVisible({ timeout: 20_000 });
   }
 

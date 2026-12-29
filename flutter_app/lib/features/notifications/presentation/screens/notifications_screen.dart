@@ -16,6 +16,7 @@ import '../providers/notification_providers.dart';
 import '../utils/mark_all_read_action.dart';
 import '../utils/mark_all_read_eligibility.dart';
 import '../widgets/notification_inbox_list.dart';
+import '../widgets/notification_inbox_overflow_menu.dart';
 import '../widgets/notification_inbox_tab_bar.dart';
 import 'package:pet_profile_app/features/pet_profile/pet_profile.dart';
 
@@ -84,16 +85,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           onPressed: () => context.go(widget.backPath),
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.settings_outlined),
-            tooltip: l.notificationSettingsTooltip,
-            onPressed: () => context.push('/notifications/settings'),
-          ),
-          TextButton.icon(
-            key: const Key('mark_all_read_button'),
-            icon: const Icon(Icons.done_all, size: 18),
-            label: Text(l.markAllRead),
-            onPressed: markAllEligible
+          NotificationInboxOverflowMenu(
+            key: const Key('notification_inbox_overflow_menu'),
+            onOpenSettings: () => context.push('/notifications/settings'),
+            onMarkAllRead: markAllEligible
                 ? () => performMarkAllRead(context, ref, scope: selectedTab)
                 : null,
           ),

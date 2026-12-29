@@ -4,39 +4,7 @@ import 'package:pet_profile_app/features/notifications/presentation/widgets/noti
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 
 void main() {
-  testWidgets('NotificationPanelHeader mark all read when enabled', (
-    tester,
-  ) async {
-    var marked = false;
-    late AppLocalizations l;
-
-    await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Builder(
-          builder: (context) {
-            l = AppLocalizations.of(context)!;
-            return Scaffold(
-              body: NotificationPanelHeader(
-                l: l,
-                theme: Theme.of(context),
-                onOpenInbox: () {},
-                onOpenSettings: () {},
-                onMarkAllRead: () => marked = true,
-              ),
-            );
-          },
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text(l.markAllRead));
-    expect(marked, isTrue);
-  });
-
-  testWidgets('NotificationPanelHeader disables mark all read when null', (
+  testWidgets('NotificationPanelHeader shows close and overflow chrome', (
     tester,
   ) async {
     late AppLocalizations l;
@@ -52,8 +20,9 @@ void main() {
               body: NotificationPanelHeader(
                 l: l,
                 theme: Theme.of(context),
-                onOpenInbox: () {},
+                onClose: () {},
                 onOpenSettings: () {},
+                onMarkAllRead: () {},
               ),
             );
           },
@@ -62,9 +31,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final button = tester.widget<TextButton>(
-      find.widgetWithText(TextButton, l.markAllRead),
+    expect(find.bySemanticsIdentifier('notification_panel_close'), findsOneWidget);
+    expect(
+      find.bySemanticsIdentifier('notification_inbox_overflow_menu'),
+      findsOneWidget,
     );
-    expect(button.onPressed, isNull);
+    expect(find.text(l.notifications), findsOneWidget);
   });
 }

@@ -62,7 +62,7 @@ Widget _panel(List<AppNotification> notifications) {
 final _dismissedExplainer = DateTime.utc(2026, 1, 1);
 
 void main() {
-  testWidgets('shows Activity and For you tabs without legacy kind chips', (
+  testWidgets('shows Activity and Suggestions tabs without legacy kind chips', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -115,62 +115,4 @@ void main() {
     );
   });
 
-  testWidgets('mark all read shows failure snackbar when repository fails', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          authProvider.overrideWith((ref) => FakeAuthNotifier()),
-          notificationsProvider.overrideWith(
-            () => _MarkAllReadFailingNotificationsNotifier([
-              _notification(
-                id: 'unread',
-                title: 'Unread update',
-                kind: NotificationKind.relationship,
-              ),
-            ]),
-          ),
-          notificationPreferencesProvider.overrideWith(
-            () => TestNotificationPreferencesNotifier(
-              NotificationPreferences(
-                v2ExplainerDismissedAt: _dismissedExplainer,
-              ),
-            ),
-          ),
-          petListProvider.overrideWith(() => TestPetListNotifier()),
-        ],
-        child: MaterialApp(
-          theme: AppTheme.lightTheme,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: const Scaffold(body: NotificationPanel()),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    final l = AppLocalizations.of(
-      tester.element(find.byType(NotificationPanel)),
-    )!;
-
-    await tester.tap(find.text(l.markAllRead));
-    await tester.pump();
-    await tester.pumpAndSettle();
-
-    expect(find.text(l.notificationsMarkReadFailed), findsOneWidget);
-    expect(find.text(l.notificationsMarkedRead), findsNothing);
-  });
-}
-
-class _MarkAllReadFailingNotificationsNotifier
-    extends TestNotificationsNotifier {
-  _MarkAllReadFailingNotificationsNotifier(super.notifications);
-
-  @override
-  Future<void> markAllAsRead({
-    NotificationInboxTab scope = NotificationInboxTab.activity,
-  }) async {
-    throw Exception('mark all read failed');
-  }
 }

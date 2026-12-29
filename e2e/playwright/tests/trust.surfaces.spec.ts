@@ -1,7 +1,7 @@
 /**
  * @bdd trust_surfaces.feature
  * Scenario: Bell panel opens notification settings from the shell
- * Scenario: Bell panel opens the full inbox from the shell
+ * Scenario: Bell drawer shows Activity and Suggestions inbox tabs
  * Scenario: Reject optional on the consent banner dismisses and persists the choice
  */
 import { test, expect, loginAs } from '../fixtures/auth.fixture';
@@ -35,15 +35,14 @@ test.describe('Trust surfaces', () => {
     await panel.expectNotificationSettingsScreen();
   });
 
-  test('bell panel opens the full inbox from the shell', async ({ page }) => {
+  test('bell drawer shows Activity and Suggestions inbox tabs', async ({ page }) => {
     await loginAs(page, sharedUser);
     const petList = new PetListPage(page);
     await petList.expectLoaded();
 
     const panel = new NotificationPanelPage(page);
     await panel.openFromBell();
-    await panel.openFullInboxFromPanel();
-    await panel.expectFullInboxScreen();
+    await panel.expectDrawerInboxLoaded();
   });
 
   test('reject optional on the consent banner dismisses and persists the choice', async ({

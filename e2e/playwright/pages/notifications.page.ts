@@ -22,7 +22,7 @@ import {
 export class NotificationsPage {
   constructor(private readonly page: Page) {}
 
-  /** Empty-state copy — v2 Activity/For you tabs; legacy full-screen used "No notifications". */
+  /** Empty-state copy — v2 Activity/Suggestions tabs; legacy full-screen used "No notifications". */
   private emptyStateLocator() {
     return this.page
       .getByText(
@@ -93,12 +93,12 @@ export class NotificationsPage {
           /Reminders now live in Actions|Les rappels sont dans Actions|Nothing new\.|Rien de nouveau/i,
         ),
       )
-      .or(this.page.getByRole('button', { name: /Activity|Activité|For you|Pour vous/i }));
+      .or(this.page.getByRole('button', { name: /Activity|Activité|Suggestions/i }));
   }
 
   private inboxTabButton(tab: 'activity' | 'forYou') {
     const pattern =
-      tab === 'activity' ? /Activity|Activité/i : /For you|Pour vous/i;
+      tab === 'activity' ? /Activity|Activité/i : /Suggestions/i;
     return this.page.getByRole('button', { name: pattern }).first();
   }
 

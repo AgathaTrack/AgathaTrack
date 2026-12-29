@@ -15,10 +15,9 @@ Feature: Trust surfaces bell panel and consent
     Then the notification settings screen should be shown
 
   @P0
-  Scenario: Bell panel opens the full inbox from the shell
+  Scenario: Bell drawer shows Activity and Suggestions inbox tabs
     When the user opens the notification bell panel
-    And the user chooses open full inbox from the panel header
-    Then the full notifications inbox screen should be shown
+    Then the notification drawer should show Activity and Suggestions tabs
 
   @P0
   Scenario: Reject optional on the consent banner dismisses and persists the choice
