@@ -49,8 +49,12 @@ void main() {
     ]);
   });
 
-  Future<void> pump(WidgetTester tester, {bool canEdit = true}) async {
-    useWindow(tester, const Size(390, 844));
+  Future<void> pump(
+    WidgetTester tester, {
+    bool canEdit = true,
+    Size size = const Size(390, 844),
+  }) async {
+    useWindow(tester, size);
     await tester.pumpWidget(
       careEditorApp(
         server: FakeCareServer((_) => jsonAnswer(careItemJson())),
@@ -104,9 +108,34 @@ void main() {
     expect(find.byKey(const Key('care_manage_documents')), findsNothing);
   });
 
+  testWidgets('the first file is added from the empty section', (tester) async {
+    documents.files.clear();
+    await pump(tester);
+    await tapKey(tester, 'care_manage_documents');
+    await tester.tap(find.text('Add document').last);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.photo_library), findsOneWidget);
+    expect(find.byIcon(Icons.camera_alt), findsOneWidget);
+  });
+
   testWidgets('people who only log care see no empty section', (tester) async {
     documents.files.clear();
     await pump(tester, canEdit: false);
     expect(find.byKey(const Key('care_item_documents_module')), findsNothing);
+  });
+
+  testWidgets('meets the accessibility guidelines', (tester) async {
+    await pump(tester);
+    await tapKey(tester, 'care_manage_documents');
+    await expectAccessible(tester);
+  });
+
+  testWidgets('fits the smallest phone with large French text', (tester) async {
+    useSmallestPhone(tester);
+    await pump(tester, size: const Size(320, 640));
+    await tapKey(tester, 'care_manage_documents');
+    expect(tester.takeException(), isNull);
+    await tapKey(tester, 'care_documents_editor_close');
+    expect(hasFocus(tester, 'care_manage_documents'), isTrue);
   });
 }

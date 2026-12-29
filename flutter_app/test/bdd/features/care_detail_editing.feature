@@ -11,6 +11,13 @@ Feature: Editing care on Care details
     And its dates should be unchanged
 
   @P1
+  Scenario: Signing in again after the session ends during an edit
+    Given I am signed in as a guardian and have changed a care item's name
+    When my session has ended and I save
+    Then I should be asked to sign in, not to discard my changes
+    And after signing in I should be back on that care item, unchanged
+
+  @P1
   Scenario: Moving this and following dates after checking the preview
     Given I am signed in as a guardian with a weekly fixed schedule
     When I move the next date two days later for this and following dates

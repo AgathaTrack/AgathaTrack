@@ -28,7 +28,9 @@ Future<T?> showCareEditor<T>(
   return showDialog<T>(
     context: context,
     builder: (ctx) => Dialog(
-      clipBehavior: Clip.antiAlias,
+      // A clip hides Cancel and Save from screen readers when a preview makes
+      // the dialog grow. The content keeps inside the corners by its padding.
+      clipBehavior: Clip.none,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: _dialogMaxWidth),
         child: builder(ctx),

@@ -378,10 +378,11 @@ Read view order (label : value rows unless noted):
 
 **Editing (CARE-ITEM-R-034):** people who manage care that is not closed see **Edit details** and **More details**.
 
-- **Edit details** shows Name (required) and Notes as fields in the card, with the latest saved values. The other rows stay readable. Emptying Notes removes the row.
+- **Edit details** shows Name (required) and Notes as fields in the card, with the latest saved values. Save with an empty Name goes to that field. The other rows stay readable. Emptying Notes removes the row.
 - Save sends only the changed fields, both or neither. If someone else changed one of them, nothing is saved: the draft stays, the newer value is shown, and saving again replaces it. Other changes to the item don't block the save.
 - Cancel, Escape and Back close the editor first. A changed draft asks before it is dropped, also when leaving the page or the browser tab.
 - When access is lost, the draft and the Notes in it are dropped.
+- When the session ends, nothing is saved. The person goes to sign-in without a question about the draft, and comes back to the same care.
 - **More details** opens an editor for category, dosage or visit fields, provider, where, priority and health issue. It saves only what changed. A new category brings its own where and priority, and drops fields that don't apply to it. A provider from someone else's contacts shows as "Current provider (not in your contacts)" and can be kept or cleared (D-CIE-071).
 - If the care changed elsewhere, nothing is saved: the draft stays on top of the newest values, for the person to check and save again.
 
@@ -856,6 +857,10 @@ New FR wording is proposed and needs the FR copy pass.
 | EDIT-3 — When More details is saved then Only the changed fields are sent; a provider the person can't see is kept unless cleared | CARE-ITEM-R-033 | test: flutter_app/test/features/experience/presentation/care_item/edit/more_details_editor_test.dart |
 | EDIT-4 — When documents are managed then Files are added or removed at once; people who only log see files without the action, and no empty section | CARE-ITEM-R-033 | test: flutter_app/test/features/experience/presentation/care_item/edit/care_documents_editor_test.dart |
 | EDIT-5 — When an old edit link is opened then Care details open for that care | CARE-ITEM-R-033 | test: flutter_app/test/features/health_tracking/health_event_routes_test.dart |
+| EDIT-6 — When the session ends during an edit then Nothing is saved, and the person goes to sign-in without a question about the draft and comes back to the same care | CARE-ITEM-R-034 | test: e2e/playwright/tests/care.detail-editing.spec.ts#Signing in again after the session ends during an edit |
+| EDIT-7 — When any care editor or the delete question is open then Text contrast, 48 px targets, names, keyboard focus and large French text on a 320 px phone meet the accessibility rules (shared checks, used by each editor test) | CARE-ITEM-R-033 | test: flutter_app/test/features/experience/presentation/care_item/edit/care_editor_test_support.dart |
+| EDIT-8 — When the care editors open in the web app then axe finds no serious problem | CARE-ITEM-R-033 | test: e2e/playwright/tests/care.a11y.spec.ts |
+| EDIT-9 — When the next dates appear and the dialog grows then Screen readers still reach Cancel and Save | CARE-ITEM-R-033 | test: flutter_app/test/features/experience/presentation/care_item/edit/edit_schedule_editor_test.dart |
 | DEL-1a — When the owner deletes care then It is named and confirmed first, and they return to where they came from; a refusal keeps it open | CARE-ITEM-R-032 | test: flutter_app/test/features/experience/presentation/care_item/edit/delete_care_test.dart |
 | DEL-1b — When anyone else deletes care, or the care is closed, then The server refuses and nothing changes | CARE-ITEM-R-032 | test: server/test/db/careItemAccess.integration.test.js |
 
