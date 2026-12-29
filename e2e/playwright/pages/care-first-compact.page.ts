@@ -5,6 +5,7 @@ import { GuardianDashboardPage } from './guardian-dashboard.page';
 import { HealthDashboardPage } from './health-dashboard.page';
 import {
   dismissConsentBannerIfPresent,
+  escapeRegExp,
   flutterGotoUrl,
   flutterRoutePath,
   refreshFlutterAccessibility,
@@ -66,11 +67,11 @@ export class CareFirstCompactPage {
       .or(this.page.locator('[key="care_compact_selector"]'));
     const inSelector = selector
       .locator('[flt-semantics-identifier="unified_pet_tile"]')
-      .and(this.page.getByRole('button', { name: new RegExp(name, 'i') }));
+      .and(this.page.getByRole('button', { name: new RegExp(escapeRegExp(name), 'i') }));
     const target =
       (await inSelector.count()) > 0
         ? inSelector.first()
-        : this.page.getByRole('button', { name: new RegExp(name, 'i') }).first();
+        : this.page.getByRole('button', { name: new RegExp(escapeRegExp(name), 'i') }).first();
     await target.click({ timeout: 15_000 });
     await refreshFlutterAccessibility(this.page);
   }
@@ -111,7 +112,7 @@ export class CareFirstCompactPage {
     await refreshFlutterAccessibility(this.page);
     const panel = this.page
       .locator('[flt-semantics-identifier="pet_tile_view_profile"]')
-      .and(this.page.getByRole('button', { name: new RegExp(name, 'i') }));
+      .and(this.page.getByRole('button', { name: new RegExp(escapeRegExp(name), 'i') }));
     await expect(panel).toBeVisible({ timeout: 15_000 });
     await panel.click();
     await refreshFlutterAccessibility(this.page);
