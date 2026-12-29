@@ -118,6 +118,9 @@ abstract final class AppColorTokens {
   static const Color agathaMessageSurface = landingTealSoft;
   static const Color agathaMessageBorder = landingLine;
 
+  /// Temporary-carer pet card: border and date pill. White on it passes AA.
+  static const Color temporaryCare = Color(0xFF1D7C84);
+
   // Semantic primitives (icons on white/surface, borders, non-tint fills).
   static const Color info = Color(0xFF5C7EA6);
   static const Color infoLight = Color(0xFFE9EFF6);

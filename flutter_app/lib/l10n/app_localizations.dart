@@ -1766,6 +1766,18 @@ abstract class AppLocalizations {
   /// **'Time to Follow Up'**
   String get careStatusTimeToFollowUp;
 
+  /// No description provided for @petTileTemporaryCareUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Until {date}'**
+  String petTileTemporaryCareUntil(String date);
+
+  /// No description provided for @petTileTemporaryCareSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporary carer until {date}'**
+  String petTileTemporaryCareSemantics(String date);
+
   /// No description provided for @petTileStatusNoCarePlanned.
   ///
   /// In en, this message translates to:

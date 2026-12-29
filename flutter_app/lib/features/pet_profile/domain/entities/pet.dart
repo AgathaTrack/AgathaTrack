@@ -36,6 +36,8 @@ class Pet {
     this.petParentName,
     this.accessRole,
     this.canManageCareItems = true,
+    this.householdAccessTier,
+    this.temporaryCareUntil,
     this.createdAt,
     this.weightReferenceValue,
     this.weightReferenceAuthority,
@@ -77,6 +79,16 @@ class Pet {
   /// May create and change Care Items for this pet (server policy,
   /// PEOPLE-CARE-TEAM-R-053). People who only log care may not.
   final bool canManageCareItems;
+
+  /// Household tier for the current user (`full_access` or `can_log_care`),
+  /// or null when no household grants access.
+  final String? householdAccessTier;
+
+  /// Last calendar day of temporary care, set only when the current user
+  /// reaches the pet as a temporary carer (PEOPLE-CARE-TEAM-R-055).
+  final DateTime? temporaryCareUntil;
+
+  bool get hasHouseholdFullAccess => householdAccessTier == 'full_access';
   final DateTime? createdAt;
   final double? weightReferenceValue;
   final String? weightReferenceAuthority;
@@ -152,6 +164,8 @@ class Pet {
     String? petParentName,
     PetProfileAccessRole? accessRole,
     bool? canManageCareItems,
+    String? householdAccessTier,
+    DateTime? temporaryCareUntil,
     DateTime? createdAt,
     double? weightReferenceValue,
     String? weightReferenceAuthority,
@@ -201,6 +215,8 @@ class Pet {
       petParentName: petParentName ?? this.petParentName,
       accessRole: accessRole ?? this.accessRole,
       canManageCareItems: canManageCareItems ?? this.canManageCareItems,
+      householdAccessTier: householdAccessTier ?? this.householdAccessTier,
+      temporaryCareUntil: temporaryCareUntil ?? this.temporaryCareUntil,
       createdAt: createdAt ?? this.createdAt,
       weightReferenceValue: clearWeightReferenceValue
           ? null

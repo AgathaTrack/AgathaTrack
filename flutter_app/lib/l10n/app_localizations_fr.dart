@@ -1004,6 +1004,16 @@ class AppLocalizationsFr extends AppLocalizations {
   String get careStatusTimeToFollowUp => 'À suivre';
 
   @override
+  String petTileTemporaryCareUntil(String date) {
+    return 'Jusqu\'au $date';
+  }
+
+  @override
+  String petTileTemporaryCareSemantics(String date) {
+    return 'Garde temporaire jusqu\'au $date';
+  }
+
+  @override
   String get petTileStatusNoCarePlanned => 'Aucun soin planifié';
 
   @override

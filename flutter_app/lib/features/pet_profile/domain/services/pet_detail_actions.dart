@@ -70,6 +70,15 @@ class PetDetailActions {
           PetDetailAction.planAbsence,
         });
       case PetViewerRole.sharedCarer:
+        // Household Full access manages the profile and plans, but can't give
+        // anyone new long-term access (PEOPLE-CARE-TEAM-D12).
+        if (pet.hasHouseholdFullAccess) {
+          actions.addAll({
+            PetDetailAction.editProfile,
+            PetDetailAction.assignVet,
+            PetDetailAction.planAbsence,
+          });
+        }
       case PetViewerRole.fosterCarer:
         break;
       case PetViewerRole.organization:

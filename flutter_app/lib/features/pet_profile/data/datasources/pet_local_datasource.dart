@@ -78,7 +78,7 @@ class PetLocalDataSourceImpl implements PetLocalDataSource {
   }
 
   Future<void> _savePets(List<PetModel> pets) async {
-    final jsonString = json.encode(pets.map((p) => p.toJson()).toList());
+    final jsonString = json.encode(pets.map((p) => p.toCacheJson()).toList());
     await _prefs.setString(_storageKey, jsonString);
   }
 
