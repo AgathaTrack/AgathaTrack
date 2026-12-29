@@ -3,14 +3,27 @@ title: Account erasure data map
 owner: Privacy / Backend
 audience: both
 status: active
-last_updated: 2026-11-02
+last_updated: 2026-12-29
 tags: [privacy, erasure, gdpr]
 ---
 
 # Account erasure data map
 
 Machine-checkable inventory: [`erasure-data-map.json`](./erasure-data-map.json).  
+Wider engineering field/recipient inventory (including indirect support/household relationships): [`data-inventory-matrix.md`](./data-inventory-matrix.md).  
 Architecture acceptance rules: [ADR 0001](../../architecture/decisions/0001-account-erasure-acceptance.md).
+
+## Indirect user-linked data (not JSON `bindings`)
+
+These tables have **no** direct `users` FK in the binding inventory but still process personal data via joins:
+
+| Table | Relationship to users | Erasure / purge path |
+|-------|----------------------|----------------------|
+| `households` | Via `household_members` | Membership departure / household close primitives on account delete |
+| `support_attachments` | `ticket_id` → `support_tickets` | `purgeTickets.js` deletes attachments with ticket |
+| `support_outbox` | `ticket_id` (receipt/github_issue) or issue number (`github_issue_delete`) | Pending rows deleted on ticket purge; redact jobs processed async |
+
+Do not add JSON bindings for these unless a new **direct** user column is introduced.
 
 ## Synchronous database scope (D15)
 
