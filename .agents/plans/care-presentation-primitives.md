@@ -10,7 +10,7 @@ tags: [pet_care, design_system, widgets, plan]
 # care-presentation-primitives
 
 > **Child B of** [`pet-care-item-model`](./pet-care-item-model.md)
-> **Specification:** [`docs/domains/pet_care/changes/care-item-model-delivery-plan.md`](../../docs/domains/pet_care/changes/care-item-model-delivery-plan.md) — read **§5** and **§10** before starting.
+> **Specification:** [`docs/domains/pet_care/changes/care-item-model-delivery-plan.md`](../../docs/domains/pet_care/changes/archive/care-item-model-delivery-plan-2026-09-13.md) — read **§5** and **§10** before starting.
 
 ## Metadata
 

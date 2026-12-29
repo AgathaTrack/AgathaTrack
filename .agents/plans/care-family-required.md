@@ -10,7 +10,7 @@ tags: [pet_care, care_family, api_contract, breaking_change, plan]
 # care-family-required
 
 > **Child C2 of** [`pet-care-item-model`](./pet-care-item-model.md)
-> **Specification:** [`docs/domains/pet_care/changes/care-item-model-delivery-plan.md`](../../docs/domains/pet_care/changes/care-item-model-delivery-plan.md) — read **§7** before starting.
+> **Specification:** [`docs/domains/pet_care/changes/care-item-model-delivery-plan.md`](../../docs/domains/pet_care/changes/archive/care-item-model-delivery-plan-2026-09-13.md) — read **§7** before starting.
 > **Depends on:** [`care-family-taxonomy`](./care-family-taxonomy.md) fully merged.
 
 ## Metadata

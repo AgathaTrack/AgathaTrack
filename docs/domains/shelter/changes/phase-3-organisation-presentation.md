@@ -15,7 +15,7 @@ plan: documentation-migration-514a
 > planning; do not implement new work against this spec.
 
 **Parent:** [../../cross-domain/features/delivery-plans-index.md](../../cross-domain/features/delivery-plans-index.md) · [../../cross-domain/features/program-contract.md](../../cross-domain/features/program-contract.md)  
-**Brief:** [`briefs/shelter-dashboard-brief.md`](briefs/shelter-dashboard-brief.md)  
+**Brief:** [`briefs/shelter-dashboard-brief.md`](../features/shelter-dashboard-brief.md)  
 **Note:** Largest phase in the program. Default plan is single-agent sequential (D33); consider
 `/spawn-sprint-agents` if the sprint list below proves too large for one sitting — sprints 3.3,
 3.6, and 3.8 are the most independent of each other (disjoint files) and are the natural split

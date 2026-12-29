@@ -10,7 +10,7 @@ tags: [domain, fostering, plans]
 
 **Status:** Active coordination doc  
 **Last updated:** 2026-07-25  
-**Parent:** [`g0-contract-pack.md`](g0-contract-pack.md) · [`migration-appendix.md`](migration-appendix.md)
+**Parent:** [`g0-contract-pack.md`](../features/g0-contract-pack.md) · [`migration-appendix.md`](../features/migration-appendix.md)
 
 This document defines **sequential gates**, **parallel sprint boundaries**, and **execute-plan** IDs for autonomous delivery. Journey specs remain the source of behaviour; this doc owns **order and ownership only**.
 

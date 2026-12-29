@@ -11,7 +11,7 @@
 
 ## Goal
 
-Deliver Organisation UX v3 per [`docs/experience-program/organisation-ux-v3-delivery-plan.md`](../../docs/experience-program/organisation-ux-v3-delivery-plan.md): show-org toggle + last-section login, org chrome, dashboard/discover IA, profile nav-rows (no previews), Account per-org privacy, people tiles, upload P0, then integration→main and pre-UAT green loop.
+Deliver Organisation UX v3 per [`docs/experience-program/organisation-ux-v3-delivery-plan.md`](../../docs/domains/shelter/changes/organisation-ux-v3-delivery-plan.md): show-org toggle + last-section login, org chrome, dashboard/discover IA, profile nav-rows (no previews), Account per-org privacy, people tiles, upload P0, then integration→main and pre-UAT green loop.
 
 **Canonical detail:** that delivery plan (phases 0–12, decisions D-v3-*, deferred DEF-*). This file is the execute-plan index.
 

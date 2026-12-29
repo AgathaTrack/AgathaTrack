@@ -9,7 +9,7 @@ tags: [fostering,organisation,adoption]
 # J1 — Foster onboarding and approval
 
 **Status:** Phase 2 complete  
-**Parent:** [`g0-contract-pack.md`](g0-contract-pack.md) · [`migration-appendix.md`](migration-appendix.md)
+**Parent:** [`g0-contract-pack.md`](../features/g0-contract-pack.md) · [`migration-appendix.md`](../features/migration-appendix.md)
 
 ## Purpose
 

@@ -19,7 +19,7 @@ related_prs: [1797, 1805, 1812, 1817, 2129, 2145, 2420, 2056, 1541, 2689, 3245]
 - **Does not own:** schedule commands, tick, or timing rules ([care-schedule-management.md](./care-schedule-management.md)); establishment ([care-progression.md](./care-progression.md)); absence invariants ([care-context.md](./care-context.md)).
 - **Depends on:** People & Care Team ([people-care-team.md](../../people/features/people-care-team.md)); pet home timezone ([calendar-dates.md](/docs/architecture/calendar-dates.md)); CSM `as_of` and occurrence status on the wire (D-CIE-028).
 
-Historical profile refactor and 2026-09-13 delivery plan text: [archive/care-item-model-delivery-plan-2026-09-13.md](../changes/archive/care-item-model-delivery-plan-2026-09-13.md). Superseded execute-plan [`pet-care-item-model`](../../../.agents/plans/pet-care-item-model.md) — do not start new work from it.
+Historical profile refactor and 2026-09-13 delivery plan text: [archive/care-item-model-delivery-plan-2026-09-13.md](../changes/archive/care-item-model-delivery-plan-2026-09-13.md). Superseded execute-plan [`pet-care-item-model`](../../../../.agents/plans/pet-care-item-model.md) — do not start new work from it.
 
 ## Requirements
 

@@ -9,7 +9,7 @@ plan: documentation-migration-514a
 # Phase 5 — Organisation customisations
 
 **Parent:** [../../cross-domain/features/delivery-plans-index.md](../../cross-domain/features/delivery-plans-index.md) · [../../cross-domain/features/program-contract.md](../../cross-domain/features/program-contract.md)  
-**Brief:** [`briefs/shelter-dashboard-brief.md`](briefs/shelter-dashboard-brief.md) §Organisation customisations
+**Brief:** `briefs/shelter-dashboard-brief.md` §Organisation customisations
 
 ## Purpose
 
