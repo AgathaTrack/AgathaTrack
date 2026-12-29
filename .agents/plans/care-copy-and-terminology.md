@@ -10,7 +10,7 @@ tags: [pet_care, terminology, l10n, plan]
 # care-copy-and-terminology
 
 > **Child F of** [`pet-care-item-model`](./pet-care-item-model.md)
-> **Specification:** [`docs/domains/pet_care/changes/care-item-model-delivery-plan.md`](../../docs/domains/pet_care/changes/care-item-model-delivery-plan.md) — read **§4** in full before starting.
+> **Specification:** [`docs/domains/pet_care/changes/care-item-model-delivery-plan.md`](../../docs/domains/pet_care/changes/archive/care-item-model-delivery-plan-2026-09-13.md) — read **§4** in full before starting.
 > **Depends on:** Child D and Child E (surfaces settled).
 
 ## Metadata

@@ -2,14 +2,16 @@
 title: Phase 3 UI design review (`/ui-design-deep`)
 owner: Experience Program Team
 audience: both
-status: active
+status: proposed
+folds_into: docs/domains/shelter/features/shelter-dashboard-brief.md
+status_since: 2026-12-29
 last_updated: 2026-08-21
 tags: [experience,guardian,organisation]
 ---
 # Phase 3 UI design review (`/ui-design-deep`)
 
 **Plan:** `experience-program-36bd` phase 3  
-**Brief:** [`briefs/shelter-dashboard-brief.md`](briefs/shelter-dashboard-brief.md)  
+**Brief:** [`briefs/shelter-dashboard-brief.md`](../features/shelter-dashboard-brief.md)  
 **Spec:** [`phase-3-organisation-presentation.md`](phase-3-organisation-presentation.md)  
 **Date:** 2026-07-26
 

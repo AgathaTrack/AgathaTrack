@@ -18,7 +18,7 @@ This document is the **platform contract layer**. Journey agents (J1–J5) must 
 
 **Changelog (pre-merge):** Fixed session status enum consistency (`adoption_in_progress`, `end_pending_confirmation`); added verification, design, legal, security, schema-gap, and PR quality-gate sections per review pass.
 
-**Related:** [`README.md`](README.md) · `docs/domains/shelter/features/org-custody-model.md` · `regulatory/internal/dpia-foster-directory.md` · `docs/design/index.md`
+**Related:** [`README.md`](../README.md) · `docs/domains/shelter/features/org-custody-model.md` · `regulatory/internal/dpia-foster-directory.md` · `docs/design/index.md`
 
 ---
 

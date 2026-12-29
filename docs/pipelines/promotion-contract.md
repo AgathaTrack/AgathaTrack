@@ -32,7 +32,7 @@ and branch rules: [ci-cd-gates.md](./ci-cd-gates.md).
 **UAT tag composition:** `uat-` + `YYMMDD` (UTC) + `-` + PR number.
 
 Malformed refs must be rejected in workflow validation via
-[`scripts/ci/assert-uat-tag.sh`](../scripts/ci/assert-uat-tag.sh) (added in Phase 1)
+[`scripts/ci/assert-uat-tag.sh`](../../scripts/ci/assert-uat-tag.sh) (added in Phase 1)
 before any deploy or tag push.
 
 GitHub tag rulesets (repository settings):
@@ -271,4 +271,4 @@ Use these fields for webhooks and dashboards.
 - Any new **blocking** job added to `ci.yml` must be listed in `ci-gate` `needs:` —
   see [ci-cd-gates.md §1](./ci-cd-gates.md#1-blocking--pull-request-to-main).
 - Tag regex or semver policy changes require updates to this file and
-  [`scripts/ci/assert-uat-tag.sh`](../scripts/ci/assert-uat-tag.sh) (Phase 1).
+  [`scripts/ci/assert-uat-tag.sh`](../../scripts/ci/assert-uat-tag.sh) (Phase 1).

@@ -292,7 +292,7 @@ Execute-plan **`agatha-care-journey`** (control [#1835](https://github.com/Kanop
 | **Remedial fix** | Playwright locator update in [#1888](https://github.com/KanopeeKa/AgathaCheck/pull/1888) (dependency batch; not a standalone `/e2e-debug` PR). |
 | **First green pre-UAT on `main`** | Run **705** on `895977c` (ACJ + deps + E2E fix). |
 
-Pet-profile fact model and PUT semantics: [pet-profile-decisions.md](../../pet_profile/features/pet-profile-decisions.md) (ACJ-PF-*). Plan artifacts: [`.agents/plans/agatha-care-journey.md`](../../../.agents/plans/agatha-care-journey.md).
+Pet-profile fact model and PUT semantics: [pet-profile-decisions.md](../../pet_profile/features/pet-profile-decisions.md) (ACJ-PF-*). Plan artifacts: [`.agents/plans/agatha-care-journey.md`](../../../../.agents/plans/agatha-care-journey.md).
 
 ### Pet profile slot order (canonical)
 

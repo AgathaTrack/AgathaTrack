@@ -94,7 +94,7 @@ Out of scope: …
 - The first fenced ` ```json ` block after each phase heading is parsed with `JSON.parse` (no YAML).
 - **Forbidden headings** anywhere in the file: `Contract`, `Rules`, `Process` — `init` fails with
   `plan file must not contain process rules`. Process belongs in skills and code, not plan files.
-- After approval, the plan bytes are immutable (`plan_file_sha256` in `approval_hash`). Scope changes → new `plan_id` and new `init`.
+- After approval, the plan bytes are immutable (`plan_file_sha256` in `approval_hash`). Scope changes → new `plan_id` and new `init`. Schema v1 plans are covered by the destination-only exception in [execute-plan-schema.md](execute-plan-schema.md#legacy-schema-v1-destination-only-exception).
 
 ---
 

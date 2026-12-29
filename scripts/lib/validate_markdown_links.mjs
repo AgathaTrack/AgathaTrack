@@ -81,9 +81,24 @@ export function collectHeadingAnchors(filePath) {
   return anchors;
 }
 
-/** Remove inline backtick spans so example syntax is not treated as links. */
+/** Remove inline backtick spans so example syntax is not treated as links. Kept for callers that need the text. */
 export function stripInlineCode(line) {
   return line.replace(/`+[^`]*`+/g, '');
+}
+
+/**
+ * Boolean mask of characters inside CommonMark-style inline code spans. An opening backtick run must
+ * consume the whole run (not start inside another run), and it closes only at a run of exactly the same
+ * length. An unmatched run is literal text, so it cannot open a shorter span.
+ */
+export function codeSpanMask(line) {
+  const mask = new Array(line.length).fill(false);
+  const re = /(?<!`)(`+)(?!`)([\s\S]*?[^`])\1(?!`)/g;
+  let m;
+  while ((m = re.exec(line)) !== null) {
+    for (let i = m.index; i < m.index + m[0].length; i++) mask[i] = true;
+  }
+  return mask;
 }
 
 export function extractMarkdownLinks(line) {
@@ -94,9 +109,19 @@ export function extractMarkdownLinks(line) {
     const full = match[0];
     const target = match[1];
     const label = full.slice(1, full.indexOf(']('));
-    links.push({ full, label, target });
+    links.push({ full, label, target, index: match.index });
   }
   return links;
+}
+
+/**
+ * Links that the checker validates. A link is ignored only when it starts inside an inline code span
+ * (a complete example such as `[x](y)`). Code-only and mixed labels, such as [`file.md`](file.md),
+ * start outside any span and are validated.
+ */
+export function extractCheckedLinks(line) {
+  const mask = codeSpanMask(line);
+  return extractMarkdownLinks(line).filter((link) => !mask[link.index]);
 }
 
 export function resolveLinkTarget(repoRoot, sourceFile, rawTarget) {
@@ -234,7 +259,7 @@ export function validateRepoMarkdownLinks(repoRoot) {
   for (const file of findMarkdownFiles(repoRoot)) {
     const lines = fs.readFileSync(file, 'utf8').split('\n');
     for (const line of lines) {
-      const links = extractMarkdownLinks(stripInlineCode(line));
+      const links = extractCheckedLinks(line);
       for (const { full, target } of links) {
         const err = validateLink(repoRoot, file, target);
         if (err) {

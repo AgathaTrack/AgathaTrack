@@ -10,7 +10,7 @@ plan: documentation-migration-514a
 # Phase 2 — Pet Care journey
 
 **Parent:** [../../cross-domain/features/delivery-plans-index.md](../../cross-domain/features/delivery-plans-index.md) · [../../cross-domain/features/program-contract.md](../../cross-domain/features/program-contract.md)  
-**Brief:** [`briefs/guardian-dashboard-brief.md`](briefs/guardian-dashboard-brief.md)
+**Brief:** [`briefs/guardian-dashboard-brief.md`](../features/guardian-dashboard-brief.md)
 
 ## Purpose
 
