@@ -78,11 +78,11 @@ Account erasure calls `purgeSupportTicketsForAccountErasure` **before** user row
 | Layer | Configured when | Consent gate |
 |-------|-----------------|--------------|
 | Flutter SDK | `POSTHOG_API_KEY` dart-define non-empty (`AnalyticsConfig.isConfigured`) | `AnalyticsService.applyConsent` — capture only if `hasResponded && analyticsConsent`; `initialize(enabled: true)` only on first opt-in |
-| Web snippet | `POSTHOG_API_KEY` at build (`inject_posthog_web.sh`) | `opt_out_capturing_by_default: true` in snippet; **snippet and `array.js` still injected** when key set |
+| Web snippet | `POSTHOG_API_KEY` at build (`inject_posthog_web.sh`) | `opt_out_capturing_by_default: true` in snippet; **snippet still injected** when key set. In the tested build the browser blocks the `array.js` loader under the server CSP (§8.2). |
 | Session replay | `POSTHOG_SESSION_REPLAY` define | Honoured in `PosthogAnalyticsClient`; masked when enabled |
 | Erasure | `posthog_person_delete` cleanup job | Async; tested in `posthogPersonDelete.test.js` |
 
-See **§8 PostHog verification log** — web loads SDK stub before in-app consent when build key is set.
+See **§8.2 PostHog verification log**. When the build key is set, the web snippet's `init` runs before in-app consent. In the tested build the server CSP blocks the SDK loader, so no PostHog request is sent before or after consent.
 
 ## 5. Subscriptions
 
@@ -108,7 +108,7 @@ See **§8 PostHog verification log** — web loads SDK stub before in-app consen
 |---|----------|--------------------------|
 | 1 | `SUPPORT_GITHUB_REPO` enabled in UAT/production? | **Unresolved** — no env inspection |
 | 2 | Qonversion vs RevenueCat in contracts | **Unresolved** — product/legal |
-| 3 | Web PostHog network before consent | **See §8** — snippet loads; capture opted out until consent |
+| 3 | Web PostHog network before consent | **Answered for the tested build (2026-12-29)** — zero PostHog requests before consent. App capture calls queue only after Accept All. The server CSP blocks the SDK loader, so nothing is sent. Production CSP not verified (§8.2). |
 | 4 | Scheduler `support_retention` running in prod | **Unresolved** — ops attestation |
 
 ## 8. Disclosure evidence annex (PRIV-A P2)
@@ -128,15 +128,30 @@ See **§8 PostHog verification log** — web loads SDK stub before in-app consen
 
 Environment: `POSTHOG_API_KEY=phc_synthetic_test_key` + `inject_posthog_web.sh` (restored clean `index.html` after check). No production keys.
 
-| Scenario | Web snippet | Flutter `AnalyticsService` | Network expectation |
-|----------|-------------|----------------------------|---------------------|
-| First visit, before consent | `posthog.init` present; `opt_out_capturing_by_default: true` | No `initialize` until consent | `array.js` request may occur from snippet loader; capture should not fire without opt-in |
-| Refuse consent | Snippet loaded | `setEnabled(false)`, `reset` | No identified capture |
-| Accept consent | Snippet loaded | `initialize(enabled: true)`, `enable` | Capture allowed per SDK |
-| Withdraw consent | Snippet remains | `disable`, `reset` | Stops capture; snippet not removed |
-| Reload after refuse | Same as first visit | Consent prefs from storage | Re-test recommended in browser with DevTools throttle |
+**Method.** Release build of `origin/main` at `f619d28`.
+- Web build: `flutter_app/scripts/inject_posthog_web.sh` with `POSTHOG_API_KEY=phc_synthetic_test_key`, then `flutter build web --release --no-tree-shake-icons --no-web-resources-cdn --dart-define=POSTHOG_API_KEY=phc_synthetic_test_key`. The tracked `web/index.html` was restored afterwards.
+- Server: `cd server && node bin/start.js` with `PGDATABASE` set to a disposable database (bootstrapped with `APP_ENV=development ./e2e/scripts/bootstrap-db.sh`). `E2E` and `NODE_ENV` were unset, so the CSP from `server/config/securityHeaders.js` was active. The browser logged the `array.js` CSP violation on every load, which confirms the block.
+- Browser: Chromium via Playwright, 1280×900, PostHog hosts routed locally and answered with stub responses. No real PostHog host was reached.
+- Synthetic account only. No production keys and no real customer data. The database was dropped afterwards. The scripts are not committed; the commands above are the reproduction.
 
-**Legal wording (post-PRIV-B):** EN/FR §8 states a minimal web PostHog loader may be present while **event capture does not run** until in-app consent. Engineering observation unchanged: snippet loads when `POSTHOG_API_KEY` is set; capture remains opt-out by default until consent.
+**Observed.** "Queue" means calls the app made against the snippet's `window.posthog` stub. The SDK never loaded in this build, so no queued call was transmitted.
+
+| Scenario | Queue (calls the app made) | Stored consent (`consent_*` keys; web localStorage `flutter.consent_*`) | PostHog network requests |
+|----------|----------------------------|--------------------------------------|--------------------------|
+| First visit, no choice | empty; snippet `init` ran once | none; banner shown | 0; `array.js` load blocked by CSP |
+| Reject Optional | empty | analytics `false`, responded `true` | 0 |
+| Reload after reject | empty; banner not shown | unchanged | 0 |
+| Accept All | `opt_in_capturing` | analytics `true` | 0 |
+| Reload after accept | `opt_in_capturing`, `capture` | analytics `true` | 0 |
+| Withdraw: signed in, Privacy Preferences, Analytics off, saved | after sign-in: `opt_in_capturing`, `identify`, `capture`; after save: `opt_out_capturing`, `reset`, `reset` | analytics `false`; marketing unchanged `true` | 0 |
+| Reload after withdraw | empty; banner not shown | analytics `false` | 0 |
+
+**Findings.**
+- The server CSP (`server/config/securityHeaders.js`) allows no PostHog host in `script-src` or `connect-src`. The browser refuses the `array.js` loader on every page load. RevenueCat's `e.revenue.cat` requests are refused under the same CSP. In this build, no analytics event reaches PostHog from the web, consented or not. Production CSP was not verified.
+- The app calls `identify` after sign-in while analytics is on. The argument contents were not recorded.
+- Not run: DevTools network throttling.
+
+**Engineering observation for the legal review.** EN/FR §8 says event capture does not run until in-app consent. The table supports that for the tested build. It does not show that PostHog receives anything, because the CSP blocks the SDK. Re-run this table against the production CSP before relying on it.
 
 ### 8.3 SUPPORT-TICKETING-R-022
 
