@@ -111,7 +111,40 @@ See **§8 PostHog verification log** — web loads SDK stub before in-app consen
 | 3 | Web PostHog network before consent | **See §8** — snippet loads; capture opted out until consent |
 | 4 | Scheduler `support_retention` running in prod | **Unresolved** — ops attestation |
 
-## 8. Verification commands
+## 8. Disclosure evidence annex (PRIV-A P2)
+
+### 8.1 Regulatory source vs bundled legal assets
+
+`node scripts/sync_legal_documents.js` copies **from** `regulatory/legal/**` **to** `flutter_app/assets/legal/**` (eight pairs). CI: `_reusable-flutter-prep.yml` and `_reusable-flutter-analyze.yml` run sync before analyze; `_reusable-build-web.yml` → `build-flutter-web.sh` consumes **already-synced** `flutter_app/assets/**` (legal not re-synced in the build script unless prep ran).
+
+**2026-12-29 grep evidence:**
+
+| Locale | `regulatory/legal` | `flutter_app/assets/legal` |
+|--------|-------------------|------------------------------|
+| EN privacy | PostHog; **no GitHub** | PostHog **+ GitHub** (7-day deletion text) |
+| FR privacy | **No PostHog, no GitHub**; §8 defers analytics | **GitHub only** (dated 21 July 2026) |
+
+**Sync regression:** Running sync **today** against current regulatory sources would **drop** GitHub bullets from bundled EN/FR privacy notices. Bundled wording is **not** legal authority ([#3283](https://github.com/AgathaTrack/AgathaTrack/issues/3283) owner approval recorded 2026-12-29).
+
+### 8.2 PostHog verification log (synthetic, local)
+
+Environment: `POSTHOG_API_KEY=phc_synthetic_test_key` + `inject_posthog_web.sh` (restored clean `index.html` after check). No production keys.
+
+| Scenario | Web snippet | Flutter `AnalyticsService` | Network expectation |
+|----------|-------------|----------------------------|---------------------|
+| First visit, before consent | `posthog.init` present; `opt_out_capturing_by_default: true` | No `initialize` until consent | `array.js` request may occur from snippet loader; capture should not fire without opt-in |
+| Refuse consent | Snippet loaded | `setEnabled(false)`, `reset` | No identified capture |
+| Accept consent | Snippet loaded | `initialize(enabled: true)`, `enable` | Capture allowed per SDK |
+| Withdraw consent | Snippet remains | `disable`, `reset` | Stops capture; snippet not removed |
+| Reload after refuse | Same as first visit | Consent prefs from storage | Re-test recommended in browser with DevTools throttle |
+
+**Discrepancy for legal review:** EN regulatory §8 states non-essential analytics are not loaded without consent, while production web builds **with** `POSTHOG_API_KEY` inject a host-page PostHog stub before Flutter consent. PRIV-B must reconcile wording with observed behaviour.
+
+### 8.3 SUPPORT-TICKETING-R-022
+
+Engineering evidence supports GitHub processor flow and disclosure **gap** in regulatory sources. Requirement status remains **Planned** — not promoted to Live without legal/product acceptance on notice text.
+
+## 9. Verification commands
 
 ```bash
 cd server && npm run test:unit -- --runTestsByPath \
