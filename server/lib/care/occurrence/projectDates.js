@@ -35,7 +35,7 @@ async function laterFixedSlots(db, entry, asOf, fromIso) {
       const slot = { date, time };
       if (existing.has(slotKey(slot))) continue;
       if (isSlotCoveredByRecord({
-        recordedDays, date, dosesPerDay: times.length, hasStarted: slotHasStarted(slot, asOf),
+        day: recordedDays.get(date), time, times, hasStarted: slotHasStarted(slot, asOf),
       })) continue;
       slots.push(slot);
       dates.add(date);

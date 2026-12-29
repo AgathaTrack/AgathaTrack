@@ -1,7 +1,8 @@
 /**
  * New times of day after a dose was recorded (CARE-SCHEDULE-MANAGEMENT-R-019,
- * D-CSM-042; issue 3263). Once a day: the new time starts the next date.
- * Several times a day: it starts at the next time after now.
+ * D-CSM-042; issue 3263). A recorded dose whose time changes is still that
+ * dose. Once a day: the new time starts the next date. Several times a day:
+ * other new times are due when still to come.
  */
 import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
 
@@ -127,9 +128,31 @@ describe('once a day', () => {
 describe('several times a day', () => {
   const twice = async () => record(await daily(['08:00', '20:00']), '2027-01-05 08:00', '2027-01-05T08:05');
 
-  it('a new time still to come today applies today', async () => {
+  it('a recorded dose moved later is not due again', async () => {
     const out = await retime(await twice(), { schedule_times: ['09:00', '20:00'] }, '2027-01-05T08:10');
-    expect(openSlots(out.item)).toEqual(['2027-01-05 09:00', '2027-01-05 20:00', '2027-01-06 09:00', '2027-01-06 20:00']);
+    const expected = ['2027-01-05 20:00', '2027-01-06 09:00', '2027-01-06 20:00'];
+    expect(openSlots(out.item)).toEqual(expected);
+    expect(out.preview.dates[0]).toMatchObject({ date: '2027-01-05', times: ['20:00'] });
+    await runTick('2027-01-05T08:30');
+    expect(await openRows(out.item.id)).toEqual(expected);
+  });
+
+  it('a second change of the same time does not make it due either', async () => {
+    const first = await retime(await twice(), { schedule_times: ['09:00', '20:00'] }, '2027-01-05T08:10');
+    const out = await retime(first.item, { schedule_times: ['10:00', '20:00'] }, '2027-01-05T08:15');
+    expect(openSlots(out.item)[0]).toBe('2027-01-05 20:00');
+  });
+
+  it('only the recorded dose is replaced when a time is added too', async () => {
+    const out = await retime(await twice(), { schedule_times: ['09:00', '14:00', '20:00'] }, '2027-01-05T08:10');
+    expect(openSlots(out.item).filter((s) => s.startsWith('2027-01-05'))).toEqual(['2027-01-05 14:00', '2027-01-05 20:00']);
+  });
+
+  it('removing the recorded time keeps the doses still to give', async () => {
+    const created = await daily(['08:00', '14:00', '20:00']);
+    const recorded = await record(created, '2027-01-05 08:00', '2027-01-05T08:05');
+    const out = await retime(recorded, { schedule_times: ['14:00', '20:00'] }, '2027-01-05T08:10');
+    expect(openSlots(out.item).slice(0, 2)).toEqual(['2027-01-05 14:00', '2027-01-05 20:00']);
   });
 
   it('a new time already past is not due today, then or later', async () => {
@@ -142,8 +165,8 @@ describe('several times a day', () => {
   });
 
   it('a new time equal to now counts as past', async () => {
-    const out = await retime(await twice(), { schedule_times: ['09:00', '21:00'] }, '2027-01-05T09:00');
-    expect(openSlots(out.item)[0]).toBe('2027-01-05 21:00');
+    const out = await retime(await twice(), { schedule_times: ['08:00', '09:00', '20:00'] }, '2027-01-05T09:00');
+    expect(openSlots(out.item)[0]).toBe('2027-01-05 20:00');
   });
 
   it('a dose still waiting from earlier today stays', async () => {

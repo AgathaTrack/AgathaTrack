@@ -159,9 +159,9 @@ async function missingFixedSlots(db, entry, asOf) {
   if (slots.length === 0) return [];
   const existing = await existingSeriesSlotKeys(db, entry.id, slots[0].date);
   const recordedDays = await recordedSeriesDays(db, entry.id, slots[0].date);
-  const dosesPerDay = scheduleTimesFromEntry(entry).length;
+  const times = scheduleTimesFromEntry(entry);
   const isCovered = (slot) => isSlotCoveredByRecord({
-    recordedDays, date: slot.date, dosesPerDay, hasStarted: slotHasStarted(slot, asOf),
+    day: recordedDays.get(slot.date), time: slot.time, times, hasStarted: slotHasStarted(slot, asOf),
   });
   slots = withOpenFutureDate(entry, slots, existing, asOf.todayIso, isCovered);
   return slots.filter((slot) => !existing.has(`${slot.date}|${slot.time ?? ''}`) && !isCovered(slot));

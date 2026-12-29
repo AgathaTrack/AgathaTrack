@@ -129,16 +129,13 @@ async function applyTimes({ db, entry, trace }, hasStarted) {
 /**
  * New times after a dose was recorded today: the series has to carry on from
  * today, not from its next open date, so a time still to come is not lost. The
- * sync leaves out what the recorded doses cover (D-CSM-042). Not when a dose
- * given ahead of its time was the one retimed: its new time is not another dose.
+ * sync leaves out what the recorded doses cover (D-CSM-042).
  */
 async function restartsToday({ db, entry, asOf }, before) {
   const anchor = dateToIsoDate(before.schedule_anchor_date);
   if (sameTimes(before, entry) || !anchor || !isSeriesDate(anchor, before, asOf.todayIso)) return false;
-  if (!(await recordedSeriesDays(db, entry.id, asOf.todayIso)).has(asOf.todayIso)) return false;
-  const times = scheduleTimesFromEntry(entry);
-  return !(await listClosedTimesOn(db, entry.id, asOf.todayIso)).some((time) => time
-    && !times.includes(time) && !slotHasStarted({ date: asOf.todayIso, time }, asOf));
+  const day = (await recordedSeriesDays(db, entry.id, asOf.todayIso)).get(asOf.todayIso);
+  return Boolean(day?.recorded.length);
 }
 
 /**
@@ -185,10 +182,19 @@ export async function reconcileScheduleEdit(ctx, { before, requestedNextDate = n
     const rebuild = cadenceChanged(before, entry) || !sameTimes(before, entry)
       || (requestedNextDate && requestedNextDate !== openRows[0]?.scheduled_date);
     if (rebuild) {
-      await deleteOpenOccurrences(db, entry.id, future.map((o) => o.id), 'schedule');
+      // A time that stays keeps its date, unless that day has all its doses:
+      // the sync reads it to tell which new time a recorded dose moved to
+      // (D-CSM-042).
+      const dateMoved = requestedNextDate && requestedNextDate !== openRows[0]?.scheduled_date;
+      const times = scheduleTimesFromEntry(entry);
+      const days = await recordedSeriesDays(db, entry.id, asOf.todayIso);
+      const isFull = (date) => (days.get(date)?.recorded.length ?? 0) >= times.length;
+      const replaced = future.filter((o) => dateMoved || cadenceChanged(before, entry)
+        || !times.includes(o.scheduled_time) || isFull(o.scheduled_date));
+      await deleteOpenOccurrences(db, entry.id, replaced.map((o) => o.id), 'schedule');
       let anchor = future[0]?.scheduled_date || dateToIsoDate(entry.schedule_anchor_date) || asOf.todayIso;
       let resumedOn = null;
-      if (requestedNextDate && requestedNextDate !== openRows[0]?.scheduled_date) {
+      if (dateMoved) {
         anchor = requestedNextDate;
       } else if (await restartsToday(ctx, before)) {
         if (cadenceChanged(before, entry)) {

@@ -25,6 +25,11 @@ describe('projection on a date with a recorded dose', () => {
     ]);
   });
 
+  it('keeps a recorded dose moved later as that dose on a day recorded early', () => {
+    expect(slots(['09:00', '20:00'], [row('2027-01-06', '08:00', 'completed')])
+      .filter((s) => s.startsWith('2027-01-06'))).toEqual(['2027-01-06 08:00', '2027-01-06 20:00']);
+  });
+
   it('adds no second dose to a once-a-day date recorded early', () => {
     expect(slots(['09:00'], [row('2027-01-06', '08:00', 'completed'), row('2027-01-05', '09:00')])).toEqual([
       '2027-01-05 09:00', '2027-01-06 08:00', '2027-01-07 09:00',
