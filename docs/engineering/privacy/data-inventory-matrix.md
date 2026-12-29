@@ -11,7 +11,7 @@ tags: [privacy, inventory, gdpr, engineering]
 
 Authoritative **engineering** inventory for Wave 1 audit findings 7–8 (issue [#3275](https://github.com/AgathaTrack/AgathaTrack/issues/3275)). Regulatory publication is **PRIV-B** ([#3283](https://github.com/AgathaTrack/AgathaTrack/issues/3283)). Do not treat this file as a legal notice.
 
-**Evidence sources:** `db/schema/canonical.sql`, [`erasure-data-map.json`](./erasure-data-map.json), [`erasure-data-map.md`](./erasure-data-map.md), `server/lib/account/accountErasureService.js`, support retention/outbox modules, Flutter analytics/subscription clients. **Drift note:** `regulatory/DATA_MAP.md` still describes integer user IDs, a Dart server, and denies analytics SDKs — reserved for PRIV-B realignment.
+**Evidence sources:** `db/schema/canonical.sql`, [`erasure-data-map.json`](./erasure-data-map.json), [`erasure-data-map.md`](./erasure-data-map.md), `server/lib/account/accountErasureService.js`, support retention/outbox modules, Flutter analytics/subscription clients. **Regulatory publication:** PRIV-B ([#3283](https://github.com/AgathaTrack/AgathaTrack/issues/3283)) realigns `regulatory/DATA_MAP.md` and EN/FR privacy notices with this matrix.
 
 ## 1. Architecture and identifiers
 

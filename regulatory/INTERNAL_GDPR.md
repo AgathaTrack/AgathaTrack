@@ -92,6 +92,8 @@
 | **Audit Events** (security/data trail) | Hot 14d → warm 90d → cold 730d | Automated retention job | No health/foster payloads; pseudonymized after hot tier |
 | **Application Logs** (Pino) | 30 days (operational default) | Log rotation / host policy | Request metadata only |
 | **PostHog Analytics** | Per PostHog project retention; consent withdrawable | Consent withdrawal + account deletion API | EU Cloud; optional session replay |
+| **Support tickets** | 12 months from submission (server rule) | Daily `support_retention` job + account erasure hook | Postgres; optional GitHub copy when outbox enabled |
+| **Support screenshots** | 90 days from upload (server rule) | Same retention job | Private object storage |
 
 ### 5.2 Automated Retention Enforcement
 - **Refresh tokens**: Expired tokens should be purged via scheduled task (recommended: daily)
@@ -124,6 +126,7 @@
 |---------------|---------|---------------|----------|------------|
 | **RevenueCat, Inc.** | Subscription & entitlement management | Anonymous app user ID, purchase transactions | US (with EU data processing options) | DPA available on request |
 | **PostHog, Inc.** | Product analytics (consent-gated) | Anonymous/identified usage events, optional session replay | EU (Frankfurt) when using PostHog Cloud EU | DPA available |
+| **GitHub, Inc. (Microsoft)** | Private support issue workflow | Support reference, ticket text, allowlisted context when outbox configured | US (processor); private repo | DPA / SCCs per GitHub enterprise terms |
 | **Hosting Provider** | Application & database hosting | All server-side data | [TO BE COMPLETED — EU recommended] | [DPA TO BE OBTAINED] |
 | **Domain/DNS Provider** | DNS resolution, TLS certificates | IP addresses (transient) | [TO BE COMPLETED] | [DPA TO BE OBTAINED] |
 
