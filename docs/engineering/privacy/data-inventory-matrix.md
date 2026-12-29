@@ -11,7 +11,7 @@ tags: [privacy, inventory, gdpr, engineering]
 
 Authoritative **engineering** inventory for Wave 1 audit findings 7–8 (issue [#3275](https://github.com/AgathaTrack/AgathaTrack/issues/3275)). Regulatory publication is **PRIV-B** ([#3283](https://github.com/AgathaTrack/AgathaTrack/issues/3283)). Do not treat this file as a legal notice.
 
-**Evidence sources:** `db/schema/canonical.sql`, [`erasure-data-map.json`](./erasure-data-map.json), [`erasure-data-map.md`](./erasure-data-map.md), `server/lib/account/accountErasureService.js`, support retention/outbox modules, Flutter analytics/subscription clients. **Regulatory publication:** PRIV-B ([#3283](https://github.com/AgathaTrack/AgathaTrack/issues/3283)) realigns `regulatory/DATA_MAP.md` and EN/FR privacy notices with this matrix.
+**Evidence sources:** `db/schema/canonical.sql`, [`erasure-data-map.json`](./erasure-data-map.json), [`erasure-data-map.md`](./erasure-data-map.md), `server/lib/account/accountErasureService.js`, support retention/outbox modules, Flutter analytics/subscription clients. **`regulatory/DATA_MAP.md` and EN/FR privacy notices** were realigned with this matrix in PRIV-B ([#3283](https://github.com/AgathaTrack/AgathaTrack/issues/3283), effective **2026-12-29**).
 
 ## 1. Architecture and identifiers
 
@@ -89,7 +89,7 @@ See **§8 PostHog verification log** — web loads SDK stub before in-app consen
 | Vendor | Engineering evidence | Public notice drift |
 |--------|----------------------|-------------------|
 | **RevenueCat** | `purchases_flutter` in `pubspec.yaml`; in-app FAQ/l10n names RevenueCat | Aligned in app copy |
-| **Qonversion** | Named in `regulatory/legal/en/privacy-notice.md` §5 | **Unconfirmed** operational role vs RevenueCat — owner evidence required for PRIV-B |
+| **Qonversion** | Not named in engineering code paths reviewed for PRIV-A | **Unresolved** — may appear in legacy contracts; public notices name **RevenueCat** after PRIV-B |
 
 ## 6. Field-to-recipient summary (selected categories)
 
@@ -117,14 +117,12 @@ See **§8 PostHog verification log** — web loads SDK stub before in-app consen
 
 `node scripts/sync_legal_documents.js` copies **from** `regulatory/legal/**` **to** `flutter_app/assets/legal/**` (eight pairs). CI: `_reusable-flutter-prep.yml` and `_reusable-flutter-analyze.yml` run sync before analyze; `_reusable-build-web.yml` → `build-flutter-web.sh` consumes **already-synced** `flutter_app/assets/**` (legal not re-synced in the build script unless prep ran).
 
-**2026-12-29 grep evidence:**
+**Post-PRIV-B (2026-12-29):** Regulatory sources and bundled assets were updated together via `sync_legal_documents.js --date=2026-12-29`. EN and FR privacy notices in both trees disclose **PostHog**, **GitHub** (support processor), and **RevenueCat**; §6 covers non-EU subprocessors. Pre-PRIV-B grep deltas are retained in issue #3283 for audit history only.
 
-| Locale | `regulatory/legal` | `flutter_app/assets/legal` |
-|--------|-------------------|------------------------------|
-| EN privacy | PostHog; **no GitHub** | PostHog **+ GitHub** (7-day deletion text) |
-| FR privacy | **No PostHog, no GitHub**; §8 defers analytics | **GitHub only** (dated 21 July 2026) |
-
-**Sync regression:** Running sync **today** against current regulatory sources would **drop** GitHub bullets from bundled EN/FR privacy notices. Bundled wording is **not** legal authority ([#3283](https://github.com/AgathaTrack/AgathaTrack/issues/3283) owner approval recorded 2026-12-29).
+| Locale | `regulatory/legal` | `flutter_app/assets/legal` (after sync) |
+|--------|-------------------|----------------------------------------|
+| EN privacy | PostHog + GitHub + RevenueCat | Same substantive text (generated) |
+| FR privacy | PostHog + GitHub + RevenueCat | Same substantive text (generated) |
 
 ### 8.2 PostHog verification log (synthetic, local)
 
@@ -138,11 +136,11 @@ Environment: `POSTHOG_API_KEY=phc_synthetic_test_key` + `inject_posthog_web.sh` 
 | Withdraw consent | Snippet remains | `disable`, `reset` | Stops capture; snippet not removed |
 | Reload after refuse | Same as first visit | Consent prefs from storage | Re-test recommended in browser with DevTools throttle |
 
-**Discrepancy for legal review:** EN regulatory §8 states non-essential analytics are not loaded without consent, while production web builds **with** `POSTHOG_API_KEY` inject a host-page PostHog stub before Flutter consent. PRIV-B must reconcile wording with observed behaviour.
+**Legal wording (post-PRIV-B):** EN/FR §8 states a minimal web PostHog loader may be present while **event capture does not run** until in-app consent. Engineering observation unchanged: snippet loads when `POSTHOG_API_KEY` is set; capture remains opt-out by default until consent.
 
 ### 8.3 SUPPORT-TICKETING-R-022
 
-Engineering evidence supports GitHub processor flow and disclosure **gap** in regulatory sources. Requirement status remains **Planned** — not promoted to Live without legal/product acceptance on notice text.
+Engineering evidence supports GitHub processor flow. **PRIV-B** published GitHub/retention wording in EN/FR notices (2026-12-29). Canonical requirement **SUPPORT-TICKETING-R-022** remains **Planned** in product docs until support owners promote Live (separate from this regulatory publication track).
 
 ## 9. Verification commands
 

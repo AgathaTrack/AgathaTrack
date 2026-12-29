@@ -106,7 +106,13 @@ Agatha Track ne vend pas les données personnelles.
 
 ## 6. Transferts internationaux
 
-Agatha Track prévoit actuellement d’héberger et de traiter les données principalement au sein de l’Union européenne / de l’Espace économique européen ou du Royaume-Uni et, au vu des informations actuellement disponibles, n’a pas vocation à recourir volontairement à des prestataires situés en dehors de ces zones pour les traitements couverts par la présente politique. Si cette situation évolue, la présente politique sera mise à jour et les garanties juridiques appropriées seront mises en place conformément au droit applicable.
+Agatha Track a vocation à héberger et traiter les données principalement au sein de l’Union européenne / de l’Espace économique européen ou du Royaume-Uni. Certains sous-traitants nécessaires au service peuvent toutefois traiter des données en dehors de ces zones, y compris aux États-Unis, lorsque vous utilisez les fonctionnalités concernées :
+
+- **RevenueCat** (abonnements in-app) — États-Unis ; nous nous appuyons sur des garanties appropriées telles que les clauses contractuelles types et les conditions de traitement de RevenueCat.
+- **GitHub** (Microsoft) — lorsque vous envoyez une demande d’assistance et que notre flux GitHub est activé, le contenu est stocké sur l’infrastructure GitHub ; nous nous appuyons sur les conditions de sous-traitance de GitHub et les garanties applicables.
+- **PostHog** — lorsque vous consentez aux statistiques, nous utilisons PostHog Cloud **UE** (Francfort) afin que les événements soient traités dans l’UE/EEE.
+
+Si de nouveaux prestataires ou localisations sont ajoutés, la présente politique sera mise à jour et les garanties requises par le droit applicable seront mises en place.
 
 ## 7. Durées de conservation
 
