@@ -25,8 +25,10 @@ as `…T00:00:00.000Z` makes clients west of UTC display the **previous day**.
 
 **Do not** store calendar dates in `TIMESTAMPTZ` columns. A `YYYY-MM-DD` insert
 is interpreted in the session timezone; reading the instant back with UTC date
-components shifts the day for users east of UTC. `care_items.next_due_date`
-is a `DATE` column (migration `011_next_due_date_to_date.sql`; table renamed to `care_items`).
+components shifts the day for users east of UTC. `next_due_date` is a `DATE`
+column on the care item table (`011_next_due_date_to_date.sql` on
+`health_entries`). The physical table was renamed to `care_items` in
+`107_care_items_table_rename.sql`.
 
 All Node DB connections set `TIME ZONE 'UTC'` on connect (`server/bin/server.js`).
 
