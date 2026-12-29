@@ -234,7 +234,19 @@ class PetModel {
     };
   }
 
-  String toJsonString() => json.encode(toJson());
+  /// Local cache form: [toJson] plus the viewer's access, which the server
+  /// computes and never reads back, so a cached list keeps it offline.
+  Map<String, dynamic> toCacheJson() => {
+    ...toJson(),
+    'is_shared': isShared,
+    'is_foster': isFoster,
+    'access_role': accessRole?.toWire(),
+    'can_manage_care_items': canManageCareItems,
+    'household_access_tier': householdAccessTier,
+    'temporary_care_until': toCalendarDateString(temporaryCareUntil),
+  };
+
+  String toJsonString() => json.encode(toCacheJson());
 
   Pet toEntity() {
     return Pet(

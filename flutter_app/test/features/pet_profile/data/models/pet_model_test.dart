@@ -4,9 +4,29 @@ import 'package:pet_profile_app/features/pet_profile/data/models/pet_model.dart'
 import 'package:pet_profile_app/features/pet_profile/domain/entities/pet.dart';
 import 'package:pet_profile_app/features/pet_profile/domain/entities/profile_fact_status.dart';
 import 'package:pet_profile_app/features/pet_profile/domain/entities/pet_access_role.dart';
-import 'package:pet_profile_app/features/sharing/domain/entities/pet_access.dart';
 
 void main() {
+  test('the cached form keeps the viewer access fields', () {
+    final cached = PetModel.fromJsonString(
+      PetModel.fromJson(const {
+        'id': 'p1',
+        'name': 'Max',
+        'species': 'Dog',
+        'is_shared': true,
+        'access_role': 'co_parent',
+        'can_manage_care_items': false,
+        'household_access_tier': 'can_log_care',
+        'temporary_care_until': '2027-01-05',
+      }).toJsonString(),
+    );
+
+    expect(cached.isShared, isTrue);
+    expect(cached.accessRole, PetProfileAccessRole.coParent);
+    expect(cached.canManageCareItems, isFalse);
+    expect(cached.householdAccessTier, 'can_log_care');
+    expect(cached.temporaryCareUntil, DateTime(2027, 1, 5));
+  });
+
   test('reads household tier and the last day of temporary care', () {
     final pet = PetModel.fromJson(const {
       'id': 'p1',

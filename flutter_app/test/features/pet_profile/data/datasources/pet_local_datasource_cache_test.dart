@@ -19,4 +19,24 @@ void main() {
     expect(await local.getAllPets(), isEmpty);
     expect(await local.getLastSyncedAt(), isNull);
   });
+
+  test('keeps the viewer access fields across a cached read', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final local = PetLocalDataSourceImpl(prefs, userId: 'u1');
+    await local.addPet(
+      PetModel(
+        id: 'p1',
+        name: 'Rex',
+        species: 'Dog',
+        isShared: true,
+        temporaryCareUntil: DateTime(2027, 1, 5),
+      ),
+    );
+
+    final cached = (await local.getAllPets()).single;
+
+    expect(cached.isShared, isTrue);
+    expect(cached.temporaryCareUntil, DateTime(2027, 1, 5));
+  });
 }
