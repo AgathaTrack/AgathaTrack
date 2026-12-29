@@ -471,10 +471,10 @@ Workflow: **Deploy Production (agathatrack.com)** — `.github/workflows/deploy-
 
 ### Auto-promotion (default)
 
-After **Deploy UAT** completes with green **`Prod ready`**, `deploy-prod.yml` runs via
-`workflow_run` (no manual dispatch). If UAT failed or `Prod ready` was not green, the
-**Block promotion when UAT failed** job fails the production workflow (no FTP/SSH, no stub
-tag) so a green prod run always means promotion was allowed. Behaviour depends on repo variable
+After **Deploy UAT** completes with green **`Prod ready`**, `deploy-uat.yml` dispatches
+**`deploy-prod.yml`** via **`workflow_dispatch`** (`ref` + `uat_run_id`). The prod workflow has
+**no** `workflow_run` or `release` publish trigger. If UAT failed or **Prod ready** was not green,
+the dispatch step does not run (or prod guards block steps). Behaviour depends on repo variable
 `PROD_DEPLOY_ENABLED`:
 
 | `PROD_DEPLOY_ENABLED` | FTP/SSH deploy | Release tag |
@@ -485,9 +485,9 @@ tag) so a green prod run always means promotion was allowed. Behaviour depends o
 Stub mode writes an explicit step summary: no FTP/SSH steps ran. Semver is automatic
 — see [promotion-contract.md](./promotion-contract.md).
 
-### Manual `workflow_dispatch` / release publish
+### Manual `workflow_dispatch` (override)
 
-1. **Same commit SHA** validated on UAT (via `uat-*` tag deploy).
+1. **Same commit SHA** validated on UAT (via `uat-*` tag on the promoted commit).
 2. GitHub Environment **`PROD`** must require status check (live deploy only):
    - **`Deploy UAT / Prod ready`** (exact name — verify in Settings → Environments → PROD).
 3. **Promoted web artifact** `web-build-<sha>` from a UAT run with green `Prod ready`.
