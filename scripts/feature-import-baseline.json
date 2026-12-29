@@ -7,6 +7,8 @@
     "R3": "cross-feature-presentation",
     "R4": "new-feature-edge",
     "R5": "feature-cycle",
+    "R6": "non-public-cross-feature-import",
+    "R7": "entrypoint-exports-data",
     "R8": "layer-order"
   },
   "violations": [],
