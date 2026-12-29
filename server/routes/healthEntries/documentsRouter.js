@@ -99,7 +99,6 @@ export function registerDocumentsRoutes(router, pool) {
         entryId: req.params.id,
         occurrenceId,
         file: req.file,
-        bodyUrl: req.body?.url,
       });
       recordPetActivityForPet(pool, {
         petId,
@@ -127,14 +126,14 @@ export function registerDocumentsRoutes(router, pool) {
         `DELETE FROM health_event_photos
           WHERE id = $1 AND health_entry_id = $2
             AND ($3::boolean OR health_occurrence_id IS NOT NULL)
-          RETURNING url`,
+          RETURNING id`,
         [req.params.photoId, req.params.entryId, canManage]
       );
       if (!canManage && removed.rows.length === 0) {
         return refuseItemFileChange(res);
       }
-      if (removed.rows[0]?.url) {
-        removeHealthDocumentFromDisk(removed.rows[0].url);
+      if (removed.rows[0]) {
+        removeHealthDocumentFromDisk(removed.rows[0].id);
       }
       res.json({ deleted: true });
     } catch (err) {

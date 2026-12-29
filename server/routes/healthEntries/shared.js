@@ -55,6 +55,8 @@ export function removeHealthDocumentFromDisk(url) {
 
 /**
  * Insert a health_event_photos row; remove the on-disk file when the DB write fails.
+ * The stored URL is always built from the row id, never taken from the client,
+ * so a row can't point at another record's file.
  * @param {import('pg').Pool} pool
  */
 export async function insertHealthEventPhoto(pool, {
@@ -62,13 +64,9 @@ export async function insertHealthEventPhoto(pool, {
   entryId,
   occurrenceId,
   file,
-  bodyUrl,
 }) {
-  let url;
   try {
-    url = file
-      ? saveHealthDocument(file, photoId)
-      : (bodyUrl || buildHealthFileApiPath(photoId));
+    const url = file ? saveHealthDocument(file, photoId) : buildHealthFileApiPath(photoId);
     const result = await pool.query(
       `INSERT INTO health_event_photos
          (id, health_entry_id, url, health_occurrence_id)
@@ -77,7 +75,7 @@ export async function insertHealthEventPhoto(pool, {
     );
     return result.rows[0];
   } catch (err) {
-    if (url) removeHealthDocumentFromDisk(url);
+    if (file) removeHealthDocumentFromDisk(photoId);
     throw err;
   }
 }

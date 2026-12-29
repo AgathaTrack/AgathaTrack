@@ -390,21 +390,27 @@ describe('documents', () => {
   it('refuses a logger whose file moves to the item while they delete it', async () => {
     const item = await withFiles();
     const client = await pool.connect();
+    let pending;
     try {
       await client.query('BEGIN');
       await client.query(
         'UPDATE health_event_photos SET health_occurrence_id = NULL WHERE id = $1', [item.onDate],
       );
-      const pending = documents('careShare', item.id).remove(item.onDate).then((res) => res);
-      const blocked = async () => (await pool.query(
-        `SELECT 1 FROM pg_stat_activity
-          WHERE wait_event_type = 'Lock' AND query LIKE 'DELETE FROM health_event_photos%'`,
+      pending = documents('careShare', item.id).remove(item.onDate).then((res) => res);
+      const blockedByUs = async () => (await pool.query(
+        'SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))', [client.processID],
       )).rows.length > 0;
-      while (!(await blocked())) await new Promise((resolve) => setTimeout(resolve, 20));
+      const deadline = Date.now() + 3000;
+      while (!(await blockedByUs())) {
+        if (Date.now() > deadline) throw new Error('the delete never waited for the date removal');
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
       await client.query('COMMIT');
       expect((await pending).statusCode).toBe(403);
     } finally {
+      await client.query('ROLLBACK'); // no-op once committed
       client.release();
+      await pending;
     }
     expect(await stored(item.id)).toContain(item.onDate);
   });

@@ -285,6 +285,7 @@ What Can log care people see depends on what the care needs, not on the type of 
 
 - A refused request changes nothing. Recording late with a choice the person may not make records nothing, and the same dose can then be recorded normally.
 - Logging still applies the item's saved late rule, so the next date may change (D-CSM-036).
+- The server names each stored file after its own record. A record can't point at another record's file, and deleting one removes only its own.
 - A file belongs to the date it was added with, and otherwise to the care item. If that date is removed, the file moves to the item (PEOPLE-CARE-TEAM-D-045).
 - Refusals are `403` with `item_management_required`, `late_choice_not_allowed`, `not_your_record`, `undo_not_allowed` or `owner_only`; deleting closed care is `409 care_item_closed`. A person with no grant gets `404`.
 - The personal data export (GDPR) still contains the Notes a person wrote themselves.
@@ -293,6 +294,7 @@ What Can log care people see depends on what the care needs, not on the type of 
 
 - *Given* any Can log care grant, *when* the person tries a management action through a current or older route, *then* it is refused and the item is unchanged (PEOPLE-CARE-TEAM-R-053; test: `server/test/db/careItemAccess.integration.test.js`).
 - *Given* any Can log care grant, *when* the person adds or deletes a file on the care item, *then* it is refused and the files are unchanged, while files on a logged date can still be added and deleted (PEOPLE-CARE-TEAM-R-053; test: `server/test/db/careItemAccess.integration.test.js`).
+- *Given* a person who only logs care, *when* they name a care item's file in an upload and delete their own upload, *then* the item's file is still there (PEOPLE-CARE-TEAM-R-053; test: `server/test/db/careDocumentFiles.integration.test.js`).
 - *Given* any grant, *when* the pet or a date is read, *then* it says what the person may do (PEOPLE-CARE-TEAM-R-053; test: `server/test/db/careItemAccess.integration.test.js#offers Undo and a new completion date to the person who logged, and to managers`).
 - *Given* a person who only logs care, *when* they open Care details, *then* Edit, the care item menu and Close care are absent (PEOPLE-CARE-TEAM-R-053; test: `flutter_app/test/features/care_item/presentation/detail/care_item_detail_screen_test.dart#people who only log care see no management actions`).
 
