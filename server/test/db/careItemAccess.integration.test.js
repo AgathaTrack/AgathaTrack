@@ -332,6 +332,75 @@ describe('what a client is told it may do', () => {
   });
 });
 
+describe('documents', () => {
+  const documents = (name, itemId) => {
+    const send = (method, path = '') => request(harness.app)[method](
+      `/api/health-entries/${itemId}/photos${path}`,
+    ).set('Authorization', `Bearer ${people[name].token}`);
+    return {
+      list: () => send('get'),
+      add: (occurrenceId) => send('post').send({
+        url: '/uploads/note.pdf', health_occurrence_id: occurrenceId,
+      }),
+      remove: (fileId) => send('delete', `/${fileId}`),
+    };
+  };
+  const stored = async (itemId) => (await pool.query(
+    'SELECT id FROM health_event_photos WHERE health_entry_id = $1 ORDER BY id', [itemId],
+  )).rows.map((row) => row.id);
+  /** An item carrying one file of its own and one on a date. */
+  async function withFiles() {
+    const item = await weekly();
+    const onItem = await documents('owner', item.id).add();
+    const onDate = await documents('owner', item.id).add(item.first);
+    expect([onItem.statusCode, onDate.statusCode]).toEqual([201, 201]);
+    return { ...item, onItem: onItem.body.id, onDate: onDate.body.id };
+  }
+
+  it.each(MANAGERS)('%s adds and deletes files on the item and on a date', async (name) => {
+    const item = await withFiles();
+    const api = documents(name, item.id);
+    for (const occurrenceId of [undefined, item.first]) {
+      const added = await api.add(occurrenceId);
+      expect(added.statusCode).toBe(201);
+      expect((await api.remove(added.body.id)).statusCode).toBe(200);
+    }
+    expect((await api.remove(item.onItem)).statusCode).toBe(200);
+    expect((await api.remove(item.onDate)).statusCode).toBe(200);
+    expect(await stored(item.id)).toEqual([]);
+  });
+
+  it.each(LOGGERS)('%s changes files on a date, not on the item', async (name) => {
+    const item = await withFiles();
+    const api = documents(name, item.id);
+    const before = await stored(item.id);
+    for (const res of [await api.add(), await api.remove(item.onItem)]) {
+      expect([res.statusCode, res.body.code]).toEqual([403, 'item_management_required']);
+    }
+    expect(await stored(item.id)).toEqual(before);
+    expect((await api.list()).body).toHaveLength(2);
+
+    const added = await api.add(item.first);
+    expect(added.statusCode).toBe(201);
+    expect((await api.remove(added.body.id)).statusCode).toBe(200);
+    expect((await api.remove(item.onDate)).statusCode).toBe(200);
+    expect(await stored(item.id)).toEqual([item.onItem]);
+  });
+
+  it.each(NO_ACCESS)('%s can neither read nor change files', async (name) => {
+    const item = await withFiles();
+    const api = documents(name, item.id);
+    const before = await stored(item.id);
+    for (const res of [
+      await api.list(), await api.add(), await api.add(item.first),
+      await api.remove(item.onItem), await api.remove(item.onDate),
+    ]) {
+      expect(res.statusCode).toBe(404);
+    }
+    expect(await stored(item.id)).toEqual(before);
+  });
+});
+
 describe('Delete care', () => {
   it('only the owner deletes, and never closed care', async () => {
     const item = await weekly();
