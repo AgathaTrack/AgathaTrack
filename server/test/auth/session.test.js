@@ -173,6 +173,18 @@ describe('Auth Routes — Session', () => {
       expect(res.body.user).toHaveProperty('locale', 'en');
     });
 
+    it('refuses a sign-in when the password changes while it is being checked', async () => {
+      const changed = buildMockPool({
+        selectPasswordHash: async () => ({ rows: [{ password_hash: 'changed', email: userEmail }] }),
+      });
+      const res = await request(createApp(changed, mockComparePassword))
+        .post('/api/auth/login')
+        .send({ email: userEmail, password: 'testpassword' });
+      expect(res.statusCode).toBe(401);
+      expect(res.body).toEqual({ error: 'Invalid email or password.' });
+      expect(changed._refreshSessions.size).toBe(0);
+    });
+
     it('should return valid JWT tokens on login', async () => {
       const res = await request(app)
         .post('/api/auth/login')

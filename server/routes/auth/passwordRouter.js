@@ -8,6 +8,7 @@ import { isSmtpConfigured } from '../../config/mail.js';
 import { sendPasswordResetEmail } from '../../services/mailService.js';
 import { logAuditEventSafe } from '../../lib/audit.js';
 import { emitAccountPasswordChanged } from '../../lib/account/accountSecurityNotifications.js';
+import { withTransaction } from '../../lib/db/withTransaction.js';
 import { revokeAllUserRefreshSessions } from '../../lib/refreshSessions.js';
 import { asyncHandler } from '../../lib/http/asyncHandler.js';
 import { NotFoundError, ValidationError } from '../../lib/http/errors.js';
@@ -39,15 +40,17 @@ export function registerPasswordRoutes(router, pool, { comparePassword, authLimi
           throw new ValidationError('Current password is incorrect');
         }
         const newHash = await bcrypt.hash(newPassword, 10);
-        await pool.query('UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2', [
-          newHash,
-          userId,
-        ]);
+        await withTransaction(pool, async (db) => {
+          await db.query('UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2', [
+            newHash,
+            userId,
+          ]);
+          await revokeAllUserRefreshSessions(db, userId);
+        });
         await emitAccountPasswordChanged(pool, {
           userId,
           email: userResult.rows[0].email,
         });
-        await revokeAllUserRefreshSessions(pool, userId);
         logAuditEventSafe(pool, {
           actorUserId: userId,
           action: 'auth.password_changed',
@@ -141,17 +144,19 @@ export function registerPasswordRoutes(router, pool, { comparePassword, authLimi
         const { id: tokenId, user_id: resetUserId } = result.rows[0];
         const emailRow = await pool.query('SELECT email FROM users WHERE id = $1', [resetUserId]);
         const newHash = await bcrypt.hash(new_password, 10);
-        await pool.query('UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2', [
-          newHash,
-          resetUserId,
-        ]);
+        await withTransaction(pool, async (db) => {
+          await db.query('UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2', [
+            newHash,
+            resetUserId,
+          ]);
+          await revokeAllUserRefreshSessions(db, resetUserId);
+        });
         if (emailRow.rows[0]?.email) {
           await emitAccountPasswordChanged(pool, {
             userId: resetUserId,
             email: emailRow.rows[0].email,
           });
         }
-        await revokeAllUserRefreshSessions(pool, resetUserId);
         await pool.query('UPDATE password_reset_tokens SET used = true WHERE id = $1', [tokenId]);
         logAuditEventSafe(pool, {
           actorUserId: resetUserId,

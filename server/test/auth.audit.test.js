@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { createApp } from '../bin/server.js';
+import { createTransactionalMockPool } from './helpers/transactionMockPool.js';
 
 describe('Auth audit events', () => {
   it('records audit event on successful login', async () => {
@@ -19,8 +20,10 @@ describe('Auth audit events', () => {
       updated_at: '2024-01-01T00:00:00Z',
     };
 
-    const mockPool = {
-      query: async (sql, params) => {
+    const mockPool = createTransactionalMockPool(async (sql, params) => {
+        if (sql.includes('SELECT password_hash FROM users WHERE id')) {
+          return { rows: [userRow] };
+        }
         if (sql.includes('SELECT * FROM users WHERE email')) {
           return { rows: [userRow] };
         }
@@ -29,9 +32,7 @@ describe('Auth audit events', () => {
           return { rows: [{ id: 'audit-login-1' }] };
         }
         return { rows: [] };
-      },
-      end: async () => {},
-    };
+    });
 
     const mockComparePassword = (input, hash) =>
       input === 'testpassword' && hash === userRow.password_hash;

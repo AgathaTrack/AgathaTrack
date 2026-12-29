@@ -38,7 +38,7 @@ describe('POST /api/auth/secure-account', () => {
     expect(otherRow?.revoked_at).not.toBeNull();
   });
 
-  it('revokes other sessions only after the new password is saved', async () => {
+  it('saves the new password and then revokes other sessions in one transaction', async () => {
     const steps = [];
     const mockPool = buildMockPool({
       updatePasswordHash: async () => {
@@ -51,6 +51,7 @@ describe('POST /api/auth/secure-account', () => {
     const originalQuery = mockPool.query.bind(mockPool);
     const record = (sql) => {
       if (sql.includes('family_id <> $2')) steps.push('revoke');
+      if (sql === 'BEGIN' || sql === 'COMMIT') steps.push(sql);
     };
     mockPool.query = async (sql, params) => {
       record(sql);
@@ -74,6 +75,6 @@ describe('POST /api/auth/secure-account', () => {
       .send({ currentPassword: 'testpassword', newPassword: 'NewPassword456' });
 
     expect(res.statusCode).toBe(200);
-    expect(steps).toEqual(['password', 'revoke']);
+    expect(steps).toEqual(['BEGIN', 'password', 'revoke', 'COMMIT']);
   });
 });

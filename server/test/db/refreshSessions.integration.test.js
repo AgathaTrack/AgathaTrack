@@ -37,8 +37,8 @@ describe('refresh token rotation (real PG)', () => {
     );
   };
 
-  // Starts `revoke` on another connection while a rotation is written but not yet committed.
-  const rotateDuring = async (token, revoke) => {
+  // Starts `revoke` on another connection while `write` has written but not yet committed.
+  const commitDuring = async (write, revoke) => {
     let revoked;
     const holdingCommit = {
       totalCount: 0,
@@ -56,11 +56,13 @@ describe('refresh token rotation (real PG)', () => {
           release: () => client.release(),
         };
       },
+      query: (sql, params) => pool.query(sql, params),
     };
-    const rotation = await rotateRefreshToken(holdingCommit, token);
+    const written = await write(holdingCommit);
     await revoked;
-    return rotation.refreshToken;
+    return written.refreshToken;
   };
+  const rotateDuring = (token, revoke) => commitDuring((db) => rotateRefreshToken(db, token), revoke);
 
   beforeAll(async () => {
     pool = createDbPool();
@@ -152,8 +154,25 @@ describe('refresh token rotation (real PG)', () => {
   });
 
   it('ends another family a refresh is creating while the account is secured', async () => {
-    const successor = await rotateDuring(first, () => revokeOtherUserRefreshSessions(pool, userId, uuidv4()));
-    expect(await liveSessions()).toBe(0);
+    const own = await issueTokenPair(pool, userId, email);
+    const successor = await rotateDuring(first, () => revokeOtherUserRefreshSessions(pool, userId, own.familyId));
+    expect(await liveSessions()).toBe(1);
     await expectReuse(successor);
+    await rotate(own.refreshToken);
+  });
+
+  it('ends a sign-in that is still being saved when the password changes', async () => {
+    await pool.query('DELETE FROM refresh_sessions WHERE user_id = $1', [userId]);
+    await commitDuring(
+      (db) => issueTokenPair(db, userId, email, { verifiedPasswordHash: 'x' }),
+      () => revokeAllUserRefreshSessions(pool, userId),
+    );
+    expect(await liveSessions()).toBe(0);
+  });
+
+  it('refuses a sign-in whose password changed after it was checked', async () => {
+    await expect(issueTokenPair(pool, userId, email, { verifiedPasswordHash: 'stale' }))
+      .rejects.toMatchObject({ code: 'credentials_changed' });
+    expect(await liveSessions()).toBe(1);
   });
 });

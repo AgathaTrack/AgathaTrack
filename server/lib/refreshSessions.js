@@ -44,26 +44,42 @@ export async function insertRefreshSession(pool, {
 
 /**
  * Issue a new access + refresh token pair and persist the refresh session.
+ *
+ * A password sign-in passes the hash it checked, so the session is refused if the password has
+ * changed since, and a password change that follows sees the session and revokes it.
  * @param {import('pg').Pool} pool
  * @param {string} userId
  * @param {string} email
+ * @param {{ verifiedPasswordHash?: string }} [options]
  */
-export async function issueTokenPair(pool, userId, email) {
+export async function issueTokenPair(pool, userId, email, { verifiedPasswordHash } = {}) {
   const familyId = uuidv4();
   const sessionId = uuidv4();
   const refreshToken = signRefreshToken(userId, email, sessionId);
-  await insertRefreshSession(pool, {
+  const insert = (db) => insertRefreshSession(db, {
     id: sessionId,
     userId,
     refreshToken,
     familyId,
   });
+  if (verifiedPasswordHash === undefined) {
+    await insert(pool);
+  } else {
+    await withTransaction(pool, async (db) => {
+      await lockUserSessions(db, userId);
+      const current = await db.query('SELECT password_hash FROM users WHERE id = $1', [userId]);
+      if (current.rows[0]?.password_hash !== verifiedPasswordHash) {
+        throw new RefreshSessionError('Password changed during sign-in', 'credentials_changed');
+      }
+      await insert(db);
+    });
+  }
   const accessToken = signAccessToken(userId, email);
   return { accessToken, refreshToken, familyId, sessionId };
 }
 
 /**
- * Makes rotation and revocation of one person's sessions take turns. Without it a revocation
+ * Makes sign-in, rotation and revocation of one person's sessions take turns. Without it a revocation
  * cannot see the successor an uncommitted rotation is inserting, and that session survives.
  * The revoking UPDATE must be a later statement, so that it reads what the rotation committed.
  *

@@ -7,6 +7,7 @@ import {
   readRefreshTokenFromRequest,
   setRefreshTokenCookie,
 } from '../../lib/authCookies.js';
+import { withTransaction } from '../../lib/db/withTransaction.js';
 import {
   emitAccountPasswordChanged,
   resolveAccountSecurityNotificationsOnSecureAccount,
@@ -59,13 +60,14 @@ export function registerSecureAccountRoutes(router, pool, { comparePassword, aut
       }
 
       const newHash = await bcrypt.hash(newPassword, 10);
-      await pool.query(
-        'UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2',
-        [newHash, accessPayload.id],
-      );
-
-      // After the new password is saved, so a sign-in with the old one cannot outlive this.
-      await revokeOtherUserRefreshSessions(pool, accessPayload.id, lookup.session.family_id);
+      // One transaction, so the new password is never saved with the old sessions left open.
+      await withTransaction(pool, async (db) => {
+        await db.query(
+          'UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2',
+          [newHash, accessPayload.id],
+        );
+        await revokeOtherUserRefreshSessions(db, accessPayload.id, lookup.session.family_id);
+      });
 
       await resolveAccountSecurityNotificationsOnSecureAccount(
         pool,
