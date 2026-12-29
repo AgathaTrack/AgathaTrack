@@ -44,7 +44,7 @@ Run `node e2e/scripts/check_bdd_coverage.js --report-only` for live gate counts 
 - Enable the semantics tree on load via `flt-semantics-placeholder` (handled in `playwright/support/flutter.ts`).
 - Use `input[aria-label="…"]` for form fields; `fill()` alone is unreliable — the helper falls back to `pressSequentially`.
 - Auth rate limiting is disabled when the server runs with `E2E=1` (set in `run-local.sh` and localhost CI).
-- Live UAT jobs may send `X-E2E-Bypass-Token` on signup API calls when `E2E_BYPASS_TOKEN` is available. The UAT Node app must have matching `E2E_BYPASS_TOKEN` and `E2E_BYPASS_ALLOWED=true` (never on production). **`deploy-uat.yml`** passes the token to **blocking HTTP post-deploy smoke** on the CD path; **`uat-live-e2e.yml`** uses it for optional in-host loopback / manual browser runs — not full Playwright on the promote→deploy chain (see [promotion-contract.md](../docs/pipelines/promotion-contract.md)).
+- Live UAT jobs may send `X-E2E-Bypass-Token` on signup API calls when `E2E_BYPASS_TOKEN` is available. The UAT Node app must have matching `E2E_BYPASS_TOKEN` and `E2E_BYPASS_ALLOWED=true` (never on production). **`deploy-uat.yml`** passes the token to the **SSH deploy bundle** (not `scripts/uat-post-deploy-smoke.sh`); **`uat-live-e2e.yml`** uses it for optional in-host loopback / manual browser runs. **Blocking HTTP deployment smoke** on the CD path does not consume the bypass token (see [promotion-contract.md](../docs/pipelines/promotion-contract.md)).
 
 ## Project layout
 
