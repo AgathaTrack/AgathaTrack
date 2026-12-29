@@ -7,6 +7,7 @@ import {
   readRefreshTokenFromRequest,
   setRefreshTokenCookie,
 } from '../../lib/authCookies.js';
+import { withTransaction } from '../../lib/db/withTransaction.js';
 import {
   emitAccountPasswordChanged,
   resolveAccountSecurityNotificationsOnSecureAccount,
@@ -58,14 +59,15 @@ export function registerSecureAccountRoutes(router, pool, { comparePassword, aut
         return res.status(400).json({ error: 'Current password is incorrect' });
       }
 
-      const familyId = lookup.session.family_id;
-      await revokeOtherUserRefreshSessions(pool, accessPayload.id, familyId);
-
       const newHash = await bcrypt.hash(newPassword, 10);
-      await pool.query(
-        'UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2',
-        [newHash, accessPayload.id],
-      );
+      // One transaction, so the new password is never saved with the old sessions left open.
+      await withTransaction(pool, async (db) => {
+        await db.query(
+          'UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2',
+          [newHash, accessPayload.id],
+        );
+        await revokeOtherUserRefreshSessions(db, accessPayload.id, lookup.session.family_id);
+      });
 
       await resolveAccountSecurityNotificationsOnSecureAccount(
         pool,

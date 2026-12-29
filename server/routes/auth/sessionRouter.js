@@ -142,7 +142,18 @@ export function registerSessionRoutes(router, pool, { comparePassword, authLimit
         }
         const user = userRowToMap(userRow);
         await linkExternalFostersByEmail(pool, user.id, user.email);
-        const { accessToken, refreshToken, familyId } = await issueTokenPair(pool, user.id, user.email);
+        let issued;
+        try {
+          issued = await issueTokenPair(pool, user.id, user.email, {
+            verifiedPasswordHash: userRow.password_hash,
+          });
+        } catch (err) {
+          if (err instanceof RefreshSessionError && err.code === 'credentials_changed') {
+            return res.status(401).json({ error: 'Invalid email or password.' });
+          }
+          throw err;
+        }
+        const { accessToken, refreshToken, familyId } = issued;
         await captureDeviceLabelAfterAuth(pool, req, {
           userId: user.id,
           email: user.email,

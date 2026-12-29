@@ -10,6 +10,7 @@ import {
   issueTokenPair,
   lookupRefreshSessionFromToken,
   revokeAllUserRefreshSessions,
+  revokeOtherUserRefreshSessions,
   rotateRefreshToken,
 } from '../../lib/refreshSessions.js';
 
@@ -35,6 +36,33 @@ describe('refresh token rotation (real PG)', () => {
       [session.id, seconds],
     );
   };
+
+  // Starts `revoke` on another connection while `write` has written but not yet committed.
+  const commitDuring = async (write, revoke) => {
+    let revoked;
+    const holdingCommit = {
+      totalCount: 0,
+      connect: async () => {
+        const client = await pool.connect();
+        return {
+          query: async (sql, params) => {
+            if (sql === 'COMMIT') {
+              revoked = revoke();
+              // Long enough for an unlocked revocation to finish; a locked one is still waiting.
+              await Promise.race([revoked, new Promise((resolve) => setTimeout(resolve, 300))]);
+            }
+            return client.query(sql, params);
+          },
+          release: () => client.release(),
+        };
+      },
+      query: (sql, params) => pool.query(sql, params),
+    };
+    const written = await write(holdingCommit);
+    await revoked;
+    return written.refreshToken;
+  };
+  const rotateDuring = (token, revoke) => commitDuring((db) => rotateRefreshToken(db, token), revoke);
 
   beforeAll(async () => {
     pool = createDbPool();
@@ -110,5 +138,41 @@ describe('refresh token rotation (real PG)', () => {
     const results = await Promise.allSettled([rotate(first), rotate(first), rotate(first)]);
     expect(results.filter((r) => r.status === 'rejected').map((r) => r.reason.code)).toEqual(['reuse']);
     expect(await liveSessions()).toBe(0);
+  });
+
+  it('ends the session a refresh is creating when sign-out lands at the same time', async () => {
+    const successor = await rotateDuring(first, () => revokeAllUserRefreshSessions(pool, userId));
+    expect(await liveSessions()).toBe(0);
+    await expectReuse(successor);
+  });
+
+  it('ends the session a lost-reply retry is creating when sign-out lands at the same time', async () => {
+    await rotate(first);
+    const successor = await rotateDuring(first, () => revokeAllUserRefreshSessions(pool, userId));
+    expect(await liveSessions()).toBe(0);
+    await expectReuse(successor);
+  });
+
+  it('ends another family a refresh is creating while the account is secured', async () => {
+    const own = await issueTokenPair(pool, userId, email);
+    const successor = await rotateDuring(first, () => revokeOtherUserRefreshSessions(pool, userId, own.familyId));
+    expect(await liveSessions()).toBe(1);
+    await expectReuse(successor);
+    await rotate(own.refreshToken);
+  });
+
+  it('ends a sign-in that is still being saved when the password changes', async () => {
+    await pool.query('DELETE FROM refresh_sessions WHERE user_id = $1', [userId]);
+    await commitDuring(
+      (db) => issueTokenPair(db, userId, email, { verifiedPasswordHash: 'x' }),
+      () => revokeAllUserRefreshSessions(pool, userId),
+    );
+    expect(await liveSessions()).toBe(0);
+  });
+
+  it('refuses a sign-in whose password changed after it was checked', async () => {
+    await expect(issueTokenPair(pool, userId, email, { verifiedPasswordHash: 'stale' }))
+      .rejects.toMatchObject({ code: 'credentials_changed' });
+    expect(await liveSessions()).toBe(1);
   });
 });

@@ -44,36 +44,68 @@ export async function insertRefreshSession(pool, {
 
 /**
  * Issue a new access + refresh token pair and persist the refresh session.
+ *
+ * A password sign-in passes the hash it checked, so the session is refused if the password has
+ * changed since, and a password change that follows sees the session and revokes it.
  * @param {import('pg').Pool} pool
  * @param {string} userId
  * @param {string} email
+ * @param {{ verifiedPasswordHash?: string }} [options]
  */
-export async function issueTokenPair(pool, userId, email) {
+export async function issueTokenPair(pool, userId, email, { verifiedPasswordHash } = {}) {
   const familyId = uuidv4();
   const sessionId = uuidv4();
   const refreshToken = signRefreshToken(userId, email, sessionId);
-  await insertRefreshSession(pool, {
+  const insert = (db) => insertRefreshSession(db, {
     id: sessionId,
     userId,
     refreshToken,
     familyId,
   });
+  if (verifiedPasswordHash === undefined) {
+    await insert(pool);
+  } else {
+    await withTransaction(pool, async (db) => {
+      await lockUserSessions(db, userId);
+      const current = await db.query('SELECT password_hash FROM users WHERE id = $1', [userId]);
+      if (current.rows[0]?.password_hash !== verifiedPasswordHash) {
+        throw new RefreshSessionError('Password changed during sign-in', 'credentials_changed');
+      }
+      await insert(db);
+    });
+  }
   const accessToken = signAccessToken(userId, email);
   return { accessToken, refreshToken, familyId, sessionId };
 }
 
 /**
- * @param {import('pg').Pool} pool
+ * Makes sign-in, rotation and revocation of one person's sessions take turns. Without it a revocation
+ * cannot see the successor an uncommitted rotation is inserting, and that session survives.
+ * The revoking UPDATE must be a later statement, so that it reads what the rotation committed.
+ *
+ * Take it first in the transaction, before any session row lock.
+ * @param {import('pg').PoolClient} db
+ * @param {string} userId
+ */
+async function lockUserSessions(db, userId) {
+  await db.query('SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE', [userId]);
+}
+
+/**
+ * @param {import('pg').Pool | import('pg').PoolClient} pool a client joins the caller's transaction
  * @param {string} userId
  */
 export async function revokeAllUserRefreshSessions(pool, userId) {
-  await pool.query(
-    `UPDATE refresh_sessions
-        SET revoked_at = NOW()
-      WHERE user_id = $1
-        AND revoked_at IS NULL`,
-    [userId],
-  );
+  await withTransaction(pool, async (db) => {
+    await lockUserSessions(db, userId);
+    await db.query(
+      `UPDATE refresh_sessions
+          SET revoked_at = NOW()
+        WHERE user_id = $1
+          AND revoked_at IS NULL`,
+      [userId],
+    );
+  });
 }
 
 /**
@@ -83,14 +115,17 @@ export async function revokeAllUserRefreshSessions(pool, userId) {
  * @param {string} keepFamilyId
  */
 export async function revokeOtherUserRefreshSessions(pool, userId, keepFamilyId) {
-  await pool.query(
-    `UPDATE refresh_sessions
-        SET revoked_at = NOW()
-      WHERE user_id = $1
-        AND family_id <> $2
-        AND revoked_at IS NULL`,
-    [userId, keepFamilyId],
-  );
+  await withTransaction(pool, async (db) => {
+    await lockUserSessions(db, userId);
+    await db.query(
+      `UPDATE refresh_sessions
+          SET revoked_at = NOW()
+        WHERE user_id = $1
+          AND family_id <> $2
+          AND revoked_at IS NULL`,
+      [userId, keepFamilyId],
+    );
+  });
 }
 
 /**
@@ -165,8 +200,9 @@ export async function rotateRefreshToken(pool, refreshToken) {
   const payload = verifyRefreshToken(refreshToken);
   const tokenHash = hashRefreshToken(refreshToken);
 
-  // The row lock makes simultaneous refreshes with one token take turns.
+  // The user lock makes simultaneous refreshes, sign-out and password changes take turns.
   const rotated = await withTransaction(pool, async (db) => {
+    await lockUserSessions(db, payload.id);
     const result = await db.query(
       `SELECT id, user_id, token_hash, family_id, revoked_at, expires_at
          FROM refresh_sessions
