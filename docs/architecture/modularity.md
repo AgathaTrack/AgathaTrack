@@ -115,6 +115,15 @@ Target layer order and D21 pet-profile composition boundary: [ADR 0002](./decisi
 - A genuinely approved exception uses `--accept-new "<reason + approval link>"`, which records the identity, reason and date under `exceptions`. Only use it with explicit human approval recorded on the PR.
 - `--summary` prints the current counts without failing.
 
+**Reporting and exit codes by mode** (R5 components are printed as `SCC (n features)` in the summary and as `R5|scc|…` ids in refusals):
+
+| Mode | Prints R5 components | Exit when R5 or R8 exists |
+|---|---|---|
+| default check | Yes, summary before the failure list | `1`, with `NEW R5|…` or `NEW R8|…` |
+| `--summary` | Yes | `0`. Counts only, never fails. |
+| `--init` | Yes, summary only | `0`. The baseline is written, and R5 or R8 is not stored in it. The default check still fails on them. |
+| `--update-baseline`, `--accept-new` | Yes, as `R5|scc|…` ids in the refusal | `1`. Refused before any change to the baseline. |
+
 ## Feature ports and transport (Flutter)
 
 This is the target shape for a feature's data access. Batch H of `active-codebase-completion-e41f` converts auth and health documents to it. New or rewritten data layers (for example the People client refactor) should use it from the start, so they are not converted twice.
