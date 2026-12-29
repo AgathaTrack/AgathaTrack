@@ -3,7 +3,7 @@ title: Deployment Guide to cPanel Node.js
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-08-21
+last_updated: 2026-12-29
 tags: [deployment,operations]
 ---
 # Deployment Guide to cPanel Node.js
@@ -45,27 +45,44 @@ DATABASE_URL="postgresql://..." node scripts/migrate.js up
 
 For a brand-new empty database, apply `db/migrations/v3__initial_uuid_schema.sql` directly via `psql`, then mark all incremental migrations as applied via `node scripts/migrate.js up`.
 
-### 3. **Create `.env` File**
-cPanel should read environment variables, but create `.env` in your application root as backup:
+### 3. **Configuration and secrets (Passenger vs file-backed processes)**
 
-```
-PGUSER=your_db_user
-PGPASSWORD=your_db_password
-PGHOST=localhost
-PGPORT=5432
-PGDATABASE=your_db_name
-PORT=3000
-NODE_ENV=production
-JWT_SECRET=change-me-to-a-long-random-string
-```
+Use a **hybrid** model on cPanel: Passenger should receive secrets from the **managed Node.js app environment**; a backend `.env` file is for **non-Passenger** processes that do not inherit that environment.
 
-> The Node.js backend resolves the JWT signing key as `JWT_SECRET || SESSION_SECRET`. When `NODE_ENV=production`, the server **refuses to start** if neither is set (no insecure built-in default) — so `JWT_SECRET` must be configured here in the cPanel Node.js app environment. Generate a strong value with `openssl rand -hex 32`. Outside production a dev/test fallback is used so local runs and CI work without extra setup.
+| Operator scenario | Required guidance |
+|-------------------|-------------------|
+| Passenger receives all required values through cPanel | Configure **cPanel → Setup Node.js App → Environment variables**. Do **not** copy secrets into a backup `.env` solely for Passenger. After **Restart**, confirm the app starts and production JWT configuration is satisfied (see below) without printing secret values. |
+| SSH deploy helper, `migrate.js`, cron (`care_tick.js`), or another non-Passenger job needs a file | Confirm that process’s **own** working directory and environment. Keep a `.env` only if that process loads it (`server/config/loadEnv.js`, `server/scripts/migrate.js`, `server/scripts/care/care_tick.js`). Limit file contents to what that process needs. **Never** assume an SSH shell inherits Passenger’s cPanel variables — `migrate.js` documents that SSH runs do not. |
+| A file is required and every necessary reader can run as its verified owner | Use mode **`0600`** on that file after confirming owner, parent-directory traversal, ACLs, and which identity deploy writes use. Re-check after deployment. UAT SSH backend deploy may create or update `backend/.env` and set **`chmod 600`** after writes (`scripts/ci/uat-e2e-env.lib.sh`). |
+| Ownership is unknown, or a required reader cannot use an owner-only file | **Stop** the host change. **Never** fall back to world-readable modes (for example `0644` on `.env`). Hosting and security owners must decide how that process receives configuration (managed environment or an approved owner arrangement). This guide does not prescribe a permission exception. |
+
+**JWT / production startup:** The backend resolves the signing key as `JWT_SECRET || SESSION_SECRET`. When `NODE_ENV=production`, the server **refuses to start** if neither is set. Generate a strong value with `openssl rand -hex 32` and set it in the **cPanel environment** for Passenger (and in `.env` only when a file-backed process also needs it). Outside production a dev/test fallback allows local runs and CI without extra setup.
+
+`loadEnv.js` loads `server/.env` (and a distinct cwd `.env` when present) and logs which keys were already preset on the host environment — useful when debugging hybrid configuration without exposing values.
+
+**Owner action (separate from this guide):** If the legacy `chmod 644` recommendation on `.env` may have been applied, hosting and security owners should assess current and historical file access privately and record outcomes in a restricted channel. This guide correction does not establish exposure or safety and does not block publication.
+
+#### Operator verification checklist — UAT (`~/uat.agathatrack.com/backend`)
+
+Complete on paper or in your runbook; **do not** paste secrets into tickets or PRs.
+
+1. **Configuration source:** List whether Passenger uses cPanel env only, `.env` only, or both; which keys live where (names only).
+2. **Process users:** Passenger/nodevenv user; user used for SSH/cron/migrate on this host.
+3. **File readers:** For each process that reads `backend/.env`, confirm working directory and load path.
+4. **Deploy writer:** Note whether GitHub Actions SSH deploy updates `.env` (E2E flags) and sets mode **600** after writes.
+5. **Owner, mode, parent path, ACLs:** Record effective owner and mode on `.env` (if present); note parent directory permissions without changing them in this exercise.
+6. **Startup:** Restart via cPanel; confirm `/backend/health` over HTTPS (§8) and redacted success only.
+7. **Jobs:** Confirm migrate/cron behavior matches whether `.env` is required for those entrypoints.
+
+Do **not** delete `.env` only because Passenger uses managed variables — non-Passenger jobs may still need it.
+
+#### Operator verification checklist — PROD (`~/agathatrack.com/backend`)
+
+Repeat the same seven steps **independently** for production. UAT outcomes do not substitute for prod verification.
 
 ### 3b. **Password reset email (SMTP)**
 
-When `NODE_ENV=production`, forgot-password **must** send the 6-digit reset code by email. If SMTP is misconfigured, `POST /backend/api/auth/forgot-password` returns **500** with `{"error":"Request failed"}` for known email addresses (the reset token is rolled back).
-
-Create a sender mailbox in cPanel (**Email Accounts**), then add these variables to the Node.js app environment (or `.env`):
+In production, forgot-password must send the 6-digit reset code by email when SMTP is configured. Configure a sender mailbox in cPanel (**Email Accounts**), then set these variables in the **Node.js app environment** (Passenger) and/or in `.env` when a file-backed process needs them — names align with `server/config/mail.js`:
 
 ```
 UAT_SMTP_HOST=your-server.o2switch.net
@@ -85,7 +102,21 @@ APP_PUBLIC_URL=https://uat.agathatrack.com
 - `UAT_MAIL_USER` must be the **full email address**; the password is the mailbox password (not your cPanel login).
 - Legacy names `UAT_mail_user` / `UAT_mail_pass` still work if already set.
 
-After changing these values, **Restart** the Node.js app. Check cPanel error logs for `Password reset email failed` — the underlying SMTP error is logged there.
+**Production API behavior for `POST /backend/api/auth/forgot-password`:** The public response uses one generic message for every successful-looking outcome so callers cannot infer whether an account exists. Development may expose a reset `code` in JSON — production does not.
+
+| Request or outcome | HTTP | Public response | Operator interpretation |
+|--------------------|------|-----------------|-------------------------|
+| Email missing | 400 | Validation error | Fix the client request. |
+| Unknown email | 200 | `{"message":"If that email exists, a reset code has been sent."}` | No reset email is sent. |
+| Mail submission succeeds | 200 | Same generic `message` | Submission does not prove inbox delivery. |
+| Sending throws | 200 | Same generic `message` | Server logs `Password reset email failed.` and **attempts** to delete the new token. |
+| Sending and cleanup both throw | 200 | Same generic `message` | Both failures are logged (`Password reset email failed.` and `Failed to remove password reset token after email failure.`). A token may remain — escalate cleanup failure privately. |
+
+These rows do not enumerate every possible server error. A proposal to return **500** on mail failure requires separate product and security review and is **not** part of this guide.
+
+**Diagnostics (no account enumeration):** Compare configured `UAT_SMTP_HOST`, `UAT_SMTP_PORT`, `UAT_SMTP_SECURE`, `UAT_MAIL_USER`, `UAT_MAIL_FROM`, and credential variable **names** against `server/config/mail.js`. In cPanel error logs, search for the redacted signatures above — do **not** paste raw SMTP errors, addresses, tokens, or passwords into issues or PRs. Never infer account existence or delivery from HTTP **200**.
+
+After changing SMTP values, **Restart** the Node.js app.
 
 ### 4. **Application startup file (important)**
 
@@ -105,17 +136,20 @@ Set **Fichier de démarrage** to **`bin/start.js`**.
 **Production mode** in cPanel is fine with `bin/start.js` — it sets `NODE_ENV=production` for error redaction, JWT enforcement, and SMTP.
 
 ### 5. **Set Correct File Permissions**
-Ensure proper permissions on key files:
+Ensure executable startup and sensible permissions on dependencies metadata:
 
 ```bash
 chmod 755 ~/uat.agathatrack.com/backend/bin/start.js
-chmod 644 ~/uat.agathatrack.com/backend/.env
 chmod 644 ~/uat.agathatrack.com/backend/package.json
 ```
 
-### 6. **CORS Configuration**
-The server includes CORS headers for browser requests. Ensure your Flutter web app can reach:
-- `http://uat.agathatrack.com:3000` or configured domain
+When a `backend/.env` file is **required** for non-Passenger processes (§3) and all readers share the verified owner, set **`chmod 600`** on that file after confirming owner, parent-directory traversal, and ACLs. **Do not** use `0644` on `.env`. If readers or ownership are unclear, stop and involve hosting/security owners — do not loosen file mode in this guide.
+
+### 6. **CORS and public URLs**
+
+The Flutter web app is served **same-origin** with the API under `/backend/…`. In production, cross-origin browser access is denied unless `CORS_ALLOWED_ORIGINS` lists explicit origins (`server/config/security.js`). **Do not** relax CORS or expose a separate public API on raw port **3000** for browser testing — use HTTPS on the site vhost, for example `https://uat.agathatrack.com/backend/health`.
+
+Passenger may still listen on an internal `PORT` (often 3000) behind the reverse proxy; operators validate the **public** HTTPS paths only unless o2switch documentation for your account says otherwise.
 
 ### 7. **SSL/TLS (HTTPS)**
 If using HTTPS, cPanel typically handles this. The backend should work with or without SSL.
@@ -126,21 +160,54 @@ In cPanel, click "Restart":
 - Select your application
 - Click **Restart**
 
-Then verify:
+Then verify (certificate verification enabled — no `-k`):
 
 ```bash
-curl -sk https://uat.agathatrack.com/backend/health
+curl -sS https://uat.agathatrack.com/backend/health
 ```
 
 Expected response: `{"status":"OK"}`
 
 ### 9. **GitHub Actions SSH (optional)**
 
-When `UAT_SSH_ENABLED=true`, the deploy workflow:
+UAT behavior is implemented in `.github/workflows/deploy-uat.yml` with `scripts/ci/uat-ssh-backend-deploy.sh` and post-deploy gates in `scripts/ci/assert-uat-gates.sh`. This section is an **operator decision table**, not a substitute for RELEASE-owned workflow definitions.
 
-1. Whitelists the GitHub runner IP via o2switch **SshWhitelist** API ([docs](https://faq.o2switch.fr/cpanel/outils/exception-parefeu/))
-2. Runs `touch tmp/restart.txt` over SSH (Passenger restart trigger)
-3. Removes the runner IP from the whitelist when the job finishes
+#### When `UAT_SSH_ENABLED` is not `true`
+
+| Situation | What happens | Operator follow-up |
+|-----------|--------------|-------------------|
+| Push-triggered deploy | Job **warns**; `backend/node_modules` symlink invariant checks are **skipped**; FTP deploy may still complete | Set `UAT_SSH_ENABLED=true` in GitHub **Environments → UAT → Variables** before relying on automated drift protection |
+| Manual `workflow_dispatch` without bypass | Job **fails** at SSH invariant enforcement unless `allow_unverified_deploy=true` | Prefer enabling SSH invariants; emergency bypass requires documented owner follow-up per `docs/pipelines/uat-backend-node-modules-runbook.md` — do not treat bypass as normal operations |
+
+#### When `UAT_SSH_ENABLED=true`
+
+| Situation | What happens | Operator follow-up |
+|-----------|--------------|-------------------|
+| Missing `UAT_CPANEL_API_TOKEN` / SSH secrets | `configured=false`; SSH steps **skipped** with warnings; FTP may still upload files | Add secrets under **GitHub → Environments → UAT**; restart may require cPanel **Run NPM Install** + **Restart** |
+| Whitelist clear/add/verify steps | `continue-on-error: true` — connectivity prep may soft-fail | Read workflow warnings; fix API token / firewall whitelist before expecting SSH deploy |
+| **UAT backend deploy via SSH** succeeds | Hard step (no `continue-on-error`); runs `uat-ssh-backend-deploy.sh` | Confirm logs show deploy begin/end and invariant OK lines |
+| **UAT backend deploy via SSH** fails | Deploy job fails even if FTP succeeded | Fix SSH path; do not assume smoke/E2E will mask backend drift |
+| `UAT_SSH_ENABLED=true` but deploy proofs missing | **UAT post-deploy smoke** is **blocked** (`pre_smoke_ok` / `deploy_verification`) | Inspect SSH deploy logs for `UAT_SSH_DEPLOY_BEGIN` / `END` and proof lines |
+
+**Migrations over SSH (`UAT_AUTO_MIGRATE`):**
+
+| Variable | SSH backend deploy behavior |
+|----------|-----------------------------|
+| `UAT_AUTO_MIGRATE=true` | Runs `node scripts/migrate.js up` before collecting status |
+| Not `true` | Runs **`migrate.js status` only**; pending migrations emit workflow warnings |
+
+**Prod-ready migration gate (`assert-uat-gates.sh`):** When live status is collected (`MIGRATE_STATUS_COLLECTED=true`):
+
+- **0 pending** → migration check **passes**
+- **&gt; 0 pending** → `migrate_gate=fail` (blocks **prod-ready**), including when auto-migrate was enabled but migrations remain
+- **Invalid pending count** → fail
+- Status **not collected** → migration check **skipped** (deploy/smoke gates still apply)
+
+Typical SSH deploy path when enabled and configured:
+
+1. Whitelist the GitHub runner IP via o2switch **SshWhitelist** API ([docs](https://faq.o2switch.fr/cpanel/outils/exception-parefeu/))
+2. Run `scripts/ci/uat-ssh-backend-deploy.sh` (Passenger restart trigger, optional migrate, E2E env lines on `.env` with mode **600** when written)
+3. Remove the runner IP from the whitelist when the job finishes
 
 **Do not** run `npm ci` over SSH on o2switch — it creates a real `backend/node_modules` folder and breaks CloudLinux's symlink. When `package.json` / `package-lock.json` change, use cPanel **Exécuter NPM Install** after deploy.
 
@@ -208,39 +275,45 @@ Add these under **GitHub → Settings → Environments → UAT → Environment s
 
 **Note:** `remove_all` at deploy start clears existing SSH whitelist entries in the cPanel tool (max 5 slots). Re-add your home IP manually if you rely on it outside CI.
 
-The SSH step uses `continue-on-error` — FTP deploy still gates smoke/E2E if SSH fails.
-
 ## Troubleshooting
 
 ### Application won't start?
 1. Check Node.js error logs in cPanel: **Error and Debug Logs**
 2. **Startup file must be `bin/start.js`** — `bin/server.js` will not listen on cPanel
 3. **Environment variables** in cPanel must be `KEY=value` (no bare emails). Values with spaces or `<>` (e.g. `UAT_MAIL_FROM`) can break the CloudLinux `nodevenv` wrapper — use a plain address like `noreply@uat.agathatrack.com` first
-4. Verify `.env` file exists and has correct credentials (backup; cPanel env vars are what nodevenv uses at spawn)
+4. **Configuration:** If Passenger uses cPanel env, confirm required keys (including `JWT_SECRET` in production) there first. If non-Passenger jobs use `.env`, confirm the file exists only where needed, mode is **`0600`** when ownership is verified, and contents match §3 — do not duplicate secrets into `.env` for Passenger alone.
 5. Verify PostgreSQL connection:
    ```bash
    psql -U your_db_user -h localhost -d your_db_name -c "SELECT 1;"
    ```
 
+### Password reset email not received?
+1. Confirm SMTP variable **names** match §3b and `server/config/mail.js`.
+2. **Restart** after changes.
+3. Search logs for `Password reset email failed.` or `Failed to remove password reset token after email failure.` — do not use HTTP **200** to infer account existence.
+4. Remember production always returns the generic success message for the four **200** cases in §3b.
+
 ### Port conflicts?
-- Change `PORT` in `.env` to an available port (3001, 3002, etc.)
+- Change `PORT` in the cPanel environment or `.env` (whichever applies to the affected process) to an available port (3001, 3002, etc.)
 - Update cPanel application URL accordingly
 
 ### Database connection fails?
 - Verify PostgreSQL is running
-- Check credentials in `.env`
+- Check credentials in the cPanel environment and/or `.env` per §3
 - Test manually: `psql -U your_db_user -h localhost -d your_db_name`
 
 ## API Endpoints
 
-Once deployed, your API will be accessible at:
+Once deployed, use **same-origin HTTPS** paths on your site vhost (authentication required except health):
 
-- **Health Check**: `GET http://uat.agathatrack.com:3000/health`
-- **List Pets**: `GET http://uat.agathatrack.com:3000/api/pets`
-- **Get Pet**: `GET http://uat.agathatrack.com:3000/api/pets/{id}`
-- **Create Pet**: `POST http://uat.agathatrack.com:3000/api/pets` (with JSON body)
-- **Update Pet**: `PUT http://uat.agathatrack.com:3000/api/pets/{id}` (with JSON body)
-- **Delete Pet**: `DELETE http://uat.agathatrack.com:3000/api/pets/{id}`
+- **Health Check**: `GET https://uat.agathatrack.com/backend/health`
+- **List Pets**: `GET https://uat.agathatrack.com/backend/api/pets` (requires auth)
+- **Get Pet**: `GET https://uat.agathatrack.com/backend/api/pets/{id}` (requires auth)
+- **Create Pet**: `POST https://uat.agathatrack.com/backend/api/pets` (requires auth; JSON body)
+- **Update Pet**: `PUT https://uat.agathatrack.com/backend/api/pets/{id}` (requires auth; JSON body)
+- **Delete Pet**: `DELETE https://uat.agathatrack.com/backend/api/pets/{id}` (requires auth)
+
+Replace the host with `https://agathatrack.com` for production.
 
 ## Backend
 
