@@ -22,7 +22,6 @@ const {
   deriveResumedExitSilent,
   buildProgressFinishChecklist,
   normalizeListLinkedPrsResult,
-  mergedReleasePr,
 } = require('./lib/list_linked_prs');
 
 const {
@@ -33,7 +32,6 @@ const {
   DEFERRED_POST_MERGE_DOD_UNTICKED,
 } = require('./lib/delivery_dod');
 const {
-  findDeliveredMarkerForPr,
   latestMergedUnfinishedAlertPr,
   mergedUnfinishedAlertPrs,
 } = require('./lib/github_issue_workflow_markers');
@@ -189,7 +187,6 @@ function deriveDeliveryFacts({ issue, prs, comments, engineLogins, config }) {
   const failedResumes = resumes.filter((record) => !record.ok);
   const lastMergeSha = merges.at(-1)?.mergeSha || null;
   const openLinkedPrs = prs.filter((pr) => pr.state === 'open').length;
-  const releasePr = mergedReleasePr(prs);
   const checklistComplete = dodComplete(issue.body);
   const closeout = closeoutRecords(comments, engine, lastMergeSha);
   const failedCloseouts = closeout.filter((record) => !record.ok);
@@ -201,7 +198,6 @@ function deriveDeliveryFacts({ issue, prs, comments, engineLogins, config }) {
       openLinkedPrs,
       mergedIntoMain: merges.length,
       mergedPrNumbers: merges.map((pr) => pr.number),
-      unrecordedReleasePr: releasePr != null && !findDeliveredMarkerForPr(comments, releasePr) ? releasePr : null,
       lastMergeSha,
       mergedNotFinished: merges.length >= 1 && openLinkedPrs === 0 && !checklistComplete,
       lastActivityAt: times.length > 0 ? Math.max(...times) : null,

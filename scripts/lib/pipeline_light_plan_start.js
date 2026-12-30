@@ -9,6 +9,7 @@
 
 const { deliveryMethod } = require('../issue_pipeline_v2_delivery_plan');
 const { isDeliveryRecordAuthor } = require('./github_issue_workflow_delivery_recorded');
+const { findDeliveredMarkerForPr } = require('./github_issue_workflow_markers');
 const { mergedReleasePr } = require('./list_linked_prs');
 
 const LIGHT_PLAN = 'light-plan';
@@ -29,6 +30,13 @@ function handStarted({ labels = [], comments, config }) {
   );
 }
 
+/** Merged release PR that no engine, agent or owner login has recorded with `v2:delivered`, or null. */
+function unrecordedReleasePr({ prs, comments, config }) {
+  const pr = mergedReleasePr(prs);
+  const trusted = (comments || []).filter((comment) => isDeliveryRecordAuthor(comment.user?.login, config));
+  return pr != null && !findDeliveredMarkerForPr(trusted, pr) ? pr : null;
+}
+
 /**
  * Why a Backlog light-plan belongs In progress, or null.
  * A Stage somebody set to Backlog is a decision, so a merged release moves only an unset Stage.
@@ -47,4 +55,5 @@ module.exports = {
   buildHandStartMarker,
   isLightPlanIssue,
   lightPlanStart,
+  unrecordedReleasePr,
 };

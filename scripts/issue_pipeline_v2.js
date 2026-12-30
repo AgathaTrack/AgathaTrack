@@ -60,7 +60,7 @@ const { planRounds } = require('./issue_pipeline_v2_round_plan');
 const { deriveHoldFacts, sinceRelease, isEngineHold } = require('./issue_pipeline_v2_holds');
 const { BEFORE_MAIN_STAGES } = require('./issue_pipeline_v2_decide');
 const { DELIVERY_RECORDED_LABEL, newestTrustedDeliveredPr } = require('./lib/github_issue_workflow_delivery_recorded');
-const { isLightPlanIssue, lightPlanStart } = require('./lib/pipeline_light_plan_start');
+const { isLightPlanIssue, lightPlanStart, unrecordedReleasePr } = require('./lib/pipeline_light_plan_start');
 const { loadClosedEntries } = require('./issue_pipeline_v2_closed_entries');
 const RELEASE_STAGES = new Set(['In progress', 'In Main', 'In UAT']);
 
@@ -129,6 +129,7 @@ async function buildReleaseFacts({ owner, repo, entry, canonical, comments, conf
     ...deliveryBundle,
     delivery: {
       ...deliveryBundle.delivery,
+      unrecordedReleasePr: unrecordedReleasePr({ prs, comments, config }),
       busyReleasedAt,
       resumedExitSilent: deriveResumedExitSilent(comments, config.engine.logins),
     },

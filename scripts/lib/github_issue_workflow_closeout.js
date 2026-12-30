@@ -23,6 +23,7 @@ const {
 } = require('./github_issue_workflow_markers');
 const { refusal } = require('./github_issue_workflow_strict_cli');
 const { isDeliveryRecordAuthor } = require('./github_issue_workflow_delivery_recorded');
+const { isLightPlanIssue } = require('./pipeline_light_plan_start');
 const { evaluateDeliveryEligibility } = require('./pipeline_delivery_eligibility');
 const {
   readAuthoritativePipelineConfig,
@@ -36,8 +37,9 @@ const DEFAULT_LAUNCH_LABEL = 'go';
  * Label that lets the engine launch acceptance (GITHUB-ISSUE-WORKFLOW-R-013), or null when none is needed.
  * Only light-plans: starting one approves its acceptance run too.
  */
-function acceptanceLaunchLabel({ method, labels, auth }) {
-  if (method !== 'light-plan' && !labels.includes('light-plan')) return null;
+function acceptanceLaunchLabel({ facts, auth }) {
+  const { labels } = facts;
+  if (!isLightPlanIssue({ labels, issue: facts })) return null;
   const label = auth.scopeReadable ? String(auth.scopeLabel || '').trim() : DEFAULT_LAUNCH_LABEL;
   return label && !labels.includes(label) ? label : null;
 }
@@ -269,7 +271,7 @@ async function finishWorkCore({
       }
     }
 
-    launchLabel = stage === 'Done' ? null : acceptanceLaunchLabel({ method, labels: facts.labels, auth });
+    launchLabel = stage === 'Done' ? null : acceptanceLaunchLabel({ facts, auth });
 
     const dup = idempotentDelivered(comments, workflowConfig, prNumber, actor);
     if (dup && !dup.ok) {

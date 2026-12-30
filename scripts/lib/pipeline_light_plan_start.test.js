@@ -4,13 +4,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadConfig } = require('../issue_pipeline_v2_config');
 const { decide } = require('../issue_pipeline_v2_decide');
-const { buildCommentFacts } = require('../issue_pipeline_v2');
-const { deriveDeliveryFacts } = require('../issue_pipeline_v2_release');
+const { buildCommentFacts, buildReleaseFacts } = require('../issue_pipeline_v2');
 const { startWork } = require('../github_issue_workflow');
 const { finishWork } = require('./github_issue_workflow_closeout');
 const { buildDeliveredMarker, DELIVERY_RECORDED_LABEL } = require('./github_issue_workflow_markers');
 const { linksIssue, mergedReleasePr } = require('./list_linked_prs');
-const { buildHandStartMarker } = require('./pipeline_light_plan_start');
+const { buildHandStartMarker, unrecordedReleasePr } = require('./pipeline_light_plan_start');
 
 const config = loadConfig();
 const agent = config.agents[0].actsAs || config.agents[0].login;
@@ -67,24 +66,37 @@ test('only a merge from an integration branch into main is a release', () => {
 });
 
 test('a release counts as unrecorded until v2:delivered names it', () => {
-  const read = (comments) => deriveDeliveryFacts({
-    issue: { body: BODY, labels: ['busy'] }, prs: [release], comments, engineLogins: config.engine.logins, config,
-  }).delivery.unrecordedReleasePr;
+  const read = (comments) => unrecordedReleasePr({ prs: [release], comments, config });
   assert.equal(read([]), 12);
-  assert.equal(read([{ user: { login: agent }, body: buildDeliveredMarker(12), created_at: '2026-12-29T01:00:00Z' }]), null);
+  const record = { body: buildDeliveredMarker(12), created_at: '2026-12-29T01:00:00Z' };
+  assert.equal(read([{ ...record, user: { login: 'stranger' } }]), 12);
+  assert.equal(read([{ ...record, user: { login: agent } }]), null);
 });
 
-test('busy does not hide a merged release that was never recorded', () => {
+test('busy does not hide a merged release that was never recorded', async () => {
   const now = Date.parse(release.mergedAt) + 24 * 60 * 60 * 1000;
   const issue = { body: BODY, labels: ['light-plan', 'busy'] };
-  const read = (comments) => decide({
-    mode: 'on', onBoard: true, now, stage: 'In progress', labels: issue.labels, body: BODY, deliveryMethod: 'light-plan', linkedPrs: [],
-    ...deriveDeliveryFacts({ issue, prs: [{ ...release, updatedAt: release.mergedAt }], comments, engineLogins: config.engine.logins, config }),
-  }, config);
-  const held = read([]);
+  const read = async (comments) => {
+    const facts = await buildReleaseFacts({
+      owner: 'o',
+      repo: 'r',
+      entry: { number: 5, labels: issue.labels, parsed: { stage: 'In progress', blocked: '' }, issue },
+      canonical: 'In progress',
+      comments,
+      config,
+      now,
+      io: {
+        listLinkedPrs: async () => ({ prs: [{ ...release, updatedAt: release.mergedAt }] }),
+        listUnlinkedOpenPipelinePrs: async () => [],
+        umbrellaRollup: async () => null,
+      },
+    });
+    return decide({ mode: 'on', onBoard: true, now, stage: 'In progress', labels: issue.labels, ...facts }, config);
+  };
+  const held = await read([]);
   assert.deepEqual([held.reason, held.row, held.detail.pr], ['stalled', 'progress.merged-unfinished', 12]);
   const recorded = { user: { login: agent }, body: buildDeliveredMarker(12), created_at: release.mergedAt };
-  assert.notEqual(read([recorded]).row, 'progress.merged-unfinished');
+  assert.notEqual((await read([recorded])).row, 'progress.merged-unfinished');
 });
 
 test('start-work --method light-plan records the start before busy', async () => {
@@ -151,6 +163,8 @@ test('finish-work adds no launch label when none is needed or the close-out is r
   assert.deepEqual(await adds({ scope: '' }), []);
   assert.deepEqual(await adds({ stage: 'Done' }), []);
   assert.deepEqual(await adds({ labels: ['busy'], body: '## Definition of Done\n- [x] Shipped\n' }), []);
+  assert.deepEqual(await adds({ body: BODY.replace('light-plan', 'PR') }), []);
+  assert.deepEqual(await adds({ labels: ['busy'] }), []);
   const refused = await closeOut({ body: BODY.replace('[x]', '[ ]') });
   assert.equal(refused.result.refused, true);
   assert.deepEqual(refused.calls, []);
