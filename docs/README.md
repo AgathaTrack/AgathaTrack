@@ -3,7 +3,7 @@ title: Agatha Track Documentation
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-26
+last_updated: 2026-12-30
 tags: [overview,table-of-contents,documentation]
 ---
 
@@ -66,7 +66,7 @@ Product behaviour â†’ `docs/domains/<domain>/`. Platform, CI, agents, and debt â
 | **Pipelines** | [/docs/pipelines/README.md](/docs/pipelines/README.md) | CI/CD gates, promotion, canary, deploy runbooks |
 | **Agent efficiency** | [/docs/agent-efficiency/README.md](/docs/agent-efficiency/README.md) | Automation engines, issue lifecycle, policies; [plans index](/docs/agent-efficiency/plans/README.md) |
 | **Debt** | [/docs/debt/README.md](/docs/debt/README.md) | Open debt register (`debt.md`) + refactor changelog |
-| **Operations** | [/docs/ops/public-access.md](/docs/ops/public-access.md) | Observability, public access, [backup & restore plan](/docs/ops/prod-backup-restore-plan.md) |
+| **Operations** | [/docs/ops/public-access.md](/docs/ops/public-access.md) | Observability, public access, [backup & restore plan](/docs/ops/prod-backup-restore-plan.md), [first-production DB runbook](/docs/ops/first-production-db-runbook.md) (draft) |
 | **E2E / UAT** | [/docs/e2e/uat-deploy-tiers.md](/docs/e2e/uat-deploy-tiers.md) | Live E2E ops, promotion manuals |
 | **Design** | [/docs/design/system.md](/docs/design/system.md) | Operations Desk visual spec (canonical) |
 | **Database** | [/docs/db/README.md](/docs/db/README.md) | Schema and migration index |
@@ -175,6 +175,8 @@ Navigation shell reversal and phased delivery (formerly `docs/experience-program
 | Document | Purpose | Status |
 |----------|---------|--------|
 | [/docs/ops/public-access.md](/docs/ops/public-access.md) | Public-facing feature access rules | Active |
+| [/docs/ops/first-production-db-runbook.md](/docs/ops/first-production-db-runbook.md) | First empty production database provision (D-DB-1) | Draft |
+| [/docs/ops/prod-backup-restore-plan.md](/docs/ops/prod-backup-restore-plan.md) | Backup, restore, and deploy safeguards rollout | Draft |
 
 ---
 
