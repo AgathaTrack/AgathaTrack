@@ -78,6 +78,7 @@ Complete before starting; both operators sign each gate. **No passwords or secre
 | Clean git checkout of release SHA at repo root; **no** `.env` in repo root, `server/`, or cwd | Both | Remove or rename files before load |
 | `node_modules` installed under `server/` (for `migrate.js`) | Operator | `cd server && npm ci` on the pinned SHA |
 | `db/schema/canonical.sql` present in checkout (not in SSH deploy bundle alone) | Operator | Deploy bundle carries manifest + migrations only — load requires full repo |
+| Production deploy supplies **separate migration credentials** (`MIGRATION_DATABASE_URL`, [prod backup plan](prod-backup-restore-plan.md) Step 9) for `migrate.js up` | Owner | **BLOCKING today** — deploy runs `migrate.js up` with the **application** database settings (`scripts/ci/prod-ssh-backend-deploy.sh`), which fails for a restricted app role (`permission denied for schema public`). **Do not** widen app-role privileges; wire migration URL in deploy first |
 
 ## 5. Pause everything
 
@@ -104,6 +105,10 @@ psql -X -At -c "SELECT current_database(), current_user, inet_server_addr(), ine
 **If it fails:** Stop — fix credentials or network; do not write.
 
 **SSL:** If the provider requires TLS, append `?sslmode=require` to `DATABASE_URL` and `export PGSSLMODE=require`.
+
+**Password in URL:** Do **not** put passwords in `DATABASE_URL` in tickets, logs, or this runbook. The `pg` client uses `PGPASSWORD` when the URL has no password segment (verified in disposable rehearsal). Wrong passwords are rejected at connect time.
+
+**Step 10b:** Export `MIGRATION_DATABASE_URL` (migration role, no password in URL) when deploy provides it; otherwise use the same migration-target exports as command A for `(cd server && node scripts/migrate.js up)`.
 
 ## 7. Prove it is empty
 
@@ -153,13 +158,15 @@ REVOKE ALL ON public._migrations FROM <app_role>;
 **Who:** Operator from **repository root** on pinned SHA (**commands D**).
 
 ```bash
-test "$(git rev-parse HEAD)" = "<release_sha>" && test -z "$(git status --porcelain)" || echo "STOP: wrong or modified checkout"
-psql -X -q -1 -v ON_ERROR_STOP=1 -f db/schema/canonical.sql
+test "$(git rev-parse HEAD)" = "<release_sha>" \
+  && test -z "$(git status --porcelain)" \
+  && psql -X -q -1 -v ON_ERROR_STOP=1 -f db/schema/canonical.sql \
+  && echo "LOAD OK" || { echo "STOP: load not completed"; false; }
 ```
 
-**Expected:** First line prints nothing; `psql` exits `0`.
+**Expected:** Prints `LOAD OK`; exit code `0`.
 
-**Integrity:** Verify `canonical.sql` size and checksum against the release tag before load. A **truncated file** can still commit under `-1` and exit `0` — treat silent partial loads as failures (see [§16](#16-rehearsal-evidence) case 3).
+**Integrity:** The clean checkout of the pinned SHA (command D guard) is the integrity check before load. Schema check **E** catches a partial load if one slips through (see [§16](#16-rehearsal-evidence) cases 3 and 7).
 
 **If load fails:** Transaction rolls back (single-transaction mode). Follow [§14](#14-abort-rule).
 
@@ -186,45 +193,59 @@ pg_dump --schema-only --no-owner --no-privileges > "$WORK/raw.sql" \
   && node scripts/db/normalize-schema-dump.js "$WORK/raw.sql" > "$WORK/norm.sql" \
   && test -s "$WORK/norm.sql" \
   && diff -u db/schema/canonical.sql "$WORK/norm.sql" \
-  && echo "SCHEMA OK" || echo "STOP: schema check failed"
+  && echo "SCHEMA OK" || { echo "STOP: schema check failed"; false; }
 ```
 
 Check `pg_dump` exit code and non-empty `raw.sql` / `norm.sql` — two empty dumps also "match" after normalization.
 
-**Command F:**
+**Command F** (read-only — `migrate.js up` runs only in step 10b):
 
 ```bash
-(cd server && node scripts/migrate.js up)
-psql -X -qAt -c "SELECT name FROM _migrations" | LC_ALL=C sort > "$WORK/ledger.txt"
-node -e "console.log(require('./db/schema/migration-manifest.json').incremental_migrations.join('\n'))" | LC_ALL=C sort > "$WORK/manifest.txt"
-test -s "$WORK/ledger.txt" && diff "$WORK/ledger.txt" "$WORK/manifest.txt" && echo "LEDGER OK" || echo "STOP: ledger mismatch"
+psql -X -qAt -v ON_ERROR_STOP=1 -c "SELECT name FROM _migrations" > "$WORK/ledger.raw" \
+  && LC_ALL=C sort "$WORK/ledger.raw" > "$WORK/ledger.txt" \
+  && node -e "console.log(require('./db/schema/migration-manifest.json').incremental_migrations.join('\n'))" > "$WORK/manifest.raw" \
+  && LC_ALL=C sort "$WORK/manifest.raw" > "$WORK/manifest.txt" \
+  && test -s "$WORK/ledger.txt" \
+  && diff "$WORK/ledger.txt" "$WORK/manifest.txt" \
+  && echo "LEDGER OK" || { echo "STOP: ledger mismatch"; false; }
 ```
 
 ## 11. Test the runtime role
 
-**Who:** Operator connects as **application role** (not migration role).
+**Who:** Operator in a **separate terminal** from migration work, connected as the **application role** only.
+
+Before any test, run `SELECT current_user;` — it must return the app role name. If not, stop.
+
+After app-role tests, run command **E** again in the **migration-role** terminal (same `WORK` directory).
 
 | Test | Command | Expected | On failure |
 |------|---------|----------|------------|
-| Read app data | `SELECT 1 FROM users LIMIT 1;` | Succeeds (table may be empty) | Fix grants — §14 |
-| No DDL | `CREATE TABLE ddb1_gate11_probe(id int);` | Permission denied | Fix grants |
-| No destructive DDL on `users` | `DROP TABLE users;` | Permission denied | Fix grants |
-| No truncate | `TRUNCATE users CASCADE;` | Permission denied | Fix grants |
-| No ledger read | `SELECT * FROM _migrations LIMIT 1;` | Permission denied | Re-run post-load `REVOKE` on `_migrations` |
-| Write on app tables | Migration role: `CREATE TABLE ddb1_gate11_write_test(id int);` — then app role: `INSERT INTO ddb1_gate11_write_test VALUES (1);` | Insert succeeds | Fix default privileges |
+| Read app data | `SELECT 1 FROM users LIMIT 1;` | Succeeds (table may be empty) | Abort — §14. Correct the procedure, then restart on a recreated database. |
+| No DDL | `CREATE TABLE ddb1_gate11_probe(id int);` | Permission denied | Abort — §14. Correct the procedure, then restart on a recreated database. |
+| No destructive DDL on `users` | `DROP TABLE users;` | Permission denied | Abort — §14. Correct the procedure, then restart on a recreated database. |
+| No truncate | `TRUNCATE users CASCADE;` | Permission denied | Abort — §14. Correct the procedure, then restart on a recreated database. |
+| No ledger read | `SELECT * FROM _migrations LIMIT 1;` | Permission denied | Abort — §14. Correct the procedure, then restart on a recreated database. |
+| Write on app tables | Migration role: `CREATE TABLE ddb1_gate11_write_test(id int);` — then app role: `INSERT INTO ddb1_gate11_write_test VALUES (1);` | Insert succeeds | Abort — §14. Correct the procedure, then restart on a recreated database. |
 | Cleanup | Migration role: `DROP TABLE ddb1_gate11_write_test;` | Dropped | — |
-| Re-verify schema | **E** | `SCHEMA OK` | §14 |
+| Re-verify schema | **E** (migration role) | `SCHEMA OK` | Abort — §14. Correct the procedure, then restart on a recreated database. |
 
 ## 12. Backup and restore gate
 
-**Who:** Operator (migration role). **Blocked for real prod** until [prod-backup-restore-plan.md](prod-backup-restore-plan.md) ships; still document timing when tooling exists.
+**Who:** Operator (migration role on primary database). **Blocked for real prod** until [prod-backup-restore-plan.md](prod-backup-restore-plan.md) ships; still document timing when tooling exists.
 
 | Step | Command | Expected |
 |------|---------|----------|
 | Backup | `pg_dump -Fc -f /path/to/pre-golive.dump` (no secrets in logs) | Exit `0`; non-empty file |
 | Scratch DB | Create empty scratch database on same major PG version | Empty |
-| Restore | `pg_restore --no-owner --no-privileges -d <scratch_db> /path/to/pre-golive.dump` | Exit `0` |
-| Verify | **E** and **F** on scratch | `SCHEMA OK` + `LEDGER OK` |
+| Prove scratch empty | Command **B** on scratch (migration role) | Count `0` |
+| Restore | `pg_restore --exit-on-error --no-owner --no-privileges -d <scratch_db> /path/to/pre-golive.dump` | Exit `0` |
+| Retarget checks | **Separate terminal:** set **both** `PGDATABASE` and `DATABASE_URL` to the **scratch** database (migration role, password via `PGPASSWORD`, no password in URL) | — |
+| Confirm target | Before **E** and **F**, `SELECT current_database();` returns the scratch name | Matches scratch |
+| Verify | **B**, **E**, and **F** on scratch only | **B** `0`; `SCHEMA OK`; `LEDGER OK` |
+
+**Never** run `migrate.js` on the scratch database — it can refill a missing ledger and hide a bad restore.
+
+Without switching `PGDATABASE` / `DATABASE_URL` to scratch, **B**, **E**, and **F** silently test the **original** provisioned database and can pass while restore is broken.
 
 Record backup size and restore duration on the execution record.
 
@@ -236,9 +257,9 @@ Record backup size and restore duration on the execution record.
 | Start app | Owner / operator | Start Passenger with **application role** credentials only | Health check OK |
 | Health | Operator | `GET /backend/health` | Success |
 | Re-enable workflow | Owner | Enable **Deploy Production** in Actions | Enabled |
-| Post-deploy migrate | Operator | Next deploy runs `migrate.js up` via SSH bundle | Logs show nothing to migrate |
+| Post-deploy migrate | Operator | Deploy runs `migrate.js up` with **`MIGRATION_DATABASE_URL`** (migration role), not app credentials | Logs show nothing to migrate |
 
-Production deploy runs `migrate.js up` without pre-checking database state ([`scripts/ci/prod-ssh-backend-deploy.sh`](../../scripts/ci/prod-ssh-backend-deploy.sh)) — gates above must be complete **before** the app connects.
+Production deploy runs `migrate.js up` without pre-checking database state ([`scripts/ci/prod-ssh-backend-deploy.sh`](../../scripts/ci/prod-ssh-backend-deploy.sh)). Today it uses the **application** database settings only — that **blocks** go-live until [prod backup plan](prod-backup-restore-plan.md) Step 9 wires `MIGRATION_DATABASE_URL`. Gates above must be complete **before** the app connects; **do not** grant DDL to the app role as a workaround.
 
 ## 14. Abort rule
 
@@ -267,20 +288,23 @@ Do **not** use on production for first provision:
 
 ## 16. Rehearsal evidence
 
-Disposable rehearsal on **PostgreSQL 16** (`localhost`), commit `dcfa60b10cbc74356403bd4fd0e394d035acb15e`, roles/databases prefixed `ddb1_`.
+Disposable rehearsal on **PostgreSQL 16** (`localhost`), commit `98451f36` (full SHA recorded in PR rehearsal comment after push), roles/databases prefixed `ddb1_`. Commands D / E / F match this revision (fail-closed guards; read-only **F**).
 
 **This rehearsal does not satisfy approval condition 8** (production PostgreSQL major version and host permission limits were not reproduced).
 
 | # | Case | Expected | Result |
 |---|------|----------|--------|
 | 1 | Full procedure §§6–11 | All gates pass | **PASS** |
-| 2 | `canonical.sql` cut after `users` + failing SQL, `psql -1` | Non-zero exit; 0 user objects | **PASS** (exit 3; object count 0) |
+| 2 | `canonical.sql` cut after `users` + failing SQL, `psql -1` | Non-zero exit; 0 user objects | **PASS** (exit 3) |
 | 3 | Same cut without failing SQL | Load exit 0; check **E** fails | **PASS** |
 | 4 | `migrate.js up` on case 3 DB | Ledger complete; **E** still fails | **PASS** |
 | 5 | `migrate.js up` on empty DB | Fails; `_migrations` exists; **B** ≠ 0 | **PASS** |
-| 6 | `pg_dump -Fc` → restore scratch; **E** + **F** | Pass on scratch | **PASS** |
+| 6 | `pg_dump -Fc` → restore scratch; **B** + **E** + **F** on scratch (retargeted env) | Pass on scratch | **PASS** |
+| 7 | Wrong SHA in command D | Non-zero exit; 0 objects | **PASS** (exit 1) |
+| 8 | **E** + **F** on empty database | Both fail | **PASS** |
+| 9 | `migrate.js up` as app role | Permission denied (non-zero) | **PASS** (exit 1) |
 
-Log: `/opt/cursor/artifacts/ddb1-rehearsal-results.txt` (CI artifact path on Cloud Agent; not committed).
+Credential-free log pasted in [PR #3350](https://github.com/AgathaTrack/AgathaTrack/pull/3350) comment (2026-12-30 rerun).
 
 ## 17. Open items for the owner
 
@@ -292,7 +316,7 @@ Log: `/opt/cursor/artifacts/ddb1-rehearsal-results.txt` (CI artifact path on Clo
 | Backup tooling readiness ([prod-backup-restore-plan.md](prod-backup-restore-plan.md)) | Not started — **blocks execution** |
 | [#3323](https://github.com/AgathaTrack/AgathaTrack/issues/3323) automated target mismatch enforcement | Open — dual human check required until delivered |
 | Whether restore scratch database can be created on production host | **TO CONFIRM BY OWNER** |
-| `MIGRATION_DATABASE_URL` (planned Step 9 of backup plan) | Not in code — runtime vs migration URL split **TO CONFIRM BY OWNER** |
+| `MIGRATION_DATABASE_URL` in production deploy ([prod backup plan](prod-backup-restore-plan.md) Step 9) | **BLOCKING** — not implemented; app-only deploy URL breaks post-go-live `migrate.js up` for restricted app roles |
 
 ## Related documentation
 
