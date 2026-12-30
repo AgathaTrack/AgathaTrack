@@ -69,6 +69,38 @@ export async function failOutboxRow(db, rowId, attempts, { retryable, message })
 }
 
 /**
+ * Redaction rows never become terminal: keep retrying, at most 24 hours apart.
+ * @param {import('pg').Pool | import('pg').PoolClient} db
+ */
+export async function rescheduleRedactRow(db, rowId, attempts, message) {
+  const nextAttempts = attempts + 1;
+  await db.query(
+    `UPDATE support_outbox
+     SET status = 'failed',
+         attempts = $2,
+         next_attempt_at = $3::timestamptz,
+         last_error = $4,
+         updated_at = now()
+     WHERE id = $1`,
+    [rowId, nextAttempts, supportOutboxNextAttemptAt(nextAttempts), safeOutboxError(message)],
+  );
+}
+
+/**
+ * Bring back redaction rows that an earlier release parked at the 2099 sentinel.
+ * @param {import('pg').Pool | import('pg').PoolClient} db
+ */
+export async function reviveParkedRedactRows(db) {
+  await db.query(
+    `UPDATE support_outbox
+     SET next_attempt_at = now(), updated_at = now()
+     WHERE kind = 'github_issue_delete'
+       AND status = 'failed'
+       AND next_attempt_at >= '2099-01-01T00:00:00Z'::timestamptz`,
+  );
+}
+
+/**
  * @param {import('pg').PoolClient} client
  * @param {number} issueNumber
  */

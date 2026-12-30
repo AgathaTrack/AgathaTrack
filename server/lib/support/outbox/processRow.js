@@ -1,3 +1,4 @@
+import { logger } from '../../logger.js';
 import { resolveEmailLocale } from '../../email/locale.js';
 import { sendSupportReceiptEmail } from '../../../services/mailService.js';
 import { getSupportReplyTo } from '../../../config/mail.js';
@@ -16,6 +17,7 @@ import {
   markOutboxRowBlocked,
   markOutboxRowSent,
   markOutboxRowSkipped,
+  rescheduleRedactRow,
   writeGithubIssueNumber,
 } from './rowState.js';
 
@@ -146,19 +148,13 @@ async function processGithubIssueRow(pool, row) {
 
 async function processRedactRow(pool, row) {
   const issueNumber = Number(row.github_issue_number);
-  if (!Number.isFinite(issueNumber)) {
-    await failOutboxRow(pool, row.id, row.attempts, {
-      retryable: false,
-      message: 'redact row missing issue number',
-    });
-    return;
-  }
   const outcome = await redactGithubSupportIssue(issueNumber);
   if (!outcome.ok) {
-    await failOutboxRow(pool, row.id, row.attempts, {
-      retryable: outcome.retryable,
-      message: outcome.message,
-    });
+    logger.error(
+      { outboxId: row.id, issueNumber, attempts: row.attempts + 1, reason: outcome.message },
+      'support redaction failed; will retry',
+    );
+    await rescheduleRedactRow(pool, row.id, row.attempts, outcome.message);
     return;
   }
   await markOutboxRowSent(pool, row.id);

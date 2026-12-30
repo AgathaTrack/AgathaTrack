@@ -3,7 +3,7 @@ title: Support ticketing and contact hub
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-29
+last_updated: 2026-12-30
 tags: [domain, customer_support, support-ticketing]
 domain: customer_support
 feature_id: support-ticketing
@@ -45,7 +45,7 @@ Roadmap: [support-roadmap.md §4](../changes/support-roadmap.md#4-phase-1--conta
 | SUPPORT-TICKETING-R-014 | Read-only staff at `/staff/support` (list, detail, screenshots, blocked/failed outbox); no reply/assign/close; no menu entry; server enforces `is_support_staff`. | In delivery |
 | SUPPORT-TICKETING-R-015 | Emails on status changes (deferred beyond Phase 1). | Planned |
 | SUPPORT-TICKETING-R-016 | One receipt EN/FR via outbox; subjects `[AT-XXXXXXXX] We received your request` / `[AT-XXXXXXXX] Nous avons reçu votre demande`; Reply-To `support@`; body never repeats user text; `resolveEmailLocale`. | In delivery |
-| SUPPORT-TICKETING-R-017 | Outbox: `receipt`, `github_issue`, `github_issue_delete`; Node `fetch`; create-issue title `[AT-XXXXXXXX] <category>: <title>`; fenced untrusted body + allowlisted context; statuses pending/sent/failed/blocked/disabled; skip receipt/create if ticket gone; redact from stored issue number (title and body `[removed]`, label `redacted`); startup privacy check for repo. GitHub classification on create is SUPPORT-TICKETING-R-023. | In delivery |
+| SUPPORT-TICKETING-R-017 | Outbox: `receipt`, `github_issue`, `github_issue_delete`; Node `fetch`; create-issue title `[AT-XXXXXXXX] <category>: <title>`; fenced untrusted body + allowlisted context; statuses pending/sent/failed/blocked/disabled; skip receipt/create if ticket gone; redact from stored issue number (title and body `[removed]`, label `redacted`); startup privacy check for repo. Redaction rows are never abandoned: any failure (including a missing repo setting or label) is logged and retried, at most 24 hours apart, until the issue is redacted and labelled or GitHub reports it deleted (410). GitHub classification on create is SUPPORT-TICKETING-R-023. | In delivery |
 | SUPPORT-TICKETING-R-023 | A form submit creates one private issue and sets org issue type and issue fields, not classification labels. `bug` → type **Support Bug**, Support Category empty. `suggestion`, `account`, and `billing` → type **Support Question** with Support Category **Suggestion**, **Account**, or **Billing**. Source is **form**. Website or App is **Website**. Environment is **UAT** when `APP_ENV=uat` and **Prod** when `APP_ENV=production`; otherwise Environment is left empty. The worker does not set Other, email, other, App, Priority, Effort, Start date, Target date, or ATSupport Status. Field ids are resolved by name. Task, Bug, and Feature are not used. If the created issue is missing the requested type or a requested field, the outbox row fails and is not retried. | In delivery |
 | SUPPORT-TICKETING-R-018 | SQL rate limits: signed-in 3/h and 10/24h per account; signed-out 3/h per IP and 5/24h per normalised email; 429 + `Retry-After`; field max lengths; express-rate-limit backstop only with default key. | In delivery |
 | SUPPORT-TICKETING-R-019 | Daily `support_retention` on `scheduler_daily_runs`; erasure in `acceptAccountErasure` before user delete (tickets, paths, issue numbers, outbox, redact rows); export matches normalised email; hand-created email issues (Source **email**) per runbook. | In delivery |
@@ -78,6 +78,7 @@ Roadmap: [support-roadmap.md §4](../changes/support-roadmap.md#4-phase-1--conta
 | Given a suggestion, account, or billing request, when the outbox creates the issue, then the issue type is Support Question and Support Category is Suggestion, Account, or Billing. | SUPPORT-TICKETING-R-023 | test: server/test/support/outbox.test.js |
 | Given `APP_ENV=uat` or `APP_ENV=production`, when the issue is created, then Environment is UAT or Prod. Given any other `APP_ENV`, when the issue is created, then Environment is empty and the issue is still created. | SUPPORT-TICKETING-R-023 | test: server/test/support/outbox.test.js |
 | Given GitHub accepts the create but omits the requested type or a requested field, when the worker reads the issue back, then the outbox row is failed and is not retried. | SUPPORT-TICKETING-R-017, SUPPORT-TICKETING-R-023 | test: server/test/support/outbox.test.js |
+| Given a ticket was purged and GitHub refuses the redaction (for example 401, 403 or 404) or `SUPPORT_GITHUB_REPO` is unset, when the worker runs, then the redact row is rescheduled within 24 hours, an error is logged, and it is not marked sent. | SUPPORT-TICKETING-R-017, SUPPORT-TICKETING-R-019 | test: server/test/support/outboxRedaction.test.js |
 
 ## States & data
 
@@ -134,6 +135,7 @@ In-app replies or ticket history, customer-visible statuses, status-change email
 | SUPPORT-TICKETING-D-019 | No ATSupport Status ↔ Support Stage mirror; D-018 is withdrawn and no board column is copied to an org field | Owner cancelled the mirror on #2345; workflow and scripts removed; nothing reads or writes Support Stage in automation | Live | 2026-11-25 | #2345 |
 | SUPPORT-TICKETING-D-020 | Support screenshots re-encode on the server with `sharp` (`server/lib/support/screenshots/reencode.js`) before private storage; intake gates unchanged | Closes R-008 re-encode debt (#2301); bounds decompression and strips metadata without serving raw uploads | Live | 2026-11-25 | #2301 |
 | SUPPORT-TICKETING-D-021 | PRIV-A engineering evidence (2026-12-29): private GitHub outbox behaviour, redaction vs manual delete, regulatory/bundled legal drift, and PostHog web-vs-consent findings are documented in [`data-inventory-matrix.md`](/docs/engineering/privacy/data-inventory-matrix.md) §8. **SUPPORT-TICKETING-R-022 stays Planned** until PRIV-B notice approval ([#3283](https://github.com/AgathaTrack/AgathaTrack/issues/3283)). | Engineering inventory does not constitute legal acceptance of notice wording | Live | 2026-12-29 | #3275 |
+| SUPPORT-TICKETING-D-022 | Redaction rows have no attempt limit and no terminal state; a 410 from GitHub counts as done | The ticket is already deleted when redaction runs, so an abandoned row would leave customer text on GitHub with no other trace | Live | 2026-12-30 | TBD |
 
 ## Related
 

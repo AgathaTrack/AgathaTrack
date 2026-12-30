@@ -3,6 +3,7 @@ import { SUPPORT_OUTBOX_MAX_ATTEMPTS } from './backoff.js';
 import { refreshSupportIssueCatalogGate } from './issueFieldCatalog.js';
 import { refreshSupportGithubRepoGate } from './repoGate.js';
 import { processSupportOutboxRow } from './processRow.js';
+import { reviveParkedRedactRows } from './rowState.js';
 
 const TABLE_MISSING = '42P01';
 
@@ -16,12 +17,13 @@ export async function drainSupportOutbox(pool, { limit = 10 } = {}) {
 
   let rows;
   try {
+    await reviveParkedRedactRows(pool);
     rows = await pool.query(
       `SELECT id, ticket_id, kind, github_issue_number, status, attempts
        FROM support_outbox
        WHERE status IN ('pending', 'failed')
          AND next_attempt_at <= now()
-         AND attempts < $2
+         AND (kind = 'github_issue_delete' OR attempts < $2)
        ORDER BY next_attempt_at ASC, created_at ASC
        LIMIT $1`,
       [limit, SUPPORT_OUTBOX_MAX_ATTEMPTS],
