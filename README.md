@@ -3,7 +3,7 @@ title: Agatha Track
 owner: Documentation Team
 audience: human
 status: active
-last_updated: 2026-08-21
+last_updated: 2026-12-30
 tags: [overview,getting-started]
 ---
 # Agatha Track
@@ -162,8 +162,9 @@ Tests span domain, data, provider/controller, and widget layers, with integratio
 ### Prerequisites
 
 - Flutter SDK 3.12+ / Dart 3.12+ (CI pins Flutter 3.44.0)
-- Node.js 20+ (backend)
-- PostgreSQL 14+
+- Node.js **22+** (backend; matches CI `NODE_VERSION`, `AGENTS.md` toolchain, and `helmet@9` dependency `engines.node >=22` in `server/package-lock.json`)
+- PostgreSQL 14+ (**16** recommended for local development, Cursor Cloud, and E2E — see `AGENTS.md`)
+- **Replit:** `.replit` may still list `nodejs-20` until the `nodejs-22` module and `node --version` are verified on Replit; do not change the selector without that check ([#3342](https://github.com/AgathaTrack/AgathaTrack/issues/3342))
 
 ### Frontend (Flutter web)
 
