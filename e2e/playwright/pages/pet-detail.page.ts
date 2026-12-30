@@ -179,15 +179,13 @@ export class PetDetailPage {
     await expect(this.page.getByText(pattern)).toHaveCount(0);
   }
 
-  async expectAllCareLoaded(petName: string): Promise<void> {
+  async expectAllCareLoaded(_petName: string): Promise<void> {
     await enableFlutterAccessibility(this.page);
-    const titleEn = /All care/i;
-    const titleFr = new RegExp(`Tous les soins de ${escapeRegExp(petName)}`, 'i');
+    // Global All care (`/pc/events`) shows careActionsSubtitle in the body (not a second "All care" heading).
     await this.page
-      .getByText(titleEn)
-      .or(this.page.getByText(titleFr))
-      .or(this.page.getByRole('heading', { name: titleEn }))
-      .or(this.page.getByRole('heading', { name: titleFr }))
+      .getByText(
+        /What's due from those routines and other scheduled care\.|Ce qui est à faire à partir de ces routines et des soins planifiés\./i,
+      )
       .first()
       .waitFor({ timeout: 15_000 });
     await this.page

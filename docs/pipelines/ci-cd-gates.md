@@ -31,8 +31,10 @@ The hardening program (Phases -1–7) focused on gates, artifacts, and PR signal
 \* Re-measure with `scripts/ci/collect-baseline.sh` after a window of non-cancelled runs.
 
 **Scope ideas (not yet scheduled):** live `@smoke` flake reduction (TLS/hosting),
-localhost E2E stability on deploy-uat, supervised PROD promotion dry-run, regenerate
-baseline table in [ci-cd-baseline.md](./ci-cd-baseline.md) when targets are met.
+supervised PROD promotion dry-run, regenerate baseline table in
+[ci-cd-baseline.md](./ci-cd-baseline.md) when targets are met. *(Post-Pre-UAT programme:
+full localhost E2E moved to `pre-uat-e2e.yml`; deploy-uat blocking proof is HTTP smoke — see
+[promotion-contract.md](./promotion-contract.md).)*
 
 **Approved initiative (phased plan):** [e2e-ci-canary-plan.md](./e2e-ci-canary-plan.md) —
 `@smoke-ci` on PR CI (retries 0), `@smoke-uat` on live UAT (retries 0), full E2E
@@ -190,6 +192,15 @@ every shard keeps the domain coverage gate and cross-domain widget tests on ever
 skipped on narrow PRs, and CI does not run on push to `main`). `pre-push-changed.sh` still narrows locally
 by running `flutter test` under `test/features/<domain>/`.
 
+**Codegen contract:** `flutter-prep` (`_reusable-flutter-prep.yml`) runs canonical `build_runner` +
+legal sync once and uploads Actions artifact **`flutter-prep-<sha>`** containing archive file
+`flutter-prep-artifact.tar.gz`; the `flutter-test` matrix and `flutter-integration` download,
+verify, and restore that tarball (no redundant prep in shards).
+`flutter-analyze` runs its own codegen in parallel (it analyzes the mocks) and no longer gates shards.
+`flutter-build-web` needs no prep: `build_runner` only generates test mocks and the web build uses the
+committed legal assets, so it starts right after `ci-scope` (its canary path is the PR critical path).
+Missing or corrupt prep artifacts fail at download/verify/restore with `::error::` annotations.
+
 **Drift backstop:** non-blocking **`CI full audit (main)`** (`ci-full-audit.yml`) runs the **full** suite on `main` once **12 merges** have landed since the last audited commit, or when no audit ran in the last **7 days**. The check runs after each successful UAT promotion (`scripts/ci/merge-audit-counter.sh`) and reads the last audit from the workflow's own run history; it keeps no saved state, because this workflow may not write the Actions cache. A failed audit still counts as an audit. A failed audit turns the run red and opens a `ci-audit` issue for manual triage; while that issue is open, later failures comment on it (`scripts/ci/spawn-ci-audit-agent-issue.sh`). `audit-gate` must not set `continue-on-error`, which would hide the failure from the alert job. Weekly `audit-advisory.yml` runs raw `npm audit --audit-level=high` on `main` (unfiltered; opens debt issues).
 
 #### npm audit gate (blocking PR / pre-push)
@@ -274,66 +285,7 @@ gh pr checks 193 | rg '^ci-gate'
 
 #### Atomic branch-protection migration (Flutter parallel shards — historical)
 
-Merging this change **removes** the legacy monolithic Flutter job from CI. Until branch
-protection is updated, `main` may be briefly under-protected (no Flutter gate) or PRs may
-be blocked (legacy required check never reports). Treat protection update as part of the
-same rollout window as the merge — not a follow-up chore.
-
-**Pre-merge (on the introducing PR — e.g. #170):**
-
-1. Wait for a **green CI run** on the PR targeting `main`.
-2. Copy exact check names from the run (do not guess):
-
-```bash
-gh pr checks <PR_NUMBER> | rg '^flutter-'
-```
-
-Expected new contexts — **verified on PR #170** (no `(pull_request)` suffix on this repo):
-
-- `flutter-analyze / Flutter (analyze & format)`
-- `flutter-coverage / Flutter domain coverage`
-- `flutter-integration / Flutter integration`
-- `flutter-build-web / Build Flutter web`
-
-Re-verify before editing branch protection (names can differ by org/ruleset):
-
-```bash
-gh pr checks 170 | rg '^flutter-'
-# or via API (authoritative check-run names):
-gh api repos/AgathaTrack/AgathaTrack/commits/$(gh pr view 170 --json headRefOid -q .headRefOid)/check-runs \
-  --jq '.check_runs[] | select(.name | startswith("flutter-")) | .name'
-```
-
-If your ruleset UI shows a `(pull_request)` suffix, use the **exact** string from
-`gh pr checks` / the API — do not strip or add suffixes by hand.
-
-**Merge + protection (single operator session, one ruleset save):**
-
-1. Merge the PR to `main`.
-2. Open **Settings → Branches** (classic) or **Settings → Rules → Rulesets**.
-3. In **one edit**, before saving:
-   - **Add** all four `flutter-*` checks listed above (and keep existing non-Flutter checks).
-   - **Remove** `test-suite / Flutter (analyze, test, build web)` only after the four are added.
-4. **Save once** (atomic). Do not remove the legacy check in a separate save first.
-
-**Verify immediately after save:**
-
-```bash
-gh api repos/AgathaTrack/AgathaTrack/branches/main/protection \
-  --jq '.required_status_checks.contexts'
-# or for rulesets: inspect the ruleset required-check list in the UI
-```
-
-**Optional shard checks** (`flutter-test (<shard>) / Flutter tests (<shard>)`) need
-not be required individually — `ci-gate` fails when any matrix leg fails.
-
-**Codegen contract:** `flutter-prep` (`_reusable-flutter-prep.yml`) runs canonical `build_runner` +
-legal sync once and uploads `flutter-prep-<sha>.tar.gz`; the `flutter-test` matrix and
-`flutter-integration` download, verify, and restore that archive (no redundant prep in shards).
-`flutter-analyze` runs its own codegen in parallel (it analyzes the mocks) and no longer gates shards.
-`flutter-build-web` needs no prep: `build_runner` only generates test mocks and the web build uses the
-committed legal assets, so it starts right after `ci-scope` (its canary path is the PR critical path).
-Missing or corrupt prep artifacts fail at download/verify/restore with `::error::` annotations.
+Legacy rollout (#170) replaced the monolithic `test-suite / Flutter (analyze, test, build web)` check with parallel `flutter-*` jobs; those granular jobs block merge via the **`ci-gate / CI passed`** umbrella (ruleset also requires **`Analyze JavaScript`** and **`execute-plan-scope`** — see **Ruleset maintenance** below; do not add individual `flutter-*` names to the ruleset).
 
 **Stability note:** Keep `ci.yml` caller ids (`startup-smoke`, `test-suite`, `flutter-analyze`, etc.) and reusable
 job `name:` fields aligned with this table when renaming — branch protection matches these
@@ -498,7 +450,7 @@ Stub mode writes an explicit step summary: no FTP/SSH steps ran. Semver is autom
 | Path | When | Behavior |
 |------|------|----------|
 | **Promoted (default)** | UAT artifact exists | `download-uat-artifact.sh` → manifest provenance check → FTP deploy |
-| **Fail closed** | Release publish, or dispatch without fallback | Job fails if artifact missing/expired |
+| **Fail closed** | `workflow_dispatch` (or UAT-dispatched run) without `rebuild_if_missing` | Job fails if artifact missing/expired |
 | **Rebuild fallback** | `workflow_dispatch` + `rebuild_if_missing: true` | Rebuilds via `build-flutter-web.sh`; summary records `non-promoted-rebuild` |
 
 `workflow_dispatch` inputs:

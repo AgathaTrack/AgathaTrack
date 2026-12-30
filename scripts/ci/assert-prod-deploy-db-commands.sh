@@ -1,28 +1,55 @@
 #!/usr/bin/env bash
-# Assert production deploy scripts only invoke migrate.js up (no bootstrap/seed/reset).
+# Assert production deploy paths never invoke bootstrap/seed/reset/raw-SQL tooling,
+# and that the production SSH script still runs migrate.js up.
+# Text scan: catches mistakes, not deliberate obfuscation. Comments are scanned too.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+if [[ "${1:-}" == "--root" ]]; then
+  ROOT="${2:?--root needs a directory}"
+fi
 FAIL=0
 
-check_file() {
-  local file="$1"
-  local label="$2"
-  if grep -qE 'bootstrap-db|uat-reset|regenerate-canonical|seed\.js|seed-migration-ledger' "$file"; then
-    echo "assert-prod-deploy-db: FAIL $label references destructive/bootstrap commands: $file" >&2
-    grep -nE 'bootstrap-db|uat-reset|regenerate-canonical|seed\.js|seed-migration-ledger' "$file" >&2 || true
-    FAIL=1
+BANNED='bootstrap-db|bootstrap-legacy-db|uat-reset|uat-refresh-demo|demo-reset|regenerate-canonical|canonical(\.header)?\.sql|seed\.js|seed-migration-ledger|truncate-data|(^|[^[:alnum:]_-])(psql|dropdb|createdb|pg_restore)([^[:alnum:]_-]|$)|DROP[[:space:]]+(SCHEMA|DATABASE|TABLE)|TRUNCATE[[:space:]]'
+MIGRATE_UP='^[[:space:]]*node[[:space:]]+scripts/migrate\.js[[:space:]]+up[[:space:]]*$'
+
+fail() {
+  echo "assert-prod-deploy-db: FAIL $1" >&2
+  FAIL=1
+}
+
+check_banned() {
+  local rel="$1"
+  local file="${ROOT}/${rel}"
+  if [[ ! -f "$file" ]]; then
+    fail "scanned file is missing: ${rel}"
+    return
   fi
-  if ! grep -q 'migrate\.js up' "$file"; then
-    echo "assert-prod-deploy-db: WARN $label has no migrate.js up: $file" >&2
+  if grep -niE "$BANNED" "$file" >&2; then
+    fail "${rel} references a prohibited database operation (lines above)"
   fi
 }
 
-check_file "${ROOT}/.github/workflows/deploy-prod.yml" "deploy-prod.yml"
-check_file "${ROOT}/scripts/ci/uat-ssh-backend-deploy.sh" "uat-ssh-backend-deploy.sh"
+require_migrate_up() {
+  local rel="$1"
+  local file="${ROOT}/${rel}"
+  [[ -f "$file" ]] || return 0
+  if ! grep -qE "$MIGRATE_UP" "$file"; then
+    fail "${rel} does not run 'node scripts/migrate.js up'"
+  fi
+}
+
+check_banned ".github/workflows/deploy-prod.yml"
+check_banned "scripts/ci/uat-ssh-backend-deploy.sh"
+check_banned "scripts/ci/prod-ssh-backend-deploy.sh"
+check_banned "scripts/ci/prepare-prod-ssh-remote.sh"
+check_banned "scripts/ci/assert-node-modules-symlink.lib.sh"
+
+require_migrate_up "scripts/ci/uat-ssh-backend-deploy.sh"
+require_migrate_up "scripts/ci/prod-ssh-backend-deploy.sh"
 
 if [[ "$FAIL" -ne 0 ]]; then
   exit 1
 fi
 
-echo "assert-prod-deploy-db: OK (deploy paths use migrate.js up only)"
+echo "assert-prod-deploy-db: OK (no prohibited DB operations; migrate.js up present)"

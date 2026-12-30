@@ -114,6 +114,7 @@ prepush_governance_core() {
   bash scripts/ci/check-uat-ssh-action-pin.sh
   bash scripts/ci/shellcheck-uat-deploy-scripts.sh
   bash scripts/ci/assert-prod-deploy-db-commands.sh
+  bash scripts/test/assert-prod-deploy-db-commands.test.sh
 }
 
 # The issue-pipeline v2 manifest runner (convention-discovered suite; never hand-list its files).

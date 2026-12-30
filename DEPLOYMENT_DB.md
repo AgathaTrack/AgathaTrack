@@ -105,7 +105,7 @@ Until approved, operators must **not**:
 - Run standalone `node server/scripts/seed-migration-ledger.js` to “catch up” an empty production database
 - Assume `maybeAutoSeedMigrationLedger` inside `migrate.js up` creates schema or proves parity on an empty production target
 
-**Routine production deploys** on an **existing** application database: production SSH backend deploy runs `node scripts/migrate.js up` only (`scripts/ci/prod-ssh-backend-deploy.sh`, assembled via `scripts/ci/prepare-prod-ssh-remote.sh`). Deploy audit coverage limits are documented in [#3312](https://github.com/AgathaTrack/AgathaTrack/issues/3312).
+**Routine production deploys** on an **existing** application database: production SSH backend deploy runs `node scripts/migrate.js up` only (`scripts/ci/prod-ssh-backend-deploy.sh`, assembled via `scripts/ci/prepare-prod-ssh-remote.sh`). CI audits this path with `scripts/ci/assert-prod-deploy-db-commands.sh`.
 
 A **draft** rehearsed procedure lives in [docs/ops/first-production-db-runbook.md](docs/ops/first-production-db-runbook.md) ([#3348](https://github.com/AgathaTrack/AgathaTrack/issues/3348)). It is **not approved for execution** on production; P1 and the prohibitions above remain in force until the owner approves each run.
 
@@ -262,7 +262,7 @@ Set `DATABASE_URL` and `JWT_SECRET` in your deployment platform's environment co
 | | `scripts/db/bootstrap-legacy-db.sh` |
 | | Archived baseline SQL `db/migrations/archive/v3__initial_uuid_schema.sql` as a deploy recipe |
 
-Production SSH migrate: `scripts/ci/prod-ssh-backend-deploy.sh`. `scripts/ci/assert-prod-deploy-db-commands.sh` scans `deploy-prod.yml` and `scripts/ci/uat-ssh-backend-deploy.sh` only ([#3312](https://github.com/AgathaTrack/AgathaTrack/issues/3312)); it warns when YAML lacks a literal `migrate.js up` even though the SSH bundle may contain it.
+Production SSH migrate: `scripts/ci/prod-ssh-backend-deploy.sh`. `scripts/ci/assert-prod-deploy-db-commands.sh` scans `deploy-prod.yml`, both SSH deploy scripts and the prod SSH bundle inputs; it fails on prohibited database operations or when an SSH deploy script lacks `node scripts/migrate.js up`.
 
 Set `APP_ENV=production` on production hosts. Destructive/bootstrap shell scripts use `scripts/db/lib/require-non-prod.sh`: they refuse when `APP_ENV`/`NODE_ENV` is missing, `production`, or when `server/.env` sets production unless the caller overrides with an explicit non-production value. Node seed/truncate code adds a second `assertNonProduction` check.
 
