@@ -153,6 +153,35 @@ describe('connection target guards (process)', () => {
     expect(result.stderr).toMatch(/PGSERVICE/);
   });
 
+  it('refuses when cwd .env DATABASE_URL conflicts with explicit PG*', () => {
+    const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'conn-cwd-env-'));
+    try {
+      const dbB = 'agatha_cwd_env_conflict_b';
+      fs.writeFileSync(
+        path.join(workDir, '.env'),
+        `DATABASE_URL=postgresql://user:password@localhost:5432/${dbB}\n`,
+      );
+      const env = { ...process.env };
+      delete env.DATABASE_URL;
+      Object.assign(env, {
+        PGHOST: 'localhost',
+        PGPORT: '5432',
+        PGUSER: 'user',
+        PGPASSWORD: 'password',
+        PGDATABASE: 'agatha_cwd_env_conflict_a',
+      });
+      const result = spawnSync(
+        process.execPath,
+        [path.join(serverRoot, 'scripts/connection-target.js'), 'cwd-env', '--shell'],
+        { cwd: workDir, env, encoding: 'utf8' },
+      );
+      expect(result.status).toBe(1);
+      expect(result.stderr).toMatch(/point to different databases/);
+    } finally {
+      fs.rmSync(workDir, { recursive: true, force: true });
+    }
+  });
+
   it('refuses unsupported DATABASE_URL query parameters for psql export', () => {
     const env = pinnedEnv({
       PGDATABASE: 'agatha_eval',

@@ -35,7 +35,7 @@ Write tooling (bootstrap, migrate, seed, UAT reset, and related `scripts/db/*` h
 
 1. Compare host, port, user and database. Host compares case-insensitively; port compares as a number.
 2. Only an **explicitly set, non-empty** `PG*` value can conflict. Built-in defaults never do.
-3. Values from `server/.env` count as explicit (shell scripts load them via `connection-target.js`). A shell `DATABASE_URL` that disagrees with `PG*` in `server/.env` is a conflict.
+3. Values from `server/.env` and the process cwd `.env` count as explicit (write scripts load both via `connection-target.js` / `migrate.js` in that order: `server/.env` first, then cwd `.env`; dotenv never overrides variables already set in the shell). Shell `DATABASE_URL` or `PG*` that disagree with file-backed values are a conflict.
 4. `localhost` and `127.0.0.1` are different hosts.
 5. A password-only difference logs a warning; `DATABASE_URL` wins for Node. Error text never includes passwords or URLs.
 6. No flag bypasses the check.
@@ -50,7 +50,7 @@ Write tooling (bootstrap, migrate, seed, UAT reset, and related `scripts/db/*` h
 
 **Contract A (operator procedure):** On disposable databases, prefer **matching** PG\* and `DATABASE_URL`, or set **only one** family and let tooling derive the other. When they disagree, scripts exit non-zero before any write.
 
-**Inherited / file-backed values:** `server/.env` participates in the check. URL-only bootstrap/migrate works when shell PG\* are unset and `DATABASE_URL` (or dotenv) names the target. CI pins both where both tools run (see `server/test/db/schemaBootstrapPaths.integration.test.js`).
+**Inherited / file-backed values:** Precedence is **shell** → `server/.env` → cwd `.env`. Both dotenv files participate in the check; `server/.env` wins over cwd `.env` for the same key. URL-only bootstrap/migrate works when shell PG\* are unset and a dotenv file names the target. CI pins both where both tools run (see `server/test/db/schemaBootstrapPaths.integration.test.js`).
 
 | Variable pattern | Safe use |
 |------------------|----------|
@@ -58,7 +58,7 @@ Write tooling (bootstrap, migrate, seed, UAT reset, and related `scripts/db/*` h
 | `DATABASE_URL` only (shell PG\* unset) | Bootstrap and migrate use the URL (PG\* exported for `psql`) |
 | Matching PG\* + `DATABASE_URL` | Recommended when mixing shell and Node in one workflow |
 | Conflicting PG\* vs `DATABASE_URL` | Scripts **refuse** before writes — fix env, then retry |
-| Dotenv-only (`server/.env`) | Valid when the file names one consistent target; unset conflicting shell exports |
+| Dotenv-only (`server/.env` and/or cwd `.env`, shell unset) | Valid when the files name one consistent target; `server/.env` overrides cwd `.env` |
 | `APP_ENV=development` refused / production | Bootstrap and destructive profiles **refused** — not a connection mismatch |
 
 Never log passwords or full connection strings in tickets or CI output.

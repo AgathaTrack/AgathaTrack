@@ -121,7 +121,7 @@ describe('connection target integration (PostgreSQL)', () => {
     const env = pgEnv(DB_A, {
       DATABASE_URL: pgEnv(DB_B).DATABASE_URL,
     });
-    const result = run('bash', [`${repoRoot}/e2e/scripts/bootstrap-db.sh`], env);
+    const result = run('bash', ['e2e/scripts/bootstrap-db.sh'], env);
     expect(result.status).not.toBe(0);
     expect(result.stderr).toMatch(/point to different databases/);
     expect(publicTableCount(DB_A)).toBe(0);
@@ -133,7 +133,7 @@ describe('connection target integration (PostgreSQL)', () => {
     expect(freshDatabase(DB_A).status).toBe(0);
     expect(freshDatabase(DB_B).status).toBe(0);
 
-    expect(run('bash', [`${repoRoot}/e2e/scripts/bootstrap-db.sh`], pgEnv(DB_B)).status).toBe(0);
+    expect(run('bash', ['e2e/scripts/bootstrap-db.sh'], pgEnv(DB_B)).status).toBe(0);
     run(
       'psql',
       ['-d', DB_B, '-c', "DELETE FROM _migrations WHERE name >= '100'"],
@@ -142,7 +142,7 @@ describe('connection target integration (PostgreSQL)', () => {
     const before = migrationLedgerCount(DB_B);
 
     const env = pgEnv(DB_A, { DATABASE_URL: pgEnv(DB_B).DATABASE_URL });
-    const result = run('bash', [`${repoRoot}/e2e/scripts/bootstrap-db.sh`], env);
+    const result = run('bash', ['e2e/scripts/bootstrap-db.sh'], env);
     expect(result.status).not.toBe(0);
     expect(publicTableCount(DB_A)).toBe(0);
     expect(migrationLedgerCount(DB_B)).toBe(before);
@@ -156,7 +156,7 @@ describe('connection target integration (PostgreSQL)', () => {
     createMarker(DB_B, 'marker_b');
 
     const env = pgEnv(DB_A, { DATABASE_URL: pgEnv(DB_B).DATABASE_URL });
-    const result = run('bash', [`${repoRoot}/scripts/db/uat-reset.sh`], env);
+    const result = run('bash', ['scripts/db/uat-reset.sh'], env);
     expect(result.status).not.toBe(0);
     expect(publicTableCount(DB_A)).toBeGreaterThan(0);
     expect(publicTableCount(DB_B)).toBeGreaterThan(0);
@@ -204,10 +204,10 @@ describe('connection target integration (PostgreSQL)', () => {
       dropDatabase(db);
       expect(createDatabase(db).status).toBe(0);
       const env = buildEnv(db);
-      const first = run('bash', [`${repoRoot}/e2e/scripts/bootstrap-db.sh`], env);
+      const first = run('bash', ['e2e/scripts/bootstrap-db.sh'], env);
       expect(first.status).toBe(0);
       expect(publicTableCount(db)).toBeGreaterThan(0);
-      const second = run('bash', [`${repoRoot}/e2e/scripts/bootstrap-db.sh`], env);
+      const second = run('bash', ['e2e/scripts/bootstrap-db.sh'], env);
       expect(second.status).toBe(0);
       dropDatabase(db);
     }

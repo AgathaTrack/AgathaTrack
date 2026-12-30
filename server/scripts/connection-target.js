@@ -16,6 +16,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // quiet: dotenv logs to stdout by default, which would corrupt --shell output.
 dotenv.config({ path: path.resolve(__dirname, '../.env'), quiet: true });
+dotenv.config({ quiet: true });
 
 const LIBPQ_SSL_MODES = new Set([
   'disable', 'allow', 'prefer', 'require', 'verify-ca', 'verify-full',
