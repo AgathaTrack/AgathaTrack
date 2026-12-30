@@ -68,6 +68,8 @@ Every name below is referenced from tracked non-test server application code (`g
 | PRIVATE_HEALTH_UPLOAD_DIR | `server/lib/privateHealthStorage.js` | Private health document storage root |
 | PRIVATE_SUPPORT_SCREENSHOT_DIR | `server/lib/support/screenshots/storage.js` | Support screenshot storage root |
 | PUBLIC_ACCESS_MODE | `server/config/publicAccess.js` | `open` / `coming_soon` gating |
+| REVENUECAT_API_BASE | `server/config/revenuecat.js` | RevenueCat REST base URL (default `https://api.revenuecat.com/v1`) |
+| REVENUECAT_SECRET_API_KEY | `server/config/revenuecat.js` | RevenueCat secret API key (**secret**); unset disables server-side subscriber deletion on account erasure |
 | SEED_CARE_CLOCK | `server` seed scripts / care fixtures | Fixed clock for deterministic seeds |
 | SESSION_SECRET | `server/config/jwtSecret.js` | Legacy alias for `JWT_SECRET` |
 | STATIC_UPLOAD_RATE_LIMIT_MAX | `server/config/rateLimit.js` | Static upload max per window |
@@ -170,3 +172,4 @@ Copy [`server/.env.example`](../../server/.env.example) to `server/.env` for loc
 | Date | Decision |
 |------|----------|
 | 2026-12-30 | SETUP #3342 — canonical env doc; name-by-name reconciliation table added |
+| 2026-12-30 | Added RevenueCat variables introduced by #3362 |
