@@ -3,7 +3,7 @@ title: Contributing to Agatha Track
 owner: Documentation Team
 audience: human
 status: active
-last_updated: 2026-09-29
+last_updated: 2026-12-30
 tags: [contributing,workflow]
 ---
 # Contributing to Agatha Track
