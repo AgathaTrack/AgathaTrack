@@ -178,6 +178,7 @@ function catalogFetch(extra) {
     const path = String(url);
     if (path.endsWith('/issue-types')) return jsonResponse(200, CATALOG_TYPES);
     if (path.endsWith('/issue-fields')) return jsonResponse(200, CATALOG_FIELDS);
+    if (path.endsWith('/repos/AgathaTrack/AgathaTrackPrivate')) return jsonResponse(200, { private: true });
     return extra(path, init);
   });
 }
