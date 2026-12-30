@@ -3,7 +3,7 @@ title: Support intake operations runbook
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-29
+last_updated: 2026-12-30
 tags: [ops, customer_support, support-intake]
 ---
 
@@ -92,6 +92,16 @@ The following table describes failure and gating states for create-issue rows an
 | `failed` (retryable) | Create returns 5xx, 429 or a network error, or a success response with no numeric issue number (`github create missing issue number`) | Row is retried with backoff up to the attempt limit. | Automatic until the limit. |
 | `failed` (terminal, no issue) | Create returns another 4xx, such as 401, 403 or 422 | Row fails with no retry. No issue number is stored. | Operator reviews `last_error`. No automatic retry. |
 | `failed` (classification missing) | Create succeeded, but readback still lacks the requested type or a requested field | The issue number is stored on the ticket. Row fails with `github issue missing classification` and no retry. | Manual. Correct the type or fields on the GitHub issue by hand. SUPPORT-TICKETING-R-013 lets staff correct the issue type and Support Category afterwards. Do not re-submit the form or requeue the row: the ticket already holds the issue number, so the worker refuses a second create (`github issue already recorded`). |
+
+### Failed redactions (code behaviour)
+
+Redaction rows (`github_issue_delete`) are never abandoned. Every failure logs `support redaction failed; will retry` with the outbox id, issue number, attempt count and reason, and is retried at most 24 hours apart. They do not appear in the staff queue, because the ticket is already deleted. List the outstanding ones on the host, from the backend folder:
+
+```bash
+echo "SELECT id, github_issue_number, attempts, next_attempt_at, last_error, created_at FROM support_outbox WHERE kind = 'github_issue_delete' AND status <> 'sent' ORDER BY created_at;" | node scripts/ops/sql_readonly.js
+```
+
+An empty list means every redaction is done. Otherwise fix the cause shown in `last_error` (usually the token) and wait for the next retry. Do not unset `SUPPORT_GITHUB_REPO`, or point it at another repository, while rows are outstanding: rows store only an issue number.
 
 ### Environment evidence (pending)
 
