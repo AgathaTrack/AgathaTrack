@@ -257,7 +257,6 @@ class _CareCompactListState extends ConsumerState<CareCompactList> {
           selections: selections,
           onSelectionsChanged: _applySelections,
           onClearAll: _clearNonPetFilters,
-          showClearAll: chips.isNotEmpty,
         ),
         clear: _clearNonPetFilters,
       ),

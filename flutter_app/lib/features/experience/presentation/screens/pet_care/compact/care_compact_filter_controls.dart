@@ -12,7 +12,6 @@ Future<void> showCareCompactFilterSheet({
   required CollectionFilterSelections selections,
   required ValueChanged<CollectionFilterSelections> onSelectionsChanged,
   required VoidCallback onClearAll,
-  required bool showClearAll,
 }) {
   var current = selections;
   return showModalBottomSheet<void>(
@@ -28,7 +27,10 @@ Future<void> showCareCompactFilterSheet({
           setSheetState(() => current = next);
           onSelectionsChanged(next);
         },
-        showClearAll: showClearAll,
+        showClearAll: careCompactRemovableChips(
+          dimensions: dimensions,
+          selections: current,
+        ).isNotEmpty,
         onClearAll: () {
           final next = careCompactClearNonPetSelections(current);
           setSheetState(() => current = next);
