@@ -78,6 +78,7 @@ Use **separate terminals** (or repo-root subshells). **Classify the database** a
 
 ```bash
 sudo pg_ctlcluster 16 main start
+(cd server && npm ci)
 export PGUSER=user PGPASSWORD=password PGHOST=localhost PGPORT=5432 PGDATABASE=agatha_db
 export DATABASE_URL=postgresql://user:password@localhost:5432/agatha_db
 # Verified empty (DEPLOYMENT_DB.md): APP_ENV=development ./e2e/scripts/bootstrap-db.sh
