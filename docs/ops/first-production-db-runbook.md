@@ -288,7 +288,7 @@ Do **not** use on production for first provision:
 
 ## 16. Rehearsal evidence
 
-Disposable rehearsal on **PostgreSQL 16** (`localhost`), commands verified at commit `b0f22339af7bc3485e3f6950109e1fef7c1bb472` (see PR #3350 comment); PR head documents the same command text. Roles/databases prefixed `ddb1_`. Commands D / E / F: fail-closed guards; read-only **F**.
+Disposable rehearsal on **PostgreSQL 16** (`localhost`), commands verified at merge commit `0248a310fa8e988f0f7572d42df9446492b17fa9` (pushed; see PR #3350 comment). Clean worktree at that SHA; roles/databases prefixed `ddb1_`. Commands D / E / F: fail-closed guards; read-only **F**.
 
 **This rehearsal does not satisfy approval condition 8** (production PostgreSQL major version and host permission limits were not reproduced).
 
@@ -299,7 +299,8 @@ Disposable rehearsal on **PostgreSQL 16** (`localhost`), commands verified at co
 | 3 | Same cut without failing SQL | Load exit 0; check **E** fails | **PASS** |
 | 4 | `migrate.js up` on case 3 DB | Ledger complete; **E** still fails | **PASS** |
 | 5 | `migrate.js up` on empty DB | Fails; `_migrations` exists; **B** ≠ 0 | **PASS** |
-| 6 | `pg_dump -Fc` → restore scratch; **B** + **E** + **F** on scratch (retargeted env) | Pass on scratch | **PASS** |
+| 6 | `pg_dump -Fc` → scratch retarget; **B** `0` before restore; restore; **E** + **F** on scratch | **B** `0` before restore; **E** and **F** pass after | **PASS** |
+| 10 | `PGDATABASE` ≠ database in `DATABASE_URL`; `migrate.js up` | Refuses; no writes to either witness DB | **PASS** |
 | 7 | Wrong SHA in command D | Non-zero exit; 0 objects | **PASS** (exit 1) |
 | 8 | **E** + **F** on empty database | Both fail | **PASS** |
 | 9 | `migrate.js up` as app role | Permission denied (non-zero) | **PASS** (exit 1) |
