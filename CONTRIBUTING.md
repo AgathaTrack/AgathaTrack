@@ -3,7 +3,7 @@ title: Contributing to Agatha Track
 owner: Documentation Team
 audience: human
 status: active
-last_updated: 2026-09-29
+last_updated: 2026-12-30
 tags: [contributing,workflow]
 ---
 # Contributing to Agatha Track
@@ -23,6 +23,7 @@ Rationale: batching reduces repeated CI on `main` as coverage grows. See `.curso
 
 1. Read `docs/architecture/modularity.md` and `AGENTS.md`.
 2. Cursor rules in `.cursor/rules/` encode project standards for agents and humans.
+3. Backend configuration: copy `server/.env.example` → `server/.env`; see [`docs/engineering/server-environment.md`](docs/engineering/server-environment.md) for the full variable inventory.
 
 ## Avoiding branch conflicts
 
@@ -50,7 +51,9 @@ Governance gates in `pre-push.sh` include `scripts/check_care_item_boundary.sh`,
 Manual breakdown if needed:
 
 ```bash
-cd server && npm ci && node ../scripts/npm_audit_gate.js --package server && npx jest --env=node --forceExit
+(cd server && npm ci && node ../scripts/npm_audit_gate.js --package server && npm run test:unit)
+# Full active suite (includes server/test/db/): start PostgreSQL, align PG* + DATABASE_URL, then:
+# (cd server && npm test)
 cd flutter_app && flutter pub get && dart run build_runner build --delete-conflicting-outputs
 cd flutter_app && flutter analyze --no-fatal-warnings --no-fatal-infos
 cd flutter_app && flutter test --concurrency=4 --exclude-tags=integration

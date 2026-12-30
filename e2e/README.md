@@ -3,7 +3,7 @@ title: Agatha Track E2E / BDD Tests
 owner: Documentation Team
 audience: human
 status: active
-last_updated: 2026-12-29
+last_updated: 2026-12-30
 tags: [testing,e2e,playwright]
 ---
 # Agatha Track E2E / BDD Tests
@@ -70,26 +70,63 @@ e2e/
 
 ## Quick start
 
-```bash
-# From repo root
-chmod +x e2e/scripts/run-local.sh
-./e2e/scripts/run-local.sh
-```
+### Recommended — multi-terminal (safe database targeting)
 
-Or step by step:
+Use **separate terminals** (or repo-root subshells). **Classify the database** and align targets **before any bootstrap or migrate** — see [`DEPLOYMENT_DB.md`](../DEPLOYMENT_DB.md) and [`AGENTS.md`](../AGENTS.md) PostgreSQL section. On partial or unknown state, **stop**; do not run bootstrap or `migrate.js`.
+
+**Terminal 1 — database (dispose / non-production only)**
 
 ```bash
 sudo pg_ctlcluster 16 main start
+(cd server && npm ci)
+export PGUSER=user PGPASSWORD=password PGHOST=localhost PGPORT=5432 PGDATABASE=agatha_db
+export DATABASE_URL=postgresql://user:password@localhost:5432/agatha_db
+# Verified empty (DEPLOYMENT_DB.md): APP_ENV=development ./e2e/scripts/bootstrap-db.sh
+# Existing valid DB: cd server && node scripts/migrate.js up
+```
 
-cd flutter_app && flutter build web --release --no-tree-shake-icons
+**Terminal 2 — Flutter web build**
 
-cd server
-PGUSER=user PGPASSWORD=password PGHOST=localhost PGPORT=5432 PGDATABASE=agatha_db node bin/start.js
+```bash
+cd flutter_app
+flutter pub get
+flutter build web --release --no-tree-shake-icons
+```
 
+**Terminal 3 — API (single origin, keep running)**
+
+```bash
+cd server && npm ci
+export PGUSER=user PGPASSWORD=password PGHOST=localhost PGPORT=5432 PGDATABASE=agatha_db
+export DATABASE_URL=postgresql://user:password@localhost:5432/agatha_db
+export E2E=1
+node bin/start.js
+# Wait until healthy: curl -sf http://localhost:3000/backend/health
+```
+
+**Terminal 4 — Playwright (server must already be up)**
+
+```bash
 cd e2e
 npm ci
 npx playwright install chromium --with-deps
+export E2E_BASE_URL=http://localhost:3000
 npm test
+```
+
+### Shortcut — `e2e/scripts/run-local.sh` (secondary)
+
+One-shot script for convenience. **Limitations (script is not modified in SETUP):**
+
+- Runs `bootstrap-db.sh` **before** exporting the pinned `PG*` block used for `bin/start.js` — risk of **split database targets** if your shell already had conflicting `PG*` / `DATABASE_URL`.
+- May **kill** whatever is listening on port **3000**.
+- Still sets `E2E=1` (required for local rate-limit behaviour).
+
+Use only on a **disposable** database after you understand the targeting contract above.
+
+```bash
+chmod +x e2e/scripts/run-local.sh
+./e2e/scripts/run-local.sh
 ```
 
 ## Useful commands

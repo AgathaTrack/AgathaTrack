@@ -120,7 +120,11 @@ Web build: `flutter build web --release --no-tree-shake-icons`
 
 ### Backend tests
 
-`cd server && npx jest --env=node --forceExit` — mock pool, no live DB required.
+From `server/`:
+
+- `npm run test:unit` — active suites **without** `server/test/db/` (no live PostgreSQL)
+- `npm test` — full **active** suite including DB integration tests (PostgreSQL must be up; align `PG*` and `DATABASE_URL`)
+- `npm run test:frozen` — **manual** frozen-domain subset only (`jest.config.frozen.cjs`), not every ignored frozen test
 
 ### Calendar dates
 
