@@ -256,8 +256,11 @@ Record backup size and restore duration on the execution record.
 | Owner sign-off | Owner | Confirms all gates PASS on execution record | Written approval |
 | Start app | Owner / operator | Start Passenger with **application role** credentials only | Health check OK |
 | Health | Operator | `GET /backend/health` | Success |
+| Resume cron | Owner / operator | Re-enable the `care_tick` cron paused in [§5](#5-pause-everything), using **application-role** credentials, or install it per [care-tick.md](care-tick.md) if this is a new host | One scheduled run completes successfully, verified as described in [care-tick.md](care-tick.md) |
 | Re-enable workflow | Owner | Enable **Deploy Production** in Actions | Enabled |
 | Post-deploy migrate | Operator | Deploy runs `migrate.js up` with **`MIGRATION_DATABASE_URL`** (migration role), not app credentials | Logs show nothing to migrate |
+
+**Go-live is not complete** until the **Resume cron** row passes (including a successful `care_tick` run per [care-tick.md](care-tick.md)).
 
 Production deploy runs `migrate.js up` without pre-checking database state ([`scripts/ci/prod-ssh-backend-deploy.sh`](../../scripts/ci/prod-ssh-backend-deploy.sh)). Today it uses the **application** database settings only — that **blocks** go-live until [prod backup plan](prod-backup-restore-plan.md) Step 9 wires `MIGRATION_DATABASE_URL`. Gates above must be complete **before** the app connects; **do not** grant DDL to the app role as a workaround.
 
@@ -300,10 +303,10 @@ Disposable rehearsal on **PostgreSQL 16** (`localhost`), commands verified at me
 | 4 | `migrate.js up` on case 3 DB | Ledger complete; **E** still fails | **PASS** |
 | 5 | `migrate.js up` on empty DB | Fails; `_migrations` exists; **B** ≠ 0 | **PASS** |
 | 6 | `pg_dump -Fc` → scratch retarget; **B** `0` before restore; restore; **E** + **F** on scratch | **B** `0` before restore; **E** and **F** pass after | **PASS** |
-| 10 | `PGDATABASE` ≠ database in `DATABASE_URL`; `migrate.js up` | Refuses; no writes to either witness DB | **PASS** |
 | 7 | Wrong SHA in command D | Non-zero exit; 0 objects | **PASS** (exit 1) |
 | 8 | **E** + **F** on empty database | Both fail | **PASS** |
 | 9 | `migrate.js up` as app role | Permission denied (non-zero) | **PASS** (exit 1) |
+| 10 | `PGDATABASE` ≠ database in `DATABASE_URL`; `migrate.js up` | Refuses; no writes to either witness DB | **PASS** |
 
 Credential-free log pasted in [PR #3350](https://github.com/AgathaTrack/AgathaTrack/pull/3350) comment (2026-12-30 rerun).
 
