@@ -51,9 +51,9 @@ Governance gates in `pre-push.sh` include `scripts/check_care_item_boundary.sh`,
 Manual breakdown if needed:
 
 ```bash
-cd server && npm ci && node ../scripts/npm_audit_gate.js --package server && npm run test:unit
+(cd server && npm ci && node ../scripts/npm_audit_gate.js --package server && npm run test:unit)
 # Full active suite (includes server/test/db/): start PostgreSQL, align PG* + DATABASE_URL, then:
-# cd server && npm test
+# (cd server && npm test)
 cd flutter_app && flutter pub get && dart run build_runner build --delete-conflicting-outputs
 cd flutter_app && flutter analyze --no-fatal-warnings --no-fatal-infos
 cd flutter_app && flutter test --concurrency=4 --exclude-tags=integration
