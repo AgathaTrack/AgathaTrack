@@ -902,7 +902,7 @@ Still open (non-blocking): whether to add a "dot only for needs-response" badge 
 | **Mark all read** | Tab-scoped (Activity vs For you); only sets `is_read` | Global update for all rows | `scope=activity\|for_you` on read-all |
 | **Push matrix** | Honest when transport absent | Push toggles visible | Push column hidden; deferred help copy |
 | **FAQ A1** | Care in Actions, not bell inbox | Promised inbox care reminders | Updated EN/FR `.arb` |
-| **A1 legacy bootstrap** | Record existing device quietly + one-time intro | First device skipped A1 (OK) but no intro | `device_security_intro_pending` + dismissible banner |
+| **A1 legacy bootstrap** | Record existing device quietly; no inbox chrome intro (N20) | First device skipped A1 (OK); account rows only | `device_security_intro_pending` preference retained server-side; dismiss API unchanged |
 | **Push to other devices** | Deferred programme item | — | Unchanged; see `deferred.md` |
 
 ### Rev 2.5 — as-built (v2.1 readiness Plan C, wave 1)
