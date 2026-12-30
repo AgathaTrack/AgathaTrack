@@ -591,7 +591,7 @@ The notification settings screen shows a matrix of **category × channel**:
 | PR | Outcome | Verifiable by |
 |---|---|---|
 | 1 | Stop creating `overdue`/`due_soon` inbox rows. Migration: archive existing `overdue`/`due_soon` rows **only**, and backfill-reclassify every other legacy row per §3.4 (no blanket archive). Client parses new kinds safely. Doc checklist AC-MG-5 lands before this PR. | AC-CR-*, AC-MG-* |
-| 2 | Two-tab inbox (Activity / Suggestions), empty states, explainer, badge rules | AC-IN-*, AC-BG-* |
+| 2 | Two-tab inbox (Activity / Suggestions), empty states, badge rules | AC-IN-*, AC-BG-* |
 | 3 | Relationship emitters per §3.2 (R1–R12, R14–R17; R13 excluded as future), the §3.4 type→kind map for new rows, explicit `type` everywhere, and privacy rules | AC-AC-*, AC-PR-* |
 | 4 | Inline actions + Needs your response *(core)*; grouping, R4/R18 *(enhancement)* | AC-IA-*, AC-GR-* |
 | 5 | Server-generated suggestions S1–S7, rate limits, cards, feedback | AC-SG-*, AC-FB-* |
@@ -838,7 +838,7 @@ Still open (non-blocking): whether to add a "dot only for needs-response" badge 
 | Type codes | camelCase kept (N3); §3.4 full migration matrix. Code check found `general` used for transfers, memorial and org flows, and `householdInviteReceived` / `shareInviteAccepted` defaulting to `care`. These are now reclassified, not archived (FR-CR-5, AC-CR-6, AC-MG-6). |
 | Reversibility | Schema-only `down` + backup runbook (FR-MG-6, AC-MG-4). |
 | Badge vs tab | Normative indicator matrix §5.4.1; AC-BG-8. |
-| Explainer / tab memory | Server-side explainer flag; tab memory per device and session (FR-IN-7, AC-IN-9/11). |
+| Tab memory | Per device and session (FR-IN-7, AC-IN-11). |
 | Realtime | Defined transport, no sockets in v2 (FR-BG-6/7); AC-BG-5 bounded and sleep-free. |
 | "Seen after 1 s" | Seen when the Suggestions tab is opened (§7.4, AC-FB-5). |
 | Per-pet mute, help copy | FR-SE-5/6, AC-SE-9. |

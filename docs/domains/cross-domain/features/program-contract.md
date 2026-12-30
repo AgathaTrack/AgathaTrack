@@ -5,7 +5,7 @@ audience: agent
 domain: cross-domain
 feature_id: program_contract
 status: active
-last_updated: 2026-10-08
+last_updated: 2026-12-30
 related_prs: []
 ---
 
@@ -75,7 +75,7 @@ discipline as `g0-contract-pack.md` so the two programs read consistently.
 | **Permission override** | An individually granted/revoked permission key on a specific org member, audited (D16) |
 | **Pet Care workspace** | Individual-carer shell at `/pc/*` (plum). Product term replaces legacy **Guardian** and drawer **My Pets**. See [pet_care README](/docs/domains/pet_care/README.md). |
 | **My Pets** (section) | Dashboard pet-rail preview only — not the workspace name (D38). |
-| **Care Actions** | Dashboard due-items block eyebrow + **Actions** bottom-nav destination for `/pc/events` (D38). Not notification kind `care`. |
+| **Care due today** / **Care** | Dashboard due-items block title / bottom-nav destination for `/pc/events` (D38, amended by NAV-L-1). Not notification kind `care`. |
 
 ### Forbidden synonyms (this program)
 
@@ -85,8 +85,8 @@ discipline as `g0-contract-pack.md` so the two programs read consistently.
 | "Settings" (as a global nav item) | Account (global) vs organisation edit/customisations (org-scoped) vs self-card preferences (per-person, per-org) |
 | "Home" (as a route/button) | Pet Care home (`/pc/home`) or Shelter entry (`/o/orgs`) — there is no generic Home |
 | "Guardian" / "My Pets" (as workspace label) | **Pet Care** (EN) / **Suivi** (FR) — D38 |
-| "Due and Overdue" (dashboard section title) | **Care Actions** (eyebrow **CARE ACTIONS** / FR **SOINS**) — D38 supersedes D34 label for this block |
-| "Care" (bottom nav tab) | **Actions** (EN) / **Soins** (FR) — D38 |
+| "Due and Overdue" (dashboard section title) | **Care due today** (FR **Soins à faire aujourd'hui**) — NAV-L-1 supersedes the D34 and D38 labels for this block |
+| "Actions" / "All Actions" (bottom nav tab, care list) | **Care** (EN) / **Soins** (FR) — NAV-L-1 supersedes D38 |
 | Foster Admin / Pet Admin / Team Admin as if they were wire roles | Bundle presets over permission keys on the `admin` wire role |
 
 ---

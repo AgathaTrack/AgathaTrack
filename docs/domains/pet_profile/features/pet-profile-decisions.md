@@ -3,7 +3,7 @@ title: Pet profile decisions
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-13
+last_updated: 2026-12-30
 tags: [pet_profile, decisions]
 domain: pet_profile
 feature_id: pet-profile-decisions
@@ -42,13 +42,15 @@ Product decisions for Pet Care dashboard, pet timeline, events, and vet UX (D17â
 
 **D34 note:** Section titles in D34 used "Due and Overdue" for the care block; **D38** supersedes that label with **Care Actions** / **Actions** nav. **My Pets** and **Veterinary team** unchanged (D-AWAY-012).
 
+**D34 / D38 amendment (2026-12-29, [NAV-L-1](/docs/domains/navigation/features/navigation-decisions.md)):** the due-items block is now titled **Care due today** (FR **Soins Ã  faire aujourd'hui**), its link is **Open Care** (FR **Ouvrir Soins**), and the nav tab is **Care** (FR **Soins**).
+
 ## User journeys
 
 User-facing flows for pet carers managing pets in AgathaTrack.
 
 ### Pet Care dashboard (landing)
 
-The Pet Care dashboard (`/pc/home`) is a section landing page with three symmetric previews: **My Pets**, **Care Actions** (eyebrow CARE ACTIONS), and **Care team**. Each section shows a compact subset and links to the full management screen. Locked brief: [guardian-dashboard-brief.md](guardian-dashboard-brief.md).
+The Pet Care dashboard (`/pc/home`) is a section landing page with three symmetric previews: **My Pets**, **Care due today**, and **Care team**. Each section shows a compact subset and links to the full management screen. Locked brief: [guardian-dashboard-brief.md](guardian-dashboard-brief.md).
 
 ### Create and edit pet
 
@@ -135,7 +137,7 @@ GuardianTodayOrientation(
 
 - Pass state and summary from the presentation foundation; do not watch providers inside the widget.
 - `summary` is required for `attention` and `allClear`; missing data resolves to `partial`.
-- Compose once above My Pets, Care Actions, and Veterinary team; no individual care rows; grouped semantic summary for screen readers; retry is the only interactive control (48dp target).
+- Compose once above My Pets, Care due today, and Veterinary team; no individual care rows; grouped semantic summary for screen readers; retry is the only interactive control (48dp target).
 
 ### Dashboard desk framing (D-desk)
 
