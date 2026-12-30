@@ -107,6 +107,7 @@ import 'package:pet_profile_app/features/people/domain/enums/contact_kind.dart';
 import 'package:pet_profile_app/features/people/domain/enums/contact_role.dart';
 import 'package:pet_profile_app/features/people/domain/enums/contact_status.dart';
 import 'package:pet_profile_app/features/people/domain/enums/relationship_kind.dart';
+import 'package:pet_profile_app/features/people/domain/people_api_exception.dart';
 import 'package:pet_profile_app/features/people/domain/repositories/people_repository.dart';
 import 'package:pet_profile_app/features/people/domain/services/contact_vet_mapping.dart';
 import 'package:pet_profile_app/features/people/domain/services/desk_ranking.dart';
@@ -159,4 +160,4 @@ import 'package:pet_profile_app/features/weight_tracking/domain/entities/weight_
 import 'package:pet_profile_app/features/weight_tracking/domain/repositories/weight_repository.dart';
 import 'package:pet_profile_app/features/weight_tracking/domain/weight_entry_sort.dart';
 
-const int coverageHelperDomainFileCount = 157;
+const int coverageHelperDomainFileCount = 158;

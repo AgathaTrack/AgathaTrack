@@ -269,3 +269,25 @@ test('R7: entrypoint must not export data layer', () => {
   assert.equal(res.code, 1);
   assert.match(res.out, /NEW R7\|flutter_app\/lib\/features\/vet\/vet\.dart\|flutter_app\/lib\/features\/vet\/data\/vet_store\.dart/);
 });
+
+test('R7: support entrypoint is checked, including nested data directories', () => {
+  const root = initRepo();
+  write(root, `${LIB}/support/staff/data/staff_api.dart`, 'class StaffApi {}\n');
+  write(root, `${LIB}/support/support.dart`, "export 'staff/data/staff_api.dart';\n");
+  const res = run(root);
+  assert.equal(res.code, 1);
+  assert.match(res.out, /NEW R7\|\S+\/support\/support\.dart\|\S+\/support\/staff\/data\/staff_api\.dart/);
+});
+
+test('R7: data export behind nested barrels fails, and an export loop terminates', () => {
+  const root = initRepo();
+  write(root, `${LIB}/support/staff/data/staff_api.dart`, 'class StaffApi {}\n');
+  write(root, `${LIB}/support/support.dart`, "export 'staff/staff.dart';\n");
+  write(root, `${LIB}/support/staff/staff.dart`, "export '../support.dart';\nexport 'inner.dart';\n");
+  write(root, `${LIB}/support/staff/inner.dart`, "import 'data/staff_api.dart';\n");
+  assert.equal(run(root).code, 0, 'an import is not an export');
+  write(root, `${LIB}/support/staff/inner.dart`, "export 'data/staff_api.dart';\n");
+  const res = run(root);
+  assert.equal(res.code, 1);
+  assert.match(res.out, /NEW R7\|\S+\/support\/support\.dart\|\S+\/support\/staff\/data\/staff_api\.dart/);
+});
