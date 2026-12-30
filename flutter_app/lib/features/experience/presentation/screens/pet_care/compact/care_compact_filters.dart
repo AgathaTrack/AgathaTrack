@@ -136,10 +136,9 @@ List<ActiveFilterChipSpec> careCompactActiveChips({
 List<ActiveFilterChipSpec> careCompactRemovableChips({
   required List<CollectionFilterDimension> dimensions,
   required CollectionFilterSelections selections,
-}) => careCompactActiveChips(
-  dimensions: dimensions,
-  selections: selections,
-).where((chip) => chip.dimensionId != ManageEventsCollectionFilterIds.pet).toList();
+}) => careCompactActiveChips(dimensions: dimensions, selections: selections)
+    .where((chip) => chip.dimensionId != ManageEventsCollectionFilterIds.pet)
+    .toList();
 
 /// Whether [scope] limits the list to a strict subset of [eligiblePets].
 bool careCompactPetListNarrows(CareScope scope, List<Pet> eligiblePets) {
