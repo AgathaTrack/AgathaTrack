@@ -2582,7 +2582,7 @@
   "supportStaffOutboxEmpty": "No outbox rows for this ticket.",
   "supportStaffAttachmentsSection": "Screenshots",
   "supportStaffAttachmentsEmpty": "No screenshots on this ticket.",
-  "supportStaffOutboxAlertTooltip": "Blocked or failed outbox row",
+  "supportStaffOutboxAlertTooltip": "Blocked, failed, or disabled outbox row",
   "supportStaffDescriptionHeading": "Description",
   "supportStaffReporterLine": "Reporter: {email}",
   "@supportStaffReporterLine": {
