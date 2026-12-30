@@ -44,6 +44,14 @@ test('uat migrate parse: missing line → unknown', () => {
   assert.equal(pending, 'unknown');
 });
 
+test('prepare-uat-ssh-remote bundles migrate parser for remote deploy', () => {
+  const prepare = path.join(__dirname, 'prepare-uat-ssh-remote.sh');
+  const bundle = path.join(__dirname, '../../.ci-uat-ssh-remote.sh');
+  execFileSync('bash', [prepare], { cwd: path.join(__dirname, '../..') });
+  const contents = require('fs').readFileSync(bundle, 'utf8');
+  assert.match(contents, /uat_migrate_apply_status_output/);
+});
+
 test('uat deploy state: migrate fields survive post-restart state write', () => {
   const out = execFileSync('bash', [stateTest], { encoding: 'utf8' });
   assert.match(out, /migrate state integration OK/);
