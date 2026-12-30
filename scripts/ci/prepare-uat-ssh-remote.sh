@@ -6,6 +6,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 NM_LIB="${ROOT}/scripts/ci/assert-node-modules-symlink.lib.sh"
 HT_LIB="${ROOT}/scripts/ci/uat-htaccess.lib.sh"
 E2E_LIB="${ROOT}/scripts/ci/uat-e2e-env.lib.sh"
+MIGRATE_LIB="${ROOT}/scripts/ci/uat-migrate-status-parse.lib.sh"
 DEPLOY="${ROOT}/scripts/ci/uat-ssh-backend-deploy.sh"
 OUT="${ROOT}/.ci-uat-ssh-remote.sh"
 
@@ -18,6 +19,8 @@ OUT="${ROOT}/.ci-uat-ssh-remote.sh"
   echo
   cat "$E2E_LIB"
   echo
+  cat "$MIGRATE_LIB"
+  echo
   # Deploy body starts at HOME= (libs inlined above; never source on remote).
   awk '/^HOME=.*uat_nm_home_dir/,0' "$DEPLOY"
 } >"$OUT"
@@ -28,6 +31,10 @@ if grep -qE '^source .*(assert-node-modules|uat_nm|uat-htaccess|uat_htaccess)' "
 fi
 if grep -qE 'verify-server-deps-installed\.sh|\$\(dirname "\$0"\)' "$OUT"; then
   echo "::error::${OUT} still references external scripts — bundle is broken for remote SSH" >&2
+  exit 1
+fi
+if ! grep -qF 'uat_migrate_apply_status_output' "$OUT"; then
+  echo "::error::${OUT} missing uat_migrate_apply_status_output — migrate parser not bundled" >&2
   exit 1
 fi
 if ! grep -qF 'uat_nm_verify_server_deps' "$OUT"; then
