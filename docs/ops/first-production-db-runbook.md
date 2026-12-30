@@ -288,7 +288,7 @@ Do **not** use on production for first provision:
 
 ## 16. Rehearsal evidence
 
-Disposable rehearsal on **PostgreSQL 16** (`localhost`), commit `98451f36` (full SHA recorded in PR rehearsal comment after push), roles/databases prefixed `ddb1_`. Commands D / E / F match this revision (fail-closed guards; read-only **F**).
+Disposable rehearsal on **PostgreSQL 16** (`localhost`), commands verified at commit `b0f22339af7bc3485e3f6950109e1fef7c1bb472` (see PR #3350 comment); PR head documents the same command text. Roles/databases prefixed `ddb1_`. Commands D / E / F: fail-closed guards; read-only **F**.
 
 **This rehearsal does not satisfy approval condition 8** (production PostgreSQL major version and host permission limits were not reproduced).
 
