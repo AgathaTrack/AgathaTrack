@@ -550,7 +550,8 @@
   },
   "careSafeguardEvidenceTrendDown": "Le poids a tendance à baisser dans le temps",
   "careLoadError": "Impossible de charger les soins pour le moment.",
-  "careEyebrow": "Actions de soins",
+  "careEyebrow": "Soins à faire aujourd'hui",
+  "dashboardOpenCare": "Ouvrir Soins",
   "petsEyebrow": "ANIMAUX",
   "petsNavLabel": "Animaux",
   "allCare": "Tous les soins",
@@ -1902,11 +1903,11 @@
 
   "faqNotificationsTitle": "Notifications",
   "faqNotificationsQ1": "Quelles notifications vais-je recevoir ?",
-  "faqNotificationsA1": "Activité regroupe invitations, changements d'accès et sécurité du compte. Les soins en retard ou à faire aujourd'hui sont sur l'onglet Soins (Actions) et son badge—not dans la cloche. Les suggestions Agatha sont sous Pour vous si activées.",
+  "faqNotificationsA1": "Activité regroupe invitations, changements d'accès et sécurité du compte. Les soins en retard ou à faire aujourd'hui sont sur l'onglet Soins et son badge—not dans la cloche. Les suggestions Agatha sont sous Suggestions si activées.",
   "notificationDeviceSecurityIntro": "Nous mémorisons désormais les appareils qui se connectent. Une alerte s'affichera pour un nouvel appareil. Cet appareil a été enregistré discrètement pour ne pas alerter inutilement les comptes existants.",
   "notificationSettingsPushDeferredHelp": "Les notifications push sur ce téléphone ou d'autres appareils ne sont pas encore disponibles. Les réglages boîte de réception et e-mail restent actifs.",
   "faqNotificationsQ2": "Comment gérer mes préférences de notification ?",
-  "faqNotificationsA2": "Ouvrez l'écran Notifications complet (lorsque votre interface affiche une icône notifications dans la barre, appuyez dessus) et utilisez l'icône paramètres en haut. Vous pouvez aussi ouvrir les paramètres de notification depuis l'onglet Pour vous lorsque les suggestions sont désactivées.",
+  "faqNotificationsA2": "Ouvrez l'écran Notifications complet (lorsque votre interface affiche une icône notifications dans la barre, appuyez dessus) et utilisez le menu « Plus d'options ». Vous pouvez aussi ouvrir les paramètres de notification depuis l'onglet Suggestions lorsque les suggestions sont désactivées.",
   "faqNotificationsQ3": "Puis-je désactiver les notifications pour un animal spécifique ?",
   "faqNotificationsA3": "Oui. Chaque animal a une option de mise en sourdine dans ses paramètres de notification. Les animaux mis en sourdine ne généreront aucune notification de santé tant qu'ils ne seront pas réactivés.",
   "faqNotificationsQ4": "Puis-je reporter une notification ?",
@@ -2602,12 +2603,21 @@
     "placeholders": { "count": { "type": "int" } }
   },
   "notificationInboxTabActivity": "Activité",
-  "notificationInboxTabForYou": "Pour vous",
+  "notificationInboxTabForYou": "Suggestions",
+  "notificationCloseDrawer": "Fermer les notifications",
+  "notificationInboxOverflowTooltip": "Options de notifications",
   "notificationNeedsResponse": "Réponse attendue",
+  "notificationInboxAccountSection": "Compte",
+  "notificationFromOrganization": "De : {organization}",
+  "@notificationFromOrganization": {
+    "placeholders": {
+      "organization": {
+        "type": "String"
+      }
+    }
+  },
   "notificationInboxActivityEmpty": "Rien de nouveau pour l'instant. Quand quelqu'un partage un animal ou rejoint votre foyer, vous le verrez ici.",
   "notificationInboxForYouEmpty": "Pas de suggestion pour l'instant.",
-  "notificationInboxV2Explainer": "Les rappels sont dans Actions. Votre boîte de réception regroupe les nouvelles des personnes et les suggestions d'Agatha.",
-  "notificationInboxV2ExplainerActionsLink": "Ouvrir Actions",
   "notificationInboxForYouSuggestionsOff": "Les suggestions Agatha sont désactivées. Réactivez-les ici pour qu'Agatha repère à nouveau des pistes de soins.",
   "notificationSettingsMatrixTitle": "Boîte de réception et envoi",
   "notificationSettingsMatrixHelp": "Choisissez comment chaque catégorie vous contacte. Les éléments in-app apparaissent dans la boîte de réception lorsqu'ils sont activés.",
@@ -3704,7 +3714,7 @@
   "careAgendaAnytime": "À tout moment",
   "careAgendaNothingDueToday": "Rien à faire aujourd'hui",
   "careAgendaOrientation": "{overdue} en retard · {today} à faire aujourd'hui",
-  "careNavAttentionBadgeSemantics": "{count, plural, =1{Actions : 1 soin à faire ou en retard aujourd'hui} other{Actions : {count} soins à faire ou en retard aujourd'hui}}",
+  "careNavAttentionBadgeSemantics": "{count, plural, =1{Soins : 1 soin à faire ou en retard aujourd'hui} other{Soins : {count} soins à faire ou en retard aujourd'hui}}",
   "@careNavAttentionBadgeSemantics": {"placeholders": {"count": {"type": "int"}}},
   "careAgendaShowUpcoming": "Afficher les soins à venir",
   "careAgendaHideUpcoming": "Masquer les soins à venir",

@@ -1,92 +1,54 @@
 import 'package:flutter/material.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
 
-/// Title row, destinations, and mark-all-read for the notification slide-over panel.
+import 'notification_inbox_overflow_menu.dart';
+
+/// Title, close control, and overflow menu for the wide notification drawer (IN-01, IN-02).
 class NotificationPanelHeader extends StatelessWidget {
   const NotificationPanelHeader({
     super.key,
     required this.l,
     required this.theme,
-    required this.onOpenInbox,
+    required this.onClose,
     required this.onOpenSettings,
     this.onMarkAllRead,
   });
 
   final AppLocalizations l;
   final ThemeData theme;
-  final VoidCallback onOpenInbox;
+  final VoidCallback onClose;
   final VoidCallback onOpenSettings;
   final VoidCallback? onMarkAllRead;
-
-  static const _minTouch = Size(48, 48);
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 4, 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Text(
-            l.notifications,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.bold,
+          Expanded(
+            child: Text(
+              l.notifications,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
-          const SizedBox(height: 4),
-          Wrap(
-            alignment: WrapAlignment.end,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 0,
-            children: [
-              Semantics(
-                identifier: 'notification_panel_open_inbox',
-                button: true,
-                label: l.notificationOpenInbox,
-                child: Focus(
-                  autofocus: true,
-                  child: IconButton(
-                    tooltip: l.notificationOpenInbox,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 48,
-                      height: 48,
-                    ),
-                    onPressed: onOpenInbox,
-                    icon: const Icon(Icons.inbox_outlined),
-                  ),
-                ),
-              ),
-              Semantics(
-                identifier: 'notification_panel_settings',
-                button: true,
-                label: l.notificationSettingsTooltip,
-                child: IconButton(
-                  tooltip: l.notificationSettingsTooltip,
-                  constraints: const BoxConstraints.tightFor(
-                    width: 48,
-                    height: 48,
-                  ),
-                  onPressed: onOpenSettings,
-                  icon: const Icon(Icons.settings_outlined),
-                ),
-              ),
-              Semantics(
-                identifier: 'notification_panel_mark_all_read',
-                button: true,
-                enabled: onMarkAllRead != null,
-                label: l.markAllRead,
-                excludeSemantics: true,
-                child: TextButton.icon(
-                  style: TextButton.styleFrom(
-                    minimumSize: _minTouch,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  onPressed: onMarkAllRead,
-                  icon: const Icon(Icons.done_all, size: 18),
-                  label: Text(l.markAllRead),
-                ),
-              ),
-            ],
+          Semantics(
+            identifier: 'notification_panel_close',
+            button: true,
+            label: l.notificationCloseDrawer,
+            child: IconButton(
+              tooltip: l.notificationCloseDrawer,
+              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+              onPressed: onClose,
+              icon: const Icon(Icons.close),
+            ),
+          ),
+          NotificationInboxOverflowMenu(
+            onOpenSettings: onOpenSettings,
+            onMarkAllRead: onMarkAllRead,
           ),
         ],
       ),

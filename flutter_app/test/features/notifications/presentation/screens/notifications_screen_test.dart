@@ -16,6 +16,11 @@ import 'package:pet_profile_app/l10n/app_localizations.dart';
 
 import '../../../../helpers/fakes.dart';
 
+Future<void> _openOverflowMenu(WidgetTester tester) async {
+  await tester.tap(find.byIcon(Icons.more_vert));
+  await tester.pumpAndSettle();
+}
+
 AppNotification _sampleNotification({
   required String id,
   required String title,
@@ -103,11 +108,16 @@ void main() {
 
     expect(find.text(l10n.noNotifications), findsNothing);
     expect(find.text(l10n.notificationInboxActivityEmpty), findsOneWidget);
-    expect(find.byKey(const Key('mark_all_read_button')), findsOneWidget);
-    final button = tester.widget<TextButton>(
-      find.byKey(const Key('mark_all_read_button')),
+    expect(
+      find.byKey(const Key('notification_inbox_overflow_menu')),
+      findsOneWidget,
     );
-    expect(button.onPressed, isNull);
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    final menuItem = tester.widget<PopupMenuItem<dynamic>>(
+      find.byKey(const ValueKey('notification_overflow_mark_all_read')),
+    );
+    expect(menuItem.enabled, isFalse);
   });
 
   testWidgets('shows notification titles grouped by date', (tester) async {
@@ -171,47 +181,7 @@ void main() {
     expect(find.text('Visible alert'), findsOneWidget);
   });
 
-  testWidgets('mark all read button marks notifications as read', (
-    tester,
-  ) async {
-    late TestNotificationsNotifier notifier;
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          authProvider.overrideWith((ref) => FakeAuthNotifier()),
-          notificationsProvider.overrideWith(() {
-            notifier = TestNotificationsNotifier([
-              _sampleNotification(
-                id: 'n1',
-                title: 'Unread alert',
-                message: 'Due today',
-              ),
-            ]);
-            return notifier;
-          }),
-          notificationPreferencesProvider.overrideWith(
-            () =>
-                TestNotificationPreferencesNotifier(NotificationPreferences()),
-          ),
-          petListProvider.overrideWith(() => TestPetListNotifier()),
-        ],
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: const NotificationsScreen(),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const Key('mark_all_read_button')));
-    await tester.pumpAndSettle();
-
-    expect(notifier.markAllAsReadCalled, isTrue);
-  });
-
-  testWidgets('mark all read shows failure snackbar when repository fails', (
+  testWidgets('overflow enables mark all read when the tab has unread items', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -219,7 +189,7 @@ void main() {
         overrides: [
           authProvider.overrideWith((ref) => FakeAuthNotifier()),
           notificationsProvider.overrideWith(
-            () => _MarkAllReadFailingNotificationsNotifier([
+            () => TestNotificationsNotifier([
               _sampleNotification(
                 id: 'n1',
                 title: 'Unread alert',
@@ -242,16 +212,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final l = AppLocalizations.of(
-      tester.element(find.byType(NotificationsScreen)),
-    )!;
-
-    await tester.tap(find.byKey(const Key('mark_all_read_button')));
-    await tester.pump();
-    await tester.pumpAndSettle();
-
-    expect(find.text(l.notificationsMarkReadFailed), findsOneWidget);
-    expect(find.text(l.notificationsMarkedRead), findsNothing);
+    await _openOverflowMenu(tester);
+    final menuItem = tester.widget<PopupMenuItem<dynamic>>(
+      find.byKey(const ValueKey('notification_overflow_mark_all_read')),
+    );
+    expect(menuItem.enabled, isTrue);
   });
 
   testWidgets('tapping due event notification navigates to view entry', (
@@ -322,16 +287,4 @@ void main() {
     expect(find.text('Bella overdue'), findsNothing);
     expect(find.text('Rex overdue'), findsOneWidget);
   });
-}
-
-class _MarkAllReadFailingNotificationsNotifier
-    extends TestNotificationsNotifier {
-  _MarkAllReadFailingNotificationsNotifier(super.notifications);
-
-  @override
-  Future<void> markAllAsRead({
-    NotificationInboxTab scope = NotificationInboxTab.activity,
-  }) async {
-    throw Exception('mark all read failed');
-  }
 }

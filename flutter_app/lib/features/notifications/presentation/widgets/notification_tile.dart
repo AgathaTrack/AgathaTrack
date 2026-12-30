@@ -96,6 +96,10 @@ class NotificationTile extends ConsumerWidget {
         ? pets.where((p) => p.id == notification.petId).firstOrNull
         : null;
     final petColor = pet != null ? resolvePetAccentColor(context, pet) : null;
+    final organizationLabel = _organizationLabel(ref, notification, l);
+    if (organizationLabel != null) {
+      semantics.add(organizationLabel);
+    }
 
     final tileColor = isUnread ? accent.unreadSurface : null;
     final stripColor = petColor ?? accent.primary.withAlpha(180);
@@ -147,6 +151,20 @@ class NotificationTile extends ConsumerWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
+                                if (organizationLabel != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 2),
+                                    child: Text(
+                                      organizationLabel,
+                                      style: theme.textTheme.labelMedium
+                                          ?.copyWith(
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
+                                  ),
                                 if (notification.petName != null &&
                                     notification.petName!.isNotEmpty)
                                   Padding(
@@ -278,6 +296,29 @@ class _KindChip extends StatelessWidget {
       ),
     );
   }
+}
+
+String? _organizationLabel(
+  WidgetRef ref,
+  AppNotification notification,
+  AppLocalizations l,
+) {
+  if (notification.kind != NotificationKind.administrative) {
+    return null;
+  }
+  final orgId = notification.organizationId;
+  if (orgId == null || orgId.isEmpty) {
+    return null;
+  }
+  final pets = ref.watch(petListProvider).valueOrNull ?? const [];
+  for (final pet in pets) {
+    if (pet.organizationId == orgId &&
+        pet.organizationName != null &&
+        pet.organizationName!.isNotEmpty) {
+      return l.notificationFromOrganization(pet.organizationName!);
+    }
+  }
+  return null;
 }
 
 class _StatusChip extends StatelessWidget {

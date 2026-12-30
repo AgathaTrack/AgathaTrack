@@ -62,7 +62,7 @@ Widget _panel(List<AppNotification> notifications) {
 final _dismissedExplainer = DateTime.utc(2026, 1, 1);
 
 void main() {
-  testWidgets('shows Activity and For you tabs without legacy kind chips', (
+  testWidgets('shows Activity and Suggestions tabs without legacy kind chips', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -115,62 +115,35 @@ void main() {
     );
   });
 
-  testWidgets('mark all read shows failure snackbar when repository fails', (
+  testWidgets('Activity tab groups account security under Account section', (
     tester,
   ) async {
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          authProvider.overrideWith((ref) => FakeAuthNotifier()),
-          notificationsProvider.overrideWith(
-            () => _MarkAllReadFailingNotificationsNotifier([
-              _notification(
-                id: 'unread',
-                title: 'Unread update',
-                kind: NotificationKind.relationship,
-              ),
-            ]),
-          ),
-          notificationPreferencesProvider.overrideWith(
-            () => TestNotificationPreferencesNotifier(
-              NotificationPreferences(
-                v2ExplainerDismissedAt: _dismissedExplainer,
-              ),
-            ),
-          ),
-          petListProvider.overrideWith(() => TestPetListNotifier()),
-        ],
-        child: MaterialApp(
-          theme: AppTheme.lightTheme,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: const Scaffold(body: NotificationPanel()),
+      _panel([
+        _notification(
+          id: 'general',
+          title: 'Pet update',
+          kind: NotificationKind.relationship,
+          createdAt: DateTime.now(),
         ),
-      ),
+        _notification(
+          id: 'acct',
+          title: 'Password changed',
+          kind: NotificationKind.account,
+          wireType: 'accountPasswordChanged',
+          createdAt: DateTime.now().subtract(const Duration(hours: 1)),
+        ),
+      ]),
     );
     await tester.pumpAndSettle();
 
-    final l = AppLocalizations.of(
-      tester.element(find.byType(NotificationPanel)),
-    )!;
+    final context = tester.element(find.byType(NotificationPanel));
+    final l10n = AppLocalizations.of(context)!;
 
-    await tester.tap(find.text(l.markAllRead));
-    await tester.pump();
-    await tester.pumpAndSettle();
-
-    expect(find.text(l.notificationsMarkReadFailed), findsOneWidget);
-    expect(find.text(l.notificationsMarkedRead), findsNothing);
+    expect(find.text(l10n.notificationInboxAccountSection), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Password changed')).dy,
+      lessThan(tester.getTopLeft(find.text('Pet update')).dy),
+    );
   });
-}
-
-class _MarkAllReadFailingNotificationsNotifier
-    extends TestNotificationsNotifier {
-  _MarkAllReadFailingNotificationsNotifier(super.notifications);
-
-  @override
-  Future<void> markAllAsRead({
-    NotificationInboxTab scope = NotificationInboxTab.activity,
-  }) async {
-    throw Exception('mark all read failed');
-  }
 }

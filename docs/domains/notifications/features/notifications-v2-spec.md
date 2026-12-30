@@ -3,7 +3,7 @@ title: Notifications — Activity, account & Agatha Suggestions
 owner: Product
 audience: both
 status: accepted (rev 2.5.1)
-last_updated: 2026-12-01
+last_updated: 2026-12-29
 tags: [domain,notifications,spec,suggestions,sharing]
 domain: notifications
 feature_id: notifications
@@ -43,6 +43,8 @@ Decision IDs **D12–D16** are already taken (roles and permissions), so new dec
 | **N14** | `suggestion_expires_at` means "active suggestion TTL" on live rows and "quiet window ends at" on archived rows (`dismissed`, `not_relevant`, `expired`). Scheduler expiry overwrites the prior TTL on archive — intentional single column (no `suggestion_suppress_until`). Constant: `SUGGESTION_EXPIRY_QUIET_WINDOW_DAYS` (30) in `server/lib/suggestions/suggestionConstants.js`. |
 | **N18** | For `kind = suggestion`, **NFR-6 overrides FR-AC-3**: former carers do not retain visible or actionable suggestion inbox rows after access ends; shared care decisions from the inbox require current suggestion-recipient eligibility (owner, co-parent, household full access), not broad `HEALTH_EDIT`. Shipped in care-intelligence HF-1. |
 | **N15** | In active Pet Care, the inbox and bell hide Shelter/Fostering wire types (`NotificationPetCareInboxFilter`). Product announcements (`adminMessageReceived`) collapse to one dismissible banner; row chips use v2 kind labels (People, Update, Account security). |
+| **N19** | **IN-01 / IN-02 (2026-12-29).** Wide shell: the bell slide-over **is** the inbox (Activity + **Suggestions** tab label; internal tab id unchanged). Header: **Close** (`notification_panel_close`, Escape) + overflow menu (`notification_inbox_overflow_menu`) for mark-all-read (active tab) and notification settings — no separate “open full inbox” control in the drawer. Compact layout still uses the full-screen `/notifications` route. |
+| **N20** | **IN/SEC (2026-12-29).** Retire the one-time **device security intro** banner from the inbox chrome (A1 bootstrap copy lives in account security rows only). Activity lists **Account** items under an **Account** section (N10). Administrative rows with `organization_id` show **From: &lt;org&gt;** when the org name is known from the user’s pets. |
 
 Accepting this spec includes the documentation checklist in AC-MG-5.
 
@@ -123,7 +125,7 @@ anywhere else in the app? If not, it is not an inbox notification.
 |---|---|
 | **Inbox** | The list behind the global bell (panel on wide screens, screen on mobile). |
 | **Activity** | Inbox tab for relationship/access/administrative events caused by *someone else* or by the system on someone's behalf. |
-| **For you** | Inbox tab for Agatha Suggestions. |
+| **Suggestions** (UI; internal tab id `forYou`) | Inbox tab for Agatha Suggestions. |
 | **Suggestion** | A server-generated, pet-scoped recommendation with an explanation and one primary action. |
 | **Actor** | The person whose action caused the notification (inviter, sharer, remover…). |
 | **Subject pet** | The pet the notification is about (nullable for household/account-level items). |
@@ -900,7 +902,7 @@ Still open (non-blocking): whether to add a "dot only for needs-response" badge 
 | **Mark all read** | Tab-scoped (Activity vs For you); only sets `is_read` | Global update for all rows | `scope=activity\|for_you` on read-all |
 | **Push matrix** | Honest when transport absent | Push toggles visible | Push column hidden; deferred help copy |
 | **FAQ A1** | Care in Actions, not bell inbox | Promised inbox care reminders | Updated EN/FR `.arb` |
-| **A1 legacy bootstrap** | Record existing device quietly + one-time intro | First device skipped A1 (OK) but no intro | `device_security_intro_pending` + dismissible banner |
+| **A1 legacy bootstrap** | Record existing device quietly; no inbox chrome intro (N20) | First device skipped A1 (OK); account rows only | `device_security_intro_pending` preference retained server-side; dismiss API unchanged |
 | **Push to other devices** | Deferred programme item | — | Unchanged; see `deferred.md` |
 
 ### Rev 2.5 — as-built (v2.1 readiness Plan C, wave 1)
@@ -918,9 +920,9 @@ User-facing flows for the global bell and inbox. v2 ships in PR1–PR8 (§12). U
 
 ### Open the inbox from the header bell
 
-On every authenticated screen, the header shows a persistent bell. On wide layouts it opens a full-height right slide-over; on compact layouts, a full screen with the same content. The inbox has two tabs: **Activity** (default) and **For you**.
+On every authenticated screen, the header shows a persistent bell. On wide layouts it opens a full-height right slide-over that **is** the inbox; on compact layouts, a full screen with the same content. The inbox has two tabs: **Activity** (default) and **Suggestions** (N19).
 
-The panel header exposes **Open full inbox** and **Notification settings** as 48 dp controls (tooltips and semantics identifiers `notification_panel_open_inbox` / `notification_panel_settings`). Each closes the drawer and pushes `/notifications` or `/notifications/settings` respectively (D-4.1). Journey coverage: `trust_surfaces.feature` — *Bell panel opens notification settings from the shell*, *Bell panel opens the full inbox from the shell*.
+The wide drawer header exposes **Close** (`notification_panel_close`, also **Escape**) and an overflow menu (`notification_inbox_overflow_menu`) for **Mark all as read** (active tab) and **Notification settings** (closes the drawer then pushes `/notifications/settings`). Compact `/notifications` uses the same overflow in the app bar (N19). Journey coverage: `trust_surfaces.feature` — *Bell panel opens notification settings from the shell*, *Bell drawer shows Activity and Suggestions inbox tabs*.
 
 The bell shows a **number** for items that need you: invites to answer, urgent items, and an unanswered new-sign-in alert. It shows a **dot** when there is only something new to read. Care reminders never touch the bell.
 
@@ -1032,6 +1034,8 @@ Source: §0 above.
 | **N16** | **Mark all read** (panel + full inbox): success shows `notificationsMarkedRead`; repository failure shows `notificationsMarkReadFailed` (no false success). Shared `performMarkAllRead` helper. | locked | truthful-release-debt P1 |
 | **N17** | Care reminder and care-linked inbox taps deep-link to the **occurrence screen** when an occurrence id is resolved (`health_occurrence_id` on the wire — from `suggestion_payload.health_occurrence_id` or earliest pending occurrence for the entry) with `source=notification`; otherwise care item detail. Refs #1540 / DEBT-D-NOTIF. Dedicated DB column deferred (forbidden-path migration). | locked | notification-occurrence-deeplink |
 | **N18** | For `kind = suggestion`, NFR-6 overrides FR-AC-3: inaccessible users cannot list, count, or mutate suggestion rows; inbox feedback that changes `care_recommendations` requires suggestion-recipient eligibility. | locked | care-intelligence-v2 HF-1 |
+| **N19** | Bell drawer chrome per BA IN-01/IN-02: Close + overflow (mark all read, settings); second tab labelled **Suggestions** (not “For you”). | locked | notif-care-nav P2 |
+| **N20** | No device-security intro in inbox; Account section; org “From:” on administrative rows when resolvable. | locked | notif-care-nav P3 |
 
 ## 19. Programme & rollout index
 
@@ -1115,7 +1119,7 @@ Open debt rows: [/docs/debt/debt.md](/docs/debt/debt.md) (filter **Domain = noti
 
 | Key | EN | FR |
 |---|---|---|
-| `faqNotificationsA1` | Your inbox (bell icon) shows two things. **Activity**: people and account updates, such as someone sharing a pet with you, invites to answer, household changes, sign-ins from a new device, and subscription updates. **For you**: Agatha's suggestions for your pets. Care reminders are in **Actions** and are sent as reminders on your device. | Votre boîte de réception (icône cloche) contient deux onglets. **Activité** : les mises à jour liées aux personnes et à votre compte, par exemple un animal partagé avec vous, des invitations à accepter, des changements dans le foyer, une connexion depuis un nouvel appareil ou votre abonnement. **Pour vous** : les suggestions d'Agatha pour vos animaux. Les rappels de soins se trouvent dans **Soins** et vous sont envoyés comme rappels sur votre appareil. |
+| `faqNotificationsA1` | Activity shows invites, access changes, and account security items. Care due and overdue work appears on the **Care** tab and its badge—not in the notification bell. Agatha suggestions appear under **Suggestions** when enabled. | Activité regroupe invitations, changements d'accès et sécurité du compte. Les soins en retard ou à faire aujourd'hui sont sur l'onglet **Soins** et son badge—not dans la cloche. Les suggestions Agatha sont sous **Suggestions** si activées. |
 | `faqNotificationsA2` | Go to Account → Notification settings. For each category you can choose in-app, push and email. Security notices (new sign-in, password change, access removed) are always sent. | Allez dans Compte → Paramètres de notification. Pour chaque catégorie, choisissez entre l'application, les notifications push et l'e-mail. Les alertes de sécurité (nouvelle connexion, mot de passe modifié, accès retiré) sont toujours envoyées. |
 | `faqNotificationsA3` | Yes. Muting a pet stops its care reminders, Agatha's suggestions and people-update pushes for that pet. Security notices are never muted. | Oui. Mettre un animal en sourdine arrête ses rappels de soins, les suggestions d'Agatha et les notifications push liées aux personnes pour cet animal. Les alertes de sécurité ne sont jamais mises en sourdine. |
 | `faqNotificationsQ4` / `A4` | Snoozing applies to **care reminders** (Actions), not to inbox items: *keep the current text*, but change "notifications" to "care reminders". | Le report s'applique aux **rappels de soins** (Soins) : *garder le texte actuel*, en remplaçant « notifications » par « rappels de soins ». |

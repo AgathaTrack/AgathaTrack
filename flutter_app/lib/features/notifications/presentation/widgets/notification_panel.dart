@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -14,14 +15,12 @@ import '../../../../core/widgets/notification_drawer_focus.dart';
 import '../utils/notification_navigation.dart';
 import 'notification_inbox_list.dart';
 import 'notification_inbox_tab_bar.dart';
-import 'notification_device_security_intro.dart';
-import 'notification_inbox_v2_explainer.dart';
 import 'notification_panel_error_view.dart';
 import 'notification_panel_header.dart';
 
 /// Full-height right slide-over notification panel (opened via bell → endDrawer).
 ///
-/// Notifications v2: Activity / For you tabs and calm badge rules (§5.4).
+/// Notifications v2: Activity / Suggestions tabs and calm badge rules (§5.4).
 class NotificationPanel extends ConsumerStatefulWidget {
   const NotificationPanel({super.key});
 
@@ -71,75 +70,88 @@ class _NotificationPanelState extends ConsumerState<NotificationPanel> {
       tab: selectedTab,
     );
 
-    return Drawer(
-      width: _panelWidth(context),
-      child: SafeArea(
-        child: FocusTraversalGroup(
-          policy: OrderedTraversalPolicy(),
-          child: Column(
-            children: [
-              NotificationPanelHeader(
-                l: l,
-                theme: theme,
-                onOpenInbox: () => _openFullInbox(context),
-                onOpenSettings: () => _openNotificationSettings(context),
-                onMarkAllRead: markAllEligible ? _markAllRead : null,
-              ),
-              NotificationInboxTabBar(
-                selected: selectedTab,
-                onSelected: (tab) {
-                  ref.read(notificationInboxSessionTabProvider.notifier).state =
-                      tab;
-                  if (tab == NotificationInboxTab.forYou) {
-                    ref
-                        .read(notificationsProvider.notifier)
-                        .markForYouSuggestionsSeen();
-                  }
+    return Shortcuts(
+      shortcuts: const {
+        SingleActivator(LogicalKeyboardKey.escape):
+            _CloseNotificationDrawerIntent(),
+      },
+      child: Actions(
+        actions: {
+          _CloseNotificationDrawerIntent:
+              CallbackAction<_CloseNotificationDrawerIntent>(
+                onInvoke: (_) {
+                  Navigator.of(context).pop();
+                  return null;
                 },
-                activityIndicatorCount:
-                    NotificationInboxV2Rules.activityTabIndicatorCount(visible),
-                forYouShowDot: NotificationInboxV2Rules.forYouTabShowDot(
-                  visible,
+              ),
+        },
+        child: Focus(
+          autofocus: true,
+          child: Drawer(
+            width: _panelWidth(context),
+            child: SafeArea(
+              child: FocusTraversalGroup(
+                policy: OrderedTraversalPolicy(),
+                child: Column(
+                  children: [
+                    NotificationPanelHeader(
+                      l: l,
+                      theme: theme,
+                      onClose: () => Navigator.of(context).pop(),
+                      onOpenSettings: () => _openNotificationSettings(context),
+                      onMarkAllRead: markAllEligible ? _markAllRead : null,
+                    ),
+                    NotificationInboxTabBar(
+                      selected: selectedTab,
+                      onSelected: (tab) {
+                        ref
+                                .read(
+                                  notificationInboxSessionTabProvider.notifier,
+                                )
+                                .state =
+                            tab;
+                        if (tab == NotificationInboxTab.forYou) {
+                          ref
+                              .read(notificationsProvider.notifier)
+                              .markForYouSuggestionsSeen();
+                        }
+                      },
+                      activityIndicatorCount:
+                          NotificationInboxV2Rules.activityTabIndicatorCount(
+                            visible,
+                          ),
+                      forYouShowDot: NotificationInboxV2Rules.forYouTabShowDot(
+                        visible,
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    Expanded(
+                      child: notificationsAsync.when(
+                        loading: () =>
+                            const Center(child: CircularProgressIndicator()),
+                        error: (e, _) => NotificationPanelErrorView(
+                          error: e,
+                          l: l,
+                          theme: theme,
+                          onRetry: () => ref
+                              .read(notificationsProvider.notifier)
+                              .refresh(),
+                        ),
+                        data: (all) => NotificationInboxList(
+                          notifications: all,
+                          selectedTab: selectedTab,
+                          onNotificationTap: _onPanelNotificationTap,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const NotificationInboxV2Explainer(
-                onOpenActions: _openActionsFromPanel,
-              ),
-              const NotificationDeviceSecurityIntro(),
-              const Divider(height: 1),
-              Expanded(
-                child: notificationsAsync.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                  error: (e, _) => NotificationPanelErrorView(
-                    error: e,
-                    l: l,
-                    theme: theme,
-                    onRetry: () =>
-                        ref.read(notificationsProvider.notifier).refresh(),
-                  ),
-                  data: (all) => NotificationInboxList(
-                    notifications: all,
-                    selectedTab: selectedTab,
-                    onNotificationTap: _onPanelNotificationTap,
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
     );
-  }
-
-  static void _openActionsFromPanel(BuildContext context) {
-    Navigator.of(context).pop();
-    navigateToNotificationActions(context);
-  }
-
-  static void _openFullInbox(BuildContext context) {
-    Navigator.of(context).pop();
-    context.push('/notifications');
   }
 
   static void _openNotificationSettings(BuildContext context) {
@@ -169,4 +181,8 @@ class _NotificationPanelState extends ConsumerState<NotificationPanel> {
     final tab = ref.read(notificationInboxSessionTabProvider);
     await performMarkAllRead(context, ref, scope: tab);
   }
+}
+
+class _CloseNotificationDrawerIntent extends Intent {
+  const _CloseNotificationDrawerIntent();
 }

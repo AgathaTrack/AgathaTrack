@@ -79,7 +79,7 @@ class _PetCareUpcomingEventsSectionState
             children: [
               PetCareDashboardSectionChrome(
                 title: l.careEyebrow,
-                linkLabel: hasCare ? l.allCare : null,
+                linkLabel: hasCare ? l.dashboardOpenCare : null,
                 linkKey: const Key('pet_care_dashboard_care_view_all'),
                 onLinkPressed: hasCare ? () => context.go('/pc/events') : null,
               ),

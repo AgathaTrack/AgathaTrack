@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_color_tokens.dart';
 import '../../../../l10n/app_localizations.dart';
 
-/// Numeric badge for Guardian Care (Actions) primary nav — FR-CR-2.
+/// Numeric badge for Guardian Care primary nav — FR-CR-2.
 ///
 /// Counts due-today and overdue Today slots ([careActionsAttentionCountProvider]).
 /// Contextual plum-on-white styling — not semantic error red (D-CIE-024 / §6).

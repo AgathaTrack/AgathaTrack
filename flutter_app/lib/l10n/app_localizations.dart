@@ -2513,8 +2513,14 @@ abstract class AppLocalizations {
   /// No description provided for @careEyebrow.
   ///
   /// In en, this message translates to:
-  /// **'Care actions'**
+  /// **'Care due today'**
   String get careEyebrow;
+
+  /// No description provided for @dashboardOpenCare.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Care'**
+  String get dashboardOpenCare;
 
   /// No description provided for @petsEyebrow.
   ///
@@ -9520,7 +9526,7 @@ abstract class AppLocalizations {
   /// No description provided for @faqNotificationsA1.
   ///
   /// In en, this message translates to:
-  /// **'Activity shows invites, access changes, and account security items. Care due and overdue work appears on the Care (Actions) tab and its badge—not in the notification bell. Agatha suggestions appear under For you when enabled.'**
+  /// **'Activity shows invites, access changes, and account security items. Care due and overdue work appears on the Care tab and its badge—not in the notification bell. Agatha suggestions appear under Suggestions when enabled.'**
   String get faqNotificationsA1;
 
   /// No description provided for @notificationDeviceSecurityIntro.
@@ -9544,7 +9550,7 @@ abstract class AppLocalizations {
   /// No description provided for @faqNotificationsA2.
   ///
   /// In en, this message translates to:
-  /// **'Open the full Notifications screen (when your layout shows a notifications icon in the app bar, tap it) and use the settings icon in the top bar. You can also open Notification settings from the For you tab when suggestions are turned off.'**
+  /// **'Open the full Notifications screen (when your layout shows a notifications icon in the app bar, tap it) and use the overflow menu. You can also open Notification settings from the Suggestions tab when suggestions are turned off.'**
   String get faqNotificationsA2;
 
   /// No description provided for @faqNotificationsQ3.
@@ -12364,14 +12370,38 @@ abstract class AppLocalizations {
   /// No description provided for @notificationInboxTabForYou.
   ///
   /// In en, this message translates to:
-  /// **'For you'**
+  /// **'Suggestions'**
   String get notificationInboxTabForYou;
+
+  /// No description provided for @notificationCloseDrawer.
+  ///
+  /// In en, this message translates to:
+  /// **'Close notifications'**
+  String get notificationCloseDrawer;
+
+  /// No description provided for @notificationInboxOverflowTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification options'**
+  String get notificationInboxOverflowTooltip;
 
   /// No description provided for @notificationNeedsResponse.
   ///
   /// In en, this message translates to:
   /// **'Needs your response'**
   String get notificationNeedsResponse;
+
+  /// No description provided for @notificationInboxAccountSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get notificationInboxAccountSection;
+
+  /// No description provided for @notificationFromOrganization.
+  ///
+  /// In en, this message translates to:
+  /// **'From: {organization}'**
+  String notificationFromOrganization(String organization);
 
   /// No description provided for @notificationInboxActivityEmpty.
   ///
@@ -12384,18 +12414,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No suggestions right now.'**
   String get notificationInboxForYouEmpty;
-
-  /// No description provided for @notificationInboxV2Explainer.
-  ///
-  /// In en, this message translates to:
-  /// **'Reminders now live in Actions. Your inbox is for people updates and Agatha\'s suggestions.'**
-  String get notificationInboxV2Explainer;
-
-  /// No description provided for @notificationInboxV2ExplainerActionsLink.
-  ///
-  /// In en, this message translates to:
-  /// **'Open Actions'**
-  String get notificationInboxV2ExplainerActionsLink;
 
   /// No description provided for @notificationInboxForYouSuggestionsOff.
   ///

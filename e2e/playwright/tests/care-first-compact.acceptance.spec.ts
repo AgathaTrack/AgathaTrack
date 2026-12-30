@@ -185,7 +185,7 @@ test.describe('Care-first compact acceptance @care-first-pilot', () => {
       await enableFlutterAccessibility(page);
       const panel = new NotificationPanelPage(page);
       await panel.openFromBell();
-      await panel.openFullInboxFromPanel();
+      await panel.expectDrawerInboxLoaded();
     });
 
     test('CFS-09 — profile timeline remains reachable from Care', async ({
