@@ -12379,6 +12379,18 @@ abstract class AppLocalizations {
   /// **'Needs your response'**
   String get notificationNeedsResponse;
 
+  /// No description provided for @notificationInboxAccountSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get notificationInboxAccountSection;
+
+  /// No description provided for @notificationFromOrganization.
+  ///
+  /// In en, this message translates to:
+  /// **'From: {organization}'**
+  String notificationFromOrganization(String organization);
+
   /// No description provided for @notificationInboxActivityEmpty.
   ///
   /// In en, this message translates to:

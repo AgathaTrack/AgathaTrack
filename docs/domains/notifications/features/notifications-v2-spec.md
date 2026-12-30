@@ -44,6 +44,7 @@ Decision IDs **D12–D16** are already taken (roles and permissions), so new dec
 | **N18** | For `kind = suggestion`, **NFR-6 overrides FR-AC-3**: former carers do not retain visible or actionable suggestion inbox rows after access ends; shared care decisions from the inbox require current suggestion-recipient eligibility (owner, co-parent, household full access), not broad `HEALTH_EDIT`. Shipped in care-intelligence HF-1. |
 | **N15** | In active Pet Care, the inbox and bell hide Shelter/Fostering wire types (`NotificationPetCareInboxFilter`). Product announcements (`adminMessageReceived`) collapse to one dismissible banner; row chips use v2 kind labels (People, Update, Account security). |
 | **N19** | **IN-01 / IN-02 (2026-12-29).** Wide shell: the bell slide-over **is** the inbox (Activity + **Suggestions** tab label; internal tab id unchanged). Header: **Close** (`notification_panel_close`, Escape) + overflow menu (`notification_inbox_overflow_menu`) for mark-all-read (active tab) and notification settings — no separate “open full inbox” control in the drawer. Compact layout still uses the full-screen `/notifications` route. |
+| **N20** | **IN/SEC (2026-12-29).** Retire the one-time **device security intro** banner from the inbox chrome (A1 bootstrap copy lives in account security rows only). Activity lists **Account** items under an **Account** section (N10). Administrative rows with `organization_id` show **From: &lt;org&gt;** when the org name is known from the user’s pets. |
 
 Accepting this spec includes the documentation checklist in AC-MG-5.
 
@@ -1034,6 +1035,7 @@ Source: §0 above.
 | **N17** | Care reminder and care-linked inbox taps deep-link to the **occurrence screen** when an occurrence id is resolved (`health_occurrence_id` on the wire — from `suggestion_payload.health_occurrence_id` or earliest pending occurrence for the entry) with `source=notification`; otherwise care item detail. Refs #1540 / DEBT-D-NOTIF. Dedicated DB column deferred (forbidden-path migration). | locked | notification-occurrence-deeplink |
 | **N18** | For `kind = suggestion`, NFR-6 overrides FR-AC-3: inaccessible users cannot list, count, or mutate suggestion rows; inbox feedback that changes `care_recommendations` requires suggestion-recipient eligibility. | locked | care-intelligence-v2 HF-1 |
 | **N19** | Bell drawer chrome per BA IN-01/IN-02: Close + overflow (mark all read, settings); second tab labelled **Suggestions** (not “For you”). | locked | notif-care-nav P2 |
+| **N20** | No device-security intro in inbox; Account section; org “From:” on administrative rows when resolvable. | locked | notif-care-nav P3 |
 
 ## 19. Programme & rollout index
 

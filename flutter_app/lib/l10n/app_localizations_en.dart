@@ -7101,6 +7101,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notificationNeedsResponse => 'Needs your response';
 
   @override
+  String get notificationInboxAccountSection => 'Account';
+
+  @override
+  String notificationFromOrganization(String organization) {
+    return 'From: $organization';
+  }
+
+  @override
   String get notificationInboxActivityEmpty =>
       'Nothing new. When someone shares a pet or joins your household, you\'ll see it here.';
 

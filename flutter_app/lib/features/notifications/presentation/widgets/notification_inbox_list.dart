@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/app_notification.dart';
+import '../../domain/entities/notification_kind.dart';
 import '../../domain/entities/notification_scope.dart';
 import '../../domain/services/notification_inline_action_support.dart';
 import '../../domain/services/notification_inbox_v2_rules.dart';
@@ -121,9 +122,14 @@ class NotificationInboxList extends ConsumerWidget {
       );
     }
 
+    final remainder = filtered.where((n) => !pinnedIds.contains(n.id)).toList();
+    final accountItems = selectedTab == NotificationInboxTab.activity
+        ? remainder.where((n) => n.kind == NotificationKind.account).toList()
+        : const <AppNotification>[];
+    final accountIds = accountItems.map((n) => n.id).toSet();
     final grouped = groupNotificationsByDate(
       context,
-      filtered.where((n) => !pinnedIds.contains(n.id)).toList(),
+      remainder.where((n) => !accountIds.contains(n.id)).toList(),
     );
 
     return RefreshIndicator(
@@ -157,6 +163,18 @@ class NotificationInboxList extends ConsumerWidget {
               ),
             ),
             ...needsResponse.map((n) => _tile(context, ref, n)),
+          ],
+          if (accountItems.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: Text(
+                l.notificationInboxAccountSection,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            ...accountItems.map((n) => _tile(context, ref, n)),
           ],
           ...grouped.map(
             (group) => Column(

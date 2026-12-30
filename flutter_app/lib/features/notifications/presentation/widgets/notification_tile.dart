@@ -147,6 +147,21 @@ class NotificationTile extends ConsumerWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
+                                if (_organizationLabel(ref, notification, l) !=
+                                    null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 2),
+                                    child: Text(
+                                      _organizationLabel(ref, notification, l)!,
+                                      style: theme.textTheme.labelMedium
+                                          ?.copyWith(
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
+                                  ),
                                 if (notification.petName != null &&
                                     notification.petName!.isNotEmpty)
                                   Padding(
@@ -278,6 +293,29 @@ class _KindChip extends StatelessWidget {
       ),
     );
   }
+}
+
+String? _organizationLabel(
+  WidgetRef ref,
+  AppNotification notification,
+  AppLocalizations l,
+) {
+  if (notification.kind != NotificationKind.administrative) {
+    return null;
+  }
+  final orgId = notification.organizationId;
+  if (orgId == null || orgId.isEmpty) {
+    return null;
+  }
+  final pets = ref.watch(petListProvider).valueOrNull ?? const [];
+  for (final pet in pets) {
+    if (pet.organizationId == orgId &&
+        pet.organizationName != null &&
+        pet.organizationName!.isNotEmpty) {
+      return l.notificationFromOrganization(pet.organizationName!);
+    }
+  }
+  return null;
 }
 
 class _StatusChip extends StatelessWidget {
