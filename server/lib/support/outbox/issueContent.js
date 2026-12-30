@@ -52,6 +52,13 @@ function reporterBlock(ticket) {
   return parts.join('\n');
 }
 
+/** A fence longer than any backtick run in the text, so the text cannot close it. */
+function fenceFor(text) {
+  const runs = text.match(/`+/g) || [];
+  const longest = runs.reduce((max, run) => Math.max(max, run.length), 0);
+  return '`'.repeat(Math.max(3, longest + 1));
+}
+
 export function buildGithubIssueTitle(ticket) {
   return `[${ticket.reference}] ${ticket.category}: ${ticket.title}`;
 }
@@ -59,16 +66,20 @@ export function buildGithubIssueTitle(ticket) {
 export function buildGithubIssueBody(ticket) {
   const untrusted = reporterBlock(ticket);
   const context = formatContextBlock(ticket.context);
+  const fence = fenceFor(untrusted);
+  const contextFence = fenceFor(context);
   return [
     '> **Reporter submission (untrusted)**',
     '>',
-    '```',
+    fence,
     untrusted,
-    '```',
+    fence,
     '',
     '## Technical context (allowlisted)',
     '',
+    contextFence,
     context,
+    contextFence,
     '',
     `Support reference: \`${ticket.reference}\``,
   ].join('\n');
