@@ -443,7 +443,7 @@ export async function getErasureStatus(pool, operationId, statusToken) {
   }
 
   const rcJobs = jobs.rows.filter((j) => j.job_type === 'revenuecat_customer_delete');
-  let subscription = 'pending';
+  let subscription;
   if (rcJobs.length === 0) {
     subscription = 'not_configured';
   } else {
