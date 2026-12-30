@@ -98,6 +98,12 @@ export async function createGithubSupportIssue({ title, body, classification }) 
     issueFieldValues.push({ field_id: defined.id, value: field.value });
   }
 
+  // The periodic repo gate is cached, so re-check right before customer text leaves the server.
+  const privacy = await fetchGithubRepoPrivacy();
+  if (!privacy.ok) {
+    return { ok: false, retryable: false, blocked: true, message: privacy.reason };
+  }
+
   const { owner, repo } = parsed;
   const path = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues`;
   const res = await githubRequest(path, {
