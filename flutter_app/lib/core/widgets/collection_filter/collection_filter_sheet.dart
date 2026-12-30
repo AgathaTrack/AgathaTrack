@@ -12,12 +12,16 @@ class CollectionFilterSheet extends StatelessWidget {
     required this.selections,
     required this.onSelectionsChanged,
     required this.onClearAll,
+    this.showClearAll = true,
   });
 
   final List<CollectionFilterDimension> dimensions;
   final CollectionFilterSelections selections;
   final ValueChanged<CollectionFilterSelections> onSelectionsChanged;
   final VoidCallback onClearAll;
+
+  /// When false, hide **Clear all filters** even if selections are active.
+  final bool showClearAll;
 
   static Future<void> show({
     required BuildContext context,
@@ -70,7 +74,7 @@ class CollectionFilterSheet extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (activeCount > 0)
+                  if (activeCount > 0 && showClearAll)
                     TextButton(
                       key: const Key('collection_filter_clear_all'),
                       onPressed: onClearAll,

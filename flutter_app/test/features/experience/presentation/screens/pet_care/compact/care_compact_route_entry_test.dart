@@ -33,6 +33,25 @@ GoRouter _router(WidgetTester tester) => GoRouter.of(
 
 Finder _petChip(Pet pet) => find.byKey(Key('active_filter_pet_pet:${pet.id}'));
 
+Future<void> _openFilters(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('care_compact_filter_trigger')));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _closeFilters(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('collection_filter_sheet_done')));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _clearPetsInFilterSheet(WidgetTester tester, List<Pet> pets) async {
+  await _openFilters(tester);
+  for (final pet in pets) {
+    await tester.tap(find.byKey(Key('filter_sheet_pet_pet:${pet.id}')));
+    await tester.pumpAndSettle();
+  }
+  await _closeFilters(tester);
+}
+
 Future<void> _pump(WidgetTester tester, String location) async {
   setViewport(tester, 599, height: 1400);
   await tester.pumpWidget(
@@ -107,14 +126,9 @@ void main() {
       );
 
       // Removing Poppy keeps `?pet=` in the URL: the link stays consumed.
-      await tester.tap(
-        find.descendant(
-          of: _petChip(poppy),
-          matching: find.byIcon(Icons.close),
-        ),
-      );
+      await tester.tap(find.byKey(Key('care_compact_selector_pet_${poppy.id}')));
       await tester.pumpAndSettle();
-      expect(_state(tester).scope, CareScope.all(listFilter: {dino.id}));
+      expect(_state(tester).scope, CareScope.pet(dino.id));
 
       await _leaveAndReopen(tester, _bothLink);
 
@@ -122,8 +136,8 @@ void main() {
         _state(tester).scope,
         CareScope.all(listFilter: {dino.id, poppy.id}),
       );
-      expect(_petChip(dino), findsOneWidget);
-      expect(_petChip(poppy), findsOneWidget);
+      expect(_petChip(dino), findsNothing);
+      expect(_petChip(poppy), findsNothing);
       expect(find.text('Brush'), findsOneWidget);
     });
 
@@ -131,8 +145,7 @@ void main() {
       tester,
     ) async {
       await _pump(tester, _bothLink);
-      await tester.tap(find.byKey(const Key('care_compact_clear_filters')));
-      await tester.pumpAndSettle();
+      await _clearPetsInFilterSheet(tester, const [dino, poppy]);
       expect(_state(tester).linkedSeedConsumed, isTrue);
 
       await _leaveAndReopen(tester, _bothLink);
@@ -178,8 +191,7 @@ void main() {
       tester,
     ) async {
       await _pump(tester, _bothLink);
-      await tester.tap(find.byKey(const Key('care_compact_clear_filters')));
-      await tester.pumpAndSettle();
+      await _clearPetsInFilterSheet(tester, const [dino, poppy]);
 
       await _resize(tester, 700);
       expect(find.byKey(const Key('care_compact_list')), findsNothing);

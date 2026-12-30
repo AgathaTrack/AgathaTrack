@@ -175,5 +175,46 @@ void main() {
       expect(change.petIds, {milo.id});
       expect(change.listFilters.petIds, isEmpty);
     });
+
+    test('pet-list selections are not removable chips', () {
+      const eligible = [rex, luna, milo];
+      final dimensions = careCompactFilterDimensions(
+        l: l,
+        scope: CareScope.all(listFilter: {luna.id}),
+        eligiblePets: eligible,
+      );
+      final selections = careCompactSelections(
+        const PetCareGlobalEventsFilters(),
+        CareScope.all(listFilter: {luna.id}),
+      );
+      final chips = careCompactRemovableChips(
+        dimensions: dimensions,
+        selections: selections,
+      );
+      expect(chips, isEmpty);
+      expect(
+        careCompactListFilteringActive(
+          dimensions: dimensions,
+          selections: selections,
+          scope: CareScope.all(listFilter: {luna.id}),
+          eligiblePets: eligible,
+        ),
+        isTrue,
+      );
+    });
+
+    test('clear non-pet selections keeps the pet dimension', () {
+      final cleared = careCompactClearNonPetSelections({
+        ManageEventsCollectionFilterIds.pet: {
+          ManageEventsCollectionFilterIds.petChoice(milo.id),
+        },
+        ManageEventsCollectionFilterIds.family: {CareFamily.dental.name},
+      });
+      expect(
+        cleared[ManageEventsCollectionFilterIds.pet],
+        {ManageEventsCollectionFilterIds.petChoice(milo.id)},
+      );
+      expect(cleared[ManageEventsCollectionFilterIds.family], isEmpty);
+    });
   });
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:pet_profile_app/core/widgets/collection_filter/collection_filter.dart';
 
 import '../../../../../../l10n/app_localizations.dart';
+import 'care_compact_filters.dart';
 
 /// Opens the compact Care filter options. The sheet keeps its own copy of the
 /// selections, so each toggle shows at once, and reports every change.
@@ -11,6 +12,7 @@ Future<void> showCareCompactFilterSheet({
   required CollectionFilterSelections selections,
   required ValueChanged<CollectionFilterSelections> onSelectionsChanged,
   required VoidCallback onClearAll,
+  required bool showClearAll,
 }) {
   var current = selections;
   return showModalBottomSheet<void>(
@@ -26,10 +28,11 @@ Future<void> showCareCompactFilterSheet({
           setSheetState(() => current = next);
           onSelectionsChanged(next);
         },
+        showClearAll: showClearAll,
         onClearAll: () {
-          setSheetState(
-            () => current = CollectionFilterController.clearAll(current),
-          );
+          final next = careCompactClearNonPetSelections(current);
+          setSheetState(() => current = next);
+          onSelectionsChanged(next);
           onClearAll();
         },
       ),

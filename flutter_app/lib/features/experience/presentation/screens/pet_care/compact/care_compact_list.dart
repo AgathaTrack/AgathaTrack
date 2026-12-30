@@ -166,9 +166,14 @@ class _CareCompactListState extends ConsumerState<CareCompactList> {
     }
   }
 
+  /// Clears non-pet list filters; pet-list selection stays on the rail/sheet.
+  void _clearNonPetFilters() {
+    ref.read(careCompactListFiltersProvider.notifier).reset();
+  }
+
   /// Clears every list filter and keeps the scope.
   void _clearFilters() {
-    ref.read(careCompactListFiltersProvider.notifier).reset();
+    _clearNonPetFilters();
     final scope = ref.read(careScopeControllerProvider).scope;
     if (scope == null || scope.kind == CareScopeKind.all) {
       _clearLinkedSelection();
@@ -227,24 +232,34 @@ class _CareCompactListState extends ConsumerState<CareCompactList> {
       eligiblePets: eligible,
     );
     final selections = careCompactSelections(listFilters, scope);
-    final chips = careCompactActiveChips(
+    final chips = careCompactRemovableChips(
       dimensions: dimensions,
       selections: selections,
+    );
+    final filterChoiceCount = CollectionFilterController.activeChoiceCount(
+      selections,
+    );
+    final listFilteringActive = careCompactListFilteringActive(
+      dimensions: dimensions,
+      selections: selections,
+      scope: scope,
+      eligiblePets: eligible,
     );
     final seam = CareCompactSeamContext(
       scope: scope,
       eligiblePets: eligible,
       filter: CareCompactFilterHandle(
-        activeCount: chips.length,
+        activeCount: filterChoiceCount,
         activeLabels: [for (final chip in chips) chip.label],
         open: () => showCareCompactFilterSheet(
           context: context,
           dimensions: dimensions,
           selections: selections,
           onSelectionsChanged: _applySelections,
-          onClearAll: _clearFilters,
+          onClearAll: _clearNonPetFilters,
+          showClearAll: chips.isNotEmpty,
         ),
-        clear: _clearFilters,
+        clear: _clearNonPetFilters,
       ),
     );
     final selector = slots.selector;
@@ -273,7 +288,7 @@ class _CareCompactListState extends ConsumerState<CareCompactList> {
                   children: [
                     if (selector == null)
                       CareCompactFilterTrigger(
-                        activeCount: chips.length,
+                        activeCount: filterChoiceCount,
                         onOpen: seam.filter.open,
                       ),
                     CareCompactActiveFilters(
@@ -284,7 +299,7 @@ class _CareCompactListState extends ConsumerState<CareCompactList> {
                           chip: chip,
                         ),
                       ),
-                      onClear: _clearFilters,
+                      onClear: _clearNonPetFilters,
                     ),
                   ],
                 ),
@@ -293,7 +308,7 @@ class _CareCompactListState extends ConsumerState<CareCompactList> {
                 scope: scope,
                 eligible: eligible,
                 listFilters: listFilters,
-                filtersActive: chips.isNotEmpty,
+                filtersActive: listFilteringActive,
                 contextual: slots.contextual?.call(context, seam),
                 onRetry: _refresh,
                 onResetFilters: _clearFilters,

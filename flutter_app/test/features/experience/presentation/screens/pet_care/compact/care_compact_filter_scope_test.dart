@@ -64,8 +64,8 @@ void main() {
     final state = _scope(tester);
     expect(state.scope?.kind, CareScopeKind.all);
     expect(state.scope?.listFilter, {rex.id, luna.id});
-    expect(_chip('pet', 'pet:${rex.id}'), findsOneWidget);
-    expect(_chip('pet', 'pet:${luna.id}'), findsOneWidget);
+    expect(_chip('pet', 'pet:${rex.id}'), findsNothing);
+    expect(_chip('pet', 'pet:${luna.id}'), findsNothing);
     expect(find.text('Filters 2'), findsOneWidget);
     expect(find.text('Flea drops'), findsOneWidget);
     // Milo's future care is the only Upcoming row, so the list has none.
@@ -75,22 +75,17 @@ void main() {
     expect(find.text('Pets shown in list'), findsOneWidget);
   });
 
-  testWidgets('removing a pet chip narrows the list and keeps All', (
+  testWidgets('removing a pet on the rail narrows the linked list', (
     tester,
   ) async {
     await _pump(tester, location: '/pc/events?pet=${rex.id},${luna.id}');
 
-    await tester.tap(
-      find.descendant(
-        of: _chip('pet', 'pet:${luna.id}'),
-        matching: find.byIcon(Icons.close),
-      ),
-    );
+    await tester.tap(find.byKey(Key('care_compact_selector_pet_${luna.id}')));
     await tester.pumpAndSettle();
 
-    expect(_scope(tester).scope, CareScope.all(listFilter: {rex.id}));
-    expect(_location(tester).queryParameters.containsKey('pet'), isFalse);
-    expect(find.text('Filters 1'), findsOneWidget);
+    expect(_scope(tester).scope, CareScope.pet(rex.id));
+    expect(_location(tester).queryParameters['pet'], rex.id);
+    expect(find.text('Filters 1'), findsNothing);
     expect(find.text('Flea drops'), findsNothing);
   });
 
@@ -99,8 +94,12 @@ void main() {
     (tester) async {
       await _pump(tester, location: '/pc/events?pet=${rex.id},${luna.id}');
 
-      await tester.tap(find.byKey(const Key('care_compact_clear_filters')));
+      await _openFilters(tester);
+      await tester.tap(find.byKey(Key('filter_sheet_pet_pet:${rex.id}')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key('filter_sheet_pet_pet:${luna.id}')));
+      await tester.pumpAndSettle();
+      await _closeFilters(tester);
 
       final state = _scope(tester);
       expect(state.scope, const CareScope.all());
@@ -129,6 +128,7 @@ void main() {
     await _closeFilters(tester);
 
     expect(_chip('family', 'dental'), findsOneWidget);
+    expect(_chip('pet', 'pet:${milo.id}'), findsNothing);
     expect(_scope(tester).scope, CareScope.all(listFilter: {milo.id}));
     expect(_location(tester).queryParameters.containsKey('pet'), isFalse);
     // The rail shows Milo as the only selected card, so that panel shows.

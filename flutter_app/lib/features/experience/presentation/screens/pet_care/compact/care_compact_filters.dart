@@ -131,6 +131,51 @@ List<ActiveFilterChipSpec> careCompactActiveChips({
   selections: selections,
 );
 
+/// Removable chips below the list: every active dimension except **Pets shown
+/// in list**, which the pet rail already communicates.
+List<ActiveFilterChipSpec> careCompactRemovableChips({
+  required List<CollectionFilterDimension> dimensions,
+  required CollectionFilterSelections selections,
+}) => careCompactActiveChips(
+  dimensions: dimensions,
+  selections: selections,
+).where((chip) => chip.dimensionId != ManageEventsCollectionFilterIds.pet).toList();
+
+/// Whether [scope] limits the list to a strict subset of [eligiblePets].
+bool careCompactPetListNarrows(CareScope scope, List<Pet> eligiblePets) {
+  if (scope.kind != CareScopeKind.all || scope.listFilter.isEmpty) {
+    return false;
+  }
+  final eligibleIds = {for (final pet in eligiblePets) pet.id};
+  return scope.listFilter.length != eligibleIds.length ||
+      !eligibleIds.containsAll(scope.listFilter);
+}
+
+/// Whether list filters (pets subset or non-pet dimensions) can hide rows.
+bool careCompactListFilteringActive({
+  required List<CollectionFilterDimension> dimensions,
+  required CollectionFilterSelections selections,
+  required CareScope scope,
+  required List<Pet> eligiblePets,
+}) =>
+    careCompactRemovableChips(
+      dimensions: dimensions,
+      selections: selections,
+    ).isNotEmpty ||
+    careCompactPetListNarrows(scope, eligiblePets);
+
+/// Clears non-pet selections; keeps the pet-list dimension for the sheet.
+CollectionFilterSelections careCompactClearNonPetSelections(
+  CollectionFilterSelections selections,
+) {
+  final pet = selections[ManageEventsCollectionFilterIds.pet] ?? const {};
+  final cleared = CollectionFilterController.clearAll(selections);
+  if (pet.isNotEmpty) {
+    cleared[ManageEventsCollectionFilterIds.pet] = Set<String>.from(pet);
+  }
+  return cleared;
+}
+
 /// Filters the list applies for [scope]: the selected pet only, or All with
 /// the pet-list and cohort selections. The selected pet is never changed by a
 /// list filter.
