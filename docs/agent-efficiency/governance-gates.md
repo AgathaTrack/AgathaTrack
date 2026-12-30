@@ -3,7 +3,7 @@ title: Governance gates (commands and CI)
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-29
+last_updated: 2026-12-30
 tags: [agent-efficiency, ci, governance]
 ---
 
@@ -35,10 +35,10 @@ Blocking gates enforced in CI (`test-suite` / `flutter-coverage` jobs) and local
 - **R7 entrypoint exports data** (baselined): an `export` directive in `features/<name>/<name>.dart` where `<name>` is in `ACTIVE_FEATURE_ENTRYPOINTS`, targeting that same feature's `data/**`. `import` directives are not checked by R7.
 - **R4 new feature edge** (baselined by edge, `from->to`): a feature-to-feature edge with two distinct feature endpoints. Every directive from a feature file counts toward an edge, including entrypoint imports and directives that also raise R1 or R6. Edges are compared with the baseline `edges` list.
 - **R5 feature cycle** (structural, never baselined): any strongly connected component of more than one feature in the feature edge graph.
-- **R8 layer order** (structural, never baselined): checked per feature pair, only when both features are in `FEATURE_LAYER`. A pair fails when: `experience` imports a feature at layer 6 or higher other than `experience`; a layer-7 feature (`subscription`, `about`, `help`) imports anything except `auth`; `care_item` imports any mapped feature; `pet_profile` imports one of its D21 forbidden features; a feature in layer 4 or 5 imports a different feature in the same layer; or the importer's layer number is lower than the target's. Edges into `experience` from other features are left to R1. `support` is not in `FEATURE_LAYER`, so it is not layer-checked.
+- **R8 layer order** (structural, never baselined): every active feature must be in `FEATURE_LAYER`; a missing one fails as `R8|unmapped-feature|<name>`. Edges are checked per feature pair. A pair fails when: `experience` imports a feature at layer 6 or higher other than `experience`; a layer-7 feature (`subscription`, `about`, `help`, `support`) imports anything except `auth`; `care_item` imports any mapped feature; `pet_profile` imports one of its D21 forbidden features; a feature in layer 4 or 5 imports a different feature in the same layer; or the importer's layer number is lower than the target's. Edges into `experience` from other features are left to R1.
 - **Baseline comparison:** check mode fails on new identities and new edges, and on stale baseline entries (`RESOLVED`) until they are removed with `--update-baseline`. `--update-baseline` never adds entries. `--accept-new "<reason>"` (human approval recorded on the PR) adds baselinable identities and edges and writes them to the `exceptions` array. It refuses R5 and R8 and refuses to run while any structural violation exists. Check mode does not read `exceptions`; an edge passes because it is listed in `edges`.
 - **Summary:** `--summary` prints counts without failing.
-- **Fixtures:** `node --test scripts/check_feature_imports.test.js` (17 tests) covers R1 through R8, the baseline ratchet and `--accept-new`.
+- **Fixtures:** `node --test scripts/check_feature_imports.test.js` (19 tests) covers R1 through R8, the baseline ratchet and `--accept-new`.
 
 ## Deploy safety and agent tooling (Governance job)
 
