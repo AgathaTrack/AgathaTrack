@@ -3,7 +3,7 @@ title: UAT demo data
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-09-29
+last_updated: 2026-12-30
 tags: [e2e, uat, demo]
 ---
 # UAT demo data
@@ -60,9 +60,7 @@ See [uat-demo-personas.md](./uat-demo-personas.md) for the full table. Summary:
 | **Frederique** (main) | `frederique.prevost@gmail.com` | Pet carer + super admin (Happy Paws Clinic & Rescue Hearts) |
 | Bob | `bob@demo.agathatrack.test` | Admin at Happy Paws Clinic |
 | Carol | `carol@demo.agathatrack.test` | Pet carer with shared access to Buddy |
-| Eve | `eve@demo.agathatrack.test` | Foster parent at Rescue Hearts |
-| Dave | `dave@demo.agathatrack.test` | Dual-role user (personal pet + Rescue Hearts foster) |
-| Grace | `grace@demo.agathatrack.test` | Adoption prospect for Luna |
+| Dave | `dave@demo.agathatrack.test` | Co-parent access to Buddy |
 
 Password is intentionally weak and documented — acceptable only on isolated non-prod databases.
 
@@ -78,8 +76,8 @@ node server/scripts/sync-demo-credentials-doc.js
 
 | Domain | Demo content |
 |--------|----------------|
-| **Owned pets** | Buddy (dog) and Whiskers (cat) — Frederique; Pip (dog) — Dave |
-| **Org pets** | Clinic Cat (Happy Paws); Max, Luna, Rocky, Mittens (Rescue Hearts) |
+| **Owned pets** | Buddy (dog), Whiskers (cat) and Pebble (dog) — Frederique |
+| **Org pets** | Clinic Cat (Happy Paws); Max (Rescue Hearts) |
 | **Care occurrences** | Every care behaviour of the care occurrences programme — see [Care occurrences](#care-occurrences) below |
 | **Health** | Vet visit record, active health issue |
 | **Care scheduling (CSM)** | Multi-time weekly course and a daily After-it's-done item (away-planning inputs); established weekly weight check |
@@ -87,15 +85,8 @@ node server/scripts/sync-demo-credentials-doc.js
 | **Weight** | Weight history for Buddy and Whiskers |
 | **Vets** | Dr. Sarah Mitchell linked to Buddy |
 | **Timeline & family** | Buddy adoption milestone; Frederique holiday family event |
-| **Fostering** | Active placement (Max ↔ Eve); foster-to-adopt (Rocky); completed (Mittens) |
-| **Foster requests** | Sent request with Eve's "can help" response |
-| **Adoption** | Rocky journey (pending conditions); Luna prospect + scheduled visit |
-| **Custody** | Pending transfer of Luna to Grace |
 | **Sharing** | Carol has shared access to Buddy; pending share link for Whiskers |
 | **Notifications** | Overdue wellness review (urgent); foster request admin alert |
-| **Org connections** | Happy Paws Clinic ↔ Rescue Hearts |
-| **Permissions** | Bob has `manage_pets` override at Happy Paws |
-| **Document templates** | Adoption milestones + foster intake checklist at Rescue Hearts |
 
 Dates are **relative to seed time** (overdue entries, upcoming visits) so the app always looks realistic.
 
@@ -108,17 +99,13 @@ Run individually with `node server/scripts/seed.js --scenario=<name>`:
 | Scenario | Purpose |
 |----------|---------|
 | `guardian` | Frederique, Carol, personal pets |
-| `org-clinic` | Happy Paws Clinic, Bob, Clinic Cat (discoverable, org UX v3) |
-| `org-v3-demo` | Minimal org UX v3 subset: clinic + Rescue Hearts shell + connection |
-| `rescue-hearts` | Rescue Hearts charity, Eve, Dave, Grace, org pets |
+| `active-demo-org-fixtures` | Bob, Happy Paws Clinic and Rescue Hearts shells, Clinic Cat, Max |
 | `health-care` | Vets, health issues, weight, timeline, family events, Max's flea treatment |
 | `care-occurrences` | Buddy's and Whiskers' care, built through the care commands (see below) |
 | `care-schedule-fixture` | Multi-time weekly course and a daily After-it's-done item used by away planning |
 | `away-planning` | Planned absences: carer mix, coverage states, lifecycle, multi-time overlap (after `care-schedule-fixture`) |
-| `fostering` | Foster profiles, placements, requests |
-| `adoption` | Journeys, prospects, visits, custody transfers |
+| `care-item-model-fixture` | Buddy's established weight check; Pebble with no care |
 | `sharing-notifications` | Pet sharing, notifications, preferences |
-| `connections` | Org-to-org connection |
 | `all` | All of the above in dependency order (default) |
 
 ---
@@ -177,6 +164,8 @@ The product is pre-launch with no users: data is wiped and reseeded, not migrate
 ---
 
 ## Review of prior state (before this work)
+
+Historical comparison from when the rich dataset was introduced. It does not describe the current dataset; see [Scenarios](#scenarios).
 
 | Aspect | Before | After |
 |--------|--------|-------|
