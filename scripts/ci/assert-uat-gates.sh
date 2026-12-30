@@ -115,7 +115,7 @@ if [[ "$failed" -ne 0 ]]; then
     gate_failure_class="code"
   elif [[ "$DEPLOY_RESULT" == "success" && "$SMOKE_RESULT" != "success" ]]; then
     case "$SMOKE_FAILURE_KIND" in
-      waf | apache_404 | directory_listing | flutter_spa) ;;
+      waf | apache_404 | directory_listing | flutter_spa | ssh_proof_missing) ;;
       *) gate_failure_class="code" ;;
     esac
   fi
