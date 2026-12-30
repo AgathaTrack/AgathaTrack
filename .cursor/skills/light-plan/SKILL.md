@@ -25,7 +25,7 @@ Minimal sequential programme — tracking issue only; no execute-plan runtime. P
 
 ## Plan (tracking issue)
 
-One GitHub issue with a one-sentence goal and `- [ ] P<n> — <outcome> — scope: <paths>`. The issue is the programme's only state (no runtime). **Step 1 (claim):** `node scripts/github_issue_workflow.js start-work --issue <n> --body "…"` (`--force --reason` only when overriding a stale holder). Apply the **`light-plan`** label; use a `light-plan:` title prefix when the issue is UAT-tracked like a product release ([#2385](https://github.com/AgathaTrack/AgathaTrack/issues/2385)).
+One GitHub issue with a one-sentence goal and `- [ ] P<n> — <outcome> — scope: <paths>`. The issue is the programme's only state (no runtime). **Step 1 (claim):** apply the **`light-plan`** label and the `Method: light-plan` line below, then run `node scripts/github_issue_workflow.js start-work --issue <n> --method light-plan --body "…"` (`--force --reason` only when overriding a stale holder). `--method` records a hand start: the engine moves an issue at Backlog or with no `Stage` to **In progress** on its next tick, so do not ask the owner to move it. Omit `--method` when the engine launched this run (a `v2:launch` comment on the issue). If a guard still reports `stage-ineligible` before P1 opens, wait for that tick and retry. Use a `light-plan:` title prefix when the issue is UAT-tracked like a product release ([#2385](https://github.com/AgathaTrack/AgathaTrack/issues/2385)).
 
 For pipeline v2, the body must include a **`## Delivery plan`** section with **`Method: light-plan`** (the engine reads this line; the label alone is not enough), planned work, an `agent-paths` block, and a **Definition of Done** checklist distinct from the phase checklist — the engine's **In progress → In Main** transition requires every DoD item `[x]`, a release merge into `main`, no open linked `Refs` PRs, and no `busy`. No `plan:` labels. **Do not** open the release PR early (draft CI re-runs on every integration merge). Then start P1 immediately.
 
@@ -47,7 +47,7 @@ Implement the current phase per its checklist scope (files needed for that outco
 
 Babysit+ on a phase PR is a full babysit+ run (pre-PR self-review, triage comment, `pre-push-changed.sh`); an execute-plan merge lease is not needed here. Deferred review → debt issue, linked from the tracking issue.
 
-Remote dev deleted on merge: `git fetch origin <integration>`, merge into local dev, `git push -u origin cursor/<slug>-dev`. Tick checklist with PR link. Then start the next phase, or §Final self-review after the last one, in the same turn.
+Remote dev deleted on merge: `git fetch origin <integration>`, merge into local dev, `git push -u origin cursor/<slug>-dev`. Tick the phase with its PR link, and tick each **Definition of Done** row this phase satisfies with its evidence (PR, CI run or file) in the same edit; never tick a row you have not verified. Then start the next phase, or §Final self-review after the last one, in the same turn.
 
 Self-review fixes use the same dev → integration light merge.
 
@@ -76,13 +76,22 @@ Re-read this section before opening that PR, and again before any user-facing me
 | `mergeable` is `MERGEABLE`, including `mergeStateStatus` `BEHIND`; checks green; review gate exit `0` | Squash-merge. Do not update integration from `main`. If GitHub rejects the merge because the head is out of date, stop: ruleset 18979034 still has strict status checks. Do not open a sync PR. |
 | `mergeable` is `CONFLICTING`, or preflight exit `4` | One PR that merges `main` into integration and resolves the conflict. Light-merge it, then watch the release again. |
 | Release head moved because that conflict PR merged | Watch CI on the new head. |
-| Squash-merged to `main` | Update the phase checklist. For engine-launched delivery record `node scripts/pipeline_verdict.js done complete --pr <merged release PR>` and leave delivery DoD to the engine. For standalone delivery record the merge SHA, tick the evidenced delivery DoD rows and run `node scripts/github_issue_workflow.js finish-work --issue <n> --pr <merged release PR>`. **Do not** `gh issue close`. **Do not** invoke [`/AgentAcceptance`](../agent-acceptance/SKILL.md) in this session (author conflict; the engine launches a separate acceptance run). See §Pipeline v2. |
+| Squash-merged to `main` | Follow [§Close-out](#close-out). **Do not** `gh issue close`. **Do not** invoke [`/AgentAcceptance`](../agent-acceptance/SKILL.md) in this session (author conflict; the engine launches a separate acceptance run). See §Pipeline v2. |
 
-Done when that last row has happened. A later message that only says "merge it" still owes the release close-out step. Pre-UAT on `main` is asynchronous; a red pre-UAT is handled outside this session ([autonomous-pr-policy](../../../docs/agent-efficiency/autonomous-pr-policy.md) §Post-merge pre-UAT). If this conversation is woken by a CI subscription, the first action is the matching row — the wake is not an owner question.
+Done when the close-out command in §Close-out has succeeded. A refusal is not Done. A later message that only says "merge it" still owes the release close-out step. Pre-UAT on `main` is asynchronous; a red pre-UAT is handled outside this session ([autonomous-pr-policy](../../../docs/agent-efficiency/autonomous-pr-policy.md) §Post-merge pre-UAT). If this conversation is woken by a CI subscription, the first action is the matching row — the wake is not an owner question.
 
-Squash merge to `main` plus the release close-out step ends the **light-plan agent session**. Stage moves, agent acceptance, UAT deploy, and prod close happen on later engine ticks and deploy workflows — do not wait for **In UAT** or issue close in-session.
+Squash merge to `main` plus a successful close-out ends the **light-plan agent session**. Stage moves, agent acceptance, UAT deploy, and prod close happen on later engine ticks and deploy workflows — do not wait for **In UAT** or issue close in-session.
 
 Do not end the turn while the release PR is open, except [§Stop and ask](#stop-and-ask). Never ask the owner to merge or to pick the work up in another session.
+
+### Close-out
+
+1. **Use the scripts on `main`.** Run `git fetch origin main && git checkout --detach origin/main`. The integration branch is never updated from `main`, so its close-out scripts can be out of date.
+2. **Pick the route from the issue, not from memory.** The engine launched this run only if the issue has a `v2:launch` comment for it. Then run `node scripts/pipeline_verdict.js done complete --pr <merged release PR>` and leave the DoD to the engine; skip steps 3 and 4. Every other run is standalone, even when the engine owns `Stage`: the engine does not close it out for you.
+3. **Tick the phase checklist and the remaining DoD rows** with evidence at the merge SHA. If a row is not met, deliver it with a follow-up PR; do not tick it.
+4. **Run `node scripts/github_issue_workflow.js finish-work --issue <n> --pr <merged release PR>`** and read the JSON. Only `"ok": true` is success. On a refusal, fix the reason it names and run it again; if it cannot be fixed in this session, that is a §Stop and ask. Never report the delivery as complete, and never write "the engine should advance", after a refusal.
+
+`finish-work` also adds the launch label (`go`) to a light-plan, so the engine can start acceptance. Do not add it earlier: at **Ready** it would launch a second delivery.
 
 ## Pipeline v2 (Stage and agent acceptance)
 
@@ -90,7 +99,7 @@ When the engine **owns** the tracking issue (`ISSUE_PIPELINE_V2=on` and either n
 
 | After the delivery session | Who | What |
 |----------------------------|-----|------|
-| `finish-work`, facts match `progress.finished` | Engine tick | **In progress → In Main** |
+| `finish-work` succeeded (`delivery-recorded` and `v2:delivered`), or an engine-launched run's DoD is verified | Engine tick | Any earlier `Stage` **→ In Main** |
 | **`aat.enabled`** and both acceptance org fields present (repo default) | Engine **`launch-aat`** while **In Main** | A **different configured acceptance agent** (`acceptancePool` in `issue_pipeline_v2_acceptance.js`; prefers an identity that did not author the linked PRs) runs [`/AgentAcceptance`](../agent-acceptance/SKILL.md) non-interactively — the **agent acceptance gate**, not a board stage |
 | Agent acceptance satisfied + UAT deploy contains merge SHA | Engine tick | **In Main → In UAT** |
 | Prod deploy contains merge | Engine tick | **In UAT → Done**, issue closed |

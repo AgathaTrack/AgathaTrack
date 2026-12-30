@@ -29,6 +29,19 @@ const {
   resolveOwnershipFromConfig,
 } = require('./pipeline_authoritative_v2_config');
 
+/** Launch label when `ISSUE_PIPELINE_V2_LABEL` cannot be read (some agent sessions get 403 on repo variables). */
+const DEFAULT_LAUNCH_LABEL = 'go';
+
+/**
+ * Label that lets the engine launch acceptance (GITHUB-ISSUE-WORKFLOW-R-013), or null when none is needed.
+ * Only light-plans: starting one approves its acceptance run too.
+ */
+function acceptanceLaunchLabel({ method, labels, auth }) {
+  if (method !== 'light-plan' && !labels.includes('light-plan')) return null;
+  const label = auth.scopeReadable ? String(auth.scopeLabel || '').trim() : DEFAULT_LAUNCH_LABEL;
+  return label && !labels.includes(label) ? label : null;
+}
+
 const SHIM_STAGES = new Set(['To do', 'In analysis']);
 const DELIVERY_STAGES = new Set(['In progress', 'In Main', 'In UAT']);
 /** Stages at or past In Main need no Stage move after delivery is recorded. */
@@ -213,6 +226,7 @@ async function finishWorkCore({
   let commentPlan = null;
   let markerKind = null;
   let skipComment = false;
+  let launchLabel = null;
 
   if (prNumber != null) {
     const auth = await readAuthoritativePipelineConfig({
@@ -255,6 +269,8 @@ async function finishWorkCore({
       }
     }
 
+    launchLabel = stage === 'Done' ? null : acceptanceLaunchLabel({ method, labels: facts.labels, auth });
+
     const dup = idempotentDelivered(comments, workflowConfig, prNumber, actor);
     if (dup && !dup.ok) {
       return dup;
@@ -296,7 +312,10 @@ async function finishWorkCore({
     markerKind,
     wouldPostForceComment: forceComment,
     wouldPostComment: commentPlan,
-    wouldAddLabels: prNumber != null && !DELIVERED_STAGES.has(stage) ? [DELIVERY_RECORDED_LABEL] : [],
+    wouldAddLabels: [
+      ...(prNumber != null && !DELIVERED_STAGES.has(stage) ? [DELIVERY_RECORDED_LABEL] : []),
+      ...(launchLabel ? [launchLabel] : []),
+    ],
     wouldRemoveLabels: ['busy', 'queued'],
     wouldUnassignCaller: facts.assignees.includes(me.login),
     wouldCloseNotPlanned: Boolean(noWork),
@@ -309,8 +328,8 @@ async function finishWorkCore({
   const forceResult = forceComment ? await postComment(issueNumber, forceComment) : { skipped: true };
 
   // Label first: the delivery comment wakes the engine, which must already see the request.
-  if (plan.wouldAddLabels.length > 0) {
-    await editIssueLabels(client, issueNumber, { add: plan.wouldAddLabels });
+  if (plan.wouldAddLabels.includes(DELIVERY_RECORDED_LABEL)) {
+    await editIssueLabels(client, issueNumber, { add: [DELIVERY_RECORDED_LABEL] });
   }
 
   let commentResult = { skipped: true };
@@ -318,6 +337,11 @@ async function finishWorkCore({
     commentResult = await postComment(issueNumber, commentPlan);
   } else if (skipComment) {
     commentResult = { skipped: true, idempotent: 'delivered-marker' };
+  }
+
+  // Last, and while `busy` still holds the issue: at Ready the label alone would launch a second delivery.
+  if (launchLabel) {
+    await editIssueLabels(client, issueNumber, { add: [launchLabel] });
   }
 
   const labelResult = await editIssueLabels(client, issueNumber, { remove: ['busy', 'queued'] });
@@ -339,6 +363,7 @@ async function finishWorkCore({
   return {
     ok: true,
     markerKind,
+    launchLabel,
     forceComment: forceResult,
     comment: commentResult,
     labels: labelResult,

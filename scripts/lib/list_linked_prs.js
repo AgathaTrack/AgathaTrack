@@ -21,10 +21,25 @@ function stageAllowsSearch(stage) {
 }
 const VIA_RANK = { timeline: 0, delivered: 1, comment: 2, search: 3 };
 
-/** Does `text` link to the issue with a closing or `Refs` keyword? */
-function linksIssue(text, issueNumber) {
-  const pattern = new RegExp(`\\b(?:fixes|closes|resolves|refs)\\s+#${issueNumber}\\b`, 'i');
+/**
+ * Does `text` link to the issue with a closing or `Refs` keyword? Accepts `#n` and the full
+ * `owner/repo#n` form of this repository; the same number in another repository is not a link.
+ */
+function linksIssue(text, issueNumber, repository = process.env.GITHUB_REPOSITORY) {
+  const prefix = repository ? `(?:${escapeRegExp(repository)})?` : '';
+  const pattern = new RegExp(`\\b(?:fixes|closes|resolves|refs)\\s+${prefix}#${issueNumber}\\b`, 'i');
   return pattern.test(String(text || ''));
+}
+
+/** Head of a light-plan or execute-plan release PR; same branch pattern as `isIntegrationBase`. */
+const INTEGRATION_HEAD = /^cursor\/.+-integration-/;
+
+/** Newest linked PR merged from an integration branch into `main`, or null. Any other merge is not a release. */
+function mergedReleasePr(prs) {
+  const releases = (prs || [])
+    .filter((pr) => pr.merged && pr.base === 'main' && INTEGRATION_HEAD.test(pr.head || ''))
+    .sort((a, b) => String(a.mergedAt).localeCompare(String(b.mergedAt)));
+  return releases.at(-1)?.number ?? null;
 }
 
 /** First GitHub sub-issue number referenced in `text` from `childNumbers` (umbrella rollup PRs). */
@@ -350,6 +365,7 @@ async function listLinkedPrs({
       mergeSha: pull.merge_commit_sha || null,
       headSha: await mergeEvidenceHeadSha({ restFn, base, number, token, pull }),
       base: pull.base?.ref,
+      head: pull.head?.ref,
       author: pull.user?.login,
       updatedAt: pull.updated_at,
       via: primaryVia(sources.get(number)),
@@ -381,6 +397,7 @@ async function listLinkedPrs({
         mergeSha: pull.merge_commit_sha || null,
         headSha: await mergeEvidenceHeadSha({ restFn, base, number, token, pull }),
         base: pull.base?.ref,
+        head: pull.head?.ref,
         author: pull.user?.login,
         updatedAt: pull.updated_at,
         via: 'search',
@@ -406,6 +423,7 @@ module.exports = {
   DELIVERED_MARKER,
   linksIssue,
   prLinksIssue,
+  mergedReleasePr,
   firstRefsChild,
   collectMentionedPrNumbers,
   collectCrossReferencedPrNumbers,

@@ -113,6 +113,7 @@ test('delivery facts: merges into main, open PRs, activity ignores the engine, m
     openLinkedPrs: 1,
     mergedIntoMain: 2,
     mergedPrNumbers: [1, 2],
+    unrecordedReleasePr: null,
     lastMergeSha: 'bbb',
     mergedNotFinished: false,
     lastActivityAt: Date.parse('2026-11-14T00:00:00Z'),

@@ -813,13 +813,16 @@ function decide(facts, config) {
 }
 
 /**
- * Backlog is human triage. Only an analyse wake moves an issue on: the engine sets To do, so the
- * `/analyse-issue` orchestrator never writes Stage (PIPE-V2-D-ANALYSE-003). Every other mission and
- * the scheduled board leave Backlog alone.
+ * Backlog is human triage. An analyse wake moves an issue on: the engine sets To do, so the
+ * `/analyse-issue` orchestrator never writes Stage (PIPE-V2-D-ANALYSE-003). A light-plan that a session
+ * already started by hand moves to In progress (GITHUB-ISSUE-WORKFLOW-R-011). Everything else stays.
  */
 function decideBacklog(facts) {
   if (facts.mission === 'analyse') {
     return setStage('To do', 'analyse.intake');
+  }
+  if (facts.lightPlanStart) {
+    return setStage('In progress', `backlog.light-plan-${facts.lightPlanStart}`);
   }
   return none('stage-backlog');
 }
