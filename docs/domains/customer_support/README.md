@@ -3,7 +3,7 @@ title: Customer support domain
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-11
+last_updated: 2026-12-30
 tags: [domain, customer_support, support]
 ---
 
@@ -24,7 +24,7 @@ Part of the AgathaTrack domain-first documentation tree. Cross-cutting architect
 
 | Phase | Capability | Document | Status |
 |-------|------------|----------|--------|
-| 1 | Contact hub and ticketing | [support-ticketing.md](features/support-ticketing.md) | Planned |
+| 1 | Contact hub and ticketing | [support-ticketing.md](features/support-ticketing.md) | In delivery |
 | 2 | Observability for support evidence | [support-observability.md](features/support-observability.md) | Planned |
 | 3 | Temporary diagnostic sessions | [support-diagnostics.md](features/support-diagnostics.md) | Planned |
 | 4 | AI triage and GitHub linkage | [support-triage.md](features/support-triage.md) | Planned |
@@ -40,19 +40,21 @@ Part of the AgathaTrack domain-first documentation tree. Cross-cutting architect
 | [Notifications](/docs/domains/notifications/README.md) | In-app feed distinct from transactional support email |
 | Platform | [Observability](/docs/ops/observability.md), PostHog, mail transport |
 
-## Code map (target — not implemented)
+## Code map (Phase 1)
 
 | Layer | Path | Notes |
 |-------|------|-------|
-| Flutter | `flutter_app/lib/features/support/` | Contact hub (`hub/`), form (`form/` planned), ticket history |
-| Node routes | `server/routes/support/` (TBD) | Tickets, attachments, admin |
-| Migrations | `db/migrations/` (TBD) | `support_*` tables |
-| Jest | `server/test/support/` (TBD) | |
-| BDD | TBD | e.g. `customer_support.feature` |
-| Playwright E2E | TBD | |
+| Flutter | `flutter_app/lib/features/support/` | Contact hub (`hub/`), intake form (`form/`), screenshots (`screenshots/`), read-only staff queue (`staff/`) |
+| Node routes | `server/routes/support/` | Ticket submit, attachments, staff read API |
+| Node services | `server/lib/support/` | Submit, outbox, retention, screenshots, staff |
+| Migrations | `db/migrations/106_support_intake_tables.sql` | `support_*` tables |
+| Jest | `server/test/support/`, `server/test/db/support/` | |
+| Flutter tests | `flutter_app/test/features/help/` | Hub, form and screenshot tests |
+| BDD | None yet | |
+| Playwright E2E | None yet | |
 
-**Today:** Account → Contact opens `mailto:contact@agathatrack.com` (`DrawerMenuConfig.contactEmail`).
+**Today:** Account → Contact and the landing footer open the contact hub at `/contact`; Help & Support opens the form at `/contact/support`. Staff use `/staff/support` (deep URL only).
 
 ## Tests and documentation
 
-BDD, Jest, and E2E coverage are **TBD** until each phase ships. Acceptance criteria cite `none — #<phase-issue>` until BDD/Jest/E2E are wired (see [plans.md](changes/plans.md)).
+Phase 1 has Jest and Flutter tests; it has no BDD or E2E coverage yet. Acceptance criteria without a test cite `none — #<phase-issue>` (see [plans.md](changes/plans.md)).
