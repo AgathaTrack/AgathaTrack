@@ -3,7 +3,7 @@ title: Architecture index
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-17
+last_updated: 2026-12-30
 tags: [architecture, index]
 ---
 # Architecture index (agent quick-reference)
@@ -205,10 +205,11 @@ One health entry as a care series: open occurrences, agenda row, occurrence scre
 |---|------|
 | **Docs** | [/docs/domains/customer_support/README.md](/docs/domains/customer_support/README.md) |
 | Roadmap | [/docs/domains/customer_support/changes/support-roadmap.md](/docs/domains/customer_support/changes/support-roadmap.md) |
-| Flutter | TBD (`flutter_app/lib/features/support/`) |
-| Node | TBD (`server/routes/support/`) |
-| BDD / E2E | TBD |
-| **Today** | Account → `mailto:contact@agathatrack.com` only |
+| Flutter | `flutter_app/lib/features/support/` (contact hub, intake form, staff queue) |
+| Routes | `/contact`, `/contact/support`, `/staff/support` (deep URL only) |
+| Node | `server/routes/support/`, `server/lib/support/` |
+| Jest | `server/test/support/`, `server/test/db/support/` |
+| BDD / E2E | None yet |
 
 ### Cross-cutting Flutter core
 
