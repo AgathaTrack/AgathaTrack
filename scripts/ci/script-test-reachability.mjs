@@ -213,6 +213,27 @@ export const CI_REACHED = Object.freeze([
   },
   {
     workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/ci/assert-uat-pre-smoke-proof.test.js',
+    covers: Object.freeze([
+      'scripts/ci/assert-uat-pre-smoke-proof.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/ci/assert-uat-gates.test.js',
+    covers: Object.freeze([
+      'scripts/ci/assert-uat-gates.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/ci/deploy-uat-smoke-proof-contract.test.js',
+    covers: Object.freeze([
+      'scripts/ci/deploy-uat-smoke-proof-contract.test.js',
+    ]),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
     needle: 'scripts/ci/uat-post-deploy-smoke.test.js',
     covers: Object.freeze([
       'scripts/ci/uat-post-deploy-smoke.test.js',

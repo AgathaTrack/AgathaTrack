@@ -78,7 +78,7 @@ When **disabled:** symlink checks are skipped (`node_modules_kind=not_verified`,
 | `ssh_invariant` | Execution — `passed` / `failed` / `skipped` (whitelist, SSH, or invariant) |
 | `deploy_verification` | `verified` only when **all** proofs pass: `ssh_invariant=passed`, `node_modules_kind=symlink`, `passenger_htaccess_ok=true`, `state_collected=true`, `ssh_deploy_end=true`, fresh `restart_txt_epoch` |
 | `passenger_htaccess_file` | Path to Passenger config (`…/uat.agathatrack.com/.htaccess` or `…/backend/.htaccess`) for triage |
-| `pre_smoke_ok` | Job output — smoke blocked when `false` and SSH enforced |
+| `pre_smoke_ok` | Deploy job output — smoke job **always** requires exactly `true` (`assert-uat-pre-smoke-proof.sh`; reads deploy outputs, not `UAT_SSH_ENABLED` in smoke) |
 | `ssh_proofs_ok` | Aggregate proof gate result |
 
 Deploy summary records: `deploy_verification`, `ssh_proofs_ok`, `state_collected`, `ssh_invariant_enforced`, `ssh_invariant`, `node_modules_kind`, `restart_txt_epoch`, fingerprint fields.

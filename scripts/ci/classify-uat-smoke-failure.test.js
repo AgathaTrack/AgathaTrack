@@ -17,6 +17,7 @@ function runClassify(env) {
 
 test('classify-uat-smoke-failure: health+warmup success emits empty kind', () => {
   const out = runClassify({
+    PROOF_OUTCOME: 'success',
     HEALTH_OUTCOME: 'success',
     WARMUP_OUTCOME: 'success',
     HEALTH_FAILURE_KIND: '',
@@ -24,8 +25,19 @@ test('classify-uat-smoke-failure: health+warmup success emits empty kind', () =>
   assert.match(out, /smoke_failure_kind=$/);
 });
 
+test('classify-uat-smoke-failure: proof step failure emits ssh_proof_missing', () => {
+  const out = runClassify({
+    PROOF_OUTCOME: 'failure',
+    HEALTH_OUTCOME: 'skipped',
+    WARMUP_OUTCOME: 'skipped',
+    HEALTH_FAILURE_KIND: '',
+  });
+  assert.match(out, /smoke_failure_kind=ssh_proof_missing/);
+});
+
 test('classify-uat-smoke-failure: health failure preserves health kind', () => {
   const out = runClassify({
+    PROOF_OUTCOME: 'success',
     HEALTH_OUTCOME: 'failure',
     WARMUP_OUTCOME: 'skipped',
     HEALTH_FAILURE_KIND: 'passenger_crash',
@@ -35,6 +47,7 @@ test('classify-uat-smoke-failure: health failure preserves health kind', () => {
 
 test('classify-uat-smoke-failure: warmup failure after healthy health is waf', () => {
   const out = runClassify({
+    PROOF_OUTCOME: 'success',
     HEALTH_OUTCOME: 'success',
     WARMUP_OUTCOME: 'failure',
     HEALTH_FAILURE_KIND: '',
@@ -44,6 +57,7 @@ test('classify-uat-smoke-failure: warmup failure after healthy health is waf', (
 
 test('classify-uat-smoke-failure: combined live gate without WAF signals stays unclassified', () => {
   const out = runClassify({
+    PROOF_OUTCOME: 'success',
     HEALTH_OUTCOME: 'success',
     WARMUP_OUTCOME: 'failure',
     COMBINED_LIVE_GATE: 'true',
@@ -65,6 +79,7 @@ test('classify-uat-smoke-failure: combined live gate detects WAF in test-results
   );
   try {
     const out = runClassify({
+      PROOF_OUTCOME: 'success',
       HEALTH_OUTCOME: 'success',
       WARMUP_OUTCOME: 'failure',
       COMBINED_LIVE_GATE: 'true',
