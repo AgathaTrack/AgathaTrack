@@ -88,6 +88,7 @@ Every name below is referenced from tracked non-test server application code (`g
 
 | Name | Where used |
 |------|------------|
+| GOVERNANCE_FIXTURE_SERVER_ROOT | `server/test/architecture/serverDirection.test.js`, `transactionOwnership.test.js`; fixture harness in `scripts/test/architecture-checkers.fixture.test.mjs` |
 | SCHEMA_EQUIV_DATABASE | `server/test/db/schemaEquivalence.integration.test.js` |
 | CARE_PROPERTY_SEED | `server/test/db/careOccurrences.property.integration.test.js` |
 
