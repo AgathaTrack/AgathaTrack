@@ -114,4 +114,36 @@ void main() {
       lessThan(tester.getTopLeft(find.text('Standard organisation update')).dy),
     );
   });
+
+  testWidgets('Activity tab groups account security under Account section', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _panel([
+        _notification(
+          id: 'general',
+          title: 'Pet update',
+          kind: NotificationKind.relationship,
+          createdAt: DateTime.now(),
+        ),
+        _notification(
+          id: 'acct',
+          title: 'Password changed',
+          kind: NotificationKind.account,
+          wireType: 'accountPasswordChanged',
+          createdAt: DateTime.now().subtract(const Duration(hours: 1)),
+        ),
+      ]),
+    );
+    await tester.pumpAndSettle();
+
+    final context = tester.element(find.byType(NotificationPanel));
+    final l10n = AppLocalizations.of(context)!;
+
+    expect(find.text(l10n.notificationInboxAccountSection), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Password changed')).dy,
+      lessThan(tester.getTopLeft(find.text('Pet update')).dy),
+    );
+  });
 }

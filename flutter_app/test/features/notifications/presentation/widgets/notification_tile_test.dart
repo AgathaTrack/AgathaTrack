@@ -6,7 +6,11 @@ import 'package:pet_profile_app/features/notifications/domain/entities/app_notif
 import 'package:pet_profile_app/features/notifications/domain/entities/notification_kind.dart';
 import 'package:pet_profile_app/features/notifications/domain/entities/notification_scope.dart';
 import 'package:pet_profile_app/features/notifications/presentation/widgets/notification_tile.dart';
+import 'package:pet_profile_app/features/pet_profile/domain/entities/pet.dart';
+import 'package:pet_profile_app/features/pet_profile/presentation/providers/pet_providers.dart';
 import 'package:pet_profile_app/l10n/app_localizations.dart';
+
+import '../../../../helpers/fakes.dart';
 
 void main() {
   testWidgets('renders notification title with list scope', (tester) async {
@@ -117,6 +121,54 @@ void main() {
 
     expect(find.text('Account security'), findsOneWidget);
     expect(find.text('Care'), findsNothing);
+  });
+
+  testWidgets('administrative org notification shows From line when known', (
+    tester,
+  ) async {
+    const foster = Pet(
+      id: 'p-foster',
+      name: 'Rex',
+      species: 'Dog',
+      organizationId: 'org-9',
+      organizationName: 'Happy Tails Rescue',
+    );
+    final notification = AppNotification(
+      id: 'org-admin',
+      userId: 'user-1',
+      title: 'Placement update',
+      message: 'Review the request.',
+      type: NotificationType.general,
+      kind: NotificationKind.administrative,
+      organizationId: 'org-9',
+      isRead: false,
+      createdAt: DateTime(2026, 7, 24, 10),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          petListProvider.overrideWith(
+            () => TestPetListNotifier([foster]),
+          ),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: NotificationTile(
+              notification: notification,
+              listScope: NotificationScope.guardian,
+              onTap: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('From: Happy Tails Rescue'), findsOneWidget);
   });
 
   testWidgets('shows resolved administrative state and wraps at large text', (
