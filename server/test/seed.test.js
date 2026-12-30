@@ -12,7 +12,6 @@ import {
 import {
   MAIN_DEMO_USER_KEY,
   buildDemoCredentialsMarkdownTable,
-  buildDemoCredentialsTableRows,
 } from '../db/seeds/demo-credentials-doc.js';
 import { DEMO_USERS } from '../db/seeds/demo-constants.js';
 
@@ -125,10 +124,8 @@ describe('demo credentials documentation', () => {
     expect(personasDoc).toContain(buildDemoCredentialsMarkdownTable());
   });
 
-  it('documents every demo user email and password in uat-demo-data.md', () => {
-    for (const row of buildDemoCredentialsTableRows()) {
-      expect(uatDataDoc).toContain(row.email);
-      expect(uatDataDoc).toContain(row.password);
-    }
+  it('points uat-demo-data.md at the personas credential table', () => {
+    expect(uatDataDoc).toContain('./uat-demo-personas.md');
+    expect(uatDataDoc).toMatch(/Credential reference/i);
   });
 });
