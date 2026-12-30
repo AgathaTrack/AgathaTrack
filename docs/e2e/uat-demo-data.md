@@ -60,7 +60,9 @@ See [uat-demo-personas.md](./uat-demo-personas.md) for the full table. Summary:
 | **Frederique** (main) | `frederique.prevost@gmail.com` | Pet carer + super admin (Happy Paws Clinic) |
 | Bob | `bob@demo.agathatrack.test` | Admin at Happy Paws Clinic |
 | Carol | `carol@demo.agathatrack.test` | Pet carer with shared access to Buddy |
-| Dave | `dave@demo.agathatrack.test` | Co-parent access to Buddy |
+| Eve | `eve@demo.agathatrack.test` | Foster parent at Rescue Hearts |
+| Dave | `dave@demo.agathatrack.test` | Dual-role user (personal pet + Rescue Hearts foster) |
+| Grace | `grace@demo.agathatrack.test` | Adoption prospect for Luna |
 
 Password is intentionally weak and documented — acceptable only on isolated non-prod databases.
 
