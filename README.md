@@ -192,14 +192,16 @@ flutter build web --release --no-tree-shake-icons
 cd server
 npm ci
 
-# Configure the database connection (see server/.env.example):
-#   PGUSER / PGPASSWORD / PGHOST / PGPORT / PGDATABASE  (or a single DATABASE_URL)
+# Configure the database (see server/.env.example and DEPLOYMENT_DB.md):
+#   PGUSER / PGPASSWORD / PGHOST / PGPORT / PGDATABASE  and/or DATABASE_URL
 #   JWT_SECRET  — required in production; a dev fallback is used otherwise
-# Apply the schema, then start the API (serves the Flutter web build + API on
-# the same origin at http://localhost:3000). An empty database takes the
-# canonical snapshot + migration ledger; never run `migrate.js up` on it.
-# bootstrap-db.sh refuses unless APP_ENV is a non-production value:
-APP_ENV=development ../e2e/scripts/bootstrap-db.sh  # first run (empty DB); later: node scripts/migrate.js up
+# Align PG* and DATABASE_URL to the SAME database before bootstrap or migrate.
+# Classify state first (DEPLOYMENT_DB.md): verified empty → bootstrap; existing
+# users/schema → `node scripts/migrate.js up` only. Conflicting PG* vs URL →
+# stop and fix env before any script (no automated fail-closed yet; see #3323).
+APP_ENV=development ../e2e/scripts/bootstrap-db.sh  # non-prod, verified empty DB
+# Later: only when DEPLOYMENT_DB.md classifies the DB as existing valid (bootstrap-db.sh
+# branches on public.users only — partial/unknown → stop and escalate, do not migrate).
 node bin/start.js               # note: `npm start` only exports the app; use bin/start.js
 ```
 
