@@ -10,16 +10,19 @@ const stateTest = path.join(__dirname, 'test-uat-deploy-state-migrate.sh');
 const parseLib = path.join(__dirname, 'uat-migrate-status-parse.lib.sh');
 
 function parseStatus(output) {
-  const script = `
-set -euo pipefail
-# shellcheck source=uat-migrate-status-parse.lib.sh
-source '${parseLib.replace(/'/g, "'\\''")}'
-migrate_status_collected=false
-migrate_pending_count=unknown
-uat_migrate_apply_status_output "$1"
-printf '%s %s' "\${migrate_status_collected}" "\${migrate_pending_count}"
-`;
-  const out = execFileSync('bash', ['-c', script, 'bash', output], { encoding: 'utf8' }).trim();
+  const out = execFileSync(
+    'bash',
+    [
+      '-c',
+      'set -euo pipefail; source "$UAT_MIGRATE_PARSE_LIB"; migrate_status_collected=false; migrate_pending_count=unknown; uat_migrate_apply_status_output "$1"; printf "%s %s" "$migrate_status_collected" "$migrate_pending_count"',
+      'bash',
+      output,
+    ],
+    {
+      encoding: 'utf8',
+      env: { ...process.env, UAT_MIGRATE_PARSE_LIB: parseLib },
+    },
+  ).trim();
   return out.split(/\s+/);
 }
 
