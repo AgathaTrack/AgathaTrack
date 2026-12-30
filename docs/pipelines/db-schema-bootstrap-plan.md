@@ -19,7 +19,7 @@ See also: [DEPLOYMENT_DB.md](../../DEPLOYMENT_DB.md) (deploy commands), [calenda
 - `e2e/scripts/bootstrap-db.sh`: on an empty database, applies `db/schema/canonical.sql`, then `server/scripts/seed-migration-ledger.js`.
 - `scripts/db/uat-reset.sh` lines 25–29: runs `bootstrap-db.sh`, then `server/scripts/seed.js --scenario=all`.
 - `server/scripts/seed.js`: calls `assertNonProduction` before seeding.
-- `scripts/ci/assert-prod-deploy-db-commands.sh`: scans only `.github/workflows/deploy-prod.yml` and `scripts/ci/uat-ssh-backend-deploy.sh`.
+- `scripts/ci/assert-prod-deploy-db-commands.sh`: scans the prod workflow, the UAT and prod SSH deploy scripts, and the files bundled into the prod SSH script (scope extended by D-DB-BOOT-004, after the review above).
 
 The schema sources of truth are the migration manifest, [db/schema/migration-manifest.json](../../db/schema/migration-manifest.json) (read its tail for the current incremental range), and the snapshot, [db/schema/canonical.sql](../../db/schema/canonical.sql).
 
@@ -76,7 +76,7 @@ Operational workflows for prod export/restore before any destructive reset are t
 | ID | Rule | Enforced by |
 |----|------|-------------|
 | P1 | Clean bootstrap (`canonical.sql`, migration ledger seed) is **non-production only**. | `scripts/db/lib/require-non-prod.sh` at start of `e2e/scripts/bootstrap-db.sh`; tests in `scripts/test/require-non-prod-wrappers.test.sh` |
-| P2 | Production deploy paths may invoke **only** `migrate.js up`. | `scripts/ci/assert-prod-deploy-db-commands.sh` (fails if listed deploy scripts reference bootstrap/seed/reset commands; warns when `migrate.js up` is absent). Its list is `deploy-prod.yml` and `scripts/ci/uat-ssh-backend-deploy.sh`. The prod `migrate.js up` runs in `scripts/ci/prod-ssh-backend-deploy.sh:62`, which the list does not include, so the check does not cover that call. |
+| P2 | Production deploy paths may invoke **only** `migrate.js up`. | `scripts/ci/assert-prod-deploy-db-commands.sh`: fails if the prod workflow, the UAT or prod SSH deploy script, or the prod SSH bundle inputs name a prohibited database operation, or if either SSH deploy script lacks `node scripts/migrate.js up`. Text scan only; fixtures in `scripts/test/assert-prod-deploy-db-commands.test.sh`. |
 | P3 | Destructive reset / truncate refuses when env is missing or `production` (including `server/.env`). | `require-non-prod.sh` on `uat-reset.sh`, `uat-refresh-demo.sh`, and DB-drop equivalence scripts; Node `assertNonProduction` in `seed.js` / `truncate-data.js` |
 | P4 | Regenerating `canonical.sql` is dev/CI tooling — not prod deploy. | `require-non-prod.sh` on `regenerate-canonical.sh`, `bootstrap-legacy-db.sh`; prod deploy audit (same as P2) |
 | P5 | Synthetic seeds never run in production. | Shell guard before `seed.js`; `assertNonProduction` in `seed.js` and `truncate-data.js` |
@@ -93,6 +93,7 @@ Set an explicit non-production `APP_ENV` (e.g. `development`, `ci`, `uat`) befor
 |----|------|----------|
 | D-DB-BOOT-001 | 2026-11-20 | Single clean schema snapshot; UAT = clean + Node seeds (no second canonical SQL). Prod authority remains incremental `migrate.js up`. One-off prod emptying stays manual per `docs/ops/care-tick.md`, not the automated bootstrap profiles. |
 | D-DB-BOOT-002 | 2026-12-15 | P7 freshness is a per-PR diff gate. When base == HEAD and no explicit PR base SHA is supplied (CI full audit on `main`), `check-schema-equivalence.sh` skips it via `--allow-no-pr-diff`; schema equivalence still runs. Direct CLI calls (pre-push) and an explicit PR base equal to HEAD still fail closed. |
+| D-DB-BOOT-004 | 2026-12-30 | Owner approved extending `assert-prod-deploy-db-commands.sh` (#3312) to the prod SSH deploy script and its bundle inputs, widening the prohibited list, and failing instead of warning when `migrate.js up` is missing from an SSH deploy script. |
 | D-DB-BOOT-003 | 2026-12-21 | **Authority and column order (#3129).** Forward migrations (`v3` baseline + `migrate.js up` via `bootstrap-legacy-db.sh`) are schema truth; `canonical.sql` changes only through `scripts/db/regenerate-canonical.sh`, never by hand-editing DDL. Column order is schema: `normalize-schema-dump.js` keeps DDL order, and a column-order-only diff means a database's history differs from the migration order. On 2026-12-21 the committed snapshot already matched the legacy build (`users.weight_unit` at ordinal 14 from 092, then `is_support_staff` at 15 from 106), so regeneration changed nothing. The drift seen on #3107 can only have come from a local database with another history (for example 092 rolled back and re-applied after 106). Such a database shows a column-order-only diff under `RESET_DB=false` and must be reset (`bootstrap-db.sh` on an empty database). `server/test/db/schemaBootstrapPaths.integration.test.js` covers legacy bootstrap + `RESET_DB=false` and legacy vs canonical bootstrap; a `RESET_DB=true` run seeds from `canonical.sql` and cannot see canonical drift on its own |
 
 ---

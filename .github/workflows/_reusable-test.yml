@@ -49,6 +49,8 @@ jobs:
 
       - name: Deploy safety (prod DB migrate commands only)
         run: bash scripts/ci/assert-prod-deploy-db-commands.sh
+      - name: Deploy safety fixtures (prod DB commands)
+        run: bash scripts/test/assert-prod-deploy-db-commands.test.sh
 
       - name: Deploy safety (UAT SSH action pin and script_path)
         run: bash scripts/ci/check-uat-ssh-action-pin.sh
