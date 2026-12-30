@@ -32,7 +32,7 @@ GITHUB_SHA="${GITHUB_SHA:-}"
 GITHUB_RUN_ID="${GITHUB_RUN_ID:-}"
 MIGRATE_STATUS_COLLECTED="${MIGRATE_STATUS_COLLECTED:-false}"
 MIGRATE_PENDING_COUNT="${MIGRATE_PENDING_COUNT:-unknown}"
-UAT_AUTO_MIGRATE="${UAT_AUTO_MIGRATE:-false}"
+MIGRATE_AUTO_APPLIED="${MIGRATE_AUTO_APPLIED:-false}"
 GITHUB_OUTPUT="${GITHUB_OUTPUT:-}"
 
 emit_output() {
@@ -80,14 +80,14 @@ exec 3>&1
       if [[ "${MIGRATE_PENDING_COUNT}" -eq 0 ]]; then
         migrate_gate="pass"
         printf '| migrations (live status) | `%s pending` | yes | yes |\n' "${MIGRATE_PENDING_COUNT}"
-      elif [[ "${UAT_AUTO_MIGRATE}" == "true" ]]; then
+      elif [[ "${MIGRATE_AUTO_APPLIED}" == "true" ]]; then
         migrate_gate="fail"
-        echo "::error title=UAT migrations still pending::${MIGRATE_PENDING_COUNT} pending after UAT_AUTO_MIGRATE=true" >&3
+        echo "::error title=UAT migrations still pending::${MIGRATE_PENDING_COUNT} pending after auto-migrate on this deploy" >&3
         printf '| migrations (live status) | `%s pending after auto-migrate` | yes | no |\n' "${MIGRATE_PENDING_COUNT}"
         failed=1
       else
         migrate_gate="fail"
-        echo "::error title=UAT migrations pending::${MIGRATE_PENDING_COUNT} pending — set UAT_AUTO_MIGRATE=true or apply SQL manually" >&3
+        echo "::error title=UAT migrations pending::${MIGRATE_PENDING_COUNT} pending — set UAT_AUTO_MIGRATE=true in UAT or apply SQL manually" >&3
         printf '| migrations (live status) | `%s pending` | yes | no |\n' "${MIGRATE_PENDING_COUNT}"
         failed=1
       fi

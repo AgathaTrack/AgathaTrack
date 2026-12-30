@@ -676,7 +676,7 @@ jobs:
           GITHUB_RUN_ID: ${{ github.run_id }}
           MIGRATE_STATUS_COLLECTED: ${{ needs.deploy.outputs.migrate_status_collected }}
           MIGRATE_PENDING_COUNT: ${{ needs.deploy.outputs.migrate_pending_count }}
-          UAT_AUTO_MIGRATE: ${{ vars.UAT_AUTO_MIGRATE }}
+          MIGRATE_AUTO_APPLIED: ${{ needs.deploy.outputs.migrate_auto_applied }}
         run: bash scripts/ci/assert-uat-gates.sh
 
   # Update GitHub issue / Project status when this deploy was triggered for an agent issue branch.

@@ -207,7 +207,7 @@ UAT behavior is implemented in `.github/workflows/deploy-uat.yml` with `scripts/
 | `UAT_AUTO_MIGRATE=true` | Runs `node scripts/migrate.js up` before collecting status |
 | Not `true` | Runs **`migrate.js status` only**; pending migrations emit workflow warnings |
 
-**Prod-ready migration gate (`assert-uat-gates.sh`):** When live status is collected (`MIGRATE_STATUS_COLLECTED=true`):
+**Prod-ready migration gate (`assert-uat-gates.sh`):** Live status is collected on SSH deploy when the runner reads the state file after `uat-ssh-backend-deploy.sh` appends `migrate_*` **after** post-restart proofs. **Prod ready** passes `migrate_auto_applied` from the deploy job (not `vars.UAT_AUTO_MIGRATE`). When live status is collected (`MIGRATE_STATUS_COLLECTED=true`):
 
 - **0 pending** → migration check **passes**
 - **&gt; 0 pending** → `migrate_gate=fail` (blocks **prod-ready**), including when auto-migrate was enabled but migrations remain
