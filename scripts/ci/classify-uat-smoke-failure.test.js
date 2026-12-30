@@ -45,6 +45,15 @@ test('classify-uat-smoke-failure: health failure preserves health kind', () => {
   assert.match(out, /smoke_failure_kind=passenger_crash/);
 });
 
+test('classify-uat-smoke-failure: unset proof outcome still classifies warmup WAF', () => {
+  const out = runClassify({
+    HEALTH_OUTCOME: 'success',
+    WARMUP_OUTCOME: 'failure',
+    HEALTH_FAILURE_KIND: '',
+  });
+  assert.match(out, /smoke_failure_kind=waf/);
+});
+
 test('classify-uat-smoke-failure: warmup failure after healthy health is waf', () => {
   const out = runClassify({
     PROOF_OUTCOME: 'success',
