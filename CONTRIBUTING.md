@@ -3,7 +3,7 @@ title: Contributing to Agatha Track
 owner: Documentation Team
 audience: human
 status: active
-last_updated: 2026-09-29
+last_updated: 2026-12-30
 tags: [contributing,workflow]
 ---
 # Contributing to Agatha Track
@@ -23,6 +23,7 @@ Rationale: batching reduces repeated CI on `main` as coverage grows. See `.curso
 
 1. Read `docs/architecture/modularity.md` and `AGENTS.md`.
 2. Cursor rules in `.cursor/rules/` encode project standards for agents and humans.
+3. Backend configuration: copy `server/.env.example` → `server/.env`; see [`docs/engineering/server-environment.md`](docs/engineering/server-environment.md) for the full variable inventory.
 
 ## Avoiding branch conflicts
 
