@@ -3,7 +3,7 @@ title: Pet Care dashboard redesign brief
 owner: Experience Program Team
 audience: both
 status: active
-last_updated: 2026-08-21
+last_updated: 2026-12-30
 tags: [experience,guardian,organisation]
 domain: pet_profile
 feature_id: guardian-dashboard-brief
@@ -56,7 +56,7 @@ The Pet Care dashboard should use this navigation logic:
 | Section | Dashboard role | Dedicated full screen | Primary screen-level action |
 |---|---|---|---|
 | My Pets | Preview of pet list | All Pets | Add a pet, Bulk share |
-| Upcoming Pet Events | Preview of next events | All Events | Add an event |
+| Upcoming Pet Events | Preview of next events | Open Care | Add an event |
 | My Vets | Not on the dashboard (D-desk-12); vets live in Contacts | All Vets (Contacts) | Add a vet |
 
 Management actions should generally live in the dedicated screens or object-level views rather than in the dashboard preview itself. The dashboard should remain light and scannable.
@@ -132,12 +132,12 @@ The dashboard version should:
 ### Section actions and links
 
 - The section should include **Add an event** in the header (deferred — empty state may host create today)
-- The header row should include **All Actions** linking to the full Events screen when preview overflow exists
+- The header row should include **Open Care** linking to the full Care list when preview overflow exists
 
 ### Interaction
 
 - Tapping an event opens the relevant event detail or workflow
-- Tapping **All Events** opens the full events screen
+- Tapping **Open Care** opens the full Care list
 - Tapping **Add an event** opens the event creation flow
 
 ### Scope note

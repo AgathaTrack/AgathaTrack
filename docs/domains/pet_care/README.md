@@ -3,7 +3,7 @@ title: Pet Care domain
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-27
+last_updated: 2026-12-30
 tags: [domain, pet_care, experience]
 ---
 
@@ -52,17 +52,17 @@ Part of the AgathaTrack domain-first documentation tree. Cross-cutting architect
 
 ## Product naming (locked)
 
-Authoritative decision **D38** in [pet-profile-decisions.md](/docs/domains/pet_profile/features/pet-profile-decisions.md).
+Authoritative decision **D38** in [pet-profile-decisions.md](/docs/domains/pet_profile/features/pet-profile-decisions.md), with the care labels amended by [NAV-L-1](/docs/domains/navigation/features/navigation-decisions.md).
 
 | Surface | EN | FR |
 |---------|----|----|
 | Workspace (drawer, toggle, FTUE destination) | Pet Care | Suivi |
 | Dashboard pet-rail section | My Pets | Mes animaux |
-| Dashboard due-items eyebrow | CARE ACTIONS | SOINS |
-| Link to full due list | All Actions | Tous les soins |
-| Bottom nav tab | Actions | Soins |
+| Dashboard due-items title | Care due today | Soins à faire aujourd'hui |
+| Link to full due list | Open Care | Ouvrir Soins |
+| Bottom nav tab | Care | Soins |
 
-Eyebrow labels use **ALL CAPS** in EN (`CARE ACTIONS`, `PETS` where used). FR eyebrows stay uppercase where already established (`SOINS`, `ANIMAUX`).
+Eyebrow labels use **ALL CAPS** in EN (`PETS` where used). FR eyebrows stay uppercase where already established (`ANIMAUX`).
 
 ### Naming layers (do not conflate)
 
@@ -70,8 +70,8 @@ Eyebrow labels use **ALL CAPS** in EN (`CARE ACTIONS`, `PETS` where used). FR ey
 |-------|--------|---------------------|
 | Workspace domain | Pet Care / Suivi | My Pets section |
 | Dashboard pet rail | My Pets / Mes animaux | Workspace label |
-| Due-items block | Care Actions (eyebrow CARE ACTIONS / SOINS) | Notification kind `care`, Care team vets |
-| Bottom nav | Actions / Soins | Workspace Pet Care |
+| Due-items block | Care due today / Soins à faire aujourd'hui | Notification kind `care`, Care team vets |
+| Bottom nav | Care / Soins | Workspace Pet Care |
 | Custody legal | guardianship, `individual_guardianship` | Workspace branding |
 
 **Not** Pet Care workspace terminology: custody **guardianship**, `individual_guardianship` transfer kinds, legal holder on a pet — see [org-custody-model.md](/docs/domains/shelter/features/org-custody-model.md).
@@ -100,8 +100,8 @@ Stored prefs: `fromWire('guardian')` dual-read remains for `last_app_section` mi
 |---------|----------|----------|
 | Workspace switcher | `^Pet Care$` | `^Suivi$` |
 | My Pets section | `My Pets` | `Mes animaux` |
-| Bottom nav tab | `^Actions$` | `^Soins$` |
-| Care Actions eyebrow | `CARE ACTIONS` | `SOINS` |
+| Bottom nav tab | `^Care$` | `^Soins$` |
+| Due-items title | `Care due today` | `Soins à faire aujourd'hui` |
 
 Full navigation contract: [navigation-contract.md](/docs/e2e/navigation-contract.md).
 

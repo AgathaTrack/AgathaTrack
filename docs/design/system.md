@@ -3,7 +3,7 @@ title: AgathaTrack design system
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-27
+last_updated: 2026-12-30
 tags: [design, tokens, system]
 ---
 
@@ -673,7 +673,7 @@ Pet Care `/pc/home` stacks sections in `PetCareOperationsDeskLayout` in this ord
 | Order | Block |
 |---|---|
 | 1 | **Today** orientation — `PetCareTodayOrientationHeader` (`pet_care_today_orientation`): page title plus a factual summary — first-use body when there are no pets, `petTileStatusNoCarePlanned` when pets exist but none have open tracked care, attention counts when overdue or due today need action, and `todayAllClear` only when planned care exists and nothing needs attention today |
-| 2 | **Care actions** agenda |
+| 2 | **Care due today** agenda |
 | 3 | **My pets** preview rail |
 | 4 | **Away planning** when the user has active shell pets |
 | 5 | **Contextual slot** — at most one Agatha recommendation, safeguard, or milestone card below core care |
@@ -685,7 +685,7 @@ Agatha recommendation cards expose **one** primary action (`Add routine`); **Lat
 | Part | Rule |
 |---|---|
 | Component | `PetCareDashboardSectionChrome` + `PetCareDashboardSectionHeader` in `core/widgets/pet_care_dashboard_section_header.dart` |
-| Narrative titles | Sentence case from l10n (`My pets`, `Care actions`, `Away planning`, `People around {pet}`); `AppProductTypography.sectionNarrativeTitle` (`titleSmall` w600, heading colour); wrap to **2 lines** before ellipsis |
+| Narrative titles | Sentence case from l10n (`My pets`, `Care due today`, `Away planning`, `People around {pet}`); `AppProductTypography.sectionNarrativeTitle` (`titleSmall` w600, heading colour); wrap to **2 lines** before ellipsis |
 | Eyebrow titles | Uppercase metadata only via `PetCareDashboardSectionTitleStyle.eyebrow` |
 | Trailing action | `PetCareDashboardSectionLink` — minimum **48×48** logical px; row `crossAxisAlignment: center` for title/action alignment |
 | Pet detail sections | Same chrome; horizontal inset `16px`; title gap `10px` (`kPetDetailSectionTitleGap`) |
