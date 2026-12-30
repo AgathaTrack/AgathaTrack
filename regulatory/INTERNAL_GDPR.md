@@ -56,7 +56,7 @@
 | 7 | In-App Notifications | Service delivery — reminders and alerts | Art. 6(1)(b) — Contractual necessity | Notification content, read status | App users |
 | 8 | Pet Sharing | Collaborative pet management | Art. 6(1)(b) — Contractual necessity | Share codes, access roles, user associations | App users |
 | 9 | Organisation Management | Multi-user pet management for professional/charity orgs | Art. 6(1)(b) — Contractual necessity | Org details, membership, roles, invitations | App users, org members |
-| 10 | Subscription Management | Payment and entitlement processing | Art. 6(1)(b) — Contractual necessity | Pseudonymous AgathaTrack account identifier (UUID) when logged in via RevenueCat SDK; anonymous SDK customer before login; purchase status (via RevenueCat) | Paying users |
+| 10 | Subscription Management | Payment and entitlement processing | Art. 6(1)(b) — Contractual necessity | Pseudonymous AgathaTrack account identifier (UUID) when logged in via RevenueCat SDK; anonymous SDK customer before login; purchase status (via RevenueCat) | App users, including prospective subscribers |
 | 11 | PDF Report Generation | User-requested data export | Art. 6(1)(b) — Contractual necessity | All pet-related data compiled into PDF | App users |
 | 12 | Password Reset | Account recovery | Art. 6(1)(b) — Contractual necessity | Email, reset code | App users |
 | 13 | Local Data Caching | Offline access and performance | Art. 6(1)(f) — Legitimate interest | Pet data cache, locale preference | App users |
@@ -87,7 +87,7 @@
 | **Organisation Memberships** | Duration of membership | Member leaves or is removed | Invite records removed on decline/expiry |
 | **Archived Pets** | Indefinite (archive purpose) | Manual deletion by organisation admin | Contains snapshot data at time of transfer |
 | **Family Events** | Duration of associated pet record | Pet deletion or individual event deletion | — |
-| **Subscription Data** (RevenueCat) | Per RevenueCat retention policy | **Not yet implemented** — automated RevenueCat customer deletion on account erasure is planned (engineering follow-up); until shipped, erasure does not call RevenueCat | RevenueCat DPA — unverified |
+| **Subscription Data** (RevenueCat) | Per RevenueCat retention policy | **Not yet implemented** — server account erasure does not yet request RevenueCat customer deletion (SDK `logOut` on delete is not erasure). Engineering: [#3359](https://github.com/AgathaTrack/AgathaTrack/issues/3359) | RevenueCat DPA — unverified |
 | **Local Preferences** (SharedPreferences) | Until app uninstall or manual clear | User clears app data | Device-local, not server-controlled |
 | **Audit Events** (security/data trail) | Hot 14d → warm 90d → cold 730d | Automated retention job | No health/foster payloads; pseudonymized after hot tier |
 | **Application Logs** (Pino) | 30 days (operational default) | Log rotation / host policy | Request metadata only |
