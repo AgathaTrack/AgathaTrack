@@ -98,7 +98,7 @@ Worker: outbox drain and `support_retention` run from the existing cleanup poll;
 
 ## UX surfaces
 
-- Contact hub `/contact` — **in delivery** (`flutter_app/lib/features/support/hub/`): Account row + landing footer (`LegalFooterLinks`); `/contact/support` registers the intake form route (UI in phase 4).
+- Contact hub `/contact` — **in delivery** (`flutter_app/lib/features/support/hub/`): Account row + landing footer (`LegalFooterLinks`); Help & Support opens the intake form at `/contact/support`.
 - Support form `/contact/support` — **in delivery** (`flutter_app/lib/features/support/form/`): categorised intake, error summary, optional signed-in screenshots (`flutter_app/lib/features/support/screenshots/`), `POST /api/support/tickets`, context from `version.json` + browser UA.
 - Staff read-only queue `/staff/support` — **in delivery** (`flutter_app/lib/features/support/staff/`): no drawer entry; deep URL only; staff API at `GET /api/support/staff/tickets` (+ `/:id`).
 
