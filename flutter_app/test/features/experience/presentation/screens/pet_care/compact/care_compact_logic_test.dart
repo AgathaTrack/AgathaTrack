@@ -210,10 +210,9 @@ void main() {
         },
         ManageEventsCollectionFilterIds.family: {CareFamily.dental.name},
       });
-      expect(
-        cleared[ManageEventsCollectionFilterIds.pet],
-        {ManageEventsCollectionFilterIds.petChoice(milo.id)},
-      );
+      expect(cleared[ManageEventsCollectionFilterIds.pet], {
+        ManageEventsCollectionFilterIds.petChoice(milo.id),
+      });
       expect(cleared[ManageEventsCollectionFilterIds.family], isEmpty);
     });
   });

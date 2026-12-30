@@ -43,7 +43,10 @@ Future<void> _closeFilters(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _clearPetsInFilterSheet(WidgetTester tester, List<Pet> pets) async {
+Future<void> _clearPetsInFilterSheet(
+  WidgetTester tester,
+  List<Pet> pets,
+) async {
   await _openFilters(tester);
   for (final pet in pets) {
     await tester.tap(find.byKey(Key('filter_sheet_pet_pet:${pet.id}')));
@@ -126,7 +129,9 @@ void main() {
       );
 
       // Removing Poppy keeps `?pet=` in the URL: the link stays consumed.
-      await tester.tap(find.byKey(Key('care_compact_selector_pet_${poppy.id}')));
+      await tester.tap(
+        find.byKey(Key('care_compact_selector_pet_${poppy.id}')),
+      );
       await tester.pumpAndSettle();
       expect(_state(tester).scope, CareScope.pet(dino.id));
 
