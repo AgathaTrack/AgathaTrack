@@ -26,4 +26,41 @@ void main() {
     );
     expect(menuItem.enabled, isFalse);
   });
+
+  testWidgets('overflow menu invokes mark-all-read and settings callbacks', (
+    tester,
+  ) async {
+    var markAllReadCount = 0;
+    var settingsCount = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: NotificationInboxOverflowMenu(
+            onMarkAllRead: () => markAllReadCount++,
+            onOpenSettings: () => settingsCount++,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+
+    final context = tester.element(find.byType(NotificationInboxOverflowMenu));
+    final l = AppLocalizations.of(context)!;
+
+    await tester.tap(find.text(l.markAllRead));
+    await tester.pumpAndSettle();
+    expect(markAllReadCount, 1);
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.notificationSettingsTooltip));
+    await tester.pumpAndSettle();
+    expect(settingsCount, 1);
+  });
 }
