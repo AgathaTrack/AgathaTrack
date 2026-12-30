@@ -198,7 +198,7 @@ npm ci
 # Align PG* and DATABASE_URL to the SAME database before bootstrap or migrate.
 # Classify state first (DEPLOYMENT_DB.md): verified empty → bootstrap; existing
 # users/schema → `node scripts/migrate.js up` only. Conflicting PG* vs URL →
-# stop and fix env before any script (no automated fail-closed yet; see #3323).
+# scripts refuse before writes (D-DB-2 / #3323); fix env, then retry.
 APP_ENV=development ../e2e/scripts/bootstrap-db.sh  # non-prod, verified empty DB
 # Later: only when DEPLOYMENT_DB.md classifies the DB as existing valid (bootstrap-db.sh
 # branches on public.users only — partial/unknown → stop and escalate, do not migrate).

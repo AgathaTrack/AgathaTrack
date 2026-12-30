@@ -46,7 +46,7 @@ node scripts/migrate.js status   # ledger view; may CREATE _migrations if missin
 node scripts/migrate.js up       # apply pending incrementals from db/migrations/
 ```
 
-Align PG\* and `DATABASE_URL` to the **same** database before any migrate invocation. If they disagree, **stop and fix env first** ([#3323](https://github.com/AgathaTrack/AgathaTrack/issues/3323) tracks automated enforcement).
+Align PG\* and `DATABASE_URL` to the **same** database before any migrate invocation — set **only one** family, or make host, port, user and database match exactly in the backend `.env` and the SSH shell. If they disagree, `migrate.js` **refuses before any write** ([#3323](https://github.com/AgathaTrack/AgathaTrack/issues/3323) / D-DB-2). Confirm UAT and production env before merging deploys that include this guard.
 
 **First use of an empty production database** is **blocked** pending owner approval (**D-DB-1** in DEPLOYMENT_DB.md). Do **not** apply archived baseline SQL or bootstrap scripts on production from this guide.
 

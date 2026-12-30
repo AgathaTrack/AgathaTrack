@@ -19,6 +19,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
+import { resolveConnectionTarget } from '../lib/db/connectionTarget.js';
 import { createAppPool } from '../lib/db/createPool.js';
 import { v4 as uuidv4 } from 'uuid';
 import { migrateFamilyEventsPlacements } from './migrations/016_migrate_family_events_placements.js';
@@ -211,6 +212,13 @@ async function main() {
   const command = process.argv[2] || 'up';
   console.log('Agatha Track — Migration Runner (Node)');
   console.log(`Command: ${command}\n`);
+
+  try {
+    resolveConnectionTarget(`migrate ${command}`);
+  } catch (err) {
+    console.error(`ERROR: ${err.message}`);
+    process.exit(1);
+  }
 
   const pool = createPool();
   try {
