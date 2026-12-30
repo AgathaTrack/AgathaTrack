@@ -6,6 +6,7 @@
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
+import { resolveConnectionTarget } from '../lib/db/connectionTarget.js';
 import { createAppPool } from '../lib/db/createPool.js';
 import {
   loadManifest,
@@ -23,6 +24,7 @@ function createPool() {
 }
 
 async function main() {
+  resolveConnectionTarget('seed-migration-ledger');
   const manifestPath = resolveManifestPath();
   const manifestMigrations = loadManifest(manifestPath);
   const pool = createPool();

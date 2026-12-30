@@ -6,11 +6,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ROOT="$ROOT" bash "${ROOT}/scripts/db/lib/require-non-prod.sh" regenerate-canonical
 
-export PGUSER="${PGUSER:-user}"
-export PGPASSWORD="${PGPASSWORD:-password}"
-export PGHOST="${PGHOST:-localhost}"
-export PGPORT="${PGPORT:-5432}"
-export PGDATABASE="${PGDATABASE:-agatha_db}"
+source "${ROOT}/scripts/db/lib/connection-target.sh"
+use_connection_target regenerate-canonical
 CANONICAL="${CANONICAL_SQL:-${ROOT}/db/schema/canonical.sql}"
 HEADER="${ROOT}/db/schema/canonical.header.sql"
 PG_ISREADY_BIN="${REGENERATE_PG_ISREADY:-pg_isready}"

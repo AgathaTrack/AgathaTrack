@@ -4,13 +4,11 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-export PGUSER="${PGUSER:-user}"
-export PGPASSWORD="${PGPASSWORD:-password}"
-export PGHOST="${PGHOST:-localhost}"
-export PGPORT="${PGPORT:-5432}"
-export PGDATABASE="${PGDATABASE:-agatha_db}"
 
 ROOT="$ROOT" bash "${ROOT}/scripts/db/lib/require-non-prod.sh" uat-reset
+
+source "${ROOT}/scripts/db/lib/connection-target.sh"
+use_connection_target uat-reset
 
 echo "==> Reset database ${PGDATABASE}"
 psql -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d postgres -v ON_ERROR_STOP=1 <<SQL

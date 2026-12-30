@@ -12,6 +12,7 @@
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
+import { resolveConnectionTarget } from '../lib/db/connectionTarget.js';
 import { createAppPool } from '../lib/db/createPool.js';
 import { assertNonProduction } from './lib/guard-non-prod.js';
 import { ALL_SCENARIOS, SCENARIOS } from '../db/seeds/scenarios/index.js';
@@ -55,6 +56,7 @@ function parseScenarios(argv) {
 
 async function main() {
   assertNonProduction('database seed');
+  resolveConnectionTarget('seed');
   const scenarios = parseScenarios(process.argv.slice(2));
   const pool = createPool();
   try {
