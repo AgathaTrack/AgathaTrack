@@ -3,7 +3,7 @@ title: Modularity conventions
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-09-29
+last_updated: 2026-12-30
 tags: [architecture, modularity]
 ---
 # Modularity & refactoring rules
@@ -101,7 +101,7 @@ Target layer order and D21 pet-profile composition boundary: [ADR 0002](./decisi
 | R6 `non-public-cross-feature-import` | A cross-feature `import`/`export`/`part` must target `features/<name>/<name>.dart` only (includes `experience` and `core/router/**` — no R3-style exemption). |
 | R7 `entrypoint-exports-data` | An **active** feature entrypoint (`about`, `auth`, … — see architecture index) must not `export` anything under that feature's `data/**`. |
 | R5 `feature-cycle` | Any multi-feature strongly connected component in the feature edge graph. Structural: never baselined, and `--accept-new` refuses it. |
-| R8 `layer-order` | A feature edge that violates the ADR 0002 layer order (`FEATURE_LAYER` and the per-pair conditions in `scripts/check_feature_imports.js`). Structural: never baselined. A feature missing from `FEATURE_LAYER` is not checked. |
+| R8 `layer-order` | A feature edge that violates the ADR 0002 layer order (`FEATURE_LAYER` and the per-pair conditions in `scripts/check_feature_imports.js`). Structural: never baselined. An active feature missing from `FEATURE_LAYER` also fails (`R8\|unmapped-feature\|<name>`): assign it a layer in ADR 0002 and the map. |
 
 
 **Composition entrypoints (D5):** `lib/features/experience/**`, `lib/core/router/**` and the root wiring files `lib/*.dart` may import other features' presentation (R3 exempt). They are still subject to R2 and **R6**. There is no blanket `core/**` exemption.
