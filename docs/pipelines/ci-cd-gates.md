@@ -193,8 +193,9 @@ skipped on narrow PRs, and CI does not run on push to `main`). `pre-push-changed
 by running `flutter test` under `test/features/<domain>/`.
 
 **Codegen contract:** `flutter-prep` (`_reusable-flutter-prep.yml`) runs canonical `build_runner` +
-legal sync once and uploads `flutter-prep-<sha>.tar.gz`; the `flutter-test` matrix and
-`flutter-integration` download, verify, and restore that archive (no redundant prep in shards).
+legal sync once and uploads Actions artifact **`flutter-prep-<sha>`** containing archive file
+`flutter-prep-artifact.tar.gz`; the `flutter-test` matrix and `flutter-integration` download,
+verify, and restore that tarball (no redundant prep in shards).
 `flutter-analyze` runs its own codegen in parallel (it analyzes the mocks) and no longer gates shards.
 `flutter-build-web` needs no prep: `build_runner` only generates test mocks and the web build uses the
 committed legal assets, so it starts right after `ci-scope` (its canary path is the PR critical path).
@@ -284,7 +285,7 @@ gh pr checks 193 | rg '^ci-gate'
 
 #### Atomic branch-protection migration (Flutter parallel shards — historical)
 
-Legacy rollout (#170) replaced the monolithic `test-suite / Flutter (analyze, test, build web)` check with parallel `flutter-*` jobs; PRs now block only via **`ci-gate / CI passed`** (see **Ruleset maintenance** below — do not add individual `flutter-*` names to the ruleset).
+Legacy rollout (#170) replaced the monolithic `test-suite / Flutter (analyze, test, build web)` check with parallel `flutter-*` jobs; those granular jobs block merge via the **`ci-gate / CI passed`** umbrella (ruleset also requires **`Analyze JavaScript`** and **`execute-plan-scope`** — see **Ruleset maintenance** below; do not add individual `flutter-*` names to the ruleset).
 
 **Stability note:** Keep `ci.yml` caller ids (`startup-smoke`, `test-suite`, `flutter-analyze`, etc.) and reusable
 job `name:` fields aligned with this table when renaming — branch protection matches these
