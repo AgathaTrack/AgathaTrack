@@ -14,7 +14,7 @@ export async function runPosthogPersonDeleteJob(payload) {
     return { retryable: false, analyticsOutcome: 'not_configured' };
   }
   if (outcome.kind === 'succeeded') {
-    return { retryable: false };
+    return { retryable: false, analyticsOutcome: 'completed' };
   }
   if (outcome.kind === 'retryable') {
     return { retryable: true, message: outcome.message };

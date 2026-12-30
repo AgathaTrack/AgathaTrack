@@ -416,7 +416,7 @@ export async function getErasureStatus(pool, operationId, statusToken) {
   const operation = refreshed.rows[0];
 
   const jobs = await pool.query(
-    `SELECT status, job_type FROM cleanup_jobs WHERE correlation_id = $1`,
+    `SELECT status, job_type, payload FROM cleanup_jobs WHERE correlation_id = $1`,
     [operationId],
   );
   const fileJobs = jobs.rows.filter((j) => j.job_type === 'file_delete');
@@ -434,7 +434,12 @@ export async function getErasureStatus(pool, operationId, statusToken) {
   } else {
     const ph = phJobs[0];
     if (ph.status === 'succeeded') {
-      analytics = isPostHogPersonDeleteConfigured() ? 'completed' : 'not_configured';
+      const stored = ph.payload?.analytics_outcome;
+      if (stored === 'not_configured' || stored === 'completed') {
+        analytics = stored;
+      } else {
+        analytics = isPostHogPersonDeleteConfigured() ? 'completed' : 'not_configured';
+      }
     } else if (ph.status === 'dead') {
       analytics = 'failed';
     } else {
@@ -449,7 +454,12 @@ export async function getErasureStatus(pool, operationId, statusToken) {
   } else {
     const rc = rcJobs[0];
     if (rc.status === 'succeeded') {
-      subscription = isRevenueCatCustomerDeleteConfigured() ? 'completed' : 'not_configured';
+      const stored = rc.payload?.subscription_outcome;
+      if (stored === 'not_configured' || stored === 'completed') {
+        subscription = stored;
+      } else {
+        subscription = isRevenueCatCustomerDeleteConfigured() ? 'completed' : 'not_configured';
+      }
     } else if (rc.status === 'dead') {
       subscription = 'failed';
     } else {

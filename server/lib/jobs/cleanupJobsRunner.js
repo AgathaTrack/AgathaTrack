@@ -50,7 +50,10 @@ async function executeJob(db, job) {
   if (job.job_type === 'posthog_person_delete') {
     const outcome = await runPosthogPersonDeleteJob(job.payload);
     if (!outcome.retryable && !outcome.message) {
-      await acknowledgeCleanupJob(db, job.id, job.lease_token);
+      const resultPayload = outcome.analyticsOutcome
+        ? { analytics_outcome: outcome.analyticsOutcome }
+        : { analytics_outcome: 'completed' };
+      await acknowledgeCleanupJob(db, job.id, job.lease_token, { resultPayload });
       return 'succeeded';
     }
     await failCleanupJob(db, job.id, job.lease_token, {
@@ -63,7 +66,10 @@ async function executeJob(db, job) {
   if (job.job_type === 'revenuecat_customer_delete') {
     const outcome = await runRevenuecatCustomerDeleteJob(job.payload);
     if (!outcome.retryable && !outcome.message) {
-      await acknowledgeCleanupJob(db, job.id, job.lease_token);
+      const resultPayload = outcome.subscriptionOutcome
+        ? { subscription_outcome: outcome.subscriptionOutcome }
+        : { subscription_outcome: 'completed' };
+      await acknowledgeCleanupJob(db, job.id, job.lease_token, { resultPayload });
       return 'succeeded';
     }
     await failCleanupJob(db, job.id, job.lease_token, {

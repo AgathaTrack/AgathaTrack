@@ -14,7 +14,7 @@ export async function runRevenuecatCustomerDeleteJob(payload) {
     return { retryable: false, subscriptionOutcome: 'not_configured' };
   }
   if (outcome.kind === 'succeeded') {
-    return { retryable: false };
+    return { retryable: false, subscriptionOutcome: 'completed' };
   }
   if (outcome.kind === 'retryable') {
     return { retryable: true, message: outcome.message };
