@@ -113,6 +113,13 @@
       "line": 29,
       "column": 28,
       "message": "'fetch' is not defined."
+    },
+    {
+      "file": "server/lib/revenuecatServer.js",
+      "rule": "no-undef",
+      "line": 20,
+      "column": 28,
+      "message": "'fetch' is not defined."
     }
   ]
 }
