@@ -203,7 +203,7 @@ Set an explicit non-production `APP_ENV` (e.g. `development`, `ci`, `uat`) befor
 
 **Outcome:** Prod can only run the narrow migration path; destructive ops impossible by design.
 
-**Status (verified 2026-12-30):** Delivered in #255 with one open gap. The guards and production policy are in place. The CI assertion does not scan the production SSH deploy script ([#3312](https://github.com/AgathaTrack/AgathaTrack/issues/3312)); that script contained no banned command when checked.
+**Status (verified 2026-12-30):** Delivered in #255 with one open gap. The guards and production policy are in place. The CI assertion does not scan the production SSH deploy script ([#3312](https://github.com/AgathaTrack/AgathaTrack/issues/3312)); that script contained no banned command when checked. Guard hardening found during the reconciliation, outside the original exit criteria, is tracked in [#3346](https://github.com/AgathaTrack/AgathaTrack/issues/3346).
 
 ### Delivered
 
