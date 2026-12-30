@@ -3,7 +3,7 @@ title: Notifications — Activity, account & Agatha Suggestions
 owner: Product
 audience: both
 status: accepted (rev 2.5.1)
-last_updated: 2026-12-29
+last_updated: 2026-12-30
 tags: [domain,notifications,spec,suggestions,sharing]
 domain: notifications
 feature_id: notifications
@@ -23,7 +23,7 @@ Decision IDs **D12–D16** are already taken (roles and permissions), so new dec
 | Decision | Change |
 |---|---|
 | **D7** (kinds) | **Superseded.** Kinds become `relationship \| administrative \| suggestion`. `care` is retired from the inbox (§3.1, §4). |
-| **D8** (bell + chips) | **Superseded in part.** One bell and the slide-over panel stay. The All / Care / Organisation chips are replaced by the **Activity / For you** tabs. The combined unread badge is replaced by the calm badge (§5.4). |
+| **D8** (bell + chips) | **Superseded in part.** One bell and the slide-over panel stay. The All / Care / Organisation chips are replaced by the **Activity / Suggestions** tabs. The combined unread badge is replaced by the calm badge (§5.4). |
 | **D9** (resolved) | **Extended.** Resolved state applies to `administrative` **and** `relationship` items that reference an open object. It is still derived from the object, never a manual dismiss. |
 | **D10** (pending inboxes) | **Amended.** Pending shares and household invites move from `administrative` to `relationship`. Foster, adoption and custody pending items stay `administrative`. All of them appear in **Needs your response**, with inline actions (§6.3) instead of a deep link. |
 | **D11** (urgent) | **Unchanged.** Pinned at the top of Activity. |
@@ -57,7 +57,7 @@ changes such as adding people or sharing a pet, and (b) Agatha Suggestions.*
 |---|---|---|
 | Stop duplicating events | §4 (care reminders leave the inbox), FR-CR-1..5 | **Core** |
 | Relationships: adding people, sharing a pet | R1–R3, R5–R12 (§3.2), Activity tab, inline accept/decline | **Core** |
-| Agatha Suggestions | §7, For you tab, S1–S7 | **Core** (S7 → owner only) |
+| Agatha Suggestions | §7, Suggestions tab, S1–S7 | **Core** (S7 → owner only) |
 | Account notifications: security & subscription | §3.5, A1–A11 | **Core** for security (A1–A6); subscription (A7–A11) is core but **gated on the billing-provider decision** |
 | Kept, not new: org/foster workflow items | `administrative` stays in Activity, unchanged. Removing it would drop actionable pending items (D10). | Preserved |
 | Kept, not new: ownership transfer, memorial | R14, R17. These already exist today as `general` notices and are reclassified, not invented. | Preserved |
@@ -74,7 +74,7 @@ Account-level events (security and subscription) are **in scope since rev 2.2** 
 ### 1.1 Problem
 
 The notification feed today is mostly made of `care` items: health, weight and other-entry due reminders. The
-same items already appear on the dashboard (**Care Actions**) and in the **Actions** tab (`/pc/events`). As a result:
+same items already appear on the dashboard (**Care due today**) and in the **Care** tab (`/pc/events`). As a result:
 
 - the bell badge is always lit, so users learn to ignore it;
 - the events that only the inbox can tell you about get buried: someone shared a pet with you, your access
@@ -84,7 +84,7 @@ same items already appear on the dashboard (**Care Actions**) and in the **Actio
 ### 1.2 Product principle
 
 > **The inbox holds only what the inbox alone can tell you.**
-> *Schedule* ("what must I do?") lives in Care Actions / Actions. *Inbox* ("what changed that I didn't do,
+> *Schedule* ("what must I do?") lives in Care due today / Care. *Inbox* ("what changed that I didn't do,
 > and what does Agatha think I should know?") lives behind the bell.
 
 **Test for any new notification type:** if the user never opened the inbox, would they miss this information
@@ -140,7 +140,7 @@ anywhere else in the app? If not, it is not an inbox notification.
 |---|---|---|
 | `relationship` | Activity | People & access changes on pets, households, account. |
 | `administrative` | Activity | Existing org/foster workflow items (unchanged semantics, D9–D11). |
-| `suggestion` | For you | Agatha Suggestions. |
+| `suggestion` | Suggestions | Agatha Suggestions. |
 | `account` | Activity ("Account" label) | Account security and subscription (§3.5, N10). |
 | `care` | — | **Retired for new rows.** Legacy `overdue`/`due_soon` rows are archived; other legacy rows are reclassified (§3.4, FR-CR-5). The wire value is still parsed for backward compatibility and never shown. |
 
@@ -291,9 +291,9 @@ deleted, and what Free limits apply.
 | ID | Requirement |
 |---|---|
 | FR-CR-1 | The server MUST NOT create inbox rows with `kind=care` after the v2 cut-over. |
-| FR-CR-2 | Care reminders MUST continue to be delivered via push/local channels per reminder settings and D21/D25; they do **not** create Activity inbox rows or affect the notifications bell (Care Actions / Actions tab is the home). |
+| FR-CR-2 | Care reminders MUST continue to be delivered via push/local channels per reminder settings and D21/D25; they do **not** create Activity inbox rows or affect the notifications bell (Care due today / the Care tab is the home). |
 | FR-CR-3 | Tapping a care reminder push or in-app row with occurrence context MUST deep-link to the **Care date (occurrence) screen** (`/pet/:petId/events/:entryId/occurrences/:occurrenceId?source=notification` when `health_occurrence_id` or equivalent is set). Without an occurrence id, fall back to care item detail (`petEventView`). Instrument `occurrence_screen_opened{source: notification}`. |
-| FR-CR-4 | Care Actions (dashboard) and Actions (`/pc/events`) remain the single source of truth for due/overdue items. |
+| FR-CR-4 | Care due today (dashboard) and Care (`/pc/events`) remain the single source of truth for due/overdue items. |
 | FR-CR-5 | Existing rows of type `overdue` / `due_soon` MUST be archived (not deleted) by migration and excluded from inbox lists and badge counts. Other `care`-kind rows are **reclassified** per §3.4, not archived. A blanket "archive all `care`" would hide ownership-transfer and memorial notices, which are stored as `general`/`care` today. |
 
 ## 5. Inbox — structure & behaviour
@@ -302,13 +302,13 @@ deleted, and what Free limits apply.
 
 | ID | Requirement |
 |---|---|
-| FR-IN-1 | The inbox MUST show two tabs: **Activity** (default) and **For you**. |
+| FR-IN-1 | The inbox MUST show two tabs: **Activity** (default) and **Suggestions**. |
 | FR-IN-2 | Each tab label MUST show its own indicator: a numeric count for Activity "needs response" items, and a dot for unread suggestions (§5.4). |
 | FR-IN-3 | The Activity tab MUST start with a pinned section **Needs your response** (when non-empty), followed by date groups (Today / Yesterday / This week / Earlier) using the existing date-group widget. |
 | FR-IN-4 | Urgent items (D11) MUST be pinned at the very top of Activity, above Needs your response. |
-| FR-IN-5 | The For you tab MUST list active suggestions grouped by pet (pet avatar + name header), newest first within each pet. |
+| FR-IN-5 | The Suggestions tab MUST list active suggestions grouped by pet (pet avatar + name header), newest first within each pet. |
 | FR-IN-6 | The org/foster `scope` grouping label ("From: <org>") MUST still be shown on `administrative` rows. The old kind chips (All / Care / Organisation) are removed. |
-| FR-IN-7 | The last selected tab is remembered **per device, for the app session only** (local, not synced). On a fresh launch the inbox opens on Activity, unless the user arrived from a suggestion push or digest (then For you). |
+| FR-IN-7 | The last selected tab is remembered **per device, for the app session only** (local, not synced). On a fresh launch the inbox opens on Activity, unless the user arrived from a suggestion push or digest (then Suggestions). |
 | FR-IN-8 | On wide layouts the inbox remains the right slide-over panel (D8). On compact layouts it is a full screen. There is **one route and one provider**, with two presentations: `notifications_screen.dart` and `notification_panel.dart` render the same tab widget, and nothing is duplicated between them. |
 
 ### 5.2 Row anatomy (Activity)
@@ -347,7 +347,7 @@ deleted, and what Free limits apply.
 
 An item counts only while it is **unread, not archived, and not resolved**.
 
-| Item | Bell number | Bell dot | Activity tab indicator | For you tab indicator |
+| Item | Bell number | Bell dot | Activity tab indicator | Suggestions tab indicator |
 |---|---|---|---|---|
 | Needs response (R1, R8, R18 bump, D10 pending) | ✔ counts | — | ✔ counts | — |
 | Urgent (D11), whether or not it needs a response (includes A9) | ✔ counts | — | ✔ counts | — |
@@ -428,7 +428,7 @@ Activity count = needs response + urgent + unanswered **A1**.
 
 All other types are never grouped, including every needs-response, mandatory, urgent and memorial type.
 
-## 7. For you — Agatha Suggestions
+## 7. Suggestions tab — Agatha Suggestions
 
 ### 7.1 Generation (server-side)
 
@@ -439,7 +439,7 @@ All other types are never grouped, including every needs-response, mandatory, ur
 | FR-SG-3 | Only suggestions with confidence ≥ the configured threshold (default 0.7) are created. |
 | FR-SG-4 | Recipients: S1–S6 → record owner, co-parents (People D26) and Full-access members. S7 → **record owner only** (N7). Can-log-care and view-only members never receive suggestions. Org/foster pets follow scope rules. |
 | FR-SG-5 | A `dedupe_key` (e.g. `weight_trend:<pet>:<window>`) MUST prevent the same suggestion from being active twice. A refreshed signal updates the existing row rather than creating a new one. |
-| FR-SG-6 | From PR5, `care_recommendations_provider` and the pet-profile suggestion cards (`care_suggestion_card`, `care_family_suggestion_banner`) read the **same API** as For you, filtered by pet. Dismissing a card in one place dismisses it everywhere. No suggestion is computed only on the client. Until PR5, profile cards stay as they are and For you shows its empty state; the two never run side by side. |
+| FR-SG-6 | From PR5, `care_recommendations_provider` and the pet-profile suggestion cards (`care_suggestion_card`, `care_family_suggestion_banner`) read the **same API** as the Suggestions tab, filtered by pet. Dismissing a card in one place dismisses it everywhere. No suggestion is computed only on the client. Until PR5, profile cards stay as they are and Suggestions shows its empty state; the two never run side by side. |
 | FR-SG-7 | S6's `dedupe_key` reuses the existing care-family banner's grouping key, so that users who dismissed the banner before PR5 do not see the same suggestion again. |
 
 ### 7.2 Rate limiting & lifetime
@@ -462,7 +462,7 @@ All other types are never grouped, including every needs-response, mandatory, ur
 
 ### 7.4 States
 
-`new → seen → (acted | dismissed | not_relevant | expired | completed)`. When the user **opens the For you tab**
+`new → seen → (acted | dismissed | not_relevant | expired | completed)`. When the user **opens the Suggestions tab**
 (or a pet profile showing the card), every suggestion rendered in that view becomes `seen`. This does not depend on
 dwell time, so screen-reader and keyboard users get the same result. Only `new` counts as unread.
 
@@ -479,9 +479,9 @@ dwell time, so screen-reader and keyboard users get the same result. Only `new` 
 
 | ID | Requirement |
 |---|---|
-| FR-EM-1 | For you empty state: "No suggestions right now. Agatha will let you know when something's worth a look." plus a link to settings. |
+| FR-EM-1 | Suggestions empty state: "No suggestions right now. Agatha will let you know when something's worth a look." plus a link to settings. |
 | FR-EM-2 | Activity empty state: "Nothing new. When someone shares a pet or joins your household, you'll see it here." |
-| FR-EM-3 | The first time a user opens the inbox after v2, a one-time dismissible explainer says: "Reminders now live in Actions. Your inbox is for people updates and Agatha's suggestions." It links to Actions. |
+| FR-EM-3 | **Retired (NAV-L-2, 2026-12-29).** The one-time "Reminders now live in Actions" explainer no longer appears in the inbox. |
 
 ### 7.7 Safety & tone
 
@@ -514,7 +514,7 @@ The notification settings screen shows a matrix of **category × channel**:
 | ID | Requirement |
 |---|---|
 | FR-SE-1 | Settings MUST persist server-side in `notification_preferences` and apply on all devices. |
-| FR-SE-2 | Turning **Agatha Suggestions → In-app** off stops generation for that user (not only display) and hides existing active suggestions. The For you tab then shows an "Agatha Suggestions are off" state with a toggle. |
+| FR-SE-2 | Turning **Agatha Suggestions → In-app** off stops generation for that user (not only display) and hides existing active suggestions. The Suggestions tab then shows an "Agatha Suggestions are off" state with a toggle. |
 | FR-SE-3 | Per-suggestion-type toggles are available under Agatha Suggestions (S1–S7), including those auto-suppressed by FR-FB-3. |
 | FR-SE-5 | The existing per-pet mute (`mutedPetIds`) applies to suggestions and to non-mandatory relationship **push** for that pet. Inbox rows are still created for relationship items, and mandatory items ignore mute. |
 | FR-SE-6 | Help/FAQ and privacy copy MUST state that turning Agatha Suggestions off stops them being **computed**, not only hidden. |
@@ -550,7 +550,7 @@ The notification settings screen shows a matrix of **category × channel**:
 |---|---|
 | FR-DG-1 | Sent at most once per week, on the user's configured day (default Monday) at 09:00 local time. |
 | FR-DG-2 | Sent only if there is at least one suggestion that is new since the last digest. Otherwise nothing is sent. |
-| FR-DG-3 | Content: "Agatha has N suggestions for Luna and Rex" (push), or a short list of headlines (email). Opening it lands on the For you tab. |
+| FR-DG-3 | Content: "Agatha has N suggestions for Luna and Rex" (push), or a short list of headlines (email). Opening it lands on the Suggestions tab. |
 | FR-DG-4 | **Instant** mode sends one push per new suggestion, still subject to FR-RL-1. |
 | FR-DG-5 | Users with no push-capable device registered (for example, web only) get the digest **by email**, on by default (N8). If they later register a push device, the email digest stays on until they turn it off. |
 
@@ -591,7 +591,7 @@ The notification settings screen shows a matrix of **category × channel**:
 | PR | Outcome | Verifiable by |
 |---|---|---|
 | 1 | Stop creating `overdue`/`due_soon` inbox rows. Migration: archive existing `overdue`/`due_soon` rows **only**, and backfill-reclassify every other legacy row per §3.4 (no blanket archive). Client parses new kinds safely. Doc checklist AC-MG-5 lands before this PR. | AC-CR-*, AC-MG-* |
-| 2 | Two-tab inbox (Activity / For you), empty states, explainer, badge rules | AC-IN-*, AC-BG-* |
+| 2 | Two-tab inbox (Activity / Suggestions), empty states, explainer, badge rules | AC-IN-*, AC-BG-* |
 | 3 | Relationship emitters per §3.2 (R1–R12, R14–R17; R13 excluded as future), the §3.4 type→kind map for new rows, explicit `type` everywhere, and privacy rules | AC-AC-*, AC-PR-* |
 | 4 | Inline actions + Needs your response *(core)*; grouping, R4/R18 *(enhancement)* | AC-IA-*, AC-GR-* |
 | 5 | Server-generated suggestions S1–S7, rate limits, cards, feedback | AC-SG-*, AC-FB-* |
@@ -609,7 +609,7 @@ at any PR. If the net count drops in PR1, PR1 adds enough v2 scenarios (AC-CR, A
 
 **PR7 is security-sensitive.** Read `.cursor/agent-kernel/protocols/security.md` and `data-lifecycle.md` first. A DPIA note is required for storing the device label (N13).
 
-**Size watch.** `notification_panel.dart` is split when tabs land in PR2 (tab shell, Activity list, For you list,
+**Size watch.** `notification_panel.dart` is split when tabs land in PR2 (tab shell, Activity list, Suggestions list,
 row widgets), before inline actions are added in PR4.
 
 ## 13. Acceptance criteria
@@ -619,7 +619,7 @@ Written in Given/When/Then form so they can be turned into BDD scenarios with mi
 ### 13.1 Care reminders removed from inbox (AC-CR)
 
 - **AC-CR-1** — Given a pet with a vaccine due today, when the reminder job runs, then a push/local reminder is delivered **and** no inbox row is created **and** the bell badge does not change.
-- **AC-CR-2** — Given the same pet, when I open Care Actions and Actions, then the due item is listed there exactly as before v2.
+- **AC-CR-2** — Given the same pet, when I open Care due today and Care, then the due item is listed there exactly as before v2.
 - **AC-CR-3** — Given I tap the care reminder push, then I land on **Care details** for that care item.
 - **AC-CR-4** — Given I had 12 unread `overdue`/`due_soon` rows before migration, when the migration runs, then those rows are archived, they do not appear in either tab, and the badge does not count them.
 - **AC-CR-6** — Given I received an ownership-transfer notice and a passed-away notice before migration (stored as `general`), when the migration runs, then both appear in Activity as `relationship` rows. Neither is archived.
@@ -627,16 +627,16 @@ Written in Given/When/Then form so they can be turned into BDD scenarios with mi
 
 ### 13.2 Inbox structure (AC-IN)
 
-- **AC-IN-1** — Given I open the inbox, then I see exactly two tabs, **Activity** and **For you**, Activity is selected, and the All / Care / Organisation chips are gone.
+- **AC-IN-1** — Given I open the inbox, then I see exactly two tabs, **Activity** and **Suggestions**, Activity is selected, and the All / Care / Organisation chips are gone.
 - **AC-IN-2** — Given I have 2 unanswered invites and 3 older read items, when I open Activity, then **Needs your response** appears first with the 2 invites, followed by date groups containing the 3 items.
 - **AC-IN-3** — Given I have an urgent agreement-withdrawal item and an invite, then the urgent item is above **Needs your response**.
 - **AC-IN-4** — Given I have no pending items, then the **Needs your response** header is not rendered.
-- **AC-IN-5** — Given I have suggestions for Luna and Rex, when I open For you, then cards are grouped under a Luna header and a Rex header, newest first within each.
+- **AC-IN-5** — Given I have suggestions for Luna and Rex, when I open Suggestions, then cards are grouped under a Luna header and a Rex header, newest first within each.
 - **AC-IN-6** — Given I am a foster with an org item, then the row shows the "From: <org name>" label.
-- **AC-IN-7** — Given I open the app from a suggestions digest push, then the inbox opens on For you.
+- **AC-IN-7** — Given I open the app from a suggestions digest push, then the inbox opens on Suggestions.
 - **AC-IN-8** — Given a wide (≥ desktop breakpoint) layout, then the inbox opens as the right slide-over. On a compact layout it opens full-screen with identical content.
-- **AC-IN-9** — Given it is my first inbox open after v2, then the explainer is shown once. Once I dismiss it, it never appears again on any device. The dismissal is stored server-side as a `notification_preferences` key (`v2ExplainerDismissedAt`).
-- **AC-IN-11** — Given I switch to For you and close the inbox, when I reopen it in the same app session, then For you is selected. After an app restart, Activity is selected.
+- **AC-IN-9** — **Retired (NAV-L-2, 2026-12-29).** The one-time explainer was removed from the inbox.
+- **AC-IN-11** — Given I switch to Suggestions and close the inbox, when I reopen it in the same app session, then Suggestions is selected. After an app restart, Activity is selected.
 - **AC-IN-10** — Given both tabs are empty, then each shows its specific empty-state copy (FR-EM-1/2).
 
 ### 13.3 Badge (AC-BG)
@@ -702,7 +702,7 @@ Written in Given/When/Then form so they can be turned into BDD scenarios with mi
 ### 13.8 Read / resolved / archive (AC-ST)
 
 - **AC-ST-1** — When I tap a single (non-grouped) row, then it is marked read and I navigate to its target. When I tap a group header, then it expands without navigating (AC-GR-2).
-- **AC-ST-2** — When I tap **Mark all as read** on Activity, then all Activity rows become read, pending items stay in **Needs your response** (still unresolved), and For you is unaffected.
+- **AC-ST-2** — When I tap **Mark all as read** on Activity, then all Activity rows become read, pending items stay in **Needs your response** (still unresolved), and Suggestions is unaffected.
 - **AC-ST-3** — When I swipe a row to archive, then it disappears with a 5 s **Undo** snackbar. The overflow menu offers the same action on web.
 - **AC-ST-4** — Given a non-pending row older than 90 days, then it is no longer listed.
 - **AC-ST-5** — Given an unanswered invite older than 90 days whose object is still open, then it is still listed.
@@ -716,7 +716,7 @@ Written in Given/When/Then form so they can be turned into BDD scenarios with mi
 - **AC-SG-5** — Given an S2 already active for Luna, when the job runs again, then no duplicate is created and the existing card's evidence is updated.
 - **AC-SG-6** — Given 5 eligible suggestions for one pet in a week, then at most 3 are created, chosen by highest confidence × priority.
 - **AC-SG-7** — Given 4 pets each with 3 eligible suggestions, then at most 5 new suggestions are created for that user in the week.
-- **AC-SG-8** — Given a suggestion is 14 days old and untouched, then it disappears from For you without any notification.
+- **AC-SG-8** — Given a suggestion is 14 days old and untouched, then it disappears from Suggestions without any notification.
 - **AC-SG-9** — Given I add the deworming reminder from any screen, then the S1 card is removed (completed) immediately on refresh.
 - **AC-SG-10** — When I tap S1's **Add reminder**, then the reminder form opens pre-filled with type and frequency. Saving marks the suggestion completed.
 - **AC-SG-11** — Given a pet marked deceased/archived, then no suggestions are generated for it, and its active ones are removed.
@@ -730,13 +730,13 @@ Written in Given/When/Then form so they can be turned into BDD scenarios with mi
 - **AC-FB-2** — When I mark S4 **Not relevant** for Rex, then no S4 is created for Rex for 90 days, but S4 for Luna can still appear.
 - **AC-FB-3** — Given I mark S4 Not relevant for 3 different pets within 90 days, then S4 is suppressed account-wide, and settings show S4 turned off.
 - **AC-FB-4** — When I choose an optional reason, then it is recorded. Skipping the reason still records Not relevant.
-- **AC-FB-5** — When I open the For you tab, then every rendered suggestion becomes seen, and the For you dot clears, regardless of dwell time or assistive technology.
-- **AC-FB-6** — Given I dismiss an S1 card on Luna's profile, then it is gone from For you too (single source, FR-SG-6).
+- **AC-FB-5** — When I open the Suggestions tab, then every rendered suggestion becomes seen, and the Suggestions dot clears, regardless of dwell time or assistive technology.
+- **AC-FB-6** — Given I dismiss an S1 card on Luna's profile, then it is gone from Suggestions too (single source, FR-SG-6).
 
 ### 13.11 Settings (AC-SE)
 
 - **AC-SE-1** — When I open notification settings, then I see the category × channel matrix with the defaults in §8.1.
-- **AC-SE-2** — Given I turn Agatha Suggestions → In-app off, then active suggestions disappear, no new ones are generated, and For you shows the "Suggestions are off" state with a toggle.
+- **AC-SE-2** — Given I turn Agatha Suggestions → In-app off, then active suggestions disappear, no new ones are generated, and the Suggestions tab shows the "Suggestions are off" state with a toggle.
 - **AC-SE-3** — Given I turn off Access & membership push, then R7 creates an inbox row but no push.
 - **AC-SE-4** — Given I turned off all relationship email, when Marie removes me from Luna (R6, mandatory), then I still receive the email and the inbox row.
 - **AC-SE-5** — Given mandatory items, then their toggles appear locked with "Sent for your account's security".
@@ -747,7 +747,7 @@ Written in Given/When/Then form so they can be turned into BDD scenarios with mi
 
 ### 13.12 Push, email & digest (AC-DG)
 
-- **AC-DG-1** — Given the default digest setting and 2 new suggestions this week, when Monday 09:00 local comes, then I receive one push "Agatha has 2 suggestions for Luna and Rex". Opening it lands on For you.
+- **AC-DG-1** — Given the default digest setting and 2 new suggestions this week, when Monday 09:00 local comes, then I receive one push "Agatha has 2 suggestions for Luna and Rex". Opening it lands on Suggestions.
 - **AC-DG-2** — Given no new suggestions since the last digest, then no digest is sent.
 - **AC-DG-3** — Given Instant mode, then each new suggestion sends one push, and the weekly caps still apply.
 - **AC-DG-4** — Given 3 people join my household within 2 minutes, then I receive a single push "Paul and 2 others joined the Dupont household".
@@ -840,7 +840,7 @@ Still open (non-blocking): whether to add a "dot only for needs-response" badge 
 | Badge vs tab | Normative indicator matrix §5.4.1; AC-BG-8. |
 | Explainer / tab memory | Server-side explainer flag; tab memory per device and session (FR-IN-7, AC-IN-9/11). |
 | Realtime | Defined transport, no sockets in v2 (FR-BG-6/7); AC-BG-5 bounded and sleep-free. |
-| "Seen after 1 s" | Seen when the For you tab is opened (§7.4, AC-FB-5). |
+| "Seen after 1 s" | Seen when the Suggestions tab is opened (§7.4, AC-FB-5). |
 | Per-pet mute, help copy | FR-SE-5/6, AC-SE-9. |
 | Catalogue gaps | R17 memorial, R18 invite reminder; R13 marked future because transfer is immediate today. |
 | Row tap vs inline actions | FR-AR-5/6 (48 dp), AC-IA-9/10. |
@@ -897,11 +897,11 @@ Still open (non-blocking): whether to add a "dot only for needs-response" badge 
 
 | Area | Intended (spec) | As-built before Plan A | Plan A target |
 |---|---|---|---|
-| **FR-CR-2 Care attention** | Actions tab badge = overdue + due today; muted pets excluded; same rules as Care Actions list | No Guardian primary-nav badge | `careActionsAttentionCountProvider` + nav badge |
+| **FR-CR-2 Care attention** | Care tab badge = overdue + due today; muted pets excluded; same rules as Care due today list | No Guardian primary-nav badge | `careActionsAttentionCountProvider` + nav badge |
 | **Needs your response** | Driven by `resolved_at` / actionable type, not read state | `needsResponse` returned false when `is_read` | Decouple from read; bell counts unresolved even if read |
-| **Mark all read** | Tab-scoped (Activity vs For you); only sets `is_read` | Global update for all rows | `scope=activity\|for_you` on read-all |
+| **Mark all read** | Tab-scoped (Activity vs Suggestions); only sets `is_read` | Global update for all rows | `scope=activity\|for_you` on read-all |
 | **Push matrix** | Honest when transport absent | Push toggles visible | Push column hidden; deferred help copy |
-| **FAQ A1** | Care in Actions, not bell inbox | Promised inbox care reminders | Updated EN/FR `.arb` |
+| **FAQ A1** | Care in the Care tab, not bell inbox | Promised inbox care reminders | Updated EN/FR `.arb` |
 | **A1 legacy bootstrap** | Record existing device quietly; no inbox chrome intro (N20) | First device skipped A1 (OK); account rows only | `device_security_intro_pending` preference retained server-side; dismiss API unchanged |
 | **Push to other devices** | Deferred programme item | — | Unchanged; see `deferred.md` |
 
@@ -912,7 +912,7 @@ Still open (non-blocking): whether to add a "dot only for needs-response" badge 
 | **FR-SG-1 scheduler** | `runSuggestionGeneration` via `cleanupJobsRunner` (once/UTC day) and `server/scripts/run-suggestion-generation.js` for host cron |
 | **S1 / S2** | `suggestionMissingRecurringCare` (parasite prevention rhythm), `suggestionWeightTrend` (≥5% over 90d window) |
 | **FR-RL-1 / RL-2** | Rolling 7-day caps (3/pet, 5/user) + 10 active/user enforced on **new** rows only; dedupe upserts refresh evidence |
-| **FR-SC-3** | For you card shows vet disclaimer for S2 (`notificationSuggestionVetDisclaimer`) |
+| **FR-SC-3** | Suggestion card shows vet disclaimer for S2 (`notificationSuggestionVetDisclaimer`) |
 
 ## 16. User journeys
 
@@ -944,7 +944,7 @@ Activity reports when Unlimited becomes active, an annual renewal is coming up, 
 
 ### Act on an Agatha suggestion
 
-**For you** groups suggestions by pet. Each card shows why it appeared, one action (e.g. *Add reminder*), and **Dismiss / Not relevant / Why am I seeing this?**. Health-related cards remind you that Agatha isn't a vet. Suggestions expire after 14 days; users get at most a few per week, plus an optional weekly digest.
+The **Suggestions** tab groups suggestions by pet. Each card shows why it appeared, one action (e.g. *Add reminder*), and **Dismiss / Not relevant / Why am I seeing this?**. Health-related cards remind you that Agatha isn't a vet. Suggestions expire after 14 days; users get at most a few per week, plus an optional weekly digest.
 
 ### Organisation and foster items
 
@@ -952,7 +952,7 @@ Foster requests, placements, adoption, custody, org messages and agreement-withd
 
 ### Care reminders
 
-Due and overdue care is in **Care Actions** (dashboard) and **Actions**, and is delivered as device reminders. It is no longer duplicated in the inbox.
+Due and overdue care is in **Care due today** (dashboard) and **Care**, and is delivered as device reminders. It is no longer duplicated in the inbox.
 
 ### Notification settings
 
@@ -966,7 +966,7 @@ BDD: `notifications.feature` (legacy) + `notifications_v2.feature` + `trust_surf
 
 | Field | Values | Notes |
 |-------|--------|-------|
-| `kind` | `relationship` \| `administrative` \| `suggestion` \| `account` | Set at creation from the type→kind map (§3.4). Drives the **Activity** (relationship, administrative, account) and **For you** (suggestion) tabs. *Today:* `care \| administrative` with chips, until PR1/PR2 |
+| `kind` | `relationship` \| `administrative` \| `suggestion` \| `account` | Set at creation from the type→kind map (§3.4). Drives the **Activity** (relationship, administrative, account) and **Suggestions** (suggestion) tabs. *Today:* `care \| administrative` with chips, until PR1/PR2 |
 | `scope` | `pet_care` \| `organization` (`guardian` accepted as a legacy alias on the wire) | Grouping label (“From: org name”), not separate routes |
 | `priority` | `normal` \| `urgent` | Urgent for agreement withdrawal and subscription payment issues (D11, A9) |
 | `resolvedAt` | nullable timestamp | Items referencing an open object: administrative, relationship invites, account A1/A9 (D9 as extended by v2) |
@@ -1025,12 +1025,12 @@ Source: §0 above.
 | ID | Decision | Status | Lands in |
 |----|----------|--------|----------|
 | **D7** | Kinds become `relationship \| administrative \| suggestion \| account`. `care` retired from inbox. | superseded | PR1 (server), PR2 (client) |
-| **D8** | Bell and slide-over kept; **Activity / For you** tabs; calm badge. | partially superseded | PR2 |
+| **D8** | Bell and slide-over kept; **Activity / Suggestions** tabs; calm badge. | partially superseded | PR2 |
 | **D9** | Resolved also applies to `relationship` and `account` open-object items. | extended | PR4 |
 | **D10** | Pending shares/household → `relationship`; foster/adoption/custody stay `administrative`; inline actions. | amended | PR3–PR4 |
 | **D11** | Urgent pinned at top of Activity; subscription payment issues (A9). | unchanged | — |
 | **N1**–**N14** | See §0 decision table. | locked | per §0 |
-| **N15** | For you **suggestion** cards: **Accept** requires `pet_id` and payload `recommendation_id`; otherwise show a localized error snackbar (no silent no-op). Dismiss / not-relevant guard against double-submit and show a localized failure snackbar. Inbox pet group headers use localized `petLabel` when the pet name is missing. | locked | review-followups-programme-9100 phase 5 |
+| **N15** | **Suggestion** cards: **Accept** requires `pet_id` and payload `recommendation_id`; otherwise show a localized error snackbar (no silent no-op). Dismiss / not-relevant guard against double-submit and show a localized failure snackbar. Inbox pet group headers use localized `petLabel` when the pet name is missing. | locked | review-followups-programme-9100 phase 5 |
 | **N16** | **Mark all read** (panel + full inbox): success shows `notificationsMarkedRead`; repository failure shows `notificationsMarkReadFailed` (no false success). Shared `performMarkAllRead` helper. | locked | truthful-release-debt P1 |
 | **N17** | Care reminder and care-linked inbox taps deep-link to the **occurrence screen** when an occurrence id is resolved (`health_occurrence_id` on the wire — from `suggestion_payload.health_occurrence_id` or earliest pending occurrence for the entry) with `source=notification`; otherwise care item detail. Refs #1540 / DEBT-D-NOTIF. Dedicated DB column deferred (forbidden-path migration). | locked | notification-occurrence-deeplink |
 | **N18** | For `kind = suggestion`, NFR-6 overrides FR-AC-3: inaccessible users cannot list, count, or mutate suggestion rows; inbox feedback that changes `care_recommendations` requires suggestion-recipient eligibility. | locked | care-intelligence-v2 HF-1 |
@@ -1119,8 +1119,8 @@ Open debt rows: [/docs/debt/debt.md](/docs/debt/debt.md) (filter **Domain = noti
 
 | Key | EN | FR |
 |---|---|---|
-| `faqNotificationsA1` | Activity shows invites, access changes, and account security items. Care due and overdue work appears on the **Care** tab and its badge—not in the notification bell. Agatha suggestions appear under **Suggestions** when enabled. | Activité regroupe invitations, changements d'accès et sécurité du compte. Les soins en retard ou à faire aujourd'hui sont sur l'onglet **Soins** et son badge—not dans la cloche. Les suggestions Agatha sont sous **Suggestions** si activées. |
+| `faqNotificationsA1` | Activity shows invites, access changes, and account security items. Care due and overdue work appears on the **Care** tab and its badge—not in the notification bell. Agatha suggestions appear under **Suggestions** when enabled. | Activité regroupe invitations, changements d'accès et sécurité du compte. Les soins en retard ou à faire aujourd'hui sont sur l'onglet **Soins** et son badge, et non dans la cloche. Les suggestions Agatha sont sous **Suggestions** si activées. |
 | `faqNotificationsA2` | Go to Account → Notification settings. For each category you can choose in-app, push and email. Security notices (new sign-in, password change, access removed) are always sent. | Allez dans Compte → Paramètres de notification. Pour chaque catégorie, choisissez entre l'application, les notifications push et l'e-mail. Les alertes de sécurité (nouvelle connexion, mot de passe modifié, accès retiré) sont toujours envoyées. |
 | `faqNotificationsA3` | Yes. Muting a pet stops its care reminders, Agatha's suggestions and people-update pushes for that pet. Security notices are never muted. | Oui. Mettre un animal en sourdine arrête ses rappels de soins, les suggestions d'Agatha et les notifications push liées aux personnes pour cet animal. Les alertes de sécurité ne sont jamais mises en sourdine. |
-| `faqNotificationsQ4` / `A4` | Snoozing applies to **care reminders** (Actions), not to inbox items: *keep the current text*, but change "notifications" to "care reminders". | Le report s'applique aux **rappels de soins** (Soins) : *garder le texte actuel*, en remplaçant « notifications » par « rappels de soins ». |
+| `faqNotificationsQ4` / `A4` | Snoozing applies to **care reminders** (Care), not to inbox items: *keep the current text*, but change "notifications" to "care reminders". | Le report s'applique aux **rappels de soins** (Soins) : *garder le texte actuel*, en remplaçant « notifications » par « rappels de soins ». |
 | New `faqNotificationsQ5` / `A5` | **What are Agatha's suggestions?** Ideas based on what you log, such as a missing reminder or a weight trend. Each one explains why it was shown. Dismiss a suggestion or mark it "Not relevant" to see fewer like it. Agatha isn't a vet. | **Que sont les suggestions d'Agatha ?** Des idées basées sur ce que vous enregistrez, comme un rappel manquant ou une évolution du poids. Chacune explique pourquoi elle apparaît. Ignorez une suggestion ou marquez-la « Pas pertinent » pour en voir moins. Agatha n'est pas vétérinaire. |

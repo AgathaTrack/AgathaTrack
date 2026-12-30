@@ -3,7 +3,7 @@ title: AgathaTrack terminology
 owner: Documentation Team
 audience: product, design, engineering, content
 status: active
-last_updated: 2026-11-10
+last_updated: 2026-12-30
 tags: [design, brand, copy, l10n]
 ---
 
@@ -154,7 +154,7 @@ Keep these EN/FR labels distinct in copy and l10n:
 |---------|----|----|---------|
 | Workspace | Pet Care | Suivi | `drawerPetCare`, `experiencePetCareView`, … |
 | Dashboard pet rail | My Pets | Mes animaux | `myPets` — **do not repurpose for workspace** |
-| Due-items block | Care actions | Actions de soins | `careEyebrow` |
+| Due-items block | Care due today | Soins à faire aujourd'hui | `careEyebrow` |
 | Away-planning block | Away planning | Planifier une absence | `awayPlanningEyebrow` |
 | Away-planning hub link | All absences | Toutes les absences | `allAbsences` |
 | Trip screen (no custom title) | Absence | Absence | `careContextAbsenceDefaultTitle` |
