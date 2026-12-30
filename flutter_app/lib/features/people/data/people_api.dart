@@ -4,7 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../domain/entities/contact_usage.dart';
 import 'dto/people_dtos.dart';
-import 'people_api_exception.dart';
+import '../domain/people_api_exception.dart';
 
 class PeopleApi {
   PeopleApi({required this.baseUrl, required this.client, this.token});

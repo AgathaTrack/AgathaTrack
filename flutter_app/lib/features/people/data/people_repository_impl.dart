@@ -7,7 +7,7 @@ import '../domain/enums/relationship_kind.dart';
 import '../domain/repositories/people_repository.dart';
 import 'dto/people_dtos.dart';
 import 'people_api.dart';
-import 'people_api_exception.dart';
+import '../domain/people_api_exception.dart';
 
 class PeopleRepositoryImpl implements PeopleRepository {
   PeopleRepositoryImpl(this._api);

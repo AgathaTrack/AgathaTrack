@@ -1,1 +1,1 @@
-export '../data/people_api_exception.dart';
+export '../domain/people_api_exception.dart';
