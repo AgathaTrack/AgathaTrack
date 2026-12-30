@@ -148,9 +148,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          petListProvider.overrideWith(
-            () => TestPetListNotifier([foster]),
-          ),
+          petListProvider.overrideWith(() => TestPetListNotifier([foster])),
         ],
         child: MaterialApp(
           theme: AppTheme.lightTheme,
