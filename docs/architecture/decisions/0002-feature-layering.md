@@ -3,7 +3,7 @@ title: Feature layering and dependency direction (Flutter)
 owner: Architecture
 audience: both
 status: accepted
-last_updated: 2026-10-05
+last_updated: 2026-12-30
 tags: [architecture, flutter, modularity, active-codebase]
 ---
 
@@ -30,7 +30,7 @@ Rules R1–R7 are at zero; cycles remain because R4 only baselines edges, not to
 | L4 | `vet`, `people`, `pet_tags`, `sharing`, `notifications`, `weight_tracking`, `health_tracking` | Satellite domains around a pet |
 | L5 | `care_intelligence`, `pet_care` | Care orchestration and schedules atop L4 |
 | L6 | `experience` | Cross-feature composition, shells, and tab wiring |
-| L7 (leaves) | `subscription`, `about`, `help` | Marketing and account leaves; may import `auth` only from L1 |
+| L7 (leaves) | `subscription`, `about`, `help`, `support` | Marketing and account leaves; may import `auth` only from L1 |
 
 ### Allowed import directions
 
@@ -42,6 +42,7 @@ A feature **A** may import feature **B** only when **all** of the following hold
 4. **L2 `care_item`:** imports only `core` and its own feature tree (existing R4 exceptions for `care_item` leaf reads remain until phase 3 inverts those call sites).
 5. **L3 `pet_profile` (D21):** must **not** import `health_tracking`, `weight_tracking`, `pet_care`, `sharing`, `vet`, `notifications`, `care_intelligence`, or `people`. Composite pet surfaces that need those features move to `experience/…/pet_profile/` (phase 2).
 6. **Leaves (L7):** may import `auth` only; no other feature imports.
+7. **Every active feature has a layer:** adding a directory under `flutter_app/lib/features/` requires a row in the layer stack above and a `FEATURE_LAYER` entry in the same PR. R8 fails on an unmapped feature.
 
 **Explicit same-tier allowances (until removed in phase 3):**
 
@@ -57,6 +58,10 @@ A feature **A** may import feature **B** only when **all** of the following hold
 Multi-feature pet profile screens (detail tabs, care sections, health history, weight insights, report download, manage-events, org pets, etc.) **move to** `flutter_app/lib/features/experience/.../pet_profile/`. `pet_profile` retains list/form/domain and single-feature widgets only.
 
 After phase 2, `pet_profile` has **no** dependency edges to L4/L5 features listed in criterion I2.2-1.
+
+### Support is an L7 leaf (2026-12-30, #3313)
+
+`support` (contact hub, intake form, staff queue) was missing from the original stack, so R8 did not check it. It has no feature imports, and only `core/router` imports it, so it joins L7. Other features reach it by route (`/contact`), never by import; the router passes the access token in. App-wide support state needed later (for example a diagnostic-session countdown) belongs in `core` or root wiring, not in an `experience` → `support` import.
 
 ## Consequences
 

@@ -98,6 +98,12 @@ export async function createGithubSupportIssue({ title, body, classification }) 
     issueFieldValues.push({ field_id: defined.id, value: field.value });
   }
 
+  // The periodic repo gate is cached, so re-check right before customer text leaves the server.
+  const privacy = await fetchGithubRepoPrivacy();
+  if (!privacy.ok) {
+    return { ok: false, retryable: false, blocked: true, message: privacy.reason };
+  }
+
   const { owner, repo } = parsed;
   const path = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues`;
   const res = await githubRequest(path, {
@@ -134,13 +140,27 @@ export async function createGithubSupportIssue({ title, body, classification }) 
   return { ok: true, number };
 }
 
+/** GitHub answers 410 once an admin has deleted the issue: nothing is left to redact. */
+const ISSUE_DELETED_STATUS = 410;
+
+function redactFailure(res, step) {
+  return {
+    ok: false,
+    message: safeOutboxError(res.status ? `github ${step} HTTP ${res.status}` : res.reason),
+    status: res.status,
+  };
+}
+
 /**
- * @returns {Promise<{ ok: true } | { ok: false, retryable: boolean, message: string, status?: number }>}
+ * Every failure is retryable: the ticket row is already gone, so this is the only
+ * remaining route to removing the reporter's text from GitHub.
+ *
+ * @returns {Promise<{ ok: true } | { ok: false, message: string, status?: number }>}
  */
 export async function redactGithubSupportIssue(issueNumber) {
   const parsed = parseRepoSlug();
   if (!parsed) {
-    return { ok: false, retryable: false, message: 'github repo not configured' };
+    return { ok: false, message: 'github repo not configured' };
   }
   const { owner, repo } = parsed;
   const base = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${issueNumber}`;
@@ -148,33 +168,14 @@ export async function redactGithubSupportIssue(issueNumber) {
     method: 'PATCH',
     body: { title: '[removed]', body: '[removed]' },
   });
-  if (!patch.ok) {
-    return {
-      ok: false,
-      retryable: patch.status >= 500 || patch.status === 429 || patch.status === 0,
-      message: safeOutboxError(patch.status ? `github patch HTTP ${patch.status}` : patch.reason),
-      status: patch.status,
-    };
-  }
-  const labelRes = await githubRequest(`${base}/labels`, {
+  if (patch.status === ISSUE_DELETED_STATUS) return { ok: true };
+  if (!patch.ok) return redactFailure(patch, 'patch');
+
+  const label = await githubRequest(`${base}/labels`, {
     method: 'POST',
     body: ['redacted'],
   });
-  if (labelRes.status === 422) {
-    return {
-      ok: false,
-      retryable: false,
-      message: safeOutboxError('github redacted label missing (422)'),
-      status: 422,
-    };
-  }
-  if (!labelRes.ok && labelRes.status !== 404) {
-    return {
-      ok: false,
-      retryable: labelRes.status >= 500 || labelRes.status === 0,
-      message: safeOutboxError(labelRes.status ? `github label HTTP ${labelRes.status}` : labelRes.reason),
-      status: labelRes.status,
-    };
-  }
+  if (label.status === ISSUE_DELETED_STATUS) return { ok: true };
+  if (!label.ok) return redactFailure(label, 'label');
   return { ok: true };
 }

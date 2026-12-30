@@ -5,11 +5,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ROOT="$ROOT" bash "${ROOT}/scripts/db/lib/require-non-prod.sh" bootstrap-legacy-db
 
-export PGUSER="${PGUSER:-user}"
-export PGPASSWORD="${PGPASSWORD:-password}"
-export PGHOST="${PGHOST:-localhost}"
-export PGPORT="${PGPORT:-5432}"
-export PGDATABASE="${PGDATABASE:-agatha_db}"
+source "${ROOT}/scripts/db/lib/connection-target.sh"
+use_connection_target bootstrap-legacy-db
 
 LEGACY_BASELINE="${ROOT}/db/migrations/archive/v3__initial_uuid_schema.sql"
 

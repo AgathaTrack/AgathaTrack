@@ -3,7 +3,7 @@ title: UAT demo personas
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-09-04
+last_updated: 2026-12-30
 tags: [testing,e2e,playwright]
 ---
 # UAT demo personas
@@ -28,6 +28,8 @@ Stable identities for **manual UAT and shared demo environments only**.
 | Grace | `grace@demo.agathatrack.test` | `PassTest` | Adoption prospect for Luna |
 <!-- DEMO_CREDENTIALS_TABLE:END -->
 
+> **Not every listed persona is seeded.** `seed.js --scenario=all` creates Frederique, Bob, Carol and Dave. Eve and Grace remain in the seed constants but are not created, so their logins do not work. Fostering and adoption demo data is no longer seeded either.
+
 All demo users share the same password for easy switching during manual testing. Password is intentionally weak and documented — acceptable only on isolated non-prod databases.
 
 ## Scenarios (`node server/scripts/seed.js`)
@@ -35,10 +37,9 @@ All demo users share the same password for easy switching during manual testing.
 | Scenario | Contents |
 |----------|----------|
 | `guardian` | Frederique, Carol, Buddy, Whiskers (seed scenario key — wire value migrating to `pet_care`) |
-| `org-clinic` | Happy Paws Clinic (discoverable, org UX v3 fields) |
-| `org-v3-demo` | `org-clinic` + Rescue Hearts shell + org connection |
-| `rescue-hearts` | Full charity dataset (fostering, adoption, pets) |
 | `all` | Full rich demo dataset (all scenarios) |
+
+Full scenario list: [uat-demo-data.md](./uat-demo-data.md#scenarios).
 
 ## Reset commands (non-prod)
 

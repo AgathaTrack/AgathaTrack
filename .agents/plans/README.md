@@ -37,7 +37,7 @@ These snapshots still said `autonomy: active` on `main` although their work had 
 | `ci-test-depth-abc9` | #558 | `revoked` | Window expired 2026-08-05; unfinished `F6` not carried forward. Check against `test-health-ci-5f3a` before re-planning. |
 | `collection-filter-canonical-f8a2` | #884 | `completed` | All phases merged. |
 | `contacts-detail-parity-fcd9` | #1440 | `completed` | All phases merged via #1440 (no control issue existed; `control_issue` set to the delivering PR; missing phase fields reconstructed). |
-| `db-schema-bootstrap-345` | #251 | `revoked` | Window expired 2026-07-23; unfinished `3, 4, 5` not carried forward. Check against `test-health-ci-5f3a` before re-planning. |
+| `db-schema-bootstrap-345` | #251 | `revoked` | Window expired 2026-07-23. Correction 2026-12-30 (#3314): phases `3, 4, 5` were merged on 2026-07-21 (#252, #253, #255), not unfinished. One Phase 5 CI gap remains (#3312). Do not re-plan. |
 | `e2e-debug-skill-6bba` | #1 (placeholder) | `revoked` | Window expired 2026-08-25; unfinished `1` not carried forward. Check against `test-health-ci-5f3a` before re-planning. |
 | `e2e-flutter344-uat-unblock-5641` | #500 | `revoked` | Window expired 2026-07-30; unfinished `1, 2` not carried forward. Check against `test-health-ci-5f3a` before re-planning. |
 | `experience-program-36bd` | #379 | `revoked` | Window expired 2026-07-27; unfinished `2, 3, 5` not carried forward. |

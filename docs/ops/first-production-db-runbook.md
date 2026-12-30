@@ -71,7 +71,8 @@ Complete before starting; both operators sign each gate. **No passwords or secre
 
 | Requirement | Who checks | If not met |
 |-------------|------------|------------|
-| [#3323](https://github.com/AgathaTrack/AgathaTrack/issues/3323) delivered **or** a second person verifies target identity before **every** write | Owner | Use dual verification; do not proceed alone on production |
+| Release commit includes connection-target guard (**[#3323](https://github.com/AgathaTrack/AgathaTrack/issues/3323)** / D-DB-2 on `main`) **and** a second person verifies target identity before **every** write | Owner | Pick a pinned SHA that contains the guard; never run alone on production |
+| Understand guard limits | Both | [#3323](https://github.com/AgathaTrack/AgathaTrack/issues/3323) refuses when PG\* and `DATABASE_URL` **conflict** (`migrate.js` exits before any write). It does **not** detect PG\* and `DATABASE_URL` **agreeing on the wrong database** — human checks (command **A**, execution record) remain mandatory |
 | Release commit has **green CI** on `main` | Operator | Pick another SHA |
 | `psql` and `pg_dump` client major version ≥ server major | Operator | Install matching clients |
 | Backup tooling per [prod-backup-restore-plan.md](prod-backup-restore-plan.md) | Owner | **Blocks execution today** — rollout not started (status board ⬜) |
@@ -233,19 +234,18 @@ After app-role tests, run command **E** again in the **migration-role** terminal
 
 **Who:** Operator (migration role on primary database). **Blocked for real prod** until [prod-backup-restore-plan.md](prod-backup-restore-plan.md) ships; still document timing when tooling exists.
 
-| Step | Command | Expected |
-|------|---------|----------|
-| Backup | `pg_dump -Fc -f /path/to/pre-golive.dump` (no secrets in logs) | Exit `0`; non-empty file |
-| Scratch DB | Create empty scratch database on same major PG version | Empty |
-| Prove scratch empty | Command **B** on scratch (migration role) | Count `0` |
-| Restore | `pg_restore --exit-on-error --no-owner --no-privileges -d <scratch_db> /path/to/pre-golive.dump` | Exit `0` |
-| Retarget checks | **Separate terminal:** set **both** `PGDATABASE` and `DATABASE_URL` to the **scratch** database (migration role, password via `PGPASSWORD`, no password in URL) | — |
-| Confirm target | Before **E** and **F**, `SELECT current_database();` returns the scratch name | Matches scratch |
-| Verify | **B**, **E**, and **F** on scratch only | **B** `0`; `SCHEMA OK`; `LEDGER OK` |
+| Step | Who | Action | Expected |
+|------|-----|--------|----------|
+| a. Backup | Operator | `pg_dump -Fc -f /path/to/pre-golive.dump` (no secrets in logs) | Exit `0`; non-empty file |
+| b. Scratch DB | Operator | Create empty scratch database (same major PG version) | Database exists |
+| c. Retarget scratch | Operator (**separate terminal**) | Set **both** `PGDATABASE` and `DATABASE_URL` to scratch (migration role; `PGPASSWORD`; no password in URL). Run `SELECT current_database();` | Returns scratch name |
+| d. Emptiness | Operator | Command **B** on scratch | Count **`0`** |
+| e. Restore | Operator | `pg_restore --exit-on-error --no-owner --no-privileges -d <scratch_db> /path/to/pre-golive.dump` | Exit `0` |
+| f. Verify restore | Operator | `SELECT current_database();` again, then **E** and **F** only (still scratch terminal) | `SCHEMA OK`; `LEDGER OK` |
 
 **Never** run `migrate.js` on the scratch database — it can refill a missing ledger and hide a bad restore.
 
-Without switching `PGDATABASE` / `DATABASE_URL` to scratch, **B**, **E**, and **F** silently test the **original** provisioned database and can pass while restore is broken.
+Command **B** is required **before** restore (scratch must be empty). **Do not** expect **B** `0` after restore — the restored schema is non-empty. Without switching `PGDATABASE` / `DATABASE_URL` to scratch in step c, **E** and **F** silently test the **original** provisioned database and can pass while restore is broken.
 
 Record backup size and restore duration on the execution record.
 
@@ -314,7 +314,7 @@ Credential-free log pasted in [PR #3350](https://github.com/AgathaTrack/AgathaTr
 | Host permissions for roles, `GRANT`, default privileges (o2switch cPanel) | **TO CONFIRM BY OWNER** |
 | Named database / operations owner and standing second checker | **TO CONFIRM BY OWNER** |
 | Backup tooling readiness ([prod-backup-restore-plan.md](prod-backup-restore-plan.md)) | Not started — **blocks execution** |
-| [#3323](https://github.com/AgathaTrack/AgathaTrack/issues/3323) automated target mismatch enforcement | Open — dual human check required until delivered |
+| Connection-target guard ([#3323](https://github.com/AgathaTrack/AgathaTrack/issues/3323) on `main`) | Shipped — still require pinned release **including** the guard, second-person verification, and awareness that matching env on the **wrong** database is not auto-detected |
 | Whether restore scratch database can be created on production host | **TO CONFIRM BY OWNER** |
 | `MIGRATION_DATABASE_URL` in production deploy ([prod backup plan](prod-backup-restore-plan.md) Step 9) | **BLOCKING** — not implemented; app-only deploy URL breaks post-go-live `migrate.js up` for restricted app roles |
 

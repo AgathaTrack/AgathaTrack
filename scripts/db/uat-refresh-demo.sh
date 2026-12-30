@@ -14,11 +14,8 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 
 ROOT="$ROOT" bash "${ROOT}/scripts/db/lib/require-non-prod.sh" uat-refresh-demo
 
-export PGUSER="${PGUSER:-user}"
-export PGPASSWORD="${PGPASSWORD:-password}"
-export PGHOST="${PGHOST:-localhost}"
-export PGPORT="${PGPORT:-5432}"
-export PGDATABASE="${PGDATABASE:-agatha_db}"
+source "${ROOT}/scripts/db/lib/connection-target.sh"
+use_connection_target uat-refresh-demo
 
 echo "==> Truncate application data (preserve schema + migrations)"
 node "${ROOT}/server/db/seeds/truncate-data.js"

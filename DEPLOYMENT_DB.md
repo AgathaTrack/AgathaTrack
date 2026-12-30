@@ -29,25 +29,36 @@ Destructive/bootstrap scripts refuse production via `APP_ENV` / `require-non-pro
 
 ## Connection targeting (PG* variables vs `DATABASE_URL`)
 
-Different entrypoints read connection settings differently:
+Write tooling (bootstrap, migrate, seed, UAT reset, and related `scripts/db/*` helpers) resolves **one** database target before any write. Implementation: `server/lib/db/connectionTarget.js`, `server/scripts/connection-target.js`, and `scripts/db/lib/connection-target.sh` (**D-DB-2**, [#3323](https://github.com/AgathaTrack/AgathaTrack/issues/3323)).
 
-| Entrypoint | Primary targeting | Notes |
+**Enforcement rules (fail closed before writes):**
+
+1. Compare host, port, user and database. Host compares case-insensitively; port compares as a number.
+2. Only an **explicitly set, non-empty** `PG*` value can conflict. Built-in defaults never do.
+3. Values from `server/.env` and the process cwd `.env` count as explicit (write scripts load both via `connection-target.js` / `migrate.js` in that order: `server/.env` first, then cwd `.env`; dotenv never overrides variables already set in the shell). Shell `DATABASE_URL` or `PG*` that disagree with file-backed values are a conflict.
+4. `localhost` and `127.0.0.1` are different hosts.
+5. A password-only difference logs a warning; `DATABASE_URL` wins for Node. Error text never includes passwords or URLs.
+6. No flag bypasses the check.
+
+**Limit:** if both PG\* and `DATABASE_URL` name the **same** but **wrong** database, this check cannot detect it. [Database state classification](#database-state-classification) is still required.
+
+| Entrypoint | Target resolution | Notes |
 |------------|-------------------|-------|
-| `e2e/scripts/bootstrap-db.sh` | **PG\*** (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`) for `psql` | Does not read `DATABASE_URL` for the snapshot step |
-| `server/scripts/migrate.js`, `server/scripts/seed-migration-ledger.js` | **`DATABASE_URL`** if set, else PG\* via `createPool.js` | Loads `server/.env` (and cwd `.env` when distinct) through dotenv — **does not override** variables already set in the shell |
-| Application runtime (`server/bin/start.js`) | Same as migrate via `createPool.js` | JWT via `JWT_SECRET` or `SESSION_SECRET` ([`server/config/jwtSecret.js`](server/config/jwtSecret.js)) |
+| `e2e/scripts/bootstrap-db.sh`, `scripts/db/bootstrap-legacy-db.sh`, `scripts/db/uat-reset.sh`, `scripts/db/uat-refresh-demo.sh`, `scripts/db/check-*-equivalence.sh`, `scripts/db/regenerate-canonical.sh` | `use_connection_target` → aligned PG\* + `DATABASE_URL` for `psql` and child Node | Refuses before `DROP DATABASE` / `psql` / ledger seed |
+| `server/scripts/migrate.js` (`up` and `status`), `seed-migration-ledger.js`, `seed.js`, `db/seeds/truncate-data.js` | `resolveConnectionTarget` then `createPool.js` | **`status` is not read-only** — it may create `_migrations` after the check passes |
+| Application runtime (`server/bin/start.js`) | `createPool.js` only (unchanged) | No `connectionTarget` guard at app startup |
 
-**Contract A (operator procedure):** Before any bootstrap or migration on a disposable database, set **matching** PG\* and `DATABASE_URL` to the **same** host, port, user, and database name. When they disagree, **stop before invoking** `bootstrap-db.sh` or `migrate.js` — current scripts do **not** fail closed automatically (tracked under **D-DB-2**, [#3323](https://github.com/AgathaTrack/AgathaTrack/issues/3323)).
+**Contract A (operator procedure):** On disposable databases, prefer **matching** PG\* and `DATABASE_URL`, or set **only one** family and let tooling derive the other. When they disagree, scripts exit non-zero before any write.
 
-**Inherited / file-backed values:** Export targets in the shell **or** rely on `server/.env`, never a mix that points `psql` at one database and Node at another. CI and integration tests pin both (see `server/test/db/schemaBootstrapPaths.integration.test.js`).
+**Inherited / file-backed values:** Precedence is **shell** → `server/.env` → cwd `.env`. Both dotenv files participate in the check; `server/.env` wins over cwd `.env` for the same key. URL-only bootstrap/migrate works when shell PG\* are unset and a dotenv file names the target. CI pins both where both tools run (see `server/test/db/schemaBootstrapPaths.integration.test.js`).
 
 | Variable pattern | Safe use |
 |------------------|----------|
-| PG\* only, `DATABASE_URL` unset | `psql` paths only unless you export a matching URL before Node |
-| `DATABASE_URL` only | Node paths; set PG\* to match before `bootstrap-db.sh` |
-| Matching PG\* + `DATABASE_URL` | **Required** before bootstrap or migrate when both tools run in one workflow |
-| Conflicting PG\* vs `DATABASE_URL` | **Do not invoke** writes — resolve env first |
-| Dotenv-only (`server/.env`) | Treat as part of effective target; export explicit PG\* for `bootstrap-db.sh` |
+| PG\* only, `DATABASE_URL` unset | Bootstrap and migrate use PG\* end-to-end |
+| `DATABASE_URL` only (shell PG\* unset) | Bootstrap and migrate use the URL (PG\* exported for `psql`) |
+| Matching PG\* + `DATABASE_URL` | Recommended when mixing shell and Node in one workflow |
+| Conflicting PG\* vs `DATABASE_URL` | Scripts **refuse** before writes — fix env, then retry |
+| Dotenv-only (`server/.env` and/or cwd `.env`, shell unset) | Valid when the files name one consistent target; `server/.env` overrides cwd `.env` |
 | `APP_ENV=development` refused / production | Bootstrap and destructive profiles **refused** — not a connection mismatch |
 
 Never log passwords or full connection strings in tickets or CI output.
@@ -61,20 +72,20 @@ Use this sequence on **disposable** databases only (`APP_ENV=development` or ano
 3. **Invoke** `APP_ENV=development e2e/scripts/bootstrap-db.sh` only when state is **verified empty** and targets are aligned.
 4. On later runs, `bootstrap-db.sh` branches on **`public.users` only** (same limitation as [classification](#database-state-classification)). If `users` exists but state is still **partial** or **unknown**, **stop** — do not rerun bootstrap expecting safety.
 
-**Conflicting targets:** if PG\* and `DATABASE_URL` name different hosts, ports, users, or databases, **stop before step 3** and fix the environment. Do not rely on scripts to reject the mismatch (Contract **B** — [#3323](https://github.com/AgathaTrack/AgathaTrack/issues/3323)).
+**Conflicting targets:** if PG\* and `DATABASE_URL` name different hosts, ports, users, or databases, scripts exit non-zero at step 2 with no writes (Contract **B** / D-DB-2).
 
 ### Contract A — disposable verification matrix
 
-Contract **A** proves the **documented operator procedure** above. It does **not** prove automated fail-closed enforcement (Contract **B**).
+Automated tests in `server/test/db/connectionTarget.integration.test.js` and `server/test/scripts/connectionTargetGuards.test.js` exercise Contract **B** enforcement. The matrix below is the operator-oriented view of the same cases.
 
 | Case | Setup | Action | Expected outcome |
 |------|--------|--------|------------------|
-| **PG-only** | `PGDATABASE=<disposable>`; unset `DATABASE_URL` | Inspect only (no bootstrap/migrate invoke) | No writes; `users` absent |
-| **URL-only** | `DATABASE_URL` → disposable; unset PG\* | `cd server && APP_ENV=ci node scripts/migrate.js status` | May create `_migrations` only; no app tables on verified-empty disposable |
+| **PG-only** | `PGDATABASE=<disposable>`; unset `DATABASE_URL` | `APP_ENV=development e2e/scripts/bootstrap-db.sh` | Bootstrap on disposable DB via PG\* |
+| **URL-only** | `DATABASE_URL` → disposable; unset shell PG\* | `APP_ENV=ci node scripts/migrate.js status` | May create `_migrations` only; no app tables on verified-empty disposable |
 | **Matching** | Same host/port/user/DB in PG\* and `DATABASE_URL` | `APP_ENV=development e2e/scripts/bootstrap-db.sh` | `users` present; schema + ledger on disposable DB |
-| **Conflicting** | PG\* → disposable A; `DATABASE_URL` → disposable witness B | **Stop before invoke** — do not run bootstrap/migrate | **Zero writes** to witness B |
-| **Dotenv-only** | Unset shell PG\* / `DATABASE_URL`; rely on `server/.env` | `node scripts/migrate.js status` | Ledger inspection; may create `_migrations` — not a substitute for empty-DB classification |
-| **Empty** | Fresh disposable DB; aligned PG\* + URL | `APP_ENV=development e2e/scripts/bootstrap-db.sh` | Clean bootstrap succeeds |
+| **Conflicting** | PG\* → disposable A; `DATABASE_URL` → disposable witness B | Run bootstrap/migrate/uat-reset | Non-zero exit; **zero writes** to either database |
+| **Dotenv-only** | Unset shell PG\* / `DATABASE_URL`; rely on `server/.env` | `node scripts/migrate.js status` | Uses `.env` target; may create `_migrations` — not a substitute for empty-DB classification |
+| **Empty** | Fresh disposable DB; aligned PG\* + URL (or PG-only / URL-only) | `APP_ENV=development e2e/scripts/bootstrap-db.sh` | Clean bootstrap succeeds |
 | **Populated** | Existing local app DB with `users` | `node scripts/migrate.js status` | Status against existing DB; witness unchanged |
 | **Refused** | Aligned disposable DB | `APP_ENV=production e2e/scripts/bootstrap-db.sh` | Script exits non-zero; no bootstrap |
 

@@ -7,6 +7,7 @@
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
+import { resolveConnectionTarget } from '../../lib/db/connectionTarget.js';
 import { createAppPool } from '../../lib/db/createPool.js';
 import { assertNonProduction } from '../../scripts/lib/guard-non-prod.js';
 
@@ -57,6 +58,7 @@ export async function truncateDemoData(pool) {
 
 async function main() {
   assertNonProduction('truncate demo data');
+  resolveConnectionTarget('truncate-data');
   const pool = createPool();
   try {
     await truncateDemoData(pool);

@@ -232,6 +232,30 @@ test('R8: up-stack feature edge fails layer order', () => {
   assert.match(res.out, /NEW R8\|care_taxonomy->pet_profile/);
 });
 
+test('R8: support is an L7 leaf that may import auth only', () => {
+  assert.equal(layerOrderViolation('support', 'auth'), false);
+  for (const [from, to] of [
+    ['support', 'people'],
+    ['support', 'help'],
+    ['help', 'support'],
+    ['experience', 'support'],
+    ['auth', 'support'],
+  ]) {
+    assert.equal(layerOrderViolation(from, to), true, `${from}->${to}`);
+  }
+});
+
+test('R8: a feature without a FEATURE_LAYER entry fails and cannot be accepted', () => {
+  const root = initRepo();
+  write(root, `${LIB}/brand_new/brand_new.dart`, 'class BrandNew {}\n');
+  const res = run(root);
+  assert.equal(res.code, 1);
+  assert.match(res.out, /NEW R8\|unmapped-feature\|brand_new/);
+  const accept = run(root, '--accept-new', 'not allowed');
+  assert.equal(accept.code, 1);
+  assert.match(accept.out, /structural violations must be fixed/);
+});
+
 test('stronglyConnected and layerOrderViolation helpers', () => {
   assert.equal(layerOrderViolation('care_taxonomy', 'pet_profile'), true);
   assert.equal(layerOrderViolation('pet_profile', 'care_taxonomy'), false);

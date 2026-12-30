@@ -12,7 +12,8 @@
  *   R5 feature-cycle              any multi-feature strongly connected component (not baselined)
  *   R6 non-public-cross-feature-import  cross-feature import/export must target features/<name>/<name>.dart
  *   R7 entrypoint-exports-data    feature entrypoint must not export features/<name>/data/**
- *   R8 layer-order                feature edge violates ADR 0002 layer direction (not baselined)
+ *   R8 layer-order                feature edge violates ADR 0002 layer direction, or a feature has no
+ *                                 FEATURE_LAYER entry (not baselined)
  *
  * Usage:
  *   node scripts/check_feature_imports.js                     # check against baseline
@@ -58,6 +59,7 @@ const FEATURE_LAYER = {
   subscription: 7,
   about: 7,
   help: 7,
+  support: 7,
 };
 
 const D21_FORBIDDEN_FROM_PET_PROFILE = new Set([
@@ -233,6 +235,7 @@ function scan(root) {
   );
   const violations = new Set();
   const edges = new Map();
+  const features = [...new Set(files.map(featureOf).filter(Boolean))].sort();
   for (const importer of files) {
     const text = fs.readFileSync(path.join(root, importer), 'utf8');
     for (const match of text.matchAll(DIRECTIVE)) {
@@ -250,7 +253,7 @@ function scan(root) {
     }
   }
   for (const id of scanEntrypointDataExports(root, pkg, files)) violations.add(id);
-  return { violations: [...violations].sort(), edges };
+  return { violations: [...violations].sort(), edges, features };
 }
 
 /** Tarjan SCC over the feature graph; returns components with more than one feature. */
@@ -330,6 +333,13 @@ function layerOrderViolations(edgeKeys) {
     .map((key) => `R8|${key}`);
 }
 
+/** Every active feature must have an ADR 0002 layer; otherwise its edges would go unchecked. */
+function unmappedFeatureViolations(features) {
+  return features
+    .filter((feature) => !Object.hasOwn(FEATURE_LAYER, feature))
+    .map((feature) => `R8|unmapped-feature|${feature}`);
+}
+
 function countByRule(ids) {
   const counts = { R1: 0, R2: 0, R3: 0, R5: 0, R6: 0, R7: 0, R8: 0 };
   for (const id of ids) {
@@ -359,7 +369,11 @@ function main() {
   const opts = parseArgs(process.argv);
   const current = scan(opts.root);
   const edgeKeys = [...current.edges.keys()].sort();
-  const structural = [...featureCycleViolations(edgeKeys), ...layerOrderViolations(edgeKeys)];
+  const structural = [
+    ...featureCycleViolations(edgeKeys),
+    ...layerOrderViolations(edgeKeys),
+    ...unmappedFeatureViolations(current.features),
+  ];
 
   if (opts.mode === 'summary') {
     printSummary(current, edgeKeys, structural);
@@ -439,7 +453,7 @@ function main() {
   let failed = false;
   if (structural.length) {
     failed = true;
-    console.error('check_feature_imports: structural violations (R5 cycles / R8 layer order):');
+    console.error('check_feature_imports: structural violations (R5 cycles / R8 layer order or unmapped feature):');
     structural.forEach((id) => console.error(`  NEW ${id}`));
   }
   if (newViolations.length || newEdges.length) {
@@ -476,6 +490,7 @@ module.exports = {
   featureCycleViolations,
   layerOrderViolation,
   layerOrderViolations,
+  unmappedFeatureViolations,
   resolveSpec,
   isEntrypoint,
   entrypointRel,

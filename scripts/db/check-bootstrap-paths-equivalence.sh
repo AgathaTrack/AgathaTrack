@@ -6,11 +6,8 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 export APP_ENV="${APP_ENV:-ci}"
 ROOT="$ROOT" bash "${ROOT}/scripts/db/lib/require-non-prod.sh" bootstrap-paths-equivalence
 
-export PGUSER="${PGUSER:-user}"
-export PGPASSWORD="${PGPASSWORD:-password}"
-export PGHOST="${PGHOST:-localhost}"
-export PGPORT="${PGPORT:-5432}"
-export PGDATABASE="${PGDATABASE:-agatha_db}"
+source "${ROOT}/scripts/db/lib/connection-target.sh"
+use_connection_target bootstrap-paths-equivalence
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
