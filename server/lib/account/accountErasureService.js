@@ -11,6 +11,7 @@ import { emitAccountDeletionRequestedEmail } from './accountSecurityNotification
 import { revokeAllUserRefreshSessions } from '../refreshSessions.js';
 import { redactJobError } from '../jobs/redactJobError.js';
 import { isPostHogPersonDeleteConfigured } from '../posthogServer.js';
+import { isRevenueCatCustomerDeleteConfigured } from '../revenuecatServer.js';
 import {
   emitErasureHouseholdNotices,
   releaseHouseholdsForDepartingUser,
@@ -292,6 +293,12 @@ export async function acceptAccountErasure(pool, { userId, userEmail, req = null
       correlationId: operationId,
       payload: { distinct_id: userId },
     });
+    await enqueueCleanupJob(client, {
+      type: 'revenuecat_customer_delete',
+      dedupeKey: `revenuecat:${userId}`,
+      correlationId: operationId,
+      payload: { app_user_id: userId },
+    });
 
     maybeFault('revoke_sessions');
     await emitAccountDeletionRequestedEmail({ email: userEmail });
@@ -435,6 +442,21 @@ export async function getErasureStatus(pool, operationId, statusToken) {
     }
   }
 
+  const rcJobs = jobs.rows.filter((j) => j.job_type === 'revenuecat_customer_delete');
+  let subscription = 'pending';
+  if (rcJobs.length === 0) {
+    subscription = 'not_configured';
+  } else {
+    const rc = rcJobs[0];
+    if (rc.status === 'succeeded') {
+      subscription = isRevenueCatCustomerDeleteConfigured() ? 'completed' : 'not_configured';
+    } else if (rc.status === 'dead') {
+      subscription = 'failed';
+    } else {
+      subscription = 'pending';
+    }
+  }
+
   return {
     ok: true,
     body: {
@@ -444,6 +466,7 @@ export async function getErasureStatus(pool, operationId, statusToken) {
         database: 'completed',
         files: fileStats,
         analytics,
+        subscription,
       },
     },
   };

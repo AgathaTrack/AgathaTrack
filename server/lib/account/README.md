@@ -34,7 +34,7 @@ Wire: [ADR 0001](../../../docs/architecture/decisions/0001-account-erasure-accep
 
 ## Side effects
 
-- Enqueues `file_delete` and `posthog_person_delete` jobs before user row delete (ADR 0004).
+- Enqueues `file_delete`, `posthog_person_delete`, and `revenuecat_customer_delete` jobs before user row delete (ADR 0004).
 - `kickCleanupJobs` after commit (runner in `server/bin/start.js`).
 - Security push/email helpers for new-device flows (best-effort).
 

@@ -87,7 +87,7 @@
 | **Organisation Memberships** | Duration of membership | Member leaves or is removed | Invite records removed on decline/expiry |
 | **Archived Pets** | Indefinite (archive purpose) | Manual deletion by organisation admin | Contains snapshot data at time of transfer |
 | **Family Events** | Duration of associated pet record | Pet deletion or individual event deletion | — |
-| **Subscription Data** (RevenueCat) | Per RevenueCat retention policy | **Not yet implemented** — server account erasure does not yet request RevenueCat customer deletion (SDK `logOut` on delete is not erasure). Engineering: [#3359](https://github.com/AgathaTrack/AgathaTrack/issues/3359) | RevenueCat DPA — unverified |
+| **Subscription Data** (RevenueCat) | Per RevenueCat retention policy | Account erasure enqueues `revenuecat_customer_delete` (async); does not cancel app-store billing | RevenueCat DPA — unverified; production API calls not attested |
 | **Local Preferences** (SharedPreferences) | Until app uninstall or manual clear | User clears app data | Device-local, not server-controlled |
 | **Audit Events** (security/data trail) | Hot 14d → warm 90d → cold 730d | Automated retention job | No health/foster payloads; pseudonymized after hot tier |
 | **Application Logs** (Pino) | 30 days (operational default) | Log rotation / host policy | Request metadata only |
