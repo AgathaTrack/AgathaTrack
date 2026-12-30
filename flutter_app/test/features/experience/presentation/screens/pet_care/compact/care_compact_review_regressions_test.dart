@@ -58,21 +58,16 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.byKey(Key('active_filter_pet_pet:${luna.id}')),
-          matching: find.byIcon(Icons.close),
-        ),
-      );
+      await tester.tap(find.byKey(Key('care_compact_selector_pet_${luna.id}')));
       await tester.pumpAndSettle();
-      expect(_scope(tester), CareScope.all(listFilter: {rex.id}));
+      expect(_scope(tester), CareScope.pet(rex.id));
 
       await _resize(tester, 700);
       expect(find.byKey(const Key('care_compact_list')), findsNothing);
       await _resize(tester, 599);
 
       expect(find.byKey(const Key('care_compact_list')), findsOneWidget);
-      expect(_scope(tester), CareScope.all(listFilter: {rex.id}));
+      expect(_scope(tester), CareScope.pet(rex.id));
       expect(find.byKey(Key('active_filter_pet_pet:${luna.id}')), findsNothing);
       expect(find.text('Flea drops'), findsNothing);
     });
