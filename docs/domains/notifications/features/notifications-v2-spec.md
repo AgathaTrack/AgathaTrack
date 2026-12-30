@@ -125,7 +125,7 @@ anywhere else in the app? If not, it is not an inbox notification.
 |---|---|
 | **Inbox** | The list behind the global bell (panel on wide screens, screen on mobile). |
 | **Activity** | Inbox tab for relationship/access/administrative events caused by *someone else* or by the system on someone's behalf. |
-| **For you** | Inbox tab for Agatha Suggestions. |
+| **Suggestions** (UI; internal tab id `forYou`) | Inbox tab for Agatha Suggestions. |
 | **Suggestion** | A server-generated, pet-scoped recommendation with an explanation and one primary action. |
 | **Actor** | The person whose action caused the notification (inviter, sharer, remover…). |
 | **Subject pet** | The pet the notification is about (nullable for household/account-level items). |
@@ -1119,7 +1119,7 @@ Open debt rows: [/docs/debt/debt.md](/docs/debt/debt.md) (filter **Domain = noti
 
 | Key | EN | FR |
 |---|---|---|
-| `faqNotificationsA1` | Your inbox (bell icon) shows two things. **Activity**: people and account updates, such as someone sharing a pet with you, invites to answer, household changes, sign-ins from a new device, and subscription updates. **For you**: Agatha's suggestions for your pets. Care reminders are in **Actions** and are sent as reminders on your device. | Votre boîte de réception (icône cloche) contient deux onglets. **Activité** : les mises à jour liées aux personnes et à votre compte, par exemple un animal partagé avec vous, des invitations à accepter, des changements dans le foyer, une connexion depuis un nouvel appareil ou votre abonnement. **Pour vous** : les suggestions d'Agatha pour vos animaux. Les rappels de soins se trouvent dans **Soins** et vous sont envoyés comme rappels sur votre appareil. |
+| `faqNotificationsA1` | Activity shows invites, access changes, and account security items. Care due and overdue work appears on the **Care** tab and its badge—not in the notification bell. Agatha suggestions appear under **Suggestions** when enabled. | Activité regroupe invitations, changements d'accès et sécurité du compte. Les soins en retard ou à faire aujourd'hui sont sur l'onglet **Soins** et son badge—not dans la cloche. Les suggestions Agatha sont sous **Suggestions** si activées. |
 | `faqNotificationsA2` | Go to Account → Notification settings. For each category you can choose in-app, push and email. Security notices (new sign-in, password change, access removed) are always sent. | Allez dans Compte → Paramètres de notification. Pour chaque catégorie, choisissez entre l'application, les notifications push et l'e-mail. Les alertes de sécurité (nouvelle connexion, mot de passe modifié, accès retiré) sont toujours envoyées. |
 | `faqNotificationsA3` | Yes. Muting a pet stops its care reminders, Agatha's suggestions and people-update pushes for that pet. Security notices are never muted. | Oui. Mettre un animal en sourdine arrête ses rappels de soins, les suggestions d'Agatha et les notifications push liées aux personnes pour cet animal. Les alertes de sécurité ne sont jamais mises en sourdine. |
 | `faqNotificationsQ4` / `A4` | Snoozing applies to **care reminders** (Actions), not to inbox items: *keep the current text*, but change "notifications" to "care reminders". | Le report s'applique aux **rappels de soins** (Soins) : *garder le texte actuel*, en remplaçant « notifications » par « rappels de soins ». |

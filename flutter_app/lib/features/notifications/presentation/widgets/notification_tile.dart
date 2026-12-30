@@ -96,6 +96,10 @@ class NotificationTile extends ConsumerWidget {
         ? pets.where((p) => p.id == notification.petId).firstOrNull
         : null;
     final petColor = pet != null ? resolvePetAccentColor(context, pet) : null;
+    final organizationLabel = _organizationLabel(ref, notification, l);
+    if (organizationLabel != null) {
+      semantics.add(organizationLabel);
+    }
 
     final tileColor = isUnread ? accent.unreadSurface : null;
     final stripColor = petColor ?? accent.primary.withAlpha(180);
@@ -147,12 +151,11 @@ class NotificationTile extends ConsumerWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                if (_organizationLabel(ref, notification, l) !=
-                                    null)
+                                if (organizationLabel != null)
                                   Padding(
                                     padding: const EdgeInsets.only(bottom: 2),
                                     child: Text(
-                                      _organizationLabel(ref, notification, l)!,
+                                      organizationLabel,
                                       style: theme.textTheme.labelMedium
                                           ?.copyWith(
                                             color: theme
