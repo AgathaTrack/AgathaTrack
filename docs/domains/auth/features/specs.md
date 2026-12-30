@@ -3,7 +3,7 @@ title: Authentication specs
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-29
+last_updated: 2026-12-30
 tags: [domain,auth,specs]
 domain: auth
 feature_id: authentication
@@ -24,6 +24,7 @@ Sign-up, login, session refresh, password reset, and guardian profile settings (
 | **AUTH-5** | Unauthenticated shell links login ↔ sign-up. | delivered |
 | AUTHENTICATION-R-001 | The role-neutral landing keeps Sign in and Create account simultaneously discoverable. At 200% text scale, localized mode labels wrap and grow without clipping; when two lines cannot fit, the modes stack instead of shrinking, truncating, or scrolling. | Live |
 | AUTHENTICATION-R-002 | The web sign-in form (native HTML `#agatha-native-login` hosted in the Flutter landing card) follows browser text sizing: label, input, reset-link, validation and submit font sizes are root-relative. At 200% on a 390px viewport in English and French nothing clips, overlaps or scrolls horizontally; the Flutter platform-view slot follows the form's rendered height (`ResizeObserver`, disconnected on disposal), including when a validation error appears or clears, and all controls stay reachable through the existing vertical scroll. | Live |
+| AUTHENTICATION-R-004 | Account erasure (`DELETE /api/auth/me`) accepts after the database transaction commits and enqueues async cleanup for uploads, PostHog person delete, and RevenueCat customer delete (AgathaTrack account UUID). RevenueCat deletion does not cancel Apple/Google store subscriptions. Status polling reports `steps.subscription` alongside `steps.analytics` (see ADR 0001). | Live |
 | AUTHENTICATION-R-003 | Every refresh replaces the refresh token. The replaced token is accepted once more, within 10 seconds of being replaced and only while its replacement is unused, so a page load whose reply is lost does not sign the person out; the unused replacement is revoked. Any other use of a replaced token ends that session and notifies the person. A session ended by sign-out or a password change is never revived, and one being refreshed or signed in with the old password at that moment ends too. | Live |
 
 ## Acceptance criteria
@@ -48,6 +49,8 @@ Sign-up, login, session refresh, password reset, and guardian profile settings (
 | Given someone securing their account, when the request succeeds, then the new password is saved and other sessions are ended together. | AUTHENTICATION-R-003 | test: server/test/account/secureAccount.test.js#saves the new password and then revokes other sessions in one transaction |
 | Given a sign-in still being saved, when the password changes, then that session is ended too. | AUTHENTICATION-R-003 | test: server/test/db/refreshSessions.integration.test.js#ends a sign-in that is still being saved when the password changes |
 | Given a password that changed after a sign-in checked it, when the session would be created, then it is refused. | AUTHENTICATION-R-003 | test: server/test/auth/session.test.js#refuses a sign-in when the password changes while it is being checked |
+| Given account erasure is accepted, when cleanup jobs are listed for the operation, then a `revenuecat_customer_delete` job exists with payload `app_user_id` equal to the erased account id. | AUTHENTICATION-R-004 | test: server/test/db/accountErasure.integration.test.js |
+| Given RevenueCat secret API key is unset, when the delete job runs, then it succeeds without an outbound call and status may report `not_configured` (same contract as PostHog). | AUTHENTICATION-R-004 | test: server/test/account/revenuecatCustomerDelete.test.js |
 
 ## User journeys
 
@@ -96,4 +99,5 @@ Session expiry surfaces as `SessionExpiredException` → login redirect with Sna
 |----|----------|-----------|--------|------|----|
 | AUTHENTICATION-D-001 | Landing authentication modes use a naturally sized two-choice selector: labels wrap to two lines in equal-width tabs and stack only when two lines cannot fit. English `signIn` / `createAccount` ARB strings use sentence case and are shared by the mode selector, login/sign-up submit buttons, the forgot-password back link, the native-login bootstrap in `web/index.html`, and active BDD feature titles (aligned in the same change). | Preserves dynamic type and simultaneous discoverability without fixed-height Material tabs, text scale-down, clipping, or horizontal scrolling; one l10n source avoids tab vs button copy drift. | Live | 2026-12-01 | #2883 |
 | AUTHENTICATION-D-002 | A replaced refresh token is accepted once more for 10 seconds while its replacement is unused, and the replacement is revoked. | A reload cut off after the server replaced the token signed people out. Reload to next refresh measured 0.8–1.3 s on desktop and 4.4–5.5 s on a simulated slow phone, plus the wait before the reload, so 5 s would miss slow connections. Revoking the unused replacement keeps theft detectable: whoever still holds it triggers reuse at their next refresh. A plain time window was rejected because reuse inside it would go unnoticed. | Live | 2026-12-29 | #3270 |
+| AUTHENTICATION-D-004 | Account erasure enqueues `revenuecat_customer_delete` with the same account id as `Purchases.logIn`; store billing remains the user's responsibility. | GDPR Art. 17 processor cleanup without implying subscription cancellation. | Live | 2026-12-30 | #3362 |
 | AUTHENTICATION-D-003 | Password sign-in, rotation and revocation of a person's refresh sessions all lock that person's `users` row first; sign-in re-checks the password hash under that lock, and every password change saves the new password and revokes in one transaction. | A revocation running during a rotation did not see the successor being inserted, so the session outlived sign-out or a password change. A sign-in that had already checked the old password could do the same. Known limit, accepted: if two requests retry the same token and the first reply arrives last, the next refresh signs the person out; returning one token to both would weaken the theft detection in AUTHENTICATION-D-002. | Live | 2026-12-29 | #3270 |

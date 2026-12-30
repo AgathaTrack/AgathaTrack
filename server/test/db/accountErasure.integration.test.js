@@ -104,6 +104,7 @@ describe('account erasure (real PG)', () => {
       [res.body.erasure.operation_id],
     );
     expect(jobs.rows.some((j) => j.job_type === 'posthog_person_delete')).toBe(true);
+    expect(jobs.rows.some((j) => j.job_type === 'revenuecat_customer_delete')).toBe(true);
 
     const login = await pool.query('SELECT 1 FROM users WHERE id = $1', [userId]);
     expect(login.rows).toHaveLength(0);

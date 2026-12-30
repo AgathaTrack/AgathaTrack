@@ -3,7 +3,7 @@ title: Account erasure operations runbook
 owner: Backend / Privacy
 audience: both
 status: active
-last_updated: 2026-10-04
+last_updated: 2026-12-30
 tags: [ops, privacy, erasure]
 ---
 
@@ -13,7 +13,7 @@ Account deletion is **irreversible** once the acceptance transaction commits. Pe
 
 ## Acceptance vs completion
 
-- **Accepted** — `DELETE /api/auth/me` returned `202` after the DB user row was removed, refresh sessions revoked, and `cleanup_jobs` enqueued (`file_delete`, `posthog_person_delete`).
+- **Accepted** — `DELETE /api/auth/me` returned `202` after the DB user row was removed, refresh sessions revoked, and `cleanup_jobs` enqueued (`file_delete`, `posthog_person_delete`, `revenuecat_customer_delete`).
 - **Completed** — every correlated cleanup job is `succeeded` (see status API).
 
 ADR: [0001-account-erasure-acceptance.md](../architecture/decisions/0001-account-erasure-acceptance.md).
@@ -65,6 +65,14 @@ WHERE id = '<job_id>' AND status = 'dead';
 - `posthog_person_delete` jobs move to `retryable` on 429/5xx and network errors; they become `dead` after `max_attempts`.
 - Status `steps.analytics` stays `pending` until the job succeeds or fails.
 - When PostHog is not configured in the environment, the handler records success and status shows `not_configured` — no outbound call.
+
+## RevenueCat customer delete
+
+- Requires **`REVENUECAT_SECRET_API_KEY`** (RevenueCat **secret** API key — never the public SDK key). Optional override: `REVENUECAT_API_BASE` (default `https://api.revenuecat.com/v1`).
+- `revenuecat_customer_delete` calls `DELETE /subscribers/{app_user_id}` with the erased account UUID (same id the mobile SDK passes to `Purchases.logIn`). HTTP **404** is treated as success (customer already absent).
+- 429/5xx and network errors → `retryable`; exhausted attempts → `dead`. Status `steps.subscription` mirrors `steps.analytics` (`pending` / `completed` / `not_configured` / `failed`).
+- When the secret key is unset, the job succeeds without an outbound call and status shows `not_configured` — operators must configure the key in production for GDPR erasure of RevenueCat holdings.
+- **Does not cancel** Apple/Google store subscriptions; account-deletion UI does not currently warn users about ongoing billing.
 
 ## Code rollback
 

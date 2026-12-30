@@ -111,19 +111,20 @@ export async function claimCleanupJobs(db, limit = 10) {
 /**
  * @returns {Promise<boolean>} whether the ack applied
  */
-export async function acknowledgeCleanupJob(db, jobId, leaseToken) {
+export async function acknowledgeCleanupJob(db, jobId, leaseToken, { resultPayload = null } = {}) {
+  const payloadJson = resultPayload ? JSON.stringify(resultPayload) : null;
   const result = await db.query(
     `UPDATE cleanup_jobs
      SET status = 'succeeded',
          lease_token = NULL,
          lease_expires_at = NULL,
-         payload = NULL,
+         payload = $3::jsonb,
          completed_at = now(),
          updated_at = now(),
          last_error_redacted = NULL
      WHERE id = $1 AND lease_token = $2 AND status = 'running'
      RETURNING id`,
-    [jobId, leaseToken],
+    [jobId, leaseToken, payloadJson],
   );
   return result.rowCount > 0;
 }

@@ -3,7 +3,7 @@ title: Account erasure data map
 owner: Privacy / Backend
 audience: both
 status: active
-last_updated: 2026-12-29
+last_updated: 2026-12-30
 tags: [privacy, erasure, gdpr]
 ---
 
@@ -36,14 +36,17 @@ Everything listed under `bindings` in the JSON map is in scope for the **accepta
 
 Row deletes and cascades run inside the transaction; `set_null` and `explicit_delete` columns are updated or purged before `DELETE FROM users`.
 
-## Asynchronous scope (files and PostHog)
+## Asynchronous scope (files, PostHog, RevenueCat)
 
 Not held open in the DB transaction:
 
 - **Files** — paths in `file_columns` (`uploads`, `private_health`). Identifiers are collected before cascades remove rows; `file_delete` jobs in `cleanup_jobs` perform verified deletion (D4).
 - **PostHog** — `posthog_person_delete` job type; 2xx/404 succeed, retryable on outage; not configured → `not_configured` on status API.
+- **RevenueCat** — `revenuecat_customer_delete` job type; `DELETE https://api.revenuecat.com/v1/subscribers/{app_user_id}` using the AgathaTrack account UUID (same value as `Purchases.logIn`). 2xx/404 succeed; 429/5xx/network retryable; secret key unset → job succeeds with `steps.subscription: not_configured` on the status API. **Production deletion calls not verified** until ops attestation with `REVENUECAT_SECRET_API_KEY` configured.
 
 Completion of erasure is **accepted** when the transaction commits; **completed** when all correlated jobs succeed.
+
+Deleting the RevenueCat customer record does **not** cancel an App Store or Google Play subscription; users must cancel billing in the store.
 
 ## Retained data (lawful basis)
 

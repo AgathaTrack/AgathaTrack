@@ -6,7 +6,11 @@ import {
 } from './cleanupJobsApi.js';
 import { runCleanupJobsHousekeeping } from './cleanupJobsHousekeeping.js';
 import { maybeRunDailySuggestionGeneration } from '../suggestions/suggestionGenerationScheduler.js';
-import { runFileDeleteJob, runPosthogPersonDeleteJob } from './handlers/index.js';
+import {
+  runFileDeleteJob,
+  runPosthogPersonDeleteJob,
+  runRevenuecatCustomerDeleteJob,
+} from './handlers/index.js';
 import { drainSupportOutbox } from '../support/outbox/drain.js';
 import { maybeRunDailySupportRetention } from '../support/retention/dailyScheduler.js';
 
@@ -46,12 +50,31 @@ async function executeJob(db, job) {
   if (job.job_type === 'posthog_person_delete') {
     const outcome = await runPosthogPersonDeleteJob(job.payload);
     if (!outcome.retryable && !outcome.message) {
-      await acknowledgeCleanupJob(db, job.id, job.lease_token);
+      const resultPayload = outcome.analyticsOutcome
+        ? { analytics_outcome: outcome.analyticsOutcome }
+        : { analytics_outcome: 'completed' };
+      await acknowledgeCleanupJob(db, job.id, job.lease_token, { resultPayload });
       return 'succeeded';
     }
     await failCleanupJob(db, job.id, job.lease_token, {
       retryable: Boolean(outcome.retryable),
       message: outcome.message || 'posthog_person_delete failed',
+    });
+    const row = await db.query('SELECT status FROM cleanup_jobs WHERE id = $1', [job.id]);
+    return row.rows[0]?.status;
+  }
+  if (job.job_type === 'revenuecat_customer_delete') {
+    const outcome = await runRevenuecatCustomerDeleteJob(job.payload);
+    if (!outcome.retryable && !outcome.message) {
+      const resultPayload = outcome.subscriptionOutcome
+        ? { subscription_outcome: outcome.subscriptionOutcome }
+        : { subscription_outcome: 'completed' };
+      await acknowledgeCleanupJob(db, job.id, job.lease_token, { resultPayload });
+      return 'succeeded';
+    }
+    await failCleanupJob(db, job.id, job.lease_token, {
+      retryable: Boolean(outcome.retryable),
+      message: outcome.message || 'revenuecat_customer_delete failed',
     });
     const row = await db.query('SELECT status FROM cleanup_jobs WHERE id = $1', [job.id]);
     return row.rows[0]?.status;
