@@ -15,7 +15,15 @@ export UAT_DEPLOY_STATE_FILE
 
 export UAT_APP_DIR="${HOME}/uat.agathatrack.com/backend"
 export PASSENGER_HTACCESS_OK=true
-uat_nm_write_state symlink "/fake/nodevenv/lib/node_modules" true post
+
+NM_TARGET="${HOME}/nodevenv/uat.agathatrack.com/backend/22/lib/node_modules"
+mkdir -p "${NM_TARGET}"
+ln -sfn "${NM_TARGET}" "${UAT_APP_DIR}/node_modules"
+
+# Regression: migrate lines appended before post are wiped by uat_nm_write_state (>) in post assert.
+echo "migrate_status_collected=false" >>"${UAT_DEPLOY_STATE_FILE}"
+
+uat_nm_assert post 1 0
 
 migrate_status_collected=true
 migrate_pending_count=0
@@ -33,4 +41,5 @@ grep -q '^migrate_status_collected=true$' "${UAT_DEPLOY_STATE_FILE}"
 grep -q '^migrate_pending_count=0$' "${UAT_DEPLOY_STATE_FILE}"
 grep -q '^node_modules_kind=symlink$' "${UAT_DEPLOY_STATE_FILE}"
 grep -q '^ssh_deploy_end=true$' "${UAT_DEPLOY_STATE_FILE}"
+! grep -q 'migrate_status_collected=false' "${UAT_DEPLOY_STATE_FILE}"
 echo "migrate state integration OK"

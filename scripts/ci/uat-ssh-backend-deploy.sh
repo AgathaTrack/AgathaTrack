@@ -12,6 +12,8 @@ source "$(cd "$(dirname "$0")" && pwd)/assert-node-modules-symlink.lib.sh"
 source "$(cd "$(dirname "$0")" && pwd)/uat-e2e-env.lib.sh"
 # shellcheck source=uat-htaccess.lib.sh
 source "$(cd "$(dirname "$0")" && pwd)/uat-htaccess.lib.sh"
+# shellcheck source=uat-migrate-status-parse.lib.sh
+source "$(cd "$(dirname "$0")" && pwd)/uat-migrate-status-parse.lib.sh"
 
 HOME="$(uat_nm_home_dir)"
 export HOME
@@ -109,17 +111,8 @@ migrate_pending_count=unknown
 migrate_status_out=""
 if migrate_status_out="$(node scripts/migrate.js status 2>&1)"; then
   echo "${migrate_status_out}"
-  migrate_status_collected=true
-  parsed_pending="$(
-    printf '%s\n' "${migrate_status_out}" \
-      | grep -Eo '[0-9]+ applied, [0-9]+ pending\.' \
-      | tail -1 \
-      | sed -E 's/.*, ([0-9]+) pending\./\1/' || true
-  )"
-  if [[ "${parsed_pending}" =~ ^[0-9]+$ ]]; then
-    migrate_pending_count="${parsed_pending}"
-  else
-    migrate_pending_count=unknown
+  uat_migrate_apply_status_output "${migrate_status_out}"
+  if [[ "${migrate_pending_count}" == "unknown" ]]; then
     echo "::warning::Could not parse pending migration count from migrate.js status output."
   fi
   if [[ "${migrate_pending_count}" =~ ^[0-9]+$ ]] && [[ "${migrate_pending_count}" -gt 0 ]]; then

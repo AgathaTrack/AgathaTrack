@@ -55,6 +55,16 @@ test('assert-uat-gates migrate: 2 pending fails', () => {
   assert.equal(r.ok, false);
 });
 
+test('assert-uat-gates migrate: pending after auto-migrate still fails', () => {
+  const r = runGates({
+    MIGRATE_STATUS_COLLECTED: 'true',
+    MIGRATE_PENDING_COUNT: '2',
+    MIGRATE_AUTO_APPLIED: 'true',
+  });
+  assert.equal(r.ok, false);
+  assert.match(r.outputs, /gate_failure_class=code/);
+});
+
 test('assert-uat-gates migrate: unknown with collected fails', () => {
   const r = runGates({
     MIGRATE_STATUS_COLLECTED: 'true',
