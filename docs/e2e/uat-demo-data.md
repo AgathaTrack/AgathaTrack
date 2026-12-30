@@ -64,6 +64,8 @@ See [uat-demo-personas.md](./uat-demo-personas.md) for the full table. Summary:
 | Dave | `dave@demo.agathatrack.test` | Dual-role user (personal pet + Rescue Hearts foster) |
 | Grace | `grace@demo.agathatrack.test` | Adoption prospect for Luna |
 
+> **Not every listed persona is seeded.** `seed.js --scenario=all` creates Frederique, Bob, Carol and Dave. Eve and Grace remain in seed constants but are not created, so their logins do not work. Fostering and adoption demo data is no longer seeded either.
+
 Password is intentionally weak and documented — acceptable only on isolated non-prod databases.
 
 To keep docs in sync after changing `server/db/seeds/demo-constants.js`:
