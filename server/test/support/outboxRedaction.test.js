@@ -85,6 +85,11 @@ describe('support redaction is never abandoned', () => {
     expect(await redactGithubSupportIssue(7)).toEqual({ ok: true });
   });
 
+  it('treats label 410 after a successful patch as done', async () => {
+    global.fetch = redactFetch({ patch: 200, label: 410 });
+    expect(await redactGithubSupportIssue(7)).toEqual({ ok: true });
+  });
+
   it('drain revives parked redaction rows and ignores their attempt limit', async () => {
     delete process.env.SUPPORT_GITHUB_REPO;
     const pool = { query: jest.fn(async () => ({ rowCount: 0, rows: [] })) };
