@@ -210,6 +210,7 @@ export const GOVERNANCE_GATE_REGISTRY = [
       jobId: 'governance',
       runIncludes: ['assert-prod-deploy-db-commands.sh'],
     },
+    fixture: 'bash scripts/test/assert-prod-deploy-db-commands.test.sh',
   },
   {
     id: 'uat-ssh-action-pin',

@@ -392,6 +392,11 @@ export const CI_REACHED = Object.freeze([
   },
   {
     workflow: '.github/workflows/_reusable-test.yml',
+    needle: 'scripts/test/assert-prod-deploy-db-commands.test.sh',
+    covers: Object.freeze(['scripts/test/assert-prod-deploy-db-commands.test.sh']),
+  },
+  {
+    workflow: '.github/workflows/_reusable-test.yml',
     needle: 'scripts/babysit_uat_shard_risk.test.mjs',
     covers: Object.freeze(['scripts/babysit_uat_shard_risk.test.mjs']),
   },
