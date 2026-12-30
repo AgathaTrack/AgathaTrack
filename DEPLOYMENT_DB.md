@@ -56,7 +56,7 @@ Never log passwords or full connection strings in tickets or CI output.
 
 Use this sequence on **disposable** databases only (`APP_ENV=development` or another value accepted by `scripts/db/lib/require-non-prod.sh`):
 
-1. **Classify** the target using [database state classification](#database-state-classification). Do not bootstrap when state is **partial**, **unknown**, or **existing valid** (use `migrate.js` instead).
+1. **Classify** the target using [database state classification](#database-state-classification). **Partial** or **unknown** → stop and escalate (no bootstrap, no `migrate.js up`). **Existing valid** → use `migrate.js up` / `status`, not bootstrap.
 2. **Align** PG\* and `DATABASE_URL` (and any `server/.env` defaults) to the **same** database before any write.
 3. **Invoke** `APP_ENV=development e2e/scripts/bootstrap-db.sh` only when state is **verified empty** and targets are aligned.
 4. On later runs, `bootstrap-db.sh` branches on **`public.users` only** (same limitation as [classification](#database-state-classification)). If `users` exists but state is still **partial** or **unknown**, **stop** — do not rerun bootstrap expecting safety.
