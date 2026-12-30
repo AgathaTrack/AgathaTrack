@@ -93,6 +93,40 @@ const cases = [
     want: { type: 'none', reason: 'progress.working' },
   },
   {
+    name: 'busy does not hide an unrecorded light-plan release',
+    facts: handMerged({ deliveryMethod: 'light-plan', delivery: { busy: true, unrecordedReleasePr: 42, mergedPrNumbers: [42, 50] } }),
+    want: { type: 'set-blocked', reason: 'stalled', row: 'progress.merged-unfinished', missing: 'busy' },
+  },
+  {
+    name: 'a ticked DoD with busy still set is an unrecorded release too',
+    facts: handMerged({
+      deliveryMethod: 'light-plan',
+      delivery: { busy: true, unrecordedReleasePr: 42, dodComplete: true, mergedNotFinished: false },
+    }),
+    want: { type: 'set-blocked', reason: 'stalled', row: 'progress.merged-unfinished', missing: 'busy' },
+  },
+  {
+    name: 'a busy light-plan release waits for closeout quiet',
+    facts: handMerged({
+      deliveryMethod: 'light-plan',
+      delivery: { busy: true, unrecordedReleasePr: 42, lastActivityAt: NOW - 30 * MIN },
+    }),
+    want: { type: 'none', reason: 'progress.closeout-wait' },
+  },
+  {
+    name: 'a busy light-plan with an open linked PR is working',
+    facts: handMerged({
+      deliveryMethod: 'light-plan',
+      delivery: { busy: true, unrecordedReleasePr: 42, openLinkedPrs: 1, mergedNotFinished: false },
+    }),
+    want: { type: 'none', reason: 'progress.working' },
+  },
+  {
+    name: 'a busy light-plan whose release is recorded is working',
+    facts: handMerged({ deliveryMethod: 'light-plan', delivery: { busy: true, unrecordedReleasePr: null } }),
+    want: { type: 'none', reason: 'progress.working' },
+  },
+  {
     name: 'fresh ship lease blocks stall',
     facts: handMerged({ shipLeaseFresh: true }),
     want: { type: 'none', reason: 'progress.hand-driven' },
@@ -147,7 +181,7 @@ for (const { name, facts, want } of cases) {
     if (want.row) assert.equal(action.row, want.row);
     if (want.row === 'progress.merged-unfinished') {
       assert.equal(action.detail?.pr, 42);
-      assert.equal(action.detail?.missing, 'dod-incomplete');
+      assert.equal(action.detail?.missing, want.missing || 'dod-incomplete');
     }
   });
 }
@@ -176,6 +210,13 @@ test('buildMergedUnfinishedAlert lists unticked DoD rows', () => {
   assert.match(text, /v2:merged-unfinished\b[^>]*\bpr=42/);
   assert.match(text, /Ship on main/);
   assert.doesNotMatch(text, /Tests green/);
+});
+
+test('buildMergedUnfinishedAlert asks for finish-work when every DoD row is ticked', () => {
+  const text = buildMergedUnfinishedAlert({ pr: 42, issueBody: '## Definition of Done\n- [x] Tests green\n' });
+  assert.match(text, /v2:merged-unfinished\b[^>]*\bpr=42/);
+  assert.match(text, /never recorded/);
+  assert.doesNotMatch(text, /still incomplete|Unticked rows/);
 });
 
 test('respectMergedUnfinishedOwnerClear', () => {

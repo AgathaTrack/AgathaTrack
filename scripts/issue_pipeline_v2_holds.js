@@ -147,14 +147,19 @@ function buildMergedUnfinishedAlert({ pr, issueBody }) {
     throw new RangeError('buildMergedUnfinishedAlert: pr must be a positive integer');
   }
   const unticked = untickedDeliveryDoDRows(issueBody);
+  if (unticked.length === 0) {
+    return [
+      buildMergedUnfinishedMarker(prNum),
+      `PR #${prNum} is merged into \`main\` and the delivery Definition of Done is ticked, but delivery was never recorded.`,
+      `Run \`finish-work --pr ${prNum}\` from a checkout of \`origin/main\`.`,
+    ].join('\n');
+  }
   const lines = [
     buildMergedUnfinishedMarker(prNum),
     `PR #${prNum} is merged into \`main\` but delivery Definition of Done is still incomplete.`,
     `Tick the remaining rows against \`main\`, mark post-merge rows with \`<!-- dod:post-merge -->\`, then run \`finish-work --pr ${prNum}\`.`,
   ];
-  if (unticked.length > 0) {
-    lines.push('', 'Unticked rows:', ...unticked.map((line) => `- ${line}`));
-  }
+  lines.push('', 'Unticked rows:', ...unticked.map((line) => `- ${line}`));
   return lines.join('\n');
 }
 

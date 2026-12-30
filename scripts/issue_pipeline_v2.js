@@ -60,6 +60,7 @@ const { planRounds } = require('./issue_pipeline_v2_round_plan');
 const { deriveHoldFacts, sinceRelease, isEngineHold } = require('./issue_pipeline_v2_holds');
 const { BEFORE_MAIN_STAGES } = require('./issue_pipeline_v2_decide');
 const { DELIVERY_RECORDED_LABEL, newestTrustedDeliveredPr } = require('./lib/github_issue_workflow_delivery_recorded');
+const { isLightPlanIssue, lightPlanStart, unrecordedReleasePr } = require('./lib/pipeline_light_plan_start');
 const { loadClosedEntries } = require('./issue_pipeline_v2_closed_entries');
 const RELEASE_STAGES = new Set(['In progress', 'In Main', 'In UAT']);
 
@@ -128,6 +129,7 @@ async function buildReleaseFacts({ owner, repo, entry, canonical, comments, conf
     ...deliveryBundle,
     delivery: {
       ...deliveryBundle.delivery,
+      unrecordedReleasePr: unrecordedReleasePr({ prs, comments, config }),
       busyReleasedAt,
       resumedExitSilent: deriveResumedExitSilent(comments, config.engine.logins),
     },
@@ -272,7 +274,8 @@ async function buildCommentFacts({ owner, repo, entry, config, token, io, runMod
   const blocked = Boolean(entry.parsed.blocked);
   // Past In Main the label is leftover: the stage keeps its normal facts and the apply step removes it.
   const recorded = entry.labels.includes(DELIVERY_RECORDED_LABEL) && BEFORE_MAIN_STAGES.has(canonical);
-  if (!(canonical === 'To do' || canonical === 'In analysis' || canonical === 'Ready' || RELEASE_STAGES.has(canonical) || blocked || recorded)) {
+  const backlogLightPlan = canonical === 'Backlog' && isLightPlanIssue(entry);
+  if (!(canonical === 'To do' || canonical === 'In analysis' || canonical === 'Ready' || RELEASE_STAGES.has(canonical) || blocked || recorded || backlogLightPlan)) {
     return {};
   }
   const allComments = await (io.listIssueComments || listIssueComments)({
@@ -310,7 +313,10 @@ async function buildCommentFacts({ owner, repo, entry, config, token, io, runMod
   }
   // A label with no trusted record adds no facts to a stage that otherwise reads none.
   if (canonical === 'Backlog' && !blocked) {
-    return holdFacts;
+    const loadPrs = async () => normalizeListLinkedPrsResult(await (io.listLinkedPrs || listLinkedPrs)({
+      owner, repo, issueNumber: entry.number, token, comments: allComments, stage: canonical, issue: entry.issue,
+    })).prs;
+    return { ...holdFacts, lightPlanStart: await lightPlanStart({ entry, comments: allComments, config, loadPrs }) };
   }
   // A release (`v2:release`) restarts the stage's attempt count: older attempt markers are dropped.
   const comments = sinceRelease(allComments, canonical, holds.releasedAt, config.engine.logins);

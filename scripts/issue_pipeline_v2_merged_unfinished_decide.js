@@ -7,11 +7,17 @@ const HOUR = 60 * MIN;
 
 /**
  * Hand-driven delivery merged into `main` with incomplete DoD: stall after closeout quiet (Spec E).
+ * `busy` normally means a session is still at work. A merged light-plan release leaves nothing to build,
+ * so after the same quiet window a leftover `busy` is an unfinished close-out, even with the DoD ticked.
  * Does not launch agents. Returns a decision action or null when not applicable.
  */
 function decideMergedUnfinishedHandDriven(facts, config, { none, setBlocked, stalledDetail }) {
   const delivery = facts.delivery || {};
-  if (!delivery.mergedNotFinished || delivery.engineLaunched || delivery.busy || facts.shipLeaseFresh) {
+  if (delivery.engineLaunched || facts.shipLeaseFresh) {
+    return null;
+  }
+  const releasePr = facts.deliveryMethod === 'light-plan' && !delivery.openLinkedPrs ? delivery.unrecordedReleasePr ?? null : null;
+  if (delivery.busy ? releasePr == null : !delivery.mergedNotFinished) {
     return null;
   }
   if (delivery.lastActivityAt == null || !Number.isFinite(delivery.lastActivityAt)) {
@@ -31,7 +37,7 @@ function decideMergedUnfinishedHandDriven(facts, config, { none, setBlocked, sta
   ) {
     return none('progress.merged-unfinished-owner-cleared');
   }
-  const pr = delivery.mergedPrNumbers?.at(-1) ?? null;
+  const pr = releasePr ?? delivery.mergedPrNumbers?.at(-1) ?? null;
   const detail = {
     ...stalledDetail(facts),
     pr,

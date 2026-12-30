@@ -5,7 +5,7 @@
  * GitHub issue hygiene for autonomous agents (execute-plan, babysit-plus).
  *
  *   node scripts/github_issue_workflow.js comment --issue <n> --body "..."
- *   node scripts/github_issue_workflow.js start-work --issue <n> --body "..."
+ *   node scripts/github_issue_workflow.js start-work --issue <n> [--method light-plan] --body "..."
  *   node scripts/github_issue_workflow.js finish-work --issue <n> [--pr <m> | --no-work --reason "<text>"] [--force --reason "<text>"]
  *   node scripts/github_issue_workflow.js release-work --issue <n> [--reason "<text>"]
  *   node scripts/github_issue_workflow.js clear-queued --issue <n>
@@ -37,8 +37,11 @@ const {
   buildForceOverrideComment,
 } = require('./lib/github_issue_workflow_claim');
 const { finishWork } = require('./lib/github_issue_workflow_closeout');
+const { REMEDY, checkoutFreshness } = require('./lib/pipeline_checkout_freshness');
+const { LIGHT_PLAN, buildHandStartMarker } = require('./lib/pipeline_light_plan_start');
 const { releaseWork } = require('./lib/github_issue_workflow_release');
 const {
+  refusal,
   validateFinishWorkArgv,
   validateReleaseWorkArgv,
 } = require('./lib/github_issue_workflow_strict_cli');
@@ -47,7 +50,7 @@ function usage() {
   console.error(`Usage:
   node scripts/github_issue_workflow.js comment --issue <n> [--body text | --body-file path]
   node scripts/github_issue_workflow.js start-work --issue <n> [--body text | --body-file path]
-    [--lease-id <id>] [--force --reason "<text>"]
+    [--method light-plan] [--lease-id <id>] [--force --reason "<text>"]
   node scripts/github_issue_workflow.js finish-work --issue <n>
     [--pr <merged-pr> | --no-work --reason "<text>"] [--force --reason "<text>"] [--by <login>] [--dry-run]
   node scripts/github_issue_workflow.js release-work --issue <n> [--reason "<text>"] [--by <login>] [--dry-run]
@@ -79,6 +82,8 @@ function exitRefusal(result, { stderrMessage } = {}) {
 
 function makeWorkflowClient() {
   const { owner, repo } = resolveRepository();
+  // Link checks read the repository name from here to accept `Refs owner/repo#n`.
+  process.env.GITHUB_REPOSITORY ||= `${owner}/${repo}`;
   const token = resolveToken();
   if (!token) {
     throw new MissingToken(
@@ -138,7 +143,9 @@ async function startWork({
   if (force) {
     posts.push(await postComment(issueNumber, buildForceOverrideComment(flags.reason)));
   }
-  posts.push(await postComment(issueNumber, body || 'Work started.'));
+  const started = body || 'Work started.';
+  // The record comes before `busy`: the label event wakes the engine, which must already see it.
+  posts.push(await postComment(issueNumber, flags.method === LIGHT_PLAN ? `${buildHandStartMarker()}\n${started}` : started));
   const labelResult = await editIssueLabels(client, issueNumber, { add: ['busy'] });
   const assignResult = await client.updateIssue(issueNumber, { assignees });
   return {
@@ -192,6 +199,10 @@ async function main() {
         console.error('start-work: --force requires --reason');
         process.exit(1);
       }
+      if (flags.method !== undefined && flags.method !== LIGHT_PLAN) {
+        console.error(`start-work: --method accepts only ${LIGHT_PLAN}`);
+        process.exit(1);
+      }
       const body = readBody(flags) || 'Work started.';
       const client = makeWorkflowClient();
       try {
@@ -221,6 +232,17 @@ async function main() {
       if (parsed.force && !String(parsed.reason || '').trim()) {
         console.error('finish-work: --force requires --reason');
         process.exit(2);
+      }
+      const freshness = checkoutFreshness();
+      if (freshness.status === 'stale') {
+        exitRefusal(refusal(
+          'stale-checkout',
+          `finish-work refused: main has ${freshness.missing} pipeline script commit(s) this checkout lacks. Run \`${REMEDY}\`, then retry.`,
+          { remedy: REMEDY },
+        ));
+      }
+      if (freshness.status === 'unverified') {
+        console.error('finish-work: could not compare this checkout with origin/main; continuing with these scripts.');
       }
       const client = makeWorkflowClient();
       const result = await finishWork({
