@@ -206,7 +206,7 @@ APP_ENV=development ../e2e/scripts/bootstrap-db.sh  # non-prod, verified empty D
 node bin/start.js               # note: `npm start` only exports the app; use bin/start.js
 ```
 
-Backend tests: `npx jest --env=node --forceExit`.
+Backend tests (from `server/`): `npm run test:unit` (no DB) or `npm test` (active suite, requires PostgreSQL). See `CONTRIBUTING.md` and `AGENTS.md`.
 
 
 ## Legacy Structure
