@@ -4,7 +4,8 @@
 /**
  * Automated review for agent-authored PRs to `main`:
  *   1. request Copilot with the owner's token (the ruleset requests it as the bot author, which has no licence);
- *   2. if Copilot has not started within PR_REVIEW_WAIT_MIN, record it as unavailable. No other reviewer runs.
+ *   2. withdraw reviewer requests an agent account made for anyone else (AEC-D-020);
+ *   3. if Copilot has not started within PR_REVIEW_WAIT_MIN, record it as unavailable. No other reviewer runs.
  *
  *   node scripts/pr_review_request.js --pr <n> [--dry-run]
  *
@@ -17,6 +18,7 @@ const {
   COPILOT_CANCEL_LOGINS,
   COPILOT_REVIEWER_LOGINS,
   STATES,
+  agentRequestedReviewers,
   assessCursorReviewStatus,
   buildStateCommentBody,
   copilotRequested,
@@ -100,6 +102,19 @@ async function cancelCopilotRequest(ctx) {
   }
 }
 
+/** Best effort: a leftover request never blocks merge, so a failure is logged and the Copilot flow continues. */
+async function withdrawAgentReviewRequests(ctx, snap) {
+  const reviewers = agentRequestedReviewers(snap, ctx.botAuthors);
+  if (reviewers.length === 0) return;
+  console.log(`withdraw agent-made review request: ${reviewers.join(', ')}`);
+  if (ctx.dryRun) return;
+  try {
+    await rest('DELETE', `${ctx.base}/pulls/${ctx.prNumber}/requested_reviewers`, ctx.token, { reviewers });
+  } catch (error) {
+    console.log(`Could not withdraw review request: ${error.message}`);
+  }
+}
+
 /** The request could not be made. Blocks merge (babysit exit 7) until a later run succeeds. */
 async function recordConfigFailure(ctx, reason) {
   await writeState(ctx, { state: STATES.UNAVAILABLE, reason });
@@ -121,6 +136,7 @@ async function waitForCopilot(ctx, initialSnap) {
       console.log('PR closed while waiting; stopping');
       return;
     }
+    await withdrawAgentReviewRequests(ctx, latest);
     if (copilotStarted(latest)) {
       await writeState(ctx, { state: STATES.COPILOT });
       return;
@@ -168,6 +184,8 @@ async function run(ctx) {
     console.log(`skip: ${gate.reason}`);
     return;
   }
+
+  await withdrawAgentReviewRequests(ctx, first);
 
   const issueComments = await listAll(`${ctx.base}/issues/${ctx.prNumber}/comments`, ctx.token);
   const marker = parseStateMarker(issueComments);
