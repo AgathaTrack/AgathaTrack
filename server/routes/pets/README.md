@@ -49,7 +49,7 @@ OpenAPI subset: [pet-care-critical.json](../../../docs/architecture/openapi/pet-
 
 ## Tests
 
-`server/test/pets.test.js`, `server/test/db/petLifecycle.integration.test.js`, `server/test/pets/frozenRouteGate.test.js`, OpenAPI contract tests.
+`server/test/pets/crud.test.js`, `server/test/pets/lifecycle.test.js`, `server/test/pets/frozenRouteGate.test.js`, `server/test/db/petLifecycle.integration.test.js`, OpenAPI contract tests.
 
 ## Module layout
 

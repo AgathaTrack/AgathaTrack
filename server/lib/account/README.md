@@ -45,7 +45,7 @@ Wire: [ADR 0001](../../../docs/architecture/decisions/0001-account-erasure-accep
 
 ## Tests
 
-`server/test/auth/erasure.test.js`, `server/test/db/accountErasure.integration.test.js` (when present), erasure data-map PG guard.
+`server/test/auth/erasure.test.js`, `server/test/db/accountErasure.integration.test.js`, erasure data-map PG guard.
 
 ## Operational notes
 
