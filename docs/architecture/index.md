@@ -259,6 +259,7 @@ Each active feature documents its entrypoint and public surface in `flutter_app/
 | about | `about/about.dart` | [README](../../flutter_app/lib/features/about/README.md) |
 | auth | `auth/auth.dart` | [README](../../flutter_app/lib/features/auth/README.md) |
 | care_intelligence | `care_intelligence/care_intelligence.dart` | [README](../../flutter_app/lib/features/care_intelligence/README.md) |
+| care_item | `care_item/care_item.dart` | [README](../../flutter_app/lib/features/care_item/README.md) |
 | care_taxonomy | `care_taxonomy/care_taxonomy.dart` | [README](../../flutter_app/lib/features/care_taxonomy/README.md) |
 | experience | `experience/experience.dart` | [README](../../flutter_app/lib/features/experience/README.md) |
 | health_tracking | `health_tracking/health_tracking.dart` | [README](../../flutter_app/lib/features/health_tracking/README.md) |
@@ -270,6 +271,7 @@ Each active feature documents its entrypoint and public surface in `flutter_app/
 | pet_tags | `pet_tags/pet_tags.dart` | [README](../../flutter_app/lib/features/pet_tags/README.md) |
 | sharing | `sharing/sharing.dart` | [README](../../flutter_app/lib/features/sharing/README.md) |
 | subscription | `subscription/subscription.dart` | [README](../../flutter_app/lib/features/subscription/README.md) |
+| support | `support/support.dart` | [README](../../flutter_app/lib/features/support/README.md) |
 | vet | `vet/vet.dart` | [README](../../flutter_app/lib/features/vet/README.md) |
 | weight_tracking | `weight_tracking/weight_tracking.dart` | [README](../../flutter_app/lib/features/weight_tracking/README.md) |
 
