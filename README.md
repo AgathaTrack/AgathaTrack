@@ -21,71 +21,23 @@ This codebase is now fully modularized for maintainability, testability, and sca
 - **Screens are thin, composed of widgets and controllers** (see `lib/features/.../screens/`)
 - **Tests cover domain logic, data models, providers/controllers, and key widgets**, with integration flows for critical paths (see `test/features/.../`). Coverage varies by feature and is strongest at the data/domain and provider layers.
 
-### Example Structure
+### Active feature map (Flutter)
 
-```
-lib/
-    features/
-        my_details/
-            controllers/
-                my_details_controller.dart
-            screens/
-                my_details_screen.dart
-            widgets/
-                profile_header_card.dart
-                change_password_form.dart
-                account_actions_section.dart
-        shared_pet/
-            controllers/
-                shared_pet_controller.dart
-            screens/
-                shared_pet_screen.dart
-            widgets/
-                shared_pet_profile_card.dart
-                shared_pet_accept_section.dart
-                shared_pet_owner_card.dart
-                shared_pet_vet_card.dart
-                shared_pet_health_entry_card.dart
-        health_dashboard/
-            controllers/
-                health_dashboard_controller.dart
-            screens/
-                health_dashboard_screen.dart
-            widgets/
-                health_dashboard_actions.dart
-    core/
-        ...
-```
+Canonical paths live under `flutter_app/lib/features/`. Import other features only through each feature's public barrel (for example `features/pet_profile/pet_profile.dart`) — see [`docs/architecture/index.md`](docs/architecture/index.md).
 
-### Testing Structure
+| Feature | Path | Public API |
+|---------|------|------------|
+| Pet Care shell & journeys | `experience/` | `experience/experience.dart` |
+| Pet profiles | `pet_profile/` | `pet_profile/pet_profile.dart` |
+| Care items & completion | `care_item/` | `care_item/care_item.dart` |
+| Care taxonomy & labels | `care_taxonomy/`, `care_intelligence/` | matching `*.dart` barrels |
+| Health & weight | `health_tracking/`, `weight_tracking/` | matching barrels |
+| People & sharing | `people/`, `sharing/` | matching barrels |
+| Notifications, auth, vet | `notifications/`, `auth/`, `vet/` | matching barrels |
+| Help, about, support | `help/`, `about/`, `support/` | `support/support.dart` (hub, intake, staff queue) |
+| Subscription & tags | `subscription/`, `pet_tags/` | matching barrels |
 
-```
-test/
-    features/
-        my_details/
-            widgets/
-                profile_header_card_test.dart
-                change_password_form_test.dart
-                account_actions_section_test.dart
-            screens/
-                my_details_screen_test.dart
-        shared_pet/
-            widgets/
-                shared_pet_profile_card_test.dart
-                shared_pet_accept_section_test.dart
-                shared_pet_owner_card_test.dart
-                shared_pet_vet_card_test.dart
-                shared_pet_health_entry_card_test.dart
-            screens/
-                shared_pet_screen_test.dart
-        health_dashboard/
-            widgets/
-                health_dashboard_actions_test.dart
-            screens/
-                health_dashboard_screen_test.dart
-```
-
-Tests span domain, data, provider/controller, and widget layers, with integration flows for critical paths; coverage depth varies by feature. Run `flutter test` to validate.
+Component READMEs: `flutter_app/lib/features/<feature>/README.md` where present. Tests mirror features under `flutter_app/test/features/<feature>/`. Run `flutter test` from `flutter_app/` (see `CONTRIBUTING.md`).
 
 
 ## Architecture
@@ -209,18 +161,9 @@ node bin/start.js               # note: `npm start` only exports the app; use bi
 Backend tests (from `server/`): `npm run test:unit` (no DB) or `npm test` (active suite, requires PostgreSQL). See `CONTRIBUTING.md` and `AGENTS.md`.
 
 
-## Legacy Structure
+## Layering (clean architecture)
 
-The previous structure (see below) has been replaced by the modular approach above. For legacy code, see the `pet_profile` feature as an example of the old organization.
-
-```
-lib/
-    features/
-        pet_profile/
-            data/
-            domain/
-            presentation/
-```
+Each active feature uses `data/`, `domain/`, and `presentation/` (or feature-specific subdivisions). Example barrel and component doc: [`flutter_app/lib/features/pet_profile/README.md`](flutter_app/lib/features/pet_profile/README.md). Historical Shelter/Fostering trees were removed in 2026-11 — see [`docs/engineering/frozen-domains/README.md`](docs/engineering/frozen-domains/README.md).
 
 ## Features
 
