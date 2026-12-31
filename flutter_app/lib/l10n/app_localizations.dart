@@ -11530,7 +11530,7 @@ abstract class AppLocalizations {
   /// No description provided for @supportStaffOutboxAlertTooltip.
   ///
   /// In en, this message translates to:
-  /// **'Blocked or failed outbox row'**
+  /// **'Blocked, failed, or disabled outbox row'**
   String get supportStaffOutboxAlertTooltip;
 
   /// No description provided for @supportStaffDescriptionHeading.

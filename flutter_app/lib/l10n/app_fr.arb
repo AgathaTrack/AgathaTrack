@@ -2422,7 +2422,7 @@
   "supportStaffOutboxEmpty": "Aucune ligne de boîte d'envoi pour ce ticket.",
   "supportStaffAttachmentsSection": "Captures d'écran",
   "supportStaffAttachmentsEmpty": "Aucune capture d'écran sur ce ticket.",
-  "supportStaffOutboxAlertTooltip": "Ligne bloquée ou en échec dans la boîte d'envoi",
+  "supportStaffOutboxAlertTooltip": "Ligne bloquée, en échec ou désactivée dans la boîte d'envoi",
   "supportStaffDescriptionHeading": "Description",
   "supportStaffReporterLine": "Demandeur : {email}",
   "@supportStaffReporterLine": {

@@ -28,7 +28,7 @@ export async function listSupportStaffTickets(pool) {
       `SELECT ticket_id, kind, status
        FROM support_outbox
        WHERE ticket_id = ANY($1::uuid[])
-         AND status IN ('blocked', 'failed')`,
+         AND status IN ('blocked', 'failed', 'disabled')`,
       [ticketIds],
     );
     for (const row of outboxResult.rows) {

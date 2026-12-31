@@ -6728,7 +6728,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get supportStaffOutboxAlertTooltip =>
-      'Ligne bloquée ou en échec dans la boîte d\'envoi';
+      'Ligne bloquée, en échec ou désactivée dans la boîte d\'envoi';
 
   @override
   String get supportStaffDescriptionHeading => 'Description';

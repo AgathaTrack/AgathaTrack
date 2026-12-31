@@ -54,8 +54,12 @@ function createStaffMockPool() {
       };
     }
     if (text.includes('FROM support_outbox') && text.includes('ticket_id = ANY')) {
+      expect(text).toMatch(/'disabled'/);
       return {
-        rows: [{ ticket_id: ticketId, kind: 'github_issue', status: 'failed' }],
+        rows: [
+          { ticket_id: ticketId, kind: 'github_issue', status: 'failed' },
+          { ticket_id: ticketId, kind: 'receipt', status: 'disabled' },
+        ],
       };
     }
     if (text.includes('FROM support_tickets') && text.includes('WHERE id = $1')) {
@@ -139,6 +143,7 @@ describe('GET /api/support/staff/tickets', () => {
     expect(res.body.tickets[0].reference).toBe('AT-12345678');
     expect(res.body.tickets[0].outbox_alerts).toEqual([
       { kind: 'github_issue', status: 'failed' },
+      { kind: 'receipt', status: 'disabled' },
     ]);
   });
 
