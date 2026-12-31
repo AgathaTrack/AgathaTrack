@@ -4,6 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { buildContext, run } = require('./pr_review_request');
+const { agentRequestedReviewers } = require('./lib/pr_review_request_lib');
 const {
   ENV,
   pullFixture,
@@ -135,4 +136,84 @@ test('resume requested state without cancel-and-re-request', async () => {
   assert.ok(!calls.some((c) => c.method === 'POST' && c.path.endsWith('/requested_reviewers')));
   assert.ok(!calls.some((c) => c.method === 'DELETE' && c.path.endsWith('/requested_reviewers')));
   assert.deepEqual(stateWrites(calls), ['copilot']);
+});
+
+const requested = (by, to) => ({
+  event: 'review_requested',
+  actor: { login: by },
+  review_requester: { login: by },
+  requested_reviewer: { login: to },
+});
+const pullWith = (...logins) => pullFixture({ requested_reviewers: logins.map((login) => ({ login })) });
+
+async function runWith(options, flags = {}) {
+  const fx = installFetch(options);
+  try {
+    await run(buildContext({ pr: '7', ...flags }, ENV));
+  } finally {
+    fx.restore();
+  }
+  return fx.calls;
+}
+const withdrawals = (calls) =>
+  calls.filter((c) => c.method === 'DELETE' && !/copilot/i.test(c.body.reviewers.join()));
+
+test('selects only reviewers whose latest request came from an agent account', () => {
+  const events = [
+    requested('pawpet-bot', 'KanopeeKa'),
+    requested('pawpet-bot', 'pawpet-claude'),
+    requested('KanopeeKa', 'pawpet-claude'),
+    requested('pawpet-bot', 'Copilot'),
+  ];
+  const pull = pullWith('KanopeeKa', 'pawpet-claude', 'Copilot', 'no-event');
+  assert.deepEqual(agentRequestedReviewers({ pull, events }), ['KanopeeKa']);
+  assert.deepEqual(agentRequestedReviewers({ pull: pullWith(), events }), []);
+
+  // Latest by timestamp, whatever order the API returns.
+  const newestFirst = [
+    { ...requested('KanopeeKa', 'pawpet-claude'), created_at: '2026-12-31T12:00:00Z' },
+    { ...requested('pawpet-bot', 'pawpet-claude'), created_at: '2026-12-31T11:00:00Z' },
+  ];
+  assert.deepEqual(agentRequestedReviewers({ pull, events: newestFirst }), []);
+});
+
+test('withdraws agent-made requests with the Actions token and still requests Copilot', async () => {
+  const calls = await runWith({
+    pull: pullWith('KanopeeKa', 'pawpet-claude'),
+    events: [requested('pawpet-bot', 'KanopeeKa'), requested('pawpet-bot', 'pawpet-claude')],
+    copilotStartsAfter: 1,
+  });
+  assert.deepEqual(withdrawals(calls)[0].body, { reviewers: ['KanopeeKa', 'pawpet-claude'] });
+  assert.equal(withdrawals(calls)[0].auth, 'Bearer actions-token');
+  assert.deepEqual(stateWrites(calls), ['requested', 'copilot']);
+});
+
+test('keeps a request a person made', async () => {
+  const calls = await runWith({
+    pull: pullWith('pawpet-claude'),
+    events: [requested('KanopeeKa', 'pawpet-claude')],
+    copilotStartsAfter: 1,
+  });
+  assert.equal(withdrawals(calls).length, 0);
+});
+
+test('withdraws on a later run even when Copilot is already handled', async () => {
+  const calls = await runWith({
+    pull: pullWith('KanopeeKa'),
+    events: [requested('pawpet-bot', 'KanopeeKa')],
+    issueComments: [botStateComment({ state: 'copilot' })],
+  });
+  assert.equal(withdrawals(calls).length, 1);
+});
+
+test('a refused withdrawal does not stop the Copilot request; dry run withdraws nothing', async () => {
+  const options = {
+    pull: pullWith('KanopeeKa'),
+    events: [requested('pawpet-bot', 'KanopeeKa')],
+    copilotStartsAfter: 1,
+  };
+  const refused = await runWith({ ...options, refuseWithdrawal: true });
+  assert.deepEqual(stateWrites(refused), ['requested', 'copilot']);
+  const dry = await runWith(options, { 'dry-run': true });
+  assert.equal(withdrawals(dry).length, 0);
 });
