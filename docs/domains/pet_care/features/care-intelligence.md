@@ -5,7 +5,7 @@ audience: both
 domain: pet_care
 feature_id: care_intelligence
 status: active
-last_updated: 2026-12-27
+last_updated: 2026-12-30
 related_prs: [1875, 1888, 1889, 3141]
 ---
 
@@ -92,7 +92,7 @@ A suggestion alone **cannot** change Care Status. Safeguards are **informational
 | Surface | Chrome |
 |---------|--------|
 | `CareSuggestionCard` (profile, dashboard) | `agathaTeal` eyebrow (“Agatha” italic + “recommends”) on `agathaMessageSurface` with `agathaMessageBorder` (`AgathaMessageCard`) |
-| `NotificationSuggestionCard` (For you) | Same Agatha message chrome as profile/dashboard (care-family suggestions; wave-1 S1/S2 stay compact) |
+| `NotificationSuggestionCard` (Suggestions) | Same Agatha message chrome as profile/dashboard (care-family suggestions; wave-1 S1/S2 stay compact) |
 | `CareSafeguardCard` | `info` title on `infoLight` fill — distinct from suggestions |
 
 **Suggestion card actions (Phase C):** primary **Add routine** opens the health-entry add form prefilled for review; submit calls `accept` with optional `adjust.name`. **Later** maps to `dismiss`; **No thanks** maps to `not_relevant`. **Why this matters** opens the existing why sheet (not a fourth decision). Display titles and benefit copy are localized; server `suggested_name` matches accept for new catalog rows.
@@ -225,7 +225,7 @@ Benchmark curation, evidence traces, and production safeguard persistence must a
 | CARE-INTELLIGENCE-R-048 | Every rule withdraws its projected suggestions within one generation cycle once the candidate no longer applies (FR-RL-4); expiry is a backstop only; a shared decision archives every recipient's inbox copy (#3029) | Planned |
 | CARE-INTELLIGENCE-R-049 | Post-commit, idempotent, retried triggers exist for every registry source, and a daily catch-up covers every family; a care write never fails because reconciliation failed (#3030) | Planned |
 | CARE-INTELLIGENCE-R-050 | Read-time reconciliation retires per family behind a flag shipped off; activation needs the FR-04 coverage gate (7 days in UAT, then production) and is tracked on #3019 (#3030) | Planned |
-| CARE-INTELLIGENCE-R-051 | Profile, wide dashboard, compact Care and For you show the same intelligence state to the same user; compact Care loads all pets in one request; pending priority orders by `created_at` (#3031) | Planned |
+| CARE-INTELLIGENCE-R-051 | Profile, wide dashboard, compact Care and Suggestions show the same intelligence state to the same user; compact Care loads all pets in one request; pending priority orders by `created_at` (#3031) | Planned |
 
 ## Acceptance criteria
 
@@ -274,7 +274,7 @@ Benchmark curation, evidence traces, and production safeguard persistence must a
 | CIM-38 — Given an S2 suggestion in the inbox, when the trend no longer applies, then it is withdrawn within one generation cycle | CARE-INTELLIGENCE-R-048 | none — #3029 |
 | CIM-39 — Given a weight entry write, when it commits, then the safeguard is re-evaluated without a read | CARE-INTELLIGENCE-R-049 | none — #3030 |
 | CIM-40 — Given a family's retirement flag off, when a GET arrives, then read-time reconciliation still runs | CARE-INTELLIGENCE-R-050 | none — #3030 |
-| CIM-41 — Given one suggestion, when the same user views profile, compact Care and For you, then each shows the same state | CARE-INTELLIGENCE-R-051 | none — #3031 |
+| CIM-41 — Given one suggestion, when the same user views profile, compact Care and Suggestions, then each shows the same state | CARE-INTELLIGENCE-R-051 | none — #3031 |
 
 ## Still open
 
@@ -303,7 +303,7 @@ Pet-profile fact model and PUT semantics: [pet-profile-decisions.md](../../pet_p
 5. **Completeness** — only if policy allows; not mandatory when slot budget exhausted  
 6. Insights (weight, health history)
 
-Completeness nag budget: **30d** suppress per card kind after dismiss (align welfare with FR-FB-1). UI-Q-01..03: Agatha eyebrow on completeness; max **two** cards (chip + neuter); completeness not in For you until welfare inbox union (PR-06+).
+Completeness nag budget: **30d** suppress per card kind after dismiss (align welfare with FR-FB-1). UI-Q-01..03: Agatha eyebrow on completeness; max **two** cards (chip + neuter); completeness not in Suggestions until welfare inbox union (PR-06+).
 
 ### QA traceability (Agatha care journey)
 

@@ -485,13 +485,13 @@ Veterinarian contact information stored includes: name, clinic, phone, email, ad
 
 | Aspect | Detail |
 |--------|--------|
-| **SDK** | `purchases_flutter` v9.12.3 |
-| **Data Shared** | Anonymous app user ID, purchase transactions, entitlement status |
+| **SDK** | `purchases_flutter` (version in `flutter_app/pubspec.yaml`) |
+| **Data Shared** | Pseudonymous AgathaTrack account identifier (UUID) when the app calls `Purchases.logIn` with the signed-in account id; RevenueCat may also hold an anonymous SDK customer before login. Purchase transactions and entitlement status. |
 | **Purpose** | In-app subscription management and entitlement verification |
 | **Legal Basis** | Contractual necessity (Art. 6(1)(b) GDPR) |
 | **Data Location** | RevenueCat servers (US, with EU data processing) |
 | **Privacy Policy** | https://www.revenuecat.com/privacy |
-| **DPA Available** | Yes |
+| **DPA Available** | Unverified — no signed DPA on file in this repository |
 
 ### 4.2 PostHog (Product Analytics, Consent-Gated)
 

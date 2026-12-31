@@ -3,7 +3,7 @@ title: Engineering personal-data inventory matrix
 owner: Privacy / Engineering
 audience: both
 status: active
-last_updated: 2026-12-29
+last_updated: 2026-12-30
 tags: [privacy, inventory, gdpr, engineering]
 ---
 
@@ -88,8 +88,8 @@ See **§8.2 PostHog verification log**. When the build key is set, the web snipp
 
 | Vendor | Engineering evidence | Public notice drift |
 |--------|----------------------|-------------------|
-| **RevenueCat** | `purchases_flutter` in `pubspec.yaml`; in-app FAQ/l10n names RevenueCat | Aligned in app copy |
-| **Qonversion** | Not named in engineering code paths reviewed for PRIV-A | **Unresolved** — may appear in legacy contracts; public notices name **RevenueCat** after PRIV-B |
+| **RevenueCat** | `purchases_flutter` in `pubspec.yaml`; `Purchases.logIn` uses AgathaTrack account UUID; erasure enqueues `revenuecat_customer_delete` | Aligned in app copy; production RevenueCat delete **unverified** |
+| **Qonversion** | Not named in engineering code paths reviewed for PRIV-A | **Resolved (2026-12-30)** — AgathaTrack confirmed it never had a Qonversion account. EN/FR privacy notices named Qonversion from 2026-07-05 until PRIV-B replaced it with **RevenueCat** on 2026-12-29 |
 
 ## 6. Field-to-recipient summary (selected categories)
 
@@ -107,7 +107,7 @@ See **§8.2 PostHog verification log**. When the build key is set, the web snipp
 | # | Question | Status (PRIV-A delivery) |
 |---|----------|--------------------------|
 | 1 | `SUPPORT_GITHUB_REPO` enabled in UAT/production? | **Unresolved** — no env inspection |
-| 2 | Qonversion vs RevenueCat in contracts | **Unresolved** — product/legal |
+| 2 | Qonversion vs RevenueCat in contracts | **Resolved (2026-12-30)** — no Qonversion account ever existed; RevenueCat is the subscription processor (§5) |
 | 3 | Web PostHog network before consent | **Answered for the tested build (2026-12-29)** — zero PostHog requests before consent. App capture calls queue only after Accept All. The server CSP blocks the SDK loader, so nothing is sent. Production CSP not verified (§8.2). |
 | 4 | Scheduler `support_retention` running in prod | **Unresolved** — ops attestation |
 

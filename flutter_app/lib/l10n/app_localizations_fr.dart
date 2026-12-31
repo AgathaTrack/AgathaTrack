@@ -5520,7 +5520,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get faqNotificationsA1 =>
-      'Activité regroupe invitations, changements d\'accès et sécurité du compte. Les soins en retard ou à faire aujourd\'hui sont sur l\'onglet Soins et son badge—not dans la cloche. Les suggestions Agatha sont sous Suggestions si activées.';
+      'Activité regroupe invitations, changements d\'accès et sécurité du compte. Les soins en retard ou à faire aujourd\'hui sont sur l\'onglet Soins et son badge, et non dans la cloche. Les suggestions Agatha sont sous Suggestions si activées.';
 
   @override
   String get notificationDeviceSecurityIntro =>
@@ -6728,7 +6728,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get supportStaffOutboxAlertTooltip =>
-      'Ligne bloquée ou en échec dans la boîte d\'envoi';
+      'Ligne bloquée, en échec ou désactivée dans la boîte d\'envoi';
 
   @override
   String get supportStaffDescriptionHeading => 'Description';

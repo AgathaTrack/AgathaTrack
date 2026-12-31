@@ -6,7 +6,7 @@ import '../domain/entities/household.dart';
 import '../domain/entities/household_invite_preview.dart';
 import '../domain/repositories/people_repository.dart';
 import 'dto/people_dtos.dart';
-import 'people_api_exception.dart';
+import '../domain/people_api_exception.dart';
 
 class HouseholdInvitePreviewNotFoundException implements Exception {}
 

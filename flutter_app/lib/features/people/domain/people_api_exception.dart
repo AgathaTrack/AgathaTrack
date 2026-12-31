@@ -1,4 +1,4 @@
-import '../domain/entities/contact_usage.dart';
+import 'entities/contact_usage.dart';
 
 class PeopleApiException implements Exception {
   PeopleApiException({

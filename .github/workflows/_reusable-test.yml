@@ -175,6 +175,11 @@ jobs:
             scripts/check_docs_canonical_instructions.test.js \
             scripts/check_ship_issue_skill.test.js \
             scripts/ci/classify-uat-smoke-failure.test.js \
+            scripts/ci/assert-uat-pre-smoke-proof.test.js \
+            scripts/ci/assert-uat-gates.test.js \
+            scripts/ci/deploy-uat-smoke-proof-contract.test.js \
+            scripts/ci/uat-ssh-migrate-parse.test.js \
+            scripts/ci/assert-uat-gates-migrate.test.js \
             scripts/ci/uat-post-deploy-smoke.test.js \
             scripts/ci/uat-promote-tag-job-skipped.test.js \
             scripts/cursor_launch_model_audit.test.js \

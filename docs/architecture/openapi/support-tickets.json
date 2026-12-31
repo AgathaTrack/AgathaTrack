@@ -219,7 +219,7 @@
         "required": ["kind", "status"],
         "properties": {
           "kind": { "type": "string" },
-          "status": { "type": "string", "enum": ["blocked", "failed"] }
+          "status": { "type": "string", "enum": ["blocked", "failed", "disabled"] }
         },
         "additionalProperties": false
       },

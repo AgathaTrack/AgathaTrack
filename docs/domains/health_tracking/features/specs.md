@@ -3,7 +3,7 @@ title: Health tracking specs
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-30
+last_updated: 2026-12-30
 tags: [domain,health_tracking,specs]
 domain: health_tracking
 feature_id: health-tracking
@@ -39,7 +39,7 @@ For due entries, guardians confirm completion (optional completion date). Recurr
 
 ### View due and overdue
 
-Due and overdue items appear on the Pet Care dashboard Care Actions section and the due-events list (`/pc/events`).
+Due and overdue items appear on the Pet Care dashboard **Care due today** section and the due-events list (`/pc/events`).
 
 ### Edit and delete
 

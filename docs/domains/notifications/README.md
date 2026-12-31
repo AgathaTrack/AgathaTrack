@@ -9,7 +9,7 @@ tags: [domain,notifications]
 
 # Notifications
 
-In-app notification feed (Activity / For you), account security notices, Agatha Suggestions, and delivery preferences. Care due/overdue reminders live in Care Actions and device reminders — not the bell inbox (Notifications v2, accepted 2026-10-06).
+In-app notification feed (Activity / Suggestions), account security notices, Agatha Suggestions, and delivery preferences. Care due/overdue reminders live in Care and device reminders — not the bell inbox (Notifications v2, accepted 2026-10-06).
 
 Part of the AgathaTrack domain-first documentation tree. Cross-cutting architecture: [/docs/architecture/index.md](/docs/architecture/index.md).
 

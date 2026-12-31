@@ -12,6 +12,8 @@ source "$(cd "$(dirname "$0")" && pwd)/assert-node-modules-symlink.lib.sh"
 source "$(cd "$(dirname "$0")" && pwd)/uat-e2e-env.lib.sh"
 # shellcheck source=uat-htaccess.lib.sh
 source "$(cd "$(dirname "$0")" && pwd)/uat-htaccess.lib.sh"
+# shellcheck source=uat-migrate-status-parse.lib.sh
+source "$(cd "$(dirname "$0")" && pwd)/uat-migrate-status-parse.lib.sh"
 
 HOME="$(uat_nm_home_dir)"
 export HOME
@@ -104,22 +106,16 @@ else
   echo "UAT_AUTO_MIGRATE is not true — skipping migrate.js up (status only)"
 fi
 
+migrate_status_collected=false
+migrate_pending_count=unknown
 migrate_status_out=""
-migrate_pending_count=0
 if migrate_status_out="$(node scripts/migrate.js status 2>&1)"; then
   echo "${migrate_status_out}"
-  migrate_pending_count="$(
-    printf '%s\n' "${migrate_status_out}" \
-      | grep -Eo '[0-9]+ applied, [0-9]+ pending\.' \
-      | tail -1 \
-      | sed -E 's/.*, ([0-9]+) pending\./\1/' || echo 0
-  )"
-  {
-    echo "migrate_status_collected=true"
-    echo "migrate_pending_count=${migrate_pending_count}"
-    echo "migrate_auto_applied=${MIGRATE_AUTO_APPLIED}"
-  } >>"${UAT_DEPLOY_STATE_FILE}"
-  if [[ "${migrate_pending_count}" -gt 0 ]]; then
+  uat_migrate_apply_status_output "${migrate_status_out}"
+  if [[ "${migrate_pending_count}" == "unknown" ]]; then
+    echo "::warning::Could not parse pending migration count from migrate.js status output."
+  fi
+  if [[ "${migrate_pending_count}" =~ ^[0-9]+$ ]] && [[ "${migrate_pending_count}" -gt 0 ]]; then
     echo "::warning title=Pending UAT migrations::${migrate_pending_count} migration(s) still pending on UAT."
     if [[ "${UAT_AUTO_MIGRATE}" != "true" ]]; then
       echo "::warning::Set UAT_AUTO_MIGRATE=true in the UAT environment to apply automatically over SSH."
@@ -128,11 +124,6 @@ if migrate_status_out="$(node scripts/migrate.js status 2>&1)"; then
 else
   echo "::error::node scripts/migrate.js status failed on UAT backend"
   echo "${migrate_status_out}"
-  {
-    echo "migrate_status_collected=false"
-    echo "migrate_pending_count=unknown"
-    echo "migrate_auto_applied=${MIGRATE_AUTO_APPLIED}"
-  } >>"${UAT_DEPLOY_STATE_FILE}"
   exit 1
 fi
 
@@ -143,6 +134,12 @@ echo "Passenger restart triggered via tmp/restart.txt"
 
 echo "=== node_modules invariant (post-restart) ==="
 uat_nm_assert post "$POST_RESTART_RETRIES" "$POST_RESTART_SLEEP_SEC"
+
+{
+  echo "migrate_status_collected=${migrate_status_collected}"
+  echo "migrate_pending_count=${migrate_pending_count}"
+  echo "migrate_auto_applied=${MIGRATE_AUTO_APPLIED}"
+} >>"${UAT_DEPLOY_STATE_FILE}"
 
 uat_nm_finalize_deploy_proofs
 echo "UAT_SSH_DEPLOY_END"

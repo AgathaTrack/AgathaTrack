@@ -6619,7 +6619,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get supportStaffAttachmentsEmpty => 'No screenshots on this ticket.';
 
   @override
-  String get supportStaffOutboxAlertTooltip => 'Blocked or failed outbox row';
+  String get supportStaffOutboxAlertTooltip =>
+      'Blocked, failed, or disabled outbox row';
 
   @override
   String get supportStaffDescriptionHeading => 'Description';

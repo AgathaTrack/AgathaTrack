@@ -12,6 +12,7 @@ fi
 
 mapfile -t FILES < <(
   find scripts/ci -maxdepth 1 -name '*.sh' \( \
+    -name 'assert-uat-pre-smoke-proof.sh' -o \
     -name 'assert-uat-ssh-deploy-proofs.sh' -o \
     -name 'assert-node-modules-symlink*.sh' -o \
     -name 'check-uat-ssh-action-pin.sh' -o \

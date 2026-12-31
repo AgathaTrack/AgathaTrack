@@ -26,7 +26,7 @@ Account deletion today (`DELETE /api/auth/me`) runs file purge, PostHog, and DB 
 Erasure is **accepted** only after a single database transaction commits that:
 
 1. Locks the user and owned pets (`SELECT … FOR UPDATE`).
-2. Collects file storage identifiers and enqueues `cleanup_jobs` (`file_delete`, `posthog_person_delete`) with `correlation_id` = erasure operation id.
+2. Collects file storage identifiers and enqueues `cleanup_jobs` (`file_delete`, `posthog_person_delete`, `revenuecat_customer_delete`) with `correlation_id` = erasure operation id.
 3. Revokes refresh sessions.
 4. Inserts `account_erasure_operations` (phase 2 migration).
 5. Deletes the `users` row (PostgreSQL cascades per [erasure data map](../../engineering/privacy/erasure-data-map.json)).
@@ -40,6 +40,7 @@ The HTTP response is **`202 Accepted`** with `operation_id`, `status: accepted`,
 |------------|---------|
 | `file_delete` | Verified removal of upload / private_health objects |
 | `posthog_person_delete` | Analytics person erasure (dedupe `posthog:<user_id>`) |
+| `revenuecat_customer_delete` | RevenueCat subscriber erasure (dedupe `revenuecat:<user_id>`, same id as `Purchases.logIn`) |
 
 No generic event bus. Other notifications stay on existing patterns unless classified as required erasure work.
 

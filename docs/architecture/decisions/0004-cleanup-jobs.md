@@ -29,13 +29,14 @@ Roadmap decisions **D10** (runner shape) and **D11** (effect classification) bou
 |--------------|-----------|
 | `file_delete` | Enqueue inside the acceptance/deletion transaction; drain after commit |
 | `posthog_person_delete` | Same, for account erasure (ADR 0001) |
+| `revenuecat_customer_delete` | Same, RevenueCat `DELETE /v1/subscribers/{app_user_id}` on account erasure (ADR 0001) |
 | In-app invite notification rows | **Same transaction** as invite create/accept — not a job |
 | Passed-away collaborator notifications | **Same transaction** with `pet_lifecycle_notifications` ledger (D14) |
 | Invitation email to new users | Best-effort delivery metadata after commit |
 | Optional audit / activity | Best-effort, logged on failure |
 | Required audit (pet delete, erasure acceptance) | In transaction, awaited before commit |
 
-Only `file_delete` and `posthog_person_delete` are valid `job_type` values.
+Valid `job_type` values: `file_delete`, `posthog_person_delete`, `revenuecat_customer_delete`.
 
 ### D10 — Runner and lease
 

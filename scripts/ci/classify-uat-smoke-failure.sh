@@ -17,6 +17,13 @@ HEALTH_OUTCOME="${HEALTH_OUTCOME:-unknown}"
 WARMUP_OUTCOME="${WARMUP_OUTCOME:-skipped}"
 HEALTH_FAILURE_KIND="${HEALTH_FAILURE_KIND:-}"
 COMBINED_LIVE_GATE="${COMBINED_LIVE_GATE:-false}"
+# Deploy smoke (deploy-uat.yml) sets PROOF_OUTCOME from assert_pre_smoke_proof; live browser gates omit it.
+PROOF_OUTCOME="${PROOF_OUTCOME:-}"
+
+if [[ -n "$PROOF_OUTCOME" && "$PROOF_OUTCOME" != "success" ]]; then
+  emit_failure_kind "ssh_proof_missing"
+  exit 0
+fi
 
 if [[ "$HEALTH_OUTCOME" == "success" && "$WARMUP_OUTCOME" == "success" ]]; then
   emit_failure_kind ""

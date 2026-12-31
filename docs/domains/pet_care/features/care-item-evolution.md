@@ -5,7 +5,7 @@ audience: both
 domain: pet_care
 feature_id: care_item
 status: active
-last_updated: 2026-12-29
+last_updated: 2026-12-30
 related_prs: [1797, 1805, 1812, 1817, 2129, 2145, 2420, 2056, 1541, 2689, 3245]
 ---
 
@@ -271,7 +271,7 @@ How long Overdue lasts depends on the schedule type (D-CSM-022, D-CSM-023):
 
 - **A person's action wins.** Care done late is Completed, not "Overdue and completed". History still shows both dates: "Done 15 Sep · due 11 Sep".
 - **Several doses a day:** each dose has its own status. The 08:00 dose is Overdue from 08:01 until the 18:00 dose is due, then Not recorded; the 18:00 dose follows the same rule for its slot. Several times of day always use Fixed schedule (D-CSM-020).
-- **List surfaces (profile, All Actions, All care):** when several open slots exist on one item, the row subtitle states the **worst** open slot (e.g. "Overdue · 08:00" or "Due · 18:00"), consistent with Needs attention's leading occurrence rule.
+- **List surfaces (profile, Care):** when several open slots exist on one item, the row subtitle states the **worst** open slot (e.g. "Overdue · 08:00" or "Due · 18:00"), consistent with Needs attention's leading occurrence rule.
 - **Not a safety statement (D-CIE-004).** Due and Overdue describe the schedule and what has been logged. They never say whether a late dose is safe. A future completion window, set by the pet parent or their vet, could replace these defaults for one item.
 - **Reminders don't change status (D-CIE-007).**
 - **Timezone (D-CIE-005, D-CIE-023):** every "today", status change, reminder and absence boundary uses the pet's home timezone (`pets.home_timezone`), not the device's. When the device is somewhere else, times show the zone: "18:00 · Paris time". Absence guest access windows stay on the creator account timezone (People D24), separate from pet home.

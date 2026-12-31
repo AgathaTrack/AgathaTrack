@@ -1903,7 +1903,7 @@
 
   "faqNotificationsTitle": "Notifications",
   "faqNotificationsQ1": "Quelles notifications vais-je recevoir ?",
-  "faqNotificationsA1": "Activité regroupe invitations, changements d'accès et sécurité du compte. Les soins en retard ou à faire aujourd'hui sont sur l'onglet Soins et son badge—not dans la cloche. Les suggestions Agatha sont sous Suggestions si activées.",
+  "faqNotificationsA1": "Activité regroupe invitations, changements d'accès et sécurité du compte. Les soins en retard ou à faire aujourd'hui sont sur l'onglet Soins et son badge, et non dans la cloche. Les suggestions Agatha sont sous Suggestions si activées.",
   "notificationDeviceSecurityIntro": "Nous mémorisons désormais les appareils qui se connectent. Une alerte s'affichera pour un nouvel appareil. Cet appareil a été enregistré discrètement pour ne pas alerter inutilement les comptes existants.",
   "notificationSettingsPushDeferredHelp": "Les notifications push sur ce téléphone ou d'autres appareils ne sont pas encore disponibles. Les réglages boîte de réception et e-mail restent actifs.",
   "faqNotificationsQ2": "Comment gérer mes préférences de notification ?",
@@ -2422,7 +2422,7 @@
   "supportStaffOutboxEmpty": "Aucune ligne de boîte d'envoi pour ce ticket.",
   "supportStaffAttachmentsSection": "Captures d'écran",
   "supportStaffAttachmentsEmpty": "Aucune capture d'écran sur ce ticket.",
-  "supportStaffOutboxAlertTooltip": "Ligne bloquée ou en échec dans la boîte d'envoi",
+  "supportStaffOutboxAlertTooltip": "Ligne bloquée, en échec ou désactivée dans la boîte d'envoi",
   "supportStaffDescriptionHeading": "Description",
   "supportStaffReporterLine": "Demandeur : {email}",
   "@supportStaffReporterLine": {

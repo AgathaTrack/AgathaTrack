@@ -99,7 +99,7 @@ Target layer order and D21 pet-profile composition boundary: [ADR 0002](./decisi
 | R3 `cross-feature-presentation` | Code outside feature X imports `features/X/presentation/**`. |
 | R4 `new-feature-edge` | A feature → feature import edge appears that is not in the baseline edge list. |
 | R6 `non-public-cross-feature-import` | A cross-feature `import`/`export`/`part` must target `features/<name>/<name>.dart` only (includes `experience` and `core/router/**` — no R3-style exemption). |
-| R7 `entrypoint-exports-data` | An **active** feature entrypoint (`about`, `auth`, … — see architecture index) must not `export` anything under that feature's `data/**`. |
+| R7 `entrypoint-exports-data` | An **active** feature entrypoint (`about`, `auth`, … — see architecture index) must not `export` a file from any `data/` directory of that feature, directly or through other files of the feature that it exports. |
 | R5 `feature-cycle` | Any multi-feature strongly connected component in the feature edge graph. Structural: never baselined, and `--accept-new` refuses it. |
 | R8 `layer-order` | A feature edge that violates the ADR 0002 layer order (`FEATURE_LAYER` and the per-pair conditions in `scripts/check_feature_imports.js`). Structural: never baselined. An active feature missing from `FEATURE_LAYER` also fails (`R8\|unmapped-feature\|<name>`): assign it a layer in ADR 0002 and the map. |
 

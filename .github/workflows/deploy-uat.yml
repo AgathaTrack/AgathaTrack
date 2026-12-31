@@ -601,17 +601,12 @@ jobs:
         run: echo "JOB_START_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
 
       - name: Require UAT SSH deploy proofs before smoke
-        if: vars.UAT_SSH_ENABLED == 'true'
+        id: assert_pre_smoke_proof
         env:
           PRE_SMOKE_OK: ${{ needs.deploy.outputs.pre_smoke_ok }}
           DEPLOY_VERIFICATION: ${{ needs.deploy.outputs.deploy_verification }}
-        run: |
-          if [ "${PRE_SMOKE_OK}" != "true" ]; then
-            echo "::error::Smoke blocked — deploy did not produce SSH proofs (deploy_verification=${DEPLOY_VERIFICATION})."
-            echo "::error::Check UAT backend deploy via SSH logs for UAT_SSH_DEPLOY_BEGIN/END and invariant OK lines."
-            exit 1
-          fi
-          echo "Deploy proofs OK (deploy_verification=${DEPLOY_VERIFICATION}) — proceeding to HTTP smoke."
+          SSH_PROOFS_OK: ${{ needs.deploy.outputs.ssh_proofs_ok }}
+        run: bash scripts/ci/assert-uat-pre-smoke-proof.sh
 
       - name: Wait for UAT to become healthy
         id: health
@@ -631,6 +626,7 @@ jobs:
         id: classify
         if: always()
         env:
+          PROOF_OUTCOME: ${{ steps.assert_pre_smoke_proof.outcome }}
           HEALTH_OUTCOME: ${{ steps.health.outcome }}
           WARMUP_OUTCOME: skipped
           HEALTH_FAILURE_KIND: ${{ steps.health.outputs.failure_kind }}
@@ -647,6 +643,9 @@ jobs:
             "job=smoke" \
             "ref=${{ needs.resolve-trigger.outputs.deploy_ref }}" \
             "sha=${{ github.sha }}" \
+            "deploy_verification=${{ needs.deploy.outputs.deploy_verification }}" \
+            "ssh_proofs_ok=${{ needs.deploy.outputs.ssh_proofs_ok }}" \
+            "pre_smoke_ok=${{ needs.deploy.outputs.pre_smoke_ok }}" \
             "run_id=${{ github.run_id }}" \
             "duration_sec=${dur}"
 
@@ -677,7 +676,7 @@ jobs:
           GITHUB_RUN_ID: ${{ github.run_id }}
           MIGRATE_STATUS_COLLECTED: ${{ needs.deploy.outputs.migrate_status_collected }}
           MIGRATE_PENDING_COUNT: ${{ needs.deploy.outputs.migrate_pending_count }}
-          UAT_AUTO_MIGRATE: ${{ vars.UAT_AUTO_MIGRATE }}
+          MIGRATE_AUTO_APPLIED: ${{ needs.deploy.outputs.migrate_auto_applied }}
         run: bash scripts/ci/assert-uat-gates.sh
 
   # Update GitHub issue / Project status when this deploy was triggered for an agent issue branch.

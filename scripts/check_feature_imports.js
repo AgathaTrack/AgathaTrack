@@ -11,7 +11,7 @@
  *   R4 new-feature-edge           a feature → feature edge that is not in the baseline edge list
  *   R5 feature-cycle              any multi-feature strongly connected component (not baselined)
  *   R6 non-public-cross-feature-import  cross-feature import/export must target features/<name>/<name>.dart
- *   R7 entrypoint-exports-data    feature entrypoint must not export features/<name>/data/**
+ *   R7 entrypoint-exports-data    feature entrypoint must not export the feature's data/**, directly or via its barrels
  *   R8 layer-order                feature edge violates ADR 0002 layer direction, or a feature has no
  *                                 FEATURE_LAYER entry (not baselined)
  *
@@ -28,6 +28,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const { scanEntrypointDataExports } = require('./lib/feature_entrypoint_exports');
 
 const RULES = {
   R1: 'domain-to-experience',
@@ -79,26 +80,6 @@ const LIB = 'flutter_app/lib';
 const DIRECTIVE = /^\s*(?:import|export|part)\s+['"]([^'"]+)['"]/gm;
 const GENERATED_SUFFIXES = ['.g.dart', '.freezed.dart', '.mocks.dart'];
 const COMPOSITION_PREFIXES = [`${LIB}/features/experience/`, `${LIB}/core/router/`];
-
-/** D20 active features (I1); R7 applies only to these entrypoints (care_item is separate). */
-const ACTIVE_FEATURE_ENTRYPOINTS = new Set([
-  'about',
-  'auth',
-  'care_intelligence',
-  'care_taxonomy',
-  'experience',
-  'health_tracking',
-  'help',
-  'notifications',
-  'people',
-  'pet_care',
-  'pet_profile',
-  'pet_tags',
-  'sharing',
-  'subscription',
-  'vet',
-  'weight_tracking',
-]);
 
 function parseArgs(argv) {
   const opts = { root: path.resolve(__dirname, '..'), baseline: null, mode: 'check', reason: null };
@@ -205,26 +186,6 @@ function classify(importer, target) {
   return rules.find((r) => r !== 'R6') || null;
 }
 
-function scanEntrypointDataExports(root, pkg, files) {
-  const out = [];
-  for (const rel of files) {
-    if (!isEntrypoint(rel)) continue;
-    const ownerFeature = featureOf(rel);
-    if (!ACTIVE_FEATURE_ENTRYPOINTS.has(ownerFeature)) continue;
-    const text = fs.readFileSync(path.join(root, rel), 'utf8');
-    for (const match of text.matchAll(DIRECTIVE)) {
-      if (!/^\s*export\s/.test(match[0])) continue;
-      const target = resolveSpec(match[1], rel, pkg);
-      if (!target || !target.startsWith(`${LIB}/`)) continue;
-      const owner = featureOf(rel);
-      if (owner && featureOf(target) === owner && target.split('/')[4] === 'data') {
-        out.push(`R7|${rel}|${target}`);
-      }
-    }
-  }
-  return out.sort();
-}
-
 function scan(root) {
   const manifest = readJson(path.join(root, 'docs/engineering/frozen-domains/manifest.json'), {});
   const frozen = manifest.sourceRoots || [];
@@ -252,7 +213,7 @@ function scan(root) {
       }
     }
   }
-  for (const id of scanEntrypointDataExports(root, pkg, files)) violations.add(id);
+  for (const id of scanEntrypointDataExports(root, pkg, files, { featureOf, isEntrypoint, resolveSpec })) violations.add(id);
   return { violations: [...violations].sort(), edges, features };
 }
 

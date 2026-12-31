@@ -4,7 +4,7 @@ import '../../../core/providers/api_base_url_provider.dart';
 import '../../auth/auth.dart';
 import '../data/households_api.dart';
 import '../data/people_api.dart';
-import '../data/people_api_exception.dart';
+import '../domain/people_api_exception.dart';
 import '../data/people_repository_impl.dart';
 import '../domain/entities/contact_detail.dart';
 import '../domain/entities/contact_summary.dart';

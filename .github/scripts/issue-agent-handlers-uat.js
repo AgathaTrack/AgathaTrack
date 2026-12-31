@@ -49,7 +49,7 @@ Validate on UAT before closing related debt or roadmap items.`,
 
   const infraNote =
     gateFailureClass === 'infra_only'
-      ? '\n\n**Infra-only failure** (WAF/deploy transport) — workflow may retry automatically; CI IP whitelist is not available (see `docs/e2e/uat-waf-queue-lessons.md` §17).'
+      ? '\n\n**Infra-only failure** (WAF/deploy transport or missing SSH deploy proof) — workflow may retry automatically; CI IP whitelist is not available (see `docs/e2e/uat-waf-queue-lessons.md` §17).'
       : '';
 
   await upsertMarkerComment({
@@ -273,7 +273,7 @@ Validate on UAT, then move the issue to **Done** and close when complete.`,
 
     const infraNote =
       gateFailureClass === 'infra_only'
-        ? '\n\n**Infra-only failure** (WAF/deploy transport) — later merges may still promote when gates pass.'
+        ? '\n\n**Infra-only failure** (WAF/deploy transport or missing SSH deploy proof) — later merges may still promote when gates pass.'
         : '';
 
     await api.upsertMarkerComment({

@@ -3,7 +3,7 @@ title: E2E navigation contract
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-15
+last_updated: 2026-12-30
 tags: [documentation]
 ---
 # E2E navigation contract
@@ -62,9 +62,9 @@ Routes use `/pc/*`. Wire value `pet_care` replaces legacy `guardian` for experie
 |---------|----|----|
 | Workspace (toggle / drawer) | Pet Care | Suivi |
 | Dashboard pet-rail section | My Pets | Mes animaux |
-| Due-items dashboard eyebrow | CARE ACTIONS | SOINS |
-| Link to full due list | All Actions | Tous les soins |
-| Bottom nav tab | Actions | Soins |
+| Due-items dashboard title | Care due today | Soins à faire aujourd'hui |
+| Link to full due list | Open Care | Ouvrir Soins |
+| Bottom nav tab | Care | Soins |
 
 Full map: [Pet Care domain README — Wire and code map](/docs/domains/pet_care/README.md#wire-and-code-map).
 
@@ -97,7 +97,7 @@ Viewport **&lt;600px** exposes the five-tab bottom bar (`Key('guardian_bottom_na
 |--------------|----------------|-------|---------------|
 | Dashboard | Tableau de bord | `/pc/home` | Pet Care home care region or **My Pets** section |
 | Pets | Animaux | `/pc/pets` | `All Pets` / `Tous les animaux` |
-| Actions | Soins | `/pc/events` | `HealthDashboardPage.expectLoaded()` |
+| Care | Soins | `/pc/events` | `HealthDashboardPage.expectLoaded()` |
 | Fostering | Accueil | `/pc/fostering` | `Fostering Sessions` / `Sessions d'accueil` |
 | Account | Compte | `/account` | Account section rows |
 
@@ -105,7 +105,7 @@ Page object: `GuardianDashboardPage.openBottomNavTab(label)`, `openFosteringViaB
 
 Selector order for tabs: `getByRole('button', { name })` → `getByRole('tab', { name })` (Flutter 3.44 semantics).
 
-Nested routes highlight the closest tab (e.g. `/pet/pet-1` → Pets; `/pet/pet-1/events` → Actions).
+Nested routes highlight the closest tab (e.g. `/pet/pet-1` → Pets; `/pet/pet-1/events` → Care).
 
 ## Pet Care leading navigation rail (D-v4-4, medium)
 
@@ -115,7 +115,7 @@ Viewport **600–839px** exposes `GuardianNavigationRail` (`Key('guardian_naviga
 |------------------|-------|-------|
 | Dashboard | `/pc/home` | Same ready locators as bottom nav |
 | Pets | `/pc/pets` | |
-| Actions | `/pc/events` | |
+| Care | `/pc/events` | |
 | Fostering | `/pc/fostering` | |
 | Account | `/account` | Fifth rail destination |
 
@@ -130,7 +130,7 @@ The hamburger drawer is **not** available at these widths.
 Viewport **≥840px** exposes `GuardianNavigationSidebar` (`Key('guardian_navigation_sidebar')`) at ~240px width.
 
 - Header: brand + workspace toggle (`experience_workspace_toggle`)
-- Body: Dashboard, Pets, Actions, Fostering (with optional trailing badge on Actions — deferred)
+- Body: Dashboard, Pets, Care, Fostering (with optional trailing badge on Care — deferred)
 - Footer: Account (pinned, separated by divider)
 
 **Shell hierarchy (D-shell-1):** app bar does **not** repeat `AgathaTrack` on Pet Care section roots; brand lives in sidebar header only.

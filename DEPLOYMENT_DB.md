@@ -121,8 +121,9 @@ Use separate users where the host allows it. Never run bootstrap, seed, or reset
 ## Prerequisites
 
 - PostgreSQL 14 or newer
-- Node.js 20+
+- Node.js 22+ (CI and server dependencies; see `AGENTS.md` and `server/package-lock.json` `helmet` engines)
 - The `DATABASE_URL` environment variable set
+- Other server runtime variables (auth, mail, rate limits): [`docs/engineering/server-environment.md`](docs/engineering/server-environment.md)
 
 ## 1. Provision a New Database
 
