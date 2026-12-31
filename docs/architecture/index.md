@@ -198,17 +198,21 @@ One health entry as a care series: open occurrences, agenda row, occurrence scre
 | Flutter | `flutter_app/lib/features/help/`, `about/` |
 | BDD | `help_faq.feature` |
 
-### Customer support
+### Customer support (Phase 1 shipped)
 
 | | Path |
 |---|------|
-| **Docs** | [/docs/domains/customer_support/README.md](/docs/domains/customer_support/README.md) |
-| Roadmap | [/docs/domains/customer_support/changes/support-roadmap.md](/docs/domains/customer_support/changes/support-roadmap.md) |
-| Flutter | `flutter_app/lib/features/support/` (contact hub, intake form, staff queue) |
-| Routes | `/contact`, `/contact/support`, `/staff/support` (deep URL only) |
-| Node | `server/routes/support/`, `server/lib/support/` |
+| **Docs** | [/docs/domains/customer_support/README.md](/docs/domains/customer_support/README.md) · [support-ticketing.md](/docs/domains/customer_support/features/support-ticketing.md) |
+| Roadmap (later phases) | [/docs/domains/customer_support/changes/support-roadmap.md](/docs/domains/customer_support/changes/support-roadmap.md) |
+| Flutter | `flutter_app/lib/features/support/` — hub (`hub/`), intake (`form/`), staff queue (`staff/`) |
+| GoRouter | `app_router.dart`: `/contact`, `/contact/support`, `/staff/support` (+ `/:ticketId` staff detail); **no drawer entry** for staff |
+| Node mounts | `server/bin/server.js`: `/api/support`, `/api/support/attachments`, `/api/support/staff` (and `/backend/api/…` mirrors) |
+| Routes / services | `server/routes/support/`, `server/lib/support/` (submit, outbox, staff, screenshots) |
+| Schema | `db/migrations/106_support_intake_tables.sql` (`support_tickets`, `support_attachments`, `support_outbox`) |
+| Ops runbook (worker config) | [/docs/ops/support-intake-runbook.md](/docs/ops/support-intake-runbook.md) — distinct from UAT deploy proof |
 | Jest | `server/test/support/`, `server/test/db/support/` |
-| BDD / E2E | None yet |
+| Flutter tests | `flutter_app/test/features/help/` (incl. `support_tickets_api_test.dart`) |
+| BDD / Playwright E2E | None yet (ticket history / automation = roadmap phases 2–5) |
 
 ### Cross-cutting Flutter core
 
