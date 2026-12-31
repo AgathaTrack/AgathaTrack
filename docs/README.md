@@ -45,8 +45,8 @@ Each product area has a one-screen index under `docs/domains/<domain>/` with jou
 | People | [/docs/domains/people/README.md](/docs/domains/people/README.md) | People directory, households, care team |
 | Notifications | [/docs/domains/notifications/README.md](/docs/domains/notifications/README.md) | In-app notification feed |
 | Navigation | [/docs/domains/navigation/README.md](/docs/domains/navigation/README.md) | Shell, drawer, workspace routing |
-| Shelter | [/docs/domains/shelter/README.md](/docs/domains/shelter/README.md) | Shelter identity, permissions, privacy, custody model |
-| Fostering | [/docs/domains/fostering/README.md](/docs/domains/fostering/README.md) | Placements, adoption, custody transfers |
+| Shelter | [/docs/domains/shelter/README.md](/docs/domains/shelter/README.md) | **Archival** — product code removed 2026-11; custody/schema docs retained |
+| Fostering | [/docs/domains/fostering/README.md](/docs/domains/fostering/README.md) | **Archival** — product code removed 2026-11; workflow docs retained |
 | Subscription | [/docs/domains/subscription/README.md](/docs/domains/subscription/README.md) | Premium tiers (billing TBD) |
 | Help & about | [/docs/domains/help_about/README.md](/docs/domains/help_about/README.md) | FAQ and about screens |
 | Customer support | [/docs/domains/customer_support/README.md](/docs/domains/customer_support/README.md) | Contact hub, tickets, diagnostics programme (planned) |

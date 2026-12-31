@@ -165,22 +165,21 @@ One health entry as a care series: open occurrences, agenda row, occurrence scre
 | BDD | `notifications.feature` |
 | E2E | `notifications.spec.ts` |
 
-### Shelter (incl. foster, custody, adoption) — **FROZEN** (not MVP)
+### Shelter / Fostering — **removed product (2026-11)** · archival docs only
 
-> **Status (2026-09):** Frozen with Fostering. Not maintained; not in CI. See [/docs/engineering/frozen-domains/](/docs/engineering/frozen-domains/).
+> **Status:** Shelter and Fostering **product UI and active HTTP mounts were deleted** in programme `frozen-domains-removal-3f9c` (November 2026). The MVP ships **Pet Care only**. Authoritative removal record: [/docs/engineering/frozen-domains/README.md](/docs/engineering/frozen-domains/README.md). **Residual** schema, GDPR export paths, `rejectFrozen*` guards on active pet routes, legacy redirects (`/o/*`, `/organizations*`, `/archived-pets`, `/pending-actions`), and retained server modules for data/migrations **do not** restore an active Shelter/Fostering product. Frozen BDD/E2E specs and Jest lanes excluded from active CI are **historical** only.
 
 | | Path |
 |---|------|
-| **Docs (org identity)** | [/docs/domains/shelter/README.md](/docs/domains/shelter/README.md) |
-| **Docs (foster workflows)** | [/docs/domains/fostering/README.md](/docs/domains/fostering/README.md) · [session detail view](/docs/domains/fostering/features/session-detail-view.md) |
-| Flutter | `flutter_app/lib/features/organization/` |
-| Node routes | `server/routes/organizations/`, `fosterPlacements.js`, `custodyTransfers.js` |
-| Jest | `server/test/organizations/`, `fosterPlacements.test.js`, `custodyTransfers.test.js`, `orgConnections.test.js` |
-| Architecture | `docs/domains/shelter/features/org-custody-model.md`, `docs/domains/fostering/features/g0-contract-pack.md`, `docs/domains/shelter/changes/phase-3-organisation-presentation.md` (historical), **`docs/domains/shelter/changes/organisation-v2-delivery-plan.md`** (v2 profile composer), **`docs/domains/shelter/changes/organisation-ux-v3-delivery-plan.md`** (v3 UX — visibility, chrome, nav rows, privacy — **active**), **`docs/domains/shelter/features/org-member-privacy.md`** (v3 Account per-org privacy), **`docs/architecture/pet-activity-model.md`** |
-| BDD | `organisation_profile.feature`, `organisation_discovery.feature`, `admin_contacts.feature`, `fostering_sessions.feature`, `fostering_session_detail.feature` (planned), `redacted_org_pet.feature`, `organisation_management.feature`, … |
-| E2E | `organisation.profile.spec.ts`, `organisation.discovery.spec.ts`, `organisation.redacted-pet.spec.ts`, `organisation.pet-filters.spec.ts`, `organisation.management.spec.ts`, `organisation.pet.management.spec.ts`, `adoption.spec.ts` |
+| **Docs (org identity)** | [/docs/domains/shelter/README.md](/docs/domains/shelter/README.md) — archival |
+| **Docs (foster workflows)** | [/docs/domains/fostering/README.md](/docs/domains/fostering/README.md) · [session detail view](/docs/domains/fostering/features/session-detail-view.md) — archival |
+| Flutter (removed) | ~~`flutter_app/lib/features/organization/`~~, ~~`fostering_session/`~~ — deleted; recovery tag `pre-frozen-domains-removal-2026-11` |
+| Server (removed mounts) | Frozen HTTP mounts and gate removed; retained modules listed in frozen-domains record (e.g. custody/export) |
+| Node (retained data modules) | e.g. `adoptionJourneys`, `fosterPlacements`, `custodyTransfers` — migrations/export only, not live product UI |
+| Architecture (historical) | `docs/domains/shelter/features/org-custody-model.md`, fostering contract pack, phase delivery plans under `docs/domains/shelter/changes/` and `fostering/changes/` |
+| BDD / E2E (frozen, not active CI) | `organisation_*.feature`, `fostering_*.feature`, `organisation.*.spec.ts`, `adoption.spec.ts` — excluded from active Playwright shards |
 
-**Validation:** `.agents/memory/body-supplied-org-id-validation.md`
+**Validation (retained guard):** `.agents/memory/body-supplied-org-id-validation.md`
 
 ### Subscription
 
