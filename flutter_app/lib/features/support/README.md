@@ -41,8 +41,8 @@ Creates support tickets and attachments via `/api/support` (and `/backend/api/â€
 
 ## Permissions
 
-Authenticated users for intake; staff routes per API role checks.
+Signed-out visitors may submit intake with a valid email; signed-in users use account email for receipts. Screenshots require sign-in. Staff queue routes enforce `is_support_staff` on the server.
 
 ## Tests
 
-`flutter_app/test/features/help/` (API client coverage incl. `support_tickets_api_test.dart`); feature UI tests under `flutter_app/test/features/support/` as added.
+`flutter_app/test/features/help/` (incl. `support_tickets_api_test.dart` and related support API coverage).
