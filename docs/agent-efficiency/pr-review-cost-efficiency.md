@@ -3,7 +3,7 @@ title: Pr Review Cost Efficiency
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-27
+last_updated: 2026-12-31
 tags: [agent-efficiency, policy, actions-cost]
 ---
 # PR review & cost efficiency
@@ -81,6 +81,7 @@ buy a second licence.
 |------|-----------|
 | Trigger | `pull-request-relay.yml` on `pull_request` (`opened` / `ready_for_review` / `reopened` / `synchronize`, and `edited` when the base branch changed → `main`, same-repo, non-draft, author `pawpet-bot` or `pawpet-claude`) re-dispatches `workflow_dispatch` on `main` (`pr-review-request.yml`); the handler re-fetches the PR via API. The review-request relay is **exempt** from the moved-head skip (recovery beats superseded `opened` events, #3032). `babysit_pr_reviews.js gate` / `wait` may dispatch the same workflow once when the primary lifecycle is missing on an eligible PR. PR workflow YAML is never checked out on the relay path. |
 | 1. Request Copilot | With `OWNER_COPILOT_REQUEST_TOKEN` (owner fine-grained PAT, Pull requests: read and write). A Copilot request the ruleset already made (as the unlicensed author) is withdrawn and replaced, so Copilot reviews on the owner's licence. No owner token, or a refused request → `unavailable` with a configuration reason, which blocks merge (exit `7`) and is retried on the next run. |
+| Withdraw other requests | On every run and poll, a pending request for anyone but Copilot is withdrawn when an agent account (`pawpet-bot`, `pawpet-claude`) made it, because it reads as a required approval (AEC-D-020). A request made by a person is kept. Best effort: a failure is logged and never blocks merge. A request added after the runner has finished stays until the next push. PRs into integration branches are not covered. |
 | 2. Wait | Up to 8 min for `copilot_work_started` (issue events) or a Copilot review. The last check runs after the deadline: a PR closed or a Copilot start in the final interval stops the run. |
 | 3. Not started | Withdraw the Copilot request and record `unavailable` (`primary_providers_unavailable`). No other reviewer is launched. |
 | State | One `github-actions[bot]` comment with a `<!-- pr-review-request: … -->` marker (`requested` → `copilot` / `unavailable`). Per PR, not per head SHA: no cancel-and-re-request while `requested`. Configuration failures (`missing_owner_copilot_token`, `copilot_request_failed`) block merge (babysit exit `7`); `primary_providers_unavailable` uses the exception path (exit `3`). Markers from other authors are ignored. Old `cursor-launch-intent` / `cursor-launched` markers: a Cursor review that already finished still counts, otherwise Copilot is requested again. |
@@ -268,6 +269,7 @@ Copilot credits and Actions minutes are separate meters. Levers: batch pushes, i
 | AEC-D-016 | The post-launch GET guard is Composer-fast billing specific. A launch that explicitly requests a non-Composer model (`cursor-b` `grok-4.7-medium`) skips the GET poll and logs `cursor_launch_model_verify_skipped`: the Cursor GET responses expose no model fields, so the check could never succeed and every `cursor-b` acceptance launch failed (`#3021` 2026-12-15, `#2887` 2026-12-10, none successful since 2026-11-29). The explicit `*-fast` id ban and the POST-response fast refusal still apply to every model; Composer launches keep the full poll and pin fallback (AEC-D-008..012) | Live |
 | AEC-D-018 | Copilot and Codex are the only reviewers any PR needs (owner request, 2026-12-26). Removed: owner approval for sensitive paths (CI-GATE-D-023), `CODEOWNERS`, the Cursor fallback for Copilot, and the Claude fallback for Codex (SECONDARY-CODE-REVIEW-D-026). Supersedes the owner-ack part of AEC-D-013 | Live |
 | AEC-D-019 | A green Pre-UAT run promotes the commit it tested even when `main` moved on during the run, provided the commit is on `main` and no `uat-*` tag sits on a later one (owner request, 2026-12-26). Replaces the "latest `main` HEAD only" throttle. Rule and guards: [uat-deploy-tiers.md](../e2e/uat-deploy-tiers.md) §Pipeline overview | Live |
+| AEC-D-020 | The PR review runner withdraws reviewer requests that agent accounts make for anyone but Copilot (owner request, 2026-12-31). Cursor sessions requested the owner seconds after opening a PR, and [#3379](https://github.com/AgathaTrack/AgathaTrack/pull/3379) then sat ready for about 26 hours although AEC-D-018 needs no approval. The requests come from the Cursor session, not from this repository, so the runner removes them after the fact | Live |
 
 ---
 

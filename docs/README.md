@@ -3,7 +3,7 @@ title: Agatha Track Documentation
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-26
+last_updated: 2026-12-30
 tags: [overview,table-of-contents,documentation]
 ---
 
@@ -178,6 +178,7 @@ Navigation shell reversal and phased delivery (formerly `docs/experience-program
 | [/docs/ops/care-tick.md](/docs/ops/care-tick.md) | Host cron runbook for care tick | Active |
 | [/docs/ops/cleanup-jobs.md](/docs/ops/cleanup-jobs.md) | Cleanup jobs operations | Active |
 | [/docs/ops/date-column-inventory.md](/docs/ops/date-column-inventory.md) | `DATE` column inventory (TZ-4) | Active |
+| [/docs/ops/first-production-db-runbook.md](/docs/ops/first-production-db-runbook.md) | First empty production database provision (D-DB-1) | Draft |
 | [/docs/ops/observability.md](/docs/ops/observability.md) | Observability and audit logging | Active |
 | [/docs/ops/prod-backup-restore-plan.md](/docs/ops/prod-backup-restore-plan.md) | Backup, restore, and deploy safeguards rollout | Draft |
 | [/docs/ops/public-access.md](/docs/ops/public-access.md) | Public-facing feature access rules | Active |

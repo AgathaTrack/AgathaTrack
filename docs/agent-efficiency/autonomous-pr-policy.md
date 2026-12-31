@@ -245,7 +245,7 @@ Only after self-review passes: commit, push, create/update PR. Then continue wit
 
 Applies to `/babysit`, `/babysit-plus` and `/babysit-uat`. Execute-plan v2 plan PRs: §Execute-plan (v2) review threads.
 
-**Only Copilot and Codex are needed on any PR.** No PR waits for a human, code-owner, Cursor or Claude review, sensitive paths included (AEC-D-018). Agents never request other reviewers; remove such a request if a tool adds one. A review someone else posts anyway is triaged like any other thread.
+**Only Copilot and Codex are needed on any PR.** No PR waits for a human, code-owner, Cursor or Claude review, sensitive paths included (AEC-D-018). Agents never request other reviewers; remove such a request if a tool adds one (on agent PRs to `main` the review runner withdraws it, AEC-D-020). A review someone else posts anyway is triaged like any other thread.
 
 **Primary reviewer:** GitHub **Copilot** PR review (`copilot-pull-request-reviewer`) when enabled — **must be triaged when it posts review threads**. The `main` ruleset requests Copilot once when the PR opens (drafts included, not on later pushes); it posts 2–7 minutes later. Both the `main` and integration rulesets require every review thread to be **resolved** before merge.
 
