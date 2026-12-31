@@ -103,7 +103,8 @@ function copilotRequested(pull) {
  */
 function agentRequestedReviewers({ pull, events = [] }, botAuthors = DEFAULT_BOT_AUTHORS) {
   const requesterOf = new Map();
-  for (const event of events) {
+  const at = (event) => Date.parse(event?.created_at || '') || 0;
+  for (const event of [...events].sort((a, b) => at(a) - at(b))) {
     if (event?.event !== 'review_requested' || !event.requested_reviewer?.login) continue;
     requesterOf.set(event.requested_reviewer.login, event.review_requester?.login || loginOf(event));
   }

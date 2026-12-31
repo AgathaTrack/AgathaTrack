@@ -168,6 +168,13 @@ test('selects only reviewers whose latest request came from an agent account', (
   const pull = pullWith('KanopeeKa', 'pawpet-claude', 'Copilot', 'no-event');
   assert.deepEqual(agentRequestedReviewers({ pull, events }), ['KanopeeKa']);
   assert.deepEqual(agentRequestedReviewers({ pull: pullWith(), events }), []);
+
+  // Latest by timestamp, whatever order the API returns.
+  const newestFirst = [
+    { ...requested('KanopeeKa', 'pawpet-claude'), created_at: '2026-12-31T12:00:00Z' },
+    { ...requested('pawpet-bot', 'pawpet-claude'), created_at: '2026-12-31T11:00:00Z' },
+  ];
+  assert.deepEqual(agentRequestedReviewers({ pull, events: newestFirst }), []);
 });
 
 test('withdraws agent-made requests with the Actions token and still requests Copilot', async () => {
