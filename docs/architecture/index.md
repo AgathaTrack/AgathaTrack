@@ -116,7 +116,7 @@ One health entry as a care series: open occurrences, agenda row, occurrence scre
 |---|------|
 | **Docs** | [/docs/domains/weight_tracking/README.md](/docs/domains/weight_tracking/README.md) · [weight-monitoring-model.md](/docs/domains/weight_tracking/features/weight-monitoring-model.md) |
 | Flutter | `flutter_app/lib/features/weight_tracking/` |
-| Node routes | `server/routes/weightEntries.js` |
+| Node routes | `server/routes/weightEntries/index.js` |
 | Jest | `weightEntries.test.js` |
 | BDD | `weight_tracking.feature` |
 | E2E | `weight.tracking.spec.ts` |
@@ -152,7 +152,7 @@ One health entry as a care series: open occurrences, agenda row, occurrence scre
 | Flutter | `flutter_app/lib/features/people/` |
 | Node | `server/routes/people/`, `server/lib/people/`, `server/routes/pets/peopleRelationshipsRouter.js`, `server/lib/households/` |
 | Jest | `server/test/people/**`, `server/test/households/**` |
-| BDD / E2E | `people.feature` · `people-hub.spec.ts`, `veterinarian.spec.ts` |
+| BDD / E2E | `people.feature` · `people-core.spec.ts`, `people-integration.spec.ts`, `veterinarian.spec.ts` |
 
 ### Notifications
 
@@ -165,22 +165,21 @@ One health entry as a care series: open occurrences, agenda row, occurrence scre
 | BDD | `notifications.feature` |
 | E2E | `notifications.spec.ts` |
 
-### Shelter (incl. foster, custody, adoption) — **FROZEN** (not MVP)
+### Shelter / Fostering — **removed product (2026-11)** · archival docs only
 
-> **Status (2026-09):** Frozen with Fostering. Not maintained; not in CI. See [/docs/engineering/frozen-domains/](/docs/engineering/frozen-domains/).
+> **Status:** Shelter and Fostering **product UI and active HTTP mounts were deleted** in programme `frozen-domains-removal-3f9c` (November 2026). The MVP ships **Pet Care only**. Authoritative removal record: [/docs/engineering/frozen-domains/README.md](/docs/engineering/frozen-domains/README.md). **Residual** schema, GDPR export paths, `rejectFrozen*` guards on active pet routes, legacy redirects (`/o/*`, `/organizations*`, `/archived-pets`, `/pending-actions`), and retained server modules for data/migrations **do not** restore an active Shelter/Fostering product. Frozen BDD/E2E specs and Jest lanes excluded from active CI are **historical** only.
 
 | | Path |
 |---|------|
-| **Docs (org identity)** | [/docs/domains/shelter/README.md](/docs/domains/shelter/README.md) |
-| **Docs (foster workflows)** | [/docs/domains/fostering/README.md](/docs/domains/fostering/README.md) · [session detail view](/docs/domains/fostering/features/session-detail-view.md) |
-| Flutter | `flutter_app/lib/features/organization/` |
-| Node routes | `server/routes/organizations/`, `fosterPlacements.js`, `custodyTransfers.js` |
-| Jest | `server/test/organizations/`, `fosterPlacements.test.js`, `custodyTransfers.test.js`, `orgConnections.test.js` |
-| Architecture | `docs/domains/shelter/features/org-custody-model.md`, `docs/domains/fostering/features/g0-contract-pack.md`, `docs/domains/shelter/changes/phase-3-organisation-presentation.md` (historical), **`docs/domains/shelter/changes/organisation-v2-delivery-plan.md`** (v2 profile composer), **`docs/domains/shelter/changes/organisation-ux-v3-delivery-plan.md`** (v3 UX — visibility, chrome, nav rows, privacy — **active**), **`docs/domains/shelter/features/org-member-privacy.md`** (v3 Account per-org privacy), **`docs/architecture/pet-activity-model.md`** |
-| BDD | `organisation_profile.feature`, `organisation_discovery.feature`, `admin_contacts.feature`, `fostering_sessions.feature`, `fostering_session_detail.feature` (planned), `redacted_org_pet.feature`, `organisation_management.feature`, … |
-| E2E | `organisation.profile.spec.ts`, `organisation.discovery.spec.ts`, `organisation.redacted-pet.spec.ts`, `organisation.pet-filters.spec.ts`, `organisation.management.spec.ts`, `organisation.pet.management.spec.ts`, `adoption.spec.ts` |
+| **Docs (org identity)** | [/docs/domains/shelter/README.md](/docs/domains/shelter/README.md) — archival |
+| **Docs (foster workflows)** | [/docs/domains/fostering/README.md](/docs/domains/fostering/README.md) · [session detail view](/docs/domains/fostering/features/session-detail-view.md) — archival |
+| Flutter (removed) | ~~`flutter_app/lib/features/organization/`~~, ~~`fostering_session/`~~ — deleted; recovery tag `pre-frozen-domains-removal-2026-11` |
+| Server (removed mounts) | Frozen HTTP mounts and gate removed; retained modules listed in frozen-domains record (e.g. custody/export) |
+| Node (retained data modules) | e.g. `adoptionJourneys`, `fosterPlacements`, `custodyTransfers` — migrations/export only, not live product UI |
+| Architecture (historical) | `docs/domains/shelter/features/org-custody-model.md`, fostering contract pack, phase delivery plans under `docs/domains/shelter/changes/` and `fostering/changes/` |
+| BDD / E2E (deleted) | Former `organisation_*.feature`, `fostering_*.feature`, Playwright org/adoption specs — **removed** with programme `frozen-domains-removal-3f9c`; recovery tag `pre-frozen-domains-removal-2026-11`, not active CI shards |
 
-**Validation:** `.agents/memory/body-supplied-org-id-validation.md`
+**Validation (retained guard):** `.agents/memory/body-supplied-org-id-validation.md`
 
 ### Subscription
 
@@ -199,17 +198,21 @@ One health entry as a care series: open occurrences, agenda row, occurrence scre
 | Flutter | `flutter_app/lib/features/help/`, `about/` |
 | BDD | `help_faq.feature` |
 
-### Customer support
+### Customer support (Phase 1 shipped)
 
 | | Path |
 |---|------|
-| **Docs** | [/docs/domains/customer_support/README.md](/docs/domains/customer_support/README.md) |
-| Roadmap | [/docs/domains/customer_support/changes/support-roadmap.md](/docs/domains/customer_support/changes/support-roadmap.md) |
-| Flutter | `flutter_app/lib/features/support/` (contact hub, intake form, staff queue) |
-| Routes | `/contact`, `/contact/support`, `/staff/support` (deep URL only) |
-| Node | `server/routes/support/`, `server/lib/support/` |
+| **Docs** | [/docs/domains/customer_support/README.md](/docs/domains/customer_support/README.md) · [support-ticketing.md](/docs/domains/customer_support/features/support-ticketing.md) |
+| Roadmap (later phases) | [/docs/domains/customer_support/changes/support-roadmap.md](/docs/domains/customer_support/changes/support-roadmap.md) |
+| Flutter | `flutter_app/lib/features/support/` — hub (`hub/`), intake (`form/`), staff queue (`staff/`) |
+| GoRouter | `app_router.dart`: `/contact`, `/contact/support`, `/staff/support` (+ `/:ticketId` staff detail); **no drawer entry** for staff |
+| Node mounts | `server/bin/server.js`: `/api/support`, `/api/support/attachments`, `/api/support/staff` (and `/backend/api/…` mirrors) |
+| Routes / services | `server/routes/support/`, `server/lib/support/` (submit, outbox, staff, screenshots) |
+| Schema | `db/migrations/106_support_intake_tables.sql` (`support_tickets`, `support_attachments`, `support_outbox`) |
+| Ops runbook (worker config) | [/docs/ops/support-intake-runbook.md](/docs/ops/support-intake-runbook.md) — distinct from UAT deploy proof |
 | Jest | `server/test/support/`, `server/test/db/support/` |
-| BDD / E2E | None yet |
+| Flutter tests | `flutter_app/test/features/help/` (incl. `support_tickets_api_test.dart`) |
+| BDD / Playwright E2E | None yet (ticket history / automation = roadmap phases 2–5) |
 
 ### Cross-cutting Flutter core
 
@@ -256,6 +259,7 @@ Each active feature documents its entrypoint and public surface in `flutter_app/
 | about | `about/about.dart` | [README](../../flutter_app/lib/features/about/README.md) |
 | auth | `auth/auth.dart` | [README](../../flutter_app/lib/features/auth/README.md) |
 | care_intelligence | `care_intelligence/care_intelligence.dart` | [README](../../flutter_app/lib/features/care_intelligence/README.md) |
+| care_item | `care_item/care_item.dart` | [README](../../flutter_app/lib/features/care_item/README.md) |
 | care_taxonomy | `care_taxonomy/care_taxonomy.dart` | [README](../../flutter_app/lib/features/care_taxonomy/README.md) |
 | experience | `experience/experience.dart` | [README](../../flutter_app/lib/features/experience/README.md) |
 | health_tracking | `health_tracking/health_tracking.dart` | [README](../../flutter_app/lib/features/health_tracking/README.md) |
@@ -267,6 +271,7 @@ Each active feature documents its entrypoint and public surface in `flutter_app/
 | pet_tags | `pet_tags/pet_tags.dart` | [README](../../flutter_app/lib/features/pet_tags/README.md) |
 | sharing | `sharing/sharing.dart` | [README](../../flutter_app/lib/features/sharing/README.md) |
 | subscription | `subscription/subscription.dart` | [README](../../flutter_app/lib/features/subscription/README.md) |
+| support | `support/support.dart` | [README](../../flutter_app/lib/features/support/README.md) |
 | vet | `vet/vet.dart` | [README](../../flutter_app/lib/features/vet/README.md) |
 | weight_tracking | `weight_tracking/weight_tracking.dart` | [README](../../flutter_app/lib/features/weight_tracking/README.md) |
 

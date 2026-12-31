@@ -11,7 +11,7 @@ tags: [domain,shelter,frozen]
 
 > **Removed (2026-11):** Shelter product code was deleted from the app. Domain docs here are archival. Recovery tag and scope: [frozen-domains removal record](/docs/engineering/frozen-domains/README.md).
 
-Shelter identity, discovery, people & permissions, member privacy, branding — custody data model (not transfer workflows). Product-facing term **Shelter** replaces legacy "Organisation" in docs; code paths remain `organization` until a dedicated migration.
+Shelter identity, discovery, people & permissions, member privacy, branding — custody data model (not transfer workflows). Product-facing term **Shelter** replaces legacy "Organisation" in archival docs; active product code under `organization/` was **removed in 2026-11** (schema, export, and compatibility guards remain — see frozen-domains record).
 
 Part of the AgathaTrack domain-first documentation tree. Cross-cutting architecture: [/docs/architecture/index.md](/docs/architecture/index.md).
 
@@ -25,12 +25,12 @@ Part of the AgathaTrack domain-first documentation tree. Cross-cutting architect
 | Plans index | [changes/plans.md](changes/plans.md) |
 | Deferred work | [changes/deferred.md](changes/deferred.md) |
 
-## Code map
+## Code map (historical — product removed 2026-11)
 
 | Layer | Path |
 |-------|------|
-| Flutter | `flutter_app/lib/features/organization/` |
-| Node routes | `server/routes/organizations/` |
-| Jest | `server/test/organizations/, orgConnections.test.js` |
-| BDD | `organisation_*.feature` (filenames unchanged) |
-| Playwright E2E | `organisation.*.spec.ts` |
+| Flutter (removed) | ~~`flutter_app/lib/features/organization/`~~ |
+| Node routes (frozen mounts removed) | archival specs reference `server/routes/organizations/` |
+| Jest (frozen lane) | `server/test/organizations/`, `orgConnections.test.js` — not active CI |
+| BDD (frozen) | `organisation_*.feature` |
+| Playwright E2E (frozen) | `organisation.*.spec.ts` — excluded from active shards |
