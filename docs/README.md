@@ -66,7 +66,7 @@ Product behaviour → `docs/domains/<domain>/`. Platform, CI, agents, and debt �
 | **Pipelines** | [/docs/pipelines/README.md](/docs/pipelines/README.md) | CI/CD gates, promotion, canary, deploy runbooks |
 | **Agent efficiency** | [/docs/agent-efficiency/README.md](/docs/agent-efficiency/README.md) | Automation engines, issue lifecycle, policies; [plans index](/docs/agent-efficiency/plans/README.md) |
 | **Debt** | [/docs/debt/README.md](/docs/debt/README.md) | Open debt register (`debt.md`) + refactor changelog |
-| **Operations** | [/docs/ops/public-access.md](/docs/ops/public-access.md) | Observability, public access, [backup & restore plan](/docs/ops/prod-backup-restore-plan.md) |
+| **Operations** | [/docs/ops/public-access.md](/docs/ops/public-access.md) | Runbooks under [`docs/ops/`](/docs/ops/) (see §Operations below) |
 | **E2E / UAT** | [/docs/e2e/uat-deploy-tiers.md](/docs/e2e/uat-deploy-tiers.md) | Live E2E ops, promotion manuals |
 | **Design** | [/docs/design/system.md](/docs/design/system.md) | Operations Desk visual spec (canonical) |
 | **Database** | [/docs/db/README.md](/docs/db/README.md) | Schema and migration index |
@@ -174,7 +174,14 @@ Navigation shell reversal and phased delivery (formerly `docs/experience-program
 
 | Document | Purpose | Status |
 |----------|---------|--------|
+| [/docs/ops/account-erasure.md](/docs/ops/account-erasure.md) | Account erasure operations runbook | Active |
+| [/docs/ops/care-tick.md](/docs/ops/care-tick.md) | Host cron runbook for care tick | Active |
+| [/docs/ops/cleanup-jobs.md](/docs/ops/cleanup-jobs.md) | Cleanup jobs operations | Active |
+| [/docs/ops/date-column-inventory.md](/docs/ops/date-column-inventory.md) | `DATE` column inventory (TZ-4) | Active |
+| [/docs/ops/observability.md](/docs/ops/observability.md) | Observability and audit logging | Active |
+| [/docs/ops/prod-backup-restore-plan.md](/docs/ops/prod-backup-restore-plan.md) | Backup, restore, and deploy safeguards rollout | Draft |
 | [/docs/ops/public-access.md](/docs/ops/public-access.md) | Public-facing feature access rules | Active |
+| [/docs/ops/support-intake-runbook.md](/docs/ops/support-intake-runbook.md) | Support intake worker operations | Active |
 
 ---
 
