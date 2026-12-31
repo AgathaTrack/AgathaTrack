@@ -3,7 +3,7 @@ title: Subscription feature
 owner: Platform team
 status: active
 component_id: flutter.feature.subscription
-last_updated: 2026-10-06
+last_updated: 2026-12-31
 last_reviewed: 2026-10-06
 ---
 
@@ -32,7 +32,8 @@ Subscription status and paywall presentation (RevenueCat). **Non-goals:** paymen
 
 ## Side effects & freshness
 
-RevenueCat SDK state; refresh on resume.
+RevenueCat SDK state; refresh on resume. The SDK is never configured or called unless the build sets
+`REVENUECAT_PUBLIC_API_KEY` (disabled by default).
 
 ## Permissions
 

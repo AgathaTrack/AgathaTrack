@@ -3,13 +3,13 @@ title: Subscription domain
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-10-08
+last_updated: 2026-12-31
 tags: [domain,subscription]
 ---
 
 # Subscription
 
-Premium tiers and billing integration (RevenueCat today; EU billing under review).
+Premium tiers and billing integration (RevenueCat integrated but disabled until provisioned; EU billing under review).
 
 Part of the AgathaTrack domain-first documentation tree. Cross-cutting architecture: [/docs/architecture/index.md](/docs/architecture/index.md).
 

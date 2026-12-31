@@ -3,7 +3,7 @@ title: Subscription specs
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-11-11
+last_updated: 2026-12-31
 tags: [domain,subscription,specs]
 domain: subscription
 feature_id: subscription
@@ -11,7 +11,7 @@ feature_id: subscription
 
 # Subscription
 
-Premium tier purchase and entitlement flows (RevenueCat today). Billing provider under product review — see [deferred.md](../changes/deferred.md).
+Premium tier purchase and entitlement flows. RevenueCat is integrated but **disabled until provisioned** (SUB-7). Billing provider under product review — see [deferred.md](../changes/deferred.md).
 
 ## Requirements
 
@@ -23,6 +23,7 @@ Premium tier purchase and entitlement flows (RevenueCat today). Billing provider
 | **SUB-4** | Purchase outcomes: success (entitlement active), cancelled (no message), failed (localized), pending (purchase completed but entitlement not yet active). | delivered |
 | **SUB-5** | Restore outcomes: restored (entitlement found), nothing to restore, failed; failed restore must not downgrade stored tier. | delivered |
 | **SUB-6** | Offer cadence from store ISO period (week/month/year/multi-period), lifetime one-time copy, platform-appropriate cancel guidance (web account vs app store), intro period never invented when store period is unknown. | delivered |
+| **SUB-7** | RevenueCat is disabled unless the build sets `REVENUECAT_PUBLIC_API_KEY`. While disabled, the app never configures or calls the SDK, every account is on the free tier, and the subscription screen shows the plans-unavailable message. Covered by `flutter_app/test/features/subscription/data/services/revenuecat_service_test.dart`. | delivered |
 
 ## User journeys
 
@@ -39,6 +40,8 @@ Entity: `flutter_app/lib/features/subscription/domain/entities/subscription_stat
 
 ## RevenueCat integration
 
+- Status: **disabled** — not provisioned as of 2026-12-31. No default key in source; enabling requires `--dart-define=REVENUECAT_PUBLIC_API_KEY=<key>`.
+- Before enabling: signed data processing agreement, approved privacy notices, and the server `REVENUECAT_SECRET_API_KEY` for erasure ([account erasure](/docs/ops/account-erasure.md)).
 - Service: `data/services/revenuecat_service.dart`
 - Paywall UI: `presentation/screens/paywall_screen.dart`
 - Entry: Account / My Details → Subscription (FAQ copy in `help_faq.feature`)

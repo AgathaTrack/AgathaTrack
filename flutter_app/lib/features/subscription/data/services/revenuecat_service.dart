@@ -5,14 +5,15 @@ import '../../domain/entities/subscription_operation_outcomes.dart';
 import '../../domain/entities/subscription_status.dart';
 
 class RevenueCatConfig {
-  // Provide at build time with:
+  // RevenueCat is disabled unless a key is provided at build time:
   //   flutter build web --dart-define=REVENUECAT_PUBLIC_API_KEY=<key>
-  // Falls back to the existing public test key so local/dev builds keep working
-  // without extra flags. Do not commit a real production key in source.
+  // Never add a default key: an unset key must mean no SDK calls and no data
+  // sent to RevenueCat (SUB-7).
   static const String publicApiKey = String.fromEnvironment(
     'REVENUECAT_PUBLIC_API_KEY',
-    defaultValue: 'test_mChvbdszQBlZxZxjoINftJrAbTx',
   );
+
+  static bool get isEnabled => publicApiKey.isNotEmpty;
 
   // NOTE: this must match the entitlement identifier configured in the
   // RevenueCat dashboard exactly — including the historical "Agatah" spelling.
@@ -33,7 +34,7 @@ class RevenueCatService {
   bool get isInitialized => _initialized;
 
   Future<void> initialize() async {
-    if (_initialized) return;
+    if (_initialized || !RevenueCatConfig.isEnabled) return;
 
     try {
       final configuration = PurchasesConfiguration(
