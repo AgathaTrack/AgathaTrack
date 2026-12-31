@@ -21,7 +21,7 @@ Before bootstrap or migration, classify the target database. **`e2e/scripts/boot
 | State | How to recognise | Operator action |
 |-------|------------------|-----------------|
 | **Verified empty** | No application tables in `public` (e.g. `information_schema.tables` where `table_schema = 'public'` returns no app objects), and no partial `_migrations` ledger | Non-production only: `APP_ENV=development e2e/scripts/bootstrap-db.sh` after [connection targeting](#connection-targeting-pg-variables-vs-database_url) is aligned |
-| **Existing valid application DB** | `public.users` exists, no extra orphan objects suggesting a partial bootstrap, and `node scripts/migrate.js status` reports no unexpected pending state — **status is ledger-only** (it does not prove full schema parity; use `information_schema` when unsure) | `cd server && node scripts/migrate.js up` or `status` |
+| **Existing valid application DB** | `public.users` exists, no extra orphan objects suggesting a partial bootstrap, and `node scripts/migrate.js status` reports no unexpected pending state — **status is ledger-only** (it does not prove full schema parity; a complete `_migrations` ledger also does **not** prove a complete schema — use schema check **E** in [first-production DB runbook](docs/ops/first-production-db-runbook.md) when parity matters) | `cd server && node scripts/migrate.js up` or `status` |
 | **Partially provisioned / inconsistent** | e.g. other `public` tables exist but `users` is missing; `_migrations` rows without matching schema; ledger/schema mismatch | **Stop and escalate** — do not run bootstrap or `migrate.js up` until an operator resolves state |
 | **Unknown** | You have not run the checks above | **Stop and escalate** |
 
@@ -107,7 +107,7 @@ Until approved, operators must **not**:
 
 **Routine production deploys** on an **existing** application database: production SSH backend deploy runs `node scripts/migrate.js up` only (`scripts/ci/prod-ssh-backend-deploy.sh`, assembled via `scripts/ci/prepare-prod-ssh-remote.sh`). CI audits this path with `scripts/ci/assert-prod-deploy-db-commands.sh`.
 
-Approved first-production steps (roles, empty-target proof, backup/recovery, schema + ledger validation) are **out of scope** here until **D-DB-1** is satisfied.
+A **draft** rehearsed procedure lives in [docs/ops/first-production-db-runbook.md](docs/ops/first-production-db-runbook.md) ([#3348](https://github.com/AgathaTrack/AgathaTrack/issues/3348)). It is **not approved for execution** on production; P1 and the prohibitions above remain in force until the owner approves each run.
 
 ## Application runtime vs migration role
 
