@@ -3,7 +3,7 @@ title: Support ticketing and contact hub
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-30
+last_updated: 2026-12-31
 tags: [domain, customer_support, support-ticketing]
 domain: customer_support
 feature_id: support-ticketing
@@ -74,7 +74,7 @@ Roadmap: [support-roadmap.md §4](../changes/support-roadmap.md#4-phase-1--conta
 | Given a user exports their data, when they have tickets, then the export includes signed-out tickets with the same normalised email. | SUPPORT-TICKETING-R-019 | test: server/test/gdprUserExport.test.js |
 | Given a user who is not staff, when they call the staff API, then the response is 403; `/staff/support` has no menu entry. | SUPPORT-TICKETING-R-014 | test: server/test/support/staffTickets.test.js |
 | Given a ticket with an outbox row in `disabled` status, when staff load the ticket list, then `outbox_alerts` includes that row alongside blocked and failed rows. | SUPPORT-TICKETING-R-014 | test: server/test/support/staffTickets.test.js |
-| Given a ticket with a highlighted outbox row on the staff queue, when staff hover the warning icon, then the tooltip mentions blocked, failed, and disabled rows (EN/FR). | SUPPORT-TICKETING-R-014 | none — #2271 |
+| Given a ticket with a highlighted outbox row on the staff queue, when staff hover the warning icon, then the tooltip mentions blocked, failed, and disabled rows (EN/FR). | SUPPORT-TICKETING-R-014 | none — #3351 |
 | Given French locale, when a ticket is submitted, then form, errors, confirmation, and receipt (including subject) are in French. | SUPPORT-TICKETING-R-016, SUPPORT-TICKETING-R-020 | none — #2271 |
 | Given a bug report, when the outbox creates the issue, then the issue type is Support Bug, Support Category is empty, Source is form, Website or App is Website, and no classification label is applied. | SUPPORT-TICKETING-R-023 | test: server/test/support/outbox.test.js |
 | Given a suggestion, account, or billing request, when the outbox creates the issue, then the issue type is Support Question and Support Category is Suggestion, Account, or Billing. | SUPPORT-TICKETING-R-023 | test: server/test/support/outbox.test.js |
@@ -83,6 +83,7 @@ Roadmap: [support-roadmap.md §4](../changes/support-roadmap.md#4-phase-1--conta
 | Given a ticket was purged and GitHub refuses the redaction (for example 401, 403 or 404) or `SUPPORT_GITHUB_REPO` is unset, when the worker runs, then the redact row is rescheduled within 24 hours, an error is logged, and it is not marked sent. | SUPPORT-TICKETING-R-017, SUPPORT-TICKETING-R-019 | test: server/test/support/outboxRedaction.test.js |
 | Given the repository is public or its privacy cannot be read, when the worker is about to create an issue, then nothing is sent and the row is `blocked`, even if an earlier check passed. | SUPPORT-TICKETING-R-017 | test: server/test/support/outboxPrivacy.test.js |
 | Given customer text or a context value contains a run of backticks, when the issue body is built, then the text stays inside its code block. | SUPPORT-TICKETING-R-017 | test: server/test/support/outboxIssueContent.test.js |
+| Given the support lifecycle test, when it is run with synthetic tickets in UAT and then production, then issues exist only in private AgathaTrackPrivate, carry no sender email, user id, IP address or screenshot, and are redacted and deleted within 7 days of erasure. | SUPPORT-TICKETING-R-022 | none — #3351 |
 
 ## States & data
 
@@ -113,6 +114,7 @@ In-app replies or ticket history, customer-visible statuses, status-change email
 ## Still open
 
 - The support token must be allowed to set issue type and issue fields, and to read the org issue-field catalog. A token that cannot do either fails R-023 closed (the create is not marked sent). UAT has not proved the rotated token yet.
+- Whether forwarding is enabled in UAT and production is not recorded, and no operational owner is named. See [Enablement and ownership](/docs/ops/support-intake-runbook.md#enablement-and-ownership).
 
 ## Decision log
 
@@ -138,8 +140,9 @@ In-app replies or ticket history, customer-visible statuses, status-change email
 | SUPPORT-TICKETING-D-018 | ATSupport board **Status** mirrors the org issue field **Support Stage** (Support Bug / Support Question only), not Pawpet **Stage** | Keeps engineering and support lifecycles separate on the org field catalog | Superseded by SUPPORT-TICKETING-D-019 | 2026-11-23 | TBD |
 | SUPPORT-TICKETING-D-019 | No ATSupport Status ↔ Support Stage mirror; D-018 is withdrawn and no board column is copied to an org field | Owner cancelled the mirror on #2345; workflow and scripts removed; nothing reads or writes Support Stage in automation | Live | 2026-11-25 | #2345 |
 | SUPPORT-TICKETING-D-020 | Support screenshots re-encode on the server with `sharp` (`server/lib/support/screenshots/reencode.js`) before private storage; intake gates unchanged | Closes R-008 re-encode debt (#2301); bounds decompression and strips metadata without serving raw uploads | Live | 2026-11-25 | #2301 |
-| SUPPORT-TICKETING-D-021 | PRIV-A engineering evidence (2026-12-29): private GitHub outbox behaviour, redaction vs manual delete, regulatory/bundled legal drift, and PostHog web-vs-consent findings are documented in [`data-inventory-matrix.md`](/docs/engineering/privacy/data-inventory-matrix.md) §8. **SUPPORT-TICKETING-R-022 stays Planned** until PRIV-B notice approval ([#3283](https://github.com/AgathaTrack/AgathaTrack/issues/3283)). | Engineering inventory does not constitute legal acceptance of notice wording | Live | 2026-12-29 | #3275 |
+| SUPPORT-TICKETING-D-021 | PRIV-A engineering evidence (2026-12-29): private GitHub outbox behaviour, redaction vs manual delete, regulatory/bundled legal drift, and PostHog web-vs-consent findings are documented in [`data-inventory-matrix.md`](/docs/engineering/privacy/data-inventory-matrix.md) §8. **SUPPORT-TICKETING-R-022 stays Planned** until PRIV-B notice approval ([#3283](https://github.com/AgathaTrack/AgathaTrack/issues/3283)). | Engineering inventory does not constitute legal acceptance of notice wording | Superseded by SUPPORT-TICKETING-D-023 | 2026-12-29 | #3275 |
 | SUPPORT-TICKETING-D-022 | Redaction rows have no attempt limit and no terminal state; a 410 from GitHub counts as done | The ticket is already deleted when redaction runs, so an abandoned row would leave customer text on GitHub with no other trace | Live | 2026-12-30 | TBD |
+| SUPPORT-TICKETING-D-023 | SUPPORT-TICKETING-R-022 stays Planned until the support lifecycle test in [support-intake-runbook.md](/docs/ops/support-intake-runbook.md#support-lifecycle-test) has recorded passing evidence in UAT and then in production. The published privacy notice is not sufficient. GitHub forwarding in production is held until the UAT test passes. Replaces the promotion condition in SUPPORT-TICKETING-D-021; its evidence reference stands. | PRIV-B approval (#3283) covers notice wording, not whether the integration works or is enabled | Live | 2026-12-31 | TBD |
 
 ## Related
 
