@@ -93,7 +93,7 @@ Automated tests in `server/test/db/connectionTarget.integration.test.js` and `se
 
 **Idempotence:** run `APP_ENV=development e2e/scripts/bootstrap-db.sh` twice on the same aligned disposable DB; the second run must complete via migrate-only path (no duplicate snapshot failure).
 
-**Evidence (programme #3320 P2):** local run 2026-12-29 — log without credentials at `/opt/cursor/artifacts/db-contract-a-p2-verification.log` (attach to phase PR). Host/port/user/password values were localhost dev defaults only.
+**Evidence (programme #3320 P2):** local run 2026-12-29 — redacted log (no credentials) in [PR 3332](https://github.com/AgathaTrack/AgathaTrack/pull/3332). Host/port/user/password values were localhost dev defaults only.
 
 ## First production database (escalation — D-DB-1)
 
