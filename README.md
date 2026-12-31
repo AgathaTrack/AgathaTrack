@@ -132,7 +132,7 @@ Tests span domain, data, provider/controller, and widget layers, with integratio
 
 - [`docs/architecture/api-reference.md`](docs/architecture/api-reference.md) — REST endpoint reference (authoritative section at the top)
 - [`docs/architecture/calendar-dates.md`](docs/architecture/calendar-dates.md) — calendar-date wire format (`YYYY-MM-DD`)
-- [`docs/domains/fostering/changes/org-fostering-strategy.md`](docs/domains/fostering/changes/org-fostering-strategy.md) — organisation roles, fostering increments, and permission matrix
+- [`docs/engineering/frozen-domains/README.md`](docs/engineering/frozen-domains/README.md) — Shelter/Fostering **product code removed (2026-11)**; archival domain docs retained
 - [`docs/debt/debt.md`](docs/debt/debt.md) — open debt register
 
 ## Tech Stack
@@ -231,7 +231,7 @@ lib/
 - Veterinarian contact management
 - In-app notifications with per-pet mute
 - Pet sharing across users (guardian / shared roles, share links, hidden pets)
-- Organizations (Professional / Charity) with roles, invites, transfers, archiving, and family events
+- Customer support contact hub, intake form, and staff ticket queue (see [`docs/domains/customer_support/README.md`](docs/domains/customer_support/README.md))
 - Customizable per-pet PDF reports
 - Full English / French localization with locale persistence
 - GDPR data rights: account deletion, JSON export, consent management

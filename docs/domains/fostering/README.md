@@ -9,7 +9,7 @@ tags: [domain,fostering,frozen]
 
 # Fostering
 
-> **FROZEN (2026-09):** Platform and Pet Care fostering sessions not in MVP. See [/docs/engineering/frozen-domains/](/docs/engineering/frozen-domains/).
+> **Removed (2026-11):** Fostering product code was deleted from the app. Domain docs here are archival. Recovery tag and scope: [frozen-domains removal record](/docs/engineering/frozen-domains/README.md).
 
 Foster onboarding, placements, self-management, adoption, pet return — custody transfer workflows.
 

@@ -9,9 +9,11 @@ tags: [development,environment]
 # AgathaTrack (PetProfileApp)
 
 ## Overview
-AgathaTrack is a modular Flutter web application (Node.js API + PostgreSQL) for pet management and care coordination —
-pet profiles, care and health tracking, weight, contacts, sharing, organisations (shelters, foster teams), reports,
-notifications, GDPR data rights. Guardians, shelters, foster teams and organisations are the users.
+AgathaTrack is a modular Flutter web application (Node.js API + PostgreSQL) for **Pet Care** coordination — pet profiles,
+care schedules, health and weight tracking, people/contacts, sharing, notifications, and GDPR data rights. The active
+MVP targets pet parents (guardians). Shelter and Fostering product UI was **removed in 2026-11**; see
+[`docs/engineering/frozen-domains/README.md`](docs/engineering/frozen-domains/README.md) and the domain map (not product
+detail in this file).
 
 **Where things are:** domain map `docs/architecture/index.md` · product behaviour = canonical docs under
 `docs/domains/<domain>/` · CI/CD gates `docs/pipelines/ci-cd-gates.md` · dependencies `flutter_app/pubspec.yaml`,
