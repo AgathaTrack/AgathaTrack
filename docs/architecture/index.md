@@ -177,7 +177,7 @@ One health entry as a care series: open occurrences, agenda row, occurrence scre
 | Server (removed mounts) | Frozen HTTP mounts and gate removed; retained modules listed in frozen-domains record (e.g. custody/export) |
 | Node (retained data modules) | e.g. `adoptionJourneys`, `fosterPlacements`, `custodyTransfers` — migrations/export only, not live product UI |
 | Architecture (historical) | `docs/domains/shelter/features/org-custody-model.md`, fostering contract pack, phase delivery plans under `docs/domains/shelter/changes/` and `fostering/changes/` |
-| BDD / E2E (frozen, not active CI) | `organisation_*.feature`, `fostering_*.feature`, `organisation.*.spec.ts`, `adoption.spec.ts` — excluded from active Playwright shards |
+| BDD / E2E (deleted) | Former `organisation_*.feature`, `fostering_*.feature`, Playwright org/adoption specs — **removed** with programme `frozen-domains-removal-3f9c`; recovery tag `pre-frozen-domains-removal-2026-11`, not active CI shards |
 
 **Validation (retained guard):** `.agents/memory/body-supplied-org-id-validation.md`
 
