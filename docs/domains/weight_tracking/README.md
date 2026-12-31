@@ -24,7 +24,7 @@ Part of the AgathaTrack domain-first documentation tree. Cross-cutting architect
 | Layer | Path |
 |-------|------|
 | Flutter | `flutter_app/lib/features/weight_tracking/` |
-| Node routes | `server/routes/weightEntries.js` (→ modular `server/routes/weightEntries/` in WEIGHT A) |
+| Node routes | `server/routes/weightEntries/index.js` |
 | Care link | `server/lib/care/observations/`, occurrence commands |
 | Jest | `server/test/weightEntries.test.js`, `server/test/healthEntries/completeWeight.test.js` |
 | BDD | `weight_tracking.feature` |

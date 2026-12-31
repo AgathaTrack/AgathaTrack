@@ -116,7 +116,7 @@ One health entry as a care series: open occurrences, agenda row, occurrence scre
 |---|------|
 | **Docs** | [/docs/domains/weight_tracking/README.md](/docs/domains/weight_tracking/README.md) · [weight-monitoring-model.md](/docs/domains/weight_tracking/features/weight-monitoring-model.md) |
 | Flutter | `flutter_app/lib/features/weight_tracking/` |
-| Node routes | `server/routes/weightEntries.js` |
+| Node routes | `server/routes/weightEntries/index.js` |
 | Jest | `weightEntries.test.js` |
 | BDD | `weight_tracking.feature` |
 | E2E | `weight.tracking.spec.ts` |
@@ -152,7 +152,7 @@ One health entry as a care series: open occurrences, agenda row, occurrence scre
 | Flutter | `flutter_app/lib/features/people/` |
 | Node | `server/routes/people/`, `server/lib/people/`, `server/routes/pets/peopleRelationshipsRouter.js`, `server/lib/households/` |
 | Jest | `server/test/people/**`, `server/test/households/**` |
-| BDD / E2E | `people.feature` · `people-hub.spec.ts`, `veterinarian.spec.ts` |
+| BDD / E2E | `people.feature` · `people-core.spec.ts`, `people-integration.spec.ts`, `veterinarian.spec.ts` |
 
 ### Notifications
 

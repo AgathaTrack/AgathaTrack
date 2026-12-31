@@ -34,4 +34,4 @@ Part of the AgathaTrack domain-first documentation tree. Cross-cutting architect
 | Node routes | `—` |
 | Jest | `—` |
 | BDD | `help_faq.feature` |
-| Playwright E2E | `—` |
+| Playwright E2E | `e2e/playwright/tests/help.faq.spec.ts` |

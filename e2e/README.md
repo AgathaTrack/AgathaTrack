@@ -34,10 +34,11 @@ Run `node e2e/scripts/check_bdd_coverage.js --report-only` for live gate counts 
 | `auth.signup.spec.ts` | `authentication.feature` | 5 |
 | `health.tracking.spec.ts` | `health_tracking.feature` | 2 |
 | `notifications.spec.ts` | `notifications.feature` | 9 |
-| `organisation.management.spec.ts` | `organisation_management.feature` | 11 |
 | `pet.profiles.spec.ts` | `pet_profiles.feature` | 4 |
 | `sharing.spec.ts` | `sharing.feature` | 7 |
 | `weight.tracking.spec.ts` | `weight_tracking.feature` | 9 |
+
+Shelter/Fostering specs such as `organisation.management.spec.ts` remain in the tree for recovery reference but are **excluded from active localhost CI shards** (see [`e2e/scripts/frozen-e2e-specs.mjs`](scripts/frozen-e2e-specs.mjs) and [`docs/engineering/frozen-domains/README.md`](../docs/engineering/frozen-domains/README.md)).
 
 ## Flutter web notes
 
