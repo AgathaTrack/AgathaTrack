@@ -24,7 +24,7 @@ Part of the AgathaTrack domain-first documentation tree. Cross-cutting architect
 
 | Phase | Capability | Document | Status |
 |-------|------------|----------|--------|
-| 1 | Contact hub and ticketing | [support-ticketing.md](features/support-ticketing.md) | **Live** (Phase 1 on `main`) |
+| 1 | Contact hub and ticketing | [support-ticketing.md](features/support-ticketing.md) | **Live** on `main` (Phase 1); requirement table rows stay **In delivery** until R-T5 acceptance links are updated |
 | 2 | Observability for support evidence | [support-observability.md](features/support-observability.md) | Planned |
 | 3 | Temporary diagnostic sessions | [support-diagnostics.md](features/support-diagnostics.md) | Planned |
 | 4 | AI triage and GitHub linkage | [support-triage.md](features/support-triage.md) | Planned |
