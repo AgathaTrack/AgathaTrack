@@ -128,36 +128,36 @@ void main() {
       final server = _NeighborNavServer([
         _neighborDetail(
           occurrenceId: 'occ-a',
-          scheduledDate: '2026-06-08',
+          scheduledDate: '2027-06-08',
           nextOccurrence: {
             'id': 'occ-b',
-            'scheduled_date': '2026-06-10',
+            'scheduled_date': '2027-06-10',
             'scheduled_time': null,
             'occurrence_status': 'due',
           },
         ),
         _neighborDetail(
           occurrenceId: 'occ-b',
-          scheduledDate: '2026-06-10',
+          scheduledDate: '2027-06-10',
           previousOccurrence: {
             'id': 'occ-a',
-            'scheduled_date': '2026-06-08',
+            'scheduled_date': '2027-06-08',
             'scheduled_time': null,
             'occurrence_status': 'due',
           },
           nextOccurrence: {
             'id': 'occ-c',
-            'scheduled_date': '2026-06-12',
+            'scheduled_date': '2027-06-12',
             'scheduled_time': null,
             'occurrence_status': 'due',
           },
         ),
         _neighborDetail(
           occurrenceId: 'occ-c',
-          scheduledDate: '2026-06-12',
+          scheduledDate: '2027-06-12',
           previousOccurrence: {
             'id': 'occ-b',
-            'scheduled_date': '2026-06-10',
+            'scheduled_date': '2027-06-10',
             'scheduled_time': null,
             'occurrence_status': 'due',
           },
@@ -205,20 +205,20 @@ void main() {
     final server = _NeighborNavServer([
       _neighborDetail(
         occurrenceId: 'occ-a',
-        scheduledDate: '2026-06-08',
+        scheduledDate: '2027-06-08',
         nextOccurrence: {
           'id': 'occ-b',
-          'scheduled_date': '2026-06-10',
+          'scheduled_date': '2027-06-10',
           'scheduled_time': null,
           'occurrence_status': 'due',
         },
       ),
       _neighborDetail(
         occurrenceId: 'occ-b',
-        scheduledDate: '2026-06-10',
+        scheduledDate: '2027-06-10',
         previousOccurrence: {
           'id': 'occ-a',
-          'scheduled_date': '2026-06-08',
+          'scheduled_date': '2027-06-08',
           'scheduled_time': null,
           'occurrence_status': 'due',
         },

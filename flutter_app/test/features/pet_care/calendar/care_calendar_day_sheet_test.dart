@@ -70,7 +70,7 @@ Widget _app({
               onPressed: () => showModalBottomSheet<bool>(
                 context: context,
                 builder: (_) => CareCalendarDaySheet(
-                  date: '2026-11-30',
+                  date: '2027-11-30',
                   rows: rows,
                   asOfByPetId: asOfByPetId,
                   returnContext: context,
@@ -115,7 +115,7 @@ HealthEntry _entryWithSchedule({
   String? careFamily,
 }) {
   final asOf = CareAsOf(
-    date: DateTime(2026, 11, 30),
+    date: DateTime(2027, 11, 30),
     time: '08:00',
     timezone: 'UTC',
   );
@@ -125,7 +125,7 @@ HealthEntry _entryWithSchedule({
     name: name,
     type: HealthEntryType.medication,
     frequency: HealthFrequency.daily,
-    startDate: DateTime(2026, 11, 1),
+    startDate: DateTime(2027, 11, 1),
     schedule: CareItemSchedule(
       entryId: id,
       petId: 'pet-1',
@@ -136,7 +136,7 @@ HealthEntry _entryWithSchedule({
       openOccurrences: [
         OpenOccurrence(
           id: 'occ-1',
-          date: DateTime(2026, 11, 30),
+          date: DateTime(2027, 11, 30),
           time: '09:00',
           status: CareOccurrenceStatus.due,
           origin: CareOccurrenceOrigin.schedule,
@@ -158,7 +158,7 @@ _DayRow _materialised({
   item: CareCalendarItem(
     healthEntryId: id,
     occurrenceId: 'occ-1',
-    scheduledDate: '2026-11-30',
+    scheduledDate: '2027-11-30',
     scheduledTime: '09:00',
     displayStatus: status,
     source: 'materialised',
@@ -208,7 +208,7 @@ void main() {
       _app(
         rows: [_materialised()],
         service: _RecordingService(),
-        asOfByPetId: {'pet-1': DateTime(2026, 11, 30)},
+        asOfByPetId: {'pet-1': DateTime(2027, 11, 30)},
       ),
     );
     await _openSheet(tester);
@@ -263,7 +263,7 @@ void main() {
             petName: '',
             item: const CareCalendarItem(
               healthEntryId: 'entry-2',
-              scheduledDate: '2026-12-02',
+              scheduledDate: '2027-12-02',
               displayStatus: 'coming_up',
               source: 'projected',
               name: 'NexGard',

@@ -74,7 +74,7 @@ void main() {
       email: 'a@b.com',
       householdId: 'h1',
       petIds: const ['p1'],
-      createdAt: '2026-01-01',
+      createdAt: '2027-01-01',
     );
     expect(invite, invite);
     expect(invite.hashCode, invite.hashCode);
@@ -132,8 +132,8 @@ void main() {
     const item = RelatedCareItem(id: 'ci1', name: 'Walk', petId: 'p1');
     const absence = RelatedCareAbsence(
       absenceId: 'a1',
-      startsOn: '2026-01-01',
-      endsOn: '2026-01-05',
+      startsOn: '2027-01-01',
+      endsOn: '2027-01-05',
       petIds: const ['p1'],
     );
     const care = RelatedCare(

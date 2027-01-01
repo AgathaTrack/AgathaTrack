@@ -186,7 +186,7 @@ void main() {
         final occJson = {
           'id': 'occ-1',
           'health_entry_id': 'he-1',
-          'scheduled_date': '2026-09-10',
+          'scheduled_date': '2027-09-10',
           'status': 'pending',
           'missed': false,
         };
@@ -197,7 +197,7 @@ void main() {
           );
           expect(request.method, 'POST');
           final body = json.decode(request.body) as Map<String, dynamic>;
-          expect(body['scheduled_date'], '2026-09-10');
+          expect(body['scheduled_date'], '2027-09-10');
           expect(body['reason_code'], 'away_planner');
           return http.Response(
             json.encode({
@@ -209,7 +209,7 @@ void main() {
                   'usual_gap_days': 30,
                 },
               ],
-              'next_due_date': '2026-09-10',
+              'next_due_date': '2027-09-10',
             }),
             200,
           );
@@ -217,12 +217,12 @@ void main() {
         final result = await makeDatasource(client).rescheduleOccurrence(
           'he-1',
           'occ-1',
-          DateTime(2026, 9, 10),
+          DateTime(2027, 9, 10),
           reasonCode: 'away_planner',
         );
         expect(result.occurrence.id, 'occ-1');
         expect(result.warnings, hasLength(1));
-        expect(result.nextDueDate, DateTime(2026, 9, 10));
+        expect(result.nextDueDate, DateTime(2027, 9, 10));
       },
     );
 
@@ -230,7 +230,7 @@ void main() {
       final occJson = {
         'id': 'occ-1',
         'health_entry_id': 'he-1',
-        'scheduled_date': '2026-09-02',
+        'scheduled_date': '2027-09-02',
         'scheduled_time': '08:00',
         'status': 'pending',
         'missed': false,

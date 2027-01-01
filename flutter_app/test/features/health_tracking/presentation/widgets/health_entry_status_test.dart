@@ -13,7 +13,7 @@ void main() {
   });
 
   final l = lookupAppLocalizations(const Locale('en'));
-  final date = DateTime(2026, 1, 1);
+  final date = DateTime(2027, 1, 1);
   final colorScheme = AppTheme.lightTheme.colorScheme;
 
   test(
@@ -54,7 +54,7 @@ void main() {
       type: HealthEntryType.medication,
       frequency: HealthFrequency.monthly,
       startDate: date,
-      nextDueDate: DateTime(2026, 3, 15),
+      nextDueDate: DateTime(2027, 3, 15),
     );
 
     expect(
@@ -62,7 +62,7 @@ void main() {
       formatHealthEntryStatusDate(
         entry.nextDueDate!,
         locale: 'en',
-        reference: DateTime(2026, 6, 1),
+        reference: DateTime(2027, 6, 1),
       ),
     );
   });
@@ -167,7 +167,7 @@ void main() {
             type: HealthEntryType.medication,
             frequency: HealthFrequency.monthly,
             startDate: date,
-            nextDueDate: DateTime(2026, 6, 1),
+            nextDueDate: DateTime(2027, 6, 1),
             remindDaysBefore: 3,
           ),
           colorScheme,

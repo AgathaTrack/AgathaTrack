@@ -138,7 +138,7 @@ void main() {
 
     answer.complete(jsonAnswer(datesPreviewJson()));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Jun 9, 2026'), findsOneWidget);
+    expect(find.textContaining('Jun 9, 2027'), findsOneWidget);
     expect(saves(), isEmpty);
 
     await tapKey(tester, 'edit_schedule_editor_save');
@@ -211,7 +211,7 @@ void main() {
     await tapKey(tester, 'edit_schedule_editor_save');
     expect(saves(), isEmpty);
     expect(find.textContaining('are marked Not recorded'), findsOneWidget);
-    expect(find.textContaining('Jun 9, 2026'), findsOneWidget);
+    expect(find.textContaining('Jun 9, 2027'), findsOneWidget);
 
     // Back keeps the draft, and nothing was saved.
     await tapKey(tester, 'edit_schedule_editor_cancel');

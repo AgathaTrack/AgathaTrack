@@ -18,7 +18,7 @@ AppNotification _n({
     kind: kind,
     isRead: isRead,
     suggestionState: suggestionState,
-    createdAt: DateTime.utc(2026, 1, 1),
+    createdAt: DateTime.utc(2027, 1, 1),
   );
 }
 

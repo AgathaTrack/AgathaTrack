@@ -11,8 +11,8 @@ import 'package:pet_profile_app/l10n/app_localizations.dart';
 void main() {
   group('pickOccurrenceForReview', () {
     test('prefers occurrence matching preferred date', () {
-      final head = parseCalendarDate('2026-10-27')!;
-      final other = parseCalendarDate('2026-10-28')!;
+      final head = parseCalendarDate('2027-10-27')!;
+      final other = parseCalendarDate('2027-10-28')!;
       final picked = OccurrenceReviewFlow.pickOccurrenceForReview([
         HealthOccurrence(
           id: 'b',
@@ -40,10 +40,10 @@ void main() {
       name: 'Med',
       type: HealthEntryType.medication,
       frequency: HealthFrequency.monthly,
-      startDate: DateTime(2026, 1, 1),
-      nextDueDate: DateTime(2026, 10, 27),
+      startDate: DateTime(2027, 1, 1),
+      nextDueDate: DateTime(2027, 10, 27),
     );
-    final scheduled = parseCalendarDate('2026-10-27')!;
+    final scheduled = parseCalendarDate('2027-10-27')!;
     var fetchCount = 0;
 
     await tester.pumpWidget(
@@ -83,10 +83,10 @@ void main() {
       name: 'Med',
       type: HealthEntryType.medication,
       frequency: HealthFrequency.monthly,
-      startDate: DateTime(2026, 1, 1),
-      nextDueDate: DateTime(2026, 10, 27),
+      startDate: DateTime(2027, 1, 1),
+      nextDueDate: DateTime(2027, 10, 27),
     );
-    final scheduled = parseCalendarDate('2026-10-27')!;
+    final scheduled = parseCalendarDate('2027-10-27')!;
 
     await tester.pumpWidget(
       ProviderScope(

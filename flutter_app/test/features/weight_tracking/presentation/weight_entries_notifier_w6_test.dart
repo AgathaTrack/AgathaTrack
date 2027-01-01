@@ -60,7 +60,7 @@ class _MockWeightRepository implements WeightRepository {
     entry: WeightEntry(
       id: weightEntryId,
       petId: 'pet-1',
-      date: DateTime(2026, 1, 1),
+      date: DateTime(2027, 1, 1),
       weight: 10,
     ),
   );
@@ -108,7 +108,7 @@ void main() {
         entry: WeightEntry(
           id: 'w1',
           petId: 'pet-1',
-          date: DateTime(2026, 5, 10),
+          date: DateTime(2027, 5, 10),
           weight: 12,
         ),
         fulfilsOccurrenceId: 'occ-1',

@@ -3,7 +3,7 @@ title: Engineering personal-data inventory matrix
 owner: Privacy / Engineering
 audience: both
 status: active
-last_updated: 2026-12-30
+last_updated: 2026-12-31
 tags: [privacy, inventory, gdpr, engineering]
 ---
 
@@ -88,7 +88,7 @@ See **§8.2 PostHog verification log**. When the build key is set, the web snipp
 
 | Vendor | Engineering evidence | Public notice drift |
 |--------|----------------------|-------------------|
-| **RevenueCat** | `purchases_flutter` in `pubspec.yaml`; `Purchases.logIn` uses AgathaTrack account UUID; erasure enqueues `revenuecat_customer_delete` | Aligned in app copy; production RevenueCat delete **unverified** |
+| **RevenueCat** | `purchases_flutter` in `pubspec.yaml`; `Purchases.logIn` uses AgathaTrack account UUID; erasure enqueues `revenuecat_customer_delete` | **Disabled by default (2026-12-31)** — not provisioned; without a build-time `REVENUECAT_PUBLIC_API_KEY` the app makes no SDK calls. App copy and notices still name RevenueCat; production delete **unverified** |
 | **Qonversion** | Not named in engineering code paths reviewed for PRIV-A | **Resolved (2026-12-30)** — AgathaTrack confirmed it never had a Qonversion account. EN/FR privacy notices named Qonversion from 2026-07-05 until PRIV-B replaced it with **RevenueCat** on 2026-12-29 |
 
 ## 6. Field-to-recipient summary (selected categories)

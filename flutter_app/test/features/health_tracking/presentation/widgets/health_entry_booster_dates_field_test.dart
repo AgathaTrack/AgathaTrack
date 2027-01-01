@@ -25,8 +25,8 @@ class _HarnessState extends ConsumerState<_Harness> {
         healthEntryFormControllerProvider(widget.params).notifier,
       );
       notifier.setCareFamily(CareFamily.vaccination);
-      notifier.setDueDate(DateTime(2026, 6, 1));
-      notifier.addBoosterDate(DateTime(2026, 7, 1));
+      notifier.setDueDate(DateTime(2027, 6, 1));
+      notifier.addBoosterDate(DateTime(2027, 7, 1));
     });
   }
 
@@ -52,7 +52,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(
-      find.byKey(const Key('health_entry_booster_2026-07-01')),
+      find.byKey(const Key('health_entry_booster_2027-07-01')),
       findsOneWidget,
     );
     expect(find.text('+ Add a booster date'), findsOneWidget);

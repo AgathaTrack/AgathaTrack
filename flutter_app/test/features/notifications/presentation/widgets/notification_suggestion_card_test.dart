@@ -24,7 +24,7 @@ void main() {
       wireType: 'suggestionWeightTrend',
       kind: NotificationKind.suggestion,
       isRead: false,
-      createdAt: DateTime(2026, 1, 1),
+      createdAt: DateTime(2027, 1, 1),
       suggestionState: 'new',
     );
 
@@ -79,7 +79,7 @@ void main() {
       wireType: 'suggestionCareFamily',
       kind: NotificationKind.suggestion,
       isRead: false,
-      createdAt: DateTime(2026, 1, 1),
+      createdAt: DateTime(2027, 1, 1),
       suggestionState: 'new',
       suggestionPayload: {
         'care_family': 'weight_monitoring',
@@ -140,7 +140,7 @@ void main() {
       wireType: 'suggestionCareFamily',
       kind: NotificationKind.suggestion,
       isRead: false,
-      createdAt: DateTime(2026, 1, 1),
+      createdAt: DateTime(2027, 1, 1),
       suggestionState: 'new',
       suggestionPayload: {
         'care_family': 'weight_monitoring',
@@ -201,7 +201,7 @@ void main() {
       wireType: 'suggestionCareFamily',
       kind: NotificationKind.suggestion,
       isRead: false,
-      createdAt: DateTime(2026, 1, 1),
+      createdAt: DateTime(2027, 1, 1),
       suggestionState: 'new',
       suggestionPayload: {
         'care_family': 'weight_monitoring',

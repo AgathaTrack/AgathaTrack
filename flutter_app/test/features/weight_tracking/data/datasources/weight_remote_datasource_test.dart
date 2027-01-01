@@ -17,7 +17,7 @@ void main() {
     'pet_id': 'pet-1',
     'weight': 12.5,
     'unit': 'kg',
-    'date': '2026-03-26T00:00:00.000',
+    'date': '2027-03-26T00:00:00.000',
     'notes': '',
   };
 
@@ -53,7 +53,7 @@ void main() {
     });
 
     test('createEntry sends date as YYYY-MM-DD without timestamp', () async {
-      final utcPickerValue = DateTime.parse('2026-07-07T22:00:00.000Z');
+      final utcPickerValue = DateTime.parse('2027-07-07T22:00:00.000Z');
       final entry = WeightEntryModel(
         id: '',
         petId: 'pet-1',

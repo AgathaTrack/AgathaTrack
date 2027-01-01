@@ -51,7 +51,7 @@ class _RecordingNotifier extends WeightEntriesNotifier {
 
 WeightFulfilmentCandidates _candidates(int count) {
   return WeightFulfilmentCandidates(
-    date: DateTime(2026, 5, 10),
+    date: DateTime(2027, 5, 10),
     defaultOccurrenceId: count == 1 ? 'occ-1' : null,
     candidates: List.generate(
       count,
@@ -59,7 +59,7 @@ WeightFulfilmentCandidates _candidates(int count) {
         entryId: 'care-$i',
         entryName: 'Routine $i',
         occurrenceId: 'occ-$i',
-        scheduledDate: DateTime(2026, 5, 10),
+        scheduledDate: DateTime(2027, 5, 10),
         status: 'due',
       ),
     ),

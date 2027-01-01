@@ -19,7 +19,7 @@ OccurrenceDetail _openDetail({bool canManage = true}) {
       isFixedSchedule: true,
       status: 'active',
       asOf: CareAsOf(
-        date: DateTime(2026, 6, 10),
+        date: DateTime(2027, 6, 10),
         time: '09:00',
         timezone: 'UTC',
       ),
@@ -27,7 +27,7 @@ OccurrenceDetail _openDetail({bool canManage = true}) {
     ),
     occurrence: CareOccurrence(
       id: 'o1',
-      date: DateTime(2026, 6, 10),
+      date: DateTime(2027, 6, 10),
       status: CareOccurrenceStatus.due,
       origin: CareOccurrenceOrigin.schedule,
       isOpen: true,
@@ -40,7 +40,7 @@ OccurrenceDetail _openDetail({bool canManage = true}) {
       status: 'active',
       openOccurrences: const [],
       asOf: CareAsOf(
-        date: DateTime(2026, 6, 10),
+        date: DateTime(2027, 6, 10),
         time: '09:00',
         timezone: 'UTC',
       ),

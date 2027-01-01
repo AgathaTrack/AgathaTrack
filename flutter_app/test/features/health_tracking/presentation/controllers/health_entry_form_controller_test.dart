@@ -83,7 +83,7 @@ void main() {
 
     test('submit fails when name is empty', () async {
       final c = controller(const HealthEntryFormParams(petId: 'pet-1'));
-      c.setDueDate(DateTime(2026, 7, 10));
+      c.setDueDate(DateTime(2027, 7, 10));
       final outcome = await c.submit();
       expect(outcome, isA<HealthEntrySubmitValidationFailed>());
       expect(
@@ -109,7 +109,7 @@ void main() {
     test('submit fails when no pets are selected', () async {
       final c = controller();
       c.setName('Meds');
-      c.setDueDate(DateTime(2026, 7, 10));
+      c.setDueDate(DateTime(2027, 7, 10));
       final outcome = await c.submit();
       expect(outcome, isA<HealthEntrySubmitValidationFailed>());
       expect(
@@ -138,8 +138,8 @@ void main() {
         frequency: HealthFrequency.custom,
         frequencyDays: 14,
         frequencyInterval: 1,
-        startDate: DateTime(2026, 1, 1),
-        nextDueDate: DateTime(2026, 7, 1),
+        startDate: DateTime(2027, 1, 1),
+        nextDueDate: DateTime(2027, 7, 1),
         completedOn: null,
         recurrenceAnchor: RecurrenceAnchor.fromDueDate,
         notes: 'Annual',
@@ -241,8 +241,8 @@ void main() {
         name: 'Meds',
         type: HealthEntryType.medication,
         frequency: HealthFrequency.daily,
-        startDate: DateTime(2026, 1, 1),
-        nextDueDate: DateTime(2026, 7, 1),
+        startDate: DateTime(2027, 1, 1),
+        nextDueDate: DateTime(2027, 7, 1),
         scheduleTimes: ['08:00', '20:00'],
       );
 

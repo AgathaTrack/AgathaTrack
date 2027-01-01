@@ -14,14 +14,14 @@ void main() {
     name: 'Flea treatment',
     type: HealthEntryType.medication,
     frequency: HealthFrequency.monthly,
-    startDate: DateTime(2026, 1, 1),
-    nextDueDate: DateTime(2026, 10, 6),
+    startDate: DateTime(2027, 1, 1),
+    nextDueDate: DateTime(2027, 10, 6),
   );
 
   final occurrence = HealthOccurrence(
     id: 'occ-1',
     entryId: 'entry-1',
-    scheduledDate: parseCalendarDate('2026-10-06')!,
+    scheduledDate: parseCalendarDate('2027-10-06')!,
     status: 'pending',
   );
 

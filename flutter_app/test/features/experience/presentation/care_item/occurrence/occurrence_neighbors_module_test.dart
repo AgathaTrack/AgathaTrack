@@ -17,14 +17,14 @@ OccurrenceDetail _detail({
       isFixedSchedule: true,
       status: 'active',
       asOf: CareAsOf(
-        date: DateTime(2026, 6, 10),
+        date: DateTime(2027, 6, 10),
         time: '09:00',
         timezone: 'UTC',
       ),
     ),
     occurrence: CareOccurrence(
       id: 'occ-mid',
-      date: DateTime(2026, 6, 10),
+      date: DateTime(2027, 6, 10),
       status: CareOccurrenceStatus.due,
       origin: CareOccurrenceOrigin.schedule,
       isOpen: true,
@@ -56,7 +56,7 @@ void main() {
                 detail: _detail(
                   previous: OccurrenceNeighborSummary(
                     id: 'occ-prev',
-                    scheduledDate: DateTime(2026, 6, 5),
+                    scheduledDate: DateTime(2027, 6, 5),
                     occurrenceStatus: 'done',
                   ),
                 ),

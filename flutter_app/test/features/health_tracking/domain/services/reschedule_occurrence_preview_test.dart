@@ -16,8 +16,8 @@ HealthEntry _monthlyEntry({
     type: HealthEntryType.preventive,
     frequency: HealthFrequency.monthly,
     frequencyInterval: 1,
-    startDate: parseCalendarDate('2026-01-01')!,
-    nextDueDate: parseCalendarDate('2026-03-01'),
+    startDate: parseCalendarDate('2027-01-01')!,
+    nextDueDate: parseCalendarDate('2027-03-01'),
     recurrenceAnchor: anchor,
   );
 }
@@ -25,8 +25,8 @@ HealthEntry _monthlyEntry({
 void main() {
   test('advanceByFrequencyIso advances monthly', () {
     final entry = _monthlyEntry();
-    final next = advanceByFrequencyIso(parseCalendarDate('2026-03-01')!, entry);
-    expect(next, '2026-04-01');
+    final next = advanceByFrequencyIso(parseCalendarDate('2027-03-01')!, entry);
+    expect(next, '2027-04-01');
   });
 
   test('gap preview compares actual vs usual when history exists', () {
@@ -35,18 +35,18 @@ void main() {
       HealthOccurrence(
         id: 'o1',
         entryId: 'e1',
-        scheduledDate: parseCalendarDate('2026-02-01')!,
+        scheduledDate: parseCalendarDate('2027-02-01')!,
         status: 'completed',
-        completedOn: parseCalendarDate('2026-02-01'),
+        completedOn: parseCalendarDate('2027-02-01'),
       ),
     ];
     final last = lastClosedReferenceDate(entry, past);
-    expect(last, parseCalendarDate('2026-02-01'));
+    expect(last, parseCalendarDate('2027-02-01'));
 
     final preview = computeGapPreview(
       entry: entry,
-      newDate: parseCalendarDate('2026-03-15')!,
-      today: parseCalendarDate('2026-03-01')!,
+      newDate: parseCalendarDate('2027-03-15')!,
+      today: parseCalendarDate('2027-03-01')!,
       lastClosedDate: last,
     );
     expect(preview.hasComparison, isTrue);
@@ -55,24 +55,24 @@ void main() {
   });
 
   test('away plan prefill prefers day before absence start', () {
-    final today = parseCalendarDate('2026-09-01')!;
+    final today = parseCalendarDate('2027-09-01')!;
     final prefill = awayPlanReschedulePrefillDate(
-      startsOn: '2026-09-20',
-      endsOn: '2026-09-27',
+      startsOn: '2027-09-20',
+      endsOn: '2027-09-27',
       today: today,
       minDate: today,
     );
-    expect(prefill, parseCalendarDate('2026-09-19'));
+    expect(prefill, parseCalendarDate('2027-09-19'));
   });
 
   test('previewNextCalendarDates returns two hops from due-date anchor', () {
     final entry = _monthlyEntry();
     final dates = previewNextCalendarDates(
       entry,
-      parseCalendarDate('2026-05-10')!,
+      parseCalendarDate('2027-05-10')!,
     );
     expect(dates, hasLength(2));
-    expect(toCalendarDateString(dates[0]), '2026-06-10');
-    expect(toCalendarDateString(dates[1]), '2026-07-10');
+    expect(toCalendarDateString(dates[0]), '2027-06-10');
+    expect(toCalendarDateString(dates[1]), '2027-07-10');
   });
 }

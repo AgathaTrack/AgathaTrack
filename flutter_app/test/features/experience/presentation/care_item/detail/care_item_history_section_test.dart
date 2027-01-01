@@ -15,7 +15,7 @@ HealthEntry _entry() => HealthEntry(
   type: HealthEntryType.medication,
   frequency: HealthFrequency.daily,
   status: 'active',
-  startDate: DateTime(2026, 1, 1),
+  startDate: DateTime(2027, 1, 1),
 );
 
 List<HealthOccurrence> _past(int count) => List.generate(
@@ -23,9 +23,9 @@ List<HealthOccurrence> _past(int count) => List.generate(
   (i) => HealthOccurrence(
     id: 'past-$i',
     entryId: 'entry-1',
-    scheduledDate: DateTime(2026, 6, i + 1),
+    scheduledDate: DateTime(2027, 6, i + 1),
     status: 'completed',
-    completedOn: DateTime(2026, 6, i + 1),
+    completedOn: DateTime(2027, 6, i + 1),
   ),
 );
 

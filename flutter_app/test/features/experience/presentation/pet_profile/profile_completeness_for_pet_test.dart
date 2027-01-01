@@ -7,7 +7,7 @@ import 'package:pet_profile_app/features/pet_profile/domain/entities/profile_fac
 
 void main() {
   const policy = AgathaSurfacePolicy();
-  final now = DateTime.utc(2026, 10, 1);
+  final now = DateTime.utc(2027, 10, 1);
 
   test(
     'lists chip only when identification unknown (neuter via welfare PR-08)',
@@ -33,7 +33,7 @@ void main() {
       identificationStatus: profileFactStatusUnknown,
       chipDismissed: true,
     );
-    final dismissedAt = DateTime.utc(2026, 9, 20);
+    final dismissedAt = DateTime.utc(2027, 9, 20);
     expect(
       profileCompletenessKindsForPet(
         pet,
