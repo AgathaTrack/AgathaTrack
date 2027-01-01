@@ -47,6 +47,25 @@ If the create response does not confirm the requested classification, the worker
 
 Local dev / tests: leave `SUPPORT_GITHUB_REPO` empty so GitHub outbox rows stay `disabled`.
 
+## Enablement and ownership
+
+| Environment | Decision | Verified state |
+|-------------|----------|----------------|
+| UAT | On, synthetic tickets only | Not recorded |
+| Production | Hold until the [support lifecycle test](#support-lifecycle-test) passes in UAT | Not recorded |
+
+If production is already on, do not unset `SUPPORT_GITHUB_REPO` to apply the hold: waiting create rows become `disabled` and do not recover, and redactions cannot run. Check [failed redactions](#failed-redactions-code-behaviour) and ask the operational owner.
+
+**Operational owner:** not named yet. **Backup (org admin):** not named yet. The owner covers token expiry and rotation, blocked and failed rows, repository access reviews, and deleting redacted issues within 7 days.
+
+Check which settings are present, without showing values, on the host from the backend folder:
+
+```bash
+node --input-type=module -e "import { loadBackendEnv } from './scripts/lib/loadBackendEnv.js'; loadBackendEnv(); for (const k of ['SUPPORT_GITHUB_REPO', 'SUPPORT_GITHUB_TOKEN', 'SUPPORT_REPLY_TO', 'APP_ENV']) console.log(k, process.env[k] ? 'set' : 'not set');"
+```
+
+This reads the shell environment and the backend `.env`. If the hosting panel injects settings into the running process instead, check their names there.
+
 ## ATSupport board columns
 
 | Column | Meaning | Moved by |
@@ -103,6 +122,8 @@ echo "SELECT id, github_issue_number, attempts, next_attempt_at, last_error, cre
 
 An empty list means every redaction is done. Otherwise fix the cause shown in `last_error` (usually the token) and wait for the next retry. Do not unset `SUPPORT_GITHUB_REPO`, or point it at another repository, while rows are outstanding: rows store only an issue number.
 
+Failed redactions share the worker's batches with receipts and new issues. A large backlog can delay those (about 20 minutes for 200 failing rows) but does not block them, because each failed row is rescheduled behind work already due.
+
 ### Environment evidence (pending)
 
 No UAT or production evidence is recorded for the items below. Do not mark them done from the mocked tests above.
@@ -112,6 +133,29 @@ No UAT or production evidence is recorded for the items below. Do not mark them 
 - The Environment value on a real issue matches `APP_ENV` in that environment.
 
 Record evidence in the checklist below as a date, a test issue number and an operator. Never record a token value.
+
+## Support lifecycle test
+
+Run by a person with host and org-admin access, in UAT first. Use synthetic accounts and text only.
+
+1. Confirm AgathaTrackPrivate is private, and review every person, bot and token with access.
+2. **Submit tickets** using either path; record which path in the checklist below.
+   - **Two accounts:** eight tickets total (one per category from each account). Intake rate-limits at **3 submissions per hour per account** — submit three categories from each account, wait for the hourly reset (at least 61 minutes, or until new submissions no longer return HTTP 429), then submit the fourth category from each account.
+   - **Four accounts:** two tickets per account so every category is filed twice without waiting. Use accounts 1–2 for the UAT retry exercise in step 6; use accounts 3–4 only for successful redaction in step 5 unless you also erase them in step 7.
+3. On each issue check the type, Support Category, Environment, Source and Website or App against [Issue type and fields](#issue-type-and-fields-form-submit). Confirm there are no `category:*`, `env:*` or `source:*` labels, and no sender email, user id, IP address or screenshot.
+4. Confirm a non-staff account gets 403 from `GET /api/support/staff/tickets`.
+5. Erase **account 1** (and **accounts 3 and 4** when you used the four-account path). Confirm the title and body of every issue those accounts created become `[removed]` and the `redacted` label is present.
+6. UAT only: replace the support token with an invalid value and restart the backend. Erase **account 2**. Confirm the log shows `support redaction failed; will retry` and the row is listed under [Failed redactions](#failed-redactions-code-behaviour). Restore the token, restart, and confirm the row completes at its next retry.
+7. An org admin deletes **every** redacted issue from this test within 7 days. Confirm they are gone.
+
+In production, skip step 6. Erase every synthetic account from step 2 in step 5 (both accounts, or all four).
+
+| Environment | Date | Operator | Issue numbers | Result |
+|-------------|------|----------|---------------|--------|
+| UAT | | | | Not run |
+| Production | | | | Not run |
+
+Never record a token value.
 
 ## Saved views
 
@@ -188,7 +232,7 @@ Run after the Phase 3 migration on each environment. Staff read tickets at `/sta
 - [ ] AgathaTrackPrivate private; issue types Support Bug and Support Question; fields Support Category, Environment, Source, Website or App; label `redacted` only for erasure
 - [ ] ATSupport columns and workflows (item added → New; item closed → Done)
 - [ ] Engineering issue text field and saved views above
-- [ ] Tokens `agathatrack-support-uat` / `agathatrack-support-prod` in GitHub environments (**values** in secrets UI only) with org issue types + issue fields permissions per table above. UAT proof for the rotated token is not recorded (see Environment evidence).
+- [ ] Tokens `agathatrack-support-uat` / `agathatrack-support-prod` set in each backend's own environment on its host (never in this file; no deploy workflow passes `SUPPORT_*` to the server) with org issue types + issue fields permissions per table above. UAT proof for the rotated token is not recorded (see Environment evidence).
 - [ ] Synthetic UAT smoke, pending (see Environment evidence): a synthetic form submit creates an issue with the expected type and fields, and no `category:*` labels
 - [ ] `pawpet-bot` collaborator on AgathaTrackPrivate
 - [ ] Watching AgathaTrackPrivate issues
