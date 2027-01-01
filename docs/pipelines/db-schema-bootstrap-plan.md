@@ -8,7 +8,7 @@ tags: [database, bootstrap, plan]
 ---
 # Database schema bootstrap — phased plan
 
-**Status:** Phases 3–5 were reconciled against code, tests and CI on 2026-12-30 ([#3314](https://github.com/AgathaTrack/AgathaTrack/issues/3314), D-DB-BOOT-004). Phases 3 and 4 are complete. Phase 5 is delivered except for one CI assertion gap ([#3312](https://github.com/AgathaTrack/AgathaTrack/issues/3312)). The execute-plan `db-schema-bootstrap-345` stays `revoked` in [.agents/plans/README.md](../../.agents/plans/README.md) as a historical record and must not be reactivated. Phase 1 and 2 statuses are as recorded and were not part of this reconciliation.
+**Status:** Phases 3–5 were reconciled against code, tests and CI on 2026-12-30 ([#3314](https://github.com/AgathaTrack/AgathaTrack/issues/3314), D-DB-BOOT-004). Phases 3 and 4 are complete. Phase 5 is complete: its one open CI assertion gap was closed by [#3312](https://github.com/AgathaTrack/AgathaTrack/issues/3312) (D-DB-BOOT-005). The execute-plan `db-schema-bootstrap-345` stays `revoked` in [.agents/plans/README.md](../../.agents/plans/README.md) as a historical record and must not be reactivated. Phase 1 and 2 statuses are as recorded and were not part of this reconciliation.
 
 **Principle:** Forward-only migrations are the production authority. The canonical schema is a **CI-verified snapshot** for fast bootstraps and drift detection — not a hand-edited alternate truth.
 
@@ -19,7 +19,7 @@ See also: [DEPLOYMENT_DB.md](../../DEPLOYMENT_DB.md) (deploy commands), [calenda
 - `e2e/scripts/bootstrap-db.sh`: on an empty database, applies `db/schema/canonical.sql`, then `server/scripts/seed-migration-ledger.js`.
 - `scripts/db/uat-reset.sh` lines 25–29: runs `bootstrap-db.sh`, then `server/scripts/seed.js --scenario=all`.
 - `server/scripts/seed.js`: calls `assertNonProduction` before seeding.
-- `scripts/ci/assert-prod-deploy-db-commands.sh`: scans the prod workflow, the UAT and prod SSH deploy scripts, and the files bundled into the prod SSH script (scope extended by D-DB-BOOT-004, after the review above).
+- `scripts/ci/assert-prod-deploy-db-commands.sh`: scans the prod workflow, the UAT and prod SSH deploy scripts, and the files bundled into the prod SSH script (scope extended by D-DB-BOOT-005, after the review above).
 
 The schema sources of truth are the migration manifest, [db/schema/migration-manifest.json](../../db/schema/migration-manifest.json) (read its tail for the current incremental range), and the snapshot, [db/schema/canonical.sql](../../db/schema/canonical.sql).
 
@@ -93,9 +93,10 @@ Set an explicit non-production `APP_ENV` (e.g. `development`, `ci`, `uat`) befor
 |----|------|----------|
 | D-DB-BOOT-001 | 2026-11-20 | Single clean schema snapshot; UAT = clean + Node seeds (no second canonical SQL). Prod authority remains incremental `migrate.js up`. One-off prod emptying stays manual per `docs/ops/care-tick.md`, not the automated bootstrap profiles. |
 | D-DB-BOOT-002 | 2026-12-15 | P7 freshness is a per-PR diff gate. When base == HEAD and no explicit PR base SHA is supplied (CI full audit on `main`), `check-schema-equivalence.sh` skips it via `--allow-no-pr-diff`; schema equivalence still runs. Direct CLI calls (pre-push) and an explicit PR base equal to HEAD still fail closed. |
-| D-DB-BOOT-004 | 2026-12-30 | Owner approved extending `assert-prod-deploy-db-commands.sh` (#3312) to the prod SSH deploy script and its bundle inputs, widening the prohibited list, and failing instead of warning when `migrate.js up` is missing from an SSH deploy script. |
 | D-DB-BOOT-003 | 2026-12-21 | **Authority and column order (#3129).** Forward migrations (`v3` baseline + `migrate.js up` via `bootstrap-legacy-db.sh`) are schema truth; `canonical.sql` changes only through `scripts/db/regenerate-canonical.sh`, never by hand-editing DDL. Column order is schema: `normalize-schema-dump.js` keeps DDL order, and a column-order-only diff means a database's history differs from the migration order. On 2026-12-21 the committed snapshot already matched the legacy build (`users.weight_unit` at ordinal 14 from 092, then `is_support_staff` at 15 from 106), so regeneration changed nothing. The drift seen on #3107 can only have come from a local database with another history (for example 092 rolled back and re-applied after 106). Such a database shows a column-order-only diff under `RESET_DB=false` and must be reset (`bootstrap-db.sh` on an empty database). `server/test/db/schemaBootstrapPaths.integration.test.js` covers legacy bootstrap + `RESET_DB=false` and legacy vs canonical bootstrap; a `RESET_DB=true` run seeds from `canonical.sql` and cannot see canonical drift on its own |
 | D-DB-BOOT-004 | 2026-12-30 | **Phases 3–5 reconciled (#3314).** Phase 3 (#252) and Phase 4 (#253) are complete. Phase 5 (#255) is delivered, but its "no seed/reset in prod deploy scripts (CI assertion)" criterion is only partly met, because the assertion does not scan `scripts/ci/prod-ssh-backend-deploy.sh` (#3312). The plan's `revoked` status reflects an expired approval window, not missing work. The live host's `APP_ENV` and database roles were not verified. |
+| D-DB-BOOT-005 | 2026-12-30 | Owner approved extending `assert-prod-deploy-db-commands.sh` (#3312) to the prod SSH deploy script and its bundle inputs, widening the prohibited list, and failing instead of warning when `migrate.js up` is missing from an SSH deploy script. This closes the Phase 5 gap recorded in D-DB-BOOT-004. |
+| D-DB-BOOT-006 | 2026-12-30 | **D-DB-1 draft runbook ([#3348](https://github.com/AgathaTrack/AgathaTrack/issues/3348)).** Owner authorised **drafting** only. `db/schema/canonical.sql` is the proposed single-transaction load source for a future approved first-production provision. The P1 exception (clean bootstrap / `canonical.sql` on production) takes effect **only** when the owner approves the rehearsed [first-production DB runbook](../ops/first-production-db-runbook.md) for a specific execution. Until then P1 is unchanged. |
 
 ---
 
@@ -204,7 +205,7 @@ Set an explicit non-production `APP_ENV` (e.g. `development`, `ci`, `uat`) befor
 
 **Outcome:** Prod can only run the narrow migration path; destructive ops impossible by design.
 
-**Status (verified 2026-12-30):** Delivered in #255 with one open gap. The guards and production policy are in place. The CI assertion does not scan the production SSH deploy script ([#3312](https://github.com/AgathaTrack/AgathaTrack/issues/3312)); that script contained no banned command when checked. Guard hardening found during the reconciliation, outside the original exit criteria, is tracked in [#3346](https://github.com/AgathaTrack/AgathaTrack/issues/3346).
+**Status (verified 2026-12-30):** Complete. Delivered in #255; the remaining CI assertion gap was closed by [#3312](https://github.com/AgathaTrack/AgathaTrack/issues/3312) (D-DB-BOOT-005). Guard hardening found during the reconciliation, outside the original exit criteria, is tracked in [#3346](https://github.com/AgathaTrack/AgathaTrack/issues/3346).
 
 ### Delivered
 
@@ -216,7 +217,7 @@ Set an explicit non-production `APP_ENV` (e.g. `development`, `ci`, `uat`) befor
 
 - [x] Prod deploy checklist documented
 - [x] Separate migration DB role documented (recommended policy)
-- [ ] No seed/reset in prod deploy scripts (CI assertion): partly met, `prod-ssh-backend-deploy.sh` is not scanned ([#3312](https://github.com/AgathaTrack/AgathaTrack/issues/3312))
+- [x] No seed/reset in prod deploy scripts (CI assertion; prod SSH script covered since [#3312](https://github.com/AgathaTrack/AgathaTrack/issues/3312))
 
 ---
 

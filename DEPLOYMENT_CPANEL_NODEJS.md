@@ -3,7 +3,7 @@ title: Deployment Guide to cPanel Node.js
 owner: Documentation Team
 audience: both
 status: active
-last_updated: 2026-12-29
+last_updated: 2026-12-30
 tags: [deployment,operations]
 ---
 # Deployment Guide to cPanel Node.js
@@ -48,7 +48,7 @@ node scripts/migrate.js up       # apply pending incrementals from db/migrations
 
 Align PG\* and `DATABASE_URL` to the **same** database before any migrate invocation — set **only one** family, or make host, port, user and database match exactly in the backend `.env` and the SSH shell. If they disagree, `migrate.js` **refuses before any write** ([#3323](https://github.com/AgathaTrack/AgathaTrack/issues/3323) / D-DB-2). Confirm UAT and production env before merging deploys that include this guard.
 
-**First use of an empty production database** is **blocked** pending owner approval (**D-DB-1** in DEPLOYMENT_DB.md). Do **not** apply archived baseline SQL or bootstrap scripts on production from this guide.
+**First use of an empty production database** is **blocked** pending owner approval (**D-DB-1** in DEPLOYMENT_DB.md). A **draft** procedure is in [docs/ops/first-production-db-runbook.md](docs/ops/first-production-db-runbook.md) — **not approved for execution**. Do **not** apply archived baseline SQL or bootstrap scripts on production from this guide.
 
 **Non-production disposable databases:** use `APP_ENV=development e2e/scripts/bootstrap-db.sh` only when DEPLOYMENT_DB.md classifies the target as **verified empty** and env is aligned.
 

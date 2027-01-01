@@ -56,8 +56,8 @@ Full wire detail: [api-reference.md](../../../docs/architecture/api-reference.md
 
 | Contract | Test path |
 |----------|-----------|
-| Session / profile | `server/test/auth.test.js`, `server/test/auth/profile.test.js` |
-| Erasure | `server/test/auth/erasure.test.js`, real-PG erasure integration |
+| Session / profile | `server/test/auth/session.test.js`, `server/test/auth/sessionV2.test.js`, `server/test/auth/profile.test.js` |
+| Erasure | `server/test/auth/profile.test.js` (route-level), `server/test/db/accountErasure.integration.test.js` (when PG available) |
 | Audit | `server/test/auth.audit.test.js` |
 
 ## Operational notes

@@ -34,10 +34,11 @@ Run `node e2e/scripts/check_bdd_coverage.js --report-only` for live gate counts 
 | `auth.signup.spec.ts` | `authentication.feature` | 5 |
 | `health.tracking.spec.ts` | `health_tracking.feature` | 2 |
 | `notifications.spec.ts` | `notifications.feature` | 9 |
-| `organisation.management.spec.ts` | `organisation_management.feature` | 11 |
 | `pet.profiles.spec.ts` | `pet_profiles.feature` | 4 |
 | `sharing.spec.ts` | `sharing.feature` | 7 |
 | `weight.tracking.spec.ts` | `weight_tracking.feature` | 9 |
+
+Shelter/Fostering Playwright specs (for example `organisation.management.spec.ts`) were **deleted** in programme `frozen-domains-removal-3f9c` (November 2026). Active localhost shards use only specs on the current tree; see [`docs/engineering/frozen-domains/README.md`](../docs/engineering/frozen-domains/README.md).
 
 ## Flutter web notes
 

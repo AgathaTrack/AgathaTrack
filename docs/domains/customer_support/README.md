@@ -24,7 +24,7 @@ Part of the AgathaTrack domain-first documentation tree. Cross-cutting architect
 
 | Phase | Capability | Document | Status |
 |-------|------------|----------|--------|
-| 1 | Contact hub and ticketing | [support-ticketing.md](features/support-ticketing.md) | In delivery |
+| 1 | Contact hub and ticketing | [support-ticketing.md](features/support-ticketing.md) | **Live** on `main` (Phase 1); requirement table rows stay **In delivery** until R-T5 acceptance links are updated |
 | 2 | Observability for support evidence | [support-observability.md](features/support-observability.md) | Planned |
 | 3 | Temporary diagnostic sessions | [support-diagnostics.md](features/support-diagnostics.md) | Planned |
 | 4 | AI triage and GitHub linkage | [support-triage.md](features/support-triage.md) | Planned |
@@ -49,11 +49,13 @@ Part of the AgathaTrack domain-first documentation tree. Cross-cutting architect
 | Node services | `server/lib/support/` | Submit, outbox, retention, screenshots, staff |
 | Migrations | `db/migrations/106_support_intake_tables.sql` | `support_*` tables |
 | Jest | `server/test/support/`, `server/test/db/support/` | |
-| Flutter tests | `flutter_app/test/features/help/` | Hub, form and screenshot tests |
+| Flutter tests | `flutter_app/test/features/help/` | Hub, form, screenshots; API contract: `support_tickets_api_test.dart` |
 | BDD | None yet | |
 | Playwright E2E | None yet | |
 
-**Today:** Account → Contact and the landing footer open the contact hub at `/contact`; Help & Support opens the form at `/contact/support`. Staff use `/staff/support` (deep URL only).
+**Product surfaces (Phase 1):** Account → Contact and the landing footer open the contact hub at `/contact`; Help & Support opens the intake form at `/contact/support` (signed-in users may attach screenshots per [support-ticketing.md](features/support-ticketing.md)). **Staff** use `/staff/support` (deep URL only, no menu entry): read-only list and detail; `users.is_support_staff` enforced on staff APIs; attachments via `GET /api/support/attachments/:id` (staff-only).
+
+**Operations (not product UI):** GitHub outbox worker, environment tokens, and delivery evidence — [/docs/ops/support-intake-runbook.md](/docs/ops/support-intake-runbook.md). **Later roadmap** (observability, diagnostics, triage, automation): [support-roadmap.md](changes/support-roadmap.md).
 
 ## Tests and documentation
 

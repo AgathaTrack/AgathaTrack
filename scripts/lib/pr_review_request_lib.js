@@ -97,6 +97,22 @@ function copilotRequested(pull) {
   return (pull?.requested_reviewers || []).some((r) => isCopilotLogin(loginOf(r)));
 }
 
+/**
+ * Pending non-Copilot reviewers whose latest request came from an agent account. Only Copilot and Codex are
+ * needed on any PR (AEC-D-018), so the runner withdraws these. A request made by a person is kept.
+ */
+function agentRequestedReviewers({ pull, events = [] }, botAuthors = DEFAULT_BOT_AUTHORS) {
+  const requesterOf = new Map();
+  const at = (event) => Date.parse(event?.created_at || '') || 0;
+  for (const event of [...events].sort((a, b) => at(a) - at(b))) {
+    if (event?.event !== 'review_requested' || !event.requested_reviewer?.login) continue;
+    requesterOf.set(event.requested_reviewer.login, event.review_requester?.login || loginOf(event));
+  }
+  return (pull?.requested_reviewers || [])
+    .map(loginOf)
+    .filter((login) => login && !isCopilotLogin(login) && botAuthors.includes(requesterOf.get(login)));
+}
+
 function buildStateMarker(state) {
   return `${STATE_MARKER_PREFIX} ${JSON.stringify(state)} ${STATE_MARKER_SUFFIX}`;
 }
@@ -325,6 +341,7 @@ module.exports = {
   shouldHandlePr,
   copilotStarted,
   copilotRequested,
+  agentRequestedReviewers,
   buildStateMarker,
   buildStateCommentBody,
   parseStateMarker,

@@ -34,4 +34,4 @@ Part of the AgathaTrack domain-first documentation tree. Cross-cutting architect
 | Node routes | `server/routes/vets.js` |
 | Jest | `vets.test.js` |
 | BDD | `veterinarian_management.feature` |
-| Playwright E2E | `—` |
+| Playwright E2E | `e2e/playwright/tests/veterinarian.spec.ts` |

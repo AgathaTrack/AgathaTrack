@@ -33,6 +33,8 @@ function botStateComment(stateObj, id = 5) {
 /**
  * @param {object} opts
  * @param {boolean} [opts.refuseRequest] GitHub refuses the Copilot request (HTTP 422)
+ * @param {boolean} [opts.refuseWithdrawal] GitHub refuses to withdraw a review request (HTTP 403)
+ * @param {object[]} [opts.events] issue events present from the first poll
  */
 function installFetch({
   pull = pullFixture(),
@@ -41,6 +43,8 @@ function installFetch({
   issueComments = [],
   reviews = [],
   refuseRequest = false,
+  refuseWithdrawal = false,
+  events = [],
 } = {}) {
   const calls = [];
   let eventPolls = 0;
@@ -67,12 +71,13 @@ function installFetch({
     }
     if (method === 'GET' && path === '/repos/o/r/issues/7/events') {
       eventPolls += 1;
-      return json(eventPolls > copilotStartsAfter ? [{ event: 'copilot_work_started' }] : []);
+      return json(eventPolls > copilotStartsAfter ? [...events, { event: 'copilot_work_started' }] : events);
     }
     if (method === 'GET' && path === '/repos/o/r/issues/7/comments') return json(issueComments);
     if (method === 'GET' && path.startsWith('/repos/o/r/issues/7/')) return json([]);
     if (method === 'GET' && path === '/repos/o/r/pulls/7/reviews') return json(reviews);
     if (method === 'POST' && path.endsWith('/requested_reviewers') && refuseRequest) return json({ message: 'refused' }, 422);
+    if (method === 'DELETE' && path.endsWith('/requested_reviewers') && refuseWithdrawal) return json({ message: 'refused' }, 403);
     if (method === 'GET' && path.startsWith('/repos/o/r/pulls/7/')) return json([]);
     if (method === 'GET') return json([]);
     if (method === 'POST' && path === '/repos/o/r/issues/7/comments') return json({ id: 99 }, 201);
