@@ -38,20 +38,20 @@ void main() {
   final standalone = WeightEntry(
     id: 'w1',
     petId: 'pet-1',
-    date: DateTime(2026, 1, 1),
+    date: DateTime(2027, 1, 1),
     weight: 10,
   );
 
   final linked = WeightEntry(
     id: 'w2',
     petId: 'pet-1',
-    date: DateTime(2026, 2, 1),
+    date: DateTime(2027, 2, 1),
     weight: 11,
     fulfils: WeightFulfils(
       entryId: 'care-1',
       entryName: 'Weekly weigh-in',
       occurrenceId: 'occ-1',
-      scheduledDate: DateTime(2026, 2, 1),
+      scheduledDate: DateTime(2027, 2, 1),
     ),
   );
 

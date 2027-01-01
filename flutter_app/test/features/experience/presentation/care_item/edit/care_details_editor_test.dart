@@ -48,7 +48,7 @@ final _entry = HealthEntry(
   notes: 'Between the shoulders',
   type: HealthEntryType.preventive,
   frequency: HealthFrequency.monthly,
-  startDate: DateTime(2026, 6, 1),
+  startDate: DateTime(2027, 6, 1),
   nextDueDate: DateTime(2027, 1, 6),
 );
 

@@ -17,7 +17,7 @@ void main() {
       'frequency': 'monthly',
       'frequency_days': 30,
       'frequency_interval': 2,
-      'repeat_end_date': '2026-01-01',
+      'repeat_end_date': '2027-01-01',
       'start_date': '2025-01-01',
       'next_due_date': '2025-02-01T09:00:00.000Z',
       'notes': 'Give with food',
@@ -44,7 +44,7 @@ void main() {
       expect(model.frequencyDays, 30);
       expect(model.frequencyInterval, 2);
       expect(model.repeatEndDate, isNotNull);
-      expect(model.repeatEndDate!.year, 2026);
+      expect(model.repeatEndDate!.year, 2027);
       expect(model.startDate.year, 2025);
       expect(model.startDate.month, 1);
       expect(model.startDate.day, 1);
@@ -285,7 +285,7 @@ void main() {
         frequencyInterval: 1,
         repeatEndDate: DateTime(2030, 1, 1),
         startDate: DateTime(2025, 3, 1),
-        nextDueDate: DateTime(2026, 3, 1),
+        nextDueDate: DateTime(2027, 3, 1),
         notes: 'Annual',
         healthIssueId: 'hi-1',
         healthIssueName: 'Rabies prevention',
@@ -330,13 +330,13 @@ void main() {
     test('fromJson preserves calendar day from date-only API responses', () {
       final model = HealthEntryModel.fromJson({
         ...fullJson,
-        'start_date': '2026-06-30',
-        'next_due_date': '2026-06-30',
+        'start_date': '2027-06-30',
+        'next_due_date': '2027-06-30',
       });
-      expect(model.startDate.year, 2026);
+      expect(model.startDate.year, 2027);
       expect(model.startDate.month, 6);
       expect(model.startDate.day, 30);
-      expect(model.nextDueDate!.year, 2026);
+      expect(model.nextDueDate!.year, 2027);
       expect(model.nextDueDate!.month, 6);
       expect(model.nextDueDate!.day, 30);
     });
@@ -345,8 +345,8 @@ void main() {
       // Older API responses used toISOString(); the calendar date is the Y-M-D prefix.
       final model = HealthEntryModel.fromJson({
         ...fullJson,
-        'start_date': '2026-06-30T00:00:00.000Z',
-        'next_due_date': '2026-06-30T00:00:00.000Z',
+        'start_date': '2027-06-30T00:00:00.000Z',
+        'next_due_date': '2027-06-30T00:00:00.000Z',
       });
       expect(model.startDate.day, 30);
       expect(model.nextDueDate!.day, 30);
@@ -359,12 +359,12 @@ void main() {
         name: 'Test',
         type: HealthEntryType.medication,
         frequency: HealthFrequency.once,
-        startDate: DateTime(2026, 6, 30),
-        nextDueDate: DateTime(2026, 6, 30),
+        startDate: DateTime(2027, 6, 30),
+        nextDueDate: DateTime(2027, 6, 30),
       );
       final json = model.toJson();
-      expect(json['start_date'], '2026-06-30');
-      expect(json['next_due_date'], '2026-06-30');
+      expect(json['start_date'], '2027-06-30');
+      expect(json['next_due_date'], '2027-06-30');
       expect(json['next_due_date'], isNot(contains('T')));
     });
 
@@ -375,17 +375,17 @@ void main() {
         final model = HealthEntryModel(
           id: 'e-1',
           petId: 'pet-1',
-          name: 'Vet visit test 08/07/2026',
+          name: 'Vet visit test 08/07/2027',
           type: HealthEntryType.vetVisit,
           frequency: HealthFrequency.once,
-          startDate: DateTime.parse('2026-07-07T22:00:00.000Z'),
-          nextDueDate: DateTime.parse('2026-07-07T22:00:00.000Z'),
+          startDate: DateTime.parse('2027-07-07T22:00:00.000Z'),
+          nextDueDate: DateTime.parse('2027-07-07T22:00:00.000Z'),
         );
         final json = model.toJson();
         expect(
           json['next_due_date'],
           toCalendarDateString(
-            DateTime.parse('2026-07-07T22:00:00.000Z').toLocal(),
+            DateTime.parse('2027-07-07T22:00:00.000Z').toLocal(),
           ),
         );
         expect(json['next_due_date'], isNot(contains('T')));

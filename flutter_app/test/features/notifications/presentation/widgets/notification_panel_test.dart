@@ -59,7 +59,7 @@ Widget _panel(List<AppNotification> notifications) {
   );
 }
 
-final _dismissedExplainer = DateTime.utc(2026, 1, 1);
+final _dismissedExplainer = DateTime.utc(2027, 1, 1);
 
 void main() {
   testWidgets('shows Activity and Suggestions tabs without legacy kind chips', (

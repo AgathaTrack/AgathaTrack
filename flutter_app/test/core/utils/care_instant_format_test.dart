@@ -8,7 +8,7 @@ void main() {
     await initializeDateFormatting('fr_FR');
   });
   test('formatCareWallClockTime24 uses HH:mm', () {
-    final instant = DateTime(2026, 11, 3, 22, 7);
+    final instant = DateTime(2027, 11, 3, 22, 7);
     expect(formatCareWallClockTime24(instant), '22:07');
   });
 
@@ -19,11 +19,18 @@ void main() {
   });
 
   group('formatCareRecordedCalendarDate', () {
-    final reference = DateTime(2026, 6, 15);
+    final reference = DateTime(2027, 6, 15);
 
     test('uses compact month-day in reference year (en)', () {
-      final instant = DateTime(2026, 11, 3, 22, 7);
-      expect(formatCareRecordedCalendarDate(instant, locale: 'en'), '3 Nov');
+      final instant = DateTime(2027, 11, 3, 22, 7);
+      expect(
+        formatCareRecordedCalendarDate(
+          instant,
+          locale: 'en',
+          reference: reference,
+        ),
+        '3 Nov',
+      );
     });
 
     test('uses four-digit year when outside reference year (en)', () {
@@ -38,7 +45,7 @@ void main() {
     });
 
     test('respects French month names', () {
-      final instant = DateTime(2026, 3, 8);
+      final instant = DateTime(2027, 3, 8);
       final label = formatCareRecordedCalendarDate(
         instant,
         locale: 'fr',
@@ -60,7 +67,7 @@ void main() {
   });
 
   test('formatCarePresentationDateTime joins date and 24h time', () {
-    final instant = DateTime(2026, 11, 3, 9, 5);
+    final instant = DateTime(2027, 11, 3, 9, 5);
     expect(
       formatCarePresentationDateTime(instant, locale: 'en'),
       '3 Nov 09:05',

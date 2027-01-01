@@ -404,7 +404,7 @@ void main() {
   );
   test('petCareDashboardHasPlannedCare ignores completed entries', () {
     final pets = [const Pet(id: 'p1', name: 'Miso', species: 'Cat')];
-    final due = DateTime(2026, 6, 1);
+    final due = DateTime(2027, 6, 1);
     final open = [_entry('e1', 'p1', due)];
     final done = [_entry('e2', 'p1', due).copyWith(status: 'completed')];
     final closed = [_entry('e3', 'p1', due).copyWith(status: 'closed')];

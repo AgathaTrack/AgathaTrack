@@ -94,14 +94,14 @@ void main() {
       final model = WeightEntryModel(
         id: 'w-utc',
         petId: 'pet-1',
-        date: DateTime.parse('2026-07-07T22:00:00.000Z'),
+        date: DateTime.parse('2027-07-07T22:00:00.000Z'),
         weight: 12.0,
       );
       final json = model.toJson();
       expect(
         json['date'],
         toCalendarDateString(
-          DateTime.parse('2026-07-07T22:00:00.000Z').toLocal(),
+          DateTime.parse('2027-07-07T22:00:00.000Z').toLocal(),
         ),
       );
       expect(json['date'], isNot(contains('T')));
@@ -111,14 +111,14 @@ void main() {
       final entity = WeightEntry(
         id: 'w-utc',
         petId: 'pet-1',
-        date: DateTime.parse('2026-07-07T22:00:00.000Z'),
+        date: DateTime.parse('2027-07-07T22:00:00.000Z'),
         weight: 12.0,
       );
       final model = WeightEntryModel.fromEntity(entity);
       expect(
         toCalendarDateString(model.date),
         toCalendarDateString(
-          DateTime.parse('2026-07-07T22:00:00.000Z').toLocal(),
+          DateTime.parse('2027-07-07T22:00:00.000Z').toLocal(),
         ),
       );
     });

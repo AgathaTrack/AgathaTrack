@@ -11,7 +11,7 @@ void main() {
     type: NotificationType.general,
     wireType: wireType,
     isRead: false,
-    createdAt: DateTime.utc(2026, 1, 1),
+    createdAt: DateTime.utc(2027, 1, 1),
   );
 
   test('hides frozen foster placement notifications', () {

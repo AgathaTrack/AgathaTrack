@@ -17,9 +17,9 @@ void main() {
       HealthOccurrence(
         id: 'h1',
         entryId: 'entry-1',
-        scheduledDate: DateTime(2026, 3, 1),
+        scheduledDate: DateTime(2027, 3, 1),
         status: 'completed',
-        completedOn: DateTime(2026, 3, 1),
+        completedOn: DateTime(2027, 3, 1),
       ),
     ];
 
@@ -66,9 +66,9 @@ void main() {
       HealthOccurrence(
         id: 'h1',
         entryId: 'entry-1',
-        scheduledDate: DateTime(2026, 3, 1),
+        scheduledDate: DateTime(2027, 3, 1),
         status: 'completed',
-        completedOn: DateTime(2026, 3, 1),
+        completedOn: DateTime(2027, 3, 1),
       ),
     ];
 

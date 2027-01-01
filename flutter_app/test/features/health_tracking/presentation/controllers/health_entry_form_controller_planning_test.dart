@@ -74,21 +74,21 @@ void main() {
         initialPlanningMode: CarePlanningMode.unplanned,
       );
       final c = controller(params);
-      c.setCompletedOn(DateTime(2026, 9, 20));
+      c.setCompletedOn(DateTime(2027, 9, 20));
       c.setCarePlanning(CarePlanningMode.planned);
-      c.setDueDate(DateTime(2026, 10, 1));
+      c.setDueDate(DateTime(2027, 10, 1));
 
       final state = readState(params);
       expect(state.carePlanning, CarePlanningMode.planned);
       expect(state.completedOn, isNull);
-      expect(state.dueDate, DateTime(2026, 10, 1));
+      expect(state.dueDate, DateTime(2027, 10, 1));
     });
 
     test('switching to record mode clears schedule fields', () {
       const params = HealthEntryFormParams(petId: 'pet-1');
       final c = controller(params);
 
-      c.setDueDate(DateTime(2026, 8, 1));
+      c.setDueDate(DateTime(2027, 8, 1));
       c.setFrequency(HealthFrequency.monthly);
       c.setRemindDaysBefore(3);
       c.setCarePlanning(CarePlanningMode.unplanned);
@@ -121,11 +121,11 @@ void main() {
           HealthEntrySubmitValidation.completedOnRequired,
         );
 
-        c.setCompletedOn(DateTime(2026, 9, 15));
+        c.setCompletedOn(DateTime(2027, 9, 15));
         final success = await c.submit(skipMarkCompletedCheck: true);
         expect(success, isA<HealthEntrySubmitSuccess>());
         expect(repository.created?.carePlanning, CarePlanningMode.unplanned);
-        expect(repository.created?.completedOn, DateTime(2026, 9, 15));
+        expect(repository.created?.completedOn, DateTime(2027, 9, 15));
         expect(repository.created?.nextDueDate, isNull);
         expect(repository.created?.frequency, HealthFrequency.once);
         expect(repository.created?.remindDaysBefore, 0);
@@ -141,13 +141,13 @@ void main() {
 
       c.setName('Vaccine');
       c.setCareFamily(CareFamily.vaccination);
-      c.setDueDate(DateTime(2026, 10, 1));
+      c.setDueDate(DateTime(2027, 10, 1));
       c.setRemindDaysBefore(7);
 
       final success = await c.submit(skipMarkCompletedCheck: true);
       expect(success, isA<HealthEntrySubmitSuccess>());
       expect(repository.created?.carePlanning, CarePlanningMode.planned);
-      expect(repository.created?.nextDueDate, DateTime(2026, 10, 1));
+      expect(repository.created?.nextDueDate, DateTime(2027, 10, 1));
       expect(repository.created?.completedOn, isNull);
       expect(repository.created?.remindDaysBefore, 7);
     });
@@ -198,7 +198,7 @@ void main() {
 
       expect(loaded, isTrue);
       expect(state.carePlanning, CarePlanningMode.unplanned);
-      expect(state.completedOn, DateTime(2026, 9, 10));
+      expect(state.completedOn, DateTime(2027, 9, 10));
     });
   });
 }
@@ -212,9 +212,9 @@ class _PlannedWithCompletedRepository implements HealthRepository {
     type: HealthEntryType.preventive,
     frequency: HealthFrequency.yearly,
     frequencyInterval: 1,
-    startDate: DateTime(2026, 10, 1),
-    nextDueDate: DateTime(2026, 10, 1),
-    completedOn: DateTime(2026, 9, 1),
+    startDate: DateTime(2027, 10, 1),
+    nextDueDate: DateTime(2027, 10, 1),
+    completedOn: DateTime(2027, 9, 1),
     recurrenceAnchor: RecurrenceAnchor.fromDueDate,
     careFamily: CareFamily.vaccination,
     carePlanning: CarePlanningMode.planned,
@@ -235,8 +235,8 @@ class _LoadingHealthRepository implements HealthRepository {
     type: HealthEntryType.other,
     frequency: HealthFrequency.once,
     frequencyInterval: 1,
-    startDate: DateTime(2026, 9, 10),
-    completedOn: DateTime(2026, 9, 10),
+    startDate: DateTime(2027, 9, 10),
+    completedOn: DateTime(2027, 9, 10),
     recurrenceAnchor: RecurrenceAnchor.fromCompletion,
     careFamily: CareFamily.grooming,
     carePlanning: CarePlanningMode.unplanned,

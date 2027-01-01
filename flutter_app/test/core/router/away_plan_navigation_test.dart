@@ -14,8 +14,8 @@ CarePeriodCoverageResult _coverage({
   required List<PlannedCareItem> plannedCareItems,
 }) {
   return CarePeriodCoverageResult(
-    startsOn: '2026-10-01',
-    endsOn: '2026-10-05',
+    startsOn: '2027-10-01',
+    endsOn: '2027-10-05',
     projectionStatus: CarePeriodProjectionStatus.complete,
     items: const [],
     plannedCareItems: plannedCareItems,
@@ -86,8 +86,8 @@ void main() {
             petByIdProvider('pet-1').overrideWith((ref) async => pet),
             carePeriodCoverageProvider((
               petId: 'pet-1',
-              startsOn: '2026-10-01',
-              endsOn: '2026-10-05',
+              startsOn: '2027-10-01',
+              endsOn: '2027-10-05',
               plannedAbsenceId: 'abs-1',
             )).overrideWith(
               (ref) async => _coverage(
@@ -96,7 +96,7 @@ void main() {
                     kind: PlannedCareKind.singleOnce,
                     healthEntryId: 'once-1',
                     name: 'Vet visit',
-                    scheduledDate: '2026-10-03',
+                    scheduledDate: '2027-10-03',
                   ),
                 ],
               ),
@@ -133,8 +133,8 @@ void main() {
                           absenceId: 'abs-1',
                           petId: 'pet-1',
                           petName: 'Luna',
-                          startsOn: '2026-10-01',
-                          endsOn: '2026-10-05',
+                          startsOn: '2027-10-01',
+                          endsOn: '2027-10-05',
                           onRetry: () {},
                         ),
                       ),

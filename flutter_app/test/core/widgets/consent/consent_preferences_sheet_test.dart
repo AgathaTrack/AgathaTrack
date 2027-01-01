@@ -128,7 +128,7 @@ void main() {
 
   testWidgets('consent timestamp uses locale date format', (tester) async {
     final prefs = _OkPrefs();
-    await prefs.setString('consent_timestamp', '2026-03-15T14:30:00.000');
+    await prefs.setString('consent_timestamp', '2027-03-15T14:30:00.000');
     await prefs.setBool('consent_has_responded', true);
     await prefs.setBool('consent_essential', true);
     await prefs.setBool('consent_analytics', false);
@@ -143,7 +143,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('15/03/2026'), findsOneWidget);
+    expect(find.textContaining('15/03/2027'), findsOneWidget);
     expect(find.textContaining('14:30'), findsOneWidget);
   });
 }

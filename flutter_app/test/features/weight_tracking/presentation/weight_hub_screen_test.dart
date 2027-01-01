@@ -59,7 +59,7 @@ WeightOverview _overviewWithRoutines(int count) {
       status: 'active',
       next: WeightRoutineNext(
         occurrenceId: 'occ-$i',
-        scheduledDate: DateTime(2026, 5, 10 + i),
+        scheduledDate: DateTime(2027, 5, 10 + i),
         status: 'due',
       ),
     ),
@@ -146,11 +146,11 @@ void main() {
       entryId: 'care-1',
       entryName: 'Weekly weigh-in',
       occurrenceId: 'occ-1',
-      scheduledDate: DateTime(2026, 4, 1),
+      scheduledDate: DateTime(2027, 4, 1),
     );
     final entries = [
-      _entry('w2', DateTime(2026, 2, 1), 11.5, fulfils: fulfils),
-      _entry('w1', DateTime(2026, 1, 1), 10.0, source: 'clinic'),
+      _entry('w2', DateTime(2027, 2, 1), 11.5, fulfils: fulfils),
+      _entry('w1', DateTime(2027, 1, 1), 10.0, source: 'clinic'),
     ];
     await tester.pumpWidget(
       buildApp(
@@ -177,7 +177,7 @@ void main() {
   ) async {
     await tester.pumpWidget(
       buildApp(
-        entries: [_entry('w1', DateTime(2026, 1, 1), 10)],
+        entries: [_entry('w1', DateTime(2027, 1, 1), 10)],
         initialLocation: '/pet/pet-1/weight',
         overview: const WeightOverview(petId: 'pet-1', routines: []),
       ),
@@ -195,7 +195,7 @@ void main() {
   testWidgets('FW-6 routines card empty state', (tester) async {
     await tester.pumpWidget(
       buildApp(
-        entries: [_entry('w1', DateTime(2026, 1, 1), 10)],
+        entries: [_entry('w1', DateTime(2027, 1, 1), 10)],
         initialLocation: '/pet/pet-1/weight',
         overview: const WeightOverview(petId: 'pet-1', routines: []),
       ),
@@ -237,9 +237,9 @@ void main() {
     tester,
   ) async {
     final entries = [
-      _entry('w1', DateTime(2026, 1, 1), 10.0),
-      _entry('w2', DateTime(2026, 2, 1), 11.5),
-      _entry('w3', DateTime(2026, 3, 1), 11.0),
+      _entry('w1', DateTime(2027, 1, 1), 10.0),
+      _entry('w2', DateTime(2027, 2, 1), 11.5),
+      _entry('w3', DateTime(2027, 3, 1), 11.0),
     ];
     await tester.pumpWidget(
       buildApp(entries: entries, initialLocation: '/pet/pet-1/weight'),
@@ -259,8 +259,8 @@ void main() {
     await tester.pumpWidget(
       buildApp(
         entries: [
-          _entry('w1', DateTime(2026, 1, 1), 10),
-          _entry('w2', DateTime(2026, 2, 1), 11),
+          _entry('w1', DateTime(2027, 1, 1), 10),
+          _entry('w2', DateTime(2027, 2, 1), 11),
         ],
         initialLocation: '/pet/pet-1/weight',
         extraOverrides: [

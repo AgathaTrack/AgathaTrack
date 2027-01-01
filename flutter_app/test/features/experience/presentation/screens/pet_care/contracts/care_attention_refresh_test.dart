@@ -39,7 +39,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           careAttentionNowProvider.overrideWith(
-            () => _ManualClock(DateTime(2026, 12, 11, 9)),
+            () => _ManualClock(DateTime(2027, 12, 11, 9)),
           ),
           healthEntriesNotifierProvider.overrideWith(() => entries),
         ],

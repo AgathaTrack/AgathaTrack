@@ -54,7 +54,7 @@ void main() {
       'name': 'Pill',
       'type': 'medication',
       'frequency': 'daily',
-      'start_date': '2026-06-01',
+      'start_date': '2027-06-01',
       'late_completion_choice': 'skip_next',
     });
     expect(entry.lateCompletionChoice, 'skip_next');

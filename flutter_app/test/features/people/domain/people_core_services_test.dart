@@ -80,8 +80,8 @@ void main() {
         name: 'B',
         nextAbsence: const ContactNextAbsence(
           absenceId: 'abs-1',
-          startsOn: '2026-10-10',
-          endsOn: '2026-10-12',
+          startsOn: '2027-10-10',
+          endsOn: '2027-10-12',
           petIds: ['p1'],
         ),
       ),

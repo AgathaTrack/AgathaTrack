@@ -16,7 +16,7 @@ CareOccurrence _occ({
 }) {
   return CareOccurrence(
     id: 'occ-1',
-    date: DateTime(2026, 11, 7),
+    date: DateTime(2027, 11, 7),
     status: status,
     origin: CareOccurrenceOrigin.computed,
     isOpen: isOpen,
@@ -40,7 +40,7 @@ void main() {
         home: OccurrenceRecordedAttributionLine(
           occurrence: _occ(
             status: CareOccurrenceStatus.done,
-            markedAt: DateTime(2026, 11, 3, 22, 7),
+            markedAt: DateTime(2027, 11, 3, 22, 7),
             markedByName: 'Frederique Prevost',
           ),
         ),
@@ -71,7 +71,7 @@ void main() {
         home: OccurrenceRecordedAttributionLine(
           occurrence: _occ(
             status: CareOccurrenceStatus.skipped,
-            markedAt: DateTime(2026, 11, 3, 10, 0),
+            markedAt: DateTime(2027, 11, 3, 10, 0),
           ),
         ),
       ),
@@ -89,7 +89,7 @@ void main() {
         home: OccurrenceRecordedAttributionLine(
           occurrence: _occ(
             status: CareOccurrenceStatus.notRecorded,
-            markedAt: DateTime(2026, 11, 3),
+            markedAt: DateTime(2027, 11, 3),
           ),
         ),
       ),
@@ -108,7 +108,7 @@ void main() {
         home: OccurrenceRecordedAttributionLine(
           occurrence: _occ(
             status: CareOccurrenceStatus.done,
-            markedAt: DateTime(2026, 11, 3, 22, 7),
+            markedAt: DateTime(2027, 11, 3, 22, 7),
             markedByName: 'Alex',
             notes: 'Gave with food',
           ),

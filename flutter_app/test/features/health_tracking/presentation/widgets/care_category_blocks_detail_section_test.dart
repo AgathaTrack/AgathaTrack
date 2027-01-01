@@ -18,7 +18,7 @@ void main() {
       name: 'Rabies',
       type: HealthEntryType.preventive,
       frequency: HealthFrequency.yearly,
-      startDate: DateTime(2026, 1, 1),
+      startDate: DateTime(2027, 1, 1),
       careFamily: CareFamily.vaccination,
       careBlocks: const CareItemBlocks(
         visit: VisitBlock(questionsToAsk: 'Need titre test?'),

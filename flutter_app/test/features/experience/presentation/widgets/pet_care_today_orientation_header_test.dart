@@ -33,7 +33,7 @@ void main() {
   }
 
   PetCareTodayCareSummary summaryWith({int overdue = 0, int dueToday = 0}) {
-    final now = DateTime(2026, 6, 15);
+    final now = DateTime(2027, 6, 15);
     final pets = [const Pet(id: 'p1', name: 'Miso', species: 'Cat')];
     final entries = <HealthEntry>[
       if (overdue > 0)
@@ -106,7 +106,7 @@ void main() {
   testWidgets('planned and caught up shows all clear in French', (
     tester,
   ) async {
-    final now = DateTime(2026, 6, 15);
+    final now = DateTime(2027, 6, 15);
     final pets = [const Pet(id: 'p1', name: 'Miso', species: 'Cat')];
     final entries = [_entry('e1', 'p1', now.add(const Duration(days: 14)))];
     final summary = PetCareTodayCareSummary.forPets(

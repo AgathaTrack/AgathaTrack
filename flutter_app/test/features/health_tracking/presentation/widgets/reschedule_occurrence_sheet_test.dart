@@ -16,22 +16,22 @@ void main() {
       type: HealthEntryType.medication,
       frequency: HealthFrequency.monthly,
       frequencyInterval: 1,
-      startDate: parseCalendarDate('2026-01-01')!,
+      startDate: parseCalendarDate('2027-01-01')!,
       recurrenceAnchor: RecurrenceAnchor.fromDueDate,
     );
     final occurrence = HealthOccurrence(
       id: 'occ-1',
       entryId: 'e1',
-      scheduledDate: parseCalendarDate('2026-03-01')!,
+      scheduledDate: parseCalendarDate('2027-03-01')!,
       status: 'pending',
     );
     final past = [
       HealthOccurrence(
         id: 'past-1',
         entryId: 'e1',
-        scheduledDate: parseCalendarDate('2026-02-01')!,
+        scheduledDate: parseCalendarDate('2027-02-01')!,
         status: 'completed',
-        completedOn: parseCalendarDate('2026-02-01'),
+        completedOn: parseCalendarDate('2027-02-01'),
       ),
     ];
 
@@ -48,7 +48,7 @@ void main() {
                   entry: entry,
                   occurrence: occurrence,
                   pastOccurrences: past,
-                  initialDate: parseCalendarDate('2026-03-15'),
+                  initialDate: parseCalendarDate('2027-03-15'),
                 );
               },
               child: const Text('open'),
@@ -80,7 +80,7 @@ void main() {
         type: HealthEntryType.medication,
         frequency: HealthFrequency.once,
         frequencyInterval: 1,
-        startDate: parseCalendarDate('2026-01-01')!,
+        startDate: parseCalendarDate('2027-01-01')!,
       );
       final occurrence = HealthOccurrence(
         id: 'occ-today',

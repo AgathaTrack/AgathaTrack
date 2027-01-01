@@ -59,8 +59,8 @@ Map<String, dynamic> careItemJson([Map<String, dynamic> more = const {}]) => {
   'frequency': 'weekly',
   'frequency_interval': 1,
   'recurrence_anchor': 'from_due_date',
-  'start_date': '2026-06-01',
-  'next_due_date': '2026-06-08',
+  'start_date': '2027-06-01',
+  'next_due_date': '2027-06-08',
   'remind_days_before': 1,
   'care_family': 'medication',
   'version': 'v1',
@@ -74,10 +74,10 @@ Map<String, dynamic> datesPreviewJson([Map<String, dynamic> more = const {}]) =>
       'version': 'v1',
       'preview_token': 't1',
       'previous_dates': [
-        {'date': '2026-06-08', 'times': <String>[], 'estimated': false},
+        {'date': '2027-06-08', 'times': <String>[], 'estimated': false},
       ],
       'dates': [
-        {'date': '2026-06-09', 'times': <String>[], 'estimated': false},
+        {'date': '2027-06-09', 'times': <String>[], 'estimated': false},
       ],
       'warnings': <Map<String, dynamic>>[],
       'closes_care': false,

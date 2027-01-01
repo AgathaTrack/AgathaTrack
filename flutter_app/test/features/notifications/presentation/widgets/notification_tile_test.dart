@@ -21,7 +21,7 @@ void main() {
       message: 'Annual booster',
       type: NotificationType.reminder,
       isRead: false,
-      createdAt: DateTime(2026, 7, 24, 10),
+      createdAt: DateTime(2027, 7, 24, 10),
     );
 
     await tester.pumpWidget(
@@ -58,7 +58,7 @@ void main() {
         kind: NotificationKind.administrative,
         priority: NotificationPriority.urgent,
         isRead: true,
-        createdAt: DateTime(2026, 7, 24, 10),
+        createdAt: DateTime(2027, 7, 24, 10),
       );
 
       await tester.pumpWidget(
@@ -98,7 +98,7 @@ void main() {
       kind: NotificationKind.account,
       wireType: 'accountNewSignIn',
       isRead: false,
-      createdAt: DateTime(2026, 7, 24, 10),
+      createdAt: DateTime(2027, 7, 24, 10),
     );
 
     await tester.pumpWidget(
@@ -142,7 +142,7 @@ void main() {
       kind: NotificationKind.administrative,
       organizationId: 'org-9',
       isRead: false,
-      createdAt: DateTime(2026, 7, 24, 10),
+      createdAt: DateTime(2027, 7, 24, 10),
     );
 
     await tester.pumpWidget(
@@ -181,9 +181,9 @@ void main() {
           'the user has increased their text size.',
       type: NotificationType.general,
       kind: NotificationKind.administrative,
-      resolvedAt: DateTime(2026, 7, 23),
+      resolvedAt: DateTime(2027, 7, 23),
       isRead: false,
-      createdAt: DateTime(2026, 7, 24, 10),
+      createdAt: DateTime(2027, 7, 24, 10),
     );
 
     await tester.pumpWidget(

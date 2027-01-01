@@ -14,7 +14,7 @@ void main() {
       wireType: 'shareInviteReceived',
       kind: NotificationKind.relationship,
       isRead: false,
-      createdAt: DateTime(2026, 1, 1),
+      createdAt: DateTime(2027, 1, 1),
       healthEntryId: 'code',
     );
     expect(NotificationInlineActionSupport.supportsInlineActions(n), isTrue);
@@ -30,7 +30,7 @@ void main() {
       wireType: 'accountNewSignIn',
       kind: NotificationKind.account,
       isRead: false,
-      createdAt: DateTime(2026, 1, 1),
+      createdAt: DateTime(2027, 1, 1),
     );
     expect(NotificationInlineActionSupport.supportsInlineActions(n), isTrue);
     expect(
@@ -86,7 +86,7 @@ void main() {
       wireType: 'shareInviteReceived',
       kind: NotificationKind.relationship,
       isRead: true,
-      createdAt: DateTime(2026, 1, 1),
+      createdAt: DateTime(2027, 1, 1),
     );
     expect(NotificationInlineActionSupport.supportsInlineActions(n), isTrue);
   });

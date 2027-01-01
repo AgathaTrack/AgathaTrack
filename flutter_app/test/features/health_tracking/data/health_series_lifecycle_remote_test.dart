@@ -19,9 +19,9 @@ void main() {
             'name': 'Flea',
             'type': 'medication',
             'frequency': 'monthly',
-            'start_date': '2026-06-01',
+            'start_date': '2027-06-01',
             'status': 'paused',
-            'as_of': {'date': '2026-06-01', 'time': '09:00', 'timezone': 'UTC'},
+            'as_of': {'date': '2027-06-01', 'time': '09:00', 'timezone': 'UTC'},
             'open_occurrences': [],
           },
         }),
@@ -35,10 +35,10 @@ void main() {
       headers: {'Content-Type': 'application/json'},
       checkResponse: checkHealthRemoteResponse,
       entryId: 'e1',
-      until: DateTime(2026, 6, 20),
+      until: DateTime(2027, 6, 20),
     );
 
-    expect(json.decode(body), {'reason': 'pause', 'until': '2026-06-20'});
+    expect(json.decode(body), {'reason': 'pause', 'until': '2027-06-20'});
   });
 
   test('resumeCareItemRemote sends resume date', () async {
@@ -53,13 +53,13 @@ void main() {
             'name': 'Flea',
             'type': 'medication',
             'frequency': 'monthly',
-            'start_date': '2026-06-01',
+            'start_date': '2027-06-01',
             'status': 'active',
-            'as_of': {'date': '2026-06-01', 'time': '09:00', 'timezone': 'UTC'},
+            'as_of': {'date': '2027-06-01', 'time': '09:00', 'timezone': 'UTC'},
             'open_occurrences': [
               {
                 'id': 'o1',
-                'scheduled_date': '2026-08-03',
+                'scheduled_date': '2027-08-03',
                 'status': 'coming_up',
                 'origin': 'planned',
               },
@@ -76,9 +76,9 @@ void main() {
       headers: {'Content-Type': 'application/json'},
       checkResponse: checkHealthRemoteResponse,
       entryId: 'e1',
-      resumeOn: DateTime(2026, 8, 3),
+      resumeOn: DateTime(2027, 8, 3),
     );
 
-    expect(json.decode(body), {'date': '2026-08-03'});
+    expect(json.decode(body), {'date': '2027-08-03'});
   });
 }

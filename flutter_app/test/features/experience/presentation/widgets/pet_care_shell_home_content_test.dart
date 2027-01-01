@@ -340,7 +340,7 @@ void main() {
   testWidgets('milestone card is boxed to the desk column', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1440, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    final achievedAt = DateTime.utc(2026, 11, 1);
+    final achievedAt = DateTime.utc(2027, 11, 1);
     await tester.pumpWidget(
       buildDashboard(
         momentsRepository: _NoopMomentsRepository(),

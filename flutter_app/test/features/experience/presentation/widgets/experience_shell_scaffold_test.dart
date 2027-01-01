@@ -37,7 +37,7 @@ List<AppNotification> _bellBadgeNotifications(int count) {
       wireType: 'shareInviteReceived',
       kind: NotificationKind.relationship,
       isRead: false,
-      createdAt: DateTime.utc(2026, 1, 1).add(Duration(seconds: i)),
+      createdAt: DateTime.utc(2027, 1, 1).add(Duration(seconds: i)),
     ),
   );
 }

@@ -23,7 +23,7 @@ AppNotification _n({
     priority: priority,
     resolvedAt: resolvedAt,
     isRead: isRead,
-    createdAt: createdAt ?? DateTime.utc(2026, 1, 1),
+    createdAt: createdAt ?? DateTime.utc(2027, 1, 1),
   );
 }
 

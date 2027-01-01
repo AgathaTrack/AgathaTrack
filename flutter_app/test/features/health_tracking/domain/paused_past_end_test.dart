@@ -9,7 +9,7 @@ void main() {
     name: 'Heartworm',
     type: HealthEntryType.preventive,
     frequency: HealthFrequency.monthly,
-    startDate: DateTime(2026, 1, 1),
+    startDate: DateTime(2027, 1, 1),
     repeatEndDate: DateTime(2027, 1, 10),
   );
   final afterEnd = DateTime(2027, 1, 13);
