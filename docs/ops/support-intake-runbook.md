@@ -139,14 +139,16 @@ Record evidence in the checklist below as a date, a test issue number and an ope
 Run by a person with host and org-admin access, in UAT first. Use synthetic accounts and text only.
 
 1. Confirm AgathaTrackPrivate is private, and review every person, bot and token with access.
-2. Create two synthetic accounts. Submit one ticket per category (bug, suggestion, account, billing) from each account (eight tickets total). Intake rate-limits at **3 submissions per hour per account**. Submit only three categories from each account in the first hour, wait for the hourly reset (at least 61 minutes, or until new submissions no longer return HTTP 429), then submit the fourth category from each account. Alternatively use four synthetic accounts with two submissions each so every category is filed twice without waiting.
+2. **Submit tickets** using either path; record which path in the checklist below.
+   - **Two accounts:** eight tickets total (one per category from each account). Intake rate-limits at **3 submissions per hour per account** — submit three categories from each account, wait for the hourly reset (at least 61 minutes, or until new submissions no longer return HTTP 429), then submit the fourth category from each account.
+   - **Four accounts:** two tickets per account so every category is filed twice without waiting. Use accounts 1–2 for the UAT retry exercise in step 6; use accounts 3–4 only for successful redaction in step 5 unless you also erase them in step 7.
 3. On each issue check the type, Support Category, Environment, Source and Website or App against [Issue type and fields](#issue-type-and-fields-form-submit). Confirm there are no `category:*`, `env:*` or `source:*` labels, and no sender email, user id, IP address or screenshot.
 4. Confirm a non-staff account gets 403 from `GET /api/support/staff/tickets`.
-5. Erase the first account. Confirm the title and body of its issues become `[removed]` and the `redacted` label is present.
-6. UAT only: replace the support token with an invalid value and restart the backend. Erase the second account. Confirm the log shows `support redaction failed; will retry` and the row is listed under [Failed redactions](#failed-redactions-code-behaviour). Restore the token, restart, and confirm the row completes at its next retry.
-7. An org admin deletes the redacted issues within 7 days. Confirm they are gone.
+5. Erase **account 1** (and **accounts 3 and 4** when you used the four-account path). Confirm the title and body of every issue those accounts created become `[removed]` and the `redacted` label is present.
+6. UAT only: replace the support token with an invalid value and restart the backend. Erase **account 2**. Confirm the log shows `support redaction failed; will retry` and the row is listed under [Failed redactions](#failed-redactions-code-behaviour). Restore the token, restart, and confirm the row completes at its next retry.
+7. An org admin deletes **every** redacted issue from this test within 7 days. Confirm they are gone.
 
-In production, skip step 6 and erase both accounts in step 5.
+In production, skip step 6. Erase every synthetic account from step 2 in step 5 (both accounts, or all four).
 
 | Environment | Date | Operator | Issue numbers | Result |
 |-------------|------|----------|---------------|--------|
